@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { enqueueResponseFilesDeletionCleanup } from "@/modules/deletion-cleanup/lib/enqueue";
 import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
-import { SURVEY_PURGE_ROW_BATCH_SIZE } from "./constants";
+import { SURVEY_PURGE_MAX_ROW_BATCHES, SURVEY_PURGE_ROW_BATCH_SIZE } from "./constants";
 import { getSurveyPurgeCandidateWhere, getSurveyPurgeEligibleWhere } from "./purge-eligibility";
 
 /**
@@ -62,7 +62,9 @@ export const markSurveyPurging = async (surveyId: string, cutoff: Date): Promise
  * links and workflow runs cascade with it, so they are bounded by the batch too. Responses go first: a
  * display deleted before its response would only rewrite that response's `displayId`.
  *
- * Call it only once `markSurveyPurging` has committed: every batch that commits is gone for good.
+ * Call it only once `markSurveyPurging` has committed: every batch that commits is gone for good. Each
+ * table stops after `SURVEY_PURGE_MAX_ROW_BATCHES` full batches with an error, so rows that keep arriving
+ * can't hold the run forever; the survey stays marked and the next run carries on.
  */
 export const deleteSurveyRowsInBatches = async (
   surveyId: string,
@@ -70,12 +72,13 @@ export const deleteSurveyRowsInBatches = async (
 ): Promise<{ responses: number; displays: number }> => {
   const deleteInBatches = async (deleteBatch: () => Promise<number>): Promise<number> => {
     let total = 0;
-    for (;;) {
+    for (let batch = 0; batch < SURVEY_PURGE_MAX_ROW_BATCHES; batch += 1) {
       const deleted = await deleteBatch();
       total += deleted;
       // A short batch means none were left; one that lands afterwards goes with the survey row.
       if (deleted < batchSize) return total;
     }
+    throw new Error(`Survey ${surveyId} still had rows after ${SURVEY_PURGE_MAX_ROW_BATCHES} purge batches`);
   };
 
   const responses = await deleteInBatches(

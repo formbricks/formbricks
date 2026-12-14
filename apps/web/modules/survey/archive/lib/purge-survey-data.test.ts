@@ -10,6 +10,8 @@ vi.mock("@formbricks/database", () => ({
   prisma: { $transaction: vi.fn(), $executeRaw: vi.fn(), survey: { findFirst: vi.fn() } },
 }));
 vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({ enqueueResponseFilesDeletionCleanup: vi.fn() }));
+// A low cap, so the backstop is reachable in a test.
+vi.mock("./constants", () => ({ SURVEY_PURGE_ROW_BATCH_SIZE: 1000, SURVEY_PURGE_MAX_ROW_BATCHES: 3 }));
 vi.mock("@/modules/storage/lib/survey-response-files", () => ({ collectSurveyResponseFileUrls: vi.fn() }));
 
 const surveyId = "clq5n7p1q0000m7z0h5p6g3r1";
@@ -129,5 +131,14 @@ describe("deleteSurveyRowsInBatches", () => {
       expect(sql).toContain("LIMIT ?");
       expect(values).toEqual([surveyId, 2]);
     }
+  });
+
+  test("stops with an error after the cap when every batch comes back full", async () => {
+    vi.mocked(prisma.$executeRaw).mockResolvedValue(2);
+
+    await expect(deleteSurveyRowsInBatches(surveyId, 2)).rejects.toThrow(
+      "still had rows after 3 purge batches"
+    );
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
   });
 });

@@ -62,18 +62,19 @@ export const deleteSurvey = async (
   }
 ) => {
   validateInputs([surveyId, ZId]);
-  const isPurge = options?.purgeCutoff !== undefined;
+  const purgeCutoff = options?.purgeCutoff;
+  const isPurge = purgeCutoff !== undefined;
 
   try {
-    if (options?.purgeCutoff) {
-      await markSurveyPurging(surveyId, options.purgeCutoff);
+    if (isPurge) {
+      await markSurveyPurging(surveyId, purgeCutoff);
       await deleteSurveyRowsInBatches(surveyId);
     }
 
     // The responses still left (all of them, outside the purge) go by FK cascade, taking the upload URLs
-    // in `response.data` with them, so read those first. Outside the transaction on purpose: a large scan must not hold the row lock the guard
-    // takes, or run into the interactive-transaction timeout. Flat keys only: the folder delete takes
-    // every key filed under the survey, including ones the scan can't see (removed upload elements,
+    // in `response.data` with them, so read those first. Outside the transaction on purpose: a large scan
+    // must not hold the row lock the guard takes, or run into the interactive-transaction timeout. Flat
+    // keys only: the folder delete takes every key filed under the survey, including ones the scan can't see (removed upload elements,
     // uploads never submitted, a response that landed after the scan); a key filed under another survey
     // is never ours to delete.
     const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });

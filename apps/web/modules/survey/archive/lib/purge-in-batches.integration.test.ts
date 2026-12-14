@@ -28,6 +28,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 
 const DAY = 24 * 60 * 60 * 1000;
 const ago = (days: number) => new Date(Date.now() - days * DAY);
+const fromNow = (days: number) => new Date(Date.now() + days * DAY);
 
 /**
  * The archive purge deletes a survey's responses and displays in bounded batches, each its own statement,
@@ -122,7 +123,7 @@ describe("purging an archived survey in batches (real Postgres)", () => {
 
     // A hold added after the purge started doesn't stop it: the data is already partly gone.
     await prisma.retentionExemption.create({
-      data: { organizationId, entity: "responses", surveyId, until: ago(-365), reason: "Audit" },
+      data: { organizationId, entity: "responses", surveyId, until: fromNow(365), reason: "Audit" },
     });
     spy.mockRestore();
 
@@ -141,7 +142,7 @@ describe("purging an archived survey in batches (real Postgres)", () => {
     const surveyId = await createArchivedSurvey();
     await addResponsesAndDisplays(surveyId, 3, 1);
     await prisma.retentionExemption.create({
-      data: { organizationId, entity: "responses", surveyId, until: ago(-365), reason: "Audit" },
+      data: { organizationId, entity: "responses", surveyId, until: fromNow(365), reason: "Audit" },
     });
 
     await expect(purgeExpiredArchivedSurveys()).resolves.toBe(0);
