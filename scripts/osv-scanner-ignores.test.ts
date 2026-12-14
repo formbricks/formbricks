@@ -13,9 +13,12 @@ const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 const LAST_FIX = "0.20.2";
 
 test("osv-scanner.toml ignores only the two xlsx advisories", () => {
-  const ids = [...read("osv-scanner.toml").matchAll(/^id = "([^"]*)"$/gm)].map(([, id]) => id);
+  const config = read("osv-scanner.toml");
+  const ids = [...config.matchAll(/^id = "([^"]*)"$/gm)].map(([, id]) => id);
 
   expect(ids).toEqual(["GHSA-4r6h-8v6p-xvw6", "GHSA-5pgg-2g8v-p4x9"]);
+  // Every table is one of those two, so an entry the id pattern cannot read still fails here.
+  expect(config.match(/^[ \t]*\[.*$/gm)).toEqual(["[[IgnoredVulns]]", "[[IgnoredVulns]]"]);
 });
 
 test("xlsx is the vendored SheetJS tarball, at or above the last fix", () => {
