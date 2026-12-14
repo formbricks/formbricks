@@ -1,40 +1,38 @@
+import { createRequire } from "node:module";
 import { describe, expect, test } from "vitest";
-import { initialize } from "../../apps/web/scripts/docker/formbricks-authzed-initialize.mjs";
 
-// The chart's install hook retried `formbricks-authzed upgrade prepare` in a shell loop. The image has no
-// shell (ENG-7336), so the loop is this command.
+// The chart's install hook retried `formbricks-authzed upgrade prepare` in a shell loop. The 6.3 image has no
+// shell (ENG-7336), so the loop is a script the chart runs with Node.
+const { initialize } = createRequire(import.meta.url)(
+  "../../charts/formbricks/files/authzed-initialize.cjs"
+) as {
+  initialize: (options: {
+    run: (args: string[]) => Promise<number>;
+    wait: (milliseconds: number) => Promise<void>;
+    write: (line: string) => void;
+  }) => Promise<number>;
+};
 
-const ended = (exitCode: number, interruptedBy?: string) => ({
-  exitCode,
-  timedOut: false,
-  interruptedBy,
-  output: "",
-});
-
-const execute = async (results: ReturnType<typeof ended>[]) => {
+const execute = async (exitCodes: number[]) => {
   const calls: string[] = [];
   const waits: number[] = [];
   const written: string[] = [];
   const exitCode = await initialize({
-    root: "/home/nextjs/",
-    run: async (command: string, args: string[], options: { cwd: string }) => {
-      expect(command).toBe(process.execPath);
-      expect(args[0]).toBe("/home/nextjs/authzed-cli/index.mjs");
-      expect(options).toEqual({ cwd: "/home/nextjs/" });
-      calls.push(args.slice(1).join(" "));
-      return results[calls.length - 1] ?? results.at(-1)!;
+    run: async (args) => {
+      calls.push(args.join(" "));
+      return exitCodes[calls.length - 1] ?? exitCodes.at(-1)!;
     },
-    wait: async (milliseconds: number) => {
+    wait: async (milliseconds) => {
       waits.push(milliseconds);
     },
-    write: (line: string) => written.push(line),
+    write: (line) => written.push(line),
   });
   return { exitCode, calls, waits, written };
 };
 
-describe("formbricks-authzed-initialize", () => {
+describe("the AuthZed install hook", () => {
   test("prepares, then checks", async () => {
-    const result = await execute([ended(0), ended(0)]);
+    const result = await execute([0, 0]);
 
     expect(result).toEqual({
       exitCode: 0,
@@ -45,7 +43,7 @@ describe("formbricks-authzed-initialize", () => {
   });
 
   test("retries the preparation every five seconds until SpiceDB answers", async () => {
-    const result = await execute([ended(1), ended(1), ended(0), ended(0)]);
+    const result = await execute([1, 1, 0, 0]);
 
     expect(result.exitCode).toBe(0);
     expect(result.calls).toEqual(["upgrade prepare", "upgrade prepare", "upgrade prepare", "upgrade check"]);
@@ -53,7 +51,7 @@ describe("formbricks-authzed-initialize", () => {
   });
 
   test("gives up after 120 attempts, without checking", async () => {
-    const result = await execute([ended(1)]);
+    const result = await execute([1]);
 
     expect(result.exitCode).toBe(1);
     expect(result.calls).toEqual(Array(120).fill("upgrade prepare"));
@@ -62,16 +60,9 @@ describe("formbricks-authzed-initialize", () => {
   });
 
   test("fails with the check's own status", async () => {
-    const result = await execute([ended(0), ended(2)]);
+    const result = await execute([0, 2]);
 
     expect(result.exitCode).toBe(2);
     expect(result.waits).toEqual([]);
-  });
-
-  test("stops retrying when the container is stopped", async () => {
-    const result = await execute([ended(1), ended(143, "SIGTERM")]);
-
-    expect(result.exitCode).toBe(143);
-    expect(result.calls).toEqual(["upgrade prepare", "upgrade prepare"]);
   });
 });

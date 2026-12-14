@@ -141,7 +141,9 @@ grep --fixed-strings 'args: ["upgrade", "check"]' <<<"${upgrade_gate}" >/dev/nul
 # The app image has no shell (ENG-7336): the hook starts the image's own commands, never `sh -c`.
 install_hook="$(helm template authzed-install "${CHART_DIR}" "${COMMON_ARGS[@]}" \
   --show-only templates/authzed-initialize-job.yaml)"
-grep --fixed-strings 'command: ["formbricks-authzed-initialize"]' <<<"${install_hook}" >/dev/null
+# Node runs the retry loop from the chart's own file, so the hook also starts in a release image older than this chart.
+grep --fixed-strings 'command: ["node", "-e"]' <<<"${install_hook}" >/dev/null
+grep --fixed-strings 'const AUTHZED_CLI = "/home/nextjs/authzed-cli/index.mjs";' <<<"${install_hook}" >/dev/null
 for hook in "${install_hook}" "${upgrade_gate}"; do
   if grep --extended-regexp '"(sh|/bin/sh|bash)"|^[[:space:]]+- (sh|/bin/sh|bash)$' <<<"${hook}" >/dev/null; then
     printf '%s\n' "The AuthZed hook must not start a shell: the app image has none." >&2

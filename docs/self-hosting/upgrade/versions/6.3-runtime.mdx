@@ -29,10 +29,9 @@ such as `wget`, `timeout` or `ls`. Anything that starts `sh` in the app containe
 `exec: "sh": executable file not found in $PATH`. The `nextjs` user keeps UID 1001 and GID 101, so your volumes
 keep their ownership.
 
-The image's own commands run without a shell: `node`, `formbricks-authzed`, `formbricks-authzed-prepare` and two
-new ones. `formbricks-migrate` checks the environment and then runs the database migrations with a 300-second
-limit. `formbricks-authzed-initialize` is what the Helm chart's install hook runs: it prepares a fresh
-installation's permissions, retrying while SpiceDB starts, and then checks them.
+The image's own commands run without a shell: `node`, `formbricks-authzed`, `formbricks-authzed-prepare` and the
+new `formbricks-migrate`, which checks the environment and then runs the database migrations with a 300-second
+limit.
 
 Check these before you upgrade:
 

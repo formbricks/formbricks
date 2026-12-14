@@ -171,12 +171,7 @@ if (process.argv.includes("--image")) {
   }
   // The commands Compose, the chart and operators start by name. Each is a link to a script that names
   // Node in its first line, since nothing else in the image could start it.
-  for (const command of [
-    "formbricks-authzed",
-    "formbricks-authzed-initialize",
-    "formbricks-authzed-prepare",
-    "formbricks-migrate",
-  ]) {
+  for (const command of ["formbricks-authzed", "formbricks-authzed-prepare", "formbricks-migrate"]) {
     const script = realpathSync(join("/usr/local/bin", command));
     assert.equal(script, join(root, "bin", `${command}.mjs`), `${command} must link to its script`);
     accessSync(script, constants.X_OK);

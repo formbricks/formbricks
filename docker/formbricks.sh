@@ -1957,7 +1957,7 @@ formbricks_migrate_renders_image_program() {
   [[ -n "$first" ]] || return 0
   first="${first##*\[\"}"
   first="${first%\"}"
-  [[ "$first" =~ ^(/usr/local/bin/)?(node|formbricks-migrate|formbricks-authzed|formbricks-authzed-prepare|formbricks-authzed-initialize)$ ]]
+  [[ "$first" =~ ^(/usr/local/bin/)?(node|formbricks-migrate|formbricks-authzed|formbricks-authzed-prepare)$ ]]
 }
 
 # From 6.3 the app image has no shell (ENG-7336), so a formbricks-migrate service that still starts the migration
@@ -2013,7 +2013,7 @@ migrate_formbricks_migrate_command() {
     # The programs the 6.3 image holds: Node and its own commands. Anything else a service starts (a shell, `timeout`,
     # `env`) is taken for something the image may lack, so an unrecognised command stops the update, not the migration.
     function in_image(name) {
-      return name ~ /^(\/usr\/local\/bin\/)?(node|formbricks-migrate|formbricks-authzed|formbricks-authzed-prepare|formbricks-authzed-initialize)$/
+      return name ~ /^(\/usr\/local\/bin\/)?(node|formbricks-migrate|formbricks-authzed|formbricks-authzed-prepare)$/
     }
     # Sets kind to "service" (a service header), "child" (a direct key of formbricks-migrate), "nested" (a line
     # below one of its keys) or "".

@@ -57,9 +57,12 @@ spec:
           {{- end }}
           securityContext:
             {{- mergeOverwrite $securityContext (.Values.authzed.initialization.securityContext | default dict) | toYaml | nindent 12 }}
-          {{- /* The image has no shell: on install its own command retries the preparation while SpiceDB starts, then checks. */}}
+          {{- /* The 6.3 image has no shell, and earlier images lack its newer commands: Node, which every image has, runs the retry loop. */}}
           {{- if .Release.IsInstall }}
-          command: ["formbricks-authzed-initialize"]
+          command: ["node", "-e"]
+          args:
+            - |
+              {{- .Files.Get "files/authzed-initialize.cjs" | nindent 14 }}
           {{- else }}
           {{- /* Upgrades are read-only: preparation is an explicit maintenance operation. */}}
           command: ["formbricks-authzed"]

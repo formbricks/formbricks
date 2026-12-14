@@ -61,7 +61,7 @@ RUN set -eu; \
       "$home/apps/web/saml-connection" /rootfs/usr/local/bin; \
     chown -R 1001:101 "$home"; \
     chown 0:0 "$home/packages" "$home/apps"; \
-    for command in formbricks-authzed formbricks-authzed-initialize formbricks-authzed-prepare formbricks-migrate; do \
+    for command in formbricks-authzed formbricks-authzed-prepare formbricks-migrate; do \
       ln -s "/home/nextjs/bin/$command.mjs" "/rootfs/usr/local/bin/$command"; \
     done
 
@@ -195,7 +195,6 @@ COPY --from=installer --chown=nextjs:nextjs --chmod=a=rX /app/apps/web/dist/auth
 # The container's entry points: the CMD below, and the commands /usr/local/bin links to.
 COPY --chmod=555 apps/web/scripts/docker/start.mjs apps/web/scripts/docker/run-step.mjs \
     apps/web/scripts/docker/formbricks-migrate.mjs apps/web/scripts/docker/formbricks-authzed.mjs \
-    apps/web/scripts/docker/formbricks-authzed-initialize.mjs \
     apps/web/scripts/docker/formbricks-authzed-prepare.mjs ./bin/
 
 COPY --from=installer --chmod=644 /app/prisma.config.mjs ./prisma.config.mjs

@@ -107,8 +107,8 @@ In the runtime stage of `apps/web/Dockerfile`:
 - ownership and modes are set with `COPY --chown --chmod`;
 - a script in the image is a Node script with `#!/usr/local/bin/node` as its first line.
 
-The image's commands (`start.mjs`, the CMD, plus `formbricks-migrate`, `formbricks-authzed`,
-`formbricks-authzed-initialize` and `formbricks-authzed-prepare`, linked into `/usr/local/bin`) live in
+The image's commands (`start.mjs`, the CMD, plus `formbricks-migrate`, `formbricks-authzed` and
+`formbricks-authzed-prepare`, linked into `/usr/local/bin`) live in
 `apps/web/scripts/docker`. `verify-runtime.mjs` fails the build if a shell comes back, and
 `docker-build-validation.yml` checks it again on the built image.
 
