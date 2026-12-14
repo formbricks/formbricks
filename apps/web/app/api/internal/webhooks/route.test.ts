@@ -372,6 +372,15 @@ describe("PUT /api/internal/webhooks/{webhookId}", () => {
     expect(mocks.assertAttachable).toHaveBeenCalledWith(OTHER_WORKSPACE_ID, [SURVEY_ID], [], tx);
   });
 
+  test("answers a webhook deleted before the save locked it with the uniform 403", async () => {
+    mocks.updateWebhook.mockRejectedValue(new ResourceNotFoundError("Webhook", WEBHOOK_ID));
+
+    const response = await update(settings);
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toBe("You are not authorized to access this resource");
+  });
+
   test("refuses a caller who can't write to the webhook's workspace", async () => {
     mocks.can.mockResolvedValue(false);
 
