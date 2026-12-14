@@ -1,9 +1,9 @@
 description: >-
   Conflict — `brand_kit_name_taken` (another kit of the organization has the name),
-  `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use
-  the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it).
-  The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and
-  nothing is reassigned: move the surveys and defaults first. `brand_kit_changed` (a patch whose
+  `brand_kit_in_use` (a delete while surveys, workflows, Workspace default kits or the Organization
+  default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave
+  still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was
+  changed and nothing is reassigned: move the surveys, workflow steps and defaults first. `brand_kit_changed` (a patch whose
   `expectedUpdatedAt` is not the kit's `updatedAt`) carries both timestamps in `details`; nothing was
   written: re-read the kit and retry.
 headers:
@@ -53,6 +53,12 @@ content:
             workspaceId: clwsp000000000000000000001
             workspaceName: Germany
         surveyCount: 40
+        workflows:
+          - id: clwfl000000000000000000001
+            name: Thank-you email
+            workspaceId: clwsp000000000000000000001
+            workspaceName: Germany
+        workflowCount: 1
         workspaces:
           - id: clwsp000000000000000000001
             name: Germany

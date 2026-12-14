@@ -1,6 +1,5 @@
 import "server-only";
 import { cache as reactCache } from "react";
-import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TCustomCssCompiled } from "@formbricks/types/custom-css";
@@ -9,13 +8,16 @@ import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { cache } from "@/lib/cache";
+import { getWorkspaceStateCacheKeys } from "@/lib/cache/workspace-state-keys";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
+import { toBrandKitEmail } from "../email-style";
 import { listUsableBrandKits } from "./authorization";
 import { DefaultBrandKitOwnerChangedError } from "./kit-errors";
 import { type TBrandKitLook, type TBrandKitOption, brandKitLookSelect } from "./kit-look";
 import { lockBrandKitForUse } from "./kit-use";
+import { getEmailLogoUrl, getEmailPickerLook } from "./resolve-email-style";
 
 /** The look of a survey's brand kit (ADR-0067). Throws `ResourceNotFoundError` for an unknown survey. */
 export const getSurveyBrandKitLook = reactCache(async (surveyId: string): Promise<TBrandKitLook> => {
@@ -75,7 +77,9 @@ export const listUsableBrandKitLooks = async ({
     prisma.workspace.findUnique({ where: { id: workspaceId }, select: { defaultBrandKitId: true } }),
     prisma.brandKit.findMany({
       where: { id: { in: usable.map((kit) => kit.id) } },
-      select: brandKitLookSelect,
+      // The email style too, for the email logo and colors a Send email step's picker and body editor show
+      // (ENG-7915, ENG-7920).
+      select: { ...brandKitLookSelect, email: true },
     }),
   ]);
   if (!workspace) throw new ResourceNotFoundError("Workspace", workspaceId);
@@ -85,13 +89,18 @@ export const listUsableBrandKitLooks = async ({
     const look = lookById.get(id);
     // A kit deleted between the two reads is left out.
     if (!look) return [];
+    const styling = sanitizeThemeStyling(look.styling as TWorkspaceStyling);
+    const logo = look.logo as TLogo | null;
+    const emailKit = { styling, logo, email: toBrandKitEmail(look.email) };
     return [
       {
         id,
         name,
-        styling: sanitizeThemeStyling(look.styling as TWorkspaceStyling),
-        logo: look.logo as TLogo | null,
+        styling,
+        logo,
         logoPlacement: look.logoPlacement,
+        emailLogoUrl: getEmailLogoUrl(emailKit),
+        emailLook: getEmailPickerLook(emailKit),
         isWorkspaceDefault: id === workspace.defaultBrandKitId,
       },
     ];
@@ -155,7 +164,7 @@ export const setWorkspaceDefaultBrandKit = async (
   });
 
   try {
-    const result = await cache.del([createCacheKey.workspace.state(workspaceId)]);
+    const result = await cache.del(getWorkspaceStateCacheKeys(workspaceId));
     if (!result.ok)
       logger.warn({ workspaceId }, "Could not invalidate the workspace state after a kit change");
   } catch (error) {

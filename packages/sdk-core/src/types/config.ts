@@ -133,6 +133,28 @@ export interface TWorkspaceStateSurvey {
   customCss?: TCustomCssCompiled;
 }
 
+/**
+ * A survey as the Targeting list carries it (ADR 0101): only what SDK Core reads to decide whether it
+ * shows, no content. The survey is fetched in full when it shows. On the `/environment` fallback the list
+ * holds full surveys, which fit this type too.
+ */
+export type TTargetingSurvey = Pick<
+  TWorkspaceStateSurvey,
+  | "id"
+  | "triggers"
+  | "displayOption"
+  | "displayLimit"
+  | "recontactDays"
+  | "displayPercentage"
+  | "delay"
+  | "segment"
+  | "languages"
+  | "autoSelectLanguage"
+  | "showConditions"
+  | "interactionRefresh"
+  | "workspaceOverwrites"
+>;
+
 export interface TWorkspaceStateSettings {
   // This variable should be called `cooldownPeriod`, not `recontactDays`. It is related to the
   // Survey Cooldown Period feature (across surveys) and not the Recontact Options (per survey).
@@ -156,7 +178,7 @@ export interface TWorkspaceState {
    */
   clockOffset?: number;
   data: {
-    surveys: TWorkspaceStateSurvey[];
+    surveys: TTargetingSurvey[];
     actionClasses: TWorkspaceStateActionClass[];
     settings: TWorkspaceStateSettings;
     recaptchaSiteKey?: string;
@@ -181,9 +203,15 @@ export interface TUserState {
 export interface TConfig {
   workspaceId: string;
   appUrl: string;
+  /**
+   * The `/environment` state. Beside a Targeting list it is only kept for older readers and never read:
+   * read the state SDK Core targets from with `getActiveState`.
+   */
   workspace: TWorkspaceState;
+  /** The Targeting list (ADR 0101), on a 6.3+ server. Its surveys have no content. */
+  targeting?: TWorkspaceState;
   user: TUserState;
-  filteredSurveys: TWorkspaceStateSurvey[];
+  filteredSurveys: TTargetingSurvey[];
   status: {
     value: "success" | "error";
     expiresAt: Date | null;

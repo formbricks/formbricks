@@ -178,10 +178,11 @@ export interface WorkflowDelegate {
   /**
    * Conditional status transition. `enable` uses it inside its transaction to flip a draft/disabled
    * row to enabled and assert exactly one row changed — the row lock serializes concurrent enables,
-   * so the guard can't be bypassed the way a pre-transaction status read could.
+   * so the guard can't be bypassed the way a pre-transaction status read could. `updatedAt` makes it the
+   * draft the caller read, too.
    */
   updateMany: (args: {
-    where: { id: string; workspaceId: string; status: { in: TWorkflowStatus[] } };
+    where: { id: string; workspaceId: string; status: { in: TWorkflowStatus[] }; updatedAt?: Date };
     data: { status: TWorkflowStatus };
   }) => Promise<{ count: number }>;
   delete: (args: {
@@ -255,6 +256,8 @@ export interface WorkflowsTransaction {
   workflowRun: WorkflowScheduleRunDelegate;
   /** Raw statement, for the transaction-scoped advisory lock that serializes a workspace's enables. */
   $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => PromiseLike<number>;
+  /** Raw query, for the adapter's brand kit reads and share locks in a save's transaction (ADR 0097). */
+  $queryRaw: <T = unknown>(query: TemplateStringsArray, ...values: unknown[]) => PromiseLike<T>;
 }
 
 /** A persisted `WorkflowRunLog` step trace row, matching `packages/database/schema/workflows.prisma`. */

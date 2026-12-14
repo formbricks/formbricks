@@ -528,6 +528,8 @@ describe("patch with a body round-tripped from GET (ENG-3080)", () => {
         name: row.name,
         description: row.description,
         definition: row.definition,
+        // What the step's kits are kept from (ADR 0097).
+        storedDefinition: row.definition,
         expectedUpdatedAt: row.updatedAt,
         issueWebhookToken: false,
       },
@@ -545,7 +547,14 @@ describe("patch with a body round-tripped from GET (ENG-3080)", () => {
     const written = service.updateWorkflow.mock.calls[1][1];
     expect(written.name).toBe("Renamed");
     expect(Object.keys(written).sort()).toEqual(
-      ["definition", "description", "expectedUpdatedAt", "issueWebhookToken", "name"].sort()
+      [
+        "definition",
+        "description",
+        "expectedUpdatedAt",
+        "issueWebhookToken",
+        "name",
+        "storedDefinition",
+      ].sort()
     );
   });
 

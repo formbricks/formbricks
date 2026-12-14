@@ -40,8 +40,25 @@ import { buildWebShellFile } from "@/tests/build";
  * Raised to 32,200 by the fourth review round (32,165 B gz, to the next 100): the renderer is prefetched
  * only once a survey can show (ENG-3776's promise), and the Embedded Data bag is handed to a restarted mobile
  * copy (`memory.save`, shared code the web build carries but never sends) (~240 B together).
+ *
+ * Raised to 32,800 by fetching surveys on demand (ENG-7905, 32,702 B gz, to the next 100): the Targeting
+ * list with its `/environment` fallback, the survey fetch during the delay, and the `fetchFailed` debug
+ * outcome (~540 B).
+ *
+ * Raised to 32,900 by the fetch-on-demand review fixes (32,851 B gz, to the next 100): no `Content-Type`
+ * on a bodiless request, so a pre-6.3 server's 404 for `/targeting` reaches SDK Core, and a broken saved
+ * Targeting list dropped alone instead of the whole saved data (~100 B together).
+ *
+ * Raised to 33,000 by the second fetch-on-demand review round (32,934 B gz, to the next 100): debug mode's
+ * cache parameter in place of `Cache-Control`, so a pre-6.3 server still falls back, a saved Targeting list
+ * held to the fetched shape, the compatibility `workspace` written for a fresh one, and a creative's press
+ * forgotten when its survey fetch fails (~80 B together).
+ *
+ * Raised to 33,100 by the third fetch-on-demand review round (33,038 B gz, to the next 100): a survey whose
+ * fetch fails hands over to the next survey on the same trigger, and a creative's press called off while
+ * its fetch is out is forgotten (~100 B together).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 32_200;
+const WEB_SHELL_MAX_GZIP_BYTES = 33_100;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {

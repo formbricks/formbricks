@@ -5,6 +5,7 @@ import { Logger } from "@/lib/common/logger";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
 import { trackNoCodeAction } from "@/lib/survey/action";
 import { setIsSurveyRunning } from "@/lib/survey/widget";
+import { getActiveState } from "@/lib/workspace/active-state";
 import type { TWorkspaceState, TWorkspaceStateActionClass } from "@/types/config";
 import { type Result, okVoid } from "@/types/error";
 import { sendWebMessage } from "@/web/host";
@@ -31,7 +32,7 @@ export const getNoCodeActions = (type: TNoCodeType): TWorkspaceStateActionClass[
     Logger.getInstance().debug("Skipping the no-code action check: no configuration.");
     return [];
   }
-  return config.workspace.data.actionClasses.filter(
+  return getActiveState(config).data.actionClasses.filter(
     (action) => action.type === "noCode" && action.noCodeConfig?.type === type
   );
 };

@@ -1,5 +1,6 @@
 import type { TSurveyProps } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
+import { getActiveState } from "@/lib/workspace/active-state";
 import type { TWorkspaceStateSettings, TWorkspaceStateSurvey } from "@/types/config";
 import { takeCreativeOpener } from "@/web/creatives";
 import { getVisitSnapshot } from "@/web/visit-store";
@@ -24,7 +25,7 @@ export const extendSurveyProps = (
   survey: TWorkspaceStateSurvey,
   action: string | undefined
 ): TSurveyProps => {
-  const { settings, recaptchaSiteKey } = Config.getInstance().get().workspace.data;
+  const { settings, recaptchaSiteKey } = getActiveState(Config.getInstance().get()).data;
   return {
     ...props,
     // Sent as the response's `meta.action`.

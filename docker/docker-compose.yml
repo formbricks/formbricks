@@ -159,9 +159,9 @@ x-environment: &environment
     # How long a workflow HTTP request step waits for an answer per try, in milliseconds (1000 to 120000)
     # WORKFLOW_HTTP_REQUEST_TIMEOUT_MS: 30000
 
-    # Deprecated, temporary: live app surveys the SDK's environment endpoint sends per workspace, newest
-    # first (1 to 150). Surveys a creative opens are sent on top of it. Removed in the minor release where
-    # SDKs fetch surveys on demand
+    # Live app surveys the SDK's environment endpoint sends per workspace, newest first (1 to 150).
+    # Surveys a creative opens are sent on top of it. Only older SDKs read that endpoint: SDK Core reads
+    # up to 250 from the Targeting list and ignores this
     # SDK_SURVEY_LIMIT: 30
 
     # Set the below if you want to ship JS & CSS files from a complete URL instead of the current domain

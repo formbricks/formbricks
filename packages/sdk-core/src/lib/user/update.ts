@@ -3,6 +3,7 @@ import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { filterSurveys } from "@/lib/common/utils";
+import { getActiveState } from "@/lib/workspace/active-state";
 import { type TUpdates, type TUserState } from "@/types/config";
 import { type ApiErrorResponse, type Result, type ResultError, err, ok } from "@/types/error";
 
@@ -154,7 +155,7 @@ export const sendUpdates = async ({
     if (!isCurrent()) return ok({ hasWarnings: false });
 
     const userState = mergeUserState(config.get().user, updatesResponse.data.state);
-    const filteredSurveys = filterSurveys(config.get().workspace, userState);
+    const filteredSurveys = filterSurveys(getActiveState(config.get()), userState);
 
     // Both are notes the server writes for the app's developer, as the old JS Core logged them:
     // `errors` (e.g. invalid attribute keys) always show, `messages` (e.g. "Created new attribute

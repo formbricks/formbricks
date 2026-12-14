@@ -26,6 +26,11 @@ const source = {
   faviconUrl: `/storage/${KIT}/public/favicon.ico`,
   linkPreviewImageUrl: null,
   logoPlacement: "topLeft",
+  email: {
+    logo: { type: "custom", url: `/storage/${KIT}/public/email.png` },
+    brand: "#0f766e",
+    footer: `<p><a href="https://example.com/storage/${KIT}/public/policy">Policy</a></p>`,
+  },
   availability: "workspaces",
   workspaces: [{ workspaceId: WS }],
 };
@@ -33,6 +38,7 @@ const source = {
 const tx = {
   $queryRaw: vi.fn(),
   brandKit: { count: vi.fn(), findMany: vi.fn(), create: vi.fn() },
+  brandKitRetainedFile: { findMany: vi.fn(), createMany: vi.fn() },
 };
 
 beforeEach(() => {
@@ -43,6 +49,7 @@ beforeEach(() => {
   tx.brandKit.count.mockResolvedValue(1);
   tx.brandKit.findMany.mockResolvedValue([{ name: "Acme (copy)" }]);
   tx.brandKit.create.mockResolvedValue({ id: COPY });
+  tx.brandKitRetainedFile.findMany.mockResolvedValue([]);
   // A fresh stream per read: a stream can only be consumed once.
   vi.mocked(getFileStream).mockImplementation(async () => ({
     ok: true,
@@ -63,7 +70,7 @@ describe("duplicateBrandKit", () => {
         .mocked(uploadFileStream)
         .mock.calls.map(([key]) => key)
         .sort()
-    ).toEqual([`${COPY}/public/bg.jpg`, `${COPY}/public/favicon.ico`]);
+    ).toEqual([`${COPY}/public/bg.jpg`, `${COPY}/public/email.png`, `${COPY}/public/favicon.ico`]);
     const { data } = tx.brandKit.create.mock.calls[0][0];
     expect(data).toMatchObject({
       id: COPY,
@@ -72,9 +79,49 @@ describe("duplicateBrandKit", () => {
       styling: { background: { bg: `/storage/${COPY}/public/bg.jpg` } },
       // Filed under the workspace, not the kit: shared, not copied.
       logo: { url: `/storage/${WS}/public/logo.png` },
+      email: {
+        logo: { type: "custom", url: `/storage/${COPY}/public/email.png` },
+        brand: "#0f766e",
+        // The footer is the user's HTML: kept as written, even where it names the source kit's folder.
+        footer: `<p><a href="https://example.com/storage/${KIT}/public/policy">Policy</a></p>`,
+      },
       availability: "workspaces",
       workspaces: { create: [{ workspaceId: WS }] },
     });
+    expect(tx.brandKitRetainedFile.createMany).not.toHaveBeenCalled();
+  });
+
+  test("keeps the source's retained files for the copy, so they stay served once the source is deleted", async () => {
+    // The workspace was deleted while the source showed its logo: the file was kept for the source.
+    prisma.brandKit.findFirst.mockResolvedValue({
+      ...source,
+      email: { logo: { type: "custom", url: `/storage/${WS}/public/email-logo.png` } },
+    } as never);
+    tx.brandKitRetainedFile.findMany.mockResolvedValue([
+      { storageKey: `${WS}/public/logo.png` },
+      { storageKey: `${WS}/public/email-logo.png` },
+    ]);
+
+    await duplicateBrandKit({ organizationId: ORG, brandKitId: KIT, isMultipleKitsAllowed: true });
+
+    expect(tx.brandKitRetainedFile.findMany).toHaveBeenCalledWith({
+      where: {
+        brandKitId: KIT,
+        storageKey: { in: expect.arrayContaining([`${WS}/public/logo.png`, `${WS}/public/email-logo.png`]) },
+      },
+      select: { storageKey: true },
+    });
+    expect(tx.brandKitRetainedFile.createMany).toHaveBeenCalledWith({
+      data: [
+        { storageKey: `${WS}/public/logo.png`, brandKitId: COPY },
+        { storageKey: `${WS}/public/email-logo.png`, brandKitId: COPY },
+      ],
+      skipDuplicates: true,
+    });
+    // The kit is created first: a retained file row references it.
+    expect(tx.brandKit.create.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.brandKitRetainedFile.createMany.mock.invocationCallOrder[0]
+    );
   });
 
   test("refuses a second kit without the plan and removes the copied images", async () => {
@@ -83,6 +130,52 @@ describe("duplicateBrandKit", () => {
     ).rejects.toBeInstanceOf(BrandKitsPlanRequiredError);
     expect(tx.brandKit.create).not.toHaveBeenCalled();
     expect(deleteFilesByPrefix).toHaveBeenCalledWith(`${COPY}/`);
+  });
+
+  test("refuses the copy when the source is deleted after it was read, before anything is created", async () => {
+    // The source's workspaces are locked first; then the source kit's row: gone, so its retained files may be.
+    tx.$queryRaw.mockResolvedValueOnce([{ id: WS }]).mockResolvedValueOnce([]);
+    await expect(
+      duplicateBrandKit({ organizationId: ORG, brandKitId: KIT, isMultipleKitsAllowed: true })
+    ).rejects.toBeInstanceOf(BrandKitNotFoundError);
+    const locks = tx.$queryRaw.mock.calls.map(([strings]) => (strings as TemplateStringsArray).join("?"));
+    // Workspaces before the kit, as a workspace delete takes them (FOR UPDATE, then the orphaned kit); key
+    // share only, so a kit delete that moves workspace defaults isn't blocked. Then the kit, before the
+    // organization, in the order a kit delete takes its locks.
+    expect(locks[0]).toContain('FROM "Workspace"');
+    expect(locks[0]).toContain("FOR KEY SHARE");
+    expect(locks[1]).toContain('FROM "BrandKit"');
+    expect(locks[1]).toContain("FOR SHARE");
+    expect(tx.brandKit.create).not.toHaveBeenCalled();
+    expect(deleteFilesByPrefix).toHaveBeenCalledWith(`${COPY}/`);
+  });
+
+  test("locks the workspaces whose storage holds its shared images, also with no workspace links", async () => {
+    // Available everywhere, so linked to no workspace, but its email logo lives under another workspace's
+    // folder: a delete of that workspace retains the file for the kits showing it, so the copy must not
+    // slip between that delete reading the kits and committing.
+    const OTHER_WS = "clws222222222222222222222";
+    prisma.brandKit.findFirst.mockResolvedValue({
+      ...source,
+      logo: null,
+      availability: "all",
+      workspaces: [],
+      email: { logo: { type: "custom", url: `/storage/${OTHER_WS}/public/email-logo.png` } },
+    } as never);
+
+    await duplicateBrandKit({ organizationId: ORG, brandKitId: KIT, isMultipleKitsAllowed: true });
+
+    const [strings, ...values] = tx.$queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    // The query text with its nested fragments (the legacy-folder match is one); a fragment's text and
+    // values are getters, which JSON leaves out.
+    const toText = (value: unknown): string =>
+      typeof value === "object" && value !== null && "sql" in value && "values" in value
+        ? `${String(value.sql)} ${JSON.stringify(value.values)}`
+        : JSON.stringify(value);
+    const sql = [strings.join("?"), ...values.map(toText)].join(" ");
+    expect(sql).toContain('FROM "Workspace"');
+    expect(sql).toContain('"legacyEnvironmentId"');
+    expect(sql).toContain(OTHER_WS);
   });
 
   test("fails without copying anything when the kit is not the organization's", async () => {

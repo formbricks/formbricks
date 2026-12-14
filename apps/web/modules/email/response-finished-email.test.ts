@@ -3,101 +3,81 @@ import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { sendResponseFinishedEmail } from "./index";
 
-const {
-  mockRenderResponseFinishedEmail,
-  mockGetOrganizationByWorkspaceId,
-  mockGetElementResponseMapping,
-  mockResolveStorageUrl,
-  mockGetTranslate,
-  mockCreateTransport,
-} = vi.hoisted(() => ({
-  mockRenderResponseFinishedEmail: vi.fn(),
-  mockGetOrganizationByWorkspaceId: vi.fn(),
-  mockGetElementResponseMapping: vi.fn(),
-  mockResolveStorageUrl: vi.fn(),
-  mockGetTranslate: vi.fn(),
-  mockCreateTransport: vi.fn(() => ({ sendMail: vi.fn() })),
+const mocks = vi.hoisted(() => ({
+  sendEmail: vi.fn(async () => true),
+  getOrganizationByWorkspaceId: vi.fn(async () => ({ id: "org-looked-up", memberships: [] })),
+  getTeamEmailLogo: vi.fn(async () => ({ logoUrl: undefined, hideLogo: false })),
+  renderResponseFinishedEmail: vi.fn(async () => "html"),
 }));
 
-vi.mock("@formbricks/email", () => ({
-  renderResponseFinishedEmail: mockRenderResponseFinishedEmail,
-}));
-
+vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail: mocks.sendEmail }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
 vi.mock("@/lib/organization/service", () => ({
-  getOrganizationByWorkspaceId: mockGetOrganizationByWorkspaceId,
+  getOrganizationByWorkspaceId: mocks.getOrganizationByWorkspaceId,
+}));
+vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
+vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: mocks.getTeamEmailLogo }));
+vi.mock("@formbricks/email", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@formbricks/email")>()),
+  renderResponseFinishedEmail: mocks.renderResponseFinishedEmail,
 }));
 
-vi.mock("@/lib/responses", () => ({
-  getElementResponseMapping: mockGetElementResponseMapping,
-}));
-
-vi.mock("@/modules/storage/utils", () => ({
-  resolveStorageUrl: mockResolveStorageUrl,
-}));
-
-vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: mockGetTranslate,
-}));
-
-// The real transport would try to reach the SMTP host from .env (localhost:1025, nothing listening).
-// Stub it so `sendEmail`'s side effect stays a no-op; the assertions only care about the render call.
-vi.mock("nodemailer", () => ({
-  createTransport: mockCreateTransport,
-}));
-
-// Email limits fail closed without Redis, which this test does not run; they have their own suite.
-vi.mock("@/modules/email/lib/email-rate-limits", () => ({ applyEmailRateLimits: vi.fn() }));
-
-const survey = { id: "survey1", name: "Survey", variables: [], hiddenFields: {} } as unknown as TSurvey;
-const response = { id: "response1", data: {}, variables: {} } as unknown as TResponse;
+const survey = {
+  id: "survey",
+  name: "Survey",
+  variables: [],
+  hiddenFields: {},
+  embeddedFields: [],
+} as unknown as TSurvey;
+const response = {
+  id: "response",
+  data: {},
+  variables: {},
+  contactAttributes: { email: "respondent@example.com" },
+} as unknown as TResponse;
 
 describe("sendResponseFinishedEmail", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetTranslate.mockResolvedValue((key: string) => key);
-    mockGetElementResponseMapping.mockReturnValue([]);
-    mockRenderResponseFinishedEmail.mockResolvedValue("<html>rendered</html>");
-    mockResolveStorageUrl.mockImplementation((url: string) => `https://cdn.example.com${url}`);
   });
 
-  // This is the exact regression: the organization's whitelabel logo was fetched but never
-  // threaded into the template, so the notification email always fell back to the hard-coded
-  // Formbricks logo regardless of what the organization had configured.
-  test("resolves the organization's whitelabel logo to an absolute URL", async () => {
-    mockGetOrganizationByWorkspaceId.mockResolvedValue({
-      id: "org1",
-      whitelabel: { logoUrl: "/storage/wsp123/public/logo--fid--abc.png" },
-    });
-
-    await sendResponseFinishedEmail("owner@example.com", "en-US", "workspace1", survey, response, 1);
-
-    expect(mockResolveStorageUrl).toHaveBeenCalledWith("/storage/wsp123/public/logo--fid--abc.png");
-    expect(mockRenderResponseFinishedEmail.mock.calls[0][0].logoUrl).toBe(
-      "https://cdn.example.com/storage/wsp123/public/logo--fid--abc.png"
+  // ENG-7964: the response pipeline calls this once per alert recipient. The organization and its email
+  // logo are resolved once by the job and passed in, so no recipient re-reads them.
+  test("uses the organization and logo it is given and reads neither per recipient", async () => {
+    await sendResponseFinishedEmail(
+      "ada@example.com",
+      "en-US",
+      "workspace",
+      { id: "org-of-job", logo: { logoUrl: "https://cdn.example.com/kit-logo.png", hideLogo: false } },
+      survey,
+      response,
+      3
     );
-  });
 
-  test.each([
-    ["no whitelabel object", undefined],
-    ["a whitelabel object with no logo", {}],
-  ])("leaves the logo unset for %s, so the default Formbricks logo applies", async (_label, whitelabel) => {
-    mockGetOrganizationByWorkspaceId.mockResolvedValue({ id: "org1", whitelabel });
-
-    await sendResponseFinishedEmail("owner@example.com", "en-US", "workspace1", survey, response, 1);
-
-    expect(mockResolveStorageUrl).not.toHaveBeenCalled();
-    expect(mockRenderResponseFinishedEmail.mock.calls[0][0].logoUrl).toBeUndefined();
-    expect(mockRenderResponseFinishedEmail.mock.calls[0][0].hideLogo).toBe(false);
-  });
-
-  test("renders no logo when the organization removed it (ENG-545)", async () => {
-    mockGetOrganizationByWorkspaceId.mockResolvedValue({
-      id: "org1",
-      whitelabel: { logoUrl: null, hideLogo: true },
-    });
-
-    await sendResponseFinishedEmail("owner@example.com", "en-US", "workspace1", survey, response, 1);
-
-    expect(mockRenderResponseFinishedEmail.mock.calls[0][0].hideLogo).toBe(true);
+    expect(mocks.getOrganizationByWorkspaceId).not.toHaveBeenCalled();
+    expect(mocks.getTeamEmailLogo).not.toHaveBeenCalled();
+    expect(mocks.renderResponseFinishedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organization: { id: "org-of-job" },
+        workspaceId: "workspace",
+        responseCount: 3,
+        logoUrl: "https://cdn.example.com/kit-logo.png",
+        hideLogo: false,
+      })
+    );
+    expect(mocks.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailType: "response_notification",
+        auditContext: {
+          trigger: "response",
+          organizationId: "org-of-job",
+          surveyId: "survey",
+          responseId: "response",
+        },
+        rateLimit: { organizationId: "org-of-job" },
+        replyTo: "respondent@example.com",
+        to: "ada@example.com",
+      })
+    );
   });
 });

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
@@ -48,14 +49,30 @@ const webhookContext = (customer: Record<string, unknown>): TWorkflowRunContext 
   steps: { invite: { surveyInviteLink: inviteLink, surveyInviteId: "inv_1", isNewInvite: true } },
 });
 
+// The step's brand kit, resolved (ADR 0097).
+const stepStyle: TResolvedEmailStyle = {
+  brandColor: "#0f766e",
+  brandTextColor: "#ffffff",
+  cardBackgroundColor: "#ffffff",
+  cardTextColor: "#0f172a",
+  canvasBackgroundColor: "#e2e8f0",
+  canvasTextColor: "#334155",
+  logoUrl: null,
+  footerHtml: null,
+  fontFamily: "Arial, Helvetica, sans-serif",
+  showFormbricksBranding: true,
+};
+
+// The kit the style came from, as it is named when the step sends (ENG-7915).
+const stepBrandKit = { id: "clkitretail0000000000001", name: "Retail Banking" };
+
 const environment = (overrides: Partial<WorkflowRunEnvironment> = {}): WorkflowRunEnvironment => ({
   runId: "run_1",
   workflowId: "wf_1",
   workspaceId: "ws_1",
   configuredByUserId: "creator-1",
   surveyResponse: null,
-  logoUrl: "",
-  hideLogo: false,
+  emailStyles: new Map([["email", { style: stepStyle, brandKit: stepBrandKit }]]),
   allowedRecipientEmails: new Set(["team@example.com"]),
   secretValues: new Map(),
   rateLimit: { organizationId: "org_1", actorUserId: "creator-1" },
@@ -91,6 +108,31 @@ beforeEach(() => {
   sendEmail.mockResolvedValue(true);
 });
 
+describe("send_email in its brand kit (ADR 0097)", () => {
+  test("the email is built in the step's own email style", async () => {
+    await run(node(), webhookContext({ email: "lena@example.com" }));
+
+    expect(buildFixedHtml).toHaveBeenCalledWith(expect.objectContaining({ emailStyle: stepStyle }));
+  });
+
+  test("without a style loaded for the step it fails rather than send in another look", async () => {
+    const outcome = await run(
+      node(),
+      webhookContext({ email: "lena@example.com" }),
+      environment({ emailStyles: new Map() })
+    );
+
+    expect(outcome.status).toBe("failed");
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  test("the sent email keeps the kit it went out in, by id and name as named then (ENG-7915)", async () => {
+    const outcome = await run(node(), webhookContext({ email: "lena@example.com" }));
+
+    expect(outcome).toMatchObject({ status: "succeeded", output: { brandKit: stepBrandKit } });
+  });
+});
+
 describe("send_email to an address from the payload (ENG-7180)", () => {
   test("a Webhook run emails the payload address its invite link behind the author's text", async () => {
     const outcome = await run(node(), webhookContext({ email: "lena@example.com" }));
@@ -99,7 +141,12 @@ describe("send_email to an address from the payload (ENG-7180)", () => {
     expect(outcome).toEqual({
       status: "succeeded",
       error: null,
-      output: { messageId: expect.any(String), provider: "smtp", recipient: "lena@example.com" },
+      output: {
+        messageId: expect.any(String),
+        provider: "smtp",
+        recipient: "lena@example.com",
+        brandKit: stepBrandKit,
+      },
     });
     expect(buildFixedHtml).toHaveBeenCalledWith(
       expect.objectContaining({

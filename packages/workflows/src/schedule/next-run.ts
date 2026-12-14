@@ -80,6 +80,7 @@ export const getNextScheduledTime = (config: TScheduleTriggerConfig, after: Date
     case "days_of_week":
       return nextDayOfWeek(after, timeZone, schedule.days, schedule.time);
   }
+  throw new Error("Unhandled schedule type", { cause: schedule satisfies never });
 };
 
 /** What a run reads as `schedule.scheduledAt` and `schedule.date` (ADR 0086). */

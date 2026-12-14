@@ -25,7 +25,7 @@ export const useTtc = (
   isCurrentQuestion: boolean
 ) => {
   useEffect(() => {
-    if (!isCurrentQuestion) return;
+    if (!isCurrentQuestion) return undefined;
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {

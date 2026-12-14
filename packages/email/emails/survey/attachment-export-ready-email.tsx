@@ -4,10 +4,10 @@ import { EmailFooter } from "../../src/components/email-footer";
 import { EmailTemplate } from "../../src/components/email-template";
 import { exampleData } from "../../src/lib/example-data";
 import { t as mockT } from "../../src/lib/mock-translate";
-import { TEmailTemplateLegalProps } from "../../src/types/email";
+import { TEmailTemplateLegalProps, TEmailTemplateLogoProps } from "../../src/types/email";
 import { TFunction } from "../../src/types/translations";
 
-interface AttachmentExportReadyEmailProps extends TEmailTemplateLegalProps {
+interface AttachmentExportReadyEmailProps extends TEmailTemplateLegalProps, TEmailTemplateLogoProps {
   readonly surveyName: string;
   /** The archive's size, formatted for the reader ("5.7 GB"). */
   readonly archiveSize: string;
@@ -41,11 +41,13 @@ export function AttachmentExportReadyEmail({
   expiryDate,
   truncated,
   downloadLink,
+  logoUrl,
+  hideLogo,
   t = mockT,
   ...legalProps
 }: Readonly<AttachmentExportReadyEmailProps>): React.JSX.Element {
   return (
-    <EmailTemplate t={t} {...legalProps}>
+    <EmailTemplate logoUrl={logoUrl} hideLogo={hideLogo} t={t} {...legalProps}>
       <Container>
         <Heading>{t("emails.attachment_export_ready_email_heading")}</Heading>
         <Text className="text-sm">{t("emails.attachment_export_ready_email_text", { surveyName })}</Text>

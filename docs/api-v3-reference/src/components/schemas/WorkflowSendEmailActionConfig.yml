@@ -80,6 +80,12 @@ properties:
       holds any other Variable, text around the Variable, or a step that is not a
       Create survey invite step running before this one. When `to` is a Variable, the
       body may insert a Create survey invite link and nothing else.
+
+
+      A link is sent in the brand kit's Brand color. A link marked `data-button`
+      (`<a data-button href="https://example.com">Start the survey</a>`) is sent as a
+      button in Brand, its text in Brand text; it takes the same targets as a link. A
+      `style` attribute on any tag is removed.
   attachResponseData:
     type: boolean
   includeEmbeddedData:
@@ -98,4 +104,14 @@ properties:
   includeHiddenFields:
     type: boolean
     default: false
+  brandKitId:
+    type: string
+    format: cuid2
+    description: >-
+      The brand kit the email is sent in: its logo, colors and footer. Optional on create and update:
+      left out, a step keeps the kit it has, and a new step gets the workspace's default brand kit; a
+      later change of that default does not move it. Always returned. It must be one of the organization's kits available in
+      the workflow's workspace; any other kit is a **400** naming the step's `brandKitId`. A step that
+      keeps a kit which has since become unavailable is moved to the workspace's default kit, and a run
+      whose kit is gone sends in the workspace's default kit.
 additionalProperties: false

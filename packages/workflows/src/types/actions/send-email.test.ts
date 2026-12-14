@@ -307,6 +307,20 @@ describe("a fixed email may insert an invite link, and nothing else", () => {
     ).toEqual([]);
   });
 
+  test("a web address the author typed, as a link or a button, is accepted in a fixed email", () => {
+    // Fixed text: whoever calls the Secret URL chooses neither the address nor its wording.
+    expect(
+      enableIssues(
+        inviteDefinition({
+          email: {
+            to: payloadRecipient,
+            body: `<p>Read <a href="https://example.com/guide">our guide</a>.</p><p><a data-button href="https://example.com/help">Get help</a></p><p>${linkToken}</p>`,
+          },
+        })
+      )
+    ).toEqual([]);
+  });
+
   test("any other Variable in a fixed email's body is refused", () => {
     const problems = enableIssues(
       inviteDefinition({
@@ -342,5 +356,21 @@ describe("a fixed email may insert an invite link, and nothing else", () => {
         })
       )
     ).toEqual([]);
+  });
+});
+
+describe("brand kit (ADR 0097)", () => {
+  test("stores the step's brand kit, and saves a step without one for the server to fill in", () => {
+    const brandKitId = "clxk3p7cd000108l2a1b2c3d4";
+    expect(ZWorkflowSendEmailActionConfig.parse({ ...baseConfig, brandKitId })).toMatchObject({ brandKitId });
+    expect(ZWorkflowSendEmailActionConfig.parse(baseConfig)).not.toHaveProperty("brandKitId");
+  });
+
+  test("refuses a brand kit id that is not an id", () => {
+    const result = ZWorkflowDefinitionInputStrict.safeParse(
+      definitionWith({ ...baseConfig, brandKitId: "../other kit" })
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["nodes", 0, "config", "brandKitId"]);
   });
 });

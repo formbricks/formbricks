@@ -219,7 +219,7 @@ export const getDefaultLanguageCode = (survey: TJsWorkspaceStateSurvey): string 
   const defaultSurveyLanguage = survey.languages.find((surveyLanguage) => {
     return surveyLanguage.default;
   });
-  if (defaultSurveyLanguage) return defaultSurveyLanguage.language.code;
+  return defaultSurveyLanguage?.language.code;
 };
 
 /**

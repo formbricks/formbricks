@@ -18,6 +18,13 @@ When the trigger fires, the survey's [show conditions](/surveys/website-app-surv
 
 A click on a [creative](/surveys/creatives/overview) that opens the survey skips all of this; see [Surveys opened by a creative](#surveys-opened-by-a-creative).
 
+<Note>
+  Formbricks considers up to 250 live app surveys per workspace, newest first. Older ones don't show,
+  except a survey a creative opens. Apps on an older SDK, or connected to a Formbricks server older than
+  6.3, get the 30 newest instead (set with
+  [`SDK_SURVEY_LIMIT`](/self-hosting/configuration/environment-variables) on self-hosted instances).
+</Note>
+
 ## Level 0 — Always show
 
 Take a survey with **no targeting**, **no Cooldown Period**, and Recontact set to **"Keep showing while conditions match"**. Nothing gates it, so it shows **every time its trigger fires**. Simple, but usually too aggressive for anything but a persistent feedback button.

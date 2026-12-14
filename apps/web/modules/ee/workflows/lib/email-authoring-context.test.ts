@@ -12,7 +12,9 @@ const {
   mockGetIsContactsEnabled,
   mockGetOrganizationIdFromWorkspaceId,
   mockGetContactDirectoryUploadDestination,
+  mockCanManageBrandKits,
 } = vi.hoisted(() => ({
+  mockCanManageBrandKits: vi.fn(),
   mockGetContactDirectoryUploadDestination: vi.fn(),
   mockGetIsContactsEnabled: vi.fn(),
   mockGetOrganizationIdFromWorkspaceId: vi.fn(),
@@ -52,6 +54,7 @@ vi.mock("@/lib/utils/helper", () => ({
 vi.mock("@/modules/survey/lib/survey-auth", () => ({
   canReadSurveyInWorkspace: mockCanReadSurveyInWorkspace,
 }));
+vi.mock("@/modules/brand-kits/lib/authorization", () => ({ canManageBrandKits: mockCanManageBrandKits }));
 
 const WORKSPACE_ID = "cm9zr4wsp000508l8y6nh9r2v";
 const SURVEY_ID = "cm9zr4mps000008l8btfy1vtz";
@@ -86,6 +89,7 @@ describe("getWorkflowEmailAuthoringContext", () => {
     mockGetOrganizationIdFromWorkspaceId.mockResolvedValue("org1");
     mockGetIsContactsEnabled.mockResolvedValue(false);
     mockGetContactDirectoryUploadDestination.mockResolvedValue(null);
+    mockCanManageBrandKits.mockResolvedValue(false);
   });
 
   test("says whether the organization has the contacts licence, for the @ picker's Contact ID", async () => {
@@ -142,6 +146,24 @@ describe("getWorkflowEmailAuthoringContext", () => {
     const ctx = await getWorkflowEmailAuthoringContext({ workflowId: "wf1", workspaceId: WORKSPACE_ID });
 
     expect(ctx.isContactsEnabled).toBe(false);
+  });
+
+  test("says whether the viewer may edit the organization's brand kits, for the Brand kit card's link", async () => {
+    mockCanManageBrandKits.mockResolvedValue(true);
+    const manager = await getWorkflowEmailAuthoringContext({ workflowId: "wf1", workspaceId: WORKSPACE_ID });
+    expect(mockCanManageBrandKits).toHaveBeenCalledWith({ type: "user", id: "user1" }, "org1");
+    expect(manager).toMatchObject({ organizationId: "org1", canEditBrandKits: true });
+
+    mockCanManageBrandKits.mockResolvedValue(false);
+    const member = await getWorkflowEmailAuthoringContext({ workflowId: "wf1", workspaceId: WORKSPACE_ID });
+    expect(member.canEditBrandKits).toBe(false);
+
+    mockGetSession.mockResolvedValue(null);
+    const signedOut = await getWorkflowEmailAuthoringContext({
+      workflowId: "wf1",
+      workspaceId: WORKSPACE_ID,
+    });
+    expect(signedOut).toMatchObject({ organizationId: null, canEditBrandKits: false });
   });
 
   test("returns the bound survey + member/user/sender context for a same-workspace survey", async () => {

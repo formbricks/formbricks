@@ -11,6 +11,7 @@ import {
   hasWorkflowSaveFailedAtom,
   hydrateWorkflowEditorAtom,
   isWorkflowDirtyAtom,
+  setWorkflowAtom,
   setWorkflowNameAtom,
   workflowNameAtom,
   workflowSaveErrorAtom,
@@ -264,6 +265,126 @@ describe("save", () => {
       error_kind: "rejected",
       silent: false,
     });
+  });
+
+  test("sends the definition only over the version it read, and each save's own version to the next", async () => {
+    getWorkflow.mockResolvedValue({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:00.000Z" });
+    updateWorkflow
+      .mockResolvedValueOnce({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:01.000Z" })
+      .mockResolvedValueOnce({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:02.000Z" });
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+    await act(async () => {
+      store.set(setWorkflowNameAtom, "Renamed");
+    });
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    // The second save carries what the first one answered, so the editor never conflicts with itself.
+    expect(updateWorkflow.mock.calls.map(([, patch]) => (patch as { updatedAt?: string }).updatedAt)).toEqual(
+      ["2026-12-09T10:00:00.000Z", "2026-12-09T10:00:01.000Z"]
+    );
+    expect(store.get(workflowSaveErrorAtom)).toBeNull();
+  });
+
+  test("a refresh that brings another editor's definition leaves the precondition on the version this draft was read at", async () => {
+    getWorkflow.mockResolvedValue({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:00.000Z" });
+    updateWorkflow.mockResolvedValue(apiWorkflow);
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    // Another editor saved a different definition, then a webhook regeneration reread the workflow
+    // (use-workflow-webhook): the snapshot moves on, the draft here still holds the old definition.
+    await act(async () => {
+      store.set(setWorkflowAtom, {
+        ...apiWorkflow,
+        updatedAt: "2026-12-09T10:00:05.000Z",
+        definition: { ...apiWorkflow.definition, nodes: [{ id: "their-step" }] },
+      } as unknown as TWorkflowResource);
+    });
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    // The save is refused as changed elsewhere instead of writing over the other editor's steps.
+    expect(updateWorkflow).toHaveBeenCalledWith(
+      "wf-api",
+      expect.objectContaining({ updatedAt: "2026-12-09T10:00:00.000Z" })
+    );
+  });
+
+  test("a refresh that only moved the workflow's metadata takes its version, so the next save doesn't conflict", async () => {
+    getWorkflow.mockResolvedValue({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:00.000Z" });
+    updateWorkflow.mockResolvedValue(apiWorkflow);
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    // A webhook regeneration moves `updatedAt` and leaves the definition as it was.
+    await act(async () => {
+      store.set(setWorkflowAtom, {
+        ...apiWorkflow,
+        updatedAt: "2026-12-09T10:00:05.000Z",
+        definition: structuredClone(apiWorkflow.definition),
+      });
+    });
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    expect(updateWorkflow).toHaveBeenCalledWith(
+      "wf-api",
+      expect.objectContaining({ updatedAt: "2026-12-09T10:00:05.000Z" })
+    );
+  });
+
+  test("sends a name change on an enabled workflow without a precondition", async () => {
+    getWorkflow.mockResolvedValue({
+      ...apiWorkflow,
+      status: "enabled",
+      updatedAt: "2026-12-09T10:00:00.000Z",
+    });
+    updateWorkflow.mockResolvedValue({ ...apiWorkflow, status: "enabled" });
+
+    const { result } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    // A secret header Replace moves `updatedAt` without touching the definition; a rename must not 409.
+    expect(updateWorkflow).toHaveBeenCalledWith("wf-api", { name: "From API", description: "Desc" });
+  });
+
+  test("says the workflow changed elsewhere when the save is refused as stale", async () => {
+    getWorkflow.mockResolvedValue(apiWorkflow);
+    updateWorkflow.mockRejectedValue(
+      new V3ApiError({ status: 409, detail: "The workflow was modified since it was last read." })
+    );
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+    // The header pill quotes this, and the stale draft is not re-sent by itself.
+    expect(store.get(workflowSaveErrorAtom)).toEqual(
+      expect.objectContaining({ kind: "rejected", detail: "workspace.workflows.changed_elsewhere" })
+    );
+
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(toastError).toHaveBeenCalledWith("workspace.workflows.changed_elsewhere");
   });
 
   test("does not flag a failed state for a draft that never left the client", async () => {

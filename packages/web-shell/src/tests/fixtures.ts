@@ -102,6 +102,34 @@ export const makeWorkspaceState = (
 
 export type TWorkspaceState = ReturnType<typeof makeWorkspaceState>;
 
+/** The fields of a survey the Targeting list keeps (ADR 0101): what SDK Core decides with, no content. */
+const TARGETING_FIELDS = new Set([
+  "id",
+  "triggers",
+  "displayOption",
+  "displayLimit",
+  "recontactDays",
+  "displayPercentage",
+  "delay",
+  "segment",
+  "languages",
+  "autoSelectLanguage",
+  "showConditions",
+  "interactionRefresh",
+  "workspaceOverwrites",
+]);
+
+/** The Targeting list of a workspace state: the same envelope, its surveys without content. */
+const toTargetingList = (workspace: TWorkspaceState) => ({
+  ...workspace,
+  data: {
+    ...workspace.data,
+    surveys: workspace.data.surveys.map((survey) =>
+      Object.fromEntries(Object.entries(survey).filter(([field]) => TARGETING_FIELDS.has(field)))
+    ),
+  },
+});
+
 export const makeUserState = (
   data: Record<string, unknown> = {},
   expiresAt: string | null = inMinutes(30)
@@ -120,25 +148,62 @@ export const makeUserState = (
 
 export type TUserState = ReturnType<typeof makeUserState>;
 
-/** A fake Formbricks server: the environment and user endpoints, and every request it got. */
+/**
+ * A fake Formbricks server: the environment and user endpoints, and every request it got. With
+ * `hasTargetingList` it is a 6.3+ server, which also serves the Targeting list and each survey by id.
+ */
 export const createFakeServer = ({
   workspace,
   user = makeUserState(),
+  hasTargetingList = false,
 }: {
   workspace: TWorkspaceState;
   user?: TUserState;
+  hasTargetingList?: boolean;
 }) => {
   const requests: { method: string; url: string; body?: string }[] = [];
-  const fetch = (input: string, init: { method?: string; body?: string } = {}): Promise<Response> => {
+  const fetch = (
+    input: string,
+    init: { method?: string; body?: string; headers?: Record<string, string> } = {}
+  ): Promise<Response> => {
     const method = init.method ?? "GET";
     requests.push({ method, url: input, body: init.body });
+    // Like a browser on a customer's site: a request that needs a CORS preflight fails as a network error
+    // when the server has no route for it, since the preflight then gets a 404 (a server older than 6.3
+    // has no `/targeting`).
+    if (needsPreflight(init.headers) && !hasRoute(input, method)) {
+      return Promise.reject(new TypeError("Failed to fetch"));
+    }
     if (method === "GET" && input.includes("/environment")) {
       return Promise.resolve(new Response(JSON.stringify({ data: workspace }), { status: 200 }));
+    }
+    if (hasTargetingList && method === "GET" && input.includes("/targeting")) {
+      return Promise.resolve(
+        new Response(JSON.stringify({ data: toTargetingList(workspace) }), { status: 200 })
+      );
+    }
+    const survey = workspace.data.surveys.find(({ id }) => input.endsWith(`/surveys/${id}`));
+    if (hasTargetingList && method === "GET" && survey) {
+      return Promise.resolve(new Response(JSON.stringify({ data: survey }), { status: 200 }));
     }
     if (method === "POST" && input.endsWith("/user")) {
       return Promise.resolve(new Response(JSON.stringify({ data: { state: user } }), { status: 200 }));
     }
     return Promise.resolve(new Response("{}", { status: 404 }));
   };
+  const hasRoute = (url: string, method: string): boolean =>
+    url.includes("/environment") ||
+    (method === "POST" && url.endsWith("/user")) ||
+    (hasTargetingList && (url.includes("/targeting") || url.includes("/surveys/")));
   return { fetch, requests };
 };
+
+/** Headers a browser sends cross-origin without a preflight; a `Content-Type` only for form-like types. */
+const needsPreflight = (headers: Record<string, string> = {}): boolean =>
+  Object.entries(headers).some(([name, value]) => {
+    const lower = name.toLowerCase();
+    if (lower === "content-type") {
+      return !/^(text\/plain|multipart\/form-data|application\/x-www-form-urlencoded)\b/i.test(value);
+    }
+    return !["accept", "accept-language", "content-language"].includes(lower);
+  });

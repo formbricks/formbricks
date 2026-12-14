@@ -176,14 +176,22 @@ const ISSUE_MESSAGES: Record<
     t("workspace.surveys.import.issues.targeting_detached", { segment: param(issue, "segment") }),
   texts_updated: (issue, t) => t("workspace.surveys.import.issues.texts_updated", { count: count(issue) }),
   sheet_row_skipped: (issue, t) => getSkippedRowMessage(issue, t),
-  sheet_language_skipped: (issue, t) =>
-    param(issue, "cause") === "not_in_survey"
-      ? t("workspace.surveys.import.issues.sheet_language_skipped_not_in_survey", {
-          code: param(issue, "code"),
-        })
-      : t("workspace.surveys.import.issues.sheet_language_skipped_column_missing", {
-          code: param(issue, "code"),
-        }),
+  sheet_language_skipped: (issue, t) => {
+    const code = param(issue, "code");
+    switch (param(issue, "cause")) {
+      case "not_in_survey":
+        return t("workspace.surveys.import.issues.sheet_language_skipped_not_in_survey", { code });
+      case "duplicate":
+        return t("workspace.surveys.import.issues.sheet_language_skipped_duplicate", { code });
+      case "ambiguous":
+        return t("workspace.surveys.import.issues.sheet_language_skipped_ambiguous", {
+          code,
+          headers: param(issue, "headers"),
+        });
+      default:
+        return t("workspace.surveys.import.issues.sheet_language_skipped_column_missing", { code });
+    }
+  },
   sheet_question_added: (issue, t) =>
     t("workspace.surveys.import.issues.sheet_question_added", { row: param(issue, "row") }),
   sheet_option_added: (issue, t) =>

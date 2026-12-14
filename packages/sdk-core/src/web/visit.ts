@@ -6,7 +6,7 @@ import {
 import { emitDebugSurveyEvent, isDebugEnabled } from "@/lib/common/debug";
 import { emitDebugEventToShell } from "@/lib/common/events";
 import { Logger } from "@/lib/common/logger";
-import type { TWorkspaceStateSurvey } from "@/types/config";
+import type { TTargetingSurvey } from "@/types/config";
 import type { TDebugSurveyEvent } from "@/types/debug";
 import type { TPageFacts, TVisitEvent } from "@/web/messages";
 import { WEB_STORAGE_KEYS } from "@/web/messages";
@@ -105,7 +105,7 @@ export const getShowConditionsContext = (): TShowConditionsContext => {
  * site grows and an SPA can change page in between. A survey without conditions always passes.
  */
 export const passesShowConditions = (
-  survey: TWorkspaceStateSurvey,
+  survey: TTargetingSurvey,
   action: string | undefined,
   stage: TDebugSurveyEvent["stage"]
 ): boolean => {

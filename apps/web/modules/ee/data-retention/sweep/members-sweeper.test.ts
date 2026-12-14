@@ -207,6 +207,7 @@ describe("createMembersSweeper: notices", () => {
     expect(sendMemberRetentionNoticeEmail).toHaveBeenCalledWith({
       email: "alice@example.com",
       locale: "de-DE",
+      organizationId: "clorg",
       organizationName: "Acme",
       deactivateDate: "9. März 2030",
     });

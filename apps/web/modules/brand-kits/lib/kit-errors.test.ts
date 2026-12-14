@@ -20,6 +20,8 @@ import {
 const usage: TBrandKitUsage = {
   surveys: [{ id: "s1", name: "Survey", workspaceId: "ws1", workspaceName: "Workspace" }],
   surveyCount: 1,
+  workflows: [],
+  workflowCount: 0,
   workspaces: [{ id: "ws1", name: "Workspace" }],
   isOrganizationDefault: false,
 };

@@ -9,6 +9,7 @@ import {
   UNSPLASH_ACCESS_KEY,
 } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
+import { getUser } from "@/lib/user/service";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
@@ -20,17 +21,24 @@ import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { BrandKitsQueryClientProvider } from "../components/brand-kits-query-client-provider";
 import { BrandKitEditor } from "../components/editor/brand-kit-editor";
 import { assertCanManageBrandKit } from "../lib/authorization";
+import { getInitialEditorTab } from "../lib/email-tab";
 import { getBrandKit, getBrandKitPreviewWorkspaceId } from "../lib/kits";
+import { getShowFormbricksBrandingInRespondentEmails } from "../lib/respondent-email-branding";
 
 /**
  * The full-page kit editor (ENG-7662), outside the settings shell like the survey editor. Owners and
  * managers only (`brandKit.manage`); a kit of another organization is not found. The kit is read here once
- * as the query's initial data; later reads and the save go through the internal kit endpoints.
+ * as the query's initial data; later reads and the save go through the internal kit endpoints. `?tab=email`
+ * opens the Email tab (`brandKitEditorPath`).
  */
 export const BrandKitEditorPage = async (
-  props: Readonly<{ params: Promise<{ organizationId: string; brandKitId: string }> }>
+  props: Readonly<{
+    params: Promise<{ organizationId: string; brandKitId: string }>;
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+  }>
 ) => {
   const { organizationId, brandKitId } = await props.params;
+  const { tab } = await props.searchParams;
   const t = await getTranslate();
 
   await redirectBillingRoleFromRestrictedOrgSettings(organizationId);
@@ -56,9 +64,12 @@ export const BrandKitEditorPage = async (
     );
   }
 
-  const [isCustomCssPlanAllowed, isRemoveBrandingAllowed] = await Promise.all([
+  const [isCustomCssPlanAllowed, isRemoveBrandingAllowed, showFormbricksBranding, user] = await Promise.all([
     getCustomCssPlanAllowed(organization.id),
     getRemoveBrandingPermission(organization.id),
+    getShowFormbricksBrandingInRespondentEmails(organization.id),
+    // The Email tab's preview is addressed to the signed-in user, as its test email is.
+    getUser(session.user.id),
   ]);
   const billingHref = IS_FORMBRICKS_CLOUD ? `/organizations/${organization.id}/settings/billing` : null;
 
@@ -81,6 +92,9 @@ export const BrandKitEditorPage = async (
           isRemoveBrandingAllowed={isRemoveBrandingAllowed}
           isFormbricksCloud={IS_FORMBRICKS_CLOUD}
           upgradeHref={billingHref ?? ENTERPRISE_LICENSE_REQUEST_FORM_URL}
+          initialTab={getInitialEditorTab(tab)}
+          userEmail={user?.email ?? ""}
+          showFormbricksBranding={showFormbricksBranding}
         />
       </BrandKitsQueryClientProvider>
     </div>

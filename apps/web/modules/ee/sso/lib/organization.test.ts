@@ -32,6 +32,7 @@ describe("getFirstOrganization", () => {
       defaultBrandKitId: null,
       linkSurveyBranding: true,
       inAppSurveyBranding: true,
+      emailBranding: true,
     };
     vi.mocked(prisma.organization.findFirst).mockResolvedValue(org);
     const result = await getFirstOrganization();

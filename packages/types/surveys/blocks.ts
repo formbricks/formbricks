@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ZId } from "../common";
+import { ZSurveyStructureId } from "../common";
 import { ZI18nString } from "../i18n";
 import { ZSurveyElementId, ZSurveyElements } from "./elements";
 import { ZExpressionValue } from "./expressions";
@@ -11,11 +11,11 @@ import {
 } from "./logic";
 import { PRESELECT_ANSWER_MAX_CHOICE_ID_LENGTH, PRESELECT_ANSWER_MAX_TEXT_LENGTH } from "./preselect-answer";
 
-export const ZSurveyBlockId = ZId;
+export const ZSurveyBlockId = ZSurveyStructureId;
 
 // Block Logic - Actions
 const ZActionCalculateBase = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   objective: z.literal("calculate"),
   variableId: z.string(),
 });
@@ -101,7 +101,7 @@ export type TSurveyBlockLogicActionObjective =
 // RequireAnswer action - targets element IDs
 
 export const ZActionRequireAnswer = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   objective: z.literal("requireAnswer"),
   target: z
     .string()
@@ -124,7 +124,7 @@ export type TActionRequireAnswer = z.infer<typeof ZActionRequireAnswer>;
 // JumpToBlock action - targets block IDs (CUIDs)
 
 export const ZActionJumpToBlock = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   objective: z.literal("jumpToBlock"),
   target: z
     .string()
@@ -147,7 +147,7 @@ export type TActionJumpToBlock = z.infer<typeof ZActionJumpToBlock>;
 // sees nothing. It takes no target, and is refused in the rules before the first question.
 
 export const ZActionMarkLowQuality = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   objective: z.literal("markLowQuality"),
 });
 
@@ -171,7 +171,7 @@ const ZPreselectTarget = z
   });
 
 export const ZActionPreselectAnswer = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   objective: z.literal("preselectAnswer"),
   target: ZPreselectTarget,
   value: z.discriminatedUnion("type", [
@@ -224,7 +224,7 @@ export type TSurveyBlockLogicAction = z.infer<typeof ZSurveyBlockLogicAction>;
 // Block Logic
 
 export const ZSurveyBlockLogic = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   conditions: ZConditionGroup,
   actions: z.array(ZSurveyBlockLogicAction),
 });

@@ -126,7 +126,7 @@ describe("toRunDetailRows", () => {
           }),
           step({
             stepId: "email",
-            detail: { kind: "send_email", recipient: null, subject: null },
+            detail: { kind: "send_email", recipient: null, subject: null, brandKit: null },
           }),
         ],
       }),
@@ -292,7 +292,7 @@ describe("toRunDetailRows", () => {
     expect(onGold).toMatchObject({ switchBranch: { isDefault: false, name: "Gold", number: 1 } });
   });
 
-  test("a sent email shows its recipient and subject", () => {
+  test("a sent email shows its recipient, subject and the kit it went out in (ENG-7915)", () => {
     const [, email] = toRunDetailRows(
       buildRun({
         steps: [
@@ -302,6 +302,7 @@ describe("toRunDetailRows", () => {
               kind: "send_email",
               recipient: "lena@example.com",
               subject: "How was your call?",
+              brandKit: { id: "clkitretail0000000000001", name: "Retail Banking" },
             },
           }),
         ],
@@ -314,7 +315,24 @@ describe("toRunDetailRows", () => {
       badge: "succeeded",
       recipient: "lena@example.com",
       subject: "How was your call?",
+      brandKitName: "Retail Banking",
     });
+  });
+
+  test("an email recorded before kits were kept names no kit", () => {
+    const [, email] = toRunDetailRows(
+      buildRun({
+        steps: [
+          step({
+            stepId: "email",
+            detail: { kind: "send_email", recipient: "lena@example.com", subject: "Hi", brandKit: null },
+          }),
+        ],
+      }),
+      definition
+    );
+
+    expect(email).toMatchObject({ kind: "send_email", brandKitName: null });
   });
 
   test("in a Test run, a succeeded email reads 'would send', an HTTP request 'would call'; a failed one stays failed", () => {

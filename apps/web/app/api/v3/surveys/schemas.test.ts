@@ -928,12 +928,12 @@ describe("ZV3CreateSurveyBody", () => {
         const params = formatV3ZodInvalidParams(result.error, "body");
         expect(params).toHaveLength(V3_INVALID_PARAMS_MAX);
         expect(params[0]).toMatchObject({
-          name: "blocks.0.elements.0.id",
+          name: "blocks.0.elements.0.type",
           code: "missing_required_field",
         });
-        // 1,000 elements x 4 missing fields, minus the 49 listed.
+        // 1,000 elements x 3 missing fields (create generates the id, ENG-7264), minus the 49 listed.
         expect(params.at(-1)?.reason).toBe(
-          "3951 further problems with this survey document were not reported; fix the ones above and retry"
+          "2951 further problems with this survey document were not reported; fix the ones above and retry"
         );
       }
     });
@@ -944,7 +944,7 @@ describe("ZV3CreateSurveyBody", () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const params = formatV3ZodInvalidParams(result.error, "body");
-        expect(params).toHaveLength(48);
+        expect(params).toHaveLength(36);
         expect(params.every((param) => param.code === "missing_required_field")).toBe(true);
       }
     });
@@ -1366,15 +1366,9 @@ describe("ZV3CreateSurveyBody", () => {
     });
   });
 
-  test("reports missing required ending fields before shared ending union errors", () => {
-    const result = ZV3CreateSurveyBody.safeParse({
-      ...validCreateBody,
-      endings: [
-        {
-          type: "endScreen",
-          headline: { "en-US": "Thanks!" },
-        },
-      ],
+  test("still reports a missing ending id on patch, where endings keep their ids", () => {
+    const result = ZV3PatchSurveyBody.safeParse({
+      endings: [{ type: "endScreen", headline: { "en-US": "Thanks!" } }],
     });
 
     expect(result.success).toBe(false);
@@ -1581,29 +1575,6 @@ describe("ZV3PatchSurveyBody", () => {
       message: "Language 'gu' is not a valid locale code",
       path: ["languages", 0, "code"],
     });
-  });
-
-  test("does not generate missing ids for canonical patch documents", () => {
-    const result = ZV3PatchSurveyBody.safeParse({
-      blocks: [
-        {
-          name: "Missing ID Block",
-          elements: validCreateBody.blocks[0].elements,
-        },
-      ],
-      variables: [
-        {
-          name: "score",
-          type: "number",
-          value: 0,
-        },
-      ],
-    });
-
-    expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(
-      expect.arrayContaining(["blocks.0.id", "variables.0.id"])
-    );
   });
 
   test("rejects distribution and targeting when patching a link survey", () => {

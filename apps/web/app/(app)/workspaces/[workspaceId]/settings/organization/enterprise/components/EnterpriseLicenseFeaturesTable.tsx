@@ -27,12 +27,6 @@ const getFeatureDefinitions = (t: TFunction): TFeatureDefinition[] => {
         "https://formbricks.com/docs/self-hosting/advanced/enterprise-features/hide-powered-by-formbricks",
     },
     {
-      key: "whitelabel",
-      labelKey: t("workspace.settings.enterprise.whitelabel_email_follow_ups"),
-      docsUrl:
-        "https://formbricks.com/docs/self-hosting/advanced/enterprise-features/whitelabel-email-follow-ups",
-    },
-    {
       key: "accessControl",
       labelKey: t("workspace.settings.enterprise.teams_and_access_roles"),
       docsUrl: "https://formbricks.com/docs/self-hosting/advanced/enterprise-features/team-access",

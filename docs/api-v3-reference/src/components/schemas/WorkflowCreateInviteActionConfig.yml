@@ -80,7 +80,8 @@ properties:
     default: reject
     description: >-
       `reject`: no matching contact fails the step. `createWithoutContact`: the invite is made without
-      a contact and `contactId` is empty. Neither covers a lapsed contacts licence, which always fails
+      a contact, `contactId` is empty and `steps.<id>.isContactFound` is false, so a later If/else or
+      Filter can branch on it. Neither covers a lapsed contacts licence, which always fails
       the step.
   externalReference:
     type: string

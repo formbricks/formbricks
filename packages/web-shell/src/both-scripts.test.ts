@@ -33,7 +33,11 @@ interface TPageFormbricks {
   track: (code: string) => Promise<void>;
 }
 
-type TRenderProps = { survey: { id: string }; onDisplayCreated: () => void };
+type TRenderProps = {
+  survey: { id: string };
+  onDisplayCreated: () => void;
+  onResponseCreated: (responseId?: string) => void;
+};
 
 // Every app survey has a segment; an identified user sees only the ones the server says they are in.
 const SEGMENT = { id: "segment-all", hasFilters: false };
@@ -43,15 +47,18 @@ const SURVEYS = [
 ];
 const USER = makeUserState({ userId: "user-1", contactId: "contact-1", segments: [SEGMENT.id] });
 
-/** One page load: a fresh window, the fake server behind `fetch`, a fake renderer, and the given storage. */
-const loadPage = (saved: string | null = null) => {
+/**
+ * One page load: a fresh window, the fake server behind `fetch`, a fake renderer, and the given storage.
+ * `hasTargetingList` makes the server 6.3+ (ADR 0101).
+ */
+const loadPage = (saved: string | null = null, { hasTargetingList = false } = {}) => {
   const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {
     url: "https://shop.example.test/",
     runScripts: "outside-only",
     pretendToBeVisual: true,
   });
   const page = dom.window;
-  const server = createFakeServer({ workspace: makeWorkspaceState(SURVEYS), user: USER });
+  const server = createFakeServer({ workspace: makeWorkspaceState(SURVEYS), user: USER, hasTargetingList });
   const warn = vi.fn();
   page.console.warn = warn;
   page.console.error = vi.fn();
@@ -253,4 +260,80 @@ describe("a workspace the web shell saved is never reused by the old JS Core", (
     });
     expect(new Date(oldJsCoreExpiry).getTime()).toBeGreaterThan(Date.now());
   });
+});
+
+/*
+ * ENG-7906: on a 6.3+ server the web shell saves the Targeting list under `targeting`, and beside it an
+ * expired `workspace` with no surveys, so the old JS Core refetches and keeps the user.
+ */
+describe("the old JS Core after the web shell saved a Targeting list", () => {
+  type TSaved = {
+    workspace: { expiresAt: string; data: { surveys: unknown[] } };
+    targeting?: { data: { surveys: Record<string, unknown>[] } };
+    user: { data: { userId: string | null; displays: { surveyId: string }[]; responses: string[] } };
+  };
+  const parse = (saved: string | null) => JSON.parse(saved ?? "{}") as TSaved;
+  const surveyRequests = (page: ReturnType<typeof loadPage>) =>
+    page.server.requests.filter((request) => request.url.includes("/surveys/"));
+
+  test("the old JS Core refetches, shows a survey and keeps the history; a show-once survey stays hidden on the web shell", async () => {
+    // Page 1, web shell on a 6.3+ server: identifies the user, shows survey A, which gets a display and a response.
+    const first = loadPage(null, { hasTargetingList: true });
+    first.run(webShellFile);
+    await first.setup();
+    await first.formbricks().setUserId("user-1");
+    await vi.waitFor(() => {
+      expect(first.saved()).toContain('"userId":"user-1"');
+    });
+    await first.formbricks().track("a");
+    await vi.waitFor(() => {
+      expect(first.renders.map((render) => render.survey.id)).toEqual(["survey-a"]);
+    });
+    first.renders[0].onDisplayCreated();
+    first.renders[0].onResponseCreated("response-1");
+    await vi.waitFor(() => {
+      expect(parse(first.saved()).user.data.responses).toEqual(["survey-a"]);
+    });
+    expect(environmentRequests(first)).toEqual([]);
+    const savedByFirst = parse(first.saved());
+    expect(savedByFirst.targeting?.data.surveys.map((survey) => survey.id)).toEqual(["survey-a", "survey-b"]);
+    expect(savedByFirst.targeting?.data.surveys[0]).not.toHaveProperty("questions");
+    expect(savedByFirst.workspace.data.surveys).toEqual([]);
+    expect(new Date(savedByFirst.workspace.expiresAt).getTime()).toBeLessThan(Date.now());
+
+    // Page 2, old JS Core: refetches the environment, keeps A hidden (answered), shows B once.
+    const second = loadPage(first.saved(), { hasTargetingList: true });
+    second.run(oldJsCoreFile);
+    await second.setup();
+    expect(environmentRequests(second)).toHaveLength(1);
+    await second.formbricks().track("a");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(second.renders).toEqual([]);
+    await second.formbricks().track("b");
+    await vi.waitFor(() => {
+      expect(second.renders.map((render) => render.survey.id)).toEqual(["survey-b"]);
+    });
+    second.renders[0].onDisplayCreated();
+    await vi.waitFor(() => {
+      expect(parse(second.saved()).user.data.displays).toHaveLength(2);
+    });
+    const savedBySecond = parse(second.saved());
+    expect(savedBySecond.user.data).toMatchObject({ userId: "user-1", responses: ["survey-a"] });
+    expect(savedBySecond.user.data.displays.map((display) => display.surveyId)).toEqual([
+      "survey-a",
+      "survey-b",
+    ]);
+    expect(savedBySecond.targeting).toEqual(savedByFirst.targeting);
+
+    // Page 3, web shell: reads its Targeting list, fetches nothing at setup, and neither survey shows.
+    const third = loadPage(second.saved(), { hasTargetingList: true });
+    third.run(webShellFile);
+    await third.setup();
+    expect(third.server.requests).toEqual([]);
+    await third.formbricks().track("b");
+    await third.formbricks().track("a");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(third.renders).toEqual([]);
+    expect(surveyRequests(third)).toEqual([]);
+  }, 30_000);
 });

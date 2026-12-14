@@ -30,7 +30,6 @@ import {
   getMultipleBrandKitsPermission,
   getOrganizationWorkspacesLimit,
   getRemoveBrandingPermission,
-  getWhiteLabelPermission,
 } from "./utils";
 
 vi.mock("@/lib/constants", async (importOriginal) => {
@@ -133,35 +132,11 @@ describe("License Utils", () => {
       expect(result).toBe(true);
     });
 
-    test("returns self-hosted whitelabel permission from active license feature", async () => {
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({
-        ...defaultLicense,
-        features: { ...defaultFeatures, whitelabel: true },
-      });
-
-      const result = await getWhiteLabelPermission("org_1");
-
-      expect(result).toBe(true);
-    });
-
     test("uses cloud hide-branding entitlement for remove-branding", async () => {
       vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
       vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
 
       const result = await getRemoveBrandingPermission("org_1");
-
-      expect(result).toBe(true);
-      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(
-        "org_1",
-        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.HIDE_BRANDING
-      );
-    });
-
-    test("uses cloud hide-branding entitlement for whitelabel", async () => {
-      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
-      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
-
-      const result = await getWhiteLabelPermission("org_1");
 
       expect(result).toBe(true);
       expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith(

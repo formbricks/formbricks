@@ -1,5 +1,5 @@
 import type { TSurveyProps } from "@/bridge/types";
-import type { TWorkspaceState, TWorkspaceStateSurvey } from "@/types/config";
+import type { TTargetingSurvey, TWorkspaceState, TWorkspaceStateSurvey } from "@/types/config";
 
 /**
  * Where the web build plugs its web-only rules into the code both builds share: show conditions, visit
@@ -28,7 +28,7 @@ export interface TWebExtensions {
    * (`"beforeShow"`). Without the hook every survey passes.
    */
   passesShowConditions?: (
-    survey: TWorkspaceStateSurvey,
+    survey: TTargetingSurvey,
     action: string | undefined,
     stage: "trigger" | "beforeShow"
   ) => boolean;

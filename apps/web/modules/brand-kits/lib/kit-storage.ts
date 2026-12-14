@@ -23,13 +23,27 @@ import type { TBrandKitImageField } from "./kit-errors";
 
 type TDb = Prisma.TransactionClient | typeof prisma;
 
-/** The image fields of a kit, as stored. */
+/** The image fields of a kit, as stored. Of the email style (`email`), only its own logo is an image. */
 export type TBrandKitImageFields = Readonly<{
   logo: unknown;
   faviconUrl: string | null;
   linkPreviewImageUrl: string | null;
   styling: unknown;
+  email: unknown;
 }>;
+
+/** The URL of an email style's own logo (`{ logo: { type: "custom", url } }`); `null` for any other. */
+const emailLogoUrlOf = (email: unknown): string | null => {
+  if (typeof email !== "object" || email === null) return null;
+  const logo = (email as { logo?: unknown }).logo;
+  if (typeof logo !== "object" || logo === null) return null;
+  const { type, url } = logo as { type?: unknown; url?: unknown };
+  return type === "custom" && typeof url === "string" ? url : null;
+};
+
+/** The part of an image field that can name a file: the email style's logo URL, any other field whole. */
+const imageValueOf = (field: TBrandKitImageField, value: unknown): unknown =>
+  field === "email" ? emailLogoUrlOf(value) : value;
 
 const MAX_JSON_DEPTH = 8;
 
@@ -72,6 +86,7 @@ const IMAGE_FIELDS: ReadonlyArray<TBrandKitImageField> = [
   "faviconUrl",
   "linkPreviewImageUrl",
   "styling",
+  "email",
 ];
 
 /**
@@ -82,7 +97,7 @@ const IMAGE_FIELDS: ReadonlyArray<TBrandKitImageField> = [
 export const kitImageStorageIds = (brandKitId: string, update: Partial<TBrandKitImageFields>): string[] => {
   const ids = new Set<string>();
   for (const field of IMAGE_FIELDS) {
-    for (const url of stringsIn(update[field])) {
+    for (const url of stringsIn(imageValueOf(field, update[field]))) {
       const storageId = parseStorageFileUrl(url)?.storageId;
       if (storageId && storageId !== brandKitId) ids.add(storageId);
     }
@@ -138,14 +153,24 @@ export const findUnplaceableKitImageField = (
   };
   return (
     IMAGE_FIELDS.find(
-      (field) => update[field] !== undefined && !stringsIn(update[field]).every(isPlaceable)
+      (field) =>
+        update[field] !== undefined && !stringsIn(imageValueOf(field, update[field])).every(isPlaceable)
     ) ?? null
   );
 };
 
-/** Every public storage file a kit shows: its logo, favicon, link preview image and styling (background). */
+/**
+ * Every public storage file a kit shows: its logo, favicon, link preview image, styling (background) and
+ * email logo.
+ */
 export const brandKitImageKeys = (kit: TBrandKitImageFields): Set<string> =>
-  publicStorageKeysIn([kit.logo, kit.faviconUrl, kit.linkPreviewImageUrl, kit.styling]);
+  publicStorageKeysIn([
+    kit.logo,
+    kit.faviconUrl,
+    kit.linkPreviewImageUrl,
+    kit.styling,
+    emailLogoUrlOf(kit.email),
+  ]);
 
 const storageIdOf = (key: string): string => key.slice(0, key.indexOf("/"));
 
@@ -167,11 +192,12 @@ const readKitReferences = async (
   const references = new Map<string, string[]>();
   if (storageIds.length === 0) return references;
   const kits = await db.$queryRaw<(TBrandKitImageFields & { id: string })[]>`
-    SELECT "id", "logo", "faviconUrl", "linkPreviewImageUrl", "styling" FROM "BrandKit"
+    SELECT "id", "logo", "faviconUrl", "linkPreviewImageUrl", "styling", "email" FROM "BrandKit"
     WHERE "organizationId" = ${organizationId}
       AND "id" <> ${exceptBrandKitId ?? ""}
-      AND concat_ws(' ', "logo"::TEXT, "faviconUrl", "linkPreviewImageUrl", "styling"::TEXT)
-        LIKE ANY(${storagePatterns(storageIds)}::TEXT[])
+      AND concat_ws(
+        ' ', "logo"::TEXT, "faviconUrl", "linkPreviewImageUrl", "styling"::TEXT, "email"->'logo'->>'url'
+      ) LIKE ANY(${storagePatterns(storageIds)}::TEXT[])
   `;
   const wanted = new Set(storageIds);
   for (const kit of kits) {
@@ -310,7 +336,9 @@ export const isBrandKitImageFile = async (storageId: string, fileName: string): 
   const retained = await prisma.brandKitRetainedFile.findMany({
     where: { storageKey },
     select: {
-      brandKit: { select: { logo: true, faviconUrl: true, linkPreviewImageUrl: true, styling: true } },
+      brandKit: {
+        select: { logo: true, faviconUrl: true, linkPreviewImageUrl: true, styling: true, email: true },
+      },
     },
     take: BRAND_KIT_ORGANIZATION_LIMIT,
   });

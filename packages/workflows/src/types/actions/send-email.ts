@@ -70,7 +70,12 @@ export const ZWorkflowSendEmailActionConfig = z
     from: z.email(),
     replyTo: z.array(z.email()),
     subject: z.string().max(MAX_SUBJECT_LENGTH),
-    body: z.string().max(MAX_BODY_LENGTH),
+    body: z
+      .string()
+      .max(MAX_BODY_LENGTH)
+      .describe(
+        'Email body as HTML. Only p, span, b, strong, i, em, a, br, ul, ol and li are sent; other tags and every style attribute are removed. A link (<a href="https://example.com">Read more</a>) is sent in the brand kit\'s Brand color. A link marked data-button (<a data-button href="https://example.com">Start the survey</a>) is sent as a button in Brand, its text in Brand text. A link or button may target a web address, a Create survey invite step\'s link (#recall:steps.<stepId>.surveyInviteLink/fallback:#) or, in a Response completed workflow, the response link (#recall:response.responseLink/fallback:#), each as the whole href; enabling refuses any other Variable in an href.'
+      ),
     attachResponseData: z.boolean(),
     includeEmbeddedData: z
       .boolean()
@@ -84,6 +89,15 @@ export const ZWorkflowSendEmailActionConfig = z
         "Deprecated: use includeEmbeddedData. Accepted until v7.0.0, never together with includeEmbeddedData.",
     }),
     includeHiddenFields: z.boolean().optional(),
+    // ADR 0097: the step's brand kit. Optional so API and MCP writes may leave it out (the server stores
+    // the Workspace default kit) and so a step a previous release saved still loads; a step without one
+    // sends with the Workspace default kit.
+    brandKitId: z
+      .cuid2()
+      .optional()
+      .describe(
+        "The brand kit the email is sent in. Left out on a write, the step keeps its kit, and a new step gets the workspace's default brand kit; it is always returned. Must be a kit available in the workflow's workspace (400 otherwise)."
+      ),
   })
   .superRefine((config, ctx) => {
     // ADR 0050: an old and a new name are never mixed, so it is never unclear which one wins.
@@ -113,3 +127,9 @@ export const ZWorkflowSendEmailActionNode = ZWorkflowNodeBase.extend({
 });
 
 export type TWorkflowSendEmailActionNode = z.infer<typeof ZWorkflowSendEmailActionNode>;
+
+/** Whether a node of any definition (draft or executable) is a Send email step. */
+export const isSendEmailStep = <TNode extends { type: string }>(
+  node: TNode
+): node is Extract<TNode, { type: "action"; actionType: typeof WORKFLOW_ACTIONS.SEND_EMAIL }> =>
+  node.type === "action" && "actionType" in node && node.actionType === WORKFLOW_ACTIONS.SEND_EMAIL;

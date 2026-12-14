@@ -721,7 +721,9 @@ export const FlowView = ({
   );
 
   return (
-    <div ref={setPopoverBoundary} className="mt-12 w-full px-5 py-4">
+    // The popovers' collision boundary: at least as tall as the editor column (less the top margin), so
+    // a popover on a short survey can grow to the column's bottom rather than stop where the blocks end.
+    <div ref={setPopoverBoundary} className="mt-12 min-h-[calc(100%-3rem)] w-full px-5 py-4">
       <ShowIfPopoverBoundary.Provider value={popoverBoundary}>
         <FlowOutline
           actions={

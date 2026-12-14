@@ -6,7 +6,9 @@ import { getIsSetup } from "@/lib/common/status";
 import { filterSurveys, isNowExpired } from "@/lib/common/utils";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { UpdateQueue } from "@/lib/user/update-queue";
+import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
 import { fetchWorkspaceState } from "@/lib/workspace/state";
+import type { TConfig } from "@/types/config";
 import { type NetworkError, type Result, err, okVoid } from "@/types/error";
 
 // Setup from a kept saved state: its refresh, and the 60 s recovery check when that refresh fails.
@@ -26,7 +28,17 @@ const refreshWorkspace = async (
 ): Promise<Result<void, NetworkError>> => {
   const logger = Logger.getInstance();
   const config = Config.getInstance();
-  if (!always && !isNowExpired(new Date(config.get().workspace.expiresAt))) return okVoid();
+  if (!always && !isNowExpired(new Date(getActiveState(config.get()).expiresAt))) {
+    // A fresh Targeting list saved without a `workspace` still gets the one older readers need to keep the user.
+    const saved = config.get();
+    if (saved.targeting && !(saved as Partial<TConfig>).workspace) {
+      config.update({
+        ...saved,
+        ...placeFetchedState(null, { state: saved.targeting, isTargetingList: true }),
+      });
+    }
+    return okVoid();
+  }
 
   logger.debug(always ? "Refetching workspace state" : "Workspace state expired. Syncing.");
   const workspaceResponse = await fetchWorkspaceState(target);
@@ -53,9 +65,9 @@ const refreshWorkspace = async (
       responseMessage: "Setup moved on",
     });
   }
-  const workspace = workspaceResponse.data;
-  logger.debug(`Fetched ${workspace.data.surveys.length.toString()} surveys from the backend`);
-  config.update({ ...current, workspace });
+  const { state } = workspaceResponse.data;
+  logger.debug(`Fetched ${state.data.surveys.length.toString()} surveys from the backend`);
+  config.update({ ...current, ...placeFetchedState(current, workspaceResponse.data) });
   return okVoid();
 };
 
@@ -102,7 +114,7 @@ const refreshSavedState = async (
 
   // Filtered again even when nothing expired: the saved list may predate the rules this SDK Core applies.
   const config = Config.getInstance();
-  const filteredSurveys = filterSurveys(config.get().workspace, config.get().user);
+  const filteredSurveys = filterSurveys(getActiveState(config.get()), config.get().user);
   config.update({ ...config.get(), filteredSurveys });
   Logger.getInstance().debug(
     `${filteredSurveys.length.toString()} surveys could be shown to current user on trigger: ${filteredSurveys.map((s) => s.id).join(", ")}`

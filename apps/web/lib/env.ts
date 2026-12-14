@@ -921,8 +921,8 @@ const parsedEnv = createEnv({
     SURVEY_VISIBILITY_FORCE_DISABLED: z.enum(["1", "0"]).optional(),
     // ENG-3282: most surveys one workspace may hold (archived included). Unset means 10,000.
     SURVEY_WORKSPACE_LIMIT: z.coerce.number().int().positive().optional(),
-    // ENG-7865, deprecated: live app surveys the client environment endpoint sends per workspace. A
-    // stopgap that goes away in the minor release where SDKs fetch surveys on demand.
+    // ENG-7865: live app surveys the client environment endpoint sends per workspace. Only older SDKs
+    // read that endpoint; SDK Core reads the Targeting list (ADR 0101).
     // Preprocessed so a variable rendered empty (the common docker-compose shape) means unset, not 0.
     SDK_SURVEY_LIMIT: z.preprocess(
       emptyStringToUndefined,

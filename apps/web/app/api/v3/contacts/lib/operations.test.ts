@@ -138,7 +138,10 @@ describe("listV3Contacts", () => {
     expect(where).toEqual({
       AND: [
         { directoryId: contactDirectoryId },
-        { OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: "clct0000000000000000000003" } }] },
+        {
+          createdAt: { lte: at },
+          OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: "clct0000000000000000000003" } }],
+        },
       ],
     });
   });

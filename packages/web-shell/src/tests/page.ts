@@ -82,12 +82,14 @@ export const openPage = async ({
   workspace,
   user,
   saved = null,
+  hasTargetingList = false,
 }: {
   workspace: TWorkspaceState;
   user?: TUserState;
   saved?: string | null;
+  hasTargetingList?: boolean;
 }) => {
-  const server = createFakeServer({ workspace, user });
+  const server = createFakeServer({ workspace, user, hasTargetingList });
   vi.stubGlobal("fetch", vi.fn(server.fetch));
   if (saved !== null) localStorage.setItem("formbricks-js", saved);
 

@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { Prisma } from "@formbricks/database/prisma";
 import { AuthorizationError } from "@formbricks/types/errors";
 import { BrandKitNotUsableError } from "./kit-errors";
-import { lockBrandKitForUse } from "./kit-use";
+import { lockBrandKitForUse, lockBrandKitsForUse } from "./kit-use";
 
 vi.mock("server-only", () => ({}));
 
@@ -11,7 +10,7 @@ const WORKSPACE_ID = "clws111111111111111111111";
 
 const tx = { $queryRaw: vi.fn() };
 const lock = () =>
-  lockBrandKitForUse(tx as unknown as Prisma.TransactionClient, {
+  lockBrandKitForUse(tx, {
     brandKitId: KIT_ID,
     workspaceId: WORKSPACE_ID,
   });
@@ -49,5 +48,37 @@ describe("lockBrandKitForUse", () => {
       reason: "not_available",
       message: "This brand kit is not available in this workspace",
     });
+  });
+});
+
+describe("lockBrandKitsForUse", () => {
+  const OTHER_KIT = "clkit22222222222222222222";
+  const FOREIGN_KIT = "clkit33333333333333333333";
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  test("locks every kit with one statement and reads their availability with one more, giving each kit its verdict", async () => {
+    tx.$queryRaw
+      .mockResolvedValueOnce([{ id: KIT_ID }, { id: OTHER_KIT }])
+      .mockResolvedValueOnce([{ id: KIT_ID }]);
+
+    const verdicts = await lockBrandKitsForUse(tx, {
+      brandKitIds: [OTHER_KIT, FOREIGN_KIT, KIT_ID, OTHER_KIT],
+      workspaceId: WORKSPACE_ID,
+    });
+
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(Object.fromEntries(verdicts)).toEqual({
+      [KIT_ID]: "usable",
+      [OTHER_KIT]: "not_available",
+      [FOREIGN_KIT]: "not_found",
+    });
+  });
+
+  test("no kit reads nothing", async () => {
+    expect((await lockBrandKitsForUse(tx, { brandKitIds: [], workspaceId: WORKSPACE_ID })).size).toBe(0);
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 });

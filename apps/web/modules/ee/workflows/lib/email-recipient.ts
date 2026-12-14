@@ -21,6 +21,21 @@ export const toRecipientSelectValue = (to: TWorkflowEmailRecipient): string =>
 export const fromRecipientSelectValue = (value: string): TWorkflowEmailRecipient =>
   value.startsWith(VARIABLE_PREFIX) ? { type: "variable", ref: value.slice(VARIABLE_PREFIX.length) } : value;
 
+/**
+ * Who a Send email step's Preview says the email goes to (ENG-7915): a literal address as it is, and a
+ * survey field or a Variable as its name in brackets, the placeholder the body shows too, never an answer.
+ */
+export const getPreviewRecipient = (
+  to: TWorkflowEmailRecipient,
+  options: ReadonlyArray<{ type: string; id: string; label: string }>
+): string => {
+  if (isVariableEmailRecipient(to)) return `[${getVariableDisplayName(to.ref)}]`;
+  const option = options.find((candidate) => candidate.id === to);
+  // A team member's option is their address; every other option names a respondent's answer.
+  const isAddress = !option || option.type === "user";
+  return isAddress ? to : `[${option.label}]`;
+};
+
 /** Recipient Variables of one source (the payload, or one earlier step), headed as the @ picker heads it. */
 export interface TRecipientVariableGroup {
   group: TWorkflowVariableGroup;

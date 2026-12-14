@@ -24,6 +24,12 @@ const EXCLUSION_TEXT: Record<NonNullable<TDebugSurveyEvent["exclusion"]>, string
   unknownValue: "a setting this SDK does not know yet (update the SDK)",
 };
 
+/** " (HTTP 404)", " (timeout)": what a failed survey fetch ran into, when the event says. */
+const describeFetchError = (fetchError: TDebugSurveyEvent["fetchError"]): string => {
+  if (fetchError === undefined) return "";
+  return typeof fetchError === "number" ? ` (HTTP ${fetchError.toString()})` : ` (${fetchError})`;
+};
+
 export const describeOutcome = (event: TDebugSurveyEvent): string => {
   const isRecheck = event.stage === "beforeShow";
   switch (event.outcome) {
@@ -39,6 +45,8 @@ export const describeOutcome = (event: TDebugSurveyEvent): string => {
       return "Not shown: outside the display percentage";
     case "anotherSurveyOpen":
       return "Not shown: another survey is open";
+    case "fetchFailed":
+      return `Not shown: the survey could not be loaded${describeFetchError(event.fetchError)}`;
     case "shown":
       return "Shown";
     default:

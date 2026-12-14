@@ -14,6 +14,7 @@ required:
   - customCss
   - faviconUrl
   - linkPreviewImageUrl
+  - email
   - availability
   - isOrganizationDefault
   - defaultForWorkspaces
@@ -62,6 +63,8 @@ properties:
     description: >-
       The image link previews of the kit's link surveys show, unless a survey sets its own. Shown only on
       plans that can remove branding.
+  email:
+    $ref: ./BrandKitEmail.yml
   availability:
     $ref: ./BrandKitResourceAvailability.yml
   isOrganizationDefault:
@@ -103,6 +106,17 @@ example:
   customCss: null
   faviconUrl: null
   linkPreviewImageUrl: null
+  email:
+    logo:
+      type: none
+    brand: "#cc0000"
+    brandText: null
+    cardBackground: null
+    cardText: null
+    canvasBackground: null
+    canvasText: null
+    footer: null
+    font: null
   availability:
     type: workspaces
     workspaceIds:

@@ -65,6 +65,13 @@ export const ZWorkflowRunSendEmailDetail = z
       .nullable()
       .describe("The address the email went to (in a Test run: would go to). Null when none was resolved."),
     subject: z.string().nullable(),
+    brandKit: z
+      .object({ id: z.string(), name: z.string() })
+      .strict()
+      .nullable()
+      .describe(
+        "The brand kit whose email style the email was sent in (in a Test run: would be sent in), as it was named then: a kit can since have been renamed or deleted. Null for a run recorded before kits were kept."
+      ),
   })
   .strict();
 

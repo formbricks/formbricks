@@ -76,6 +76,16 @@ vi.mock("@/lib/organization/service", () => ({
 }));
 vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMemberEmails: async () => new Set() }));
 vi.mock("@/modules/email/lib/email-actor", () => ({ resolveEmailActorUserId: async () => null }));
+// Each Send email step's brand kit is read from Postgres (send-email-styles.test.ts); any style does here.
+vi.mock("@/modules/ee/workflows/lib/runner/send-email-styles", () => ({
+  loadSendEmailStyles: async ({ definition }: { definition: { nodes: { id: string }[] } }) =>
+    new Map(
+      definition.nodes.map((node) => [
+        node.id,
+        { style: {}, brandKit: { id: "clkitretail0000000000001", name: "Retail Banking" } },
+      ])
+    ),
+}));
 vi.mock("@/lib/response/service", () => ({ getResponse: mocks.getResponse }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
 // Survey visibility (ENG-3282): an organization administrator sees every survey; anyone else not the
@@ -363,6 +373,7 @@ describe("POST /api/v3/workflows/{workflowId}/test-runs", () => {
           kind: "send_email",
           recipient: "ana@example.com",
           subject: "Welcome to Pro",
+          brandKit: { id: "clkitretail0000000000001", name: "Retail Banking" },
         },
       }),
       expect.objectContaining({

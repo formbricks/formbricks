@@ -6,6 +6,7 @@ required:
   - kind
   - recipient
   - subject
+  - brandKit
 properties:
   kind:
     type: string
@@ -20,4 +21,20 @@ properties:
     type:
       - string
       - "null"
+  brandKit:
+    type:
+      - object
+      - "null"
+    description: >-
+      The brand kit whose email style the email was sent (or would be sent) in, as it was named then: a
+      kit can since have been renamed or deleted. Null for a run recorded before kits were kept.
+    required:
+      - id
+      - name
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    additionalProperties: false
 additionalProperties: false

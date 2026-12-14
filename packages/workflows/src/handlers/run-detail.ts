@@ -27,6 +27,7 @@ const ZString = z.string();
 const ZConditionResults = z.array(z.object({ id: z.string(), matched: z.boolean() }));
 const ZAttempts = z.number().int().nonnegative();
 const ZTestSample = z.enum(["used", "missing"]);
+const ZBrandKitRef = z.object({ id: z.string(), name: z.string() });
 
 const describeIfElse = (output: Record<string, unknown>): TWorkflowRunStepDetail => ({
   kind: "if_else",
@@ -52,6 +53,12 @@ const describeSwitch = (output: Record<string, unknown>): TWorkflowRunStepDetail
   cases: (readAs(ZConditionResults, output.cases) ?? []).map(({ id, matched }) => ({ id, matched })),
 });
 
+/** The kit a Send email step was sent in, as named then: only its id and name, whatever else the log holds. */
+const pickBrandKit = (value: unknown) => {
+  const brandKit = readAs(ZBrandKitRef, value);
+  return brandKit ? { id: brandKit.id, name: brandKit.name } : null;
+};
+
 const describeSendEmail = (
   input: Record<string, unknown>,
   output: Record<string, unknown>
@@ -59,6 +66,8 @@ const describeSendEmail = (
   kind: "send_email",
   recipient: readAs(ZString, output.recipient),
   subject: readAs(ZString, input.subject),
+  // Kept at send time since ENG-7915; an older run has none.
+  brandKit: pickBrandKit(output.brandKit),
 });
 
 const pickRequest = (value: unknown) => {

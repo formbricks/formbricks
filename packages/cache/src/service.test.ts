@@ -392,16 +392,19 @@ describe("CacheService", () => {
       const result = await cacheService.del([key]);
 
       expect(result.ok).toBe(true);
-      expect(mockRedis.del).toHaveBeenCalledWith([key]);
+      expect(mockRedis.del).toHaveBeenCalledWith(key);
     });
 
-    test("should delete multiple keys", async () => {
+    // Redis Cluster rejects a multi-key DEL whose keys hash to different slots (CROSSSLOT).
+    test("deletes multiple keys one DEL each, so keys in different cluster slots can be cleared", async () => {
       const keys = ["test:key1", "test:key2"] as CacheKey[];
 
       const result = await cacheService.del(keys);
 
       expect(result.ok).toBe(true);
-      expect(mockRedis.del).toHaveBeenCalledWith(keys);
+      expect(mockRedis.del).toHaveBeenCalledTimes(2);
+      expect(mockRedis.del).toHaveBeenNthCalledWith(1, "test:key1");
+      expect(mockRedis.del).toHaveBeenNthCalledWith(2, "test:key2");
     });
 
     test("should be idempotent (not throw if key missing)", async () => {

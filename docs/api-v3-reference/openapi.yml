@@ -337,10 +337,7 @@ paths:
         must be declared in `languages`; undeclared locale keys return `unsupported_locale` in
         `invalid_params` instead of silently mutating workspace languages.
 
-        `blocks[].id` and `variables[].id` are stable public identifiers. They may be omitted on
-        create, in which case the server generates cuid2 ids. If the same create request needs to
-        reference a block or variable from logic, provide explicit valid ids and use those references
-        consistently.
+        Ids are stable public identifiers. Every structural id may be omitted on create and the server generates it: blocks, elements, options, matrix rows and columns, endings, variables, logic rules, conditions, actions and validation rules. Block, ending, variable, logic, condition and action ids use lowercase letters a-z and digits 0-9 only (no capitals, `_` or `-`). If the same request needs to reference something from logic or a jump, send an explicit valid id for it and use that id consistently.
 
         For normal sequential surveys, omit `logic` and `logicFallback`. `logicFallback` is only valid
         when the same block has at least one `logic` rule; otherwise the API returns
@@ -1261,7 +1258,7 @@ paths:
 
         For MCP and AI-agent workflows, fetch the current survey first, modify only the intended
         top-level fields, call `/api/v3/surveys/validate` with `operation: patch` for preflight, then
-        submit the same patch here. Missing ids in replaced arrays are treated as deletions. Variable
+        submit the same patch here. Missing ids in replaced arrays are treated as deletions. Logic rules, conditions, actions and validation rules sent without an id get a generated one; blocks, elements, options, matrix rows and columns, endings and variables must keep their ids, because stored data is keyed by them (answers, response endings, variable values, the record of which blocks a respondent saw, start-at links). Variable
         name renames are allowed but may be destructive for downstream exports or integrations.
         Element id changes are rejected once the survey and element are no longer drafts.
 
@@ -1503,9 +1500,11 @@ paths:
       operationId: editSurveyBlocksV3
       summary: Edit survey blocks
       description: |
-        Edits a survey's blocks in place — update, insert or remove whole blocks without resending the ones you are not changing. Operations apply in order against a single snapshot and are applied atomically: either all of them land or none do.
+        Edits a survey's blocks in place — update, insert or remove whole blocks without resending the ones you are not changing. Operations apply in order against a single snapshot and are applied atomically: either all of them land or none do. The survey they leave stored may be at most 4 MiB as JSON, so it can still be saved in the editor; past it the edit is refused at `blocks` (`limit_exceeded`), unless the survey was already past it and the edit does not grow it.
 
         Blocks are addressed by id, never by position, so a concurrent edit cannot silently redirect an operation onto a different block. An `update` replaces the target block entirely, the same whole-subtree rule `PATCH /api/v3/surveys/{surveyId}` uses, and the replacement must carry every language the survey has configured.
+
+        An inserted block is new, so every id it leaves out is generated: the block's and its elements', options', rules' and conditions'. An `update` gets generated ids only for its logic rules, conditions, actions and validation rules; its elements, options, matrix rows and columns must keep their ids, because collected answers are keyed by them.
 
         Pass `expectedUpdatedAt` (the `updatedAt` from your last read) to make the write conditional; see the **409** response. `x-api-key` or a Bearer token.
       tags:
@@ -9092,8 +9091,8 @@ paths:
         custom CSS, favicon, link preview image or availability. Every survey using the kit shows the change
         at once, and the cached configuration the SDKs receive is refreshed for every workspace it reaches.
 
-        Narrowing the availability while a workspace it would leave still uses the kit — its surveys, or as
-        its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
+        Narrowing the availability while a workspace it would leave still uses the kit — its surveys or
+        workflows, or as its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
         `details`, and nothing is saved. A workspace id that is not the organization's is a **422**. Images
         are uploaded first with the existing upload flow, to a workspace of the kit's organization: a new
         image stored under another organization's workspace (the logo, favicon, link preview image or styling
@@ -9152,10 +9151,13 @@ paths:
       operationId: deleteBrandKitV3
       summary: Delete a brand kit
       description: |
-        Deletes a kit nothing uses. While any survey or Workspace default kit uses it, and always for the
-        Organization default kit, it answers **409** `brand_kit_in_use` with what uses it in `details`. There
-        is no reassign option: move the surveys (`PATCH /api/v3/surveys/{surveyId}` with `brandKitId`) and
-        the defaults first. Same access as update. Audited.
+        Deletes a kit nothing uses. While any survey, workflow or Workspace default kit uses it, and always for
+        the Organization default kit, it answers **409** `brand_kit_in_use` with what uses it in `details`. A
+        workflow uses the kit when its draft or its live version has a Send email step on it; an archived
+        workflow does not, and its steps on the kit move to its workspace's Workspace default kit. There is no
+        reassign option: move the surveys (`PATCH /api/v3/surveys/{surveyId}` with `brandKitId`), the
+        workflows' Send email steps (`PATCH /api/v3/workflows/{workflowId}`) and the defaults first. Same
+        access as update. Audited.
       tags:
         - V3 Brand Kits
       parameters:
@@ -13096,7 +13098,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         leftOperand:
           $ref: '#/components/schemas/SurveyDynamicReference'
         operator:
@@ -13146,7 +13148,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         connector:
           type: string
           enum:
@@ -13357,7 +13359,7 @@ components:
     SurveyOptionsCopiedFrom:
       type: string
       minLength: 1
-      description: 'Copied options: the id of an earlier element whose options this element copies ("only the brands you know"). Choices copy from a single select, multi select or ranking; pictures from a picture selection (matrix rows are not copied: give rows a `showIf` on the source instead). Write the copies yourself: each copied option keeps the source option''s `id` and `code`, and carries a `showIf` "picked in the source" (`includesOneOf` with its own id, or `equals` when the source is a single select), so the element offers exactly the options picked there. Copied codes follow the source''s: a code sent for a copy is replaced by the source option''s. Fixed options next to the copies (such as "None of these", id `none`) get the next code free in every linked element. The source must exist (`dangling_reference`), sit in an earlier block or above this element on its block (`misordered_reference`), and have options of the same kind (`invalid_reference`). To bring in options the source gained later, add them the same way. When the source has an `other` option and this element has its own `other`, the text the respondent typed into the source''s "Other" takes the place of this element''s "Other" as an ordinary option, ready to pick; picking it stores the text, read as "Other" plus text.'
+      description: 'Copied options: the id of an earlier element whose options this element copies ("only the brands you know"). Choices copy from a single select, multi select or ranking; pictures from a picture selection (matrix rows are not copied: give rows a `showIf` on the source instead). Leave `choices` out and the server writes the copies for an element the write adds (create, PATCH and block edits alike); an element already in the survey, or one that sends any `choices` (the reserved `other` / `none` alone included), is left exactly as sent, so you can also write the copies yourself (to add the question''s own Other or None next to the copies, write all the options yourself). This schema still lists `choices` as required, as the shared element schema does for every other use: a client that validates a request against this document before sending it cannot leave them out, so it writes the copies itself as described below. One write may have the server fill at most 2 MiB of copied options and row show-ifs (their JSON, as UTF-8: about 4,500 copies with typical labels and ids), and never more than 10,000 items; one question may end up with at most 1,000 options (the request''s own per-array limit); each is refused as `limit_exceeded`. Each copied option keeps the source option''s `id` and `code`, and carries a `showIf` "picked in the source" (`includesOneOf` with its own id, or `equals` when the source is a single select), so the element offers exactly the options picked there. Copied codes follow the source''s: a code sent for a copy is replaced by the source option''s. Fixed options next to the copies (such as "None of these", id `none`) get the next code free in every linked element. The source must exist (`dangling_reference`), sit in an earlier block or above this element on its block (`misordered_reference`), and have options of the same kind (`invalid_reference`); these are reported at `optionsCopiedFrom`. To bring in options the source gained later, add them the same way. When the source has an `other` option and this element has its own `other`, the text the respondent typed into the source''s "Other" takes the place of this element''s "Other" as an ordinary option, ready to pick; picking it stores the text, read as "Other" plus text.'
     SurveyAnswerCode:
       type: string
       maxLength: 20
@@ -13673,6 +13675,21 @@ components:
             calHost:
               type: string
       unevaluatedProperties: false
+    SurveyMatrixRowsShownIf:
+      type: object
+      writeOnly: true
+      required:
+        - element
+        - columnId
+      properties:
+        element:
+          type: string
+          description: Id of an earlier matrix (an earlier block, or above this matrix on its block).
+        columnId:
+          type: string
+          description: Id of one of that matrix's columns.
+      additionalProperties: false
+      description: 'Write-only shorthand ("rate the brands you use"): show each row of this matrix only when the same row of the earlier matrix `element` was answered with `columnId`. The server writes the equivalent row `showIf` on every row (operator `equals`, left operand `meta.rowId` = the row''s id, right operand `columnId`) and does not store this key, so reads return plain row show-ifs. "The same row" is the row with the same id: give this matrix the source''s row ids. Accepted on create, PATCH and block edits. A matrix with no rows is refused: there is nothing to show by the source''s rows. A missing source is `dangling_reference`, a source below this matrix `misordered_reference`, and a source that is not a matrix, an unknown column or a row the source lacks `invalid_reference`, each at its exact path; a key the shorthand does not take, and a row that also sends its own `showIf`, are refused too. Expanded rows count against the same per-write limits as `optionsCopiedFrom`: 2 MiB of filled JSON, reached first, and 10,000 server-filled items (`limit_exceeded`).'
     SurveyMatrixElement:
       allOf:
         - $ref: '#/components/schemas/SurveyElementBase'
@@ -13699,6 +13716,8 @@ components:
               $ref: '#/components/schemas/SurveyShuffleOption'
             validation:
               $ref: '#/components/schemas/SurveyValidation'
+            rowsShownIf:
+              $ref: '#/components/schemas/SurveyMatrixRowsShownIf'
       unevaluatedProperties: false
     SurveyToggleInputConfig:
       type: object
@@ -14042,14 +14061,14 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
             - calculate
         variableId:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: The computed field's `storageKey` (a legacy variable id).
         operator:
           type: string
@@ -14089,7 +14108,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
@@ -14108,14 +14127,14 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
             - jumpToBlock
         target:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Target block id or ending id.
       additionalProperties: false
     SurveyMarkLowQualityAction:
@@ -14127,7 +14146,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
@@ -14144,7 +14163,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
@@ -14220,7 +14239,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         conditions:
           $ref: '#/components/schemas/SurveyConditionGroup'
         actions:
@@ -14241,7 +14260,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable block id.
         name:
           type: string
@@ -14257,7 +14276,7 @@ components:
             $ref: '#/components/schemas/SurveyBlockLogic'
         logicFallback:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: |
             Block or ending id used when no logic condition matches. Only valid when this same block
             has at least one `logic` rule; omit it for normal sequential flow.
@@ -14279,7 +14298,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable ending id. `jumpToBlock.target` may point to this id.
         type:
           type: string
@@ -14317,7 +14336,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable ending id. `jumpToBlock.target` may point to this id.
         type:
           type: string
@@ -14379,7 +14398,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable variable id referenced from logic.
         name:
           type: string
@@ -14410,7 +14429,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable variable id referenced from logic.
         name:
           type: string
@@ -14537,7 +14556,7 @@ components:
       properties:
         id:
           type: string
-          description: Client-generated id (cuid2), unique within the survey's conditions.
+          description: 'Unique within the survey''s conditions; lowercase letters a–z and digits 0–9 only, no capitals, `_` or `-`. Optional: left out, the server generates one, on every write.'
         leftOperand:
           type: object
           required:
@@ -14628,7 +14647,7 @@ components:
       properties:
         id:
           type: string
-          description: Client-generated id (cuid2), unique within the survey's conditions.
+          description: 'Unique within the survey''s conditions; lowercase letters a–z and digits 0–9 only, no capitals, `_` or `-`. Optional: left out, the server generates one, on every write.'
         connector:
           type: string
           enum:
@@ -15506,8 +15525,7 @@ components:
     CreateSurveyBlock:
       type: object
       description: |
-        Block accepted by `POST /api/v3/surveys`. `id` may be omitted and will be generated by the
-        server. Provide an explicit cuid2 id when logic in the same request needs to jump to this block.
+        Block accepted by `POST /api/v3/surveys`. `id` may be omitted and will be generated by the server, as may every id inside the block (see `CreateSurveyRequest`). Send an explicit id when logic in the same request needs to jump to this block.
         For normal sequential flow, omit `logic` and `logicFallback`. `logicFallback` is only valid
         when this same block has at least one `logic` rule.
       required:
@@ -15516,8 +15534,8 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
-          description: Optional stable block id. Generated when omitted.
+          pattern: ^[0-9a-z]+$
+          description: Optional stable block id (lowercase letters a–z and digits 0–9 only). Generated when omitted.
         name:
           type: string
           minLength: 1
@@ -15532,7 +15550,7 @@ components:
             $ref: '#/components/schemas/SurveyBlockLogic'
         logicFallback:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: |
             Block or ending id used when no logic condition matches. Only valid when this same block
             has at least one `logic` rule; omit it for normal sequential flow.
@@ -15554,8 +15572,8 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
-          description: Optional stable variable id. Generated when omitted.
+          pattern: ^[0-9a-z]+$
+          description: Optional stable variable id (lowercase letters a–z and digits 0–9 only). Generated when omitted.
         name:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
@@ -15578,8 +15596,8 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
-          description: Optional stable variable id. Generated when omitted.
+          pattern: ^[0-9a-z]+$
+          description: Optional stable variable id (lowercase letters a–z and digits 0–9 only). Generated when omitted.
         name:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
@@ -15598,9 +15616,7 @@ components:
         - $ref: '#/components/schemas/CreateSurveyNumberVariable'
         - $ref: '#/components/schemas/CreateSurveyTextVariable'
       description: |
-        Survey variable accepted by `POST /api/v3/surveys`. `id` may be omitted and will be
-        generated by the server. Provide an explicit cuid2 id when logic in the same request needs
-        to reference this variable.
+        Survey variable accepted by `POST /api/v3/surveys`. `id` may be omitted and will be generated by the server. Send an explicit id when logic in the same request needs to reference this variable.
     SurveyEmbeddedFieldInput:
       type: object
       description: |
@@ -15663,8 +15679,7 @@ components:
         `zh-Hans-CN`. Non-default locale keys must be declared in `languages`; undeclared locale
         keys in metadata, welcome cards, blocks, or endings are rejected with `unsupported_locale`.
 
-        `blocks[].id` and `variables[].id` may be omitted on create and will be generated by the
-        server. Provide explicit cuid2 ids when other fields in the same request reference them.
+        Every id may be omitted on create and is generated by the server: blocks, elements, choices and picture choices, matrix rows and columns, endings, variables, logic rules, condition groups, conditions, actions and validation rules. The element, choice, ending and logic schemas this request shares with `PATCH` and the survey resource list `id` as required; on create it is optional all the same. Send an id when something else in the same request points at it (a jump target, a condition operand, `optionsCopiedFrom`). Element ids allow letters, digits, `_` and `-` and may not be a reserved link parameter; option ids are any string; every other id is lowercase letters a–z and digits 0–9 only.
         For normal sequential flow, omit `logicFallback`. It is only valid together with a non-empty
         `logic` array on the same block.
       required:
@@ -15735,6 +15750,7 @@ components:
           default:
             enabled: false
         blocks:
+          description: The survey's blocks. The survey the write leaves stored, with the ids, copied options and row show-ifs the server fills in, may be at most 4 MiB as JSON, so it can still be saved in the editor; past it the write is refused at `blocks` (`limit_exceeded`).
           type: array
           minItems: 1
           maxItems: 1000
@@ -16085,6 +16101,8 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 2000
+          description: At most 2,000 characters on PATCH. A patch of only the name, status or language switches is not measured against the 4 MiB survey size, so the name has its own cap; create takes any length, because a create is always measured.
         status:
           type: string
           enum:
@@ -16119,6 +16137,7 @@ components:
         welcomeCard:
           $ref: '#/components/schemas/SurveyWelcomeCard'
         blocks:
+          description: The survey's blocks. The survey a patch that sends content (blocks, endings, welcome card, languages, Embedded Data, start logic, metadata, custom CSS, distribution or targeting) leaves stored, with the ids, copied options and row show-ifs the server fills in, may be at most 4 MiB as JSON, so it can still be saved in the editor; past it the patch is refused at `blocks` (`limit_exceeded`), unless the survey was already past it and the patch does not grow it. A patch of only the name (at most 2,000 characters), status or language switches is not measured.
           type: array
           minItems: 1
           maxItems: 1000
@@ -18907,6 +18926,8 @@ components:
             and it is wrapped in the branded Follow-ups email template — identical rendering to survey Follow-ups.
 
             A Create survey invite step's link (`#recall:steps.<stepId>.surveyInviteLink/fallback:#`) is sent as a clickable address. As a link's whole target (`<a href="#recall:steps.<stepId>.surveyInviteLink/fallback:#">Start the survey</a>`) it is sent behind the author's text. Enabling refuses a link whose target holds any other Variable, text around the Variable, or a step that is not a Create survey invite step running before this one. When `to` is a Variable, the body may insert a Create survey invite link and nothing else.
+
+            A link is sent in the brand kit's Brand color. A link marked `data-button` (`<a data-button href="https://example.com">Start the survey</a>`) is sent as a button in Brand, its text in Brand text; it takes the same targets as a link. A `style` attribute on any tag is removed.
         attachResponseData:
           type: boolean
         includeEmbeddedData:
@@ -18923,6 +18944,10 @@ components:
         includeHiddenFields:
           type: boolean
           default: false
+        brandKitId:
+          type: string
+          format: cuid2
+          description: 'The brand kit the email is sent in: its logo, colors and footer. Optional on create and update: left out, a step keeps the kit it has, and a new step gets the workspace''s default brand kit; a later change of that default does not move it. Always returned. It must be one of the organization''s kits available in the workflow''s workspace; any other kit is a **400** naming the step''s `brandKitId`. A step that keeps a kit which has since become unavailable is moved to the workspace''s default kit, and a run whose kit is gone sends in the workspace''s default kit.'
       additionalProperties: false
     WorkflowSendEmailActionNode:
       type: object
@@ -19148,7 +19173,7 @@ components:
             - reject
             - createWithoutContact
           default: reject
-          description: '`reject`: no matching contact fails the step. `createWithoutContact`: the invite is made without a contact and `contactId` is empty. Neither covers a lapsed contacts licence, which always fails the step.'
+          description: '`reject`: no matching contact fails the step. `createWithoutContact`: the invite is made without a contact, `contactId` is empty and `steps.<id>.isContactFound` is false, so a later If/else or Filter can branch on it. Neither covers a lapsed contacts licence, which always fails the step.'
         externalReference:
           type: string
           default: ''
@@ -19260,7 +19285,7 @@ components:
       additionalProperties: false
     WorkflowCreateInviteActionNode:
       type: object
-      description: 'Create survey invite action node: makes one survey invite (`source: workflow`, with this workflow''s ID) and gives later steps `steps.<id>.surveyInviteLink`, `steps.<id>.surveyInviteId`, `steps.<id>.contactId`, `steps.<id>.contactEmail` (the contact''s email attribute; a Send email step can use it as its recipient) and `steps.<id>.isNewInvite`. It sends nothing; a later Send email or HTTP request step delivers the link. A run never stores the link: wherever a step records it, its token is shown as `••••••`.'
+      description: 'Create survey invite action node: makes one survey invite (`source: workflow`, with this workflow''s ID) and gives later steps `steps.<id>.surveyInviteLink`, `steps.<id>.surveyInviteId`, `steps.<id>.contactId`, `steps.<id>.contactEmail` (the contact''s email attribute; a Send email step can use it as its recipient), `steps.<id>.isContactFound` (false when the contact wasn''t found and the invite was made without one) and `steps.<id>.isNewInvite`. It sends nothing; a later Send email or HTTP request step delivers the link. A run never stores the link: wherever a step records it, its token is shown as `••••••`.'
       required:
         - id
         - type
@@ -20058,6 +20083,7 @@ components:
         - kind
         - recipient
         - subject
+        - brandKit
       properties:
         kind:
           type: string
@@ -20072,6 +20098,20 @@ components:
           type:
             - string
             - 'null'
+        brandKit:
+          type:
+            - object
+            - 'null'
+          description: 'The brand kit whose email style the email was sent (or would be sent) in, as it was named then: a kit can since have been renamed or deleted. Null for a run recorded before kits were kept.'
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+          additionalProperties: false
       additionalProperties: false
     WorkflowRunHttpRequestDetail:
       type: object
@@ -24118,6 +24158,112 @@ components:
             - $ref: '#/components/schemas/BrandKitLogo'
             - type: 'null'
           description: A logo inside the theme, kept for themes copied from workspaces; prefer the kit's own `logo`.
+    BrandKitEmailLogo:
+      description: 'The logo at the top of respondent emails: the kit''s own logo (`survey`), a logo of the email''s own (`custom`), or none (`none`). A `custom` URL follows the same rules as the kit''s other images: a storage path (`/storage/…`) of a workspace of the kit''s organization or an http(s) URL, up to 4096 characters; a new storage path of another organization''s workspace is a **422** `brand_kit_image_location` naming `email`.'
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: survey
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+            - url
+          properties:
+            type:
+              type: string
+              const: custom
+            url:
+              type: string
+              maxLength: 4096
+              example: https://cdn.example.com/aeg-email-logo.png
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: none
+    BrandKitEmailColor:
+      type:
+        - string
+        - 'null'
+      description: A hex color; `null` follows the kit's survey style.
+      pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+      example: '#0f766e'
+    BrandKitEmail:
+      type: object
+      description: The kit's style for respondent emails (workflow Send email, follow-ups, the link-survey verification email). Every field is named. `null` follows the kit's survey style, resolved each time an email is built, except `footer` (no footer text) and `font` (the reader's system font).
+      additionalProperties: false
+      required:
+        - logo
+        - brand
+        - brandText
+        - cardBackground
+        - cardText
+        - canvasBackground
+        - canvasText
+        - footer
+        - font
+      properties:
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitEmailLogo'
+            - type: 'null'
+        brand:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: The button and links.
+        brandText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text on the button.
+        cardBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        cardText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text around the card, such as the footer and the legal lines.
+        footer:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+          description: 'Footer text as sanitized HTML: bold, italic, links to web addresses and line breaks only. `null` for none.'
+        font:
+          type:
+            - string
+            - 'null'
+          enum:
+            - arial
+            - helvetica
+            - verdana
+            - tahoma
+            - trebuchet
+            - georgia
+            - times
+            - courier
+            - null
+          description: 'An email-safe font, by key. It doesn''t follow the survey style (survey fonts are web fonts mail clients don''t load): `null` is the reader''s system font.'
+      example:
+        logo:
+          type: custom
+          url: https://cdn.example.com/aeg-email-logo.png
+        brand: '#cc0000'
+        brandText: null
+        cardBackground: null
+        cardText: null
+        canvasBackground: null
+        canvasText: null
+        footer: <p><b>AEG</b> · <a href="https://aeg.example.com">aeg.example.com</a></p>
+        font: georgia
     BrandKitResourceAvailability:
       description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`). The selection can be empty when every selected workspace was deleted while the kit was still in use (the Organization default kit, or a kit some survey uses); a write must still select at least one workspace (`BrandKitAvailability`).'
       oneOf:
@@ -24159,6 +24305,7 @@ components:
         - customCss
         - faviconUrl
         - linkPreviewImageUrl
+        - email
         - availability
         - isOrganizationDefault
         - defaultForWorkspaces
@@ -24204,6 +24351,8 @@ components:
             - string
             - 'null'
           description: The image link previews of the kit's link surveys show, unless a survey sets its own. Shown only on plans that can remove branding.
+        email:
+          $ref: '#/components/schemas/BrandKitEmail'
         availability:
           $ref: '#/components/schemas/BrandKitResourceAvailability'
         isOrganizationDefault:
@@ -24245,6 +24394,17 @@ components:
         customCss: null
         faviconUrl: null
         linkPreviewImageUrl: null
+        email:
+          logo:
+            type: none
+          brand: '#cc0000'
+          brandText: null
+          cardBackground: null
+          cardText: null
+          canvasBackground: null
+          canvasText: null
+          footer: null
+          font: null
         availability:
           type: workspaces
           workspaceIds:
@@ -24280,11 +24440,13 @@ components:
         name: AEG
     BrandKitUsage:
       type: object
-      description: 'What still uses a kit, in the `details` of a **409** `brand_kit_in_use` or `brand_kit_availability_in_use`: up to 20 of its surveys and how many there are, the workspaces whose Workspace default kit it is, and whether it is the Organization default kit. For a narrowing, only what the removed workspaces use.'
+      description: 'What still uses a kit, in the `details` of a **409** `brand_kit_in_use` or `brand_kit_availability_in_use`: up to 20 of its surveys and how many there are, up to 20 of its workflows and how many there are, the workspaces whose Workspace default kit it is, and whether it is the Organization default kit. A workflow uses the kit when its draft or its live version (the highest version of an enabled workflow) has a Send email step on it; an archived workflow does not. For a narrowing, only what the removed workspaces use.'
       additionalProperties: false
       required:
         - surveys
         - surveyCount
+        - workflows
+        - workflowCount
         - workspaces
         - isOrganizationDefault
       properties:
@@ -24309,6 +24471,29 @@ components:
               workspaceName:
                 type: string
         surveyCount:
+          type: integer
+          minimum: 0
+        workflows:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - workspaceId
+              - workspaceName
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              workspaceId:
+                type: string
+              workspaceName:
+                type: string
+        workflowCount:
           type: integer
           minimum: 0
         workspaces:
@@ -24354,9 +24539,54 @@ components:
               items:
                 type: string
                 format: cuid2
+    BrandKitEmailPatch:
+      type: object
+      description: 'Merged into the kit''s email style: each field left out stays as it is. `null` follows the kit''s survey style again, except `footer` (no footer text) and `font` (the reader''s system font).'
+      additionalProperties: false
+      properties:
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitEmailLogo'
+            - type: 'null'
+        brand:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: The button and links.
+        brandText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text on the button.
+        cardBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        cardText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasBackground:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+        canvasText:
+          $ref: '#/components/schemas/BrandKitEmailColor'
+          description: Text around the card, such as the footer and the legal lines.
+        footer:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+          description: Footer text as HTML. Sanitized on write to bold, italic, links (http and https only) and line breaks; anything else is removed. At most 2000 visible characters and 10000 characters of HTML, also once sanitized, else a **400** naming `email.footer`. `null`, or HTML with no visible text, removes it.
+        font:
+          type:
+            - string
+            - 'null'
+          enum:
+            - arial
+            - helvetica
+            - verdana
+            - tahoma
+            - trebuchet
+            - georgia
+            - times
+            - courier
+            - null
+          description: An email-safe font, by key; any other value is a **400** naming `email.font`. `null` is the reader's system font.
     BrandKitPatchRequest:
       type: object
-      description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
+      description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image. `email` is merged into the kit's email style.
       additionalProperties: false
       anyOf:
         - required:
@@ -24375,6 +24605,8 @@ components:
             - linkPreviewImageUrl
         - required:
             - availability
+        - required:
+            - email
       properties:
         name:
           type: string
@@ -24412,6 +24644,11 @@ components:
           description: Same rules as `faviconUrl`.
         availability:
           $ref: '#/components/schemas/BrandKitAvailability'
+        email:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitEmailPatch'
+            - type: 'null'
+          description: The style of respondent emails sent with the kit, merged field by field. `null` resets every field to follow the survey style.
         expectedUpdatedAt:
           type: string
           format: date-time
@@ -26695,7 +26932,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     V3BrandKitConflict:
-      description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys and defaults first. `brand_kit_changed` (a patch whose `expectedUpdatedAt` is not the kit''s `updatedAt`) carries both timestamps in `details`; nothing was written: re-read the kit and retry.'
+      description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, workflows, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys, workflow steps and defaults first. `brand_kit_changed` (a patch whose `expectedUpdatedAt` is not the kit''s `updatedAt`) carries both timestamps in `details`; nothing was written: re-read the kit and retry.'
       headers:
         X-Request-Id:
           required: true
@@ -26743,6 +26980,12 @@ components:
                   workspaceId: clwsp000000000000000000001
                   workspaceName: Germany
               surveyCount: 40
+              workflows:
+                - id: clwfl000000000000000000001
+                  name: Thank-you email
+                  workspaceId: clwsp000000000000000000001
+                  workspaceName: Germany
+              workflowCount: 1
               workspaces:
                 - id: clwsp000000000000000000001
                   name: Germany
