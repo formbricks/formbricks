@@ -1,6 +1,7 @@
 import "server-only";
 import type { BetterAuthOptions } from "better-auth";
 import { logger } from "@formbricks/logger";
+import { type TLoggableError, loggableError } from "@/lib/utils/loggable-error";
 import { getBetterAuthRequestContext } from "./better-auth-request-context";
 import { captureInternalAuthFault, getStateErrorCode } from "./better-auth-sentry-capture";
 
@@ -27,26 +28,24 @@ const EMAIL_IN_MESSAGE = /[^\s@]{1,64}@([\w-]{1,63}(?:\.[\w-]{1,63}){1,8})/g;
 export const redactEmailsInLogMessage = (message: unknown): unknown =>
   typeof message === "string" ? message.replace(EMAIL_IN_MESSAGE, "[redacted]@$1") : message;
 
-const SAFE_ERROR_NAMES = new Set([
-  "Error",
-  "TypeError",
-  "PrismaClientInitializationError",
-  "PrismaClientKnownRequestError",
-  "PrismaClientUnknownRequestError",
-]);
 const PRISMA_ERROR_CODE = /^P\d{4}$/;
 
 /**
- * Error and warning causes stay in application logs only as a small allowlisted summary. Passing the
- * Error to Pino's `err` serializer would also emit its message, stack, and enumerable properties, any of
- * which can contain credentials supplied by an upstream provider.
+ * Error and warning causes reach application logs as `loggableError` writes them: the error's name and
+ * stack frames, never its message (ENG-7465). The faults that land here are mostly Better Auth's own
+ * classes (`BetterAuthError`, `StateError`, `APIError`), and without their name and frames a
+ * self-hoster, who has no Sentry, can't tell where one came from. Passing the Error to Pino's `err`
+ * serializer instead would also emit its message, stack header and enumerable properties, any of which
+ * can contain credentials supplied by an upstream provider.
+ *
+ * `stackFrames` drops the `Name [code]: message` header, so a Prisma code is added on its own, and only
+ * when it has the `P####` shape.
  */
-const getSafeErrorContext = (cause: Error): { errorType: string; errorCode?: string } => {
-  const errorType = SAFE_ERROR_NAMES.has(cause.name) ? cause.name : "Error";
+const getSafeErrorContext = (cause: Error): TLoggableError & { errorCode?: string } => {
   const code = (cause as Error & { code?: unknown }).code;
 
   return {
-    errorType,
+    ...loggableError(cause),
     ...(typeof code === "string" && PRISMA_ERROR_CODE.test(code) && { errorCode: code }),
   };
 };
