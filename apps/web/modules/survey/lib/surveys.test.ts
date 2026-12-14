@@ -163,6 +163,7 @@ describe("deleteSurvey", () => {
         findFirst: vi.fn().mockResolvedValue(marked ? { id: surveyId } : null),
         delete: vi.fn().mockResolvedValue(deleted),
       },
+      response: { findFirst: vi.fn().mockResolvedValue(null) },
       segment: { delete: vi.fn() },
       $executeRaw: vi.fn().mockResolvedValue(1),
     };
@@ -281,6 +282,25 @@ describe("deleteSurvey", () => {
     expect(tx.survey.delete).not.toHaveBeenCalled();
     expect(enqueueSurveyDeletionCleanups).not.toHaveBeenCalled();
     expect(drainDeletionCleanups).not.toHaveBeenCalled();
+  });
+
+  test("bounds the late response cascade even when the survey has no uploads", async () => {
+    vi.mocked(getSurvey).mockResolvedValue({ ...surveyWithFileUpload, blocks: [] });
+    const tx = mockTransaction();
+    tx.response.findFirst.mockResolvedValueOnce({ id: "extra-response" });
+
+    await expect(deleteSurvey(surveyId)).rejects.toThrow("late responses");
+    expect(tx.response.findFirst).toHaveBeenCalledWith({
+      where: { surveyId },
+      orderBy: { createdAt: "asc" },
+      skip: SURVEY_PURGE_ROW_BATCH_SIZE,
+      select: { id: true },
+    });
+    expect(tx.survey.delete).not.toHaveBeenCalled();
+
+    await deleteSurvey(surveyId);
+    expect(tx.survey.delete).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw.mock.calls.some(([strings]) => isResponseDelete(strings))).toBe(false);
   });
 
   test("deletes a private segment for app surveys", async () => {

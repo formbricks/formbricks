@@ -22,6 +22,7 @@ import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { invalidateCustomCssCaches } from "@/modules/custom-css/lib/service";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
+import { getSurveyNotDeletingWhere } from "@/modules/survey/archive/lib/purge-eligibility";
 import { normalizeSurveyScheduling } from "@/modules/survey/scheduling/lib/survey-scheduling";
 import { type TV3SurveyLanguageRequest, ensureV3WorkspaceLanguages } from "./languages";
 import { assertV3SurveyPatchDocumentAllowed } from "./patch-document-checks";
@@ -217,7 +218,7 @@ export async function executeV3SurveyPatch(params: {
           id: currentSurvey.id,
           archivedAt: null,
           // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
-          purgingAt: null,
+          ...getSurveyNotDeletingWhere(),
           ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
           // ENG-7269: a targeting write goes to the segment the survey had at the read. The survey must
           // still be on it, or another save moved it after that write and the PATCH would report targeting

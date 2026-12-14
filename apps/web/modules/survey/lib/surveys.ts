@@ -39,18 +39,31 @@ const refuseIfLinkedCreatives: TSurveyDeleteGuard = async (client, survey) => {
 
 // The survey row lock prevents new responses. One extra row signals that the final transaction would
 // exceed a batch. Roll it back so a retry or the archive purge drains those responses in short batches.
-const deleteLateResponses = async (tx: Prisma.TransactionClient, surveyId: string) => {
-  const rows = await tx.$queryRaw<{ data: unknown }[]>`
-    DELETE FROM "Response"
-    WHERE "id" IN (
-      SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${SURVEY_PURGE_ROW_BATCH_SIZE + 1}
-    )
-    RETURNING "data"
-  `;
-  if (rows.length > SURVEY_PURGE_ROW_BATCH_SIZE) {
-    throw new Error(`Survey ${surveyId} exceeded one batch of late responses. Retry the delete.`);
+const collectLateResponseKeys = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  readFlatKeys: Awaited<ReturnType<typeof getSurveyFlatFileKeyReader>>
+) => {
+  if (readFlatKeys) {
+    const rows = await tx.$queryRaw<{ data: unknown }[]>`
+      DELETE FROM "Response"
+      WHERE "id" IN (
+        SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${SURVEY_PURGE_ROW_BATCH_SIZE + 1}
+      )
+      RETURNING "data"
+    `;
+    if (rows.length <= SURVEY_PURGE_ROW_BATCH_SIZE) return readFlatKeys(rows);
+  } else {
+    // No files to capture. Probe the (surveyId, createdAt) index before allowing the foreign-key cascade.
+    const overflow = await tx.response.findFirst({
+      where: { surveyId },
+      orderBy: { createdAt: "asc" },
+      skip: SURVEY_PURGE_ROW_BATCH_SIZE,
+      select: { id: true },
+    });
+    if (!overflow) return [];
   }
-  return rows;
+  throw new Error(`Survey ${surveyId} exceeded one batch of late responses. Retry the delete.`);
 };
 
 /**
@@ -140,7 +153,7 @@ export const deleteSurvey = async (
       // A response that landed after the batches would go by FK cascade, taking the upload keys in
       // `response.data` with it, so it is deleted here and its keys queued below. No new one can land:
       // creating a response takes a key-share lock on the survey row, which the lock above holds off.
-      const fileUrls = readFlatKeys ? readFlatKeys(await deleteLateResponses(tx, surveyId)) : [];
+      const fileUrls = await collectLateResponseKeys(tx, surveyId, readFlatKeys);
 
       // The Destination foreign key is NO ACTION: every creative still pointing here must go
       // first, or the delete below fails.

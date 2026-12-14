@@ -106,6 +106,7 @@ import {
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { hasMatrixElement, syncQuotaMatrixConditions } from "@/modules/ee/quotas/lib/quotas";
+import { getSurveyNotDeletingWhere } from "@/modules/survey/archive/lib/purge-eligibility";
 import { handleTriggerUpdates } from "@/modules/survey/lib/trigger-updates";
 import {
   isSurveySchedulingDue,
@@ -1391,7 +1392,7 @@ const writeSurveyRow = async (
   const guardsEarlierTexts = writesLiveSurvey && Array.isArray(data.blocks);
   const scope = { id: surveyId, workspaceId: currentSurvey.workspaceId };
   // Keep the upload elements the delete uses to identify flat file keys throughout the batches (ENG-7803).
-  const writable = { ...scope, purgingAt: null };
+  const writable = { ...scope, ...getSurveyNotDeletingWhere() };
   try {
     await tx.survey.update({
       where: skipValidation

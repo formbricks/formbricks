@@ -4,6 +4,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { ensureV3WorkspaceLanguages } from "@/app/api/v3/surveys/languages";
 import { lockSurveyVisibility } from "@/lib/authzed/survey";
 import { surveyOutboundVisibilitySelect } from "@/lib/survey/visibility/outbound";
+import { getSurveyNotDeletingWhere } from "@/modules/survey/archive/lib/purge-eligibility";
 import type { TCreativeDisplayStatus } from "./display-status";
 import { creativeDeliveryGapSql, creativeDisplayStatusSql } from "./display-status-sql";
 
@@ -204,7 +205,7 @@ export const lockDestinationSurvey = async (
   await lockSurveyVisibility(tx, surveyId);
   await tx.$queryRaw`SELECT 1 FROM "Survey" WHERE "id" = ${surveyId} FOR KEY SHARE`;
   return tx.survey.findFirst({
-    where: { id: surveyId, workspaceId, purgingAt: null },
+    where: { id: surveyId, workspaceId, ...getSurveyNotDeletingWhere() },
     select: destinationSurveySelect,
   });
 };
