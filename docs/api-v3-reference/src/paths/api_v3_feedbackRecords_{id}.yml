@@ -68,6 +68,8 @@ get:
       $ref: ../components/responses/FeedbackRecordsForbidden.yml
     "404":
       $ref: ../components/responses/FeedbackRecordsRecordNotFound.yml
+    "429":
+      $ref: ../components/responses/FeedbackRecordsTooManyRequests.yml
     "500":
       $ref: ../components/responses/FeedbackRecordsInternalServerError.yml
     "503":
@@ -149,6 +151,8 @@ patch:
       $ref: ../components/responses/FeedbackRecordsWriteConflict.yml
     "413":
       $ref: ../components/responses/FeedbackRecordsPayloadTooLarge.yml
+    "429":
+      $ref: ../components/responses/FeedbackRecordsTooManyRequests.yml
     "500":
       $ref: ../components/responses/FeedbackRecordsInternalServerError.yml
     "503":
@@ -180,6 +184,8 @@ delete:
       $ref: ../components/responses/FeedbackRecordsRecordNotFound.yml
     "409":
       $ref: ../components/responses/FeedbackRecordsWriteConflict.yml
+    "429":
+      $ref: ../components/responses/FeedbackRecordsTooManyRequests.yml
     "500":
       $ref: ../components/responses/FeedbackRecordsInternalServerError.yml
     "503":

@@ -92,7 +92,7 @@ These are the limits that still run inside the Formbricks application server:
 | `auth.samlCallback`           | 120 requests | 1 minute   | IP hash                       | The SAML callback, which parses the posted XML before it can check the sender. Skipped when Formbricks can't trust the forwarded client IP |
 | `api.v1`                      | 100 requests | 1 minute   | Session user ID               | Session-authenticated v1 management routes, `/api/v1/management/me`, and `/api/v1/integrations/*`                                                         |
 | `api.v2`                      | 100 requests | 1 minute   | API key ID                    | Authenticated v2 API wrapper outside the Envoy-managed `/api/v2/client/*` subset                                                                          |
-| `api.v3`                      | 100 requests | 1 minute   | API key ID or session user ID | `/api/v3` routes, including those the dashboard calls                                                                                                                                            |
+| `api.v3`                      | 100 requests | 1 minute   | API key ID or user ID | `/api/v3` routes, including those the dashboard calls, and the Feedback Records gateway (`/api/v3/feedbackRecords`, `/v1/feedback-records`)                                                |
 | `api.internal` | 600 requests | 1 minute | Session user ID | The dashboard's `/api/internal` routes; writes also count against `actions.stateMutation` |
 | `api.client`                  | 100 requests | 1 minute   | IP hash                       | Uncovered client routes such as `GET /api/v1/client/og`, `GET /api/v2/client/[workspaceId]/environment`, and `POST /api/v2/client/[workspaceId]/user` |
 | `api.clientCreativeEvents`    | 600 requests | 1 minute   | IP hash                       | `POST /api/v2/client/[workspaceId]/creatives/events`, the SDK's creative Impressions and Clicks; a request over the limit still gets 204, uncounted |
@@ -211,6 +211,9 @@ Application-generated v2/v3 `429`s return:
   }
 }
 ```
+
+Feedback Records gateway refusals are `text/plain`; a rate-limit `429` from that path has the body
+`Too Many Requests` and includes `Retry-After` when the limiter can estimate the wait.
 
 Envoy-generated `429`s are gateway responses and should include an `x-envoy-ratelimited` header. Their exact body
 shape is not the same stability contract as the in-app JSON responses above.
