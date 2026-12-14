@@ -22,7 +22,6 @@ import {
 } from "@formbricks/email";
 import { logger } from "@formbricks/logger";
 import type { TLinkSurveyEmailData } from "@formbricks/types/email";
-import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
@@ -36,11 +35,10 @@ import {
   createToken,
   createTokenForLinkSurvey,
 } from "@/lib/jwt";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
 import { getTranslate } from "@/lingodotdev/server";
 import { VERIFICATION_LINK_TTL_SECONDS, buildVerificationLinks } from "@/modules/auth/lib/verification-links";
-import { getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
+import { type TTeamEmailLogo, getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
 import { sendSsoRecoveryEmail } from "@/modules/email/lib/account-security-emails";
 import { toEmailDisplayText } from "@/modules/email/lib/email-display-text";
 import type { TEmailRateLimitContext } from "@/modules/email/lib/email-rate-limits";
@@ -536,21 +534,23 @@ export const sendInviteAcceptedEmail = async (
   });
 };
 
+/**
+ * What every response-finished alert of one response shares. The caller resolves it once and hands it
+ * to each recipient's email, so N recipients don't re-read the organization and its kit N times (ENG-7964).
+ */
+export type TResponseFinishedEmailOrganization = { id: string; logo: TTeamEmailLogo };
+
 export const sendResponseFinishedEmail = async (
   email: string,
   locale: TUserLocale,
   workspaceId: string,
+  organization: TResponseFinishedEmailOrganization,
   survey: TResponseFinishedEmailSurvey,
   response: TResponse,
   responseCount: number
 ): Promise<void> => {
   const t = await getTranslate(locale);
   const personEmail = response.contactAttributes?.email;
-  const organization = await getOrganizationByWorkspaceId(workspaceId);
-
-  if (!organization) {
-    throw new ResourceNotFoundError("Organization", null);
-  }
 
   // Pre-process the element response mapping before passing to email
   const elements = getElementResponseMapping(survey, response);
@@ -571,16 +571,15 @@ export const sendResponseFinishedEmail = async (
     return element;
   });
 
-  const logo = await getTeamEmailLogo(organization.id);
   const html = await renderResponseFinishedEmail({
     survey,
     responseCount,
     response,
     WEBAPP_URL,
     workspaceId,
-    organization,
+    organization: { id: organization.id },
     elements: elementsWithResolvedUrls,
-    ...logo,
+    ...organization.logo,
     t,
     ...legalProps,
   });

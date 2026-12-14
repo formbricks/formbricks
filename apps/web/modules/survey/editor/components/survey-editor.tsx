@@ -54,7 +54,6 @@ import { useSurveyLinkedCreatives } from "@/modules/ee/creatives/hooks/use-surve
 import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-side";
 import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/types";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
-import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import type { TRevealRequest } from "@/modules/survey/editor/components/block-card";
 import { EditorErrorBadge } from "@/modules/survey/editor/components/editor-error-badge";
 import { EditorIssueBar } from "@/modules/survey/editor/components/editor-issue-bar";
@@ -114,6 +113,10 @@ import {
 } from "@/modules/survey/visibility/lib/state";
 import { type TErrorSummaryItem } from "@/modules/ui/components/error-summary/error-list";
 import { PreviewSurvey } from "@/modules/ui/components/preview-survey";
+import {
+  FeatureUpsellProvider,
+  type TFeatureUpsellContext,
+} from "@/modules/upsell/components/feature-upsell-context";
 import { getEditorWorkspace, getWorkspaceLanguages } from "../lib/api-client";
 import type { TSharedSegmentEdit } from "../lib/shared-segment-edit";
 
@@ -151,6 +154,8 @@ interface SurveyEditorProps {
   surveySchedulingConfig: TSurveySchedulingConfig;
   locale: TUserLocale;
   workspacePermission: TTeamPermission | null;
+  /** The viewer may manage the workspace, which is what lets a translations upload create a language. */
+  canManageWorkspace: boolean;
   mailFrom: string;
   workspaceLanguages: Language[];
   isSurveyFollowUpsAllowed: boolean;
@@ -161,7 +166,8 @@ interface SurveyEditorProps {
   quotas: TSurveyQuota[];
   isExternalUrlsAllowed: boolean;
   publicDomain: string;
-  enterpriseLicenseRequestFormUrl: string;
+  /** The access map and viewer the settings' upsells read (On, Upsell or nothing for Hidden). */
+  featureUpsell: TFeatureUpsellContext;
   surveyVisibilityGate: TSurveyVisibilityUiGate;
   /** The effective visibility (a change in flight counts as restricted), not the stored flag. */
   visibility: TSurveyVisibility;
@@ -200,6 +206,7 @@ export const SurveyEditor = ({
   surveySchedulingConfig,
   locale,
   workspacePermission,
+  canManageWorkspace,
   mailFrom,
   isSurveyFollowUpsAllowed = false,
   isWorkflowsAllowed = false,
@@ -209,7 +216,7 @@ export const SurveyEditor = ({
   quotas,
   isExternalUrlsAllowed,
   publicDomain,
-  enterpriseLicenseRequestFormUrl,
+  featureUpsell,
   surveyVisibilityGate,
   visibility,
   surveyAccess,
@@ -229,6 +236,7 @@ export const SurveyEditor = ({
     followUpCount: survey.followUps.length,
     isSurveyFollowUpsAllowed,
     isWorkflowsAllowed,
+    followUpsAccess: featureUpsell.featureAccess["follow-ups"],
   });
 
   const [activeView, setActiveView] = useState<TSurveyEditorTabs>("elements");
@@ -330,6 +338,17 @@ export const SurveyEditor = ({
   const surveyEditorRef = useRef(null);
   const [localWorkspace, setLocalWorkspace] = useState<TEditorWorkspace>(workspace);
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
+  /** A manual save or publish is in flight; its response replaces the editor's survey when it lands. */
+  const [isSurveyWritePending, setIsSurveyWritePending] = useState(false);
+
+  /** A translations upload created a workspace language; put it in the picker without waiting for a tab switch. */
+  const handleWorkspaceLanguageCreated = (language: Language) => {
+    setLocalWorkspaceLanguages((current) =>
+      current.some(({ id }) => id === language.id)
+        ? current
+        : [...current, language].sort((a, b) => a.code.localeCompare(b.code))
+    );
+  };
 
   // ENG-7663: the survey renders with its own brand kit (ADR-0067). The picker in the Styling tab moves the
   // draft to another kit; the save sends `brandKitId`, which the server checks. The editor, the Styling tab
@@ -425,8 +444,6 @@ export const SurveyEditor = ({
       );
     }
   }, [localWorkspace.id]);
-
-  const [isCautionDialogOpen, setIsCautionDialogOpen] = useState(false);
 
   // Both reads are settled, so this rejects only on a bug in the state updates; log that one.
   const refreshOnVisible = useCallback(() => {
@@ -657,13 +674,13 @@ export const SurveyEditor = ({
         selectedLanguageCode={selectedLanguageCode}
         isCxMode={isCxMode}
         locale={locale}
-        setIsCautionDialogOpen={setIsCautionDialogOpen}
         isStorageConfigured={isStorageConfigured}
         visibilityGate={visibilityGate}
         effectiveVisibility={visibility}
         isVisibilityRefreshing={isVisibilityRefreshing}
         onVisibilityChanged={handleVisibilityChanged}
         onVisibilityNotEnabled={handleVisibilityNotEnabled}
+        onWritePendingChange={setIsSurveyWritePending}
         surveyAccess={surveyAccess}
         ownerName={ownerName}
         customCssValidationStatus={surveyCustomCssValidation.status}
@@ -765,6 +782,9 @@ export const SurveyEditor = ({
               responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
               workspaceLanguages={localWorkspaceLanguages}
+              canManageWorkspace={canManageWorkspace}
+              onWorkspaceLanguageCreated={handleWorkspaceLanguageCreated}
+              isWritePending={isSurveyWritePending}
               locale={locale}
               setHasIncompleteTranslations={setHasIncompleteTranslations}
             />
@@ -786,13 +806,11 @@ export const SurveyEditor = ({
               otherDirectorySegmentId={otherDirectorySegmentId}
               isSpamProtectionAllowed={isSpamProtectionAllowed}
               workspacePermission={workspacePermission}
-              isFormbricksCloud={isFormbricksCloud}
               isQuotasAllowed={isQuotasAllowed}
               quotas={quotas}
               surveySchedulingConfig={surveySchedulingConfig}
               locale={locale}
               appSetupCompleted={localWorkspace.appSetupCompleted}
-              enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
               hasTriggerError={hasTriggerError}
               linkedCreatives={linkedCreatives}
               sharedSegmentEdit={sharedSegmentEdit}
@@ -840,13 +858,14 @@ export const SurveyEditor = ({
           />
         </aside>
       </div>
-      <EditPublicSurveyAlertDialog open={isCautionDialogOpen} setOpen={setIsCautionDialogOpen} />
     </div>
   );
 
   return (
-    <EditorIssuesProvider value={issues}>
-      <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
-    </EditorIssuesProvider>
+    <FeatureUpsellProvider value={featureUpsell}>
+      <EditorIssuesProvider value={issues}>
+        <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+      </EditorIssuesProvider>
+    </FeatureUpsellProvider>
   );
 };

@@ -1,7 +1,7 @@
 import type { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { getDisplaysByContactId } from "@/lib/display/service";
-import { getResponsesByContactId } from "@/lib/response/service";
+import { getDisplayCountByContactId } from "@/lib/display/service";
+import { getResponseCountByContactId } from "@/lib/response/service";
 import { getLocale } from "@/lingodotdev/language";
 import { getTranslate } from "@/lingodotdev/server";
 import { getContactAttributesWithKeyInfo } from "@/modules/ee/contacts/lib/contact-attributes";
@@ -32,12 +32,10 @@ export const AttributesSection = async ({
     throw new ResourceNotFoundError(t("common.contact"), contactId);
   }
 
-  const [responses, displays] = await Promise.all([
-    getResponsesByContactId(contactId, workspaceId, visibleSurveyWhere),
-    getDisplaysByContactId(contactId, workspaceId, visibleSurveyWhere),
+  const [numberOfResponses, numberOfDisplays] = await Promise.all([
+    getResponseCountByContactId(contactId, workspaceId, visibleSurveyWhere),
+    getDisplayCountByContactId(contactId, workspaceId, visibleSurveyWhere),
   ]);
-  const numberOfResponses = responses?.length || 0;
-  const numberOfDisplays = displays?.length || 0;
 
   const systemAttributes = attributesWithKeyInfo
     .filter((attr) => attr.type === "default")

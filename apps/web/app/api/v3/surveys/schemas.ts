@@ -1,4 +1,3 @@
-import { createId } from "@paralleldrive/cuid2";
 import { z } from "zod";
 import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
@@ -21,11 +20,17 @@ import {
 } from "@formbricks/types/surveys/types";
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { boundedSchema } from "@/app/api/v3/lib/bounded-parse";
-import { BoundedInvalidParams } from "@/app/api/v3/lib/invalid-params";
+import { BoundedInvalidParams, referenceDetailOf } from "@/app/api/v3/lib/invalid-params";
 import { type InvalidParam, isInvalidParamCode } from "@/app/api/v3/lib/response";
 import { V3_EMBEDDED_FIELD_KEYS, ZV3SurveyEmbeddedField } from "./embedded-fields";
+import { type TV3SurveyIdReach, fillMissingSurveyDocumentIds } from "./generated-ids";
 import { normalizeV3SurveyWriteLanguageCode } from "./language";
+import { V3_SURVEY_NAME_MAX_CHARS } from "./name-limit";
+import { fillV3SurveyBlocks } from "./server-fill";
 import { V3_SURVEY_TRANSLATABLE_METADATA_KEYS } from "./translation-fields";
+import { unknownValidationRuleTypeReason } from "./validation-rule-type-hint";
+
+export { V3_SURVEY_NAME_MAX_CHARS };
 
 export const DEFAULT_V3_SURVEY_LANGUAGE = "en-US";
 
@@ -296,38 +301,13 @@ function normalizeEnding(
   return normalizePublicI18nFields(value, defaultLanguage, ENDING_I18N_KEYS, options);
 }
 
-function addGeneratedId(value: unknown): unknown {
-  if (!isPlainObject(value) || value.id !== undefined) {
-    return value;
-  }
-
-  return {
-    ...value,
-    id: createId(),
-  };
-}
-
-function addGeneratedCreateIds(value: Record<string, unknown>): Record<string, unknown> {
-  const normalized = { ...value };
-
-  if (Array.isArray(normalized.blocks)) {
-    normalized.blocks = normalized.blocks.map(addGeneratedId);
-  }
-
-  if (Array.isArray(normalized.variables)) {
-    normalized.variables = normalized.variables.map(addGeneratedId);
-  }
-
-  return normalized;
-}
-
 function normalizeV3SurveyDocumentInput(
   value: unknown,
   options: {
     fallbackDefaultLanguage: string;
     applyDefaultLanguage: boolean;
     allowInternalDefaultTranslationKey: boolean;
-    generateMissingCreateIds: boolean;
+    generateMissingIds: TV3SurveyIdReach | null;
     allowedLanguageCodes?: readonly string[];
   }
 ): unknown {
@@ -373,14 +353,19 @@ function normalizeV3SurveyDocumentInput(
       : value.endings;
   }
 
-  return options.generateMissingCreateIds ? addGeneratedCreateIds(normalized) : normalized;
+  // ENG-7264: the ids the caller left out. Copied options are filled before the schema instead
+  // (`server-fill.ts`), where only the questions this write introduces are known.
+  return options.generateMissingIds
+    ? fillMissingSurveyDocumentIds(normalized, options.generateMissingIds)
+    : normalized;
 }
 
 function createV3SurveyDocumentNormalizer(options: {
   fallbackDefaultLanguage?: string;
   applyDefaultLanguage: boolean;
   allowInternalDefaultTranslationKey?: boolean;
-  generateMissingCreateIds?: boolean;
+  /** Mint the ids the caller left out (ENG-7264): `new` on create, `existing` on PATCH. */
+  generateMissingIds?: TV3SurveyIdReach;
   allowedLanguageCodes?: readonly string[];
 }) {
   return (value: unknown): unknown =>
@@ -388,7 +373,7 @@ function createV3SurveyDocumentNormalizer(options: {
       fallbackDefaultLanguage: options.fallbackDefaultLanguage ?? DEFAULT_V3_SURVEY_LANGUAGE,
       applyDefaultLanguage: options.applyDefaultLanguage,
       allowInternalDefaultTranslationKey: options.allowInternalDefaultTranslationKey ?? false,
-      generateMissingCreateIds: options.generateMissingCreateIds ?? false,
+      generateMissingIds: options.generateMissingIds ?? null,
       allowedLanguageCodes: options.allowedLanguageCodes,
     });
 }
@@ -428,7 +413,7 @@ const DOCUMENT_ROOT_KEYS = new Set(
     (key) => key !== "workspaceId" && key !== "metadata" && key !== "brandKitId" && key !== "visibility"
   )
 );
-const PATCH_ROOT_KEYS = new Set([
+export const PATCH_ROOT_KEYS = new Set([
   "customCss",
   "brandKitId",
   "unlockedOptionTexts",
@@ -612,6 +597,9 @@ const ELEMENT_KEYS_BY_TYPE = {
     "validation",
   ]),
   matrix: new Set([...CODED_ELEMENT_BASE_KEYS, "rows", "columns", "shuffleOption", "validation"]),
+  // `rowsShownIf` (ENG-7264) is deliberately not listed: it is write-only and the fill in
+  // `server-fill.ts` expands it before the schema sees the document. Listing it here would let a
+  // Formbricks file update, which does not fill, store the key on a live matrix.
   multipleChoiceMulti: new Set([
     ...CODED_ELEMENT_BASE_KEYS,
     "choices",
@@ -896,7 +884,22 @@ function validateToggleInput(
   }
 }
 
-function validateValidation(value: unknown, path: string, issues: SurveyDocumentProblems): void {
+function addUnknownRuleTypeIssue(
+  rule: unknown,
+  elementType: unknown,
+  path: string,
+  issues: SurveyDocumentProblems
+): void {
+  const reason = unknownValidationRuleTypeReason(rule, elementType);
+  if (reason !== undefined) issues.push(() => ({ name: `${path}.type`, reason }));
+}
+
+function validateValidation(
+  value: unknown,
+  elementType: unknown,
+  path: string,
+  issues: SurveyDocumentProblems
+): void {
   addUnknownKeyIssues(value, VALIDATION_KEYS, path, issues);
   if (!isPlainObject(value) || !Array.isArray(value.rules)) {
     return;
@@ -905,6 +908,7 @@ function validateValidation(value: unknown, path: string, issues: SurveyDocument
   value.rules.forEach((rule, index) => {
     const rulePath = `${path}.rules.${index}`;
     addUnknownKeyIssues(rule, VALIDATION_RULE_KEYS, rulePath, issues);
+    addUnknownRuleTypeIssue(rule, elementType, rulePath, issues);
   });
 }
 
@@ -1076,7 +1080,7 @@ function validateElement(
     addUnknownKeyIssues(value.charLimit, CHAR_LIMIT_KEYS, `${path}.charLimit`, issues);
   }
 
-  validateValidation(value.validation, `${path}.validation`, issues);
+  validateValidation(value.validation, value.type, `${path}.validation`, issues);
 
   if (value.showIf !== undefined) {
     validateConditionGroup(value.showIf, `${path}.showIf`, issues);
@@ -1352,6 +1356,12 @@ function addLanguageIssues(
 
 const ZV3SurveyName = z.string().trim().min(1, "Survey name is required");
 
+/** The PATCH name: bounded, see {@link V3_SURVEY_NAME_MAX_CHARS}. */
+const ZV3PatchSurveyName = ZV3SurveyName.max(
+  V3_SURVEY_NAME_MAX_CHARS,
+  `Survey name must be at most ${String(V3_SURVEY_NAME_MAX_CHARS)} characters`
+);
+
 /**
  * Ceilings on the top-level arrays of a survey document (ENG-1652, ENG-3384). Each sits far above any
  * survey seen in production (the largest has 31 blocks) and is advertised as `maxItems` in the OpenAPI
@@ -1577,7 +1587,7 @@ export const ZV3UnlockedOptionTexts = lengthBoundedArray(ZUnlockedOptionText, {
 function createV3SurveyPatchShape(options?: TV3LanguageCompatibilityOptions) {
   return {
     unlockedOptionTexts: ZV3UnlockedOptionTexts.optional(),
-    name: ZV3SurveyName.optional(),
+    name: ZV3PatchSurveyName.optional(),
     status: ZSurveyStatus.optional(),
     metadata: ZSurveyMetadata.optional(),
     languages: lengthBoundedArray(createZV3SurveyLanguageInput(options), {
@@ -1639,7 +1649,7 @@ const ZV3CreateSurveyDocumentObject = z.object(V3_FILE_SURVEY_DOCUMENT_SHAPE).st
 
 const normalizeV3CreateSurveyDocument = createV3SurveyDocumentNormalizer({
   applyDefaultLanguage: true,
-  generateMissingCreateIds: true,
+  generateMissingIds: "new",
 });
 
 function addCreateSurveyIssues(body: z.output<typeof ZV3CreateSurveyDocumentObject>, ctx: z.RefinementCtx) {
@@ -1679,6 +1689,25 @@ export const ZV3CreateSurveyDocument = z.preprocess(
 );
 
 /**
+ * What a create fills in for the caller (ENG-7264), before the shape pre-pass, which would otherwise
+ * report each left-out id as a missing required field and each requested copy as missing options: the
+ * ids, then the copies every question asked for (ids first: a copy carries its source option's id).
+ * The normalizer's own id pass is then a no-op; it stays for callers that parse
+ * `ZV3CreateSurveyDocument` directly.
+ */
+function completeCreateInput(value: unknown, ctx: z.RefinementCtx): unknown {
+  if (!isPlainObject(value)) return value;
+  const withIds = fillMissingSurveyDocumentIds(value, "new");
+  if (!Array.isArray(withIds.blocks)) return withIds;
+  const filled = fillV3SurveyBlocks(withIds.blocks);
+  if (!filled.ok) {
+    for (const issue of filled.invalidParams) addInvalidParamZodIssue(ctx, issue);
+    return z.NEVER;
+  }
+  return { ...withIds, blocks: filled.blocks };
+}
+
+/**
  * {@link ZV3CreateSurveyDocument} as a reader of untrusted input: every key the document does not know,
  * at any depth, is reported as an `unsupported_field` issue at that key, exactly as the create body
  * reports it. A Formbricks file's survey is read with this (ENG-6850); the plain document schema stays
@@ -1686,6 +1715,7 @@ export const ZV3CreateSurveyDocument = z.preprocess(
  */
 export const ZV3CreateSurveyDocumentInput = z
   .unknown()
+  .transform(completeCreateInput)
   .superRefine((value, ctx) => {
     for (const issue of getUnsupportedV3SurveyDocumentFields(value, DOCUMENT_ROOT_KEYS)) {
       addInvalidParamZodIssue(ctx, issue);
@@ -1693,9 +1723,32 @@ export const ZV3CreateSurveyDocumentInput = z
   })
   .pipe(ZV3CreateSurveyDocument);
 
+/**
+ * A Formbricks file's survey read to *update* a stored survey (ENG-7264): the same checks as
+ * {@link ZV3CreateSurveyDocumentInput}, but ids are filled with PATCH's `existing` reach and no copies
+ * are filled at read. The file replaces a live survey, so a block, question, option, ending or variable
+ * without its id is a dropped id, not a new item. The file states every option, so it takes neither
+ * `optionsCopiedFrom` without choices nor `rowsShownIf`: the create schema it is read with refuses both.
+ */
+const ZV3UpdateSurveyDocument = z.preprocess(
+  createV3SurveyDocumentNormalizer({ applyDefaultLanguage: true, generateMissingIds: "existing" }),
+  ZV3CreateSurveyDocumentObject.superRefine(addCreateSurveyIssues)
+);
+
+export const ZV3SurveyFileUpdateDocumentInput = z
+  .unknown()
+  .transform((value) => (isPlainObject(value) ? fillMissingSurveyDocumentIds(value, "existing") : value))
+  .superRefine((value, ctx) => {
+    for (const issue of getUnsupportedV3SurveyDocumentFields(value, DOCUMENT_ROOT_KEYS)) {
+      addInvalidParamZodIssue(ctx, issue);
+    }
+  })
+  .pipe(ZV3UpdateSurveyDocument);
+
 const createV3SurveyBodySchema = (rootKeys: Set<string>) =>
   z
     .unknown()
+    .transform(completeCreateInput)
     .superRefine((value, ctx) => {
       for (const issue of getUnsupportedV3SurveyDocumentFields(value, rootKeys)) {
         addInvalidParamZodIssue(ctx, issue);
@@ -1738,6 +1791,7 @@ function createV3PatchSurveyBodyBase(
     createV3SurveyDocumentNormalizer({
       fallbackDefaultLanguage: defaultLanguage,
       applyDefaultLanguage: false,
+      generateMissingIds: "existing",
       allowedLanguageCodes: options?.allowedLanguageCodes,
     }),
     z
@@ -1793,7 +1847,8 @@ export const V3_SURVEY_BLOCK_OPS_MAX = 100;
 // Bounded per the ENG-1652 policy: a reference is echoed back in `invalid_params[].reason` when it
 // does not resolve, so an unbounded id would let a caller inflate the error body. cuid2 is 24-32
 // chars; 128 is generous for any legitimate id.
-const ZV3BlockRef = z.string().trim().min(1).max(128);
+export const V3_BLOCK_REF_MAX_LENGTH = 128;
+const ZV3BlockRef = z.string().trim().min(1).max(V3_BLOCK_REF_MAX_LENGTH);
 
 const ZV3SurveyBlockPayload = z
   .record(z.string(), z.unknown())
@@ -1947,6 +2002,7 @@ export function formatV3ZodInvalidParams(error: z.ZodError, fallbackName: string
         name: issue.path.length > 0 ? issue.path.join(".") : fallbackName,
         reason: toV3InvalidParamReason(issue.message),
         ...(code ? { code } : {}),
+        ...referenceDetailOf(params),
       };
     });
   }

@@ -18,7 +18,7 @@ required:
 properties:
   id:
     type: string
-    format: cuid2
+    pattern: "^[0-9a-z]+$"
   objective:
     type: string
     enum:

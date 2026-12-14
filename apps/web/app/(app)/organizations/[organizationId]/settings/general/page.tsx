@@ -5,19 +5,12 @@ import { DeleteOrganization } from "@/app/(app)/workspaces/[workspaceId]/setting
 import { EditOrganizationSettingsForm } from "@/app/(app)/workspaces/[workspaceId]/settings/organization/general/components/EditOrganizationSettingsForm";
 import { SecurityListTip } from "@/app/(app)/workspaces/[workspaceId]/settings/organization/general/components/SecurityListTip";
 import { isInstanceAIConfigured } from "@/lib/ai/service";
-import {
-  ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-  IS_FORMBRICKS_CLOUD,
-  IS_STORAGE_CONFIGURED,
-} from "@/lib/constants";
+import { IS_FORMBRICKS_CLOUD, IS_STORAGE_CONFIGURED } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
-import {
-  getIsAISmartToolsEnabled,
-  getIsMultiOrgEnabled,
-  getRemoveBrandingPermission,
-} from "@/modules/ee/license-check/lib/utils";
+import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { BrandingSettingsCard } from "@/modules/ee/whitelabel/remove-branding/components/branding-settings-card";
 import { getOrganizationBranding } from "@/modules/ee/whitelabel/remove-branding/lib/organization";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings/lib/redirect-billing-role";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
@@ -36,12 +29,13 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
     params.organizationId
   );
 
-  const [isMultiOrgEnabled, hasAIPermission, canRemoveBranding, branding] = await Promise.all([
+  const [isMultiOrgEnabled, featureAccess, branding] = await Promise.all([
     getIsMultiOrgEnabled(),
-    getIsAISmartToolsEnabled(organization.id),
-    getRemoveBrandingPermission(organization.id),
+    getFeatureAccessMap(organization.id),
     getOrganizationBranding(organization.id),
   ]);
+  const aiAccess = featureAccess["ai-smart-tools"];
+  const hideBrandingAccess = featureAccess["hide-branding"];
 
   const isDeleteDisabled = !isOwner || !isMultiOrgEnabled;
   const currentUserRole = currentUserMembership?.role;
@@ -63,24 +57,26 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
         description={t("workspace.settings.general.organization_settings_description")}>
         <EditOrganizationSettingsForm organization={organization} membershipRole={currentUserRole} />
       </SettingsCard>
-      <SettingsCard
-        title={t("workspace.settings.general.ai_enabled")}
-        description={t("workspace.settings.general.ai_enabled_description")}>
-        <AISettingsToggle
-          organization={organization}
-          membershipRole={currentUserRole}
-          isInstanceAIConfigured={isInstanceAIConfigured()}
-          hasAIPermission={hasAIPermission}
-          isFormbricksCloud={IS_FORMBRICKS_CLOUD}
-          enterpriseLicenseRequestFormUrl={ENTERPRISE_LICENSE_REQUEST_FORM_URL}
-        />
-      </SettingsCard>
-      {branding && (
+      {/* Each gated card: On shows the setting, Upsell its inline upsell, Hidden no card at all (ADR 0105). */}
+      {aiAccess !== "hidden" && (
+        <SettingsCard
+          title={t("workspace.settings.general.ai_enabled")}
+          description={t("workspace.settings.general.ai_enabled_description")}>
+          <AISettingsToggle
+            organization={organization}
+            membershipRole={currentUserRole}
+            isInstanceAIConfigured={isInstanceAIConfigured()}
+            access={aiAccess}
+            isFormbricksCloud={IS_FORMBRICKS_CLOUD}
+          />
+        </SettingsCard>
+      )}
+      {branding && hideBrandingAccess !== "hidden" && (
         <BrandingSettingsCard
-          canRemoveBranding={canRemoveBranding}
+          access={hideBrandingAccess}
           organizationId={organization.id}
           branding={branding}
-          isReadOnly={!isOwnerOrManager}
+          isOwnerOrManager={isOwnerOrManager}
         />
       )}
       {isMultiOrgEnabled && (

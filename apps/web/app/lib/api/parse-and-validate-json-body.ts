@@ -19,7 +19,7 @@ export type TParseAndValidateJsonBodyResult<TData> =
   | TJsonBodyValidationError
   | TJsonBodyValidationSuccess<TData>;
 
-type TParseAndValidateJsonBodyOptions<TSchema extends z.ZodTypeAny> = {
+type TParseAndValidateJsonBodyOptions<TSchema extends z.ZodType> = {
   request: Request;
   schema: TSchema;
   buildInput?: (jsonInput: unknown) => unknown;
@@ -33,7 +33,7 @@ const DEFAULT_VALIDATION_MESSAGE = "Fields are missing or incorrectly formatted"
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : "Unknown error occurred";
 
-export const parseAndValidateJsonBody = async <TSchema extends z.ZodTypeAny>({
+export const parseAndValidateJsonBody = async <TSchema extends z.ZodType>({
   request,
   schema,
   buildInput,

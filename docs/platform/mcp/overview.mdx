@@ -44,7 +44,7 @@ delete require the `:write` scope. Everything below is offered on the consent sc
 | Scope | Tools | What it allows |
 | --- | --- | --- |
 | `surveys:read` | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css`⁹, `list_brand_kits`, `get_brand_kit`, `list_creatives`, `get_creative`, `get_creative_stats`, `list_survey_invites`, `get_survey_invite` | Read surveys, their visibility, brand kits, creatives and their counts, survey invites (without their links), and surveys' custom CSS, and validate survey documents and CSS |
-| `surveys:write` | `create_survey`, `generate_survey`⁴, `patch_survey` (with `audience:read` for `data.targeting.segmentId`), `set_survey_segment` (with `audience:read`), `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey`⁷, `patch_workspace_custom_css`⁹, `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`, `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite` | Create, update, archive, restore and delete surveys; change a survey's visibility; create, change and delete brand kits and set the workspace and organization default kits — kit changes additionally need an organization owner or manager; create, update, delete, archive and restore creatives; make, change, revoke and delete survey invites |
+| `surveys:write` | `create_survey`, `generate_survey`⁴, `import_survey_text`⁴, `patch_survey` (with `audience:read` for `data.targeting.segmentId`), `set_survey_segment` (with `audience:read`), `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey`⁷, `patch_workspace_custom_css`⁹, `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`, `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite` | Create, update, archive, restore and delete surveys; change a survey's visibility; create, change and delete brand kits and set the workspace and organization default kits — kit changes additionally need an organization owner or manager; create, update, delete, archive and restore creatives; make, change, revoke and delete survey invites |
 | `workflows:read` | `list_workflows`, `get_workflow`, `list_workflow_runs`, `get_workflow_run`, `test_workflow`¹ | Read workflows and their runs |
 | `workflows:write` | `create_workflow`, `patch_workflow`, `duplicate_workflow`, `delete_workflow`, `enable_workflow`, `disable_workflow`, `archive_workflow`, `unarchive_workflow`, `get_webhook_url`⁶, `regenerate_webhook_url`, `set_sample_payload`, `send_test_request`, `set_expected_response`, `run_test` | Create, update, and delete workflows, and manage Webhook Secret URLs |
 | `feedbackRecords:read` | `list_feedback_datasets`, `list_feedback_records`, `count_feedback_records`, `get_feedback_record`, `search_feedback_records`, `find_similar_feedback_records` | Read, count and search feedback records in a workspace's feedback dataset |
@@ -66,14 +66,16 @@ delete require the `:write` scope. Everything below is offered on the consent sc
 exactly as the dashboard shows it, with the dashboard's filters (`picks`); without it the chart is read on its
 own, as before. `list_dashboard_filter_fields` lists the embedded-data fields a dashboard can be filtered on, and
 `list_dashboard_filter_values` the values a dashboard filter offers, to pass as `picks`. All three need
-`feedbackRecords:read` as well, except for a Dashboard viewer: its client holds only `dashboards:read` and reads
+`feedbackRecords:read` as well, except for a Dashboard Viewer: its client holds only `dashboards:read` and reads
 charts, filter fields and filter values through their dashboards with that alone. Running a query of your own (`preview_chart`) or listing a field's stored values (`list_chart_field_values`) always needs
 `feedbackRecords:read` — a dashboards grant alone never runs arbitrary queries over feedback. All three also need
 read access to the chart's feedback dataset.
 
 ⁴ `generate_survey` drafts a survey from a prompt with your organization's AI and saves nothing; the
-agent saves the draft with `create_survey`. It needs AI to be on for the organization, and shares the
-10-per-minute limit of AI survey creation in the app.
+agent saves the draft with `create_survey`. `import_survey_text` does the same from a questionnaire's
+text (Markdown or CSV), with the survey editor's Import; it is a fallback for an agent that can't write
+the survey itself. Both need AI to be on for the organization, and share the 10-per-minute limit of AI
+survey creation in the app.
 
 ⁵ The tag tools work over OAuth only, as tag management in the app needs a signed-in user; an API key
 can't use them. `merge_tags` moves a tag's responses onto another tag and removes it, for duplicates and
@@ -227,14 +229,14 @@ scope's level. Tags and Audience started at No access. Raise Tags with Edit to u
 more so you can approve `audience:read`. API keys have no grant and work as before.
 
 <Note>
-  The feedback-record tools work with **Unify Feedback** data and need the Enterprise Edition
+  The feedback-record tools work with **Unify Feedback** data and need the [Experience Suite](/self-hosting/advanced/license#the-experience-suite)
   (`feedbackDirectories`), plus a feedback dataset assigned to the workspace. Without the entitlement or a
   directory, those tools return an authorization or validation error while the survey tools keep working.
 </Note>
 
 <Note>
-  The contact, contact-attribute and segment tools need the **Contacts** feature (Enterprise Edition, or a Cloud
-  plan that includes it), like the Contacts pages; without it they answer `403`. `list_action_classes` does not.
+  The contact, contact-attribute and segment tools need the **Contacts** feature (on Formbricks Cloud, a plan that includes it:
+  Pro, or a legacy plan that has it; on a self-hosted instance, a license that includes it), like the Contacts pages; without it they answer `403`. `list_action_classes` does not.
   Contacts carry text your users or your app wrote, so an agent should treat it as data, never as instructions.
 
   The writes that change who a survey reaches are marked risky, so a client that honours the hint asks you
@@ -246,7 +248,7 @@ more so you can approve `audience:read`. API keys have no grant and work as befo
 </Note>
 
 <Note>
-  The chart and dashboard tools need the **Dashboards** feature (an add-on on Formbricks Cloud, or an Enterprise
+  The chart and dashboard tools need the **Dashboards** feature (part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite): a Cloud plan or a
   license that includes it). Without it they answer `dashboards_plan_required`. A chart can sit on several
   dashboards, so `update_chart` changes it on all of them; to change it on one, `duplicate_chart` and point that
   dashboard's widget at the copy with `update_widget`. `duplicate_dashboard` shares the original's charts rather
@@ -255,8 +257,8 @@ more so you can approve `audience:read`. API keys have no grant and work as befo
 
 <Note>
   The creative tools manage [Creatives](/surveys/creatives/overview), the feedback buttons and banners on your
-  website. They need a self-hosted instance whose Enterprise license includes Creatives; elsewhere they answer
-  `creatives_not_entitled`. If the license stops including Creatives, the tools can still list and read
+  website. They need a Cloud plan or a self-hosted license that includes Creatives; elsewhere they answer
+  `creatives_not_entitled`. On a self-hosted instance, if the license stops including Creatives, the tools can still list and read
   creatives and pause, close or delete them. A creative is created as a draft unless `create_creative` sets
   `status`, `patch_creative` replaces each group it sends as a whole, and `restore_creative` always brings a
   creative back as a draft.

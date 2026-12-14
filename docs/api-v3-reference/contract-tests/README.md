@@ -75,12 +75,10 @@ Three things to know before reading the result:
   pinned Cube image, and `db:seed:contract` then writes NPS rows for the fixture dataset. Without Cube
   those three answer a 502, which fails the run like any other server error. The job's post-boot probe
   says whether Dashboards is granted on every run.
-- **Creatives endpoints need a licence with `creatives`.** Without it the fixture workspace, which
-  has seeded creatives, is in wind-down: list, get, stats and delete still run against real data, a
-  `PATCH` that only pauses or closes runs too, as does the survey-wide pause
-  (`/api/v3/creatives/pause`, on a fixture survey of its own), and create, other patches, archive,
-  restore and duplicate answer the documented 403 `creatives_not_entitled`. No fixture change is needed
-  either way.
+- **Creatives endpoints need a licence with `creatives`.** Without it every Creatives operation,
+  the survey-wide pause (`/api/v3/creatives/pause`) included, answers the documented 403
+  `creatives_not_entitled`, although the fixture workspace has seeded creatives. No fixture change is
+  needed either way.
 - **The four `/tags` operations are session-only** (`auth: "session"`, and the spec declares only
   `sessionAuth`), so an API key gets a documented 401 before any handler runs. They are checked
   against that 401, which is a real assertion that they stay session-only — but no tag fixtures

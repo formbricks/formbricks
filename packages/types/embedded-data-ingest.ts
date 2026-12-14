@@ -315,6 +315,7 @@ const normalizeScalar = (
     case "date":
       return normalizeDate(scalar);
   }
+  return undefined;
 };
 
 /**

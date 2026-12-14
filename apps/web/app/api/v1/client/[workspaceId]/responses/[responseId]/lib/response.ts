@@ -5,6 +5,7 @@ import { DatabaseError, ResourceNotFoundError, ResponseAlreadyFinishedError } fr
 import { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import { TClientResponseUpdateInput } from "@formbricks/types/responses";
 import { type TResponseNotShown, ZResponseNotShown } from "@formbricks/types/surveys/not-shown";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TLowQualityMark,
   auditLowQualityMark,
@@ -59,6 +60,7 @@ export const updateResponseWithQuotaEvaluation = async ({
   responseInput,
   ingestFlags,
   surveyInvite,
+  loadedSurvey,
 }: {
   responseId: string;
   workspaceId: string;
@@ -66,8 +68,10 @@ export const updateResponseWithQuotaEvaluation = async ({
   responseInput: TClientResponseUpdateInput;
   ingestFlags?: readonly TIngestFlag[];
   surveyInvite?: { inviteId: string; survey: TSurveyInviteGateSurvey };
+  /** The full survey the route already loaded, so quota evaluation doesn't read it again (ENG-7972). */
+  loadedSurvey?: TSurvey;
 }): Promise<TResponseWithQuotaFull> => {
-  const quotaContext = await loadQuotaEvaluationContext(surveyId);
+  const quotaContext = await loadQuotaEvaluationContext(surveyId, loadedSurvey);
 
   let lowQualityMark: TLowQualityMark | undefined;
   const txResponse = await prisma.$transaction(async (tx) => {

@@ -17,6 +17,7 @@ import {
 } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
+import { type TCreatedAtKeyset, ZCreatedAtKeyset, createdAtKeysetArgs } from "@/lib/utils/created-at-keyset";
 import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import {
   getWorkspaceContactDirectoryId,
@@ -34,7 +35,6 @@ import {
 } from "@/modules/storage/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/modules/survey/lib/organization";
 import { getOrganizationBilling } from "@/modules/survey/lib/survey";
-import { ITEMS_PER_PAGE } from "../constants";
 import { deleteDisplay } from "../display/service";
 import { getOrganization } from "../organization/service";
 import { getSurvey } from "../survey/service";
@@ -117,6 +117,24 @@ export const mapResponsePrismaToResponse = (
 });
 
 /**
+ * The responses of a contact that a viewer of the workspace may see: the contact must be in the
+ * workspace's directory (ENG-2290), and the response's survey must belong to the workspace and pass the
+ * viewer's survey-visibility clause (ENG-3282). The contact list and its count share it, so they can't drift.
+ */
+const whereResponsesOfContact = (
+  contactId: string,
+  workspaceId: string,
+  visibleSurveyWhere: Prisma.SurveyWhereInput
+): Prisma.ResponseWhereInput => ({
+  contactId,
+  contact: whereContactsOfWorkspace(workspaceId),
+  survey:
+    Object.keys(visibleSurveyWhere).length > 0
+      ? { AND: [{ workspaceId }, visibleSurveyWhere] }
+      : { workspaceId },
+});
+
+/**
  * Scoped by workspace on purpose: this feeds the contact detail page, which is reached through a
  * workspace id in the URL. A contact id alone is not a tenant boundary, so the contact must be in the
  * workspace's contact directory. A shared directory shares its contacts, not their responses: only
@@ -128,20 +146,16 @@ export const getResponsesByContactId = reactCache(
     workspaceId: string,
     /** ENG-3282: the viewer's survey-visibility clause, applied to each response's survey. */
     visibleSurveyWhere: Prisma.SurveyWhereInput,
-    page?: number
+    /** ENG-7962: one page of the contact's activity timeline, never every response. */
+    keyset: TCreatedAtKeyset
   ): Promise<TResponseWithQuotas[]> => {
-    validateInputs([contactId, ZId], [workspaceId, ZId], [page, ZOptionalNumber]);
+    validateInputs([contactId, ZId], [workspaceId, ZId], [keyset, ZCreatedAtKeyset]);
+    const page = createdAtKeysetArgs(keyset);
+    const scope = whereResponsesOfContact(contactId, workspaceId, visibleSurveyWhere);
 
     try {
       const responsePrisma = await prisma.response.findMany({
-        where: {
-          contactId,
-          contact: whereContactsOfWorkspace(workspaceId),
-          survey:
-            Object.keys(visibleSurveyWhere).length > 0
-              ? { AND: [{ workspaceId }, visibleSurveyWhere] }
-              : { workspaceId },
-        },
+        where: page.where ? { AND: [scope, page.where] } : scope,
         select: {
           ...responseSelection,
           // The contact page's response cards mark what the respondent was not shown (ENG-6936).
@@ -162,11 +176,8 @@ export const getResponsesByContactId = reactCache(
             },
           },
         },
-        take: page ? ITEMS_PER_PAGE : undefined,
-        skip: page ? ITEMS_PER_PAGE * (page - 1) : undefined,
-        orderBy: {
-          createdAt: "desc",
-        },
+        take: page.take,
+        orderBy: page.orderBy,
       });
 
       const responses: TResponseWithQuotas[] = [];
@@ -190,6 +201,30 @@ export const getResponsesByContactId = reactCache(
       );
 
       return responses;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+
+      throw error;
+    }
+  }
+);
+
+/** The number of responses `getResponsesByContactId` lists, counted without loading them (ENG-7963). */
+export const getResponseCountByContactId = reactCache(
+  async (
+    contactId: string,
+    workspaceId: string,
+    /** ENG-3282: the viewer's survey-visibility clause, applied to each response's survey. */
+    visibleSurveyWhere: Prisma.SurveyWhereInput
+  ): Promise<number> => {
+    validateInputs([contactId, ZId], [workspaceId, ZId]);
+
+    try {
+      return await prisma.response.count({
+        where: whereResponsesOfContact(contactId, workspaceId, visibleSurveyWhere),
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);

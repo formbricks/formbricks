@@ -33,7 +33,7 @@ import {
 } from "./array-budget";
 import { buildV3AuditLog, queueV3AuditLog } from "./audit";
 import { mapV3ThrownError } from "./errors";
-import { BoundedInvalidParams } from "./invalid-params";
+import { BoundedInvalidParams, referenceDetailOf } from "./invalid-params";
 import { getCrossOriginRefusal } from "./origin-check";
 import {
   type InvalidParam,
@@ -50,7 +50,7 @@ import {
 } from "./response";
 import type { TV3AuditLog, TV3Authentication } from "./types";
 
-type TV3Schema = z.ZodTypeAny;
+type TV3Schema = z.ZodType;
 type MaybePromise<T> = T | Promise<T>;
 
 /**
@@ -267,6 +267,7 @@ export function formatZodIssues(error: z.ZodError, fallbackName: string): Invali
         name: issue.path.length > 0 ? issue.path.join(".") : fallbackName,
         reason: issue.message,
         ...(code ? { code } : {}),
+        ...referenceDetailOf(params),
       };
     });
   }

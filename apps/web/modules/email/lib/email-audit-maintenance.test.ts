@@ -58,7 +58,9 @@ vi.mock("@formbricks/database", () => {
   return {
     prisma: {
       ...transactionClient,
-      $transaction: vi.fn(async (callback) => callback(transactionClient)),
+      $transaction: vi.fn(async (callback: (tx: typeof transactionClient) => Promise<unknown>) =>
+        callback(transactionClient)
+      ),
     },
   };
 });

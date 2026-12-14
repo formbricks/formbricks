@@ -106,7 +106,7 @@ function RankingOtherInput({
 
   // Mounts exactly when "Other" gets ranked, so move focus straight into the text box.
   React.useEffect(() => {
-    if (disabled) return;
+    if (disabled) return undefined;
     const timeoutId = globalThis.setTimeout(() => {
       globalThis.requestAnimationFrame(() => {
         inputRef.current?.focus();

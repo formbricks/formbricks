@@ -11,7 +11,7 @@ const NAME_MAX_LENGTH = 100;
 type TWorkspaceRow = { id: string; organizationId: string; name: string };
 
 /** Cuts a name to at most `max` characters (code points, like PostgreSQL's `left`), and trims it. */
-const cutName = (name: string, max: number): string => [...name].slice(0, max).join("").trim();
+const cutName = (name: string, max: number): string => Array.from(name).slice(0, max).join("").trim();
 
 /** The name a workspace's kit starts from: its name cut to the limit, or "Brand kit" when that is empty. */
 export const brandKitBaseName = (workspaceName: string): string =>

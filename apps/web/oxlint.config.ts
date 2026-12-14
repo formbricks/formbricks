@@ -81,6 +81,9 @@ const RAW_CONTROL_FILES: string[] = [
   // Rendered into survey emails (modules/email/components/preview-email-template.tsx), where Gmail needs a
   // table layout with inline styles, not the app's Tailwind-classed Table.
   "modules/analysis/components/RatingSmiley/index.tsx",
+  // The Upload translations button opens a hidden file picker: no shared component is a button that opens
+  // a file dialog (`FileInput` uploads to storage, `FileDropZone` is a drop target only).
+  "modules/survey/multi-language-surveys/components/translations-workbook-actions.tsx",
 ];
 
 const SHARED_UI_COMPONENTS = {
@@ -188,6 +191,10 @@ export default defineConfig(
           // would carry the same reason 28 times. Turn it back on with the compiler.
           "react/incompatible-library": "off",
 
+          // On in every other workspace. apps/web keeps it off until ENG-7406's two apps/web pieces (modules/,
+          // then the rest) fix its sites.
+          "typescript/consistent-return": "off",
+
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
           // it fails lint (ENG-7329). A deliberate omission carries an inline disable with its reason.
           "react/exhaustive-deps": "error",
@@ -223,8 +230,6 @@ export default defineConfig(
               // 394 when counted, nearly all in tests; source files enforce it in the override below
               // (ENG-7873), tests are ENG-7874 and ENG-7875.
               "typescript/no-unsafe-return": "off",
-              // 373.
-              "typescript/no-unsafe-call": "off",
               // 226.
               "typescript/no-unsafe-argument": "off",
               // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
@@ -238,12 +243,10 @@ export default defineConfig(
               "typescript/no-base-to-string": "off",
               // 19, nearly all rejecting with an AbortSignal's `reason`, which is passed on as received.
               "typescript/prefer-promise-reject-errors": "off",
-              // The Sonar-parity type-aware rules (`sonarParityTyped()` in the `next` tier) with a
+              // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
               // backlog, counted outside tests on 2026-12-09 (ENG-7882).
               // 361, S6606 (ENG-7415, parked).
               "typescript/prefer-nullish-coalescing": "off",
-              // 71, S1874 (ENG-7883).
-              "typescript/no-deprecated": "off",
             },
           },
           {
@@ -261,6 +264,13 @@ export default defineConfig(
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**"],
             rules: { "eslint/no-shadow": "error" },
+          },
+          {
+            // `integration/` is test support outside tsconfig.json, so its imports resolve to `any` and
+            // every call through them is "unsafe" (775 when ENG-7880 turned the rule on everywhere else).
+            // ENG-7923 puts it in a TypeScript program and removes this override.
+            files: ["integration/**"],
+            rules: { "typescript/no-unsafe-call": "off" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint

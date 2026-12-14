@@ -41,6 +41,7 @@ import { holdSegmentFilterAttributeKeys } from "./attribute-key-use";
 import {
   PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE,
   PRIVATE_SEGMENT_SHARED_WITH_OTHER_SURVEYS_MESSAGE,
+  SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE,
   SegmentSurveysChangedError,
 } from "./segment-errors";
 import {
@@ -1122,17 +1123,26 @@ export const resetSegmentInSurvey = async (surveyId: string): Promise<TSegment> 
         // should always exist. But, handling it just in case.
 
         // if a private segment does not exist, create one
-        const newPrivateSegment = await tx.segment.create({
-          data: {
-            title: surveyId,
-            isPrivate: true,
-            filters: [],
-            surveys: { connect: { id: surveyId } },
-            workspaceId: survey.workspaceId,
-            directoryId,
-          },
-          select: selectSegment,
-        });
+        // The title is unique per directory, so a shared segment holding it is not this survey's targeting:
+        // refuse (ENG-7561), don't fail as a database fault.
+        const newPrivateSegment = await tx.segment
+          .create({
+            data: {
+              title: surveyId,
+              isPrivate: true,
+              filters: [],
+              surveys: { connect: { id: surveyId } },
+              workspaceId: survey.workspaceId,
+              directoryId,
+            },
+            select: selectSegment,
+          })
+          .catch((error: unknown) => {
+            if (isUniqueConstraintError(error)) {
+              throw new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE);
+            }
+            throw error;
+          });
 
         return transformPrismaSegment(newPrivateSegment);
       }

@@ -77,6 +77,18 @@ export type TOverlay = z.infer<typeof ZOverlay>;
 
 export const ZId = z.cuid2();
 
+/**
+ * What `z.cuid2()` actually checks (Zod 4: `/^[0-9a-z]+$/`), said plainly. "cuid2" made agents invent
+ * fake cuid2s or send readable ids like `blk_a1`, which fail on the underscore (ENG-7264).
+ */
+export const SURVEY_STRUCTURE_ID_RULE = "lowercase letters a–z and digits 0–9 only, no capitals, `_` or `-`";
+
+/**
+ * The id of a survey's blocks, endings, variables, logic rules, conditions and actions: `ZId`, with an
+ * error that states the rule instead of "Invalid cuid2".
+ */
+export const ZSurveyStructureId = z.cuid2({ error: `Invalid id: use ${SURVEY_STRUCTURE_ID_RULE}` });
+
 export const ZUuid = z.uuid();
 
 export const getZSafeUrl = z.string().superRefine((url, ctx) => {

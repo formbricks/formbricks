@@ -7,6 +7,7 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { TDisplay, TDisplayFilters, TDisplayWithContact, ZDisplayFilters } from "@formbricks/types/displays";
 import { DatabaseError, InvalidInputError, ValidationError } from "@formbricks/types/errors";
+import { type TCreatedAtKeyset, ZCreatedAtKeyset, createdAtKeysetArgs } from "@/lib/utils/created-at-keyset";
 import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 import { isContactReachable } from "../response/results-contact";
 import { validateInputs } from "../utils/validate";
@@ -67,6 +68,25 @@ export const getDisplayCountBySurveyId = reactCache(
 );
 
 /**
+ * The displays of a contact that a viewer of the workspace may see: the contact must be in the
+ * workspace's directory (ENG-2290), and the display's survey must belong to the workspace and pass the
+ * viewer's survey-visibility clause (ENG-3282). The contact list and its count share it, so they can't drift.
+ * Its type is inferred: `@formbricks/database` does not re-export `Prisma.DisplayWhereInput`.
+ */
+const whereDisplaysOfContact = (
+  contactId: string,
+  workspaceId: string,
+  visibleSurveyWhere: Prisma.SurveyWhereInput
+) => ({
+  contactId,
+  contact: whereContactsOfWorkspace(workspaceId),
+  survey:
+    Object.keys(visibleSurveyWhere).length > 0
+      ? { AND: [{ workspaceId }, visibleSurveyWhere] }
+      : { workspaceId },
+});
+
+/**
  * Scoped by workspace on purpose: this feeds the contact detail page, which is reached through a
  * workspace id in the URL. A contact id alone is not a tenant boundary, so the contact must be in the
  * workspace's contact directory. A shared directory shares its contacts, not their displays: only
@@ -77,29 +97,50 @@ export const getDisplaysByContactId = reactCache(
     contactId: string,
     workspaceId: string,
     /** ENG-3282: the viewer's survey-visibility clause, applied to each display's survey. */
-    visibleSurveyWhere: Prisma.SurveyWhereInput
+    visibleSurveyWhere: Prisma.SurveyWhereInput,
+    /** ENG-7962: one page of the contact's activity timeline, never every display. */
+    keyset: TCreatedAtKeyset
   ): Promise<Pick<TDisplay, "id" | "createdAt" | "surveyId">[]> => {
-    validateInputs([contactId, ZId], [workspaceId, ZId]);
+    validateInputs([contactId, ZId], [workspaceId, ZId], [keyset, ZCreatedAtKeyset]);
+    const page = createdAtKeysetArgs(keyset);
+    const scope = whereDisplaysOfContact(contactId, workspaceId, visibleSurveyWhere);
 
     try {
       const displays = await prisma.display.findMany({
-        where: {
-          contactId,
-          contact: whereContactsOfWorkspace(workspaceId),
-          survey:
-            Object.keys(visibleSurveyWhere).length > 0
-              ? { AND: [{ workspaceId }, visibleSurveyWhere] }
-              : { workspaceId },
-        },
+        where: page.where ? { AND: [scope, page.where] } : scope,
         select: {
           id: true,
           createdAt: true,
           surveyId: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: page.orderBy,
+        take: page.take,
       });
 
       return displays;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+      throw error;
+    }
+  }
+);
+
+/** The number of displays `getDisplaysByContactId` lists, counted without loading them (ENG-7963). */
+export const getDisplayCountByContactId = reactCache(
+  async (
+    contactId: string,
+    workspaceId: string,
+    /** ENG-3282: the viewer's survey-visibility clause, applied to each display's survey. */
+    visibleSurveyWhere: Prisma.SurveyWhereInput
+  ): Promise<number> => {
+    validateInputs([contactId, ZId], [workspaceId, ZId]);
+
+    try {
+      return await prisma.display.count({
+        where: whereDisplaysOfContact(contactId, workspaceId, visibleSurveyWhere),
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);

@@ -225,6 +225,8 @@ model Contact {
   @@index([workspaceId])
   // Built concurrently after the migrations (ONLINE_INDEXES in packages/database/src/scripts/online-indexes.ts).
   @@index([directoryId])
+  // The contacts list's keyset order (ENG-7952). Built concurrently by its own migration.
+  @@index([directoryId, createdAt, id])
 }
 
 /// Stores a user's response to a survey, including their answers and metadata.
@@ -402,6 +404,7 @@ model TagsOnResponses {
   tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([responseId, tagId])
+  @@index([tagId, responseId])
 }
 
 enum SurveyStatus {
@@ -430,7 +433,7 @@ model Display {
   response   Response?
   creativeId String?
 
-  @@index([surveyId])
+  @@index([surveyId, createdAt])
   @@index([contactId, createdAt])
 }
 
@@ -599,6 +602,8 @@ model Survey {
   publishOn           DateTime?
   closeOn             DateTime?
   archivedAt          DateTime?
+  // Set when the archive purge starts deleting the survey's data; a survey with it set can't be restored.
+  purgingAt           DateTime?
   /// [SurveyClosedMessage]
   surveyClosedMessage Json?
   segmentId           String?
@@ -745,6 +750,8 @@ model SurveyFollowUp {
   trigger   Json
   /// [SurveyFollowUpAction]
   action    Json
+
+  @@index([surveyId])
 }
 
 enum ActionType {

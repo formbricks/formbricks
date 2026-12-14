@@ -82,9 +82,9 @@ describe("POST /api/internal/organizations/{organizationId}/billing/setup-checko
   });
 
   test("defaults the upgrade interval to monthly", async () => {
-    await send({ body: { targetPlan: "scale" } });
+    await send({ body: { targetPlan: "pro" } });
     expect(mocks.createSetupCheckoutSession.mock.calls[0][4]).toEqual({
-      targetPlan: "scale",
+      targetPlan: "pro",
       targetInterval: "monthly",
     });
   });

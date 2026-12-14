@@ -124,7 +124,7 @@ describe("users", () => {
 
     const listed = await callRoute(listUsers, { path: orgPath("users"), params: orgParams(), apiKey });
     expect(listed.status).toBe(200);
-    expect(listed.body.data.some((user: { id: string }) => user.id === userId)).toBe(true);
+    expect((listed.body.data as { id: string }[]).some((user) => user.id === userId)).toBe(true);
 
     const filtered = await callRoute(listUsers, {
       path: orgPath("users"),

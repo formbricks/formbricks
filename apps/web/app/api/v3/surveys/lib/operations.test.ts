@@ -28,6 +28,7 @@ import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { previewCustomCss } from "@/modules/custom-css/lib/service";
 import { SurveyLinkedCreativesError } from "@/modules/ee/creatives/lib/linked-creatives";
+import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "@/modules/survey/lib/surveys";
 import { getSurveyCount, getWorkspaceSurveyCount } from "@/modules/survey/list/lib/survey";
 import { getSurveyListPage } from "@/modules/survey/list/lib/survey-page";
@@ -1888,6 +1889,25 @@ describe("restoreV3Survey", () => {
     expect((await response.json()).data).toEqual({ id: "survey_1", status: "paused", archivedAt: null });
   });
 
+  test("refuses a survey that is being purged with a 403 that says why", async () => {
+    vi.mocked(restoreSurvey).mockRejectedValueOnce(new SurveyPurgingError());
+    const auditLog = {} as TV3AuditLog;
+
+    const response = await restoreV3Survey({
+      surveyId: "survey_1",
+      authentication,
+      requestId,
+      instance,
+      auditLog,
+    });
+
+    expect(response.status).toBe(403);
+    const body = await response.json();
+    expect(body.code).toBe("forbidden");
+    expect(body.detail).toBe("This survey is being permanently deleted and can't be restored.");
+    expect(auditLog.newObject).toBeUndefined();
+  });
+
   test("maps missing resource and database failures", async () => {
     vi.mocked(restoreSurvey).mockRejectedValueOnce(new ResourceNotFoundError("Survey", "survey_1"));
     expect(
@@ -2267,6 +2287,47 @@ describe("editV3SurveyBlocksResponse", () => {
     expect(inserted.name).toBe("No id");
     expect(inserted.id).toMatch(/^[0-9a-z]+$/);
     expect(inserted.id.length).toBeGreaterThan(8);
+  });
+
+  test("generates every id an inserted block leaves out, down to its conditions (ENG-7264)", async () => {
+    await call({
+      ops: [
+        {
+          op: "insert",
+          position: { type: "end" },
+          block: {
+            name: "No ids",
+            elements: [
+              {
+                type: "multipleChoiceSingle",
+                headline: { "en-US": "Pick" },
+                required: true,
+                choices: [{ label: { "en-US": "Yes" } }],
+              },
+            ],
+            logic: [
+              {
+                conditions: { connector: "and", conditions: [] },
+                actions: [{ objective: "markLowQuality" }],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const [, input] = vi.mocked(patchV3Survey).mock.calls[0];
+    const inserted = (input as { blocks: unknown[] }).blocks.at(-1);
+    expect(inserted).toMatchObject({
+      elements: [{ id: expect.stringMatching(/^[0-9a-z]+$/), choices: [{ id: expect.any(String) }] }],
+      logic: [
+        {
+          id: expect.any(String),
+          conditions: { id: expect.any(String) },
+          actions: [{ id: expect.any(String) }],
+        },
+      ],
+    });
   });
 
   test("keeps an explicit id so a later op can anchor after the new block", async () => {

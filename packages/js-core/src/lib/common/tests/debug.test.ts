@@ -20,12 +20,14 @@ describe("debug events", () => {
     delete (window as { dataLayer?: unknown }).dataLayer;
     appendChild = vi.fn();
     getElementById = vi.fn(() => null);
-    vi.stubGlobal("document", {
-      ...document,
-      getElementById,
-      createElement: vi.fn(() => ({})),
-      head: { appendChild },
-    });
+    vi.stubGlobal(
+      "document",
+      Object.assign({}, document, {
+        getElementById,
+        createElement: vi.fn(() => ({})),
+        head: { appendChild },
+      })
+    );
   });
 
   const load = async () => ({

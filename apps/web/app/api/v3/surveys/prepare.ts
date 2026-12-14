@@ -18,6 +18,7 @@ import {
   normalizeV3SurveyWriteLanguageCode,
 } from "./language";
 import { type TV3SurveyLanguageRequest, deriveV3SurveyLanguageRequests } from "./languages";
+import { fillPatchedBlocks, sendsSurveyContent } from "./patch-limits";
 import {
   DEFAULT_V3_SURVEY_LANGUAGE,
   type TV3CreateSurveyBody,
@@ -29,6 +30,7 @@ import {
   createZV3SurveyDocumentBaseSchema,
   formatV3ZodInvalidParams,
 } from "./schemas";
+import { getV3SurveyDocumentSizeIssue } from "./stored-size";
 import {
   type TV3SurveyDocumentValidationOptions,
   type TV3SurveyDocumentValidationResult,
@@ -644,6 +646,9 @@ export function prepareV3SurveyCreate<TDocument extends TV3CreateSurveyBody>(
   }
   const document = settled.document;
 
+  const sizeIssue = getV3SurveyDocumentSizeIssue(document);
+  if (sizeIssue) return invalidPreparation([sizeIssue]);
+
   // `skip`, not `enforce`, and deliberately so. Turning the ordering rule on here would reject create
   // payloads that succeeded yesterday — a breaking change to a public endpoint, which by the ENG-1652
   // convention needs an info.version bump, a release note and the breaking-change label. That rollout
@@ -683,6 +688,19 @@ function dropEchoedVisibilityFields(input: unknown, reported?: TV3SurveyReported
   return body;
 }
 
+/**
+ * What the merged document itself breaks, before the lock and ordering checks: its size when the patch
+ * sends content (ENG-7264), then element ids the patch changed.
+ */
+function getPatchedDocumentIssues(
+  current: TV3SurveyDocument,
+  patched: TV3SurveyDocument,
+  patch: Readonly<Record<string, unknown>>
+): InvalidParam[] {
+  const sizeIssue = sendsSurveyContent(patch) ? getV3SurveyDocumentSizeIssue(patched, current) : null;
+  return sizeIssue ? [sizeIssue] : getImmutableElementIdIssues(current, patched);
+}
+
 export function prepareV3SurveyPatchInput(
   survey: TInternalSurvey,
   rawInput: unknown,
@@ -707,11 +725,16 @@ export function prepareV3SurveyPatchInput(
     return invalidPreparation(readOnlyIssues);
   }
 
+  const filled = fillPatchedBlocks(aliases.rest, currentDocument.document);
+  if (!filled.ok) {
+    return invalidPreparation(filled.invalidParams);
+  }
+
   const parsedPatch = createZV3PatchSurveyBodySchema(
     currentDocument.document.defaultLanguage,
     { allowedLanguageCodes },
     survey.type
-  ).safeParse(aliases.rest);
+  ).safeParse(filled.input);
 
   if (!parsedPatch.success) {
     return invalidPreparation(formatV3ZodInvalidParams(parsedPatch.error, "data"));
@@ -729,9 +752,9 @@ export function prepareV3SurveyPatchInput(
   }
 
   const patchedDocument = mergeV3SurveyPatch(currentDocument.document, settledPatch.document);
-  const immutableElementIdIssues = getImmutableElementIdIssues(currentDocument.document, patchedDocument);
-  if (immutableElementIdIssues.length > 0) {
-    return invalidPreparation(immutableElementIdIssues);
+  const mergeIssues = getPatchedDocumentIssues(currentDocument.document, patchedDocument, patchBody);
+  if (mergeIssues.length > 0) {
+    return invalidPreparation(mergeIssues);
   }
 
   const publishedLockIssues = getPublishedLockIssues(

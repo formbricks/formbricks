@@ -72,3 +72,23 @@ export const loadSurveysScript = async (scriptUrl: string, init: RequestInit = {
 
   throw new SurveysRendererNotInstalledError();
 };
+
+/** The download in flight, shared by every caller on the page until it settles. */
+let pendingLoad: Promise<void> | null = null;
+
+/**
+ * Installs the survey renderer once per page, whichever caller asks first. Resolves right away when it
+ * is installed already; a caller that arrives while a download runs gets that download, and resolves
+ * with it, instead of being turned away. The brand kit editor remounts its preview when Light / Dark
+ * swaps link for app, so a second survey mounts mid-download, and it stayed empty (ENG-7829). A failed
+ * download is not kept, so the next caller tries again. A caller joining a running download gets it
+ * whatever URL it passed: the page holds one renderer, and every caller asks for the app's own.
+ */
+export const loadSurveysScriptOnce = (scriptUrl: string, init: RequestInit = {}): Promise<void> => {
+  if (isSurveysRendererReady()) return Promise.resolve();
+
+  pendingLoad ??= loadSurveysScript(scriptUrl, init).finally(() => {
+    pendingLoad = null;
+  });
+  return pendingLoad;
+};
