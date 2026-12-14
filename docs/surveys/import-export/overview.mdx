@@ -11,6 +11,7 @@ Any survey can leave Formbricks as a file, and come back in as one. Pick the pat
 | Move a survey to another workspace, organization or instance      | [Formbricks file](#export-a-survey) (`.json`)               | No       |
 | Edit a survey outside Formbricks, by hand or with an AI assistant | [Formbricks file](/surveys/import-export/formbricks-file)   | No       |
 | Send a survey to reviewers or translators, and bring their edits back | [Excel export](#what-the-excel-export-holds) (`.xlsx`), [imported back](#update-a-survey-from-its-excel-export) | No       |
+| Translate every text with a human translator                       | [Translations workbook](#download-and-upload-translations) (`.xlsx`) | No       |
 | Turn a questionnaire into a survey                                | [Document import](#import-a-document) (Word, Excel, CSV, Markdown) | Yes      |
 | Move a survey from Qualtrics                                      | [Qualtrics import](/surveys/import-export/qualtrics) (`.qsf`) | Yes      |
 
@@ -201,6 +202,25 @@ The report counts the texts the sheet changes and lists every row it added or le
 **Create a new survey** saves a copy of this survey with the sheet's changes, as a new draft.
 
 An Excel export from Formbricks 6.2 imports the same way, without AI. Its language columns are found by the language code in their headers, such as `(de)`, so keep the codes when you rename a column, and keep the default language's header ending as exported (such as "— default"). In a survey without languages, keep the **Text** column's header and place. Its Question ID and Type columns must stay where they were exported. Don't add a column whose header ends in a language's code, such as "Comments (de)": when two columns look alike for one language, neither is read, and the report names both. A question type in a row you add is read in the language the export was made in, which its headers tell, and in English.
+
+## Download and upload translations
+
+The survey editor's **Language** tab has **Download translations** and **Upload translations**, shown once the survey has a default language, so an English-only survey can be sent out for translation. This is a translations workbook, separate from the survey Excel export: it changes texts only, never questions or options, and it is applied in the editor before anything is saved.
+
+**Download** writes one `.xlsx` with every text *Manage translations* lists. Its **Locator** column names each text by its ids, for example `survey > elements[open] > headline` or `survey > elements[single] > choices[no] > label`; the other columns are the survey's languages, the default marked `— default`. Rich-text cells hold the stored HTML, so bold, links and lists survive. Do not edit the Locator column: it is how Formbricks finds the text again. Keep the sheet named **Translations** or leave it as the first sheet: the upload reads only the first sheet and the sheets named **Translations** and **Info**, so a sheet that is renamed *and* moved is not found. A sheet that is renamed but left in place is still found by its **Info** entry or by the `— default` marker on a language header. The visible **Info** sheet names the survey and its languages, and explains the file; the import still works if another tool removes it.
+
+To add a language, add a column whose header is the language name and code, for example `Arabic (ar-SA)`. Filling the column adds the language to the survey. A language the workspace already has needs no extra permission; a language it lacks needs **Manage workspace** rights, which also adds it to the workspace, and without them that column is skipped with the reason. An empty column adds nothing.
+
+**Upload** matches each row to a text by the ids in its Locator, then shows a preview before anything changes. A workbook whose rows name none of this survey's ids is refused as another survey's file.
+
+- **Translation changes** replace the current text in that language. An empty cell leaves the text alone; a row whose text no longer exists is skipped.
+- **Source text changes** are edits to the default-language column. They are listed but not applied until you tick **Also update the source text**, off by default, because the file may hold an older copy of the source.
+- Each row is named by its question and field, as the editor shows them (for example *Which plan are you on? › Pro*), and languages by name.
+- The report sorts what happened into **Skipped** (rows and columns left out, and why, including option texts the published lock refuses on a survey that has left draft, and cells that held only content the survey cannot keep, such as a script or an image), **Applied with changes** (cells cleaned of formatting, scripts or links, or that drop a recall), **Check before saving** (for example two options that would become identical: a draft still saves, but the survey cannot be published until they differ) and **Left unchanged** (languages the file does not change).
+
+Apply puts the changes into the editor. Save the survey to keep them; a draft's autosave can store them before you do. The translations upload does not run on an active-survey lock exception: locked option texts are skipped, never written, unless you unlocked them in the editor before the upload. If the survey's default language changed since the file was downloaded, the translations still apply; the file's source-text cells are skipped and the preview says so.
+
+A translations workbook is not a questionnaire: **New survey** › **Import survey** refuses it and points at the Language tab. A survey Excel export is not a translations file: the upload refuses it too. The workbook is held to the import limits (15 MB, 100 columns, 32,767 characters a cell), with 50,000 rows rather than the document import's 5,000 so a workbook exported from a large survey comes back. Its cells may hold 4,063,232 characters together, Locators included; a file past that is refused however small its cells are.
 
 ## Import a document
 

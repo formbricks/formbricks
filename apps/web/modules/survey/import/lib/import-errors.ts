@@ -180,6 +180,8 @@ const getUnprocessableFileCode = (error: V3ApiError): string => {
   if (hasParam("qsf_not_recognized")) return "qsf_not_recognized";
   // An Excel export whose rows are none of the survey its meta sheet names (ENG-6809).
   if (hasParam("excel_export_other_survey")) return "excel_export_other_survey";
+  // A translations workbook (ENG-4009) belongs in the editor's Language tab, not in this import.
+  if (error.code === "translations_workbook_elsewhere") return "file_translations_workbook";
   // Any other 422 may come from any lane, so it gets the sentence that fits every file.
   return "file_unreadable";
 };
@@ -216,6 +218,7 @@ export const getSurveyImportRequestErrorCode = (error: V3ApiError): string => {
 const FIXED_ERROR_MESSAGES = new Map<string, (t: TTranslate) => string>([
   ["file_wrong_extension", (t) => t("workspace.surveys.import.errors.wrong_extension")],
   ["file_needs_ai", (t) => t("workspace.surveys.import.errors.needs_ai")],
+  ["file_translations_workbook", (t) => t("workspace.surveys.import.errors.translations_workbook")],
   ["file_type_unsupported", (t) => t("workspace.surveys.import.errors.file_type_unsupported")],
   ["survey_too_large", (t) => t("workspace.surveys.import.errors.survey_too_large")],
   ["formbricks_file_invalid", (t) => t("workspace.surveys.import.errors.formbricks_file_invalid")],

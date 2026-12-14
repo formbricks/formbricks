@@ -3,7 +3,10 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MessageChannel } from "node:worker_threads";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { createIcuTranslate } from "@/modules/survey/excel-export/__fixtures__/translate";
 import { FORMBRICKS_FILE_V1_SCHEMA_URL } from "@/modules/survey/formbricks-file/envelope";
+import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
+import { writeTranslationsWorkbook } from "@/modules/survey/translations-excel/write";
 import { loadDocumentFixture } from "../document/__fixtures__/load-fixture";
 import { SURVEY_IMPORT_ZIP_MAX_ENTRIES } from "../limits";
 import { loadQsfFixture } from "../qsf/__fixtures__/load-fixture";
@@ -151,6 +154,24 @@ describe("openSurveyImportUpload: a file read in a thread of its own", () => {
 
     expect(refusal).not.toBeNull();
     expect(refusal).toEqual(await refusalOf(() => openSurveyImportUploadInProcess(bytes())));
+  });
+
+  test("reads a translations workbook in the thread as this thread would", async () => {
+    const bytesOf = () =>
+      writeTranslationsWorkbook({
+        survey: EVERY_TEXT_SURVEY,
+        t: createIcuTranslate("en-US"),
+        locale: "en-US",
+        exportedAt: new Date("2026-12-07T00:00:00.000Z"),
+      });
+    const upload = await open(bytesOf());
+    expect(upload.type).toBe("xlsx");
+
+    const expected = await (await openSurveyImportUploadInProcess(bytesOf())).read("translations.xlsx");
+    const read = await readSurveyImportUploadAs(upload, "xlsx", "translations.xlsx");
+
+    expect(read).toEqual(expected);
+    expect(read.translations).toMatchObject({ status: "read" });
   });
 
   test("carries where a JSON file stops parsing back from the worker", async () => {

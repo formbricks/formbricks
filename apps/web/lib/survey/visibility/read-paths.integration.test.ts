@@ -10,7 +10,8 @@ import {
   resetSurveyVisibilityReadinessMemo,
   setProjectionScopeReady,
 } from "@/lib/authzed/scope-readiness";
-import { getResponsesByContactId } from "@/lib/response/service";
+import { getDisplayCountByContactId } from "@/lib/display/service";
+import { getResponseCountByContactId, getResponsesByContactId } from "@/lib/response/service";
 import { getSurveys } from "@/lib/survey/service";
 import { getTagsOnResponsesCount } from "@/lib/tagOnResponse/service";
 import { getResponses as getV2Responses } from "@/modules/api/v2/management/responses/lib/response";
@@ -98,6 +99,7 @@ beforeAll(async () => {
         tags: { create: { tagId: tag.id } },
       },
     });
+    await prisma.display.create({ data: { contactId: contact.id, surveyId: created.id } });
     return created.id;
   };
   ids.visibleSurvey = await survey("Visible", "workspace");
@@ -143,7 +145,7 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
     ["organization manager", () => ids.manager, true],
     ["read member", () => ids.member, false],
   ] as const)(
-    "pickers, slugs, contact activity and tag counts for the %s",
+    "pickers, slugs, contact activity and counts, and tag counts for the %s",
     async (_label, userId, seesPrivate) => {
       const where = await getUserVisibleSurveyWhere(userId(), ids.organization);
       const expected = seesPrivate ? bothSurveys() : [ids.visibleSurvey];
@@ -151,6 +153,9 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
       expect(idsOf(await getSurveys(ids.workspace, where))).toEqual(expected);
       expect(idsOf(await getSurveysWithSlugsByOrganizationId(ids.organization, where))).toEqual(expected);
       expect(surveyIdsOf(await getResponsesByContactId(ids.contact, ids.workspace, where))).toEqual(expected);
+      // ENG-7963: the contact page's counts skip a response or display on a survey the viewer can't see.
+      expect(await getResponseCountByContactId(ids.contact, ids.workspace, where)).toBe(expected.length);
+      expect(await getDisplayCountByContactId(ids.contact, ids.workspace, where)).toBe(expected.length);
       expect(await getTagsOnResponsesCount(ids.workspace, where)).toEqual([
         { count: expected.length, tagId: ids.tag },
       ]);

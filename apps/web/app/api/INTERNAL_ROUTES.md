@@ -135,6 +135,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/surveys/{surveyId}/single-use-settings` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/single-use-settings/route.ts` |
 | `/api/internal/surveys/{surveyId}/slug` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/slug/route.ts` |
 | `/api/internal/surveys/{surveyId}/summary/queries` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/summary/queries/route.ts` |
+| `/api/internal/surveys/{surveyId}/translations/preview` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/translations/preview/route.ts` |
 | `/api/internal/surveys/generate/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/generate/stream/route.ts` |
 | `/api/internal/surveys/import/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/import/stream/route.ts` |
 | `/api/internal/surveys/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/imports/route.ts` |

@@ -156,6 +156,11 @@ describe("useImportSurvey", () => {
     await waitFor(() => expect(result.current.errorCode).toBe("file_needs_ai"));
     expect(streamSurveyImportFile).not.toHaveBeenCalled();
 
+    excelCheck.getExcelExportFileKind.mockResolvedValueOnce("translations");
+    await act(async () => result.current.selectFile(sheet));
+    await waitFor(() => expect(result.current.errorCode).toBe("file_translations_workbook"));
+    expect(streamSurveyImportFile).not.toHaveBeenCalled();
+
     excelCheck.getExcelExportFileKind.mockResolvedValueOnce("export");
     await act(async () => result.current.selectFile(sheet));
     await waitFor(() => expect(streamSurveyImportFile).toHaveBeenCalledTimes(1));

@@ -134,7 +134,7 @@ export const handleSignedFileUpload = async (
 
     try {
       const binaryString = atob(fileBase64.split(",")[1]);
-      const uint8Array = Uint8Array.from([...binaryString].map((char) => char.charCodeAt(0)));
+      const uint8Array = Uint8Array.from(binaryString, (char) => char.charCodeAt(0));
       const blob = new Blob([uint8Array], { type: file.type });
 
       formDataForS3.append("file", blob);

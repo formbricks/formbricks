@@ -39,6 +39,8 @@ export type TRouteRequest = {
   apiKey?: string;
   /** A `Cookie` header from {@link signIn}. Sent with the same-origin marker a browser's `fetch` carries. */
   cookie?: string;
+  /** A multipart body, sent as-is: the runtime sets `Content-Type` with the boundary it chose. */
+  formData?: FormData;
 };
 
 export const callRoute = async (handler: unknown, request: TRouteRequest): Promise<TRouteResult> => {
@@ -60,7 +62,7 @@ export const callRoute = async (handler: unknown, request: TRouteRequest): Promi
     new NextRequest(url, {
       method: request.method ?? "GET",
       headers,
-      body: request.body === undefined ? undefined : JSON.stringify(request.body),
+      body: request.formData ?? (request.body === undefined ? undefined : JSON.stringify(request.body)),
     }),
     { params: Promise.resolve(request.params ?? {}) }
   );

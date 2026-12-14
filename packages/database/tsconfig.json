@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "lib": ["ES2022"],
     "module": "ESNext",
     "moduleResolution": "bundler"
   },

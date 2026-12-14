@@ -29,7 +29,8 @@ describe("formatBackupCodeInput", () => {
   });
 
   /** What the field shows after typing `keys` one at a time, each keystroke appended to what it shows. */
-  const typeInto = (keys: string) => [...keys].reduce((shown, key) => formatBackupCodeInput(shown + key), "");
+  const typeInto = (keys: string) =>
+    Array.from(keys).reduce((shown, key) => formatBackupCodeInput(shown + key), "");
 
   test("typing an old code keeps its hyphen, though the field had grouped the first four", () => {
     expect(typeInto("a1b2c")).toBe("a1b2-c");
