@@ -22,6 +22,7 @@ export const countingPost = (
   { contentType, gate }: { contentType: string; gate?: Promise<void> }
 ) => {
   let pulls = 0;
+  let cancelled = false;
   const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
   const request = new NextRequest(url, {
     method: "POST",
@@ -34,10 +35,13 @@ export const countingPost = (
           controller.enqueue(bytes);
           controller.close();
         },
+        cancel() {
+          cancelled = true;
+        },
       },
       { highWaterMark: 0 }
     ),
     duplex: "half",
   });
-  return { request, pulls: () => pulls };
+  return { request, pulls: () => pulls, cancelled: () => cancelled };
 };
