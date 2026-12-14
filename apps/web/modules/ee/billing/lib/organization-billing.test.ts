@@ -4910,6 +4910,8 @@ describe("organization-billing", () => {
   });
 
   test("applySetupCheckoutUpgrade rejects a session belonging to another organization", async () => {
+    // The org's billing record owns the session's customer, so only the metadata guard can reject.
+    mockHobbySubscriptionForUpgrade();
     mocks.checkoutSessionsRetrieve.mockResolvedValue({
       ...recentSetupCheckout(),
       mode: "setup",
