@@ -156,7 +156,10 @@ describe("buildFlowOutline: how rules read", () => {
 
   test("an action the editor doesn't know is passed over for the type of the next one", () => {
     const survey = withUnknown((draft) => {
-      draft.blocks[2].logic[1].actions.unshift({ id: "unknownaction00000000002", objective: "setOutcome" });
+      (draft.blocks[2].logic[1].actions as unknown[]).unshift({
+        id: "unknownaction00000000002",
+        objective: "setOutcome",
+      });
     });
 
     expect(buildFlowOutline(survey).blocks[2].rules[1].type).toBe("markLowQuality");
@@ -204,7 +207,10 @@ describe("buildFlowOutline: constructs the Flow tab cannot edit yet come out rea
 
   test("a rule action the editor doesn't know", () => {
     const survey = withUnknown((draft) => {
-      draft.blocks[2].logic[0].actions.push({ id: "unknownaction00000000001", objective: "setOutcome" });
+      (draft.blocks[2].logic[0].actions as unknown[]).push({
+        id: "unknownaction00000000001",
+        objective: "setOutcome",
+      });
     });
     const row = buildFlowOutline(survey).blocks[2].rules[0];
 
@@ -235,7 +241,7 @@ describe("buildFlowOutline: constructs the Flow tab cannot edit yet come out rea
 
   test("a condition on an operand type the editor doesn't know", () => {
     const survey = withUnknown((draft) => {
-      draft.blocks[0].logic[1].conditions.conditions.push({
+      (draft.blocks[0].logic[1].conditions.conditions as unknown[]).push({
         id: "unknownoperand0000000001",
         leftOperand: { type: "contactAttribute", value: "plan" },
         operator: "isSet",

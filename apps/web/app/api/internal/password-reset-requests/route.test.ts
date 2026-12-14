@@ -105,7 +105,8 @@ describe("POST /api/internal/password-reset-requests", () => {
     await request();
     await runAfterCallbacks();
 
-    const { requestHeaders } = mocks.processPasswordResetRequest.mock.calls[0][0];
+    const { requestHeaders }: { requestHeaders: Headers } =
+      mocks.processPasswordResetRequest.mock.calls[0][0];
     expect(requestHeaders.get("user-agent")).toBe("vitest");
   });
 
