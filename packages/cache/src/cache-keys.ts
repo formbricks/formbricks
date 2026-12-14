@@ -107,6 +107,10 @@ export const createCacheKey = {
     // ENG-3774: the welcome-card count on public link pages, cached for 60 s and never invalidated. A
     // caller that needs the exact count must not read it from here.
     countBySurveyId: (surveyId: string): CacheKey => makeCacheKey("response", surveyId, "count"),
+    // ENG-7959: a running count of a survey's responses for PostHog milestone events. A counter, not a
+    // cache: seeded once from the response count, incremented per response, expires 30 days after the
+    // last one. Never use it where the exact count matters.
+    postHogResponseCount: (surveyId: string): CacheKey => makeCacheKey("response", surveyId, "posthog-count"),
   },
 
   // Hub-related keys
