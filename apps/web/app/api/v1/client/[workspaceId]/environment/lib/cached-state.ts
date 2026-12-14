@@ -3,6 +3,7 @@ import { type CacheKey, ErrorCode } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { getRememberedClientWorkspaceId, resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 
 /**
  * The read path the SDK payloads share (the environment state and the Targeting list): Redis first,
@@ -147,4 +148,38 @@ export const readCachedState = async <T extends NonNullable<unknown>>(
     }
     return fresh;
   });
+};
+
+/**
+ * A client route's cached payload for `id` (a workspace id or a legacy environment id), or null when no
+ * workspace has that id (ENG-3703).
+ *
+ * When this process has resolved `id` before and the payload is in Redis, it is served without the
+ * workspace lookup: a warm request costs one Redis read and no database query. Otherwise `id` is resolved
+ * against the database and the payload read or built through `load`, as before. Deleting a workspace
+ * clears its payloads (`invalidateWorkspaceStates`), so the next request for it misses here, goes
+ * through the lookup and gets its 404. No authorization rests on this: the payload is public, and keyed
+ * by the workspace the id resolved to.
+ */
+export const readClientPayload = async <T extends NonNullable<unknown>>(
+  id: string,
+  keyFor: (workspaceId: string) => CacheKey,
+  load: (workspaceId: string) => Promise<T>
+): Promise<{ workspaceId: string; payload: T } | null> => {
+  const rememberedWorkspaceId = getRememberedClientWorkspaceId(id);
+  if (rememberedWorkspaceId) {
+    try {
+      const cached = await cache.get<T>(keyFor(rememberedWorkspaceId));
+      if (cached.ok && cached.data !== null) {
+        return { workspaceId: rememberedWorkspaceId, payload: cached.data };
+      }
+    } catch (error) {
+      // `load` below reads Redis again and has the outage fallback.
+      logger.debug(loggableError(error), "Warm client payload read threw; resolving the id");
+    }
+  }
+
+  const resolved = await resolveClientApiIds(id);
+  if (!resolved) return null;
+  return { workspaceId: resolved.workspaceId, payload: await load(resolved.workspaceId) };
 };

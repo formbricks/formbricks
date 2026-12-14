@@ -15,6 +15,7 @@ import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { DEFAULT_LOCALE } from "@/lib/constants";
 import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
@@ -442,6 +443,8 @@ const completeWorkspaceDeletion = async (
   await runPostCommitProjection("workspace_delete_feedback_directory_cleanup", () =>
     reconcileFeedbackDirectoryRelationships({ assignments: feedbackDirectoryAssignments })
   );
+  // ENG-3703: the client routes serve this state without looking the workspace up.
+  await invalidateWorkspaceStates([workspaceId]);
 
   await deleteWorkspaceFilesBestEffort(workspace, keptFileKeys);
   // Decision 4: a deleted kit's images go with it.

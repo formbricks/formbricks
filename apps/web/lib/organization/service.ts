@@ -22,6 +22,7 @@ import { deleteOrganizationRelationships } from "@/lib/authzed/organization-memb
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { cache } from "@/lib/cache";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
@@ -410,6 +411,9 @@ export const deleteOrganization = async (organizationId: string) => {
         feedbackDirectoryIds: deletedOrganization.feedbackDirectories.map(({ id }) => id),
       })
     );
+
+    // ENG-3703: the client routes serve these states without looking the workspace up.
+    await invalidateWorkspaceStates(deletedOrganization.workspaces.map(({ id }) => id));
 
     const stripeCustomerId = deletedOrganization.billing?.stripeCustomerId;
     if (IS_FORMBRICKS_CLOUD && stripeCustomerId) {

@@ -7,6 +7,7 @@ import {
   deleteWorkspace,
   deleteWorkspaceFilesBestEffort,
   deleteWorkspaceIfNotLast,
+  invalidateWorkspaceStates,
   prisma,
   reconcileFeedbackDirectoryRelationships,
   reconcileTeamWorkspaceRelationships,
@@ -44,6 +45,8 @@ describe("workspace lib", () => {
         baseWorkspace,
         new Set(["ws/public/kept.png"])
       );
+      // ENG-3703: the client routes serve a cached state without the workspace lookup, so the deletion clears it.
+      expect(invalidateWorkspaceStates).toHaveBeenCalledWith(["p1"]);
     });
 
     test("deletes the kits the workspace leaves available nowhere and used by nothing, with their images", async () => {
