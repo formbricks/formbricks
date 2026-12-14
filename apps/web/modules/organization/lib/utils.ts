@@ -27,12 +27,12 @@ import { TOrganizationAuth } from "../types/organization-auth";
  * by design, see lib/authorization/README.md. What ENG-2409 moved is the *gate*, not the flags.
  */
 export const getOrganizationAuth = reactCache(async (organizationId: string): Promise<TOrganizationAuth> => {
-  const t = await getTranslate();
-
   // Perform all fetches in parallel
   const [session, organization] = await Promise.all([getSession(), getOrganization(organizationId)]);
 
   if (!session) {
+    // Translated only here: `getTranslate` builds a new i18next instance per call (ENG-7990).
+    const t = await getTranslate();
     throw new AuthenticationError(t("common.not_authenticated"));
   }
 

@@ -15,11 +15,10 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { DEFAULT_LOCALE, IMPRINT_ADDRESS, IMPRINT_URL, PRIVACY_URL, TERMS_URL } from "@/lib/constants";
-import { getElementResponseMapping } from "@/lib/responses";
-import { buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
+import { type TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
+import { type TServerEmbeddedValuesSurvey, buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { getTranslate } from "@/lingodotdev/server";
 import { displayEmbeddedValue } from "@/modules/embedded-data/lib/value-display";
@@ -65,6 +64,12 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     a: ["http", "https", "mailto"],
   },
 };
+
+/**
+ * What a survey-response email reads from a survey: the answers it maps and the embedded fields its body
+ * recalls. A full `TSurvey` satisfies it, and so does the response pipeline's narrow survey (ENG-7960).
+ */
+export type TSurveyResponseEmailSurvey = TElementResponseMappingSurvey & TServerEmbeddedValuesSurvey;
 
 /** What the link rule reads from a resolved email style. */
 type TEmailLinkStyle = Pick<TResolvedEmailStyle, "brandColor" | "brandTextColor">;
@@ -174,7 +179,7 @@ export const sanitizeEmailCanvasHtml = (
 
 const sanitizeBody = (
   body: string,
-  survey: TSurvey,
+  survey: TSurveyResponseEmailSurvey,
   response: TResponse,
   locale?: TUserLocale,
   workflowValues: Record<string, string | number> = {},
@@ -201,7 +206,7 @@ const sanitizeBody = (
   );
 
 const buildResponseData = (
-  survey: TSurvey,
+  survey: TSurveyResponseEmailSurvey,
   response: TResponse,
   attachResponseData: boolean
 ): ProcessedResponseElement[] => {
@@ -228,7 +233,7 @@ const buildResponseData = (
 };
 
 const buildVariables = (
-  survey: TSurvey,
+  survey: TSurveyResponseEmailSurvey,
   response: TResponse,
   attachResponseData: boolean,
   includeVariables: boolean
@@ -253,7 +258,7 @@ const buildVariables = (
 };
 
 const buildHiddenFields = (
-  survey: TSurvey,
+  survey: TSurveyResponseEmailSurvey,
   response: TResponse,
   attachResponseData: boolean,
   includeHiddenFields: boolean
@@ -294,7 +299,7 @@ export const buildSurveyResponseEmailHtml = async ({
   workflowValues,
 }: {
   body: string;
-  survey: TSurvey;
+  survey: TSurveyResponseEmailSurvey;
   response: TResponse;
   attachResponseData: boolean;
   includeVariables?: boolean;

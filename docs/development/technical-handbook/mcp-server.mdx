@@ -2809,7 +2809,7 @@ Creates several feedback records in one call — the batch form of `create_feedb
 Writes data, is not idempotent, and requires `feedbackRecords:write`. Between 1 and 50 records per call.
 
 The Hub has no bulk-create endpoint (its only bulk write is the delete-by-user erasure path), so this fans
-out to one Hub create per record, in parallel. Two consequences are deliberate:
+out to one Hub create per record, at most 8 at a time. Two consequences are deliberate:
 
 - **Validation is all-or-nothing.** Every record is validated before any is written, so a malformed batch
   is rejected without leaving half of it stored. `invalid_params` names the offending index, e.g.

@@ -226,7 +226,8 @@ const createResponseForRequest = async ({
         ...responseInputData,
         meta: metaToStore,
       },
-      ingestFlags
+      ingestFlags,
+      survey
     );
   } catch (error) {
     if (error instanceof InvalidInputError) {
