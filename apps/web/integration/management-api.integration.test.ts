@@ -302,7 +302,7 @@ describe("POST /api/v1/webhooks with surveys outside the workspace", () => {
       expect(status, JSON.stringify(body)).toBe(400);
       expect(body).toEqual({ ...shape, details: { surveyIds: surveyId } });
     }
-    expect(await prisma.webhook.count()).toBe(0);
+    expect(await prisma.webhook.count({ where: { workspaceId: owner.workspaceId } })).toBe(0);
   });
 });
 

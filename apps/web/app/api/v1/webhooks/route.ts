@@ -14,13 +14,11 @@ import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import {
+  SURVEYS_NOT_FOUND_IN_WORKSPACE_MESSAGE,
   SURVEY_NOT_WORKSPACE_VISIBLE_MESSAGE,
   findNotWorkspaceVisibleSurveyIds,
   findSurveyIdsOutsideWorkspace,
 } from "@/lib/survey/visibility/outbound";
-
-/** The answer for survey ids that aren't the workspace's, the same whether they are another's or missing. */
-const SURVEYS_NOT_FOUND_IN_WORKSPACE_MESSAGE = "Surveys not found in this workspace";
 
 export const GET = withV1ApiWrapper({
   handler: async ({ req, authentication }: THandlerParams) => {

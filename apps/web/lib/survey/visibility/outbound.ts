@@ -18,6 +18,9 @@ import { effectivelyRestrictedWhere } from "./predicate";
 export const SURVEY_NOT_WORKSPACE_VISIBLE_MESSAGE =
   "Outbound connections can only use surveys that are visible to the whole workspace";
 
+/** For survey ids that aren't the workspace's: the same answer whether they are another's or missing. */
+export const SURVEYS_NOT_FOUND_IN_WORKSPACE_MESSAGE = "Surveys not found in this workspace";
+
 /** The rows an outbound check needs: `getEffectiveVisibility(row) === "restricted"`, as SQL. */
 const notWorkspaceVisibleWhere: Prisma.SurveyWhereInput = effectivelyRestrictedWhere;
 
