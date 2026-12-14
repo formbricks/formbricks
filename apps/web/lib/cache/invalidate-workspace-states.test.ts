@@ -15,7 +15,7 @@ beforeEach(() => {
 
 describe("invalidateWorkspaceStates", () => {
   test("clears both cached SDK payloads of every deleted workspace in one call", async () => {
-    await invalidateWorkspaceStates(["ws1", "ws2"]);
+    await invalidateWorkspaceStates(["ws1", "ws2"], "workspace deletion");
 
     expect(cache.del).toHaveBeenCalledWith([
       createCacheKey.workspace.state("ws1"),
@@ -26,7 +26,7 @@ describe("invalidateWorkspaceStates", () => {
   });
 
   test("calls Redis for nothing when no workspace was deleted", async () => {
-    await invalidateWorkspaceStates([]);
+    await invalidateWorkspaceStates([], "workspace deletion");
 
     expect(cache.del).not.toHaveBeenCalled();
   });
@@ -36,11 +36,22 @@ describe("invalidateWorkspaceStates", () => {
       ok: false,
       error: { code: "redis_operation_error" },
     } as never);
-    await expect(invalidateWorkspaceStates(["ws1"])).resolves.toBeUndefined();
+    await expect(invalidateWorkspaceStates(["ws1"], "workspace deletion")).resolves.toBeUndefined();
 
     vi.mocked(cache.del).mockRejectedValueOnce(new Error("down"));
-    await expect(invalidateWorkspaceStates(["ws1"])).resolves.toBeUndefined();
+    await expect(
+      invalidateWorkspaceStates(["ws1"], "workspace deletion", { organizationId: "org1" })
+    ).resolves.toBeUndefined();
 
-    expect(logger.warn).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenNthCalledWith(
+      1,
+      { workspaceIds: ["ws1"] },
+      "Could not invalidate the workspace state after a workspace deletion"
+    );
+    expect(logger.warn).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ organizationId: "org1" }),
+      "Could not invalidate the workspace state after a workspace deletion"
+    );
   });
 });

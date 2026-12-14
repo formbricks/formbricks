@@ -413,7 +413,11 @@ export const deleteOrganization = async (organizationId: string) => {
     );
 
     // ENG-3703: the client routes serve these states without looking the workspace up.
-    await invalidateWorkspaceStates(deletedOrganization.workspaces.map(({ id }) => id));
+    await invalidateWorkspaceStates(
+      deletedOrganization.workspaces.map(({ id }) => id),
+      "organization deletion",
+      { organizationId }
+    );
 
     const stripeCustomerId = deletedOrganization.billing?.stripeCustomerId;
     if (IS_FORMBRICKS_CLOUD && stripeCustomerId) {

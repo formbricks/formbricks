@@ -46,7 +46,7 @@ describe("workspace lib", () => {
         new Set(["ws/public/kept.png"])
       );
       // ENG-3703: the client routes serve a cached state without the workspace lookup, so the deletion clears it.
-      expect(invalidateWorkspaceStates).toHaveBeenCalledWith(["p1"]);
+      expect(invalidateWorkspaceStates).toHaveBeenCalledWith(["p1"], "workspace deletion");
     });
 
     test("deletes the kits the workspace leaves available nowhere and used by nothing, with their images", async () => {

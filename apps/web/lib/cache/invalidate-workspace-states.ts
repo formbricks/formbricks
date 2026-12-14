@@ -5,22 +5,26 @@ import { getWorkspaceStateCacheKeys } from "@/lib/cache/workspace-state-keys";
 import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
- * Clear the cached SDK payloads of deleted workspaces (ENG-3703). The client routes serve a cached
- * payload without looking the workspace up (`readClientPayload`), so without this a deleted workspace
- * would keep being served until its entry expired. Best-effort: a failed clear only delays the 404 by
- * the entry's 60 s TTL, which the CDN's own cache of the response already allows.
+ * Drop the cached SDK payloads (environment state and Targeting list) of `workspaceIds` after `change`,
+ * so the client routes stop serving what it replaced. Best-effort: a failed clear is logged with
+ * `context` and only delays the change by the entries' 60 s TTL, which the CDN's own cache of the
+ * responses already allows.
+ *
+ * A workspace deletion must clear them too (ENG-3703): the client routes serve a cached payload without
+ * looking the workspace up (`readClientPayload`). A request that resolved the workspace just before the
+ * deletion committed can still write its entry after this clear; that entry, too, lives at most the TTL.
  */
-export const invalidateWorkspaceStates = async (workspaceIds: string[]): Promise<void> => {
+export const invalidateWorkspaceStates = async (
+  workspaceIds: string[],
+  change: string,
+  context: Record<string, unknown> = { workspaceIds }
+): Promise<void> => {
   if (workspaceIds.length === 0) return;
+  const message = `Could not invalidate the workspace state after a ${change}`;
   try {
     const result = await cache.del(workspaceIds.flatMap(getWorkspaceStateCacheKeys));
-    if (!result.ok) {
-      logger.warn({ workspaceIds }, "Could not clear the cached state of deleted workspaces");
-    }
+    if (!result.ok) logger.warn(context, message);
   } catch (error) {
-    logger.warn(
-      { ...loggableError(error), workspaceIds },
-      "Could not clear the cached state of deleted workspaces"
-    );
+    logger.warn({ err: loggableError(error), ...context }, message);
   }
 };

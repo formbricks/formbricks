@@ -580,7 +580,9 @@ describe("Organization Service", () => {
       expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["dc_1", "dc_2"] });
       expect(order).toEqual(["enqueue", "commit", "drain"]);
       // ENG-3703: the client routes serve a cached state without the workspace lookup, so the deletion clears it.
-      expect(invalidateWorkspaceStates).toHaveBeenCalledWith(["workspace-1"]);
+      expect(invalidateWorkspaceStates).toHaveBeenCalledWith(["workspace-1"], "organization deletion", {
+        organizationId: "org1",
+      });
       // The queue owns the purge now: no best-effort call that a failure would silently drop.
       expect(deleteHubTenantData).not.toHaveBeenCalled();
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({

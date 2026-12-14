@@ -444,7 +444,7 @@ const completeWorkspaceDeletion = async (
     reconcileFeedbackDirectoryRelationships({ assignments: feedbackDirectoryAssignments })
   );
   // ENG-3703: the client routes serve this state without looking the workspace up.
-  await invalidateWorkspaceStates([workspaceId]);
+  await invalidateWorkspaceStates([workspaceId], "workspace deletion");
 
   await deleteWorkspaceFilesBestEffort(workspace, keptFileKeys);
   // Decision 4: a deleted kit's images go with it.
