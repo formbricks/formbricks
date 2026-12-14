@@ -12,13 +12,22 @@ const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 // SheetJS fixed GHSA-4r6h-8v6p-xvw6 in 0.19.3 and GHSA-5pgg-2g8v-p4x9 in 0.20.2, on its own CDN only.
 const LAST_FIX = "0.20.2";
 
-test("osv-scanner.toml ignores only the two xlsx advisories", () => {
-  const config = read("osv-scanner.toml");
-  const ids = [...config.matchAll(/^id = "([^"]*)"$/gm)].map(([, id]) => id);
+test("osv-scanner.toml holds the two xlsx ignores and nothing else", () => {
+  // Comments and blank lines aside, the whole file is listed here, so anything added to it (a third
+  // id in any quoting, a package override, a root key) fails without a TOML parser.
+  const lines = read("osv-scanner.toml")
+    .split("\n")
+    .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"))
+    .map((line) => (/^reason = "[^"]{40,}"$/.test(line) ? "reason" : line));
 
-  expect(ids).toEqual(["GHSA-4r6h-8v6p-xvw6", "GHSA-5pgg-2g8v-p4x9"]);
-  // Every table is one of those two, so an entry the id pattern cannot read still fails here.
-  expect(config.match(/^[ \t]*\[.*$/gm)).toEqual(["[[IgnoredVulns]]", "[[IgnoredVulns]]"]);
+  expect(lines).toEqual([
+    "[[IgnoredVulns]]",
+    'id = "GHSA-4r6h-8v6p-xvw6"',
+    "reason",
+    "[[IgnoredVulns]]",
+    'id = "GHSA-5pgg-2g8v-p4x9"',
+    "reason",
+  ]);
 });
 
 test("xlsx is the vendored SheetJS tarball, at or above the last fix", () => {
