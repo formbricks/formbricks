@@ -6,7 +6,7 @@ const KNOWLEDGE_GRAPH_SCOPES = ["knowledgeGraphs:read", "knowledgeGraphs:write"]
 export const grantKnowledgeGraphScopes: MigrationScript = {
   type: "data",
   id: "kae2d904182c3e81447d5802",
-  name: "20261211000013_grant_knowledge_graph_scopes",
+  name: "20261214000013_grant_knowledge_graph_scopes",
   run: async ({ tx }) => {
     const scopes = [...KNOWLEDGE_GRAPH_SCOPES];
     const updated = await tx.$executeRaw`

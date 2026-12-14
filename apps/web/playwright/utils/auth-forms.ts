@@ -59,16 +59,12 @@ const submitLoginForm = async (page: Page, { email, password }: Credentials): Pr
   await page.goto("/auth/login");
   const emailInput = page.getByPlaceholder("work@email.com");
   await clickUntilVisible(page.getByRole("button", { name: "Log in with Email" }), emailInput);
-  // Opening the fields focuses the email input 100 ms later, once per click that opened them, and React
-  // replays a click that landed before hydration. A focus that lands mid-fill moves the password's text into
-  // the email field, so fill both until both hold what was typed.
   const passwordInput = page.getByPlaceholder("*******");
-  await expect(async () => {
-    await emailInput.fill(email);
-    await passwordInput.fill(password);
-    await expect(emailInput).toHaveValue(email, { timeout: 500 });
-    await expect(passwordInput).toHaveValue(password, { timeout: 500 });
-  }).toPass({ timeout: 10_000 });
+  await emailInput.fill(email);
+  await passwordInput.fill(password);
+  // Filled once: if the form moves focus mid-fill again (ENG-7925), these fail instead of a refill hiding it.
+  await expect(emailInput).toHaveValue(email);
+  await expect(passwordInput).toHaveValue(password);
   await passwordInput.press("Enter");
 };
 

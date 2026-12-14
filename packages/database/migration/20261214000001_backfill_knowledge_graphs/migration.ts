@@ -6,7 +6,7 @@ const BATCH_SIZE = 1000;
 export const backfillKnowledgeGraphs: AutocommitDataMigrationScript = {
   id: "sawoyqkoqojcgfcrtfyligwr",
   type: "data",
-  name: "20261211000001_backfill_knowledge_graphs",
+  name: "20261214000001_backfill_knowledge_graphs",
   transactional: false,
   run: async ({ prisma, signal }) => {
     let afterId = "";

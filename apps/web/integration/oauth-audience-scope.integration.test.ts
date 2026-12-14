@@ -8,7 +8,7 @@ import { grantAudienceScopeToClients } from "../../../packages/database/migratio
 import { grantOrganizationScope } from "../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
 import { grantAudienceWriteScope } from "../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
 import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
-import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261211000013_grant_knowledge_graph_scopes/migration";
+import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261214000013_grant_knowledge_graph_scopes/migration";
 
 /**
  * ENG-7151 against real Postgres: the two repairs that let upgraded instances grant `audience:read`, the

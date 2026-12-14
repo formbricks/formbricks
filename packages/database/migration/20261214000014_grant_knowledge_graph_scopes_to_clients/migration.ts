@@ -22,7 +22,7 @@ const MCP_WRITE_SCOPES = [
 export const grantKnowledgeGraphScopesToClients: MigrationScript = {
   type: "data",
   id: "k44f0984a28976602e0ad29d",
-  name: "20261211000014_grant_knowledge_graph_scopes_to_clients",
+  name: "20261214000014_grant_knowledge_graph_scopes_to_clients",
   run: async ({ tx }) => {
     const readScopes = [...MCP_READ_SCOPES];
     const writeScopes = [...MCP_WRITE_SCOPES];

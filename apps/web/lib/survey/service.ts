@@ -491,6 +491,46 @@ export const getSurveys = reactCache(
   }
 );
 
+/**
+ * ENG-7961: the surveys a known set of ids references (e.g. a contact's activity), with the same workspace,
+ * archive and visibility filters as `getSurveys`, so the caller never loads the workspace's whole list.
+ */
+export const getSurveysByIds = reactCache(
+  async (
+    workspaceId: string,
+    surveyIds: string[],
+    /** ENG-3282: the caller's survey-visibility clause; see `lib/survey/visibility/predicate.ts`. */
+    visibleSurveyWhere: Prisma.SurveyWhereInput
+  ): Promise<TSurvey[]> => {
+    validateInputs([workspaceId, ZId], [surveyIds, ZId.array()]);
+
+    if (surveyIds.length === 0) return [];
+
+    try {
+      const surveysPrisma = await prisma.survey.findMany({
+        where: {
+          id: { in: surveyIds },
+          workspaceId,
+          archivedAt: null,
+          ...andVisibleSurveys(visibleSurveyWhere),
+        },
+        select: selectSurvey,
+        orderBy: {
+          updatedAt: "desc",
+        },
+      });
+
+      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey<TSurvey>(surveyPrisma));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        logger.error(loggableError(error), "Error getting surveys by ids");
+        throw new DatabaseError(error.message);
+      }
+      throw error;
+    }
+  }
+);
+
 export const getSurveyCount = reactCache(async (workspaceId: string): Promise<number> => {
   validateInputs([workspaceId, ZId]);
   try {

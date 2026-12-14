@@ -58,7 +58,7 @@ describe.runIf(databaseUrl)("Knowledge Graph rolling migration against PostgreSQ
 
   test("backfills bounded pages, retains IDs, supports old writers and converges on rerun", async () => {
     if (!prisma) throw new Error("Migration test database was not initialized");
-    const expand = await readSql("20261211000000_add_knowledge_graphs");
+    const expand = await readSql("20261214000000_add_knowledge_graphs");
     await client.query(expand);
     await client.query(expand);
     await client.query(`INSERT INTO "Organization" VALUES ('org_new')`);
@@ -71,7 +71,7 @@ describe.runIf(databaseUrl)("Knowledge Graph rolling migration against PostgreSQ
     );
     expect(oldWriter.rows[0].knowledgeGraphId).toMatch(/^[a-z][a-z0-9]{23}$/);
     await backfillKnowledgeGraphs.run({ prisma, signal: new AbortController().signal });
-    const validate = await readSql("20261211000002_validate_knowledge_graphs");
+    const validate = await readSql("20261214000002_validate_knowledge_graphs");
     await client.query(validate);
     await client.query(validate);
     const before = (
@@ -135,7 +135,7 @@ describe.runIf(databaseUrl)("Knowledge Graph rolling migration against PostgreSQ
       // A missing lock timeout fails on this longer deadline, rather than hanging the test runner.
       await client.query("SET statement_timeout = '3s'");
       await expect(
-        client.query(await readSql("20261211000002_validate_knowledge_graphs"))
+        client.query(await readSql("20261214000002_validate_knowledge_graphs"))
       ).rejects.toMatchObject({ code: "55P03" });
     } finally {
       await blocker.query("ROLLBACK");

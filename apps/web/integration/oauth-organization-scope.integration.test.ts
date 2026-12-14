@@ -7,7 +7,7 @@ import { grantOrganizationScope } from "../../../packages/database/migration/202
 import { grantOrganizationScopeToClients } from "../../../packages/database/migration/20261123130001_grant_organization_scope_to_clients/migration";
 import { grantAudienceWriteScope } from "../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
 import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
-import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261211000013_grant_knowledge_graph_scopes/migration";
+import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261214000013_grant_knowledge_graph_scopes/migration";
 
 /**
  * ENG-7479 against real Postgres: the two repairs that let upgraded instances grant `organization:read`, the

@@ -71,6 +71,13 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
   // Listed for the same reason as the invite index: an interrupted build is rebuilt here.
   { name: "SurveyFollowUp_surveyId_idx", table: "SurveyFollowUp", columns: ["surveyId"] },
   { name: "Display_surveyId_created_at_idx", table: "Display", columns: ["surveyId", "created_at"] },
+  // The contacts list's keyset order (ENG-7952): built concurrently by its own migration,
+  // 20261212200000_add_contact_directory_id_created_at_id_index. Listed for the same reason as the invite index.
+  {
+    name: "Contact_directoryId_created_at_id_idx",
+    table: "Contact",
+    columns: ["directoryId", "created_at", "id"],
+  },
 ];
 
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;

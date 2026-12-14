@@ -3,15 +3,18 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { TContactAttribute } from "@formbricks/types/contact-attribute";
 import { DatabaseError } from "@formbricks/types/errors";
+import { buildAttributeValuesQuery } from "./attribute-values-query";
 import {
   getContactAttributes,
   getContactAttributesWithKeyInfo,
+  getDistinctAttributeValues,
   hasEmailAttribute,
   hasUserIdAttribute,
 } from "./contact-attributes";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $queryRaw: vi.fn(),
     contactAttribute: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -319,5 +322,36 @@ describe("error handling edge cases", () => {
         }),
       })
     );
+  });
+});
+
+describe("getDistinctAttributeValues", () => {
+  const attributeKeyId = "attribute-key-1";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // ENG-7983: Prisma's `distinct` without `nativeDistinct` reads every value of the key and
+  // de-duplicates in memory. Which rows the query returns is proven against Postgres in
+  // contact-attributes.integration.test.ts; this proves the read is one bounded, directory-scoped query.
+  test("reads with one directory-scoped query, bounded at 100 values when no limit is passed", async () => {
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
+
+    await getDistinctAttributeValues(attributeKeyId, directoryId);
+
+    expect(prisma.contactAttribute.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(prisma.$queryRaw).mock.calls[0][0]).toEqual(
+      buildAttributeValuesQuery({ attributeKeyId, directoryId, limit: 100 })
+    );
+  });
+
+  test("throws a DatabaseError when the query fails with a known Prisma error", async () => {
+    vi.mocked(prisma.$queryRaw).mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Raw query failed", { code: "P2010", clientVersion: "test" })
+    );
+
+    await expect(getDistinctAttributeValues(attributeKeyId, directoryId)).rejects.toThrow(DatabaseError);
   });
 });

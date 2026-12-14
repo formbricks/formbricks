@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TResponse, TResponseInput } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { updateResponse } from "@/lib/response/service";
 import {
   evaluateResponseQuotas,
@@ -225,12 +226,22 @@ describe("updateResponseWithQuotaEvaluation", () => {
 
     await updateResponseWithQuotaEvaluation(mockResponseId, "survey123", mockResponseInput);
 
-    expect(mockLoadQuotaEvaluationContext).toHaveBeenCalledWith("survey123");
+    expect(mockLoadQuotaEvaluationContext).toHaveBeenCalledWith("survey123", undefined);
     expect(mockLoadQuotaEvaluationContext.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(prisma.$transaction).mock.invocationCallOrder[0]
     );
     expect(mockEvaluateResponseQuotas).toHaveBeenCalledWith(
       expect.objectContaining({ quotaContext: mockQuotaContext })
     );
+  });
+
+  test("hands the survey the route loaded to the quota load, so it isn't read again (ENG-7972)", async () => {
+    const loadedSurvey = { id: "survey123" } as TSurvey;
+    mockUpdateResponse.mockResolvedValue(mockResponse);
+    mockEvaluateResponseQuotas.mockResolvedValue({ shouldEndSurvey: false });
+
+    await updateResponseWithQuotaEvaluation(mockResponseId, "survey123", mockResponseInput, loadedSurvey);
+
+    expect(mockLoadQuotaEvaluationContext).toHaveBeenCalledWith("survey123", loadedSurvey);
   });
 });

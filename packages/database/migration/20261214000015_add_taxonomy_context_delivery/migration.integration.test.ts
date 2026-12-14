@@ -30,9 +30,9 @@ describe.runIf(connection)("durable context migration against PostgreSQL", () =>
   beforeAll(async () => {
     await client.connect();
     for (const name of [
-      "20261211000015_add_taxonomy_context_delivery",
-      "20261211000016_enqueue_taxonomy_context_changes",
-      "20261211000017_backfill_taxonomy_context_delivery",
+      "20261214000015_add_taxonomy_context_delivery",
+      "20261214000016_enqueue_taxonomy_context_changes",
+      "20261214000017_backfill_taxonomy_context_delivery",
     ]) {
       migrations.push(await readFile(path.join(__dirname, "..", name, "migration.sql"), "utf8"));
     }

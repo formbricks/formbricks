@@ -8,7 +8,7 @@ const TARGETS = ["knowledge_graph_organization", "knowledge_graph"] as const;
 export const seedKnowledgeGraphProjection: AutocommitDataMigrationScript = {
   id: "sznzyjoknowledgegraphseed",
   type: "data",
-  name: "20261211000006_seed_knowledge_graph_projection",
+  name: "20261214000006_seed_knowledge_graph_projection",
   transactional: false,
   run: async ({ prisma, signal }) => {
     for (const target of TARGETS) {

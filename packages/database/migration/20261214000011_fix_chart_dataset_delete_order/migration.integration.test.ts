@@ -14,7 +14,7 @@ describe.runIf(connection)("chart dataset foreign key upgrade against PostgreSQL
     await client.query(await readFile(path.join(__dirname, "migration.sql"), "utf8"));
     await client.query(
       await readFile(
-        path.join(__dirname, "../20261211000012_validate_chart_dataset_foreign_key/migration.sql"),
+        path.join(__dirname, "../20261214000012_validate_chart_dataset_foreign_key/migration.sql"),
         "utf8"
       )
     );

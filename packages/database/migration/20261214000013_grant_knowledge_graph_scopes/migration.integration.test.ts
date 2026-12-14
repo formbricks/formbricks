@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { grantKnowledgeGraphScopesToClients } from "../20261211000014_grant_knowledge_graph_scopes_to_clients/migration";
+import { grantKnowledgeGraphScopesToClients } from "../20261214000014_grant_knowledge_graph_scopes_to_clients/migration";
 import { getPgConnectionConfig } from "../../src/pg-connection-config";
 import type { MigrationScript } from "../../src/scripts/migration-runner";
 import { grantKnowledgeGraphScopes } from "./migration";

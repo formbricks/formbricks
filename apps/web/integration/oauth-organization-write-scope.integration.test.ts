@@ -5,7 +5,7 @@ import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migrations under test (auto-discovered by the migration runner at deploy).
 import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
 import { grantOrganizationWriteScopeToClients } from "../../../packages/database/migration/20261209140001_grant_organization_write_scope_to_clients/migration";
-import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261211000013_grant_knowledge_graph_scopes/migration";
+import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261214000013_grant_knowledge_graph_scopes/migration";
 
 /**
  * ENG-7746 against real Postgres: the two repairs that let upgraded instances grant `organization:write`,
