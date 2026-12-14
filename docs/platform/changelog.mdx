@@ -24,7 +24,7 @@ Formbricks 6.3 moves contacts into contact directories that several workspaces c
 
 Self-hosters: upgrade from the latest 6.2 patch with the [standard upgrade](/self-hosting/advanced/upgrade), in a maintenance window, and follow the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3).
 
-Formbricks 6.3 receives bug fixes and security fixes until **17 March 2027**.
+Formbricks 6.3 receives bug fixes and security fixes until **17 March 2027**, within the limits of the [release maintenance policy](/self-hosting/advanced/release-maintenance-policy): once a newer minor is out, 6.3 gets High and Critical security fixes only.
 
 ### ⚠️ Breaking changes
 
@@ -171,7 +171,7 @@ Security fix: a finished response's answers can no longer be changed or reopened
 
 Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also fixes creative counters on Redis Cluster and updates Next.js, Node Forge and fast-xml-parser.
 
-**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified. The one exception is a URL that sets `sslaccept=accept_invalid_certs`, which still skips the check.
 See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.2.2)
@@ -182,7 +182,7 @@ See [Database TLS](/self-hosting/configuration/environment-variables#database-tl
 
 Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also updates Next.js, Node.js, Node Forge and the Hub image pin.
 
-**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified. The one exception is a URL that sets `sslaccept=accept_invalid_certs`, which still skips the check.
 See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.1.6)
@@ -193,7 +193,7 @@ See [Database TLS](/self-hosting/configuration/environment-variables#database-tl
 
 Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also updates Better Auth, Next.js, Zod, Node.js, Node Forge and the Hub image pin.
 
-**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified. The one exception is a URL that sets `sslaccept=accept_invalid_certs`, which still skips the check.
 See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/6.0.8)
@@ -204,7 +204,7 @@ See [Database TLS](/self-hosting/configuration/environment-variables#database-tl
 
 Security fixes: authentication requests and rate-limit storage are bounded, SSO recovery needs the emailed link and an explicit confirmation, and migrations verify the database certificate when the database URL asks for it. Also updates Better Auth, Next.js, Zod, Node Forge and the Hub image pin. This is the final 5.4 maintenance patch.
 
-**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified.
+**Upgrade impact: Action required** for databases with `sslmode=verify-full` or `verify-ca` in `DATABASE_URL`, or with `sslrootcert` and any `sslmode` other than `disable` or `no-verify`: check that the certificate and its CA are valid for migrations, which now stop instead of continuing unverified. The one exception is a URL that sets `sslaccept=accept_invalid_certs`, which still skips the check.
 See [Database TLS](/self-hosting/configuration/environment-variables#database-tls). SSO recovery links in flight during the upgrade may need to be requested again.
 
 [All changes on GitHub](https://github.com/formbricks/formbricks/releases/tag/5.4.11)
