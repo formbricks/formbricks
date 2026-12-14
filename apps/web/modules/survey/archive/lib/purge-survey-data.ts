@@ -3,7 +3,11 @@ import { prisma } from "@formbricks/database";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { enqueueResponseFilesDeletionCleanup } from "@/modules/deletion-cleanup/lib/enqueue";
 import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
-import { SURVEY_PURGE_MAX_ROW_BATCHES, SURVEY_PURGE_ROW_BATCH_SIZE } from "./constants";
+import {
+  SURVEY_INVITE_DELETE_BATCH_SIZE,
+  SURVEY_PURGE_MAX_ROW_BATCHES,
+  SURVEY_PURGE_ROW_BATCH_SIZE,
+} from "./constants";
 import { getSurveyPurgeCandidateWhere, getSurveyPurgeEligibleWhere } from "./purge-eligibility";
 
 /**
@@ -70,28 +74,62 @@ export const deleteSurveyRowsInBatches = async (
   surveyId: string,
   batchSize: number = SURVEY_PURGE_ROW_BATCH_SIZE
 ): Promise<{ responses: number; displays: number }> => {
-  const deleteInBatches = async (deleteBatch: () => Promise<number>): Promise<number> => {
-    let total = 0;
-    for (let batch = 0; batch < SURVEY_PURGE_MAX_ROW_BATCHES; batch += 1) {
-      const deleted = await deleteBatch();
-      total += deleted;
-      // A short batch means none were left; one that lands afterwards goes with the survey row.
-      if (deleted < batchSize) return total;
-    }
-    throw new Error(`Survey ${surveyId} still had rows after ${SURVEY_PURGE_MAX_ROW_BATCHES} purge batches`);
-  };
-
   const responses = await deleteInBatches(
+    surveyId,
+    batchSize,
     () => prisma.$executeRaw`
       DELETE FROM "Response"
       WHERE "id" IN (SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
     `
   );
   const displays = await deleteInBatches(
+    surveyId,
+    batchSize,
     () => prisma.$executeRaw`
       DELETE FROM "Display"
       WHERE "id" IN (SELECT "id" FROM "Display" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
     `
   );
   return { responses, displays };
+};
+
+/**
+ * Deletes a survey's invites, at most `SURVEY_INVITE_DELETE_BATCH_SIZE` per statement, each statement its
+ * own short transaction (ENG-7803). Every survey delete runs it before the transaction that deletes the
+ * survey row: as a cascade inside that transaction, millions of invites ran it past its timeout, so the
+ * survey could never be deleted. An answered invite takes its response with it (`Response.inviteId` is
+ * ON DELETE CASCADE), so only answered invites cost more than their own row.
+ *
+ * Every batch that commits is gone for good, also when the survey delete fails afterwards: the caller runs
+ * its refusal checks first. An invite created meanwhile goes with the survey row.
+ */
+export const deleteSurveyInvitesInBatches = async (surveyId: string): Promise<number> => {
+  const batchSize = SURVEY_INVITE_DELETE_BATCH_SIZE;
+  return deleteInBatches(
+    surveyId,
+    batchSize,
+    () => prisma.$executeRaw`
+      DELETE FROM "SurveyInvite"
+      WHERE "id" IN (SELECT "id" FROM "SurveyInvite" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
+    `
+  );
+};
+
+/**
+ * Runs `deleteBatch` until a batch deletes fewer than `batchSize` rows: none were left, and one that lands
+ * afterwards goes with the survey row. Stops after `SURVEY_PURGE_MAX_ROW_BATCHES` full batches with an
+ * error, so rows that keep arriving can't hold the delete forever.
+ */
+const deleteInBatches = async (
+  surveyId: string,
+  batchSize: number,
+  deleteBatch: () => Promise<number>
+): Promise<number> => {
+  let total = 0;
+  for (let batch = 0; batch < SURVEY_PURGE_MAX_ROW_BATCHES; batch += 1) {
+    const deleted = await deleteBatch();
+    total += deleted;
+    if (deleted < batchSize) return total;
+  }
+  throw new Error(`Survey ${surveyId} still had rows after ${SURVEY_PURGE_MAX_ROW_BATCHES} delete batches`);
 };

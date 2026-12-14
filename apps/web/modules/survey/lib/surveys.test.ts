@@ -15,7 +15,11 @@ import {
   unlinkSurveyCreatives,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { deleteSurveyRowsInBatches, markSurveyPurging } from "@/modules/survey/archive/lib/purge-survey-data";
+import {
+  deleteSurveyInvitesInBatches,
+  deleteSurveyRowsInBatches,
+  markSurveyPurging,
+} from "@/modules/survey/archive/lib/purge-survey-data";
 import { restartSurveyRetention } from "@/modules/survey/archive/lib/retention-restart";
 import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "./surveys";
@@ -32,6 +36,7 @@ vi.mock("@formbricks/database", () => ({
     },
     survey: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
       update: vi.fn(),
     },
   },
@@ -48,6 +53,7 @@ vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
 vi.mock("@/modules/survey/archive/lib/purge-survey-data", () => ({
   markSurveyPurging: vi.fn(),
   deleteSurveyRowsInBatches: vi.fn(),
+  deleteSurveyInvitesInBatches: vi.fn(),
 }));
 
 vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
@@ -168,6 +174,8 @@ describe("deleteSurvey", () => {
     vi.mocked(unlinkSurveyCreatives).mockResolvedValue([]);
     vi.mocked(markSurveyPurging).mockResolvedValue(undefined);
     vi.mocked(deleteSurveyRowsInBatches).mockResolvedValue({ responses: 0, displays: 0 });
+    vi.mocked(deleteSurveyInvitesInBatches).mockResolvedValue(0);
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue({ workspaceId } as never);
   });
 
   test("locks the survey, queues its cleanup, deletes it, then drains the storage cleanup", async () => {
@@ -185,6 +193,10 @@ describe("deleteSurvey", () => {
       callOrder.push("scan");
       return [];
     }) as never);
+    vi.mocked(deleteSurveyInvitesInBatches).mockImplementation(async () => {
+      callOrder.push("invites");
+      return 0;
+    });
     vi.mocked(enqueueSurveyDeletionCleanups).mockImplementation(async () => {
       callOrder.push("enqueue");
       return { drainNowIds: ["cleanup-1"] };
@@ -197,8 +209,10 @@ describe("deleteSurvey", () => {
     const deleted = await deleteSurvey(surveyId);
 
     // The URLs live only in response.data, which the cascade takes with it, so the scan comes first,
-    // outside the transaction; the cleanup is queued in the delete's transaction and drained after it.
-    expect(callOrder).toEqual(["scan", "lock", "enqueue", "delete", "drain"]);
+    // outside the transaction; an answered invite takes its response, so its batches come after the scan.
+    // The cleanup is queued in the delete's transaction and drained after it.
+    expect(callOrder).toEqual(["scan", "invites", "lock", "enqueue", "delete", "drain"]);
+    expect(deleteSurveyInvitesInBatches).toHaveBeenCalledWith(surveyId);
     expect(enqueueSurveyDeletionCleanups).toHaveBeenCalledWith(tx, {
       organizationId,
       workspaceId,
@@ -294,16 +308,29 @@ describe("deleteSurvey", () => {
       { id: "clcr1234567890123456789013", name: "Promo banner" },
     ];
 
-    test("refuses while linked creatives open it, naming them, and queues and deletes nothing", async () => {
-      const tx = mockTransaction();
+    test("refuses while linked creatives open it, before its invites go, and deletes nothing", async () => {
+      mockTransaction();
       vi.mocked(findLinkedCreatives).mockResolvedValue(linked);
 
       const refusal = await deleteSurvey(surveyId).catch((error: unknown) => error);
 
       expect(refusal).toBeInstanceOf(SurveyLinkedCreativesError);
       expect(refusal).toMatchObject({ statusCode: 409, blockedChange: "delete", creatives: linked });
-      // Checked under the row lock a link also takes, so a creative linked meanwhile can't slip past.
-      expect(findLinkedCreatives).toHaveBeenCalledWith(tx, { surveyId, workspaceId });
+      // Checked before the invite batches, which commit on their own, so a refused delete keeps them.
+      expect(findLinkedCreatives).toHaveBeenCalledWith(prisma, { surveyId, workspaceId });
+      expect(deleteSurveyInvitesInBatches).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    test("refuses a creative linked after the first check, under the row lock", async () => {
+      const tx = mockTransaction();
+      vi.mocked(findLinkedCreatives).mockResolvedValueOnce([]).mockResolvedValueOnce(linked);
+
+      const refusal = await deleteSurvey(surveyId).catch((error: unknown) => error);
+
+      expect(refusal).toBeInstanceOf(SurveyLinkedCreativesError);
+      // Checked again under the row lock a link also takes, so a creative linked meanwhile can't slip past.
+      expect(findLinkedCreatives).toHaveBeenLastCalledWith(tx, { surveyId, workspaceId });
       expect(unlinkSurveyCreatives).not.toHaveBeenCalled();
       expect(enqueueSurveyDeletionCleanups).not.toHaveBeenCalled();
       expect(tx.survey.delete).not.toHaveBeenCalled();
@@ -357,6 +384,7 @@ describe("deleteSurvey", () => {
       await deleteSurvey(surveyId, { purgeCutoff: cutoff, onCreativesUnlinked });
 
       expect(unlinkSurveyCreatives).toHaveBeenCalledWith(tx, { surveyId, workspaceId, include: "all" });
+      expect(findLinkedCreatives).not.toHaveBeenCalled();
       expect(tx.survey.delete).toHaveBeenCalled();
       expect(onCreativesUnlinked).toHaveBeenCalledWith(linked, { organizationId });
     });
@@ -372,6 +400,10 @@ describe("deleteSurvey", () => {
         callOrder.push("batches");
         return { responses: 0, displays: 0 };
       });
+      vi.mocked(deleteSurveyInvitesInBatches).mockImplementation(async () => {
+        callOrder.push("invites");
+        return 0;
+      });
       const tx = mockTransaction();
       tx.survey.delete.mockImplementation(async () => {
         callOrder.push("delete");
@@ -382,7 +414,7 @@ describe("deleteSurvey", () => {
 
       expect(markSurveyPurging).toHaveBeenCalledWith(surveyId, cutoff);
       expect(deleteSurveyRowsInBatches).toHaveBeenCalledWith(surveyId);
-      expect(callOrder).toEqual(["mark", "batches", "delete"]);
+      expect(callOrder).toEqual(["mark", "batches", "invites", "delete"]);
       expect(tx.survey.findFirst).toHaveBeenCalledWith({
         where: { id: surveyId, purgingAt: { not: null } },
         select: { id: true },
@@ -394,6 +426,7 @@ describe("deleteSurvey", () => {
 
       await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).rejects.toThrow(ResourceNotFoundError);
       expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
+      expect(deleteSurveyInvitesInBatches).not.toHaveBeenCalled();
       expect(prisma.response.findMany).not.toHaveBeenCalled();
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
@@ -415,6 +448,14 @@ describe("deleteSurvey", () => {
       expect(markSurveyPurging).not.toHaveBeenCalled();
       expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
       expect(tx.survey.findFirst).not.toHaveBeenCalled();
+    });
+
+    test("a manual delete of a survey that doesn't exist deletes no invites", async () => {
+      vi.mocked(prisma.survey.findUnique).mockResolvedValue(null);
+
+      await expect(deleteSurvey(surveyId)).rejects.toThrow(ResourceNotFoundError);
+      expect(deleteSurveyInvitesInBatches).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });

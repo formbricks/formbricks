@@ -18,9 +18,27 @@ import {
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
-import { deleteSurveyRowsInBatches, markSurveyPurging } from "@/modules/survey/archive/lib/purge-survey-data";
+import {
+  deleteSurveyInvitesInBatches,
+  deleteSurveyRowsInBatches,
+  markSurveyPurging,
+} from "@/modules/survey/archive/lib/purge-survey-data";
 import { restartSurveyRetention } from "@/modules/survey/archive/lib/retention-restart";
 import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
+
+/**
+ * The app's delete removes the survey's invites in batches that commit on their own, before its
+ * transaction. So a delete that would be refused (no such survey, or linked creatives open it) is refused
+ * before any invite goes; the transaction checks again under the row lock.
+ */
+const refuseDeleteBeforeInvites = async (surveyId: string): Promise<void> => {
+  const survey = await prisma.survey.findUnique({ where: { id: surveyId }, select: { workspaceId: true } });
+  if (!survey) throw new ResourceNotFoundError("Survey", surveyId);
+  const linkedCreatives = await findLinkedCreatives(prisma, { surveyId, workspaceId: survey.workspaceId });
+  if (linkedCreatives.length > 0) {
+    throw new SurveyLinkedCreativesError("delete", linkedCreatives);
+  }
+};
 
 /**
  * Permanently deletes a survey, cascades private-segment cleanup, and removes what it leaves outside the
@@ -34,6 +52,8 @@ import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-
  *    that lands first wins: the survey is treated as gone (ResourceNotFoundError) and nothing is written.
  * 2. and 3. `deleteSurveyRowsInBatches` deletes its responses, then its displays, in bounded batches.
  * 4. The transaction below deletes the survey row, guarded on `purgingAt` being set.
+ * Every delete, the purge's and the app's, first deletes the survey's invites in bounded batches
+ * (`deleteSurveyInvitesInBatches`, ENG-7803): millions of them would run the transaction past its timeout.
  * A purge interrupted anywhere after step 1 is finished by the next run, eligible or not: a survey already
  * marked skips step 1's check and scan.
  *
@@ -69,6 +89,8 @@ export const deleteSurvey = async (
     if (isPurge) {
       await markSurveyPurging(surveyId, purgeCutoff);
       await deleteSurveyRowsInBatches(surveyId);
+    } else {
+      await refuseDeleteBeforeInvites(surveyId);
     }
 
     // The responses still left (all of them, outside the purge) go by FK cascade, taking the upload URLs
@@ -78,6 +100,10 @@ export const deleteSurvey = async (
     // uploads never submitted, a response that landed after the scan); a key filed under another survey
     // is never ours to delete.
     const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });
+
+    // After the scan: an answered invite takes its response with it. Outside the transaction, so a survey
+    // with millions of invites can't run it past its timeout (ENG-7803).
+    await deleteSurveyInvitesInBatches(surveyId);
 
     const { deletedSurvey, drainNowIds, unlinked } = await prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ workspaceId: string; organizationId: string }[]>`

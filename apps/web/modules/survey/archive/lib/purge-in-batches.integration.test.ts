@@ -92,7 +92,8 @@ describe("purging an archived survey in batches (real Postgres)", () => {
 
     await expect(purgeExpiredArchivedSurveys()).resolves.toBe(1);
 
-    expect(deletedPerStatement).toEqual([SURVEY_PURGE_ROW_BATCH_SIZE, 5, 2]);
+    // Then one invite statement, which finds none: the survey has no invites (ENG-7803).
+    expect(deletedPerStatement).toEqual([SURVEY_PURGE_ROW_BATCH_SIZE, 5, 2, 0]);
     expect(await prisma.survey.count({ where: { id: surveyId } })).toBe(0);
     expect(await prisma.response.count()).toBe(0);
   });

@@ -137,7 +137,7 @@ describe("deleteSurveyRowsInBatches", () => {
     vi.mocked(prisma.$executeRaw).mockResolvedValue(2);
 
     await expect(deleteSurveyRowsInBatches(surveyId, 2)).rejects.toThrow(
-      "still had rows after 3 purge batches"
+      "still had rows after 3 delete batches"
     );
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
   });
