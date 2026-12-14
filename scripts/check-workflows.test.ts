@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { checkWorkflow } from "./check-workflows.mjs";
+import { checkCallerGrants, checkWorkflow } from "./check-workflows.mjs";
 
 const hardenedJob = `
 permissions:
@@ -29,29 +29,16 @@ describe("workflow conventions", () => {
     ).toContain("Workflow permissions must be an explicit map; enumerate required scopes.");
   });
 
-  test.each(["workflow_call", "[workflow_call]", "\n  workflow_call:"])(
-    "allows caller permissions for a workflow with only the workflow_call trigger: %s",
-    (trigger) => {
-      const workflow = `on: ${trigger}\n${hardenedJob.replace("permissions:\n  contents: read\n", "")}`;
-      expect(checkWorkflow(workflow)).toEqual([]);
-    }
-  );
-
-  test.each(["[workflow_call, push]", "\n  workflow_call:\n  workflow_dispatch:"])(
-    "requires explicit permissions when a reusable workflow has another trigger: %s",
-    (trigger) => {
-      const workflow = `on: ${trigger}\n${hardenedJob.replace("permissions:\n  contents: read\n", "")}`;
-      expect(checkWorkflow(workflow)).toEqual([
-        expect.stringContaining("declare an explicit permissions map"),
-      ]);
-    }
-  );
-
-  test("still requires runner hardening in workflows that inherit caller permissions", () => {
-    const workflow = `on: workflow_call\n${hardenedJob
-      .replace("permissions:\n  contents: read\n", "")
-      .replace("      - uses: step-security/harden-runner@pinned-sha\n", "")}`;
-    expect(checkWorkflow(workflow)).toEqual([expect.stringContaining("first step")]);
+  test.each([
+    "workflow_call",
+    "[workflow_call]",
+    "\n  workflow_call:",
+    "[workflow_call, push]",
+    "\n  workflow_call:\n  workflow_dispatch:",
+  ])("requires explicit permissions in a reusable workflow, however it is triggered: %s", (trigger) => {
+    const workflow = `on: ${trigger}\n${hardenedJob.replace("permissions:\n  contents: read\n", "")}`;
+    expect(checkWorkflow(workflow)).toEqual([expect.stringContaining("declare an explicit permissions map")]);
+    expect(checkWorkflow(`on: ${trigger}\n${hardenedJob}`)).toEqual([]);
   });
 
   test.each(["permissions: write-all\n", "jobs:\n  check:\n    permissions: write-all\n"])(
@@ -123,5 +110,69 @@ describe("workflow conventions", () => {
 
   test("rejects documents without jobs", () => {
     expect(checkWorkflow("name: Broken")).toEqual(["Expected a workflow with a jobs map."]);
+  });
+});
+
+describe("caller grants", () => {
+  const caller = (permissions: string) => `
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/called.yml
+${permissions}`;
+  const called = `
+on: workflow_call
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+  push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+`;
+
+  test("accepts a caller that grants every scope the called jobs ask for", () => {
+    const granted = "    permissions:\n      contents: read\n      packages: write\n      id-token: write\n";
+    expect(checkCallerGrants({ "caller.yml": caller(granted), "called.yml": called })).toEqual([]);
+  });
+
+  test.each([
+    ["a missing scope", "    permissions:\n      contents: read\n", "packages: none"],
+    [
+      "a scope granted read-only",
+      "    permissions:\n      contents: read\n      packages: read\n",
+      "packages: read",
+    ],
+    ["the workflow's own map, when the calling job has none", "", "packages: none"],
+  ])("rejects %s", (_, permissions, granted) => {
+    expect(checkCallerGrants({ "caller.yml": caller(permissions), "called.yml": called })).toEqual([
+      `caller.yml: build: called.yml: grants ${granted}, but job push asks for packages: write.`,
+    ]);
+  });
+
+  test("compares a called job without a map against the called workflow's map", () => {
+    expect(
+      checkCallerGrants({ "caller.yml": caller("    permissions: {}\n"), "called.yml": called })
+    ).toContainEqual(
+      "caller.yml: build: called.yml: grants contents: none, but job prepare asks for contents: read."
+    );
+  });
+
+  test("rejects a call to a workflow that does not exist, and ignores remote ones", () => {
+    expect(checkCallerGrants({ "caller.yml": caller("") })).toEqual([
+      "caller.yml: build: calls called.yml, which is not a workflow in this repository.",
+    ]);
+    expect(
+      checkCallerGrants({
+        "caller.yml": caller("").replace(
+          "./.github/workflows/called.yml",
+          "org/repo/.github/workflows/called.yml@sha"
+        ),
+      })
+    ).toEqual([]);
   });
 });

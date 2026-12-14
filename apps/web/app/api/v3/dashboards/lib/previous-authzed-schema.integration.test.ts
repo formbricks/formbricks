@@ -10,6 +10,7 @@ import {
   ZV3DashboardListQuery,
 } from "@/app/api/v3/dashboards/lib/schemas";
 import { getV3DashboardWidget } from "@/app/api/v3/dashboards/lib/widget-operations";
+import { removeKnowledgeGraphRelationshipsForPreviousSchema } from "@/integration/authzed";
 import { createTestDashboard, createTestWidget } from "@/integration/dashboard-rows";
 import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/integration/dashboards-fixture";
 import { getAuthzedClient } from "@/lib/authzed/client";
@@ -87,6 +88,7 @@ beforeAll(async () => {
     })
   ).id;
 
+  await removeKnowledgeGraphRelationshipsForPreviousSchema();
   // The 6.1 schema has no `brand_kit` definition, and SpiceDB refuses to drop a definition that still
   // holds relationships. Every organization has a brand kit (ADR-0067), so its projection goes first;
   // the next suite's reconciliation projects it again.

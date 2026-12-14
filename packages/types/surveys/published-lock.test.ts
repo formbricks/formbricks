@@ -511,10 +511,10 @@ describe("getPublishedLockViolations: unlocked option texts (ADR 0069)", () => {
           unlock("q1", "choices", "a", "de"),
           unlock("q1", "choices", "b", "de"),
         ],
-      }).map(({ kind, optionId, languageCode, unlock }) => ({
+      }).map(({ kind, optionId, languageCode, unlock: grantedUnlock }) => ({
         kind,
         at: `${optionId}.${languageCode}`,
-        unlock,
+        unlock: grantedUnlock,
       }))
     ).toEqual([
       { kind: "option_text_emptied", at: "a.default", unlock: undefined },

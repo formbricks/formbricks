@@ -1,0 +1,36 @@
+
+
+/**
+ * An analysis dashboard, identified by the Prisma `Dashboard.id`, projected from its row and its team
+ * dashboard limits (ADR-0060). Owners, Managers, Members and API keys reach every dashboard through
+ * `workspace->read`. Dashboard Viewers reach it through a granted team without a dashboard limit, or
+ * through a granted team that selected it.
+ */
+definition dashboard {
+    /** The owning workspace (`Dashboard.workspaceId`). Always written. */
+    relation workspace: workspace
+
+    /**
+     * A team whose dashboard limit selects this dashboard (`TeamDashboard`), written only while the team
+     * still holds a grant on the dashboard's workspace.
+     */
+    relation selected_by_team: team
+
+    /** Everyone who reads the workspace: never narrowed by team or page limits. */
+    permission full_read: user | api_key = workspace->read
+
+    /** View the dashboard and its widgets, Dashboard Viewers included (ADR-0025, ADR-0060). */
+    permission read: user | api_key = full_read + workspace->unlimited_dashboard_read + (selected_by_team->dashboard_member & workspace->dashboard_read)
+
+    /**
+     * Create, update, duplicate, or delete the dashboard and mutate its pages and widgets.
+     * Every dashboard mutation currently uses the workspace readWrite gate.
+     */
+    permission write: user | api_key = workspace->write
+
+    /** Change who can open the dashboard's pages (page team limits): Owners and Managers only. */
+    permission manage_access: user = workspace->administer
+
+    /** MCP grants that reach the dashboard's workspace. */
+    permission mcp_reach: mcp_grant = workspace->mcp_reach
+}

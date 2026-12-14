@@ -4,6 +4,7 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { LockIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/modules/ui/components/button";
 import { FeatureUpsellInline, useFeatureAccess } from "@/modules/upsell/components/feature-upsell-context";
 import { PreviewField, PreviewPicture, ProBadge } from "@/modules/upsell/components/upsell-parts";
 
@@ -35,7 +36,10 @@ export const TargetingUpsellCard = () => {
       <Collapsible.CollapsibleTrigger
         asChild
         className="h-full w-full cursor-pointer rounded-lg hover:bg-slate-50">
-        <button type="button" className="inline-flex px-4 py-4 text-left">
+        <Button
+          variant="ghost"
+          type="button"
+          className="h-auto justify-start gap-0 px-4 py-4 text-left font-normal whitespace-normal not-disabled:not-aria-disabled:hover:bg-slate-50">
           <div className="flex items-center pr-5 pl-2">
             <div className="rounded-full border border-slate-300 bg-slate-100 p-1">
               <LockIcon className="size-4 text-slate-500" strokeWidth={3} />
@@ -48,7 +52,7 @@ export const TargetingUpsellCard = () => {
             </div>
             <p className="mt-1 text-sm text-slate-500">{t("workspace.segments.pre_segment_users")}</p>
           </div>
-        </button>
+        </Button>
       </Collapsible.CollapsibleTrigger>
       <Collapsible.CollapsibleContent className="min-w-full overflow-auto">
         <div className="border-t border-slate-200">

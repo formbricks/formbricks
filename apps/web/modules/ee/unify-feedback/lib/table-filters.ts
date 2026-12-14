@@ -14,6 +14,7 @@ import type {
   TSortOption,
   TTableFilter,
 } from "@/modules/ui/components/table-toolbar/lib/types";
+import { serializeTableFilters } from "@/modules/ui/components/table-toolbar/lib/url-codec";
 import { SOURCE_TYPE_PRESET_OPTIONS } from "./types";
 import { formatFieldTypeLabel, formatSourceType } from "./utils";
 
@@ -66,12 +67,41 @@ const getEmotionLabel = (value: THubEmotion, t: TFunction): string => {
   return labels[value];
 };
 
+const sourceNameFilter = (sourceName: string): TTableFilter => ({
+  property: "source",
+  operator: "equals",
+  values: [sourceName],
+});
+
+/** The URL key a Source Name filter is written under: `filter[source][equals]`. */
+export const SOURCE_NAME_FILTER_PARAM = serializeTableFilters([sourceNameFilter("")])[0][0];
+
+const SOURCE_NAME_IN_FILTER_PARAM = serializeTableFilters([
+  { property: "source", operator: "in", values: [""] },
+])[0][0];
+
+/**
+ * Every Source Name the URL filters on, under either key: a linked `equals` name stays a valid option
+ * after the user picks it in the quick filter (`in`) and removes the original chip.
+ */
+export const getLinkedSourceNames = (searchParams: Pick<URLSearchParams, "getAll">): string[] => [
+  ...new Set([
+    ...searchParams.getAll(SOURCE_NAME_FILTER_PARAM),
+    ...searchParams.getAll(SOURCE_NAME_IN_FILTER_PARAM),
+  ]),
+];
+
+/** The Feedback Records list, filtered to one Source Name: what a record card's source links to. */
+export const getSourceNameFilterHref = (workspaceId: string, sourceName: string): string =>
+  `/workspaces/${workspaceId}/unify/feedback-records?${new URLSearchParams(serializeTableFilters([sourceNameFilter(sourceName)]))}`;
+
 /**
  * What Feedback Records filter by (ENG-3536 decisions): source type, source, collected date, field
  * type, sentiment and emotion as quick filters; numeric and date values, sentiment score, import date,
  * language and user as Advanced filter rules. Each maps onto one Hub list filter, which has no "not"
  * filters — so only the enums with a closed value list offer "is not".
  */
+
 export const getRecordFilterProperties = (
   t: TFunction,
   { sourceNames }: { sourceNames: readonly string[] }

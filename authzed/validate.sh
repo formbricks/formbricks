@@ -13,6 +13,8 @@ readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly VALIDATION_FILE="schema-validation.yaml"
 readonly ZED_IMAGE="${ZED_IMAGE_REF:-authzed/zed:v1.1.1}"
 
+node "${SCRIPT_DIR}/../scripts/authzed-schema.mjs" --check
+
 if command -v zed >/dev/null 2>&1; then
   zed validate "${SCRIPT_DIR}/${VALIDATION_FILE}"
 elif command -v docker >/dev/null 2>&1; then

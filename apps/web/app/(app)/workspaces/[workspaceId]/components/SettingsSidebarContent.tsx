@@ -17,6 +17,7 @@ import {
   KeyIcon,
   LanguagesIcon,
   LayersIcon,
+  LibraryIcon,
   ListChecksIcon,
   PaletteIcon,
   ShieldIcon,
@@ -391,6 +392,13 @@ export const SettingsSidebarContent = ({
       icon: <BookUserIcon className={iconClassName} />,
       hidden: isMember || hiddenItems.contactDirectories,
       disabled: !isOwnerOrManager,
+    },
+    {
+      id: "org-knowledge-graphs",
+      label: t("knowledge_graphs.title"),
+      href: organizationSettingsPath(organizationId, "knowledge-graphs"),
+      icon: <LibraryIcon className={iconClassName} />,
+      hidden: !isOwnerOrManager || hiddenItems.knowledgeGraphs,
     },
     {
       id: "org-data-retention",

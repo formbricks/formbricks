@@ -1,10 +1,10 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { TFunction } from "i18next";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { ChevronDownIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -12,13 +12,10 @@ import type { TFeedbackSourceFieldMapping } from "@formbricks/types/feedback-sou
 import { useOrganization } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { CONTACT_LOOKUP_USER_IDS_MAX } from "@/app/api/internal/feedback-records/schemas";
 import { getReportingTimeZone } from "@/lib/date-ranges";
-import { formatDateForDisplay, formatDateTimeForDisplay } from "@/lib/utils/datetime";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { enrichmentStatusKeys } from "@/modules/ee/unify-feedback/enrichment-status/lib/query";
 import type { FeedbackRecordData } from "@/modules/hub/types";
-import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
-import { Checkbox } from "@/modules/ui/components/checkbox";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import {
   DropdownMenu,
@@ -30,30 +27,19 @@ import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { feedbackRecordKeys, useFeedbackRecords } from "../hooks/use-feedback-records";
 import { deleteFeedbackRecord, lookupFeedbackRecordContacts } from "../lib/api-client";
-import { FieldTypeIcon } from "../lib/field-type-icons";
 import {
   DEFAULT_RECORD_SORT,
   RECORD_SORT_VALUES,
+  getLinkedSourceNames,
   getRecordFilterProperties,
   getRecordSortOptions,
   toHubRecordQuery,
 } from "../lib/table-filters";
-import { formatFieldType, formatSourceType, resolveFeedbackDisplayText } from "../lib/utils";
 import { CsvImportModal } from "../sources/components/csv-import-modal";
 import { FeedbackRecordFormDrawer } from "./feedback-record-form-drawer";
-import { TranslatedBadge } from "./translated-badge";
-
-// A short month keeps the date and time readable in the column; the tooltip carries the long form.
-const COMPACT_DATE_TIME: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-};
+import { getRecordColumns } from "./record-columns";
 
 // Each lookup batch is as large as the route's cap allows.
 const CONTACT_RESOLVE_BATCH_SIZE = CONTACT_LOOKUP_USER_IDS_MAX;
@@ -68,45 +54,6 @@ const RECORD_COLUMN_IDS = [
   "userId",
 ];
 
-// resolvedText (translation-preferred) is computed once by the caller; null falls through to other types.
-const formatValue = (
-  record: FeedbackRecordData,
-  resolvedText: string | null,
-  t: TFunction,
-  locale: string
-): string => {
-  if (resolvedText != null) return resolvedText;
-  if (record.value_number != null) return String(record.value_number);
-  if (record.value_boolean != null) return record.value_boolean ? t("common.yes") : t("common.no");
-  if (record.value_date != null) return formatDateForDisplay(new Date(record.value_date), locale);
-  return "—";
-};
-
-const RecordValueCell = ({ record, locale }: Readonly<{ record: FeedbackRecordData; locale: string }>) => {
-  const { t } = useTranslation();
-  const { text, isTranslated, original, langKey } = resolveFeedbackDisplayText(record);
-  const value = formatValue(record, text, t, locale);
-  return (
-    <div className="flex min-w-0 items-center gap-1.5" title={value}>
-      {value.length > 60 ? (
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="block min-w-0 cursor-default truncate">{value}</span>
-            </TooltipTrigger>
-            <TooltipContent side="top" className="max-w-sm whitespace-pre-wrap">
-              {value}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      ) : (
-        <span className="block min-w-0 truncate">{value}</span>
-      )}
-      {isTranslated && <TranslatedBadge langKey={langKey} original={original} locale={locale} />}
-    </div>
-  );
-};
-
 interface FeedbackRecordsTableProps {
   workspaceId: string;
   frdMap: Record<string, string>;
@@ -119,149 +66,6 @@ interface FeedbackRecordsTableProps {
 }
 
 /** The table's columns, built outside the component so each cell renderer is not a nested component. */
-const getRecordColumns = ({
-  t,
-  locale,
-  workspaceId,
-  contactIdByUserId,
-  canDeleteRecords,
-  onOpenRecord,
-}: {
-  t: TFunction;
-  locale: string;
-  workspaceId: string;
-  contactIdByUserId: Record<string, string>;
-  canDeleteRecords: boolean;
-  onOpenRecord: (recordId: string) => void;
-}): ColumnDef<FeedbackRecordData>[] => {
-  const dataColumns: ColumnDef<FeedbackRecordData>[] = [
-    {
-      id: "collectedAt",
-      header: t("workspace.unify.collected_at"),
-      size: 225,
-      cell: ({ row }) => {
-        const date = new Date(row.original.collected_at);
-        return (
-          <span className="truncate text-slate-500" title={formatDateTimeForDisplay(date, locale)}>
-            {formatDateTimeForDisplay(date, locale, COMPACT_DATE_TIME)}
-          </span>
-        );
-      },
-    },
-    {
-      id: "sourceType",
-      header: t("workspace.unify.source_type"),
-      size: 180,
-      cell: ({ row }) => (
-        <Badge
-          text={formatSourceType(row.original.source_type, t)}
-          type="gray"
-          size="tiny"
-          className="inline-block max-w-40 truncate align-middle"
-        />
-      ),
-    },
-    {
-      id: "sourceName",
-      header: t("workspace.unify.source_name"),
-      size: 150,
-      cell: ({ row }) => {
-        const record = row.original;
-        const isFormbricksSurveySource =
-          (record.source_type === "formbricks" || record.source_type === "formbricks_survey") &&
-          !!record.source_id;
-        return isFormbricksSurveySource ? (
-          <Link
-            href={`/workspaces/${workspaceId}/surveys/${record.source_id}/summary`}
-            className="block min-w-0 truncate text-slate-700 underline underline-offset-2 hover:text-slate-900">
-            {record.source_name ?? "—"}
-          </Link>
-        ) : (
-          <span className="block min-w-0 truncate" title={record.source_name ?? undefined}>
-            {record.source_name ?? "—"}
-          </span>
-        );
-      },
-    },
-    {
-      id: "fieldLabel",
-      header: t("workspace.unify.field_label"),
-      size: 200,
-      cell: ({ row }) => (
-        // The row's keyboard entry point: opens the record like a click on the row does.
-        <button
-          type="button"
-          onClick={() => onOpenRecord(row.original.id)}
-          className="block min-w-0 truncate text-left font-medium text-slate-900 hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
-          {row.original.field_label ?? row.original.field_id}
-        </button>
-      ),
-    },
-    {
-      id: "fieldType",
-      header: t("workspace.unify.field_type"),
-      size: 110,
-      cell: ({ row }) => (
-        <span className="inline-flex items-center gap-1 whitespace-nowrap text-slate-600">
-          <FieldTypeIcon fieldType={row.original.field_type} className="size-3.5" />
-          {formatFieldType(row.original.field_type)}
-        </span>
-      ),
-    },
-    {
-      id: "value",
-      header: t("workspace.unify.value"),
-      size: 180,
-      cell: ({ row }) => <RecordValueCell record={row.original} locale={locale} />,
-    },
-    {
-      id: "userId",
-      header: t("workspace.unify.user_identifier"),
-      size: 100,
-      cell: ({ row }) => {
-        const record = row.original;
-        const contactId = record.user_id ? contactIdByUserId[record.user_id] : undefined;
-        return record.user_id && contactId ? (
-          <Link
-            href={`/workspaces/${workspaceId}/contacts/${contactId}`}
-            title={record.user_id}
-            className="block min-w-0 truncate text-slate-700 underline underline-offset-2 hover:text-slate-900">
-            {record.user_id}
-          </Link>
-        ) : (
-          <span className="block min-w-0 truncate text-slate-500" title={record.user_id ?? undefined}>
-            {record.user_id ?? "—"}
-          </span>
-        );
-      },
-    },
-  ];
-  if (!canDeleteRecords) return dataColumns;
-  return [
-    {
-      id: "select",
-      size: 44,
-      header: ({ table }) => (
-        <Checkbox
-          aria-label={t("common.select_all")}
-          checked={
-            table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() ? "indeterminate" : false)
-          }
-          onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked === true)}
-        />
-      ),
-      cell: ({ row }) => (
-        <Checkbox
-          aria-label={row.original.field_label ?? row.original.field_id}
-          checked={row.getIsSelected()}
-          onCheckedChange={(checked) => row.toggleSelected(checked === true)}
-        />
-      ),
-    },
-    ...dataColumns,
-  ];
-};
-
 export const FeedbackRecordsTable = ({
   workspaceId,
   frdMap,
@@ -289,7 +93,12 @@ export const FeedbackRecordsTable = ({
   const [isBulkDeleteDialogOpen, setIsBulkDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const filterProperties = getRecordFilterProperties(t, { sourceNames });
+  // A Source Name that arrives in the URL (a record card's source link) is a valid filter even when the
+  // configured sources can't list it, e.g. a CSV import that maps source_name from a column.
+  const linkedSourceNames = getLinkedSourceNames(useSearchParams());
+  const filterProperties = getRecordFilterProperties(t, {
+    sourceNames: [...sourceNames, ...linkedSourceNames],
+  });
   const tableState = useTableUrlState({
     properties: filterProperties,
     sortOptions: RECORD_SORT_VALUES,

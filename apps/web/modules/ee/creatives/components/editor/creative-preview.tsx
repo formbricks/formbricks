@@ -6,10 +6,7 @@ import { type TCreativeView, render } from "@formbricks/creatives";
 import { cn } from "@/lib/cn";
 import { useCspNonce } from "@/lib/csp/nonce";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
-import {
-  PreviewModeSwitches,
-  PreviewWindowBar,
-} from "@/modules/ui/components/preview-survey/components/preview-frame";
+import { PreviewModeSwitches } from "@/modules/ui/components/preview-survey/components/preview-frame";
 import { PREVIEW_BOUNDARY_CLASS_NAME } from "@/modules/ui/components/preview-survey/lib/containment";
 import type { TCreativeDevice } from "../../lib/styling-form";
 import { PhoneViewport } from "./phone-viewport";
@@ -211,7 +208,6 @@ export const CreativePreview = ({
           </>
         ) : (
           <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
-            <PreviewWindowBar />
             <div className="min-h-0 flex-1">{mount}</div>
           </div>
         )}
