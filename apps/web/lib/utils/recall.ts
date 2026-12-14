@@ -359,9 +359,10 @@ const cutRecalledValue = (value: string, maxLength: number, escaped: boolean): s
  */
 const createRecallBudget = (escaped: boolean) => {
   let remaining = RECALL_MAX_INSERTED_LENGTH;
+  let cut = false;
   return {
-    /** Whether nothing more can go in: every later value is the marker alone. */
-    isSpent: (): boolean => remaining === 0,
+    /** Whether a value was cut: nothing more goes in, and every later value is the marker alone. */
+    isCut: (): boolean => cut,
     /** `value`, or its first characters past what is left: enough to tell, once escaped, that it is cut. */
     bound: (value: string): string => (value.length > remaining ? value.slice(0, remaining + 1) : value),
     /** `value` if it fits what is left, else as much as fits followed by the marker; spends what it inserts. */
@@ -370,9 +371,10 @@ const createRecallBudget = (escaped: boolean) => {
         remaining -= value.length;
         return value;
       }
-      const cut = cutRecalledValue(value, remaining, escaped);
+      cut = true;
+      const kept = cutRecalledValue(value, remaining, escaped);
       remaining = 0;
-      return `${cut}${RECALL_TRUNCATION_MARKER}`;
+      return `${kept}${RECALL_TRUNCATION_MARKER}`;
     },
   };
 };
@@ -444,15 +446,13 @@ const renderRecall = (
   const budget = createRecallBudget(escapeValues);
   // A value recalled by several tokens is stringified and escaped once (ENG-7940).
   const substitutedById = new Map<string, string>();
-  let truncated = false;
 
   // One pass over the tokens the text was written with: an answer is inserted as data and never read as
   // a token, so an answer that holds one cannot recall anything or keep the pass going (ENG-7933).
   const rendered = replaceRecallTokens(text, (recallItemId, fallback) => {
-    // Once spent, a token is the marker without its value being read: an array or record answer is
-    // joined anew on every read, which thousands of tokens would turn into a long stall.
-    if (budget.isSpent()) {
-      truncated = true;
+    // Once a value was cut, a token is the marker without its value being read: an array or record answer
+    // is joined anew on every read, which thousands of tokens would turn into a long stall.
+    if (budget.isCut()) {
       return withSlash ? `#/${RECALL_TRUNCATION_MARKER}${RECALL_SLASH_SUFFIX}` : RECALL_TRUNCATION_MARKER;
     }
     let substitutedValue = substitutedById.get(recallItemId);
@@ -476,10 +476,9 @@ const renderRecall = (
     }
 
     const insertedValue = budget.fit(substitutedValue);
-    if (insertedValue !== substitutedValue) truncated = true;
     return withSlash ? `#/${insertedValue}${RECALL_SLASH_SUFFIX}` : insertedValue;
   });
-  return { text: rendered, truncated };
+  return { text: rendered, truncated: budget.isCut() };
 };
 
 /**

@@ -1234,7 +1234,16 @@ describe("parseRecallInfo output budget (ENG-7940)", () => {
     expect(
       parseRecallInfoIntoHtml(`${token}${token}`, { q1: "a".repeat(max / 2) }, {}, "en-US").truncated
     ).toBe(false);
-    // A token past a full budget is cut even though no value crossed it.
+    // A budget filled exactly cuts nothing, and an empty value after it stays empty.
+    expect(
+      parseRecallInfoIntoHtml(
+        "#recall:q1/fallback:##recall:q2/fallback:#",
+        { q1: "a".repeat(max) },
+        {},
+        "en-US"
+      )
+    ).toEqual({ html: "a".repeat(max), truncated: false });
+    // A value after a full budget is cut even though no earlier value crossed it.
     expect(
       parseRecallInfoIntoHtml(`${token}#recall:q2/fallback:x#`, { q1: "a".repeat(max), q2: "b" }, {}, "en-US")
         .truncated

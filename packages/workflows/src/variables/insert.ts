@@ -130,8 +130,10 @@ export interface TWorkflowInsertBudget {
   bound: (value: string) => string;
   /** `value` when it fits what is left, spending its length; past the budget, cut or refused by kind. */
   take: (value: string) => string;
-  /** Whether a value was cut; a payload budget refuses instead, so it never cuts. */
+  /** Whether a value was cut or left out; a payload budget refuses instead, so it never cuts. */
   isTruncated: () => boolean;
+  /** Records a value left out whole (a link that doesn't fit) without spending what is left. */
+  noteLeftOut: () => void;
 }
 
 /** For data sent to another system: a value past the budget fails the step with an error naming the limit. */
@@ -151,6 +153,7 @@ export const createWorkflowPayloadBudget = (
       return value;
     },
     isTruncated: () => false,
+    noteLeftOut: () => undefined,
   };
 };
 
@@ -177,6 +180,9 @@ export const createWorkflowTextBudget = (
       return `${cut}${WORKFLOW_TRUNCATION_MARKER}`;
     },
     isTruncated: () => truncated,
+    noteLeftOut: () => {
+      truncated = true;
+    },
   };
 };
 

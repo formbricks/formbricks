@@ -161,9 +161,14 @@ export const renderWorkflowEmailBody = (
       return `${RECALL_TOKEN_START}${questionId}/fallback:${token.rawFallback}#`;
     }
     if (getWorkflowInviteLinkStepId(token.path) !== null) {
-      // A link goes in whole or not at all: a cut address would be a broken link.
+      // A link goes in whole or not at all: a cut address would be a broken link. One left out spends
+      // nothing, so shorter values after it still go in.
       const link = escapeWorkflowHtml(readTokenText(token));
-      if (budget.take(link) !== link) return "";
+      if (budget.bound(link) !== link) {
+        budget.noteLeftOut();
+        return "";
+      }
+      budget.take(link);
       if (isInTarget(token.start)) return link;
       return link === "" ? "" : `<a href="${link}">${link}</a>`;
     }

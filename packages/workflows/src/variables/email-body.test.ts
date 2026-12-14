@@ -154,6 +154,18 @@ describe("renderWorkflowEmailBody budget (ENG-7940)", () => {
     expect(body).not.toContain("<a ");
   });
 
+  test("a link left out spends nothing: a shorter value after it still goes in whole", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(max - 10), name: "Ana" } };
+
+    const body = renderWorkflowEmailBody(
+      `${token("payload.filler")}${linkToken}${token("payload.name")}`,
+      full
+    );
+
+    expect(body).toBe(`${"a".repeat(max - 10)}Ana`);
+  });
+
   test("response tokens are left for survey recall and cost nothing here", () => {
     expect(renderWorkflowEmailBody(token("response.q1").repeat(3), context)).toBe(
       "#recall:q1/fallback:#".repeat(3)
