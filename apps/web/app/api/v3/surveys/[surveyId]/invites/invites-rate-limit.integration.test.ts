@@ -48,9 +48,10 @@ vi.mock("@/modules/core/rate-limit/rate-limit-configs", async (importOriginal) =
 });
 
 /**
- * Freeze `Date` one second into the next window. The limiter's windows start on the wall clock's minute
- * (`windowStart = floor(now / interval)`), so calls that straddle a boundary are counted in two windows and the
- * call over the budget gets 201 (ENG-8165). Only `Date` is faked: timers, Redis and Postgres run for real.
+ * Freeze `Date` one second into the next window. The limiter's windows start on multiples of the interval on
+ * the wall clock (`rate-limit.ts`, `getRateLimitWindow`), so calls that straddle a boundary are counted in two
+ * windows and the call over the budget gets 201 (ENG-8165). Only `Date` is faked: timers, Redis and Postgres run
+ * for real.
  */
 const pinClockInsideOneWindow = () => {
   const windowMs = WINDOW_SECONDS * 1000;
