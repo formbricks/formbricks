@@ -268,7 +268,7 @@ export const restoreSurvey = async (surveyId: string, options?: { restoredById?:
       }
       if (locked.purgingAt) {
         // Not cleared either: the purged rows can't come back, so the survey stays on its way out.
-        throw new SurveyPurgingError(surveyId);
+        throw new SurveyPurgingError();
       }
       if (!locked.archivedAt) {
         // Nothing to restore: no write, which would bump updated_at (a "no changes" clock) for nothing.
@@ -297,11 +297,6 @@ export const restoreSurvey = async (surveyId: string, options?: { restoredById?:
   } catch (error) {
     if (error instanceof ResourceNotFoundError) {
       logger.warn({ surveyId }, "Survey not found during restore");
-      throw error;
-    }
-
-    if (error instanceof SurveyPurgingError) {
-      logger.warn({ surveyId }, "Refused to restore a survey that is being purged");
       throw error;
     }
 

@@ -1890,7 +1890,7 @@ describe("restoreV3Survey", () => {
   });
 
   test("refuses a survey that is being purged with a 403 that says why", async () => {
-    vi.mocked(restoreSurvey).mockRejectedValueOnce(new SurveyPurgingError("survey_1"));
+    vi.mocked(restoreSurvey).mockRejectedValueOnce(new SurveyPurgingError());
     const auditLog = {} as TV3AuditLog;
 
     const response = await restoreV3Survey({

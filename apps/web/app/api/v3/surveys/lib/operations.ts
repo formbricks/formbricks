@@ -976,7 +976,10 @@ async function runV3SurveyLifecycleMutation(
     if (error instanceof SurveyPurgingError) {
       // Still the documented 403, but with a detail that says why: the caller is allowed to restore it,
       // so the generic "not authorized" would send them looking at their permissions.
-      log.warn({ statusCode: 403, errorCode: error.name }, "Survey restore refused: being purged");
+      log.warn(
+        { operation: `surveys.${operation}`, statusCode: 403, errorCode: error.name },
+        "Survey restore refused: being purged"
+      );
       return problemForbidden(requestId, error.message, instance);
     }
     return mapV3ThrownError(error, { log, requestId, instance, operation: `surveys.${operation}` });

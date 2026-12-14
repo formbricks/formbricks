@@ -6,7 +6,7 @@ import { OperationNotAllowedError } from "@formbricks/types/errors";
  * message is written for the caller: the v3 restore operation returns it as the problem's detail.
  */
 export class SurveyPurgingError extends OperationNotAllowedError {
-  constructor(readonly surveyId: string) {
+  constructor() {
     super("This survey is being permanently deleted and can't be restored.");
     this.name = "SurveyPurgingError";
   }
