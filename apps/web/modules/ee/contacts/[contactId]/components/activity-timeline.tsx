@@ -56,6 +56,9 @@ export const ActivityTimeline = ({
   const queryClient = useQueryClient();
   // The sort toggle picks the end the timeline starts from; "Load more" walks on from there.
   const [order, setOrder] = useState<TCreatedAtOrder>("desc");
+  // The server's page seeds only the first newest-first walk. Card edits land in the query cache, not in
+  // `initialPage`, so seeding a recreated walk from it would bring deleted responses back.
+  const [seedPage, setSeedPage] = useState<TContactActivityPage | null>(initialPage);
   const queryKey = contactQueryKeys.activityPages(workspaceId, contactId, order);
 
   const query = useInfiniteQuery({
@@ -64,9 +67,9 @@ export const ActivityTimeline = ({
     queryFn: ({ pageParam, signal }) =>
       listContactActivity({ contactId, workspaceId, order, cursor: pageParam, signal }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    // Newest first starts from the server's page. Pages are dropped once the page or the order leaves
-    // them, so coming back starts from the first page again rather than from a stale walk.
-    initialData: order === "desc" ? { pages: [initialPage], pageParams: [null] } : undefined,
+    // The first newest-first walk starts from the server's page. Pages are dropped once the page or the
+    // order leaves them, so coming back fetches the first page again rather than reusing a stale walk.
+    initialData: order === "desc" && seedPage ? { pages: [seedPage], pageParams: [null] } : undefined,
     staleTime: Infinity,
     gcTime: 0,
   });
@@ -131,6 +134,7 @@ export const ActivityTimeline = ({
   }, [query.data, order]);
 
   const toggleSort = () => {
+    setSeedPage(null);
     setOrder((prev) => (prev === "desc" ? "asc" : "desc"));
   };
 
