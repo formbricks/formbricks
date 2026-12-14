@@ -112,4 +112,48 @@ describe("web build env stays in sync with next.config.mjs", () => {
     // vars are genuinely shared is a judgement call, so this pins the reviewed set explicitly.
     expect([...sharedBuildEnv].sort((a, b) => a.localeCompare(b))).toEqual(["NODE_ENV", "S3_ENDPOINT_URL"]);
   });
+
+  test("the shared build task passes through only non-credential vars shared by package builds", () => {
+    // Strict env mode makes this list the allowlist handed to every package build that inherits the
+    // shared task. Credentials belong on the tasks that need them: @formbricks/database#build and
+    // #generate declare DATABASE_URL in their own env, and apps/web/turbo.json repeats the web
+    // build's full runtime env. Pinning the reviewed set here keeps a credential from creeping back
+    // into every package build (ENG-2322).
+    expect([...sharedPassThroughEnv].sort()).toEqual([
+      "AUTHZED_CONSISTENCY",
+      "AUTHZED_ENABLED",
+      "AUTHZED_ENDPOINT",
+      "AUTHZED_INSECURE",
+      "BETTER_AUTH_TRUSTED_ORIGINS",
+      "DEBUG",
+      "ENVIRONMENT",
+      "FORMBRICKS_UPGRADE_MODE",
+      "HTTPS_PROXY",
+      "HTTP_PROXY",
+      "LOG_LEVEL",
+      "MCP_DCR_ALLOWED_REDIRECT_URIS",
+      "MCP_OAUTH_JWKS_URL",
+      "NEXT_PHASE",
+      "NEXT_RUNTIME",
+      "OTEL_EXPORTER_OTLP_ENDPOINT",
+      "OTEL_EXPORTER_OTLP_HEADERS",
+      "OTEL_EXPORTER_OTLP_PROTOCOL",
+      "OTEL_LOGS_ENABLED",
+      "OTEL_RESOURCE_ATTRIBUTES",
+      "OTEL_SERVICE_NAME",
+      "OTEL_TRACES_SAMPLER",
+      "OTEL_TRACES_SAMPLER_ARG",
+      "PROMETHEUS_ENABLED",
+      "PROMETHEUS_EXPORTER_PORT",
+      "REDIS_TLS_CA",
+      "S3_BUCKET_NAME",
+      "S3_FORCE_PATH_STYLE",
+      "S3_REGION",
+      "SURVEY_VISIBILITY_FORCE_DISABLED",
+      "SURVEY_WORKSPACE_LIMIT",
+      "TELEMETRY_DISABLED",
+      "VERSION",
+      "npm_package_version",
+    ]);
+  });
 });

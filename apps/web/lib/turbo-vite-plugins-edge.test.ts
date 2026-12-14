@@ -20,10 +20,12 @@ import { describe, expect, test } from "vitest";
 // `@formbricks/cache#build`, whose hash stayed at `4ba016d7…` while `node-next-dts.ts` was edited, and
 // moved only once `^build` was added beside it.
 //
-// Scope: `build` and `build:dev`, the cached tasks that read the helpers. `lint` still has the same
-// shape of gap (the shared `lint` task declares no `dependsOn` at all) and is not covered here;
-// `typecheck` does not, because it inherits `dependsOn: ["@formbricks/database#generate", "^typecheck"]`
-// and @formbricks/vite-plugins defines a `typecheck` script, so the helper's contents already reach it.
+// Scope: `build` and `build:dev`, the cached tasks that read the helpers. Every package-scoped
+// override of those tasks must keep its `^` edge for the same reason, even when the package has no
+// workspace dependency that builds today — tested below so the override trap cannot return (ENG-3254).
+// `typecheck` does not have the gap, because it inherits `dependsOn: ["@formbricks/database#generate",
+// "^typecheck"]` and @formbricks/vite-plugins defines a `typecheck` script, so the helper's contents
+// already reach it.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
@@ -130,6 +132,30 @@ describe("packages that build with @formbricks/vite-plugins edge it into the tas
       `These build tasks hash neither ${HELPER_PACKAGE} nor a task that reaches it: ${missingEdge.join(", ")}. ` +
         `Add "^build" / "^build:dev" to their dependsOn beside any other edge — a pkg#task block ` +
         "replaces the shared config, so the ^ entry has to be repeated (ENG-2925)."
+    ).toEqual([]);
+  });
+
+  test("every package-scoped build override keeps its ^ edge", () => {
+    // A root `pkg#task` block replaces the shared task config outright, so listing only explicit
+    // package dependencies drops every other workspace input. Check all overrides, not just the
+    // vite-plugins consumers: a package with no workspace dependency to build today is the next trap.
+    const overrides = Object.entries(turboJson.tasks).filter(([name]) => {
+      const task = name.slice(name.indexOf("#") + 1);
+      return name.includes("#") && !name.startsWith("//#") && BUILD_TASKS.includes(task);
+    });
+    expect(overrides.length).toBeGreaterThan(0);
+
+    const missingEdge = overrides
+      .filter(([name, task]) => {
+        const taskName = name.slice(name.indexOf("#") + 1);
+        return !task.dependsOn?.includes(`^${taskName}`);
+      })
+      .map(([name]) => name);
+
+    expect(
+      missingEdge,
+      `These package-scoped build overrides drop their ^ edge: ${missingEdge.join(", ")}. ` +
+        "Add ^build / ^build:dev beside any explicit edges (ENG-3254)."
     ).toEqual([]);
   });
 });
