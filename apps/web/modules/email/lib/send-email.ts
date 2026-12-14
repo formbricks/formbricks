@@ -1,5 +1,6 @@
-import { createTransport } from "nodemailer";
+import { type Transporter, createTransport } from "nodemailer";
 import addressparser from "nodemailer/lib/addressparser";
+import type SMTPPool from "nodemailer/lib/smtp-pool";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
@@ -63,7 +64,14 @@ interface SendEmailDataProps {
   rateLimit?: TEmailRateLimitContext;
   /** Audit identity and source, kept out of the SMTP payload. */
   auditContext: TEmailAuditContext;
+  /** A pooled transport from `withPooledSmtpTransport`; without it, the send opens its own connection. */
+  transport?: TPooledSmtpTransport;
 }
+
+export type TPooledSmtpTransport = Transporter<SMTPPool.SentMessageInfo, SMTPPool.Options>;
+
+// Conservative, so a self-hoster's SMTP server sees at most this many connections from one pipeline job.
+const SMTP_POOL_MAX_CONNECTIONS = 3;
 
 const MAX_ADDRESS_LENGTH = 320;
 const safeSmtpErrorCodes = new Set([
@@ -93,22 +101,44 @@ const getSesHeaders = (emailType: TEmailType) =>
       }
     : {};
 
+const getSmtpTransportOptions = (): SMTPTransport.Options => ({
+  host: SMTP_HOST,
+  port: Number.parseInt(SMTP_PORT ?? "", 10),
+  secure: SMTP_SECURE_ENABLED,
+  requireTLS: SMTP_REQUIRE_TLS && !SMTP_SECURE_ENABLED,
+  ...(SMTP_AUTHENTICATED ? { auth: { type: "LOGIN", user: SMTP_USER, pass: SMTP_PASSWORD } } : {}),
+  tls: { rejectUnauthorized: SMTP_REJECT_UNAUTHORIZED_TLS },
+  // SMTP debug output can include message content. Audited sends keep it out of ordinary logs.
+  logger: DEBUG && !EMAIL_SEND_AUDIT_ENABLED,
+  debug: DEBUG && !EMAIL_SEND_AUDIT_ENABLED,
+});
+
+/**
+ * Runs `fn` with one pooled SMTP transport and closes it when `fn` settles, so a batch of emails (the alert
+ * emails of one response pipeline job) reuses a few connections instead of opening one per email. The pool
+ * lives only as long as `fn`: no connection stays open between jobs. Any other email keeps its own transport.
+ */
+export const withPooledSmtpTransport = async <T>(
+  fn: (transport: TPooledSmtpTransport) => Promise<T>
+): Promise<T> => {
+  const transport = createTransport({
+    ...getSmtpTransportOptions(),
+    pool: true,
+    maxConnections: SMTP_POOL_MAX_CONNECTIONS,
+  });
+  try {
+    return await fn(transport);
+  } finally {
+    transport.close();
+  }
+};
+
 const submitEmailToSmtp = async (
-  emailData: Omit<SendEmailDataProps, "emailType" | "rateLimit" | "auditContext">,
-  emailType: TEmailType
+  emailData: Omit<SendEmailDataProps, "emailType" | "rateLimit" | "auditContext" | "transport">,
+  emailType: TEmailType,
+  transport: TPooledSmtpTransport | undefined
 ): Promise<unknown> => {
-  const transportOptions: SMTPTransport.Options = {
-    host: SMTP_HOST,
-    port: Number.parseInt(SMTP_PORT ?? "", 10),
-    secure: SMTP_SECURE_ENABLED,
-    requireTLS: SMTP_REQUIRE_TLS && !SMTP_SECURE_ENABLED,
-    ...(SMTP_AUTHENTICATED ? { auth: { type: "LOGIN", user: SMTP_USER, pass: SMTP_PASSWORD } } : {}),
-    tls: { rejectUnauthorized: SMTP_REJECT_UNAUTHORIZED_TLS },
-    // SMTP debug output can include message content. Audited sends keep it out of ordinary logs.
-    logger: DEBUG && !EMAIL_SEND_AUDIT_ENABLED,
-    debug: DEBUG && !EMAIL_SEND_AUDIT_ENABLED,
-  };
-  const transporter = createTransport(transportOptions);
+  const transporter = transport ?? createTransport(getSmtpTransportOptions());
   const defaultFrom = `${MAIL_FROM_NAME ?? "Formbricks"} <${MAIL_FROM ?? "noreply@formbricks.com"}>`;
   return transporter.sendMail({
     ...emailData,
@@ -155,6 +185,7 @@ export const sendEmail = async ({
   emailType,
   rateLimit,
   auditContext,
+  transport,
   ...emailData
 }: SendEmailDataProps): Promise<boolean> => {
   // nodemailer reads `to` as an address list, so "a@x, b@y" would reach both. Every email goes to one
@@ -182,7 +213,7 @@ export const sendEmail = async ({
   }
   let sendInfo: unknown;
   try {
-    sendInfo = await submitEmailToSmtp(emailData, emailType);
+    sendInfo = await submitEmailToSmtp(emailData, emailType, transport);
   } catch (error) {
     try {
       await finishEmailSendAudit(auditState, emailType, auditContext, "failed");

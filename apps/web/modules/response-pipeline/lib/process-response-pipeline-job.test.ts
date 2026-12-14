@@ -7,6 +7,21 @@ import { processResponsePipelineJob } from "./process-response-pipeline-job";
 
 const online = vi.hoisted(() => ({ enabled: true, deliver: vi.fn(async () => {}) }));
 const emailLogo = vi.hoisted(() => ({ get: vi.fn() }));
+const smtpPool = vi.hoisted(() => {
+  const transport = { pool: "smtp-pool" };
+  const close = vi.fn();
+  return {
+    transport,
+    close,
+    withPooledSmtpTransport: vi.fn(async (fn: (pool: typeof transport) => Promise<unknown>) => {
+      try {
+        return await fn(transport);
+      } finally {
+        close();
+      }
+    }),
+  };
+});
 const posthog = vi.hoisted(() => ({ key: undefined as string | undefined, count: vi.fn() }));
 vi.mock("./posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
@@ -154,6 +169,7 @@ vi.mock("@/modules/ee/billing/lib/metering", () => ({
 
 vi.mock("@/modules/email", () => ({
   sendResponseFinishedEmail: mockSendResponseFinishedEmail,
+  withPooledSmtpTransport: smtpPool.withPooledSmtpTransport,
 }));
 
 vi.mock("@/modules/survey/follow-ups/lib/follow-ups", () => ({
@@ -745,7 +761,8 @@ describe("processResponsePipelineJob", () => {
       baseData.response,
       // The notification email deliberately reports the *total* response count, not the
       // completed-only count the response limit uses.
-      7
+      7,
+      smtpPool.transport
     );
     expect(mockPrismaSurveyUpdate).toHaveBeenCalledWith({
       data: {
@@ -987,10 +1004,43 @@ describe("processResponsePipelineJob", () => {
     }
   });
 
+  // ENG-7965: one pooled SMTP transport per job, not one connection per alert email.
+  test("sends every alert email through one pooled SMTP transport and closes it after the step", async () => {
+    mockPrismaUserFindMany.mockResolvedValue([
+      { id: "a", email: "a@example.com", locale: "en-US" },
+      { id: "b", email: "b@example.com", locale: "en-US" },
+      { id: "c", email: "c@example.com", locale: "en-US" },
+    ]);
+    mockSendResponseFinishedEmail.mockImplementation(async () => {
+      // Every send happens while the pool is still open.
+      expect(smtpPool.close).not.toHaveBeenCalled();
+    });
+
+    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+
+    expect(smtpPool.withPooledSmtpTransport).toHaveBeenCalledOnce();
+    expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3);
+    for (const call of mockSendResponseFinishedEmail.mock.calls) {
+      expect(call.at(-1)).toBe(smtpPool.transport);
+    }
+    expect(smtpPool.close).toHaveBeenCalledOnce();
+  });
+
+  test("closes the pooled SMTP transport when alert emails fail", async () => {
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    mockSendResponseFinishedEmail.mockRejectedValue(new Error("smtp failed"));
+
+    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+
+    expect(smtpPool.withPooledSmtpTransport).toHaveBeenCalledOnce();
+    expect(smtpPool.close).toHaveBeenCalledOnce();
+  });
+
   test("does not load the email logo when nobody subscribes to alerts", async () => {
     await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
 
     expect(emailLogo.get).not.toHaveBeenCalled();
+    expect(smtpPool.withPooledSmtpTransport).not.toHaveBeenCalled();
     expect(mockSendResponseFinishedEmail).not.toHaveBeenCalled();
   });
 
