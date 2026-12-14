@@ -80,8 +80,8 @@ describe("v3 contract response headers", () => {
     expect(optionalDeclarations("Location", "201")).toEqual([]);
   });
 
-  // The wrapper adds the Bearer challenge to every 401 outside session-only routes (`withBearerChallenge`);
-  // session-only operations document `V3UnauthorizedSession`, which declares no challenge.
+  // The wrapper adds the Bearer challenge to every 401 outside session-only routes (`withBearerChallenge`),
+  // and the bundle documents no session-only operation.
   test("WWW-Authenticate is required on every 401 that documents it", () => {
     expect(optionalDeclarations("WWW-Authenticate", "401")).toEqual([]);
   });
