@@ -2059,8 +2059,17 @@ migrate_formbricks_migrate_command() {
 
   local status=0
   "${rewrite[@]}" >/dev/null || status=$?
+  # An override file Compose loads beside it can replace the service's command, so it is read the same way. A
+  # command of its own there is never rewritten: the operator put it there.
+  local override_file override_status=3
+  override_file="$(compose_override_file "$compose_file")"
+  if [[ -n "$override_file" ]]; then
+    override_status=0
+    awk -v stock_command= -v stock_command_5_1= "$rewrite_program" "$override_file" "$override_file" >/dev/null ||
+      override_status=$?
+  fi
   # The usual case from the second 6.3 update on, and for every new installation: no command is run for it.
-  [[ $status -eq 3 ]] && return 0
+  [[ $status -eq 3 && $override_status -eq 3 ]] && return 0
 
   # An installation pinned to a release before 6.3 keeps its shell, and its service as it is. Node is in every
   # release's image, so it can say whether the command is.
@@ -2074,6 +2083,10 @@ migrate_formbricks_migrate_command() {
   fi
 
   local by_hand="Replace its entrypoint and command with 'entrypoint: [\"formbricks-migrate\"]', or see $migrate_command_upgrade_note_url"
+  if [[ $override_status -ne 3 ]]; then
+    echo "❌ The formbricks-migrate service in $override_file starts a command of your own. The Formbricks image now holds only Node and its own commands, no shell, so the migration may not start, and the update left the service as it was. $by_hand"
+    return 1
+  fi
   if [[ $status -eq 4 ]]; then
     echo "❌ The formbricks-migrate service in $compose_file starts a command of your own. The Formbricks image now holds only Node and its own commands, no shell, so the migration may not start, and the update left the service as it was. $by_hand"
     return 1
@@ -2086,7 +2099,9 @@ migrate_formbricks_migrate_command() {
   fi
 
   # Written into a `cp -p` copy so the result keeps the original's mode: a one-click file holds the app's secrets.
-  if [[ $status -eq 0 ]] && cp -p "$compose_file" "$temp_file"; then
+  # The checksum is of the file the rewrite was made from, so a save since then (during the probe, say) is seen.
+  local source_cksum=""
+  if [[ $status -eq 0 ]] && source_cksum="$(cksum <"$compose_file")" && cp -p "$compose_file" "$temp_file"; then
     "${rewrite[@]}" >"$temp_file" || status=$?
   else
     status=1
@@ -2094,6 +2109,11 @@ migrate_formbricks_migrate_command() {
   if [[ $status -ne 0 ]]; then
     rm -f "$temp_file"
     echo "❌ Could not update the formbricks-migrate service. $compose_file is unchanged. $by_hand"
+    return 1
+  fi
+  if [[ "$(cksum <"$compose_file")" != "$source_cksum" ]]; then
+    rm -f "$temp_file"
+    echo "❌ $compose_file changed while this update rewrote its formbricks-migrate service, so the update left the file as you saved it."
     return 1
   fi
 

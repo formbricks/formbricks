@@ -74,6 +74,8 @@ interface TScenario {
   /** What `docker compose config --format json formbricks-migrate` prints once the file is rewritten. */
   rendered?: string;
   extraFiles?: Record<string, string>;
+  /** The operator saves docker-compose.yml just after the update read it for the rewrite. */
+  saveDuringProbe?: boolean;
   script?: string;
 }
 
@@ -109,6 +111,21 @@ exit 0
 `,
     { mode: 0o700 }
   );
+
+  if (scenario.saveDuringProbe) {
+    // Saves the file right after the update has read it for the rewrite: its first checksum is of that read.
+    writeFileSync(
+      join(binDir, "cksum"),
+      `#!/bin/sh
+/usr/bin/cksum
+if [ ! -e "$COMMAND_LOG.saved" ]; then
+  : > "$COMMAND_LOG.saved"
+  printf "# saved during the update\\n" >> docker-compose.yml
+fi
+`,
+      { mode: 0o700 }
+    );
+  }
 
   const result = spawnSync(
     "bash",
@@ -283,6 +300,49 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     expect(result.status).toBe(0);
     expect(commands).toEqual([]);
     expect(unchanged).toBe(true);
+  });
+
+  test.each([
+    { name: "the image's command", service: undefined },
+    { name: "the stock shell command", service: service62 },
+  ])(
+    "stops the update when an override file starts a shell and the file itself holds $name",
+    ({ service }) => {
+      const template = readFileSync(dockerComposeTemplatePath, "utf8");
+      const { result, unchanged, backup } = run(service ? composeWith(service) : template, {
+        extraFiles: {
+          "docker-compose.override.yml":
+            'services:\n  formbricks-migrate:\n    entrypoint: ["sh", "-c"]\n    command: ["exit 0"]\n',
+        },
+      });
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("docker-compose.override.yml starts a command of your own");
+      expect(unchanged).toBe(true);
+      expect(backup).toBeUndefined();
+    }
+  );
+
+  test("leaves an override file that does not touch the service alone", () => {
+    const template = readFileSync(dockerComposeTemplatePath, "utf8");
+    const { result, commands } = run(template, {
+      extraFiles: {
+        "docker-compose.override.yml": "services:\n  formbricks:\n    environment:\n      A: b\n",
+      },
+    });
+
+    expect(result.status).toBe(0);
+    expect(commands).toEqual([]);
+  });
+
+  test("keeps a save made while the rewrite was staged, and stops", () => {
+    const before = composeWith(service62);
+    const { result, after, backup } = run(before, { saveDuringProbe: true });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("changed while this update rewrote its formbricks-migrate service");
+    expect(after).toBe(`${before}# saved during the update\n`);
+    expect(backup).toBeUndefined();
   });
 
   test("is not rewritten when Compose may load another file", () => {

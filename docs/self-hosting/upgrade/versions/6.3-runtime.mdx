@@ -53,7 +53,7 @@ Check these before you upgrade:
 - **Commands you run in the container:** start the command itself, not a shell. For example,
   `docker compose exec formbricks formbricks-authzed health` or
   `kubectl exec deploy/formbricks -- formbricks-authzed health`. For a one-off check, use Node:
-  `docker compose exec formbricks node -e "fetch('http://rustfs:9000/health').then((r) => console.log(r.status))"`.
+  `docker compose exec formbricks node -e "fetch('http://rustfs:9000/health').then((r) => { console.log(r.status); process.exitCode = r.ok ? 0 : 1; })"`.
 - **Your own `command`, `entrypoint`, health check or lifecycle hook:** rewrite any that starts `sh`, `wget` or
   `sleep`. On Kubernetes, use the native `sleep` action for a `preStop` delay.
 - **Your own image `FROM ghcr.io/formbricks/formbricks`:** a `RUN` line needs a shell, so `apk add` and

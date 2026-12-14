@@ -230,7 +230,7 @@ RustFS console step is required.
 - **Health check**: From the Formbricks container:
 
   ```bash
-  docker compose exec formbricks node -e "fetch('http://rustfs:9000/health').then((r) => console.log(r.status))"
+  docker compose exec formbricks node -e "fetch('http://rustfs:9000/health').then((r) => { console.log(r.status); process.exitCode = r.ok ? 0 : 1; })"
   ```
 
 ### Production setup with Traefik
