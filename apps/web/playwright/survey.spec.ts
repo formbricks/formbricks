@@ -86,7 +86,7 @@ test.describe("Survey authoring", () => {
         ["Eng", "English", 0],
         ["German", "German", 1],
       ] as const) {
-        // The page paints "Edit languages" before it hydrates, and a click that lands first is dropped.
+        // The page paints "Edit languages" before it hydrates, and a first click that lands earlier is dropped.
         const addLanguage = page.getByRole("button", { name: "Add language" });
         await clickUntilVisible(page.getByRole("button", { name: "Edit languages" }), addLanguage);
         await addLanguage.click();
