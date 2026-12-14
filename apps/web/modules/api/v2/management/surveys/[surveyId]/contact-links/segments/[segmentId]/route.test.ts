@@ -103,10 +103,8 @@ describe("GET /management/surveys/{surveyId}/contact-links/segments/{segmentId}"
     const response = await GET(request, { params: Promise.resolve(params) });
 
     expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(
-      body.data.map((link: { contactId: string; surveyUrl: string }) => [link.contactId, link.surveyUrl])
-    ).toEqual([
+    const body = (await response.json()) as { data: Array<{ contactId: string; surveyUrl: string }> };
+    expect(body.data.map((link) => [link.contactId, link.surveyUrl])).toEqual([
       ["contact-1", "https://x/c/contact-1"],
       ["contact-2", "https://x/c/contact-2"],
       ["contact-3", "https://x/c/contact-3"],
