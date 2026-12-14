@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -213,6 +213,13 @@ export const LoginForm = ({
   const [totpBackup, setTotpBackup] = useState(false);
   const [lastLoggedInWith, setLastLoggedInWith] = useState("");
 
+  // Focus Email in the commit that shows it. The focus used to wait 100 ms on a timer, which fired after
+  // a fast typist, a password manager or a test had already moved to Password and pulled the password
+  // into Email (ENG-7925).
+  useLayoutEffect(() => {
+    if (showLogin) emailRef.current?.focus();
+  }, [showLogin]);
+
   useEffect(() => {
     // eslint-disable-next-line react/set-state-in-effect -- localStorage exists only after hydration; the server renders the default
     setLastLoggedInWith(readLocalStorage(FORMBRICKS_LOGGED_IN_WITH_LS) ?? "");
@@ -340,8 +347,6 @@ export const LoginForm = ({
                     ? undefined
                     : () => {
                         setShowLogin(true);
-                        // Add a slight delay before focusing the input field to ensure it's visible
-                        setTimeout(() => emailRef.current?.focus(), 100);
                       }
                 }
                 className="h-11 w-full min-w-0 justify-center sm:h-9"
