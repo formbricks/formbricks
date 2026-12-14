@@ -96,13 +96,23 @@ describe("GET /management/surveys/{surveyId}/contact-links/segments/{segmentId}"
         meta: { total: 3 },
       },
     } as never);
+    vi.mocked(buildContactSurveyLink).mockImplementation(
+      (contactId) => ({ ok: true, data: `https://x/c/${contactId}` }) as never
+    );
 
     const response = await GET(request, { params: Promise.resolve(params) });
 
     expect(response.status).toBe(200);
-    expect(buildContactSurveyLink).toHaveBeenCalledTimes(3);
+    const body = await response.json();
+    expect(
+      body.data.map((link: { contactId: string; surveyUrl: string }) => [link.contactId, link.surveyUrl])
+    ).toEqual([
+      ["contact-1", "https://x/c/contact-1"],
+      ["contact-2", "https://x/c/contact-2"],
+      ["contact-3", "https://x/c/contact-3"],
+    ]);
     for (const call of vi.mocked(buildContactSurveyLink).mock.calls) {
-      expect(call[1]).toBe(survey);
+      expect(call[1]).toEqual(survey);
     }
   });
 });
