@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { ConcurrencyLimiter } from "@/app/lib/api/concurrency-limiter";
-import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, requestBodyReadDeadlineMs } from "@/app/lib/api/request-body";
+import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, REQUEST_BODY_READ_DEADLINE_MS } from "@/app/lib/api/request-body";
 import { formatZodIssues, withV3ApiWrapper } from "./api-wrapper";
 import { V3_REQUEST_ARRAY_MAX_ITEMS, V3_REQUEST_MAX_DEPTH } from "./array-budget";
 import { V3_INVALID_PARAMS_MAX } from "./invalid-params";
@@ -1378,7 +1378,7 @@ describe("per-route concurrency limit", () => {
       invalid_params: [
         {
           name: "body",
-          reason: `The request body was not received within ${Math.ceil(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES) / 1000)} seconds`,
+          reason: `The request body was not received within ${REQUEST_BODY_READ_DEADLINE_MS / 1000} seconds`,
         },
       ],
     };
@@ -1405,7 +1405,7 @@ describe("per-route concurrency limit", () => {
       expire();
       const response = await pending;
 
-      expect(timeout).toHaveBeenCalledWith(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES));
+      expect(timeout).toHaveBeenCalledWith(REQUEST_BODY_READ_DEADLINE_MS);
       expect(response.status).toBe(400);
       await expect(response.json()).resolves.toMatchObject(DEADLINE_PROBLEM);
       expect(handler).not.toHaveBeenCalled();
@@ -1454,37 +1454,6 @@ describe("per-route concurrency limit", () => {
       expect(limiter.inFlight).toBe(0);
     });
 
-    test("gives a route with a larger body limit a longer deadline, and names it", async () => {
-      const { expire, timeout } = controlDeadline();
-      const limiter = new ConcurrencyLimiter(1);
-      const bodyLimitBytes = 15.5 * 1024 * 1024;
-      const route = withV3ApiWrapper({
-        auth: "session",
-        schemas: { body: z.object({ a: z.string() }) },
-        bodyLimitBytes,
-        concurrency: { limiter, retryAfterSeconds: 7 },
-        handler: async () => Response.json({ ok: true }),
-      });
-      const upload = countingPost('{"a":"x"}', "application/json", stalled);
-
-      const pending = route(upload.request, {} as never);
-      await vi.waitFor(() => expect(upload.pulls()).toBe(1));
-      expire();
-      const response = await pending;
-
-      const deadlineMs = requestBodyReadDeadlineMs(bodyLimitBytes);
-      expect(deadlineMs).toBeGreaterThan(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES));
-      expect(timeout).toHaveBeenCalledWith(deadlineMs);
-      await expect(response.json()).resolves.toMatchObject({
-        invalid_params: [
-          {
-            name: "body",
-            reason: `The request body was not received within ${Math.ceil(deadlineMs / 1000)} seconds`,
-          },
-        ],
-      });
-    });
-
     test("is not timed on a route that holds no slot", async () => {
       const timeout = vi.spyOn(AbortSignal, "timeout");
       const route = withV3ApiWrapper({
@@ -1494,7 +1463,7 @@ describe("per-route concurrency limit", () => {
       });
 
       expect((await route(postJson('{"a":"x"}'), {} as never)).status).toBe(200);
-      expect(timeout).not.toHaveBeenCalledWith(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES));
+      expect(timeout).not.toHaveBeenCalledWith(REQUEST_BODY_READ_DEADLINE_MS);
     });
   });
 

@@ -11,11 +11,11 @@ import {
 } from "@/app/lib/api/concurrency-limiter";
 import {
   DEFAULT_REQUEST_BODY_LIMIT_BYTES,
+  REQUEST_BODY_READ_DEADLINE_MS,
   RequestBodyTimeoutError,
   RequestBodyTooLargeError,
   parseFormDataWithLimit,
   readRequestBodyWithLimit,
-  requestBodyReadDeadlineMs,
 } from "@/app/lib/api/request-body";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
@@ -102,8 +102,7 @@ export type TWithV3ApiWrapperParams<S extends TV3Schemas | undefined, TProps = u
    * **before the body is read**, so what a caller holds on this process, buffered bytes included, is
    * bounded by the slots it can take (`maxPerKey` on the limiter): a refused request has read nothing
    * (ENG-8055). The price is that a client trickling its upload holds its slot while the body arrives, so
-   * the body read has a deadline (`requestBodyReadDeadlineMs`, scaled to `bodyLimitBytes`) and a late body
-   * is refused with a 400.
+   * the body read has a deadline (`REQUEST_BODY_READ_DEADLINE_MS`) and a late body is refused with a 400.
    * The slot is held until the response body is fully sent or cancelled, so a streamed response keeps its
    * slot for as long as it runs, or until the client disconnects. Share one `ConcurrencyLimiter` per
    * route, created at module scope.
@@ -327,16 +326,12 @@ function invalidBodyFailure(
   };
 }
 
-function bodyTimeoutFailure(
-  requestId: string,
-  instance: string,
-  bodyLimitBytes: number
-): TV3InputParseFailure {
+function bodyTimeoutFailure(requestId: string, instance: string): TV3InputParseFailure {
   return invalidBodyFailure(
     [
       {
         name: "body",
-        reason: `The request body was not received within ${Math.ceil(requestBodyReadDeadlineMs(bodyLimitBytes) / 1000)} seconds`,
+        reason: `The request body was not received within ${REQUEST_BODY_READ_DEADLINE_MS / 1000} seconds`,
       },
     ],
     requestId,
@@ -397,7 +392,7 @@ async function readV3JsonBody(
       return { kind: "refused", failure: bodyTooLargeFailure(error, requestId, instance) };
     }
     return error instanceof RequestBodyTimeoutError
-      ? { kind: "refused", failure: bodyTimeoutFailure(requestId, instance, bodyLimitBytes) }
+      ? { kind: "refused", failure: bodyTimeoutFailure(requestId, instance) }
       : { kind: "malformed" };
   }
 
@@ -514,7 +509,7 @@ async function parseV3FormData(
       return bodyTooLargeFailure(error, requestId, instance);
     }
     if (error instanceof RequestBodyTimeoutError) {
-      return bodyTimeoutFailure(requestId, instance, bodyLimitBytes);
+      return bodyTimeoutFailure(requestId, instance);
     }
     return invalidBodyFailure(
       [{ name: "body", reason: `Malformed ${MULTIPART_FORM_DATA} body` }],
@@ -877,9 +872,7 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
         requestId,
         instance,
         bodyLimitBytes,
-        bodyReadSignal: releaseSlot
-          ? AbortSignal.timeout(requestBodyReadDeadlineMs(bodyLimitBytes))
-          : undefined,
+        bodyReadSignal: releaseSlot ? AbortSignal.timeout(REQUEST_BODY_READ_DEADLINE_MS) : undefined,
       });
       if (!parsedInputResult.ok) {
         // The count and the first few names, never the array: it is as long as the caller made it,
