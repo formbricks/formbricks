@@ -4,6 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { createWrapper, newQueryClient } from "./test-utils";
 import { useCreateInviteSurvey } from "./use-create-invite-survey";
 import {
@@ -45,7 +46,7 @@ describe("the workflow survey pickers' reads", () => {
     expect(result.current.data).toEqual([
       { id: "s1", name: "Delivery feedback", type: "link", visibility: "workspace" },
     ]);
-    const url = new URL(String(fetchMock.mock.calls[0][0]), "http://localhost");
+    const url = new URL(requestUrl(fetchMock.mock.calls[0][0]), "http://localhost");
     expect(url.pathname).toBe("/api/v3/surveys");
     expect(url.searchParams.get("filter[name][contains]")).toBe("deliv");
     expect(url.searchParams.get("filter[type][in]")).toBe("link");

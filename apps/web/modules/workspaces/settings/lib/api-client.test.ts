@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { deleteWorkspaceWithConfirmation, patchWorkspaceSettings } from "./api-client";
 
 const WORKSPACE_ID = "clws111111111111111111111";
 const URL = `/api/internal/workspaces/${WORKSPACE_ID}`;
 
-const sentBody = () => JSON.parse(String(vi.mocked(global.fetch).mock.calls[0][1]?.body));
+const sentBody = () => requestJsonBody(vi.mocked(global.fetch).mock.calls[0][1]);
 
 describe("workspace settings API client", () => {
   beforeEach(() => {

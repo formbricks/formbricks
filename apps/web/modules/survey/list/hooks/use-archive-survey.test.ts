@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
 import { TSurveyListPage } from "@/modules/survey/list/lib/v3-surveys-client";
 import type { TSurveyOverviewFilters } from "@/modules/survey/list/types/survey-overview";
@@ -222,7 +223,7 @@ describe("useArchiveSurvey with the list mounted", () => {
     });
 
     vi.mocked(global.fetch).mockImplementation((input) =>
-      String(input).includes(archiveUrlPattern) ? archiveResponse : Promise.resolve(createListResponse())
+      requestUrl(input).includes(archiveUrlPattern) ? archiveResponse : Promise.resolve(createListResponse())
     );
 
     const queryClient = new QueryClient({
@@ -266,7 +267,7 @@ describe("useArchiveSurvey with the list mounted", () => {
     });
 
     vi.mocked(global.fetch).mockImplementation((input) =>
-      String(input).includes(archiveUrlPattern) ? archiveResponse : Promise.resolve(createListResponse())
+      requestUrl(input).includes(archiveUrlPattern) ? archiveResponse : Promise.resolve(createListResponse())
     );
 
     const queryClient = new QueryClient({
@@ -292,7 +293,7 @@ describe("useArchiveSurvey with the list mounted", () => {
     await waitFor(() => expect(result.current.archive.isError).toBe(true));
     await waitFor(() => expect(result.current.list.surveys.map((survey) => survey.id)).toEqual(["survey_1"]));
     expect(
-      vi.mocked(global.fetch).mock.calls.filter((call) => String(call[0]).includes(listUrlPattern)).length
+      vi.mocked(global.fetch).mock.calls.filter((call) => requestUrl(call[0]).includes(listUrlPattern)).length
     ).toBeGreaterThan(1);
   });
 });
