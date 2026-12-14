@@ -11,16 +11,27 @@ describe("getHiddenSettingsItems", () => {
       contactDirectories: false,
       feedbackDirectories: false,
       dataRetention: false,
+      knowledgeGraphs: false,
     });
   });
 
   test("an instance without a key keeps Contact directories on sale and drops the rest", () => {
     // Contacts is for sale online (Upsell); feedback directories and data retention are not (Hidden).
     const hidden = getHiddenSettingsItems(
-      accessMap({ contacts: "upsell", "feedback-directories": "hidden", "data-retention": "hidden" })
+      accessMap({
+        contacts: "upsell",
+        "feedback-directories": "hidden",
+        "data-retention": "hidden",
+        "topic-labeling": "hidden",
+      })
     );
 
-    expect(hidden).toEqual({ contactDirectories: false, feedbackDirectories: true, dataRetention: true });
+    expect(hidden).toEqual({
+      contactDirectories: false,
+      feedbackDirectories: true,
+      dataRetention: true,
+      knowledgeGraphs: true,
+    });
   });
 
   test("a contract without Contacts loses Contact directories", () => {
@@ -28,6 +39,7 @@ describe("getHiddenSettingsItems", () => {
       contactDirectories: true,
       feedbackDirectories: false,
       dataRetention: false,
+      knowledgeGraphs: false,
     });
   });
 });

@@ -1,0 +1,37 @@
+
+
+/**
+ * A survey response, identified by the Prisma `Response.id`. Responses belong
+ * to a survey and inherit all access from it.
+ */
+definition response {
+    /** The survey this response belongs to (`Response.surveyId`). */
+    relation survey: survey
+
+    /** View the response. */
+    permission read: user | api_key = survey->response_read
+
+    /**
+     * Update a response and perform web-session mutations such as tagging or
+     * deleting it. These operations currently use the workspace readWrite gate.
+     */
+    permission write: user | api_key = survey->write
+
+    /**
+     * Delete a response through the legacy management APIs, whose DELETE method
+     * mapping currently requires workspace manage permission.
+     */
+    permission manage: user | api_key = survey->manage
+
+    /** Export the response. */
+    permission export: user | api_key = survey->response_export
+
+    // 6.1 readers use the versioned survey semantics.
+    permission read_v2: user | api_key = survey->response_read_v2
+    permission write_v2: user | api_key = survey->write_v2
+    permission manage_v2: user | api_key = survey->manage_v2
+    permission export_v2: user | api_key = survey->response_export_v2
+
+    /** MCP grants that reach the response's survey. */
+    permission mcp_reach: mcp_grant = survey->mcp_reach
+}

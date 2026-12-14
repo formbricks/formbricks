@@ -11,6 +11,7 @@ export const CLOUD_STRIPE_FEATURE_LOOKUP_KEYS = {
   CONTACTS: "contacts",
   AI_SMART_TOOLS: "ai-smart-tools",
   FEEDBACK_DIRECTORIES: "feedback-directories",
+  TOPIC_LABELING: "topic-labeling",
   DASHBOARDS: "dashboards",
   WORKFLOWS: "workflows",
   DATA_RETENTION: "data-retention",

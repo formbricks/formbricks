@@ -96,6 +96,13 @@ relationships: |-
   organization:acme#api_key_contact_directory_writer@api_key:dir_writer_key
   api_key:dir_reader_key#organization@organization:acme
   api_key:dir_writer_key#organization@organization:acme
+  organization:acme#api_key_knowledge_graph_reader@api_key:kg_reader_key
+  organization:acme#api_key_knowledge_graph_writer@api_key:kg_writer_key
+  api_key:kg_reader_key#organization@organization:acme
+  api_key:kg_writer_key#organization@organization:acme
+  knowledge_graph:acme_graph#organization@organization:acme
+  knowledge_graph_organization:acme#organization@organization:acme
+  knowledge_graph:globex_graph#organization@organization:globex
   api_key:ci_reader#organization@organization:acme
   api_key:ci_writer#organization@organization:acme
   api_key:ci_manager#organization@organization:acme
@@ -396,6 +403,18 @@ assertions:
     - organization:acme#manage_contact_directories@user:olivia
     - organization:acme#manage_contact_directories@user:mark
     - organization:acme#manage_contact_directories@api_key:dir_writer_key
+    # Knowledge Graphs are organization resources: owners, managers and keys with
+    # knowledgeGraphs.read/.write read them; only write (and owners, managers) creates and manages.
+    # MCP reach comes from a grant that selects the organization (ADR-0042).
+    - knowledge_graph:acme_graph#read@user:olivia
+    - knowledge_graph:acme_graph#read@user:mark
+    - knowledge_graph:acme_graph#read@api_key:kg_reader_key
+    - knowledge_graph:acme_graph#read@api_key:kg_writer_key
+    - knowledge_graph:acme_graph#manage@user:mark
+    - knowledge_graph:acme_graph#manage@api_key:kg_writer_key
+    - knowledge_graph_organization:acme#create@api_key:kg_writer_key
+    - knowledge_graph:acme_graph#mcp_read@mcp_grant:acme_org
+    - knowledge_graph:acme_graph#mcp_manage@mcp_grant:acme_org
     - workspace:main#write@api_key:ci_writer
     - survey:onboarding#write_v2@api_key:ci_writer
     - survey:onboarding#delete_v2@api_key:ci_writer
@@ -473,6 +492,21 @@ assertions:
     - dashboard_page:dac_blue_page#read@user:vpair
 
   assertFalse:
+    # ------------------------------------------------------------------
+    # Knowledge Graphs: never inferred from accessControl, contact directories, workspace access or
+    # membership; read never manages or creates; workspace-scoped MCP grants never reach them; a key
+    # never reaches another organization's graph.
+    - knowledge_graph:acme_graph#read@api_key:org_writer_key
+    - knowledge_graph:acme_graph#read@api_key:dir_writer_key
+    - knowledge_graph:acme_graph#read@api_key:ci_manager
+    - knowledge_graph:acme_graph#read@user:mia
+    - knowledge_graph:acme_graph#read@user:tom
+    - knowledge_graph:acme_graph#read@user:bella
+    - knowledge_graph:acme_graph#manage@api_key:kg_reader_key
+    - knowledge_graph_organization:acme#create@api_key:kg_reader_key
+    - knowledge_graph:acme_graph#mcp_read@mcp_grant:other_only
+    - knowledge_graph:globex_graph#read@api_key:kg_writer_key
+    - knowledge_graph:globex_graph#read@user:mark
     # ------------------------------------------------------------------
     # ADR-0068 — brand kits. Workspace Manage access, team admins, members and
     # billing never manage a kit. A kit limited to workspace:main is not

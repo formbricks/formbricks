@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.typecheck.json",
+  "include": [
+    "next-env.d.ts",
+    "vitestSetup.ts",
+    "**/*.d.ts",
+    "lib/env.ts",
+    "*.ts",
+    "lingodotdev/**/*.ts",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "../../packages/types/*.d.ts"
+  ]
+}
