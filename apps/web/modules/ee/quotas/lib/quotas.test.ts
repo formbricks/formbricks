@@ -44,7 +44,8 @@ describe("Quota Service", () => {
   const mockSurveyId = "survey123";
   const mockQuotaId = "quota123";
 
-  const mockQuota: TSurveyQuota = {
+  // The row Prisma returns: the service hands it back as a TSurveyQuota.
+  const mockQuota: TSurveyQuota & { screenedInCount: number } = {
     id: mockQuotaId,
     createdAt: new Date("2024-01-01"),
     updatedAt: new Date("2024-01-01"),
@@ -58,6 +59,7 @@ describe("Quota Service", () => {
     action: "endSurvey",
     endingCardId: null,
     countPartialSubmissions: false,
+    screenedInCount: 0,
   };
 
   beforeEach(() => {
