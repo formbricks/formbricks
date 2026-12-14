@@ -11,8 +11,14 @@ export const MAX_CHART_DATA_IN_FLIGHT = 8;
 let running = 0;
 const waiting: (() => void)[] = [];
 
-const abortReason = (signal: AbortSignal): Error =>
-  toError(signal.reason ?? new DOMException("The operation was aborted.", "AbortError"));
+const abortReason = (signal: AbortSignal): Error => {
+  const reason: unknown = signal.reason;
+  // Keep the queue's AbortError fallback, including when a caller explicitly aborts with null.
+  if (reason == null) {
+    return Object.assign(new DOMException("The operation was aborted.", "AbortError"), { cause: reason });
+  }
+  return toError(reason);
+};
 
 /**
  * Run `request` once fewer than `MAX_CHART_DATA_IN_FLIGHT` others are running, in the order asked. A
