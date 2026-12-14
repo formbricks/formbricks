@@ -1,11 +1,11 @@
 ---
-title: "Unreleased: Contact directories"
+title: "6.3: Contact directories"
 description: "What the move of contacts into contact directories changes when you upgrade: the one case that needs a step from you, and the API and MCP changes."
 icon: "address-card"
 ---
 
-**Applies to:** the first release after 6.2. This change is on `main` and not in 6.2 or any earlier patch.
-**Downtime:** none beyond your usual upgrade. **Applies to:** all editions; contacts need an Enterprise licence.
+**Applies to:** the upgrade to 6.3, for all editions; contacts need a license that includes them. Part of the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3).
+**Downtime:** none beyond the maintenance window of the 6.3 upgrade.
 
 ## What changes
 
@@ -154,6 +154,8 @@ changed underneath:
   `segment` parameter is the saved segment's title, which is user text.
 
 ## During a rolling upgrade
+
+6.3 has no rolling upgrade: stop every 6.2 process first, as the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3) says. This section describes what happens if 6.2 processes kept running anyway.
 
 Containers of the previous version keep writing contacts, attribute keys and segments without a directory. A
 database trigger gives each of these rows the directory of its workspace, so nothing is lost.

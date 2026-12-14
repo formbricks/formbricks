@@ -66,7 +66,7 @@ delete require the `:write` scope. Everything below is offered on the consent sc
 exactly as the dashboard shows it, with the dashboard's filters (`picks`); without it the chart is read on its
 own, as before. `list_dashboard_filter_fields` lists the embedded-data fields a dashboard can be filtered on, and
 `list_dashboard_filter_values` the values a dashboard filter offers, to pass as `picks`. All three need
-`feedbackRecords:read` as well, except for a Dashboard viewer: its client holds only `dashboards:read` and reads
+`feedbackRecords:read` as well, except for a Dashboard Viewer: its client holds only `dashboards:read` and reads
 charts, filter fields and filter values through their dashboards with that alone. Running a query of your own (`preview_chart`) or listing a field's stored values (`list_chart_field_values`) always needs
 `feedbackRecords:read` — a dashboards grant alone never runs arbitrary queries over feedback. All three also need
 read access to the chart's feedback dataset.
