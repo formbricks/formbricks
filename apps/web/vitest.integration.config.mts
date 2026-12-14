@@ -2,8 +2,28 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
+import { BaseSequencer, type TestSpecification } from "vitest/node";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Deals the files out to shards in path order, one at a time, for CI's `--shard=<i>/<n>` jobs
+ * (.github/workflows/integration-tests.yml).
+ *
+ * Vitest's own split orders files by a hash of their path and cuts that list into blocks, so where the
+ * slow files land is chance: with four shards one drew both `modules/mcp` grant suites and most of the
+ * OAuth ones, and ran twice as long as the others. Slow files sit together in a few directories, and
+ * dealing in path order hands neighbours to different shards.
+ */
+class PathOrderSequencer extends BaseSequencer {
+  override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
+    const { shard } = this.ctx.config;
+    if (!shard) return files;
+    return files
+      .toSorted((a, b) => a.moduleId.localeCompare(b.moduleId, "en"))
+      .filter((_file, position) => position % shard.count === shard.index - 1);
+  }
+}
 
 /**
  * Integration-test config (ENG-1054 Better Auth harness). Runs the REAL Better Auth handler against a
@@ -58,6 +78,7 @@ export default defineConfig({
     exclude: ["node_modules/**", ".next/**", "playwright/**"],
     // All files share one test database → run them serially (vitest 4: top-level option).
     fileParallelism: false,
+    sequence: { sequencer: PathOrderSequencer },
     coverage: {
       provider: "v8",
       reporter: [["lcov", { projectRoot: resolve(here, "../..") }]],

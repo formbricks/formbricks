@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         # The shard count is this list's length (`strategy.job-total`); nothing else names it.
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     outputs:
       # Every shard checks out the same ref, so they all write the same value.
       harness-present: ${{ steps.harness.outputs.present }}
@@ -215,8 +215,7 @@ jobs:
       - name: Run Better Auth integration tests
         if: steps.harness.outputs.present == 'true'
         # The DB is provisioned above, so global-setup skips its docker-exec clone (TEST_DB_PROVISIONED).
-        # Vitest assigns files to shards by a hash of their path, so a shard's files only change when
-        # files are added, renamed or removed.
+        # apps/web/vitest.integration.config.mts deals the files out to the shards in path order.
         working-directory: apps/web
         run: |
           if [ "$COLLECT_COVERAGE" = "true" ]; then
