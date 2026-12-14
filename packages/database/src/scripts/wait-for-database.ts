@@ -170,6 +170,8 @@ export const waitForDatabase = async (
       const remainingAfterAttemptMs = timeoutMs - (now() - startedAt);
 
       if (remainingAfterAttemptMs <= 0) {
+        // The connection error can carry the database URL and its password, so only its code leaves here.
+        // oxlint-disable-next-line eslint/preserve-caught-error -- see the comment above
         throw new Error(
           `PostgreSQL did not become reachable within ${options.timeoutSeconds.toString()} seconds (last error code: ${lastErrorCode}).`
         );
@@ -233,10 +235,13 @@ const main = async (): Promise<void> => {
 
 const isDirectExecution = process.argv[1] ? import.meta.url === pathToFileURL(process.argv[1]).href : false;
 
+const exitWithMessage = (error: unknown): never => {
+  const message = error instanceof Error ? error.message : "PostgreSQL readiness check failed.";
+  console.error(message);
+  process.exit(1);
+};
+
 if (isDirectExecution) {
-  main().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : "PostgreSQL readiness check failed.";
-    console.error(message);
-    process.exit(1);
-  });
+  // The package also builds CommonJS, which has no top-level await.
+  main().catch(exitWithMessage); // NOSONAR(typescript:S7785) -- see the comment above
 }

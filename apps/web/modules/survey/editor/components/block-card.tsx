@@ -360,7 +360,7 @@ const BlockCardComponent = ({
           <GripIcon className="size-4" />
         </button>
       </div>
-      <div className="flex-1 rounded-r-lg border border-slate-200">
+      <div className="min-w-0 flex-1 rounded-r-lg border border-slate-200">
         <Collapsible.Root
           open={!isBlockCollapsed}
           onOpenChange={() => setIsBlockCollapsed(!isBlockCollapsed)}
@@ -507,13 +507,15 @@ const BlockCardComponent = ({
                               "flex w-full cursor-pointer justify-between gap-4 p-4 hover:bg-slate-50"
                             )}
                             aria-label="Toggle question details">
-                            <div>
-                              <div className="flex grow">
-                                <div className="flex grow items-center gap-3" dir="auto">
+                            {/* min-w-0 down to the summary line, so a long show-if chip there is cut
+                              short instead of widening the card past the editor column. */}
+                            <div className="min-w-0">
+                              <div className="flex min-w-0 grow">
+                                <div className="flex min-w-0 grow items-center gap-3" dir="auto">
                                   <div className="flex items-center text-slate-600">
                                     {ELEMENTS_ICON_MAP[element.type]}
                                   </div>
-                                  <div className="flex grow flex-col justify-center">
+                                  <div className="flex min-w-0 grow flex-col justify-center">
                                     <h3 className="flex items-center gap-2 text-sm font-semibold">
                                       {getElementHeadline(element, selectedLanguageCode)}
                                       {codeIssues.has(element.id) && (

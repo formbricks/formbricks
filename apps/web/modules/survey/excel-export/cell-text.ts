@@ -36,6 +36,10 @@ export const isCutToFitCell = (text: string): boolean => text.length > EXCEL_EXP
 /** `text` with the characters an xlsx file cannot hold removed. */
 export const toXmlSafeText = (text: string): string => text.replaceAll(XML_INVALID, "");
 
+/** A text as its cell holds it: without what xlsx cannot hold, and cut to fit. Idempotent. */
+export const toCellText = (text: string, truncatedSuffix: string): string =>
+  fitCell(toXmlSafeText(text), truncatedSuffix);
+
 /**
  * One stored survey text as a reviewer should read it in `languageCode`'s column: rich text flattened to
  * its words, and each recall token shown as `@Label`, the way the editor shows it, with the label in the

@@ -1,10 +1,17 @@
 import { defineConfig, devices } from "@playwright/test";
+import { withE2eWorkerConnectionLimit } from "./scripts/e2e-database-url.mjs";
 
 /**
  * Read environment variables from file.
  * https://github.com/motdotla/dotenv
  */
 require("dotenv").config({ path: ".env" });
+
+/* Playwright workers inherit this process's environment, so each worker's Prisma pool is capped here
+   and the run stays under Postgres' connection limit (see scripts/e2e-database-url.mjs). */
+if (process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = withE2eWorkerConnectionLimit(process.env.DATABASE_URL);
+}
 
 /**
  * PW_WORKERS (the E2E_WORKERS repository variable in e2e.yml) overrides the worker count. Playwright

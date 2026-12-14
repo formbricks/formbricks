@@ -194,7 +194,7 @@ describe("create_invite Variables (enabling)", () => {
     expect(
       issues(ZWorkflowEnableDefinition.safeParse(definition(inviteConfig(), [httpAfter(body)]))).join()
     ).toMatch(
-      /create_invite step gives surveyInviteLink, surveyInviteId, contactId, contactEmail, isNewInvite, not body/
+      /create_invite step gives surveyInviteLink, surveyInviteId, contactId, contactEmail, isContactFound, isNewInvite, not body/
     );
   });
 

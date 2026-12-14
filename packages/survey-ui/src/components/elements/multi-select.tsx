@@ -565,7 +565,7 @@ function MultiSelect({
   const errorAria = getElementErrorAria(inputId, errorMessage);
 
   React.useEffect(() => {
-    if (!isOtherSelected || disabled) return;
+    if (!isOtherSelected || disabled) return undefined;
 
     // Delay focus to win against focus restoration when dropdown closes / checkbox receives focus.
     const timeoutId = globalThis.setTimeout(() => {

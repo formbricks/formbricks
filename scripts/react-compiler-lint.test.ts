@@ -99,20 +99,12 @@ export function C(${PROPS}) {
 };
 
 // Each tier and the rules it holds at "error". `prefer-tag-over-role` is not in jsx-a11y's
-// recommended set; only apps/web turns it on.
-const webOnly = new Set(["jsx-a11y/prefer-tag-over-role"]);
+// recommended set: apps/web adds it, and the survey packages run it once base.mjs stops turning it
+// off (ENG-7900).
 const tiers = [
   { workspace: "apps/web", dir: "modules/react-compiler", rules: Object.keys(fixtures) },
-  {
-    workspace: "packages/survey-ui",
-    dir: "src/react-compiler",
-    rules: Object.keys(fixtures).filter((rule) => !webOnly.has(rule)),
-  },
-  {
-    workspace: "packages/surveys",
-    dir: "src/react-compiler",
-    rules: Object.keys(fixtures).filter((rule) => !webOnly.has(rule)),
-  },
+  { workspace: "packages/survey-ui", dir: "src/react-compiler", rules: Object.keys(fixtures) },
+  { workspace: "packages/surveys", dir: "src/react-compiler", rules: Object.keys(fixtures) },
 ];
 
 const fileFor = (dir: string, rule: string) => `${dir}/${rule.split("/").pop()}.tsx`;

@@ -31,6 +31,7 @@ import {
   deleteResponse,
   getResponse,
   getResponseBySingleUseId,
+  getResponseCountByContactId,
   getResponseCountBySurveyId,
   getResponseDownloadFile,
   getResponseWithQuotas,
@@ -593,4 +594,47 @@ describe("getResponsesByContactId", () => {
   });
 
   testInputValidation(getResponsesByContactId, "123#", mockWorkspaceId);
+});
+
+// ENG-7963: the contact page's attributes section shows how many responses the contact has. It counts
+// them instead of loading them, through the same filter as the list, so the two numbers can't drift.
+describe("getResponseCountByContactId", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("counts with the list's workspace, directory and survey-visibility filter", async () => {
+    prisma.response.count.mockResolvedValue(3);
+    prisma.response.findMany.mockResolvedValue([]);
+    const visibleSurveyWhere = { createdBy: "user-1" };
+
+    await expect(
+      getResponseCountByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere)
+    ).resolves.toBe(3);
+    await getResponsesByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere);
+
+    // A response on a survey the viewer can't see fails `visibleSurveyWhere`, so it is not counted.
+    const expectedWhere = {
+      contactId: mockContactId,
+      contact: { directory: { workspaces: { some: { id: mockWorkspaceId } } } },
+      survey: { AND: [{ workspaceId: mockWorkspaceId }, visibleSurveyWhere] },
+    };
+    expect(prisma.response.count).toHaveBeenCalledWith({ where: expectedWhere });
+    expect(prisma.response.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expectedWhere }));
+  });
+
+  test("throws DatabaseError on PrismaClientKnownRequestError", async () => {
+    prisma.response.count.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Mock error", {
+        code: PrismaErrorType.UniqueConstraintViolation,
+        clientVersion: "0.0.1",
+      })
+    );
+
+    await expect(getResponseCountByContactId(mockContactId, mockWorkspaceId, {})).rejects.toThrow(
+      DatabaseError
+    );
+  });
+
+  testInputValidation(getResponseCountByContactId, "123#", mockWorkspaceId, {});
 });
