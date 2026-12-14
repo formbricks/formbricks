@@ -28,6 +28,7 @@ import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { previewCustomCss } from "@/modules/custom-css/lib/service";
 import { SurveyLinkedCreativesError } from "@/modules/ee/creatives/lib/linked-creatives";
+import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "@/modules/survey/lib/surveys";
 import { getSurveyCount, getWorkspaceSurveyCount } from "@/modules/survey/list/lib/survey";
 import { getSurveyListPage } from "@/modules/survey/list/lib/survey-page";
@@ -1886,6 +1887,25 @@ describe("restoreV3Survey", () => {
     );
     // The lifecycle ack stays the minimal shape.
     expect((await response.json()).data).toEqual({ id: "survey_1", status: "paused", archivedAt: null });
+  });
+
+  test("refuses a survey that is being purged with a 403 that says why", async () => {
+    vi.mocked(restoreSurvey).mockRejectedValueOnce(new SurveyPurgingError("survey_1"));
+    const auditLog = {} as TV3AuditLog;
+
+    const response = await restoreV3Survey({
+      surveyId: "survey_1",
+      authentication,
+      requestId,
+      instance,
+      auditLog,
+    });
+
+    expect(response.status).toBe(403);
+    const body = await response.json();
+    expect(body.code).toBe("forbidden");
+    expect(body.detail).toBe("This survey is being permanently deleted and can't be restored.");
+    expect(auditLog.newObject).toBeUndefined();
   });
 
   test("maps missing resource and database failures", async () => {

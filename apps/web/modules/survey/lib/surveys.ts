@@ -20,6 +20,7 @@ import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audi
 import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
 import { getSurveyPurgeEligibleWhere } from "@/modules/survey/archive/lib/purge-eligibility";
 import { restartSurveyRetention } from "@/modules/survey/archive/lib/retention-restart";
+import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 
 /**
  * Permanently deletes a survey, cascades private-segment cleanup, and removes what it leaves outside the
@@ -245,6 +246,8 @@ export const archiveSurvey = async (surveyId: string, options?: { tx?: Prisma.Tr
  * the surveys policy archived gives it a full data retention period again (`restartSurveyRetention`), in the same
  * transaction, with the survey locked; `retentionExemptionId` is the exemption that made, if any.
  * Restoring a survey that isn't archived writes nothing, so it doesn't count as a change to it either.
+ * A survey the archive purge has started on (`purgingAt` set) is refused with `SurveyPurgingError` and
+ * nothing is written: the purge deletes in batches, so part of its data is already gone for good.
  */
 export const restoreSurvey = async (surveyId: string, options?: { restoredById?: string | null }) => {
   validateInputs([surveyId, ZId]);
@@ -252,9 +255,9 @@ export const restoreSurvey = async (surveyId: string, options?: { restoredById?:
   try {
     return await prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<
-        { status: SurveyStatus; archivedAt: Date | null; organizationId: string }[]
+        { status: SurveyStatus; archivedAt: Date | null; purgingAt: Date | null; organizationId: string }[]
       >`
-        SELECT s."status", s."archivedAt", w."organizationId"
+        SELECT s."status", s."archivedAt", s."purgingAt", w."organizationId"
         FROM "Survey" s
         JOIN "Workspace" w ON w."id" = s."workspaceId"
         WHERE s."id" = ${surveyId}
@@ -262,6 +265,10 @@ export const restoreSurvey = async (surveyId: string, options?: { restoredById?:
       `;
       if (!locked) {
         throw new ResourceNotFoundError("Survey", surveyId);
+      }
+      if (locked.purgingAt) {
+        // Not cleared either: the purged rows can't come back, so the survey stays on its way out.
+        throw new SurveyPurgingError(surveyId);
       }
       if (!locked.archivedAt) {
         // Nothing to restore: no write, which would bump updated_at (a "no changes" clock) for nothing.
@@ -290,6 +297,11 @@ export const restoreSurvey = async (surveyId: string, options?: { restoredById?:
   } catch (error) {
     if (error instanceof ResourceNotFoundError) {
       logger.warn({ surveyId }, "Survey not found during restore");
+      throw error;
+    }
+
+    if (error instanceof SurveyPurgingError) {
+      logger.warn({ surveyId }, "Refused to restore a survey that is being purged");
       throw error;
     }
 

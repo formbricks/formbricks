@@ -202,6 +202,7 @@ const baseSurveyProperties = {
   publishOn: null,
   closeOn: null,
   archivedAt: null,
+  purgingAt: null,
   redirectUrl: "https://github.com/formbricks/formbricks",
   recontactDays: 3,
   displayLimit: 3,
