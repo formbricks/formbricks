@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, test, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 const online = vi.hoisted(() => ({ enabled: true }));
 
@@ -86,12 +86,6 @@ export const mockProcessDataRetentionSweepJob = vi.fn();
 export const mockProcessCreativeStatsFlushJob = vi.fn();
 
 export const mockProcessEmailAuditMaintenanceJob = vi.fn();
-
-export const TEST_TIMEOUT_MS = 15_000;
-
-export const slowTest = (name: string, fn: () => Promise<void>): void => {
-  test(name, fn, TEST_TIMEOUT_MS);
-};
 
 // Only the queue calls are stubbed: `lib/jobs/recurring-registrations` runs for real against these
 // handles, so the env-derived timing it pairs with each job stays under test.

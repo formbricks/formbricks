@@ -12,7 +12,7 @@ inputs:
   restore-build-cache:
     description: >
       "false" on a run that saves the cache (pushes to `main`), so the saved entry holds this commit's
-      builds only instead of every build ever restored into it.
+      builds only instead of every build ever restored into it, and in a job that builds nothing.
     required: false
     default: "true"
 runs:

@@ -46,6 +46,7 @@ vi.mock("@/modules/entitlements/lib/provider", () => ({
     licenseActive: license.active,
     licenseStatus: license.active ? "active" : "invalid_license",
     licenseFeatures: { ...DEFAULT_FEATURES, feedbackDirectories: license.datasets, accessControl: true },
+    licensePlan: null,
     stripeCustomerId: "synthetic-topic-customer",
     subscriptionStatus: "active",
     usageCycleAnchor: null,

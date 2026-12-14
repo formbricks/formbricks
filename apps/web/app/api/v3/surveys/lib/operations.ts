@@ -58,6 +58,7 @@ import {
   SurveyLinkedCreativesError,
   toUnlinkedCreativeAuditEvents,
 } from "@/modules/ee/creatives/lib/linked-creatives";
+import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "@/modules/survey/lib/surveys";
 import { getSurveyCount, getWorkspaceSurveyCount } from "@/modules/survey/list/lib/survey";
 import { getSurveyListPage } from "@/modules/survey/list/lib/survey-page";
@@ -972,6 +973,15 @@ async function runV3SurveyLifecycleMutation(
     };
     return successResponse(ack, { requestId, cache: "private, no-store" });
   } catch (error) {
+    if (error instanceof SurveyPurgingError) {
+      // Still the documented 403, but with a detail that says why: the caller is allowed to restore it,
+      // so the generic "not authorized" would send them looking at their permissions.
+      log.warn(
+        { operation: `surveys.${operation}`, statusCode: 403, errorCode: error.name },
+        "Survey restore refused: being purged"
+      );
+      return problemForbidden(requestId, error.message, instance);
+    }
     return mapV3ThrownError(error, { log, requestId, instance, operation: `surveys.${operation}` });
   }
 }

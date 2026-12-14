@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { can } from "@/lib/authorization";
-import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
 import { getDatasetKnowledgeGraph } from "@/modules/ee/knowledge-graphs/lib/workspace-assignments";
 import { FeedbackDataEmptyState } from "@/modules/ee/unify-feedback/components/feedback-data-empty-state";
@@ -9,7 +8,6 @@ import { getAuthorizedWorkspaceFeedbackDirectories } from "@/modules/ee/unify-fe
 import { getIsTopicLabelingEnabled } from "@/modules/ee/unify-feedback/topics-subtopics/lib/entitlement";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { TopicsSubtopicsPage } from "./pages/topics-subtopics-page";
 
@@ -31,37 +29,9 @@ export const UnifyTopicsSubtopicsPage = async (
     return notFound();
   }
 
-  const isTopicLabelingAllowed = await getIsTopicLabelingEnabled(organization.id);
-  if (!isTopicLabelingAllowed) {
-    return (
-      <PageContentWrapper>
-        <PageHeader pageTitle={t("workspace.unify.feedback_data")}>
-          <UnifyConfigNavigation workspaceId={params.workspaceId} activeId="taxonomy" />
-        </PageHeader>
-        <div className="flex items-center justify-center">
-          <UpgradePrompt
-            title={t("workspace.unify.taxonomy_upgrade_title")}
-            description={t("workspace.unify.taxonomy_upgrade_description")}
-            feature="feedback-directories"
-            buttons={[
-              {
-                text: IS_FORMBRICKS_CLOUD ? t("common.upgrade_plan") : t("common.request_trial_license"),
-                href: IS_FORMBRICKS_CLOUD
-                  ? `/organizations/${organization.id}/settings/billing`
-                  : ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-              },
-              {
-                text: t("common.learn_more"),
-                href: IS_FORMBRICKS_CLOUD
-                  ? `/organizations/${organization.id}/settings/billing`
-                  : "https://formbricks.com/learn-more-self-hosting-license?utm_source=formbricks-app&utm_medium=webapp&utm_campaign=ee_lock_unify_topics",
-              },
-            ]}
-          />
-        </div>
-      </PageContentWrapper>
-    );
-  }
+  // Feedback Data is never for sale online, so not On is Hidden: not found, with no upgrade prompt
+  // (ADR 0105, ENG-7846). The unify layout answers the same; pages render in parallel with it.
+  if (!(await getIsTopicLabelingEnabled(organization.id))) notFound();
 
   const directories = await getAuthorizedWorkspaceFeedbackDirectories(session.user.id, params.workspaceId);
 

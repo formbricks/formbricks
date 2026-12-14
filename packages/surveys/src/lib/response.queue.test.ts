@@ -1222,8 +1222,8 @@ describe("ResponseQueue", () => {
     let releaseHeldSend: () => void;
 
     const createQueue = (sharedState: SurveyState) => {
-      const config = getConfig({ surveyId: "s1" });
-      const instance = new ResponseQueue(config, sharedState);
+      const queueConfig = getConfig({ surveyId: "s1" });
+      const instance = new ResponseQueue(queueConfig, sharedState);
       vi.spyOn(instance, "sendResponse").mockImplementation(async (update) => {
         sent.push(update);
         if (failSends) {
@@ -1237,7 +1237,7 @@ describe("ResponseQueue", () => {
         }
         return ok(true);
       });
-      return { instance, config };
+      return { instance, config: queueConfig };
     };
 
     beforeEach(() => {

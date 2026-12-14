@@ -32,6 +32,7 @@ import { useTranslation } from "react-i18next";
 import { TOrganizationRole } from "@formbricks/types/memberships";
 import { cn } from "@/lib/cn";
 import { getAccessFlags } from "@/lib/membership/utils";
+import type { TFeatureAccessMap } from "@/modules/entitlements/lib/feature-access-types";
 import {
   SWITCHER_DROPDOWN_CONTENT_CLASS_NAME,
   SwitcherDropdownBody,
@@ -48,6 +49,7 @@ import {
 } from "@/modules/ui/components/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { getHiddenSettingsItems } from "../lib/settings-sections";
 
 interface SettingsSidebarContentProps {
   readonly workspaceId: string;
@@ -56,6 +58,8 @@ interface SettingsSidebarContentProps {
   readonly organizationName: string;
   readonly membershipRole?: TOrganizationRole;
   readonly isFormbricksCloud: boolean;
+  /** The organization's access per feature: a Hidden feature's settings item leaves the sidebar. */
+  readonly featureAccess: TFeatureAccessMap;
   readonly isCollapsed: boolean;
   readonly isTextVisible: boolean;
   // Hidden when the user has no workspace (org/account settings still render).
@@ -249,6 +253,7 @@ export const SettingsSidebarContent = ({
   organizationName,
   membershipRole,
   isFormbricksCloud,
+  featureAccess,
   isCollapsed,
   isTextVisible,
   hideWorkspaceSection = false,
@@ -269,6 +274,7 @@ export const SettingsSidebarContent = ({
   const { t } = useTranslation();
   const { isMember, isBilling, isOwner, isManager, isDashboardViewer } = getAccessFlags(membershipRole);
   const isOwnerOrManager = isOwner || isManager;
+  const hiddenItems = getHiddenSettingsItems(featureAccess);
   const iconClassName = "h-4 w-4 shrink-0";
 
   // Workspace items stay nested under the workspace; organization and account settings are now
@@ -352,7 +358,7 @@ export const SettingsSidebarContent = ({
     },
     {
       id: "org-teams",
-      label: t("common.teams"),
+      label: t("common.members"),
       href: organizationSettingsPath(organizationId, "teams"),
       icon: <UsersIcon className={iconClassName} />,
       disabled: isBilling,
@@ -376,7 +382,7 @@ export const SettingsSidebarContent = ({
       label: t("workspace.settings.feedback_directories.nav_label"),
       href: organizationSettingsPath(organizationId, "feedback-directories"),
       icon: <LayersIcon className={iconClassName} />,
-      hidden: isMember,
+      hidden: isMember || hiddenItems.feedbackDirectories,
       disabled: !isOwnerOrManager,
     },
     {
@@ -384,7 +390,7 @@ export const SettingsSidebarContent = ({
       label: t("workspace.settings.contact_directories.nav_label"),
       href: organizationSettingsPath(organizationId, "contact-directories"),
       icon: <BookUserIcon className={iconClassName} />,
-      hidden: isMember,
+      hidden: isMember || hiddenItems.contactDirectories,
       disabled: !isOwnerOrManager,
     },
     {
@@ -392,7 +398,7 @@ export const SettingsSidebarContent = ({
       label: t("knowledge_graphs.title"),
       href: organizationSettingsPath(organizationId, "knowledge-graphs"),
       icon: <LibraryIcon className={iconClassName} />,
-      hidden: !isOwnerOrManager,
+      hidden: !isOwnerOrManager || hiddenItems.knowledgeGraphs,
     },
     {
       id: "org-data-retention",
@@ -400,7 +406,7 @@ export const SettingsSidebarContent = ({
       href: organizationSettingsPath(organizationId, "data-retention"),
       icon: <HourglassIcon className={iconClassName} />,
       // Members read the policies and exemptions; History is owners and managers only (ENG-3695).
-      hidden: isBilling,
+      hidden: isBilling || hiddenItems.dataRetention,
     },
     {
       id: "org-domain",

@@ -278,7 +278,7 @@ describe("listV3ContactAttributeKeys — search, filters, sort, totals", () => {
       const query: Record<string, string> = { sortBy: "-updatedAt", limit: "1" };
       if (cursor) query.cursor = cursor;
       const body = await (await listV3ContactAttributeKeys(buildParams(query))).json();
-      seen.push(...body.data.map((item: { id: string }) => item.id));
+      seen.push(...(body.data as { id: string }[]).map((item) => item.id));
       cursor = body.meta.nextCursor;
     } while (cursor);
 

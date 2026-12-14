@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   isAiConfigured: vi.fn(),
   classifyAIProviderError: vi.fn(),
   getOrganization: vi.fn(),
-  getIsAISmartToolsEnabled: vi.fn(),
+  isFeatureOn: vi.fn(),
   loggerError: vi.fn(),
   loggerWarn: vi.fn(),
   wrapAiModelWithTracing: vi.fn(),
@@ -87,8 +87,8 @@ vi.mock("@/lib/organization/service", () => ({
   getOrganization: mocks.getOrganization,
 }));
 
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsAISmartToolsEnabled: mocks.getIsAISmartToolsEnabled,
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  isFeatureOn: mocks.isFeatureOn,
 }));
 
 vi.mock("@/lib/posthog/ai-tracing", () => ({
@@ -105,7 +105,7 @@ describe("AI organization service", () => {
       id: "org_1",
       isAISmartToolsEnabled: true,
     });
-    mocks.getIsAISmartToolsEnabled.mockResolvedValue(true);
+    mocks.isFeatureOn.mockResolvedValue(true);
   });
 
   test("returns the instance AI status and organization settings", async () => {
@@ -128,7 +128,7 @@ describe("AI organization service", () => {
   });
 
   test("fails closed when the organization is not entitled to AI", async () => {
-    mocks.getIsAISmartToolsEnabled.mockResolvedValueOnce(false);
+    mocks.isFeatureOn.mockResolvedValueOnce(false);
 
     await expect(assertOrganizationAIConfigured("org_1")).rejects.toThrow(OperationNotAllowedError);
   });
@@ -180,7 +180,7 @@ describe("AI organization service", () => {
       prompt: "Translate this survey",
     });
 
-    const wrapModel = mocks.generateText.mock.calls[0][2];
+    const wrapModel: (model: unknown) => unknown = mocks.generateText.mock.calls[0][2];
     expect(wrapModel).toBeInstanceOf(Function);
 
     const rawModel = { providerName: "google" };
@@ -228,7 +228,7 @@ describe("AI organization service", () => {
       prompt: "Generate a survey",
     } as unknown as Parameters<typeof generateOrganizationAIObject>[0]);
 
-    const wrapModel = mocks.generateObject.mock.calls[0][2];
+    const wrapModel: (model: unknown) => unknown = mocks.generateObject.mock.calls[0][2];
     expect(wrapModel).toBeInstanceOf(Function);
 
     const rawModel = { providerName: "google" };

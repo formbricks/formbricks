@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
-import { zKnowledgeGraphResource } from "@formbricks/api-v3-schemas";
+import { z } from "zod";
+import { zKnowledgeGraphResource, zKnowledgeGraphSummary } from "@formbricks/api-v3-schemas";
 import { prisma } from "@formbricks/database";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
@@ -298,9 +299,8 @@ test("the Knowledge Graphs API key flag, not broad organization access, decides 
   await parseGraph(await getV3KnowledgeGraph({ ...context, knowledgeGraphId: f.graph.id }));
   await parseGraph(await getV3KnowledgeGraph({ ...context, knowledgeGraphId: other.id }));
   const list = await listV3KnowledgeGraphs({ ...context, organizationId: f.organization.id });
-  expect((await list.json()).data.map(({ id }: { id: string }) => id).sort()).toEqual(
-    [f.graph.id, other.id].sort()
-  );
+  const listedGraphs = z.object({ data: z.array(zKnowledgeGraphSummary) }).parse(await list.json());
+  expect(listedGraphs.data.map(({ id }) => id).sort()).toEqual([f.graph.id, other.id].sort());
   expect((await listV3KnowledgeGraphs({ ...context, organizationId: foreign.id })).status).toBe(403);
   const denied = await getV3KnowledgeGraph({ ...context, knowledgeGraphId: foreignGraph.id });
   const absent = await getV3KnowledgeGraph({ ...context, knowledgeGraphId: "absentgraphid" });

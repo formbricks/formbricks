@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
 import { getIsFeedbackDirectoriesEnabled } from "@/modules/ee/license-check/lib/utils";
 import { FeedbackDataEmptyState } from "@/modules/ee/unify-feedback/components/feedback-data-empty-state";
@@ -7,7 +6,6 @@ import { UnifyConfigNavigation } from "@/modules/ee/unify-feedback/components/un
 import { getAuthorizedWorkspaceFeedbackDirectories } from "@/modules/ee/unify-feedback/lib/access";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { CommentExplorerClient } from "./comment-explorer-client";
 
@@ -30,34 +28,7 @@ export default async function CommentExplorerPage(
   }
 
   const isFeedbackDirectoriesAllowed = await getIsFeedbackDirectoriesEnabled(organization.id);
-  if (!isFeedbackDirectoriesAllowed) {
-    return (
-      <PageContentWrapper>
-        <PageHeader pageTitle={t("workspace.unify.feedback_data")}>
-          <UnifyConfigNavigation workspaceId={params.workspaceId} activeId="comment-explorer" />
-        </PageHeader>
-        <div className="flex items-center justify-center">
-          <UpgradePrompt
-            title={t("workspace.unify.upgrade_prompt_title")}
-            description={t("workspace.unify.upgrade_prompt_description")}
-            feature="feedback-directories"
-            buttons={[
-              {
-                text: IS_FORMBRICKS_CLOUD ? t("common.upgrade_plan") : t("common.request_trial_license"),
-                href: IS_FORMBRICKS_CLOUD
-                  ? `/organizations/${organization.id}/settings/billing`
-                  : ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-              },
-              {
-                text: t("common.learn_more"),
-                href: "https://formbricks.com/docs/unify-feedback/overview",
-              },
-            ]}
-          />
-        </div>
-      </PageContentWrapper>
-    );
-  }
+  if (!isFeedbackDirectoriesAllowed) notFound();
 
   const frds = await getAuthorizedWorkspaceFeedbackDirectories(session.user.id, params.workspaceId);
 

@@ -1,4 +1,4 @@
-type TCheckoutUpgradePlan = "pro" | "scale";
+type TCheckoutUpgradePlan = "pro";
 
 interface TFinalizedCheckoutUpgrade {
   targetPlan: TCheckoutUpgradePlan | null;

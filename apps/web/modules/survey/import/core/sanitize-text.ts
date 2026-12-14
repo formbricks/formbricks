@@ -102,12 +102,13 @@ const elementName = (node: unknown): string =>
     ? node.nodeName.toLowerCase()
     : "";
 
-const hasStyleAttribute = (node: unknown): boolean =>
+const isAttributeHolder = (node: unknown): node is Pick<Element, "hasAttribute"> =>
   typeof node === "object" &&
   node !== null &&
   "hasAttribute" in node &&
-  typeof node.hasAttribute === "function" &&
-  Boolean(node.hasAttribute("style"));
+  typeof node.hasAttribute === "function";
+
+const hasStyleAttribute = (node: unknown): boolean => isAttributeHolder(node) && node.hasAttribute("style");
 
 /** The report code for an element DOMPurify removed, or `null` for structure (`body`, `div`, …). */
 function droppedElementCode(element: unknown): TDroppedCode | null {

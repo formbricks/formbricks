@@ -3,22 +3,44 @@ import { cache as reactCache } from "react";
 import Stripe from "stripe";
 import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
-import type { TCloudBillingInterval } from "@formbricks/types/organizations";
+import type {
+  TCloudBillingCatalog,
+  TCloudBillingInterval,
+  TOrganizationStripeExtraWorkspaces,
+  TOrganizationStripePendingChange,
+} from "@formbricks/types/organizations";
 import { cache } from "@/lib/cache";
 import { env } from "@/lib/env";
 import { hashString } from "@/lib/hash-string";
 import { type TResponsePricingTier, mapStripeTiersToResponsePricingTiers } from "./response-pricing-tiers";
 import { stripeClient } from "./stripe-client";
+import {
+  CLOUD_PLAN_LEVEL,
+  CURRENT_CLOUD_CATALOG,
+  type TCloudPlanIdentity,
+  getCloudPlanIdentityFromPrice,
+  getPricePlanTag,
+} from "./stripe-plan";
 
-export type TStandardCloudPlan = "hobby" | "pro" | "scale";
-type TStripePriceKind = "base" | "responses" | "workflow_runs";
+/**
+ * The plans the app sells: Free and Pro of the current catalog (ENG-7848, E8). They are read from
+ * `formbricks_catalog` and `formbricks_catalog_plan`, never from `formbricks_plan`, which belongs to the
+ * legacy products (Hobby, the old Pro, Scale). The catalog's `contract` and `pro_license` products are
+ * not sold here: sales attaches a contract, and the Pro license is bought through a Checkout link.
+ */
+export type TSellableCloudPlan = "free" | "pro";
+/** Every `formbricks_catalog_plan` of the current catalog. */
+export type TCatalogPlan = TSellableCloudPlan | "contract" | "pro_license";
+// `workspaces`: the per-unit Pro add-on for extra workspaces (E6). The workspace limit is the plan's
+// included number plus the add-on's quantity, worked out in the billing sync (ENG-7576).
+type TStripePriceKind = "base" | "responses" | "workflow_runs" | "workspaces";
 
 type TStripeCatalogPrice = Stripe.Price & {
   product: Stripe.Product | Stripe.DeletedProduct;
 };
 
 export type TStripeBillingCatalogItem = {
-  plan: TStandardCloudPlan;
+  plan: TSellableCloudPlan;
   interval: TCloudBillingInterval;
   basePrice: TStripeCatalogPrice;
   responsePrice: TStripeCatalogPrice | null;
@@ -32,17 +54,17 @@ export type TStripeBillingCatalogItem = {
   // Stripe leaves uncharged must be the same object, or the card can reassure a customer they are
   // inside an allowance while Stripe invoices them (ENG-2193/2194).
   workflowRunsIncluded: number | null;
+  // The per-unit add-on for extra workspaces in this interval (price kind `workspaces`), or null when the
+  // plan has none (Free) or it is not set up. Never part of a plan change: its quantity is the customer's.
+  workspacePrice: TStripeCatalogPrice | null;
 };
 
 export type TStripeBillingCatalog = {
-  hobby: {
+  catalog: TCloudBillingCatalog;
+  free: {
     monthly: TStripeBillingCatalogItem;
   };
   pro: {
-    monthly: TStripeBillingCatalogItem;
-    yearly: TStripeBillingCatalogItem;
-  };
-  scale: {
     monthly: TStripeBillingCatalogItem;
     yearly: TStripeBillingCatalogItem;
   };
@@ -54,7 +76,7 @@ export type TResponseOverageDisplay = {
 };
 
 export type TStripeBillingCatalogDisplayItem = {
-  plan: TStandardCloudPlan;
+  plan: TSellableCloudPlan;
   interval: TCloudBillingInterval;
   currency: string;
   unitAmount: number | null;
@@ -64,26 +86,25 @@ export type TStripeBillingCatalogDisplayItem = {
   // Graduated overage tiers for workflow runs, derived from the price (same shape/source as
   // responseOverage) so the plan card can show the per-unit tier table straight from Stripe.
   workflowRunsOverage: TResponseOverageDisplay | null;
+  // Price of one extra workspace per interval, or null when there is no add-on.
+  workspacePrice: { currency: string; unitAmount: number | null } | null;
 };
 
 export type TStripeBillingCatalogDisplay = {
-  hobby: {
+  free: {
     monthly: TStripeBillingCatalogDisplayItem;
   };
   pro: {
     monthly: TStripeBillingCatalogDisplayItem;
     yearly: TStripeBillingCatalogDisplayItem;
   };
-  scale: {
-    monthly: TStripeBillingCatalogDisplayItem;
-    yearly: TStripeBillingCatalogDisplayItem;
-  };
 };
 
-const STANDARD_CLOUD_PLANS = new Set<TStandardCloudPlan>(["hobby", "pro", "scale"]);
+const CATALOG_PLANS = new Set<string>(["free", "pro", "contract", "pro_license"] satisfies TCatalogPlan[]);
+const SELLABLE_CLOUD_PLANS = new Set<string>(["free", "pro"] satisfies TSellableCloudPlan[]);
 const STRIPE_BILLING_CATALOG_CACHE_TTL_MS = 10 * 60 * 1000;
-// v3: catalog item carries workflowRunsPrice (metered workflow overage)
-const STRIPE_BILLING_CATALOG_CACHE_VERSION = "v3";
+// v4: the Q4_26 catalog (Free and Pro) with the workspace add-on
+const STRIPE_BILLING_CATALOG_CACHE_VERSION = "v4";
 
 const getStripeBillingCatalogCacheKey = () =>
   createCacheKey.custom(
@@ -100,17 +121,26 @@ const getPriceProduct = (price: Stripe.Price): Stripe.Product | Stripe.DeletedPr
   return price.product;
 };
 
-const getPricePlan = (price: Stripe.Price): TStandardCloudPlan | null => {
-  const product = getPriceProduct(price);
-  const plan =
-    price.metadata?.formbricks_plan ??
-    (!product || product.deleted ? undefined : product.metadata?.formbricks_plan);
+const getCatalogMetadata = (price: Stripe.Price, key: "formbricks_catalog" | "formbricks_catalog_plan") =>
+  getPricePlanTag(price, key);
 
-  if (!plan || !STANDARD_CLOUD_PLANS.has(plan as TStandardCloudPlan)) {
+/**
+ * The current catalog's plan a price belongs to, from `formbricks_catalog` and `formbricks_catalog_plan` on
+ * the price or else its product. Null for a legacy price (tagged `formbricks_plan` only), another catalog,
+ * or an unknown plan.
+ */
+export const getCatalogPlanFromPrice = (price: Stripe.Price | null | undefined): TCatalogPlan | null => {
+  if (!price || getCatalogMetadata(price, "formbricks_catalog") !== CURRENT_CLOUD_CATALOG) {
     return null;
   }
 
-  return plan as TStandardCloudPlan;
+  const plan = getCatalogMetadata(price, "formbricks_catalog_plan");
+  return plan && CATALOG_PLANS.has(plan) ? (plan as TCatalogPlan) : null;
+};
+
+const getPricePlan = (price: Stripe.Price): TSellableCloudPlan | null => {
+  const plan = getCatalogPlanFromPrice(price);
+  return plan && SELLABLE_CLOUD_PLANS.has(plan) ? (plan as TSellableCloudPlan) : null;
 };
 
 const normalizeInterval = (interval: string | null | undefined): TCloudBillingInterval | null => {
@@ -130,7 +160,12 @@ const getPriceInterval = (price: Stripe.Price): TCloudBillingInterval | null => 
 
 const getPriceKind = (price: Stripe.Price): TStripePriceKind | null => {
   const metadataKind = price.metadata?.formbricks_price_kind;
-  if (metadataKind === "base" || metadataKind === "responses" || metadataKind === "workflow_runs") {
+  if (
+    metadataKind === "base" ||
+    metadataKind === "responses" ||
+    metadataKind === "workflow_runs" ||
+    metadataKind === "workspaces"
+  ) {
     return metadataKind;
   }
 
@@ -196,7 +231,7 @@ const listAllActivePrices = async (): Promise<TStripeCatalogPrice[]> => {
 
 const getSinglePrice = (
   prices: TStripeCatalogPrice[],
-  plan: TStandardCloudPlan,
+  plan: TSellableCloudPlan,
   kind: TStripePriceKind,
   interval: TCloudBillingInterval
 ): TStripeCatalogPrice => {
@@ -219,7 +254,7 @@ const getSinglePrice = (
 // ignored. Used for optional kinds like workflow_runs that exist only on some plans.
 const getOptionalSinglePrice = (
   prices: TStripeCatalogPrice[],
-  plan: TStandardCloudPlan,
+  plan: TSellableCloudPlan,
   kind: TStripePriceKind,
   interval: TCloudBillingInterval
 ): TStripeCatalogPrice | null => {
@@ -257,7 +292,7 @@ const getResponsePriceRank = (price: TStripeCatalogPrice): [number, number] => [
 // naming the chosen and ignored ids so duplicates stay visible instead of being silently absorbed.
 const resolveResponsePrice = (
   prices: TStripeCatalogPrice[],
-  plan: TStandardCloudPlan,
+  plan: TSellableCloudPlan,
   interval: TCloudBillingInterval
 ): TStripeCatalogPrice => {
   const matches = prices.filter(
@@ -374,7 +409,7 @@ const fetchStripeBillingCatalog = async (): Promise<TStripeBillingCatalog> => {
   // billing page for every plan/org stay up. Base/responses themselves stay fail-loud (getSinglePrice
   // throws): they are load-bearing on every plan, so a missing one is a real catalog outage.
   const workflowRuns = (
-    plan: TStandardCloudPlan
+    plan: TSellableCloudPlan
   ): Pick<TStripeBillingCatalogItem, "workflowRunsPrice" | "workflowRunsIncluded"> => {
     const workflowRunsPrice = getOptionalSinglePrice(prices, plan, "workflow_runs", "monthly");
     try {
@@ -398,22 +433,22 @@ const fetchStripeBillingCatalog = async (): Promise<TStripeBillingCatalog> => {
   // missing base price first). The responses price is resolved once per plan: monthly and yearly items
   // share the same monthly-billed price, and display and checkout both read these items, so they can
   // never pick different prices.
-  const hobbyMonthlyBase = getSinglePrice(prices, "hobby", "base", "monthly");
+  const freeMonthlyBase = getSinglePrice(prices, "free", "base", "monthly");
   const proMonthlyBase = getSinglePrice(prices, "pro", "base", "monthly");
+  // Extra Pro responses are metered on the existing responses meter (product decision D3).
   const proResponsePrice = resolveResponsePrice(prices, "pro", "monthly");
   const proYearlyBase = getSinglePrice(prices, "pro", "base", "yearly");
-  const scaleMonthlyBase = getSinglePrice(prices, "scale", "base", "monthly");
-  const scaleResponsePrice = resolveResponsePrice(prices, "scale", "monthly");
-  const scaleYearlyBase = getSinglePrice(prices, "scale", "base", "yearly");
 
   return {
-    hobby: {
+    catalog: CURRENT_CLOUD_CATALOG,
+    free: {
       monthly: {
-        plan: "hobby",
+        plan: "free",
         interval: "monthly",
-        basePrice: hobbyMonthlyBase,
+        basePrice: freeMonthlyBase,
         responsePrice: null,
-        ...workflowRuns("hobby"),
+        ...workflowRuns("free"),
+        workspacePrice: null,
       },
     },
     pro: {
@@ -423,6 +458,7 @@ const fetchStripeBillingCatalog = async (): Promise<TStripeBillingCatalog> => {
         basePrice: proMonthlyBase,
         responsePrice: proResponsePrice,
         ...workflowRuns("pro"),
+        workspacePrice: getOptionalSinglePrice(prices, "pro", "workspaces", "monthly"),
       },
       yearly: {
         plan: "pro",
@@ -430,22 +466,7 @@ const fetchStripeBillingCatalog = async (): Promise<TStripeBillingCatalog> => {
         basePrice: proYearlyBase,
         responsePrice: proResponsePrice,
         ...workflowRuns("pro"),
-      },
-    },
-    scale: {
-      monthly: {
-        plan: "scale",
-        interval: "monthly",
-        basePrice: scaleMonthlyBase,
-        responsePrice: scaleResponsePrice,
-        ...workflowRuns("scale"),
-      },
-      yearly: {
-        plan: "scale",
-        interval: "yearly",
-        basePrice: scaleYearlyBase,
-        responsePrice: scaleResponsePrice,
-        ...workflowRuns("scale"),
+        workspacePrice: getOptionalSinglePrice(prices, "pro", "workspaces", "yearly"),
       },
     },
   };
@@ -484,41 +505,45 @@ const toDisplayItem = (item: TStripeBillingCatalogItem): TStripeBillingCatalogDi
   responseOverage: toOverageDisplay(item.responsePrice),
   workflowRunsIncluded: item.workflowRunsIncluded,
   workflowRunsOverage: toOverageDisplay(item.workflowRunsPrice),
+  workspacePrice: item.workspacePrice
+    ? { currency: item.workspacePrice.currency, unitAmount: item.workspacePrice.unit_amount }
+    : null,
 });
 
 export const getStripeBillingCatalogDisplay = reactCache(async (): Promise<TStripeBillingCatalogDisplay> => {
   const catalog = await getStripeBillingCatalog();
 
   return {
-    hobby: {
-      monthly: toDisplayItem(catalog.hobby.monthly),
+    free: {
+      monthly: toDisplayItem(catalog.free.monthly),
     },
     pro: {
       monthly: toDisplayItem(catalog.pro.monthly),
       yearly: toDisplayItem(catalog.pro.yearly),
     },
-    scale: {
-      monthly: toDisplayItem(catalog.scale.monthly),
-      yearly: toDisplayItem(catalog.scale.yearly),
-    },
   };
 });
 
 export const getCatalogItemForPlan = async (
-  plan: TStandardCloudPlan,
+  plan: TSellableCloudPlan,
   interval: TCloudBillingInterval
 ): Promise<TStripeBillingCatalogItem> => {
   const catalog = await getStripeBillingCatalog();
 
-  if (plan === "hobby") {
-    return catalog.hobby.monthly;
+  // Free is monthly only.
+  if (plan === "free") {
+    return catalog.free.monthly;
   }
 
   return catalog[plan][interval];
 };
 
+/**
+ * The line items of a plan change or a new subscription: the base price and the metered prices. The
+ * workspace add-on is never included: its quantity is set by the customer (ENG-7576).
+ */
 export const getCatalogItemsForPlan = async (
-  plan: TStandardCloudPlan,
+  plan: TSellableCloudPlan,
   interval: TCloudBillingInterval
 ): Promise<Array<{ price: string; quantity?: number }>> => {
   const item = await getCatalogItemForPlan(plan, interval);
@@ -541,7 +566,8 @@ export const getIntervalFromPrice = (
   return getPriceInterval(price);
 };
 
-export const getPlanFromPrice = (price: Stripe.Price | null | undefined): TStandardCloudPlan | null => {
+/** The plan of the current catalog a price sells, or null for anything else, a legacy price included. */
+export const getPlanFromPrice = (price: Stripe.Price | null | undefined): TSellableCloudPlan | null => {
   if (!price) {
     return null;
   }
@@ -555,4 +581,124 @@ export const getPriceKindFromPrice = (price: Stripe.Price | null | undefined): T
   }
 
   return getPriceKind(price);
+};
+
+/**
+ * Whether a price is the extra-workspace add-on of the current catalog's Pro (ENG-7576). A legacy plan's
+ * price is never one, whatever it is tagged: a legacy plan keeps the limit it has.
+ */
+export const isExtraWorkspacePrice = (price: Stripe.Price | null | undefined): boolean =>
+  !!price && getCatalogPlanFromPrice(price) === "pro" && getPriceKind(price) === "workspaces";
+
+/** The number of extra workspaces among a subscription's (or a schedule phase's) items. */
+export const getExtraWorkspaceQuantity = (
+  items: ReadonlyArray<{ price: Stripe.Price; quantity?: number | null }>
+): number =>
+  items.reduce((total, item) => total + (isExtraWorkspacePrice(item.price) ? (item.quantity ?? 0) : 0), 0);
+
+/**
+ * The extra workspaces on the subscription, and a different number the schedule moves to at the renewal
+ * (a lowered quantity waits for it). A move to another plan is a plan change, not a scheduled quantity.
+ */
+export const resolveExtraWorkspaces = (
+  subscription: { items: { data: ReadonlyArray<{ price: Stripe.Price; quantity?: number | null }> } } | null,
+  nextPhase: {
+    startDate: number;
+    items: ReadonlyArray<{ price: Stripe.Price; quantity?: number | null }>;
+  } | null,
+  pendingChange: TOrganizationStripePendingChange | null
+): TOrganizationStripeExtraWorkspaces => {
+  const quantity = subscription ? getExtraWorkspaceQuantity(subscription.items.data) : 0;
+  const scheduledQuantity = nextPhase && !pendingChange ? getExtraWorkspaceQuantity(nextPhase.items) : null;
+
+  if (nextPhase && scheduledQuantity !== null && scheduledQuantity !== quantity) {
+    return {
+      quantity,
+      scheduledQuantity,
+      scheduledAt: new Date(nextPhase.startDate * 1000).toISOString(),
+    };
+  }
+
+  return { quantity, scheduledQuantity: null, scheduledAt: null };
+};
+
+/** The base price of a subscription, legacy plans included, or null without one. */
+export const getBasePriceFromSubscription = (
+  subscription: {
+    items: {
+      data: Array<{
+        id?: string;
+        price: Stripe.Price;
+      }>;
+    };
+  } | null
+): Stripe.Price | null => {
+  if (!subscription) {
+    return null;
+  }
+
+  return (
+    // Legacy plans included: their base price still tells the interval.
+    subscription.items.data.find((item) => {
+      const { plan } = getCloudPlanIdentityFromPrice(item.price);
+      const kind = getPriceKindFromPrice(item.price);
+
+      return plan !== "unknown" && kind === "base";
+    })?.price ?? null
+  );
+};
+
+/** The plan change a subscription's schedule moves to at its next phase, or null when it moves to none. */
+export const getPendingPlanChangeFromSchedule = (
+  subscription: Parameters<typeof getBasePriceFromSubscription>[0],
+  nextPhase: { startDate: number; items: ReadonlyArray<{ price: Stripe.Price }> } | null
+): TOrganizationStripePendingChange | null => {
+  if (!nextPhase) {
+    return null;
+  }
+
+  const basePrice =
+    nextPhase.items.find((item) => getPriceKindFromPrice(item.price) === "base")?.price ?? null;
+
+  // A next phase on the same base price changes only the number of extra workspaces (ENG-7576): that is
+  // no plan change.
+  if (basePrice && basePrice.id === getBasePriceFromSubscription(subscription)?.id) {
+    return null;
+  }
+  // A schedule made before the Q4_26 catalog can still move between legacy plans (Scale to the old Pro).
+  const { plan: targetPlan } = getCloudPlanIdentityFromPrice(basePrice);
+
+  if (targetPlan === "custom" || targetPlan === "unknown") {
+    return null;
+  }
+
+  return {
+    type: "plan_change",
+    targetPlan,
+    targetInterval: getIntervalFromPrice(basePrice),
+    effectiveAt: new Date(nextPhase.startDate * 1000).toISOString(),
+  };
+};
+
+/**
+ * The plan of the subscription and its catalog: the item of the highest plan level decides (the add-on and
+ * metered items of a plan carry the plan's own tags). Without a subscription the organization is on Free.
+ */
+export const resolveCloudPlanFromSubscription = (
+  subscription: {
+    items: { data: ReadonlyArray<{ price: Pick<Stripe.Price, "metadata" | "product"> }> };
+  } | null
+): TCloudPlanIdentity => {
+  if (!subscription) return { plan: "free", catalog: CURRENT_CLOUD_CATALOG };
+
+  let resolved: TCloudPlanIdentity = { plan: "unknown", catalog: null };
+
+  for (const item of subscription.items.data) {
+    const identity = getCloudPlanIdentityFromPrice(item.price);
+    if (CLOUD_PLAN_LEVEL[identity.plan] > CLOUD_PLAN_LEVEL[resolved.plan]) {
+      resolved = identity;
+    }
+  }
+
+  return resolved;
 };

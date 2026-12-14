@@ -8800,7 +8800,7 @@ paths:
       description: |
         Pauses, in one request, every creative whose Destination is `surveyId` and whose `status` is `inProgress`, however many there are. Each one's `status` becomes `paused`, set by its author, so it stays paused whatever the survey does until it is resumed; nothing else about it changes. Drafts, creatives already paused or closed, archived creatives and the creatives of other surveys are left as they are, and so is a creative whose schedule has ended (it shows as closed, and nothing brings it back). The survey screens call it before resuming a survey whose creatives the author keeps paused.
 
-        Read/write access to `workspaceId`, the same access pausing one creative needs; an unknown `surveyId`, or one in another workspace, answers **403**. Allowed in wind-down, like pausing one creative. A survey with nothing to pause answers **200** with `paused: 0`. Each paused creative is audited as an update of its `status`.
+        Read/write access to `workspaceId`, the same access pausing one creative needs; an unknown `surveyId`, or one in another workspace, answers **403**. A survey with nothing to pause answers **200** with `paused: 0`. Each paused creative is audited as an update of its `status`.
       tags:
         - V3 Creatives
       requestBody:
@@ -9002,7 +9002,7 @@ paths:
       description: |
         Changes a creative. Read/write access to its workspace; an unknown or inaccessible `creativeId` answers **403**. Each group sent replaces the stored one as a whole (see `PatchCreativeRequest`); an empty body changes nothing.
 
-        **Status.** Publish with `status: inProgress`, pause with `paused`, close with `completed`, and reopen or resume with `inProgress`. A creative that was ever published can't go back to `draft`. Any status but `draft` must meet the publish rules of `POST /api/v3/creatives`, checked against the creative as it would be after the change, except for pausing or closing a published creative with a body that changes nothing else: taking it down works even when it no longer meets them (its last action was deleted, or its survey unlinked). In wind-down (the license does not include Creatives), only a body that sets nothing but `status` to `paused` or `completed` (with `expectedUpdatedAt` or without) is accepted; any other body, an empty one included, answers **403** `creatives_not_entitled`.
+        **Status.** Publish with `status: inProgress`, pause with `paused`, close with `completed`, and reopen or resume with `inProgress`. A creative that was ever published can't go back to `draft`. Any status but `draft` must meet the publish rules of `POST /api/v3/creatives`, checked against the creative as it would be after the change, except for pausing or closing a published creative with a body that changes nothing else: taking it down works even when it no longer meets them (its last action was deleted, or its survey unlinked).
 
         **Custom CSS.** Adding or editing `styling.theme.customCss` follows the rules of `POST /api/v3/creatives`; removing it, or sending it back unchanged, needs no plan and is not processed again.
 
@@ -29729,7 +29729,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     V3CreativesForbidden:
-      description: 'Forbidden, one of two codes. `forbidden`: the caller lacks the workspace access the operation needs, or the creative does not exist (404 is not used, so creative ids cannot be probed for existence). `creatives_not_entitled`: Creatives is not available on this instance (Formbricks Cloud, or a self-hosted license that does not include it). It is checked only after the caller''s own access, so it says nothing about a workspace the caller cannot see. A workspace that still has creatives is in wind-down: listing, reading, stats, a PATCH that sets nothing but `status` to `paused` or `completed`, pausing a survey''s creatives (`POST /api/v3/creatives/pause`), and DELETE keep working, and everything else answers this. A workspace without creatives answers it on every operation.'
+      description: 'Forbidden, one of two codes. `forbidden`: the caller lacks the workspace access the operation needs, or the creative does not exist (404 is not used, so creative ids cannot be probed for existence). `creatives_not_entitled`: the organization''s Formbricks Cloud plan, or the instance''s self-hosted license, does not include Creatives. It is checked only after the caller''s own access, so it says nothing about a workspace the caller cannot see, and it answers every operation, also in a workspace that still has creatives.'
       headers:
         X-Request-Id:
           required: true
@@ -29757,21 +29757,13 @@ components:
                 code: forbidden
                 requestId: req_01j8z3
             notEntitled:
-              summary: Creatives is not available (Cloud, or no license with Creatives and no creatives)
+              summary: The plan or license does not include Creatives
               value:
                 title: Forbidden
                 status: 403
                 detail: Creatives is not available on this instance
                 code: creatives_not_entitled
                 requestId: req_01j8z4
-            windDown:
-              summary: The license does not include Creatives, and the operation is not one wind-down allows
-              value:
-                title: Forbidden
-                status: 403
-                detail: 'Creatives is not included in this instance''s license: existing creatives can only be listed, read, paused, closed or deleted'
-                code: creatives_not_entitled
-                requestId: req_01j8z5
     V3UnauthorizedSession:
       description: Not authenticated (no valid session).
       headers:

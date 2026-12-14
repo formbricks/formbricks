@@ -76,14 +76,17 @@ on:
     outputs:
       IMAGE_TAG:
         description: "Normalized image tag used for the build"
-        value: ${{ jobs.build-and-push.outputs.IMAGE_TAG }}
+        value: ${{ jobs.prepare.outputs.version }}
       TAGS:
         description: "Newline-separated list of ECR tags pushed"
-        value: ${{ jobs.build-and-push.outputs.TAGS }}
+        value: ${{ jobs.prepare.outputs.tags }}
 
+# Read-only by default: every job below declares its own map, and only the jobs that authenticate to
+# ECR add id-token: write. The community (GHCR) candidate is built by the same composite actions in
+# build-docker-candidate.yml; a called workflow's job cannot ask for a scope its caller does not
+# grant, so each registry's jobs live in a workflow that declares only its own.
 permissions:
   contents: read
-  id-token: write
 
 # Serialize writers of each mutable environment tag across releases and manual deployments.
 concurrency:
@@ -91,26 +94,123 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-push:
-    name: Build cloud candidate
-    uses: ./.github/workflows/build-docker-candidate.yml
+  prepare:
+    name: Prepare cloud candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write
-    with:
-      registry_type: ecr
-      version: ${{ inputs.version_override || inputs.image_tag || '' }}
-      rebuild_application: ${{ inputs.rebuild_application }}
-      deploy_production: ${{ inputs.deploy_production || false }}
-      deploy_staging: ${{ inputs.deploy_staging || false }}
-      deployment_tag: ${{ inputs.deployment_tag || '' }}
-      is_prerelease: ${{ inputs.IS_PRERELEASE || false }}
-      make_latest: ${{ inputs.MAKE_LATEST || false }}
-    secrets: inherit
+    outputs:
+      version: ${{ steps.prepare.outputs.image_tag }}
+      identity: ${{ steps.prepare.outputs.build_identity }}
+      tags: ${{ steps.prepare.outputs.registry_tags }}
+      labels: ${{ steps.prepare.outputs.image_labels }}
+      candidate_tag: ${{ steps.prepare.outputs.candidate_tag }}
+      candidate_repository: ${{ steps.prepare.outputs.candidate_repository }}
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-docker-image
+        id: prepare
+        with:
+          registry_type: ecr
+          version: ${{ inputs.version_override || inputs.image_tag || '' }}
+          rebuild_application: ${{ inputs.rebuild_application }}
+          deploy_production: ${{ inputs.deploy_production || false }}
+          deploy_staging: ${{ inputs.deploy_staging || false }}
+          deployment_tag: ${{ inputs.deployment_tag || '' }}
+          is_prerelease: ${{ inputs.IS_PRERELEASE || false }}
+          make_latest: ${{ inputs.MAKE_LATEST || false }}
+          ecr_registry: ${{ vars.ECR_REGISTRY }}
+          ecr_repository: ${{ vars.ECR_REPOSITORY }}
+          ecr_region: ${{ vars.ECR_REGION }}
+          aws_role_arn: ${{ secrets.AWS_ECR_PUSH_ROLE_ARN }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Identity only needs presence; keep the upload credential in the build job.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' && 'enabled' || '' }}
+          POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
+
+  build:
+    name: Build cloud candidate (${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            machine: x86_64
+            runner: blacksmith-16vcpu-ubuntu-2404
+          - arch: arm64
+            machine: aarch64
+            runner: blacksmith-32vcpu-ubuntu-2404-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write # assume the ECR push role through OIDC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-candidate-image
+        with:
+          registry_type: ecr
+          ecr_region: ${{ vars.ECR_REGION }}
+          aws_role_arn: ${{ secrets.AWS_ECR_PUSH_ROLE_ARN }}
+          arch: ${{ matrix.arch }}
+          machine: ${{ matrix.machine }}
+          version: ${{ needs.prepare.outputs.version }}
+          build_identity: ${{ needs.prepare.outputs.identity }}
+          labels: ${{ needs.prepare.outputs.labels }}
+          # The preparation's tag, so rerunning only failed matrix jobs keeps the original candidate.
+          candidate_repository: ${{ needs.prepare.outputs.candidate_repository }}
+          candidate_tag: ${{ needs.prepare.outputs.candidate_tag }}
+          rebuild_application: ${{ inputs.rebuild_application }}
+          database_url: ${{ secrets.DUMMY_DATABASE_URL }}
+          encryption_key: ${{ secrets.DUMMY_ENCRYPTION_KEY }}
+          redis_url: ${{ secrets.DUMMY_REDIS_URL }}
+          hub_api_url: ${{ secrets.DUMMY_HUB_API_URL }}
+          hub_api_key: ${{ secrets.DUMMY_HUB_API_KEY }}
+          cubejs_api_url: ${{ secrets.DUMMY_CUBEJS_API_URL }}
+          cubejs_api_secret: ${{ secrets.DUMMY_CUBEJS_API_SECRET }}
+          sentry_auth_token: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          posthog_key: ${{ secrets.POSTHOG_KEY }}
+
+  merge:
+    name: Merge cloud candidate
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # assume the ECR push role through OIDC
+    outputs:
+      IMAGE_REF: ${{ steps.merge.outputs.image }}
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/merge-candidate-image
+        id: merge
+        with:
+          registry_type: ecr
+          ecr_region: ${{ vars.ECR_REGION }}
+          aws_role_arn: ${{ secrets.AWS_ECR_PUSH_ROLE_ARN }}
+          candidate_repository: ${{ needs.prepare.outputs.candidate_repository }}
+          candidate_tag: ${{ needs.prepare.outputs.candidate_tag }}
 
   validate:
     name: Image smoke (${{ matrix.platform }})
-    needs: build-and-push
+    needs: [prepare, merge]
     strategy:
       fail-fast: false
       matrix:
@@ -134,14 +234,14 @@ jobs:
         with:
           aws_role_arn: ${{ secrets.AWS_ECR_PUSH_ROLE_ARN }}
           ecr_region: ${{ vars.ECR_REGION }}
-          image_ref: ${{ needs.build-and-push.outputs.IMAGE_REF }}
-          build_identity: ${{ needs.build-and-push.outputs.BUILD_IDENTITY }}
+          image_ref: ${{ needs.merge.outputs.IMAGE_REF }}
+          build_identity: ${{ needs.prepare.outputs.identity }}
           registry_type: "ecr"
           platform: ${{ matrix.platform }}
 
   promote:
     name: Promote verified image
-    needs: [build-and-push, validate]
+    needs: [prepare, merge, validate]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -157,6 +257,6 @@ jobs:
         with:
           aws_role_arn: ${{ secrets.AWS_ECR_PUSH_ROLE_ARN }}
           ecr_region: ${{ vars.ECR_REGION }}
-          image_ref: ${{ needs.build-and-push.outputs.IMAGE_REF }}
+          image_ref: ${{ needs.merge.outputs.IMAGE_REF }}
           registry_type: "ecr"
-          release_tags: ${{ needs.build-and-push.outputs.TAGS }}
+          release_tags: ${{ needs.prepare.outputs.tags }}

@@ -6,7 +6,7 @@ import { TAuditAction, TAuditTarget } from "@/modules/ee/audit-logs/types/audit-
 import { type TArrayBudget } from "./array-budget";
 import { type TV3AuditLog, type TV3Authentication } from "./types";
 
-export type TV3Schema = z.ZodTypeAny;
+export type TV3Schema = z.ZodType;
 type MaybePromise<T> = T | Promise<T>;
 
 /**

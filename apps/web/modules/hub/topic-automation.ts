@@ -8,7 +8,7 @@ import { type HubResult, NO_CONFIG_ERROR, createHubResultFromError, getErrorStat
 
 const ZSettings = z.object({
   tenant_id: z.string(),
-  updated_at: z.string().datetime({ offset: true }).nullable(),
+  updated_at: z.iso.datetime({ offset: true }).nullable(),
   settings: z.object({
     taxonomy_automation_enabled: z.boolean().nullable().optional(),
   }),

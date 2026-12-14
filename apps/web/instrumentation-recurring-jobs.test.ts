@@ -25,11 +25,12 @@ import {
   mockWarn,
   online,
   registerJobTestHooks,
-  slowTest,
 } from "./instrumentation-jobs.test-fixture";
 
 describe("instrumentation-jobs", () => {
   registerJobTestHooks();
+
+  const SLOW = { timeout: 15_000 };
 
   test("keeps the survey audit scheduler inactive until durable activation is observed", async () => {
     online.enabled = false;
@@ -84,8 +85,9 @@ describe("instrumentation-jobs", () => {
     expect(contextDelivery).toHaveBeenCalledOnce();
   });
 
-  slowTest(
+  test(
     "registers recurring schedules once when queueing is enabled without an in-process worker",
+    SLOW,
     async () => {
       mockGetJobsQueueingConfig.mockReturnValue({
         enabled: true,
@@ -215,7 +217,7 @@ describe("instrumentation-jobs", () => {
     }
   );
 
-  slowTest("retries recurring schedule registration after a transient failure", async () => {
+  test("retries recurring schedule registration after a transient failure", SLOW, async () => {
     const scheduleError = new Error("schedule failed");
 
     mockGetJobsQueueingConfig.mockReturnValue({

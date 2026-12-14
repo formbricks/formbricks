@@ -508,12 +508,12 @@ export class ResponseQueue {
 
   private handleFailedResponse(
     responseUpdate: TResponseUpdate,
-    isRecaptchaError?: boolean,
+    isRecaptchaFailure?: boolean,
     errorCode?: TResponseErrorCodesEnum
   ) {
     this.isRequestInProgress = false;
 
-    if (isRecaptchaError) {
+    if (isRecaptchaFailure) {
       this.config.onResponseSendingFailed?.(responseUpdate, TResponseErrorCodesEnum.RecaptchaError);
       return;
     }

@@ -20,6 +20,7 @@ const context: TOrganizationEntitlementsContext = {
   licenseActive: false,
   licenseStatus: "no-license",
   licenseFeatures: null,
+  licensePlan: null,
   stripeCustomerId: "synthetic-customer",
   subscriptionStatus: "active",
   usageCycleAnchor: null,

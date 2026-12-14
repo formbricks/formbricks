@@ -1415,7 +1415,7 @@ describe("per-route array budget (arrayBudget)", () => {
     });
   const zeros = (length: number) => Array.from({ length }, () => 0);
   const echo = vi.fn(async () => Response.json({ ok: true }));
-  const withBudget = (schemas?: { body: z.ZodTypeAny }) =>
+  const withBudget = (schemas?: { body: z.ZodType }) =>
     withV3ApiWrapper({ auth: "none", schemas, arrayBudget: ROUTE_BUDGET, handler: echo });
 
   test("lets an array up to the route's own cap through, and names that cap past it", async () => {
@@ -1962,13 +1962,14 @@ describe("multipart form bodies (schemas.formData)", () => {
   });
 
   test("parses a multipart body with one file and hands its fields to the handler", async () => {
-    const handler = vi.fn(async ({ parsedInput }) =>
-      Response.json({
-        workspaceId: parsedInput.formData.workspaceId,
-        name: parsedInput.formData.file.name,
-        content: await parsedInput.formData.file.text(),
-      })
-    );
+    const handler = vi.fn(async ({ parsedInput }) => {
+      const { formData } = parsedInput as { formData: { workspaceId: string; file: File } };
+      return Response.json({
+        workspaceId: formData.workspaceId,
+        name: formData.file.name,
+        content: await formData.file.text(),
+      });
+    });
     const { bytes, contentType } = await encodeForm(
       form([
         ["workspaceId", "ws_1"],

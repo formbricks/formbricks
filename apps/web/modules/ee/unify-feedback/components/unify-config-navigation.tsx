@@ -2,6 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import { SecondaryNavigation } from "@/modules/ui/components/secondary-navigation";
+import { useFeatureAccess } from "@/modules/upsell/components/feature-upsell-context";
 
 interface UnifyConfigNavigationProps {
   readonly workspaceId: string;
@@ -15,6 +16,7 @@ export const UnifyConfigNavigation = ({
   loading,
 }: UnifyConfigNavigationProps) => {
   const { t } = useTranslation();
+  const topicAccess = useFeatureAccess("topic-labeling");
   const baseHref = `/workspaces/${workspaceId}/unify`;
 
   const activeId = activeIdProp ?? "feedback-records";
@@ -40,7 +42,7 @@ export const UnifyConfigNavigation = ({
       label: t("workspace.unify.topics_and_subtopics"),
       href: `${baseHref}/taxonomy`,
     },
-  ];
+  ].filter((item) => item.id !== "taxonomy" || topicAccess !== "hidden");
 
   return (
     <SecondaryNavigation
