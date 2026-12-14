@@ -541,8 +541,7 @@ export const sendInviteAcceptedEmail = async (
 export type TResponseFinishedEmailOrganization = { id: string; logo: TTeamEmailLogo };
 
 export const sendResponseFinishedEmail = async (
-  email: string,
-  locale: TUserLocale,
+  { email, locale }: { email: string; locale: TUserLocale },
   workspaceId: string,
   organization: TResponseFinishedEmailOrganization,
   survey: TResponseFinishedEmailSurvey,

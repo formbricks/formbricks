@@ -645,7 +645,9 @@ describe("processResponsePipelineJob", () => {
       }
     );
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
-    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toBe("owner@example.com");
+    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ email: "owner@example.com" })
+    );
   });
 
   test("processes responseFinished jobs and preserves legacy side effects", async () => {
@@ -753,8 +755,7 @@ describe("processResponsePipelineJob", () => {
       locale: "de-DE",
     });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledWith(
-      "owner@example.com",
-      "en-US",
+      expect.objectContaining({ email: "owner@example.com", locale: "en-US" }),
       "workspace_123",
       { id: "org_123", logo: teamEmailLogo },
       expect.objectContaining({ id: "survey_123" }),
@@ -1000,7 +1001,7 @@ describe("processResponsePipelineJob", () => {
     expect(emailLogo.get).toHaveBeenCalledExactlyOnceWith("org_123");
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3);
     for (const call of mockSendResponseFinishedEmail.mock.calls) {
-      expect(call.slice(2, 4)).toEqual(["workspace_123", { id: "org_123", logo: teamEmailLogo }]);
+      expect(call.slice(1, 3)).toEqual(["workspace_123", { id: "org_123", logo: teamEmailLogo }]);
     }
   });
 
@@ -1076,7 +1077,9 @@ describe("processResponsePipelineJob", () => {
       type: "survey",
     });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledOnce();
-    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toBe("member@example.com");
+    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ email: "member@example.com" })
+    );
   });
 
   test("continues side effects after a permanently rejected inline webhook", async () => {

@@ -603,8 +603,7 @@ const sendNotificationEmailsSafely = async ({
       usersWithNotifications.map(async (user) => {
         try {
           await sendResponseFinishedEmail(
-            user.email,
-            user.locale,
+            user,
             workspaceId,
             organization,
             survey,

@@ -121,11 +121,14 @@ const getSmtpTransportOptions = (): SMTPTransport.Options => ({
 export const withPooledSmtpTransport = async <T>(
   fn: (transport: TPooledSmtpTransport) => Promise<T>
 ): Promise<T> => {
-  const transport = createTransport({
+  const poolOptions: SMTPPool.Options = {
     ...getSmtpTransportOptions(),
     pool: true,
     maxConnections: SMTP_POOL_MAX_CONNECTIONS,
-  });
+  };
+  // S5332: TLS comes from SMTP_SECURE_ENABLED / SMTP_REQUIRE_TLS in getSmtpTransportOptions, which
+  // Sonar cannot see through; the STARTTLS tests in send-email.test.ts check it against a real server.
+  const transport = createTransport(poolOptions); // NOSONAR S5332 - see above
   try {
     return await fn(transport);
   } finally {
@@ -138,7 +141,8 @@ const submitEmailToSmtp = async (
   emailType: TEmailType,
   transport: TPooledSmtpTransport | undefined
 ): Promise<unknown> => {
-  const transporter = transport ?? createTransport(getSmtpTransportOptions());
+  // S5332: TLS settings as in withPooledSmtpTransport above.
+  const transporter = transport ?? createTransport(getSmtpTransportOptions()); // NOSONAR S5332 - see above
   const defaultFrom = `${MAIL_FROM_NAME ?? "Formbricks"} <${MAIL_FROM ?? "noreply@formbricks.com"}>`;
   return transporter.sendMail({
     ...emailData,
