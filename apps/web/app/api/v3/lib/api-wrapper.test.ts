@@ -1433,6 +1433,27 @@ describe("per-route concurrency limit", () => {
       expect(limiter.inFlight).toBe(0);
     });
 
+    test("is refused the same way on a route that declares no body schema", async () => {
+      const { expire } = controlDeadline();
+      const limiter = new ConcurrencyLimiter(1);
+      const handler = vi.fn(async () => Response.json({ ok: true }));
+      const route = withV3ApiWrapper({
+        auth: "session",
+        concurrency: { limiter, retryAfterSeconds: 7 },
+        handler,
+      });
+      const upload = countingPost('{"a":"x"}', "application/json", stalled);
+
+      const pending = route(upload.request, {} as never);
+      await vi.waitFor(() => expect(upload.pulls()).toBe(1));
+      expire();
+      const response = await pending;
+
+      expect(response.status).toBe(400);
+      expect(handler).not.toHaveBeenCalled();
+      expect(limiter.inFlight).toBe(0);
+    });
+
     test("is not timed on a route that holds no slot", async () => {
       const timeout = vi.spyOn(AbortSignal, "timeout");
       const route = withV3ApiWrapper({
@@ -1444,6 +1465,26 @@ describe("per-route concurrency limit", () => {
       expect((await route(postJson('{"a":"x"}'), {} as never)).status).toBe(200);
       expect(timeout).not.toHaveBeenCalledWith(REQUEST_BODY_READ_DEADLINE_MS);
     });
+  });
+
+  test("a request the limit does not apply to has its body read, and is never refused for a slot", async () => {
+    const limiter = new ConcurrencyLimiter(1);
+    const held = limiter.tryAcquire("someone_else");
+    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const route = withV3ApiWrapper({
+      auth: "session",
+      schemas: { body: z.object({ a: z.string() }) },
+      concurrency: { limiter, retryAfterSeconds: 7, appliesTo: () => false },
+      handler,
+    });
+    const upload = countingPost('{"a":"x"}');
+
+    const response = await route(upload.request, {} as never);
+
+    expect(response.status).toBe(200);
+    expect(upload.pulls()).toBeGreaterThan(0);
+    expect(handler).toHaveBeenCalledTimes(1);
+    if (held.ok) held.release();
   });
 
   test("frees the slot after a plain response, and after a request that fails validation", async () => {
