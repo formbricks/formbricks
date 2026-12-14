@@ -956,6 +956,11 @@ deployment:
       localhostProfile: profiles/formbricks.json
 ```
 
+Upgrading from a chart without these defaults: the web Pod, the migration and AuthZed initialization Jobs and
+Cube start with the seccomp filter on. Your `deployment.securityContext` values are merged over the default, so
+setting other fields keeps the profile. A custom image or sidecar that needs a syscall the runtime's default
+profile blocks fails with `EPERM`; set a `Localhost` profile that allows it, or `Unconfined`.
+
 With default values, these workloads meet `restricted`:
 
 - the web Deployment
@@ -963,13 +968,16 @@ With default values, these workloads meet `restricted`:
 - Cube
 - the bundled PostgreSQL, the SpiceDB operator and the SpiceDB database bootstrap Job
 - taxonomy, when enabled
+- the online upgrade Job, when `upgrade.mode` selects it
 
 These don't, and need a namespace exemption or a less strict level:
 
 - the migration Job: it keeps a writable root and the image's default user, and sets no container-level controls
   (see [Migration Job compatibility rollback](#migration-job-compatibility-rollback)).
-- Hub API and its init containers, Hub worker and the Hub migration Job: their security contexts are
-  fixed in the templates and set no seccomp profile, privilege-escalation or capability settings.
+- Hub API and its init containers, Hub worker and the Hub migration Job: their security contexts are fixed in
+  the templates and set no seccomp profile and no `allowPrivilegeEscalation: false`. Hub API and Hub worker also
+  keep their capabilities.
+- the opt-in Hub embedding backfill Job.
 - the bundled Valkey (`redis.master.podSecurityContext` and `containerSecurityContext` default to `{}`).
 - the SpiceDB cluster Pods the operator creates, the self-hosted embeddings workloads, and the bundled vLLM and
   Envoy Gateway subcharts: their security settings come from the operator or the upstream charts.
