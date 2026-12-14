@@ -156,7 +156,8 @@ Before you start:
     Hub's migration Job builds indexes on the `feedback_records` table, and those builds take longer as the
     table grows. The Job stops after `hub.migration.activeDeadlineSeconds` (3600 seconds by default, for all its
     attempts together), and Helm stops waiting at `--timeout`, whichever comes first. Check the table's size in
-    Hub's database (`HUB_DATABASE_URL` if you set one, otherwise the app database):
+    Hub's database: the `DATABASE_URL` in the secret named by `hub.existingSecret`, or in the app secret when
+    `hub.existingSecret` is empty:
 
     ```sql
     SELECT reltuples::bigint FROM pg_class WHERE relname = 'feedback_records';
