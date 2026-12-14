@@ -1,12 +1,12 @@
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import {
-  REQUEST_BODY_READ_DEADLINE_MS,
   RequestBodyTimeoutError,
   RequestBodyTooLargeError,
   discardRequestBody,
   parseFormDataWithLimit,
   readRequestBytesWithLimit,
+  requestBodyReadDeadlineMs,
 } from "@/app/lib/api/request-body";
 import { type TV3ParsedInput, type TV3Schema, type TV3Schemas } from "./api-wrapper-types";
 import {
@@ -174,12 +174,16 @@ function invalidBodyFailure(
   };
 }
 
-function bodyTimeoutFailure(requestId: string, instance: string): TV3InputParseFailure {
+function bodyTimeoutFailure(
+  requestId: string,
+  instance: string,
+  bodyLimitBytes: number
+): TV3InputParseFailure {
   return invalidBodyFailure(
     [
       {
         name: "body",
-        reason: `The request body was not received within ${REQUEST_BODY_READ_DEADLINE_MS / 1000} seconds`,
+        reason: `The request body was not received within ${Math.ceil(requestBodyReadDeadlineMs(bodyLimitBytes) / 1000)} seconds`,
       },
     ],
     requestId,
@@ -239,7 +243,7 @@ async function readV3JsonBody(
       return { kind: "refused", failure: bodyTooLargeFailure(error, requestId, instance) };
     }
     return error instanceof RequestBodyTimeoutError
-      ? { kind: "refused", failure: bodyTimeoutFailure(requestId, instance) }
+      ? { kind: "refused", failure: bodyTimeoutFailure(requestId, instance, bodyLimitBytes) }
       : { kind: "malformed" };
   }
 
@@ -366,7 +370,7 @@ async function parseV3FormData(
       return bodyTooLargeFailure(error, requestId, instance);
     }
     if (error instanceof RequestBodyTimeoutError) {
-      return bodyTimeoutFailure(requestId, instance);
+      return bodyTimeoutFailure(requestId, instance, bodyLimitBytes);
     }
     return invalidBodyFailure(
       [{ name: "body", reason: `Malformed ${MULTIPART_FORM_DATA} body` }],

@@ -2,7 +2,7 @@ import { type NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { type TReleaseSlot, releaseWhenBodySettles } from "@/app/lib/api/concurrency-limiter";
-import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, REQUEST_BODY_READ_DEADLINE_MS } from "@/app/lib/api/request-body";
+import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, requestBodyReadDeadlineMs } from "@/app/lib/api/request-body";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import {
   acquireConcurrencySlot,
@@ -228,7 +228,9 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
         bodyLimitBytes,
         arrayBudget,
         handlerReadsBody,
-        bodyReadSignal: releaseSlot ? AbortSignal.timeout(REQUEST_BODY_READ_DEADLINE_MS) : undefined,
+        bodyReadSignal: releaseSlot
+          ? AbortSignal.timeout(requestBodyReadDeadlineMs(bodyLimitBytes))
+          : undefined,
       });
       if (!parsedInputResult.ok) {
         // The count and the first few names, never the array: it is as long as the caller made it,

@@ -1,12 +1,26 @@
 export const DEFAULT_REQUEST_BODY_LIMIT_BYTES = 2 * 1024 * 1024;
 
+/** The slowest upload a route that holds a concurrency slot waits for, in bits per second. */
+const REQUEST_BODY_MIN_RATE_BITS_PER_SECOND = 500_000;
+const REQUEST_BODY_READ_DEADLINE_FLOOR_MS = 10_000;
+const REQUEST_BODY_READ_DEADLINE_CEILING_MS = 120_000;
+
 /**
- * How long a route that holds a concurrency slot may take to receive its body, in total. A slot is held
- * while the body arrives, so a client trickling bytes would otherwise pin it until Node gives up on the
- * request. Generous on purpose: the largest upload limit (15.5 MiB, about 130 Mbit) still fits at about
- * 1.1 Mbit/s.
+ * How long a route that holds a concurrency slot may take to receive a body of up to `limitBytes`, in
+ * total. A slot is held while the body arrives, so a client trickling bytes would otherwise pin it until
+ * Node gives up on the request. The deadline scales with the limit, so a route that takes a small body
+ * does not wait as long as one that takes an upload: the limit's worth of bytes must fit at 0.5 Mbit/s
+ * (a weak mobile uplink), within 10 to 120 seconds. The default 2 MiB gives 34 s; the 15.5 MiB import
+ * limit reaches the 120 s ceiling, which fits it at about 1.1 Mbit/s.
  */
-export const REQUEST_BODY_READ_DEADLINE_MS = 120_000;
+export const requestBodyReadDeadlineMs = (limitBytes: number): number =>
+  Math.min(
+    REQUEST_BODY_READ_DEADLINE_CEILING_MS,
+    Math.max(
+      REQUEST_BODY_READ_DEADLINE_FLOOR_MS,
+      Math.ceil((limitBytes * 8 * 1000) / REQUEST_BODY_MIN_RATE_BITS_PER_SECOND)
+    )
+  );
 
 export class RequestBodyTooLargeError extends Error {
   readonly actualBytes: number | null;
@@ -64,6 +78,21 @@ export const discardRequestBody = (body: Pick<ReadableStream, "cancel"> | null |
   void body?.cancel().catch(() => undefined);
 };
 
+const joinChunks = (chunks: Uint8Array[], totalBytes: number): Uint8Array => {
+  if (chunks.length === 1) {
+    return chunks[0];
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return body;
+};
+
 /**
  * Buffers the request body as raw bytes, refusing it once it passes `limitBytes`. The `Content-Length`
  * header is only a fast path for an honest client: the stream is counted as it arrives, so a body that
@@ -116,6 +145,12 @@ export const readRequestBytesWithLimit = async (
 
       chunks.push(value);
     }
+  } catch (error) {
+    // A cancelled read can reject instead of ending; the deadline is still what stopped it.
+    if (timedOut && !(error instanceof RequestBodyTooLargeError)) {
+      throw new RequestBodyTimeoutError();
+    }
+    throw error;
   } finally {
     signal?.removeEventListener("abort", onAbort);
   }
@@ -124,18 +159,7 @@ export const readRequestBytesWithLimit = async (
     throw new RequestBodyTimeoutError();
   }
 
-  if (chunks.length === 1) {
-    return chunks[0];
-  }
-
-  const body = new Uint8Array(receivedBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  return body;
+  return joinChunks(chunks, receivedBytes);
 };
 
 export const readRequestBodyWithLimit = async (

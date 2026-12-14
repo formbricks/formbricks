@@ -4,7 +4,7 @@ import { z } from "zod";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS, countingPost } from "@/app/api/v3/lib/test-utils";
 import { ConcurrencyLimiter } from "@/app/lib/api/concurrency-limiter";
-import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, REQUEST_BODY_READ_DEADLINE_MS } from "@/app/lib/api/request-body";
+import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, requestBodyReadDeadlineMs } from "@/app/lib/api/request-body";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { withV3ApiWrapper } from "./api-wrapper";
 
@@ -182,7 +182,7 @@ describe("a body that does not arrive in time", () => {
     invalid_params: [
       {
         name: "body",
-        reason: `The request body was not received within ${REQUEST_BODY_READ_DEADLINE_MS / 1000} seconds`,
+        reason: `The request body was not received within ${Math.ceil(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES) / 1000)} seconds`,
       },
     ],
   };
@@ -208,7 +208,7 @@ describe("a body that does not arrive in time", () => {
     expire();
     const response = await pending;
 
-    expect(timeout).toHaveBeenCalledWith(REQUEST_BODY_READ_DEADLINE_MS);
+    expect(timeout).toHaveBeenCalledWith(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES));
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject(DEADLINE_PROBLEM);
     expect(handler).not.toHaveBeenCalled();
@@ -263,6 +263,37 @@ describe("a body that does not arrive in time", () => {
     expect(limiter.inFlight).toBe(0);
   });
 
+  test("gives a route with a larger body limit a longer deadline, and names it", async () => {
+    const { expire, timeout } = controlDeadline();
+    const limiter = new ConcurrencyLimiter(1);
+    const bodyLimitBytes = 15.5 * 1024 * 1024;
+    const route = withV3ApiWrapper({
+      auth: "session",
+      schemas: { body: z.object({ a: z.string() }) },
+      bodyLimitBytes,
+      concurrency: { limiter, retryAfterSeconds: 7 },
+      handler: ok,
+    });
+    const upload = json('{"a":"x"}', stalled);
+
+    const pending = route(upload.request, {});
+    await vi.waitFor(() => expect(upload.pulls()).toBe(1));
+    expire();
+    const response = await pending;
+
+    const deadlineMs = requestBodyReadDeadlineMs(bodyLimitBytes);
+    expect(deadlineMs).toBeGreaterThan(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES));
+    expect(timeout).toHaveBeenCalledWith(deadlineMs);
+    await expect(response.json()).resolves.toMatchObject({
+      invalid_params: [
+        {
+          name: "body",
+          reason: `The request body was not received within ${Math.ceil(deadlineMs / 1000)} seconds`,
+        },
+      ],
+    });
+  });
+
   test("is not timed on a route that holds no slot", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     const route = withV3ApiWrapper({
@@ -281,6 +312,6 @@ describe("a body that does not arrive in time", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(timeout).not.toHaveBeenCalledWith(REQUEST_BODY_READ_DEADLINE_MS);
+    expect(timeout).not.toHaveBeenCalledWith(requestBodyReadDeadlineMs(DEFAULT_REQUEST_BODY_LIMIT_BYTES));
   });
 });
