@@ -36,7 +36,9 @@ jobs:
     name: Run Native Integration Tests
     uses: ./.github/workflows/integration-tests.yml
     with:
-      coverage: ${{ !startsWith(github.base_ref, 'release/') }}
+      # Only the SonarQube job reads this coverage (the suite has no thresholds), and the merge queue
+      # skips that job, so the queue collects none.
+      coverage: ${{ github.event_name != 'merge_group' && !startsWith(github.base_ref, 'release/') }}
 
   # The required `SonarQube` check. It scans the coverage the unit and native runs above already produced
   # instead of running the whole suite a second time (ENG-7529); sonarqube.yml still scans pushes to
