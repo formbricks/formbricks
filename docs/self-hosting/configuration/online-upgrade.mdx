@@ -125,6 +125,10 @@ Do not start another upgrade while the old coordinator is running: `before-hook-
 previous hook Job. Inspect its state first. Argo's operation/client timeout must likewise permit each
 60-minute hook; configure its sync retry policy and inspect hook status before starting another sync.
 
+A coordinator Job that runs out of retries fails and stays in the namespace with its logs until the next upgrade replaces
+it. Helm 3 and Helm 4.2 or later fail the upgrade as soon as that Job fails. Helm 4.0 and 4.1 wait for the
+full 65 minutes instead; pass `--wait=legacy` to them to fail fast.
+
 After status reports `complete`, set `upgrade.mode: maintenance` for subsequent releases. Do not carry
 online mode into a 6.1.1 upgrade: this coordinator's checkpoint is deliberately pinned to the 6.1 target
 image and rejects reuse for another target. Future rolling upgrade paths need their own compatibility

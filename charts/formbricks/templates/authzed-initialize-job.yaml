@@ -16,8 +16,10 @@ metadata:
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
   activeDeadlineSeconds: 900
-  backoffLimit: 1
-  ttlSecondsAfterFinished: 300
+  {{- /* The upgrade gate's read-only check blocks deterministically, so a retry only delays the
+  failure. No TTL: it deleted a failed Job and its blocker output before Helm reported it. The
+  delete policies remove a successful Job and replace a failed one on the next run (ENG-3957). */}}
+  backoffLimit: {{ ternary 1 0 .Release.IsInstall }}
   template:
     metadata:
       labels:

@@ -100,7 +100,7 @@ metadata:
 spec:
   backoffLimit: {{ $bootstrap.backoffLimit }}
   activeDeadlineSeconds: 300
-  ttlSecondsAfterFinished: 300
+  {{- /* No TTL: keep a failed hook Job and its logs until the next run replaces it (ENG-3957). */}}
   template:
     metadata:
       labels:
