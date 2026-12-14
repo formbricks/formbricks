@@ -114,7 +114,7 @@ async function requireWorkspaceWrite(
 async function requireWebhookWrite(
   context: TRequestContext,
   webhookId: string
-): Promise<Response | { userId: string; organizationId: string; workspaceId: string }> {
+): Promise<Response | { userId: string; organizationId: string }> {
   const { requestId, instance, auditLog } = context;
   if (auditLog) auditLog.targetId = webhookId;
 
@@ -124,7 +124,7 @@ async function requireWebhookWrite(
 
   const access = await requireWorkspaceWrite(context, webhook.workspaceId);
   if (access instanceof Response) return access;
-  return { userId: access.userId, organizationId: webhook.organizationId, workspaceId: webhook.workspaceId };
+  return { userId: access.userId, organizationId: webhook.organizationId };
 }
 
 /**
@@ -191,14 +191,13 @@ export async function updateWebhookOperation({
   const existing = await getWebhook(webhookId);
   if (auditLog) auditLog.oldObject = existing;
 
-  const updated = await runRefusable(context, async () => {
-    await assertNewlyAttachedSurveysAttachable(
-      access.workspaceId,
-      body.surveyIds ?? [],
-      existing.ok ? existing.data.surveyIds : []
-    );
-    return updateWebhook(webhookId, body);
-  });
+  // The guard diffs against the survey ids read under the save's row lock, not `existing` above: a save
+  // committed in between could otherwise have its removal undone by this one unchecked.
+  const updated = await runRefusable(context, () =>
+    updateWebhook(webhookId, body, (tx, stored) =>
+      assertNewlyAttachedSurveysAttachable(stored.workspaceId, body.surveyIds ?? [], stored.surveyIds, tx)
+    )
+  );
   if (updated instanceof Response) return updated;
 
   if (auditLog) auditLog.newObject = await getWebhook(webhookId);

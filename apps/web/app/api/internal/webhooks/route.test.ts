@@ -303,6 +303,16 @@ describe("POST /api/internal/webhooks", () => {
 });
 
 describe("PUT /api/internal/webhooks/{webhookId}", () => {
+  const tx = { survey: {} };
+  /** The service as it runs: the guard sees the row read under the save's lock, then the write happens. */
+  const saveWithStoredRow = (stored: { workspaceId: string; surveyIds: string[] }) =>
+    mocks.updateWebhook.mockImplementation(
+      async (_id: string, _body: unknown, guard: (t: unknown, s: typeof stored) => Promise<void>) => {
+        await guard(tx, stored);
+        return true;
+      }
+    );
+
   test("authorizes the webhook's own workspace, guards only new surveys and audits before and after", async () => {
     mocks.getWebhook
       .mockResolvedValueOnce({
@@ -311,17 +321,21 @@ describe("PUT /api/internal/webhooks/{webhookId}", () => {
       })
       .mockResolvedValueOnce({ ok: true, data: webhookWithoutSecret });
 
+    saveWithStoredRow({ workspaceId: WORKSPACE_ID, surveyIds: ["cllocked111111111111111"] });
+
     const response = await update(settings);
 
     expect(response.status).toBe(204);
     workspaceWriteOn(WORKSPACE_ID);
     expect(mocks.applyRateLimit).toHaveBeenCalledWith(rateLimitConfigs.actions.stateMutation, WORKSPACE_ID);
+    // The baseline is the locked row's ids, not the snapshot read for the audit log before the save.
     expect(mocks.assertAttachable).toHaveBeenCalledWith(
       WORKSPACE_ID,
       [SURVEY_ID],
-      ["clold1111111111111111111"]
+      ["cllocked111111111111111"],
+      tx
     );
-    expect(mocks.updateWebhook).toHaveBeenCalledWith(WEBHOOK_ID, settings);
+    expect(mocks.updateWebhook).toHaveBeenCalledWith(WEBHOOK_ID, settings, expect.any(Function));
     expect(lastAudit()).toEqual(
       expect.objectContaining({
         action: "updated",
@@ -346,19 +360,16 @@ describe("PUT /api/internal/webhooks/{webhookId}", () => {
     expect(lastAudit()).toEqual(expect.objectContaining({ status: "failure", targetId: WEBHOOK_ID }));
   });
 
-  test("checks new surveys against the webhook's own workspace and refuses a foreign one (ENG-7147)", async () => {
+  test("checks new surveys against the stored webhook's workspace and refuses a foreign one (ENG-7147)", async () => {
     mocks.getWorkspaceIdFromWebhookId.mockResolvedValue(OTHER_WORKSPACE_ID);
-    mocks.getWebhook.mockResolvedValue({
-      ok: true,
-      data: { ...webhookWithoutSecret, workspaceId: OTHER_WORKSPACE_ID, surveyIds: [] },
-    });
+    saveWithStoredRow({ workspaceId: OTHER_WORKSPACE_ID, surveyIds: [] });
     mocks.assertAttachable.mockRejectedValue(new ResourceNotFoundError("Survey", null));
 
     const response = await update(settings);
 
     expect(response.status).toBe(403);
-    expect(mocks.assertAttachable).toHaveBeenCalledWith(OTHER_WORKSPACE_ID, [SURVEY_ID], []);
-    expect(mocks.updateWebhook).not.toHaveBeenCalled();
+    expect((await response.json()).detail).toBe("You are not authorized to access this resource");
+    expect(mocks.assertAttachable).toHaveBeenCalledWith(OTHER_WORKSPACE_ID, [SURVEY_ID], [], tx);
   });
 
   test("refuses a caller who can't write to the webhook's workspace", async () => {
