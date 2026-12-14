@@ -12,23 +12,35 @@ import { describe, expect, test } from "vitest";
 // the rule simple.
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
-const CONTINUATION = /(&&|\|\||\||\\|\(|\b(?:el)?if|\bwhile|\buntil)$/;
+const CONTINUATION = /(&&|\|\||\||\\|\b(?:el)?if|\bwhile|\buntil)$/;
 // A YAML block scalar (`run: |`, `- |`) ends in `|` too, but starts a script rather than continuing a pipe.
 const YAML_BLOCK = /(^|:|-)\s*[|>][-+]?$/;
 const EXITS = /\|\|\s*(exit|return)\b/;
 
+// The line with quoted text blanked and any trailing comment dropped, so an operator inside a string
+// or a comment never counts as one.
+const code = (line: string): string =>
+  line
+    .replaceAll(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''")
+    .replace(/(^|\s)#.*$/, "")
+    .trim();
+
 const findSilentNegations = (source: string): number[] => {
-  const lines = source.split("\n");
+  const lines = source.split("\n").map(code);
   const found: number[] = [];
   let previous = "";
   lines.forEach((line, index) => {
-    const trimmed = line.trim();
-    if (trimmed === "" || trimmed.startsWith("#")) return;
+    if (line === "") return;
     const continues = CONTINUATION.test(previous) && !YAML_BLOCK.test(previous);
-    if (/^!\s/.test(trimmed) && !continues && !EXITS.test(trimmed)) {
-      found.push(index + 1);
+    if (/^!\s/.test(line) && !continues) {
+      // A command continued with `\` keeps its handler on a later physical line.
+      let command = line;
+      for (let next = index + 1; command.endsWith("\\") && next < lines.length; next++) {
+        command = `${command.slice(0, -1)} ${lines[next]}`;
+      }
+      if (!EXITS.test(command)) found.push(index + 1);
     }
-    previous = trimmed;
+    previous = line;
   });
   return found;
 };
@@ -58,6 +70,20 @@ describe("findSilentNegations", () => {
   test("flags a negation on the first line of a YAML run block", () => {
     expect(findSilentNegations("run: |\n  ! grep -q x file\n  echo done\n")).toEqual([2]);
     expect(findSilentNegations("- |\n  ! grep -q x file\n")).toEqual([2]);
+  });
+
+  test("flags a negation inside an unconditional subshell", () => {
+    expect(findSilentNegations("(\n  ! true\n  echo reached\n)\n")).toEqual([2]);
+  });
+
+  test("ignores operators inside comments and quotes", () => {
+    expect(findSilentNegations("! true # || exit 1\n")).toEqual([1]);
+    expect(findSilentNegations("! echo '|| exit 1'\n")).toEqual([1]);
+    expect(findSilentNegations("echo ok # check if\n! true\n")).toEqual([2]);
+  });
+
+  test("reads the handler of a command continued with a backslash", () => {
+    expect(findSilentNegations("! grep -q \\\n  x file || exit 1\n")).toEqual([]);
   });
 
   test("allows a negation continuing an elif", () => {
