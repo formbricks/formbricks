@@ -352,6 +352,117 @@ const HTML_ENTITIES: Record<string, string> = {
 const escapeHtml = (value: string): string => value.replaceAll(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
 
 /**
+ * The most characters one `parseRecallInfo` call inserts, counted after escaping (ENG-7940). One long
+ * answer recalled many times otherwise builds a string of GBs in the web process.
+ */
+export const RECALL_MAX_INSERTED_LENGTH = 100_000;
+
+/** Ends a recalled value cut short by the budget, and stands in for every value after it. */
+export const RECALL_TRUNCATION_MARKER = "…";
+
+const LONGEST_HTML_ENTITY_LENGTH = "&quot;".length;
+
+/**
+ * `value` cut to at most `maxLength` characters without splitting a surrogate pair or an HTML entity
+ * (`&quot;` and the like, which escaping may have put in).
+ */
+const cutRecalledValue = (value: string, maxLength: number, escaped: boolean): string => {
+  let cut = value.slice(0, maxLength);
+  // A cut ending on the first half of a surrogate pair drops that half.
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+  if (!escaped) return cut;
+  // Only the tail can hold a cut entity: the longest escapeHtml writes is `&quot;`.
+  const entityStart = cut.lastIndexOf("&");
+  if (
+    entityStart !== -1 &&
+    entityStart > cut.length - LONGEST_HTML_ENTITY_LENGTH &&
+    !cut.includes(";", entityStart)
+  ) {
+    cut = cut.slice(0, entityStart);
+  }
+  return cut;
+};
+
+/** What is left of {@link RECALL_MAX_INSERTED_LENGTH} in one `parseRecallInfo` call. */
+const createRecallBudget = (escaped: boolean) => {
+  let remaining = RECALL_MAX_INSERTED_LENGTH;
+  let cut = false;
+  return {
+    /** Whether a value was cut: nothing more goes in, and every later value is the marker alone. */
+    isCut: (): boolean => cut,
+    /** `value`, or its first characters past what is left: enough to tell, once escaped, that it is cut. */
+    bound: (value: string): string => (value.length > remaining ? value.slice(0, remaining + 1) : value),
+    /** `value` if it fits what is left, else as much as fits followed by the marker; spends what it inserts. */
+    fit: (value: string): string => {
+      if (value.length <= remaining) {
+        remaining -= value.length;
+        return value;
+      }
+      cut = true;
+      const kept = cutRecalledValue(value, remaining, escaped);
+      remaining = 0;
+      return `${kept}${RECALL_TRUNCATION_MARKER}`;
+    },
+  };
+};
+
+/** The value a recall id names: a variable first, then an answer formatted for display. */
+const getRecalledValue = (
+  recallItemId: string,
+  responseData: TResponseData | undefined,
+  variables: TResponseVariables | undefined,
+  locale: string,
+  dateFormats: TSurveyDateFormatMap | undefined
+): TResponseDataValue | undefined => {
+  // First check if it matches a variable
+  if (variables && Object.keys(variables).includes(recallItemId)) {
+    return variables[recallItemId];
+  }
+  // Then check if it matches response data
+  if (responseData && Object.keys(responseData).includes(recallItemId)) {
+    const value = responseData[recallItemId];
+    // Apply formatting for special value types
+    if (typeof value === "string") {
+      return formatStoredDateForDisplay(value, dateFormats?.[recallItemId], locale) || value;
+    }
+    if (Array.isArray(value)) {
+      return value.filter((item) => item).join(", ");
+    }
+    return value;
+  }
+  return undefined;
+};
+
+/**
+ * The value a token inserts, through the budget. A value recalled by several tokens is stringified and
+ * escaped once; once a value was cut, a token is the marker without its value being read.
+ */
+const createRecallInserter = (escapeValues: boolean, withSlash: boolean) => {
+  const budget = createRecallBudget(escapeValues);
+  const substitutedById = new Map<string, string>();
+  const wrap = (value: string) => (withSlash ? `#/${value}${RECALL_SLASH_SUFFIX}` : value);
+  return (recallItemId: string, fallback: string, lookUp: () => TResponseDataValue | undefined): string => {
+    if (budget.isCut()) return wrap(RECALL_TRUNCATION_MARKER);
+    let substitutedValue = substitutedById.get(recallItemId);
+    if (substitutedValue === undefined) {
+      const recalledValue = lookUp();
+      const found = recalledValue !== undefined && recalledValue !== null && recalledValue !== "";
+      // If no value was found, use the fallback
+      const value = found ? recalledValue : fallback;
+      // Stringify unconditionally, escape only when asked: a record answer (matrix, address) would
+      // otherwise render as "[object Object]".
+      const stringifiedValue = stringifyRecallValue(value);
+      // Escaping never shrinks text, so a value longer than what is left is cut before it is escaped.
+      const boundedValue = budget.bound(stringifiedValue);
+      substitutedValue = escapeValues ? escapeHtml(boundedValue) : boundedValue;
+      // A fallback belongs to its token, and a cut value to the budget left at that point: neither is reused.
+      if (found && boundedValue === stringifiedValue) substitutedById.set(recallItemId, substitutedValue);
+    }
+    return wrap(budget.fit(substitutedValue));
+  };
+};
+
+/**
  * @param escapeValues HTML-escape each substituted value before splicing it in. Off by default because
  * most callers render the result through React, which escapes for them — escaping here too would show
  * literal `&amp;`. Turn it on when the result goes into raw HTML, e.g. the follow-up email body.
@@ -372,48 +483,16 @@ export const parseRecallInfo = (
 ) => {
   if (!text.includes("#recall:")) return text;
 
-  const questionIds = responseData ? Object.keys(responseData) : [];
-  const variableIds = variables ? Object.keys(variables) : [];
   const pattern = new RegExp("#recall:([A-Za-z0-9_-]+)/fallback:([^#]*)#", "g");
+  const insert = createRecallInserter(escapeValues, withSlash);
 
   // One pass over the tokens the text was written with: an answer is inserted as data and never read
   // as a token, so an answer that holds one cannot recall anything or keep the pass going (ENG-7933).
-  return text.replace(pattern, (_token, recallItemId: string, fallback: string) => {
-    let value: TResponseDataValue | undefined;
-
-    // First check if it matches a variable
-    if (variables && variableIds.includes(recallItemId)) {
-      value = variables[recallItemId];
-    }
-    // Then check if it matches response data
-    else if (responseData && questionIds.includes(recallItemId)) {
-      value = responseData[recallItemId];
-
-      // Apply formatting for special value types
-      if (typeof value === "string") {
-        const formattedDate = formatStoredDateForDisplay(value, dateFormats?.[recallItemId], locale);
-
-        if (formattedDate) {
-          value = formattedDate;
-        }
-      } else if (Array.isArray(value)) {
-        value = value.filter((item) => item).join(", ");
-      }
-    }
-
-    // If no value was found, use the fallback
-    if (value === undefined || value === null || value === "") {
-      value = fallback.replaceAll("nbsp", " ");
-    }
-
-    // Stringify unconditionally, escape only when asked. Gating the stringify on `escapeValues` left the
-    // default path casting a `Record<string, string>` answer (matrix, address) straight to string, which
-    // renders as "[object Object]" — the exact bug stringifyRecallValue exists to prevent, still live for
-    // every caller outside the follow-up-email flow. Raised by CodeRabbit on #8681.
-    const stringifiedValue = stringifyRecallValue(value);
-    const substitutedValue = escapeValues ? escapeHtml(stringifiedValue) : stringifiedValue;
-    return withSlash ? `#/${substitutedValue}${RECALL_SLASH_SUFFIX}` : substitutedValue;
-  });
+  return text.replace(pattern, (_token, recallItemId: string, fallback: string) =>
+    insert(recallItemId, fallback.replaceAll("nbsp", " "), () =>
+      getRecalledValue(recallItemId, responseData, variables, locale, dateFormats)
+    )
+  );
 };
 
 export const getTextContentWithRecallTruncated = (text: string, maxLength: number = 25): string => {
