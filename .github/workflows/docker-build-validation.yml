@@ -378,7 +378,7 @@ jobs:
           test "$unreachable_status" -eq 1
           test "$(printf '%s\n' "$unreachable_output" | wc -l)" -eq 1
           if printf '%s' "$unreachable_output" | grep -qF "$UNREACHABLE_TOKEN"; then
-            echo "Expected the unreachable health output to omit AUTHZED_TOKEN" >&2
+            echo "Expected the unreachable health output to omit the AUTHZED_TOKEN value" >&2
             exit 1
           fi
           printf '%s' "$unreachable_output" | jq -e '

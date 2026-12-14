@@ -10,13 +10,8 @@ multi_bundled_model_spec="$(jq -cn --argjson model "$bundled_model_spec" \
 disabled_bundled_model_spec="$(jq -cn --argjson model "$bundled_model_spec" \
   '[($model | .name = "disabled-small" | .enabled = false | .vllmConfig.maxModelLen = 8192), ($model | .name = "large")]')"
 
-# `! grep` never fails a script under `set -e`, so every absence check goes through this.
-expect_absent() {
-  if grep -q -- "$1" "$2"; then
-    echo "Expected $(basename "$2") not to contain: $1" >&2
-    exit 1
-  fi
-}
+# shellcheck source=../lib/assertions.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../lib/assertions.sh"
 
 expect_taxonomy_render_failure() {
   local name="$1"

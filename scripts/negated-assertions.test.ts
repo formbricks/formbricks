@@ -8,10 +8,14 @@ import { describe, expect, test } from "vitest";
 // `! grep -q forbidden "$file"` in a test script or workflow step never fails it unless it is the
 // last command. An assertion that holds that way is written `if grep -q …; then echo …; exit 1; fi`
 // or `! grep -q … || exit 1`. A `!` that continues an `&&`/`||` chain or a pipeline is part of a
-// condition, not an assertion, and stays allowed.
+// condition, not an assertion, and stays allowed. A script's last-line `!` is flagged too, to keep
+// the rule simple.
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
-const CONTINUATION = /(&&|\|\||\||\\|\(|\bif|\bwhile|\buntil)$/;
+const CONTINUATION = /(&&|\|\||\||\\|\(|\b(?:el)?if|\bwhile|\buntil)$/;
+// A YAML block scalar (`run: |`, `- |`) ends in `|` too, but starts a script rather than continuing a pipe.
+const YAML_BLOCK = /(^|:|-)\s*[|>][-+]?$/;
+const EXITS = /\|\|\s*(exit|return)\b/;
 
 const findSilentNegations = (source: string): number[] => {
   const lines = source.split("\n");
@@ -20,7 +24,8 @@ const findSilentNegations = (source: string): number[] => {
   lines.forEach((line, index) => {
     const trimmed = line.trim();
     if (trimmed === "" || trimmed.startsWith("#")) return;
-    if (/^!\s/.test(trimmed) && !CONTINUATION.test(previous) && !trimmed.includes("||")) {
+    const continues = CONTINUATION.test(previous) && !YAML_BLOCK.test(previous);
+    if (/^!\s/.test(trimmed) && !continues && !EXITS.test(trimmed)) {
       found.push(index + 1);
     }
     previous = trimmed;
@@ -44,6 +49,19 @@ describe("findSilentNegations", () => {
 
   test("allows a negation that exits through ||", () => {
     expect(findSilentNegations("! grep -q x file || exit 1\n")).toEqual([]);
+  });
+
+  test("flags a negation that only falls back to true", () => {
+    expect(findSilentNegations("! grep -q x file || true\n")).toEqual([1]);
+  });
+
+  test("flags a negation on the first line of a YAML run block", () => {
+    expect(findSilentNegations("run: |\n  ! grep -q x file\n  echo done\n")).toEqual([2]);
+    expect(findSilentNegations("- |\n  ! grep -q x file\n")).toEqual([2]);
+  });
+
+  test("allows a negation continuing an elif", () => {
+    expect(findSilentNegations("if a; then :; elif\n  ! grep -q x file; then :; fi\n")).toEqual([]);
   });
 
   test("allows a negation inside an if or an && chain", () => {

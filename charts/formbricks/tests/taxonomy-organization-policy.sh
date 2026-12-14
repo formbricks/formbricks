@@ -4,13 +4,8 @@ readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly CHART_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 render_dir="$(mktemp -d)"
 trap 'rm -rf "$render_dir"' EXIT
-# `! grep` never fails a script under `set -e`, so every absence check goes through this.
-expect_absent() {
-  if grep -q -- "$1" "$2"; then
-    echo "Expected $(basename "$2") not to contain: $1" >&2
-    exit 1
-  fi
-}
+# shellcheck source=lib/assertions.sh
+source "${SCRIPT_DIR}/lib/assertions.sh"
 
 render() {
   helm template qa "$CHART_DIR" \
