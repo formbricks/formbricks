@@ -6,13 +6,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-// The events a workflow's `on:` names, in any of its three shapes.
-const workflowTriggers = (on) => {
-  if (isMap(on)) return Object.keys(on);
-  if (Array.isArray(on)) return on;
-  return [on];
-};
-
 // Whether the job runs on a literal ubuntu-* runner label.
 const runsOnUbuntu = (job) => {
   const labels = isMap(job["runs-on"]) ? job["runs-on"].labels : job["runs-on"];
@@ -33,6 +26,8 @@ const hardensRunnerFirst = (job) => {
 
 // Dynamic runners and least-privilege choices still need review. This check covers the
 // mechanical rules: explicit permission maps and hardening first on literal ubuntu-* jobs.
+// A workflow that is only called declares its map too: one left to inherit its caller's token has
+// no ceiling of its own, and OpenSSF Scorecard scores the whole repository 0 for it.
 export function checkWorkflow(source) {
   const workflow = yaml.load(source);
   if (!isMap(workflow) || !isMap(workflow.jobs)) {
@@ -40,9 +35,6 @@ export function checkWorkflow(source) {
   }
 
   const errors = [];
-  const triggers = workflowTriggers(workflow.on);
-  // Workflows that can only be called inherit the caller's permission ceiling.
-  const onlyWorkflowCall = triggers.length === 1 && triggers[0] === "workflow_call";
   if (workflow.permissions !== undefined && !isMap(workflow.permissions)) {
     errors.push("Workflow permissions must be an explicit map; enumerate required scopes.");
   }
@@ -51,9 +43,7 @@ export function checkWorkflow(source) {
       errors.push(`${name}: expected a job map.`);
       continue;
     }
-    const inheritsCallerPermissions =
-      onlyWorkflowCall && job.permissions === undefined && workflow.permissions === undefined;
-    if (!inheritsCallerPermissions && !isMap(job.permissions ?? workflow.permissions)) {
+    if (!isMap(job.permissions ?? workflow.permissions)) {
       errors.push(`${name}: declare an explicit permissions map on the job or workflow.`);
     }
     if (!runsOnUbuntu(job)) continue;
@@ -66,24 +56,80 @@ export function checkWorkflow(source) {
   return errors;
 }
 
+const ACCESS = new Map([
+  ["none", 0],
+  ["read", 1],
+  ["write", 2],
+]);
+const accessLevel = (access) => ACCESS.get(access) ?? 0;
+// A scope the map leaves out is not granted.
+const grantedAccess = (granted, scope) => (Object.hasOwn(granted, scope) ? granted[scope] : "none");
+const LOCAL_WORKFLOW = /^\.\/\.github\/workflows\/([^/@]+)$/;
+
+// The jobs of `workflow` that call a workflow in this repository, as [job name, job, called file].
+const localCalls = (workflow) =>
+  isMap(workflow) && isMap(workflow.jobs)
+    ? Object.entries(workflow.jobs).flatMap(([name, job]) => {
+        const called = isMap(job) && typeof job.uses === "string" && LOCAL_WORKFLOW.exec(job.uses)?.[1];
+        return called ? [[name, job, called]] : [];
+      })
+    : [];
+
+// The scopes the jobs of the called workflow ask for beyond what the calling job grants.
+const missingGrants = (granted, target) =>
+  Object.entries(target.jobs).flatMap(([calledName, calledJob]) => {
+    const requested = isMap(calledJob) ? (calledJob.permissions ?? target.permissions) : null;
+    if (!isMap(requested)) return [];
+    return Object.entries(requested)
+      .filter(([scope, access]) => accessLevel(access) > accessLevel(grantedAccess(granted, scope)))
+      .map(
+        ([scope, access]) =>
+          `grants ${scope}: ${grantedAccess(granted, scope)}, but job ${calledName} asks for ${scope}: ${access}`
+      );
+  });
+
+// A called workflow's job gets at most what the calling job grants, and GitHub refuses to start a
+// run in which one asks for more. That shows only when the caller runs, at a release for most of
+// them, so compare every local call here. `sources` maps a workflow's file name to its text.
+export function checkCallerGrants(sources) {
+  const workflows = new Map(Object.entries(sources).map(([file, source]) => [file, yaml.load(source)]));
+  const errors = [];
+  for (const [file, workflow] of workflows) {
+    for (const [name, job, called] of localCalls(workflow)) {
+      const target = workflows.get(called);
+      const granted = job.permissions ?? workflow.permissions;
+      if (!isMap(target) || !isMap(target.jobs)) {
+        errors.push(`${file}: ${name}: calls ${called}, which is not a workflow in this repository.`);
+      } else if (isMap(granted)) {
+        // checkWorkflow reports a missing or shorthand map; only maps can be compared.
+        errors.push(...missingGrants(granted, target).map((gap) => `${file}: ${name}: ${called}: ${gap}.`));
+      }
+    }
+  }
+  return errors;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const directory = fileURLToPath(new URL("../.github/workflows/", import.meta.url));
   const errors = [];
+  const sources = {};
   for (const file of readdirSync(directory)
     .filter((name) => /\.ya?ml$/.test(name))
     .sort()) {
     try {
-      errors.push(
-        ...checkWorkflow(readFileSync(resolve(directory, file), "utf8")).map((error) => `${file}: ${error}`)
-      );
+      const source = readFileSync(resolve(directory, file), "utf8");
+      errors.push(...checkWorkflow(source).map((error) => `${file}: ${error}`));
+      // Only a workflow that parsed joins the cross-file comparison.
+      sources[file] = source;
     } catch (error) {
       errors.push(`${file}: ${error.message}`);
     }
   }
+  errors.push(...checkCallerGrants(sources));
   if (errors.length) {
     console.error(errors.join("\n"));
     process.exitCode = 1;
   } else {
-    console.log("Workflow permission maps and ubuntu-* runner hardening checks passed.");
+    console.log("Workflow permission maps, caller grants and ubuntu-* runner hardening checks passed.");
   }
 }

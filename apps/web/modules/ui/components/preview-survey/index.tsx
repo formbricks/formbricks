@@ -25,6 +25,7 @@ import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types"
 import { findReservedFieldUse } from "@/modules/survey/lib/field-use";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { isRTLLanguage } from "@/modules/survey/link/lib/utils";
+import { Button } from "@/modules/ui/components/button";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
 import {
@@ -37,7 +38,7 @@ import { MediaBackground } from "@/modules/ui/components/media-background";
 import { ResetProgressButton } from "@/modules/ui/components/reset-progress-button";
 import { SurveyInline } from "@/modules/ui/components/survey";
 import { Modal } from "./components/modal";
-import { PreviewModeSwitches, PreviewWindowBar } from "./components/preview-frame";
+import { PreviewCollapseButton, PreviewModeSwitches, PreviewWindowBar } from "./components/preview-frame";
 import { StartScreenOutBanner } from "./components/start-screen-out-banner";
 import {
   type TTestValuesOpenRequest,
@@ -91,7 +92,20 @@ interface PreviewSurveyProps {
    * how a rule reads; without it, no banner.
    */
   describeStartRule?: (rule: TSurveyBlockLogic, survey: TSurvey) => string;
+  /** Hides the preview (the survey editor's collapsible preview column); shows its button when set. */
+  onCollapse?: () => void;
 }
+
+// Collapsing from full screen would leave the full-screen frame over an empty column.
+const getCollapseButton = (onCollapse: (() => void) | undefined, exitFullScreen: () => void) =>
+  onCollapse ? (
+    <PreviewCollapseButton
+      onCollapse={() => {
+        exitFullScreen();
+        onCollapse();
+      }}
+    />
+  ) : null;
 
 let surveyNameTemp: string;
 let setBlockId = (_: string) => {};
@@ -110,6 +124,7 @@ export const PreviewSurvey = ({
   onAppearanceChange,
   customCss,
   describeStartRule,
+  onCollapse,
 }: Readonly<PreviewSurveyProps>) => {
   // Both callers hand over a survey that already carries its `embeddedFields`: the editor's working
   // copy is rows-native (ENG-2628), and the templates gallery builds its never-written survey through
@@ -541,11 +556,14 @@ export const PreviewSurvey = ({
     />
   );
 
+  const collapseButton = getCollapseButton(onCollapse, () => setIsFullScreenPreview(false));
+
   const renderMobilePreview = () => (
     <>
-      <p className="absolute top-0 left-0 m-2 rounded-sm bg-slate-100 px-2 py-1 text-xs text-slate-600">
-        {t("common.preview")}
-      </p>
+      <div className="absolute top-0 left-0 m-2 flex items-center gap-1">
+        {collapseButton}
+        <p className="rounded-sm bg-slate-100 px-2 py-1 text-xs text-slate-600">{t("common.preview")}</p>
+      </div>
       <div className="absolute top-0 right-0 m-2 flex items-center gap-1">
         {renderLanguageSelector()}
         {renderTestValuesControl()}
@@ -585,30 +603,13 @@ export const PreviewSurvey = ({
   const renderDesktopPreview = () => (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
       <PreviewWindowBar
-        title={previewType === "modal" ? t("workspace.surveys.edit.your_web_app") : t("common.preview")}
-        expand={{
-          isExpanded: isFullScreenPreview,
-          onToggle: () => setIsFullScreenPreview(!isFullScreenPreview),
-          label: isFullScreenPreview
-            ? t("workspace.surveys.edit.shrink_preview")
-            : t("workspace.surveys.edit.expand_preview"),
-        }}>
+        leading={collapseButton}
+        title={previewType === "modal" ? t("workspace.surveys.edit.your_web_app") : t("common.preview")}>
         {renderLanguageSelector()}
-        {isFullScreenPreview ? (
-          <ShrinkIcon
-            className="mr-1 size-[22px] cursor-pointer rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
-            onClick={() => {
-              setIsFullScreenPreview(false);
-            }}
-          />
-        ) : (
-          <ExpandIcon
-            className="mr-1 size-[22px] cursor-pointer rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
-            onClick={() => {
-              setIsFullScreenPreview(true);
-            }}
-          />
-        )}
+        <FullScreenToggle
+          isFullScreen={isFullScreenPreview}
+          onToggle={() => setIsFullScreenPreview(!isFullScreenPreview)}
+        />
         {renderTestValuesControl()}
         <ResetProgressButton onClick={resetProgress} />
       </PreviewWindowBar>
@@ -695,6 +696,28 @@ export const PreviewSurvey = ({
         />
       </div>
     </MotionConfig>
+  );
+};
+
+// The full-screen toggle in the window bar; it took over the green dot's job and label.
+const FullScreenToggle = ({
+  isFullScreen,
+  onToggle,
+}: Readonly<{ isFullScreen: boolean; onToggle: () => void }>) => {
+  const { t } = useTranslation();
+  const label = isFullScreen
+    ? t("workspace.surveys.edit.shrink_preview")
+    : t("workspace.surveys.edit.expand_preview");
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="mr-1 size-[22px] rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
+      aria-label={label}
+      title={label}
+      onClick={onToggle}>
+      {isFullScreen ? <ShrinkIcon /> : <ExpandIcon />}
+    </Button>
   );
 };
 

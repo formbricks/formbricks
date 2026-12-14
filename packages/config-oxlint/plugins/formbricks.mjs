@@ -494,10 +494,10 @@ const sameLabels = (a, b) => {
 
 // A function scope's `branchDepth` counts the conditional constructs (if, loop, switch, try, `? :`, `&&`)
 // the walk is inside; a scope's `depth` is that count where the scope opened.
-const newScope = (isFunction, depth = 0) => ({
+const newScope = (isFunctionScope, depth = 0) => ({
   vars: new Map(),
   fns: new Map(),
-  isFunction,
+  isFunction: isFunctionScope,
   depth,
   branchDepth: 0,
 });
@@ -1428,14 +1428,14 @@ const loggableError = {
     };
     // `.stack` starts with the message, so it leaks the same text.
     const LEAKING_PROPERTIES = new Set(["message", "stack"]);
-    const WRAPPERS = new Set([
+    const CAST_WRAPPERS = new Set([
       "TSAsExpression",
       "TSNonNullExpression",
       "TSSatisfiesExpression",
       "TSTypeAssertion",
       "ParenthesizedExpression",
     ]);
-    const unwrap = (node) => (WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
+    const unwrap = (node) => (CAST_WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
     const isSerialising = (call) => {
       const { callee } = call;
       if (callee.type === "Identifier" && callee.name === "String") return call.arguments.some(carriesCaught);

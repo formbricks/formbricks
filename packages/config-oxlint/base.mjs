@@ -81,7 +81,6 @@ const categoryRulesOff = {
     "typescript/no-unsafe-type-assertion": "off", // 7,059
     "vitest/require-mock-type-parameters": "off", // 6,910
     "vitest/no-conditional-expect": "off", // 1,051
-    "eslint/no-shadow": "off", // 200
     "typescript/no-unsafe-enum-assignment": "off", // 86
     "typescript/no-useless-default-assignment": "off", // 80
     // Removing a conversion or a `=== true` trusts the static type at runtime boundaries, so each

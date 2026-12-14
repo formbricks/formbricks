@@ -95,6 +95,28 @@ describe("lint workflow merge validation", () => {
     expect(git(directory, "status", "--porcelain")).toBe("");
   });
 
+  test("compares caller grants across the workflows of the event commit", () => {
+    const directory = createRepository();
+    const called =
+      "on: workflow_call\npermissions:\n  contents: read\n  packages: write\njobs:\n  push:\n    runs-on: macos-latest\n";
+    const caller = (packages: string) =>
+      `permissions:\n  contents: read\n  packages: ${packages}\njobs:\n  build:\n    uses: ./.github/workflows/called.yml\n`;
+    writeFileSync(join(directory, ".github/workflows/called.yml"), called);
+    writeFileSync(join(directory, ".github/workflows/caller.yml"), caller("write"));
+    git(directory, "add", ".");
+    git(directory, "commit", "--quiet", "-m", "Caller grants what the called job asks for");
+    const granted = git(directory, "rev-parse", "HEAD");
+    writeFileSync(join(directory, ".github/workflows/caller.yml"), caller("read"));
+    git(directory, "commit", "--quiet", "-am", "Caller grants less");
+
+    expect(runMergeCheck(directory, granted).status).toBe(0);
+    const result = runMergeCheck(directory, "HEAD");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      "caller.yml: build: called.yml: grants packages: read, but job push asks for packages: write."
+    );
+  });
+
   test("fails and removes its snapshot when the event commit is unavailable", () => {
     const directory = createRepository();
     const result = runMergeCheck(directory, "missing-event-commit");
