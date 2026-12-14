@@ -15,10 +15,10 @@ and exceptions. A warning is still actionable when CI does not block it.
 
 Static `unstable_cache` imports from `next/cache` are lint errors, and so are React component props that
 are not read-only (`formbricks/prefer-read-only-props`). `pnpm workflow:check` enforces explicit
-permission maps (or caller inheritance for workflows triggered only by `workflow_call`) and runner
-hardening first for literal `ubuntu-*` runner labels, including version and architecture pins. Reviewers
-still judge whether requested token permissions are minimal and whether runner choices outside this
-check need hardening.
+permission maps, called workflows included, that every local `workflow_call` caller grants the scopes the
+called jobs ask for, and runner hardening first for literal `ubuntu-*` runner labels, including version and
+architecture pins. Reviewers still judge whether requested token permissions are minimal and whether
+runner choices outside this check need hardening.
 
 `formbricks/no-tsx-unit-test` fails a `*.test.tsx`, `*.spec.tsx`, `*.test.jsx` or `*.spec.jsx` file,
 except the grandfathered ones in `TSX_UNIT_TEST_ALLOWLIST` and a test in `packages/surveys` that imports
@@ -554,8 +554,11 @@ The following conventions apply to published `.mdx` pages. Internal Markdown ref
 
 ## GitHub Actions
 
-- Set minimal `permissions` for `GITHUB_TOKEN`. Workflows triggered only by `workflow_call` may inherit
-  the caller's scoped permissions; review each caller's map.
+- Set minimal `permissions` for `GITHUB_TOKEN`: read-only at the top of the workflow, write scopes on the
+  jobs that use them. A called workflow declares its map as well, since OpenSSF Scorecard scores the
+  repository 0 for one that inherits its caller's. A called job cannot ask for more than its caller grants,
+  so jobs that need different scopes per caller (ECR `id-token`, GHCR `packages`) go in separate workflows
+  that share composite actions, rather than every caller granting the union.
 - For runners selected by expressions or labels outside `ubuntu-*`, review the resolved runner choices
   and ensure GitHub-hosted Ubuntu jobs harden the runner before other steps.
 - Each `release/*` branch keeps its own copy of `.github/`. A workflow or shared-action change on `main`
