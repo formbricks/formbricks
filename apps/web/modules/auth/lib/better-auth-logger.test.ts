@@ -157,7 +157,8 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     expect(Sentry.captureException).not.toHaveBeenCalled();
     // Exactly one line: an extra raw-error log would pass the checks below (Error.message isn't enumerable).
     expect(contextLoggerMock.warn).toHaveBeenCalledOnce();
-    // The stack is a bare header here, so no frames survive: only the name and the Prisma code.
+    // The fixture's stack doesn't start with the real header, so no line is trusted as a frame: only the
+    // name and the Prisma code survive.
     expect(contextLoggerMock.warn).toHaveBeenCalledWith(
       { errName: "Error", errorCode: "P1001" },
       "OAuth resource seed for [redacted]@example.com failed"
@@ -221,7 +222,7 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     }
   );
 
-  test("keeps each fault's own name, including Better Auth's classes outside the old allowlist", () => {
+  test("keeps each fault's own name, including Better Auth's classes", () => {
     log("error", "TypeError", new TypeError("Cannot read properties of null (reading 'id')"));
     log("error", "Failed to create user", new APIError("UNPROCESSABLE_ENTITY", { message: "nope" }));
 
