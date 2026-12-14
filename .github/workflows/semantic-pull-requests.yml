@@ -8,12 +8,13 @@ on:
       - edited
       - synchronize
 
-permissions:
-  pull-requests: write
+permissions: {}
 
 jobs:
   validate-pr:
     name: PR title
+    permissions:
+      pull-requests: write # post and update the title-lint comment
     runs-on: ubuntu-latest
     steps:
       - name: Harden the runner (Audit all outbound calls)
