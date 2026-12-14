@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { WORKFLOW_RENDER_LIMITS } from "../types/limits";
 import type { TWorkflowRunContext } from "./context";
 import {
   findWorkflowEmailLinkTargets,
@@ -6,6 +7,7 @@ import {
   hasInvalidWorkflowEmailLinkTarget,
   renderWorkflowEmailBody,
 } from "./email-body";
+import { WORKFLOW_TRUNCATION_MARKER } from "./insert";
 
 const INVITE_LINK = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&source=crm";
 const INVITE_LINK_HTML = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
@@ -123,5 +125,28 @@ describe("a link shown as a button (ENG-7920)", () => {
 
   test("it is sent with the link filled in and its marker kept", () => {
     expect(renderWorkflowEmailBody(button(linkToken), context)).toBe(button(INVITE_LINK_HTML));
+  });
+});
+
+describe("renderWorkflowEmailBody budget (ENG-7940)", () => {
+  test("a long escaped value repeated many times stays within the budget, cut with the marker", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const quotes: TWorkflowRunContext = {
+      payload: { quotes: '"'.repeat(1024 * 1024) },
+      response: { data: {} },
+      steps: {},
+    };
+
+    const body = renderWorkflowEmailBody(token("payload.quotes").repeat(50), quotes);
+
+    expect(body.length).toBeLessThanOrEqual(max + 50 * WORKFLOW_TRUNCATION_MARKER.length);
+    expect(body.startsWith("&quot;".repeat(10))).toBe(true);
+    expect(body).not.toMatch(/&[a-z#0-9]*…/);
+  });
+
+  test("response tokens are left for survey recall and cost nothing here", () => {
+    expect(renderWorkflowEmailBody(token("response.q1").repeat(3), context)).toBe(
+      "#recall:q1/fallback:#".repeat(3)
+    );
   });
 });

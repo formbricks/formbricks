@@ -1,8 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { WORKFLOW_RENDER_LIMITS } from "../types/limits";
 import { type TWorkflowRunContext } from "./context";
 import {
+  WORKFLOW_TRUNCATION_MARKER,
   WorkflowTemplateError,
   buildWorkflowQueryString,
+  createWorkflowPayloadBudget,
+  createWorkflowTextBudget,
   renderWorkflowHeaderValue,
   renderWorkflowJsonBody,
   renderWorkflowSubject,
@@ -132,5 +136,79 @@ describe("renderWorkflowSubject", () => {
       renderWorkflowSubject(`Hi ${token("payload.name")} ${token("payload.header")}`, context, 998)
     ).toBe("Hi Ana xX-Injected: 1");
     expect(renderWorkflowSubject(`Hi ${token("payload.name")}`, context, 4)).toBe("Hi A");
+  });
+});
+
+describe("the filled-in characters budget (ENG-7940)", () => {
+  const max = WORKFLOW_RENDER_LIMITS.maxInsertedPayloadLength;
+  const withLong = (length: number): TWorkflowRunContext => ({
+    payload: { long: "a".repeat(length), obj: { text: "a".repeat(length) } },
+    response: { data: {} },
+    steps: {},
+  });
+
+  test("a payload value at the limit goes in, one character past it fails naming the limit", () => {
+    expect(renderWorkflowText(token("payload.long"), withLong(max))).toHaveLength(max);
+    expect(() => renderWorkflowText(token("payload.long"), withLong(max + 1))).toThrow(
+      new WorkflowTemplateError(
+        `Variables can fill in at most ${max.toString()} characters in one step; this run's values are longer`
+      )
+    );
+  });
+
+  test("a JSON body repeating a long value fails instead of serializing it once per token", () => {
+    // The ENG-7940 shape: a 100 KB template of single-token strings, each the whole long value.
+    const body = JSON.stringify(Array.from({ length: 3000 }, () => token("payload.long")));
+
+    expect(() => renderWorkflowJsonBody(body, withLong(1024 * 1024))).toThrow(WorkflowTemplateError);
+  });
+
+  test("a typed object costs what it serializes to", () => {
+    const body = JSON.stringify([token("payload.obj"), token("payload.obj")]);
+
+    expect(() => renderWorkflowJsonBody(body, withLong(max / 2))).toThrow(WorkflowTemplateError);
+    expect(JSON.parse(renderWorkflowJsonBody(body, withLong(max / 4)))).toHaveLength(2);
+  });
+
+  test("one budget shared by several fields holds across them", () => {
+    const budget = createWorkflowPayloadBudget();
+    const half = withLong(max / 2);
+
+    renderWorkflowHeaderValue(token("payload.long"), half, budget);
+    buildWorkflowQueryString([{ name: "q", value: token("payload.long") }], half, budget);
+    expect(() => renderWorkflowText(token("payload.long"), withLong(1), budget)).toThrow(
+      WorkflowTemplateError
+    );
+  });
+
+  test("a text budget cuts the crossing value with the marker and leaves later ones as the marker", () => {
+    const budget = createWorkflowTextBudget(5);
+
+    expect(renderWorkflowText(`${token("payload.long")}|${token("payload.long")}`, withLong(4), budget)).toBe(
+      `aaaa|a${WORKFLOW_TRUNCATION_MARKER}`
+    );
+    expect(renderWorkflowText(token("payload.long"), withLong(4), budget)).toBe(WORKFLOW_TRUNCATION_MARKER);
+  });
+
+  test("a text budget never splits a surrogate pair or an HTML entity", () => {
+    const pair = { payload: { v: "ab😀" }, response: { data: {} }, steps: {} } satisfies TWorkflowRunContext;
+    const entity = {
+      payload: { v: "ab&quot;" },
+      response: { data: {} },
+      steps: {},
+    } satisfies TWorkflowRunContext;
+
+    expect(renderWorkflowText(token("payload.v"), pair, createWorkflowTextBudget(3))).toBe(
+      `ab${WORKFLOW_TRUNCATION_MARKER}`
+    );
+    expect(renderWorkflowText(token("payload.v"), entity, createWorkflowTextBudget(5))).toBe(
+      `ab${WORKFLOW_TRUNCATION_MARKER}`
+    );
+  });
+
+  test("a subject is cut as it is filled in, never built whole", () => {
+    const subject = renderWorkflowSubject(token("payload.long").repeat(1000), withLong(1024 * 1024), 998);
+
+    expect(subject).toHaveLength(998);
   });
 });

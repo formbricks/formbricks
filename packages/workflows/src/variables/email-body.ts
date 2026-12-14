@@ -1,8 +1,9 @@
 import type { TWorkflowRunContext } from "./context";
 import {
+  createWorkflowTextBudget,
+  createWorkflowTokenTextReader,
   escapeWorkflowHtml,
   findWorkflowRecallTokens,
-  renderWorkflowTokenText,
   replaceWorkflowRecallTokens,
 } from "./insert";
 import { parseWorkflowVariablePath } from "./paths";
@@ -132,6 +133,9 @@ export const getWorkflowEmailInviteLinkStepIds = (body: string): Set<string> =>
  * is exactly that link is replaced by it, the author's text kept. `responseLink`, the link the runner
  * built, goes in for `response.responseLink` the same two ways; without it the token is survey recall. Both are filled before the body's
  * HTML is cleaned, which keeps an http(s) target.
+ *
+ * Payload and step values share one budget (`WORKFLOW_RENDER_LIMITS.maxInsertedTextLength`, ENG-7940):
+ * past it a value is cut short with the marker. Survey answers are bounded by recall's own budget.
  */
 export const renderWorkflowEmailBody = (
   template: string,
@@ -141,6 +145,8 @@ export const renderWorkflowEmailBody = (
   const targets = findWorkflowEmailLinkTargets(template);
   const isInTarget = (position: number) =>
     targets.some((target) => position >= target.start && position < target.end);
+  const budget = createWorkflowTextBudget();
+  const readTokenText = createWorkflowTokenTextReader(context);
   return replaceWorkflowRecallTokens(template, (token) => {
     if (token.path === WORKFLOW_RESPONSE_LINK_PATH && responseLink !== undefined) {
       const link = escapeWorkflowHtml(responseLink);
@@ -150,7 +156,8 @@ export const renderWorkflowEmailBody = (
     if (source === "response") {
       return `${RECALL_TOKEN_START}${questionId}/fallback:${token.rawFallback}#`;
     }
-    const value = escapeWorkflowHtml(renderWorkflowTokenText(token, context));
+    // Cut before escaping: escaping never shrinks text, and a long value would cost six times its length.
+    const value = budget.take(escapeWorkflowHtml(budget.bound(readTokenText(token))));
     if (isInTarget(token.start) || getWorkflowInviteLinkStepId(token.path) === null) return value;
     return value === "" ? "" : `<a href="${value}">${value}</a>`;
   });

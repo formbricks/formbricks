@@ -1,3 +1,4 @@
+import { WORKFLOW_RENDER_LIMITS } from "../types/limits";
 import type { TWorkflowRunContext } from "./context";
 import { WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE, resolveWorkflowVariable } from "./paths";
 
@@ -94,67 +95,181 @@ const valueToText = (value: unknown): string => {
   return String(value);
 };
 
-/** A token's value as text, or its fallback when the run has no value there. */
-export const renderWorkflowTokenText = (token: TPathToken, context: TWorkflowRunContext): string => {
-  const resolved = resolveWorkflowVariable(context, token.path);
-  return resolved.found ? valueToText(resolved.value) : token.fallback;
+/** Ends a value an email's budget cut short, and stands in for every value after it. */
+export const WORKFLOW_TRUNCATION_MARKER = "…";
+
+const LONGEST_HTML_ENTITY_LENGTH = "&quot;".length;
+
+/** `value` cut to at most `maxLength` characters without splitting a surrogate pair or an HTML entity. */
+const cutInsertedValue = (value: string, maxLength: number): string => {
+  let cut = value.slice(0, maxLength);
+  const lastCode = cut.charCodeAt(cut.length - 1);
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) cut = cut.slice(0, -1);
+  // Only the tail can hold a cut entity: the longest escapeWorkflowHtml writes is `&quot;`.
+  const entityStart = cut.lastIndexOf("&");
+  if (
+    entityStart !== -1 &&
+    entityStart > cut.length - LONGEST_HTML_ENTITY_LENGTH &&
+    !cut.includes(";", entityStart)
+  ) {
+    cut = cut.slice(0, entityStart);
+  }
+  return cut;
 };
 
-/** Plain text insertion; bare-id survey recall tokens are left as written. */
-export const renderWorkflowText = (template: string, context: TWorkflowRunContext): string =>
-  replaceWorkflowRecallTokens(template, (token) => renderWorkflowTokenText(token, context));
+/**
+ * What is left of the characters Variables may fill into one step (`WORKFLOW_RENDER_LIMITS`, ENG-7940).
+ * One budget is shared by every field of a step, so the cap holds however many fields and tokens it has.
+ */
+export interface TWorkflowInsertBudget {
+  /** `value`, or its first characters past what is left: enough to tell, once escaped, that it is over. */
+  bound: (value: string) => string;
+  /** `value` when it fits what is left, spending its length; past the budget, cut or refused by kind. */
+  take: (value: string) => string;
+}
+
+/** For data sent to another system: a value past the budget fails the step with an error naming the limit. */
+export const createWorkflowPayloadBudget = (
+  limit: number = WORKFLOW_RENDER_LIMITS.maxInsertedPayloadLength
+): TWorkflowInsertBudget => {
+  let remaining = limit;
+  return {
+    bound: (value) => (value.length > remaining ? value.slice(0, remaining + 1) : value),
+    take: (value) => {
+      if (value.length > remaining) {
+        throw new WorkflowTemplateError(
+          `Variables can fill in at most ${limit.toString()} characters in one step; this run's values are longer`
+        );
+      }
+      remaining -= value.length;
+      return value;
+    },
+  };
+};
+
+/** For text a person reads: a value past the budget is cut short with the marker, and later ones become it. */
+export const createWorkflowTextBudget = (
+  limit: number = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength
+): TWorkflowInsertBudget => {
+  let remaining = limit;
+  return {
+    bound: (value) => (value.length > remaining ? value.slice(0, remaining + 1) : value),
+    take: (value) => {
+      if (value.length <= remaining) {
+        remaining -= value.length;
+        return value;
+      }
+      const cut = cutInsertedValue(value, remaining);
+      remaining = 0;
+      return `${cut}${WORKFLOW_TRUNCATION_MARKER}`;
+    },
+  };
+};
+
+/**
+ * A token's value as text, or its fallback when the run has no value there. Each value is turned into
+ * text once per render however many tokens name it, so a long object a template repeats is not
+ * serialized again for every token (ENG-7940).
+ */
+export const createWorkflowTokenTextReader = (
+  context: TWorkflowRunContext
+): ((token: TPathToken) => string) => {
+  const texts = new Map<string, string | null>();
+  return (token) => {
+    let text = texts.get(token.path);
+    if (text === undefined) {
+      const resolved = resolveWorkflowVariable(context, token.path);
+      text = resolved.found ? valueToText(resolved.value) : null;
+      texts.set(token.path, text);
+    }
+    return text ?? token.fallback;
+  };
+};
+
+/**
+ * Plain text insertion; bare-id survey recall tokens are left as written. Pass the step's budget when
+ * the step fills in more than this one field.
+ */
+export const renderWorkflowText = (
+  template: string,
+  context: TWorkflowRunContext,
+  budget: TWorkflowInsertBudget = createWorkflowPayloadBudget()
+): string => {
+  const readTokenText = createWorkflowTokenTextReader(context);
+  return replaceWorkflowRecallTokens(template, (token) => budget.take(readTokenText(token)));
+};
 
 /** `name=value&…` with every name and value (inserted Variables included) URL-encoded once. */
 export const buildWorkflowQueryString = (
   parameters: readonly { name: string; value: string }[],
-  context: TWorkflowRunContext
+  context: TWorkflowRunContext,
+  budget: TWorkflowInsertBudget = createWorkflowPayloadBudget()
 ): string =>
   parameters
     .map(
       ({ name, value }) =>
-        `${encodeURIComponent(name)}=${encodeURIComponent(renderWorkflowText(value, context))}`
+        `${encodeURIComponent(name)}=${encodeURIComponent(renderWorkflowText(value, context, budget))}`
     )
     .join("&");
 
 const LINE_BREAKS = /[\r\n\u2028\u2029]/g;
 
 /** A header value with line breaks stripped, so an inserted value can't start another header. */
-export const renderWorkflowHeaderValue = (template: string, context: TWorkflowRunContext): string =>
-  renderWorkflowText(template, context).replaceAll(LINE_BREAKS, "");
+export const renderWorkflowHeaderValue = (
+  template: string,
+  context: TWorkflowRunContext,
+  budget: TWorkflowInsertBudget = createWorkflowPayloadBudget()
+): string => renderWorkflowText(template, context, budget).replaceAll(LINE_BREAKS, "");
 
 /**
  * An email subject: Variables filled in as plain text, line breaks stripped so the subject stays one
- * header line, and cut at `maxLength` (RFC 5322's 998), since a filled-in value can make it longer.
+ * header line, and cut at `maxLength` (RFC 5322's 998), since a filled-in value can make it longer. The
+ * Variables are cut at the same length as they go in, so a long value is never built whole first.
  */
 export const renderWorkflowSubject = (
   template: string,
   context: TWorkflowRunContext,
   maxLength: number
-): string => renderWorkflowHeaderValue(template, context).slice(0, maxLength);
+): string =>
+  renderWorkflowHeaderValue(template, context, createWorkflowTextBudget(maxLength)).slice(0, maxLength);
 
 /**
  * Text whose whole value is one Variable keeps the Variable's type (a missing one becomes the fallback
  * text, else `null`); any other text is filled in as text. A JSON body's strings and a Create invite
  * step's Embedded Data values both go in this way.
  */
-export const renderWorkflowTypedText = (value: string, context: TWorkflowRunContext): unknown => {
+export const renderWorkflowTypedText = (
+  value: string,
+  context: TWorkflowRunContext,
+  budget: TWorkflowInsertBudget = createWorkflowPayloadBudget()
+): unknown => {
   const tokens = findWorkflowRecallTokens(value);
   const [only] = tokens;
   if (tokens.length === 1 && only.start === 0 && only.end === value.length) {
     const resolved = resolveWorkflowVariable(context, only.path);
-    if (resolved.found) return resolved.value;
-    return only.fallback === "" ? null : only.fallback;
+    if (!resolved.found) return only.fallback === "" ? null : budget.take(only.fallback);
+    // A typed value costs what it serializes to; one the budget cut goes in as the cut text.
+    // Run data is JSON, so only an undefined value has no serialized form.
+    let asText = "";
+    if (typeof resolved.value === "string") asText = resolved.value;
+    else if (resolved.value !== undefined) asText = JSON.stringify(resolved.value);
+    const taken = budget.take(asText);
+    return taken === asText ? resolved.value : taken;
   }
-  return renderWorkflowText(value, context);
+  return renderWorkflowText(value, context, budget);
 };
 
-const renderJsonValue = (value: unknown, context: TWorkflowRunContext): unknown => {
-  if (typeof value === "string") return renderWorkflowTypedText(value, context);
-  if (Array.isArray(value)) return value.map((item) => renderJsonValue(item, context));
+const renderJsonValue = (
+  value: unknown,
+  context: TWorkflowRunContext,
+  budget: TWorkflowInsertBudget
+): unknown => {
+  if (typeof value === "string") return renderWorkflowTypedText(value, context, budget);
+  if (Array.isArray(value)) return value.map((item) => renderJsonValue(item, context, budget));
   if (typeof value === "object" && value !== null) {
     // Keys are copied as written; only values take Variables.
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, renderJsonValue(item, context)])
+      Object.entries(value).map(([key, item]) => [key, renderJsonValue(item, context, budget)])
     );
   }
   return value;
@@ -166,14 +281,18 @@ const renderJsonValue = (value: unknown, context: TWorkflowRunContext): unknown 
  * a token inside a longer string is inserted as text, which `JSON.stringify` escapes. A template
  * that is not valid JSON is refused rather than patched.
  */
-export const renderWorkflowJsonBody = (template: string, context: TWorkflowRunContext): string => {
+export const renderWorkflowJsonBody = (
+  template: string,
+  context: TWorkflowRunContext,
+  budget: TWorkflowInsertBudget = createWorkflowPayloadBudget()
+): string => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(template);
   } catch {
     throw new WorkflowTemplateError("The JSON body template is not valid JSON");
   }
-  return JSON.stringify(renderJsonValue(parsed, context));
+  return JSON.stringify(renderJsonValue(parsed, context, budget));
 };
 
 const HTML_ENTITIES: Record<string, string> = {

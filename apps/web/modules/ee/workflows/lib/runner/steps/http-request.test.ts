@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type {
-  TWorkflowHttpRequestActionConfig,
-  TWorkflowHttpRequestActionNode,
-  TWorkflowRunContext,
+import {
+  type TWorkflowHttpRequestActionConfig,
+  type TWorkflowHttpRequestActionNode,
+  type TWorkflowRunContext,
+  WORKFLOW_RENDER_LIMITS,
 } from "@formbricks/workflows";
 import type { WorkflowHttpCallResult } from "../../http-request/send-http-request";
 import type { WorkflowRunEffects } from "../effects";
@@ -164,6 +165,28 @@ describe("httpRequestStepExecutor", () => {
 
     expect(await run()).toMatchObject({ status: "failed", error: "The request timed out after 10 s" });
     expect(await run({ continueOnError: true })).toMatchObject({ status: "succeeded", variables: {} });
+  });
+
+  test("Variables filling in past the budget across header and body fail the step before anything is sent (ENG-7940)", async () => {
+    const half = "a".repeat(WORKFLOW_RENDER_LIMITS.maxInsertedPayloadLength / 2 + 1);
+    const outcome = await httpRequestStepExecutor.execute({
+      node: node({
+        headers: [{ name: "X-Long", value: "#recall:payload.long/fallback:#" }],
+        body: JSON.stringify({ long: "#recall:payload.long/fallback:#" }),
+      }),
+      context: { ...context, payload: { ...context.payload, long: half } },
+      environment,
+      effects,
+      saveOutput,
+    });
+
+    expect(outcome).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining(
+        `at most ${WORKFLOW_RENDER_LIMITS.maxInsertedPayloadLength.toString()} characters`
+      ),
+    });
+    expect(effects.sendHttpRequest).not.toHaveBeenCalled();
   });
 
   test("a secret header without a stored value fails before anything is sent", async () => {

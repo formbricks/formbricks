@@ -42,6 +42,24 @@ export const WORKFLOW_HTTP_RUN_LIMITS = {
 } as const;
 
 /**
+ * Characters Variables may fill into one step when it runs (ENG-7940). Each token inserts its whole value
+ * and a value can be as long as an answer (the 2 MiB request body bounds it), so a template recalling a
+ * long answer many times built a string of GBs. Counted after HTML escaping in an email.
+ */
+export const WORKFLOW_RENDER_LIMITS = {
+  /**
+   * One email's subject or body. Past it a value is cut short with `WORKFLOW_TRUNCATION_MARKER` and the
+   * email still goes out: far above what an email shows (Gmail clips a message at 102 KB).
+   */
+  maxInsertedTextLength: 100_000,
+  /**
+   * One HTTP request (URL, query, headers and body together) or one Create invite step. Past it the step
+   * fails for good: data sent to another system is never cut silently.
+   */
+  maxInsertedPayloadLength: 1024 * 1024,
+} as const;
+
+/**
  * What a Send email step's Preview may take besides the step itself (ENG-7915): the editor's names for the
  * Variables in its subject and body, which only become placeholder text. A body names each Variable once;
  * far above what a person writes, low enough to bound the lookups. Over a limit, the request answers 400.
