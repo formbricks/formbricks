@@ -251,7 +251,7 @@ describe("createBlockSubmitRunner", () => {
       const uploadOrder: string[] = [];
       // Each upload waits for the test to release it, so the outcome never depends on how busy the machine is.
       const gates = { first: deferred<void>(), second: deferred<void>() };
-      const make = (key: "first" | "second"): SubmitContributor => ({
+      const make = (key: keyof typeof state): SubmitContributor => ({
         hasAnswer: () => state[key] !== "",
         capture: () => {
           const frozen = state[key];
