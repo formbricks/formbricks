@@ -39,6 +39,10 @@ RUN node /tmp/verify-runtime.mjs && rm /tmp/verify-runtime.mjs
 #
 FROM base AS installer
 
+# Native build tools such as sentry-cli use the OS trust store, unlike Node.
+# Reuse the runtime's bundle, including its deselection of distrusted emSign roots.
+COPY --from=runtime-base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+
 # Enable corepack and prepare pnpm
 RUN npm install --ignore-scripts -g corepack@0.35.0
 RUN corepack enable
