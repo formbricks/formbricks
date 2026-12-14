@@ -25,6 +25,8 @@ vi.mock("@formbricks/logger", () => ({
 
 vi.mock("@/lib/utils/resolve-client-id", () => ({
   resolveClientApiIds: mocks.resolveClientApiIds,
+  // Every request here resolves the id; the warm read is proven in route.query-count.test.ts.
+  getRememberedClientWorkspaceId: () => undefined,
 }));
 
 const workspaceId = "clworkspace000000000000001";
