@@ -17,16 +17,14 @@ describe("Stripe webhook route", () => {
     vi.clearAllMocks();
   });
 
-  test("answers a failed handler's message with its status, and logs it", async () => {
+  test("answers a failed handler's message with its status and only logs the status", async () => {
     vi.mocked(webhookHandler).mockResolvedValue({ status: 400, message: "Webhook Error: bad signature" });
 
     const response = await post();
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ message: "Webhook Error: bad signature" });
-    expect(logger.error).toHaveBeenCalledWith(
-      "Webhook handler failed with status 400: Webhook Error: bad signature"
-    );
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith({ status: 400 }, "Stripe webhook handler failed");
   });
 
   test("falls back to a generic message when a failed handler answers no text", async () => {
