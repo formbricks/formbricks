@@ -1,7 +1,7 @@
 import { getAuthTables } from "@better-auth/core/db";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { jwt } from "better-auth/plugins/jwt";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -35,15 +35,15 @@ import { describe, expect, test } from "vitest";
  * the legacy `public`/`type` for the rollback path, and every model carries an `id` and Prisma relation
  * fields the plugin never declares.
  */
-const prismaSchemaPath = join(
+const prismaSchemaDirectory = join(
   dirname(fileURLToPath(import.meta.url)),
-  "../../../../../packages/database/schema/main.prisma"
+  "../../../../../packages/database/schema"
 );
 
 /** Field names on a Prisma model, skipping comments, block attributes and the braces. */
 const prismaModelFields = (source: string, model: string): string[] => {
   const block = new RegExp(`^model ${model} \\{$([\\s\\S]*?)^\\}$`, "m").exec(source);
-  if (!block) throw new Error(`model ${model} not found in main.prisma`);
+  if (!block) throw new Error(`model ${model} not found in the Prisma schema directory`);
 
   return block[1]
     .split("\n")
@@ -52,7 +52,11 @@ const prismaModelFields = (source: string, model: string): string[] => {
     .map((line) => line.split(/\s+/)[0]);
 };
 
-const prismaSchema = readFileSync(prismaSchemaPath, "utf8");
+const prismaSchema = readdirSync(prismaSchemaDirectory)
+  .filter((file) => file.endsWith(".prisma"))
+  .sort()
+  .map((file) => readFileSync(join(prismaSchemaDirectory, file), "utf8"))
+  .join("\n");
 
 /**
  * The object literal at `path` inside the `betterAuth({...})` call in auth.ts, as property name → source

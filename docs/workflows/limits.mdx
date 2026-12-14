@@ -78,6 +78,7 @@ refused for size or content type and calls that repeat an `Idempotency-Key`. A c
 | Retries                              | 3, after 1, 2 and 4 seconds, while the run has time left |
 | Response read by later steps         | 1 MB                          |
 | Response kept in run detail          | 64 KB                         |
+| Variables filled into one request    | 1,048,576 characters in the URL, query, headers and body together; past it the step fails and nothing is sent |
 | "Don't wait" request still sending   | Marked failed after 10 minutes |
 
 ## Send email
@@ -88,6 +89,7 @@ refused for size or content type and calls that repeat an `Idempotency-Key`. A c
 | Organization email limits                             | See [Email limits](/self-hosting/configuration/rate-limiting#email-limits) |
 | Subject                                               | 998 characters                                                         |
 | Body                                                  | 100,000 characters                                                     |
+| Variables filled into the body                        | 100,000 characters, counted after HTML escaping; past it the value is cut short with "…" and the email still goes out. A Create invite link goes in whole or not at all |
 
 ## Create survey invite
 
@@ -99,6 +101,7 @@ refused for size or content type and calls that repeat an `Idempotency-Key`. A c
 | Extra link parameters                                 | 30, each value at most 2 KB   |
 | Finished link                                         | 2 KB                          |
 | Expiry after a number of days                         | 1 to 3,650                    |
+| Variables filled into one step                        | 1,048,576 characters; past it the step fails and no invite is made |
 
 See [Create survey invite](/workflows/create-invite#limits).
 

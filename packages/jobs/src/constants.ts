@@ -33,6 +33,8 @@ export const AUTHZED_RECONCILIATION_QUEUE_NAME = "authzed-reconciliation";
  */
 export const ATTACHMENT_EXPORT_QUEUE_NAME = "attachment-export";
 
+/** Complete context delivery must not wait behind exports or consume authorization delivery slots. */
+export const TAXONOMY_CONTEXT_QUEUE_NAME = "taxonomy-context";
 /**
  * Workflow runs and their "Don't wait" HTTP requests get a queue of their own (ADR 0087): a run walks all
  * its steps in one job (ADR 0047) and mostly waits on the network, so on the default queue one slow
@@ -47,6 +49,7 @@ export const DEDICATED_JOBS_QUEUE_NAMES = [
   AUTHZED_RECONCILIATION_QUEUE_NAME,
   DATA_RETENTION_QUEUE_NAME,
   ATTACHMENT_EXPORT_QUEUE_NAME,
+  TAXONOMY_CONTEXT_QUEUE_NAME,
 ] as const;
 
 export const JOBS_QUEUE_NAMES = [
@@ -74,6 +77,7 @@ export const JOB_NAMES = {
   deletionCleanupDrain: "deletion-cleanup.drain",
   oauthClientCleanup: "oauth-client.cleanup",
   testLog: "system.test-log",
+  taxonomyContextDelivery: "taxonomy-context.deliver",
   responsePipeline: "response-pipeline.process",
   surveyScheduling: "survey-scheduling.reconcile",
   surveyArchivePurge: "survey-archive-purge.process",

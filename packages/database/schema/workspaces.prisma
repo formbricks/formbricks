@@ -1,0 +1,179 @@
+/// Main grouping mechanism for resources in Formbricks.
+/// Each organization can have multiple workspaces to separate different applications or products.
+///
+/// @property id - Unique identifier for the workspace
+/// @property name - Display name of the workspace
+/// @property organization - Reference to parent organization
+/// @property surveys - Collection of surveys in this workspace
+/// @property styling - Workspace-wide styling configuration
+/// @property config - Workspace-specific configuration
+/// @property recontactDays - Default recontact delay for surveys
+/// @property placement - Default widget placement for in-app surveys
+model Workspace {
+  id                          String                       @id @default(cuid())
+  createdAt                   DateTime                     @default(now()) @map(name: "created_at")
+  updatedAt                   DateTime                     @updatedAt @map(name: "updated_at")
+  name                        String
+  legacyEnvironmentId         String?                      @unique
+  organization                Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId              String
+  /// The insert trigger supplies the organization's default for old and new writers.
+  knowledgeGraphId            String                       @default(dbgenerated())
+  knowledgeGraph              KnowledgeGraph               @relation(fields: [knowledgeGraphId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  /// Legacy theme, copied into the workspace's brand kit by ENG-7660 and no longer read or written.
+  /// Dropped in a later release.
+  styling                     Json                         @default("{\"allowStyleOverwrite\":true}") @ignore
+  /// [WorkspaceConfig]
+  config                      Json                         @default("{}")
+  recontactDays               Int                          @default(7)
+  /// Legacy branding, copied into the organization's columns by 20261204100001 and no longer read or
+  /// written. Dropped in a later release.
+  linkSurveyBranding          Boolean                      @default(true) @ignore
+  inAppSurveyBranding         Boolean                      @default(true) @ignore
+  placement                   WidgetPlacement              @default(bottomRight)
+  clickOutsideClose           Boolean                      @default(true)
+  overlay                     SurveyOverlay                @default(none)
+  /// Custom overlay colour (hex, no alpha) and opacity (10-100%). null = the preset for `overlay`.
+  overlayColor                String?
+  overlayOpacity              Int?
+  languages                   Language[]
+  embeddedData                EmbeddedData[]
+  /// Legacy logo, copied into the workspace's brand kit by ENG-7660. Dropped in a later release.
+  logo                        Json?                        @ignore
+  workspaceTeams              WorkspaceTeam[]
+  appSetupCompleted           Boolean                      @default(false)
+  customHeadScripts           String? // Custom HTML scripts for link surveys (self-hosted only)
+  /// Legacy workspace custom CSS, copied into the workspace's brand kit by ENG-7660. Dropped in a later
+  /// release.
+  customCss                   Json?                        @ignore
+  /// Legacy previous CSS revision, copied into the workspace's brand kit. Dropped in a later release.
+  customCssPrevious           Json?                        @ignore
+  feedbackDirectoryWorkspaces FeedbackDirectoryWorkspace[]
+  charts                      Chart[]
+  dashboards                  Dashboard[]
+  embeddedFieldLabels         EmbeddedFieldLabel[]
+  creatives                   Creative[]
+  attachmentExports           AttachmentExport[]
+  contactDirectory            ContactDirectory?            @relation(fields: [contactDirectoryId], references: [id], onDelete: SetNull)
+  contactDirectoryId          String?
+  /// The Workspace default kit (GLOSSARY): new surveys start with it. Required. An insert that leaves it out
+  /// gets the Organization default kit, or a fresh kit named after the workspace, from the
+  /// `brand_kit_workspace_default` trigger, so the default is DB-generated here.
+  defaultBrandKit             BrandKit                     @relation("WorkspaceDefaultBrandKit", fields: [defaultBrandKitId], references: [id], onDelete: NoAction)
+  defaultBrandKitId           String                       @default(dbgenerated())
+  brandKits                   BrandKitWorkspace[]
+
+  surveys              Survey[]
+  contacts             Contact[]
+  actionClasses        ActionClass[]
+  contactAttributeKeys ContactAttributeKey[]
+  webhooks             Webhook[]
+  tags                 Tag[]
+  segments             Segment[]
+  integrations         Integration[]
+  apiKeyWorkspaces     ApiKeyWorkspace[]
+  feedbackSources      FeedbackSource[]
+  workflows            Workflow[]
+  surveyInvites        SurveyInvite[]
+  workflowRuns         WorkflowRun[]
+  workflowSchedules    WorkflowSchedule[]
+  mcpGrants            McpGrantWorkspace[]
+
+  @@unique([organizationId, name])
+  @@index([knowledgeGraphId, organizationId])
+  // Built concurrently after the migrations (ONLINE_INDEXES in packages/database/src/scripts/online-indexes.ts).
+  @@index([contactDirectoryId])
+  @@index([defaultBrandKitId])
+}
+
+/// Represents a team within an organization.
+/// Enables group-based access control and collaboration.
+///
+/// @property id - Unique identifier for the team
+/// @property name - Display name of the team
+/// @property organization - The parent organization
+/// @property teamUsers - Users who are part of this team
+/// @property workspaceTeams - Workspaces this team has access to
+model Team {
+  id               String              @id @default(cuid())
+  createdAt        DateTime            @default(now()) @map(name: "created_at")
+  updatedAt        DateTime            @updatedAt @map(name: "updated_at")
+  name             String
+  organizationId   String
+  organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  teamUsers        TeamUser[]
+  workspaceTeams   WorkspaceTeam[]
+  /// The dashboards this team's Dashboard Viewers are limited to (ENG-7469). None means every dashboard
+  /// of the team's workspaces. A limit only narrows the team's own workspace grant (D5).
+  dashboardLimits  TeamDashboard[]
+  /// Whether the team's Dashboard Viewers are limited to `dashboardLimits` (ENG-7469). Set only by the
+  /// limits write, never by a cascade: a team whose selected dashboards are all deleted stays limited and
+  /// reaches no dashboard, rather than silently widening to every dashboard (fail closed).
+  dashboardLimited Boolean             @default(false)
+  pageLimits       DashboardPageTeam[]
+
+  @@unique([organizationId, name])
+}
+
+/// One dashboard a team's Dashboard Viewers are limited to. Only dashboards of the team's workspaces
+/// count: a row whose dashboard's workspace no longer grants the team is ignored by SpiceDB (ADR-0060)
+/// and removed when that grant is removed.
+model TeamDashboard {
+  createdAt   DateTime  @default(now()) @map(name: "created_at")
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId      String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  dashboardId String
+
+  @@id([teamId, dashboardId])
+  @@index([dashboardId])
+}
+
+enum TeamUserRole {
+  admin
+  contributor
+}
+
+/// Links users to teams with specific roles.
+/// Manages team membership and permissions.
+///
+/// @property team - The associated team
+/// @property user - The team member
+/// @property role - User's role within the team
+model TeamUser {
+  createdAt DateTime     @default(now()) @map(name: "created_at")
+  updatedAt DateTime     @updatedAt @map(name: "updated_at")
+  teamId    String
+  team      Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      TeamUserRole
+
+  @@id([teamId, userId])
+  @@index([userId])
+}
+
+enum WorkspaceTeamPermission {
+  read
+  readWrite
+  manage
+}
+
+/// Defines team access to specific workspaces.
+/// Manages workspace-level permissions for teams.
+///
+/// @property workspace - The accessed workspace
+/// @property team - The team receiving access
+/// @property permission - Level of access granted
+model WorkspaceTeam {
+  createdAt   DateTime                @default(now()) @map(name: "created_at")
+  updatedAt   DateTime                @updatedAt @map(name: "updated_at")
+  workspaceId String
+  workspace   Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  teamId      String
+  team        Team                    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  permission  WorkspaceTeamPermission @default(read)
+
+  @@id([workspaceId, teamId])
+  @@index([teamId])
+}

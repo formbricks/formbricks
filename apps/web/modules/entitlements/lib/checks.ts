@@ -22,6 +22,7 @@ export const LICENSE_GUARDED_ENTITLEMENTS = {
   contacts: "contacts",
   "ai-smart-tools": "aiSmartTools",
   "feedback-directories": "feedbackDirectories",
+  "topic-labeling": "feedbackDirectories",
   dashboards: "dashboards",
   workflows: "workflows",
   "data-retention": "dataRetention",

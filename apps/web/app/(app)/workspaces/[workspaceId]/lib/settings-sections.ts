@@ -6,6 +6,7 @@ import type { TFeature, TFeatureAccessMap } from "@/modules/entitlements/lib/fea
 const SETTINGS_ITEM_FEATURES = {
   contactDirectories: "contacts",
   feedbackDirectories: "feedback-directories",
+  knowledgeGraphs: "topic-labeling",
   dataRetention: "data-retention",
 } as const satisfies Record<string, TFeature>;
 
@@ -20,5 +21,6 @@ export const getHiddenSettingsItems = (
 ): Record<TFeatureSettingsItem, boolean> => ({
   contactDirectories: featureAccess[SETTINGS_ITEM_FEATURES.contactDirectories] === "hidden",
   feedbackDirectories: featureAccess[SETTINGS_ITEM_FEATURES.feedbackDirectories] === "hidden",
+  knowledgeGraphs: featureAccess[SETTINGS_ITEM_FEATURES.knowledgeGraphs] === "hidden",
   dataRetention: featureAccess[SETTINGS_ITEM_FEATURES.dataRetention] === "hidden",
 });

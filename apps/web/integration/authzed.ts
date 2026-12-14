@@ -5,6 +5,28 @@ import { createAuthzedBackfillApply, createAuthzedBackfillNoopApply } from "@/li
 import { getAuthzedClient } from "@/lib/authzed/client";
 import { AUTHZED_MAX_PRUNED_RESOURCES_PER_RUN } from "@/lib/authzed/constants";
 import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
+import { deleteRelationshipsInBoundedBatches } from "@/lib/authzed/relationship-batches";
+import { forEachRelationshipPage } from "@/lib/authzed/relationship-reads";
+
+/** Only synthetic fixture data: SpiceDB cannot remove a definition while it still has relationships. */
+export const removeKnowledgeGraphRelationshipsForPreviousSchema = async (): Promise<void> => {
+  const client = getAuthzedClient();
+  for (const resourceType of [
+    "knowledge_graph",
+    "knowledge_graph_organization",
+    "brand_kit",
+    "dashboard_page",
+    "mcp_grant",
+  ]) {
+    await forEachRelationshipPage(client, { resourceType }, async (relationships) => {
+      const ids = [...new Set(relationships.map(({ resource }) => resource.objectId))];
+      await deleteRelationshipsInBoundedBatches(
+        client,
+        ids.map((resourceId) => ({ resourceType, resourceId }))
+      );
+    });
+  }
+};
 
 /**
  * Converge the real integration database and the disposable SpiceDB fixture.

@@ -1415,7 +1415,7 @@ describe("per-route array budget (arrayBudget)", () => {
     });
   const zeros = (length: number) => Array.from({ length }, () => 0);
   const echo = vi.fn(async () => Response.json({ ok: true }));
-  const withBudget = (schemas?: { body: z.ZodTypeAny }) =>
+  const withBudget = (schemas?: { body: z.ZodType }) =>
     withV3ApiWrapper({ auth: "none", schemas, arrayBudget: ROUTE_BUDGET, handler: echo });
 
   test("lets an array up to the route's own cap through, and names that cap past it", async () => {

@@ -1,0 +1,10 @@
+
+
+/** Organization-level Knowledge Graph permissions (list and create), derived from the organization. */
+definition knowledge_graph_organization {
+    relation organization: organization
+    permission mcp_read: mcp_grant = organization->mcp_reach
+    permission mcp_create: mcp_grant = organization->mcp_reach
+    permission read: user | api_key = organization->read_knowledge_graphs
+    permission create: user | api_key = organization->manage_knowledge_graphs
+}
