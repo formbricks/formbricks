@@ -15,6 +15,7 @@ import {
   unlinkSurveyCreatives,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
+import { SURVEY_PURGE_ROW_BATCH_SIZE } from "@/modules/survey/archive/lib/constants";
 import {
   deleteSurveyInvitesInBatches,
   deleteSurveyRowsInBatches,
@@ -258,12 +259,28 @@ describe("deleteSurvey", () => {
 
     const responseDelete = tx.$queryRaw.mock.calls.find(([strings]) => isResponseDelete(strings));
     expect(responseDelete?.[0].join("?")).toContain(`RETURNING "data"`);
+    expect(responseDelete?.[0].join("?")).toContain("LIMIT ?");
+    expect(responseDelete?.slice(1)).toEqual([surveyId, SURVEY_PURGE_ROW_BATCH_SIZE + 1]);
 
     // This survey's own uploads go with its folder; the other survey's upload is never ours to delete.
     expect(enqueueSurveyDeletionCleanups).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ fileUrls: [flatFileUrl("b.pdf")] })
     );
+  });
+
+  test("rolls back the final transaction when late responses exceed a batch so a retry can drain them", async () => {
+    const tx = mockTransaction();
+    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
+      isResponseDelete(strings)
+        ? Array.from({ length: SURVEY_PURGE_ROW_BATCH_SIZE + 1 }, () => lateResponses[0])
+        : [{ workspaceId, organizationId }]
+    );
+
+    await expect(deleteSurvey(surveyId)).rejects.toThrow("late responses");
+    expect(tx.survey.delete).not.toHaveBeenCalled();
+    expect(enqueueSurveyDeletionCleanups).not.toHaveBeenCalled();
+    expect(drainDeletionCleanups).not.toHaveBeenCalled();
   });
 
   test("deletes a private segment for app surveys", async () => {

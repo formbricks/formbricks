@@ -3045,11 +3045,11 @@ describe("patchV3Survey", () => {
     // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
     test("answers a P2025 on a survey being deleted as not found", async () => {
       rejectWithP2025();
-      vi.mocked(prisma.survey.findFirst).mockResolvedValue({
+      vi.mocked(prisma.survey.findFirst, { partial: true }).mockResolvedValue({
         updatedAt: currentSurvey.updatedAt,
         archivedAt: null,
         purgingAt: new Date(),
-      } as never);
+      });
 
       await expect(
         patchV3Survey(currentSurvey, { name: "x" }, { requestId: "req_cas_8", organizationId: "org_1" })

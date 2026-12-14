@@ -1367,8 +1367,11 @@ const buildSurveyWriteData = ({
 };
 
 /** Whether the survey is gone or being deleted (`purgingAt` set), so a save that missed it finds no survey. */
-const isSurveyGoneOrDeleting = async (tx: Prisma.TransactionClient, surveyId: string): Promise<boolean> => {
-  const survey = await tx.survey.findUnique({ where: { id: surveyId }, select: { purgingAt: true } });
+const isSurveyGoneOrDeleting = async (
+  tx: Prisma.TransactionClient,
+  scope: Pick<TSurvey, "id" | "workspaceId">
+): Promise<boolean> => {
+  const survey = await tx.survey.findUnique({ where: scope, select: { purgingAt: true } });
   return !survey || Boolean(survey.purgingAt);
 };
 
@@ -1386,30 +1389,20 @@ const writeSurveyRow = async (
   // first, and may already hold answers, must not lose its texts to this one.
   const writesLiveSurvey = currentSurvey.status !== "draft" || (data.status ?? "draft") !== "draft";
   const guardsEarlierTexts = writesLiveSurvey && Array.isArray(data.blocks);
+  const scope = { id: surveyId, workspaceId: currentSurvey.workspaceId };
+  // Keep the upload elements the delete uses to identify flat file keys throughout the batches (ENG-7803).
+  const writable = { ...scope, purgingAt: null };
   try {
     await tx.survey.update({
-      // `purgingAt: null`: a survey being deleted keeps the upload elements its delete reads flat file keys
-      // by (ENG-7803), so a save can't remove them while its responses go in batches.
       where: skipValidation
-        ? {
-            id: surveyId,
-            workspaceId: currentSurvey.workspaceId,
-            status: "draft",
-            archivedAt: null,
-            purgingAt: null,
-          }
-        : {
-            id: surveyId,
-            workspaceId: currentSurvey.workspaceId,
-            purgingAt: null,
-            ...(guardsEarlierTexts ? { updatedAt: currentSurvey.updatedAt } : {}),
-          },
+        ? { ...writable, status: "draft", archivedAt: null }
+        : { ...writable, ...(guardsEarlierTexts ? { updatedAt: currentSurvey.updatedAt } : {}) },
       data,
       select: { id: true },
     });
   } catch (error) {
     const matchedNoRow = isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound);
-    if (matchedNoRow && (await isSurveyGoneOrDeleting(tx, surveyId))) {
+    if (matchedNoRow && (await isSurveyGoneOrDeleting(tx, scope))) {
       throw new ResourceNotFoundError("Survey", surveyId);
     }
     if (skipValidation && matchedNoRow) {

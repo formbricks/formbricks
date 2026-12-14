@@ -4162,9 +4162,8 @@ describe("updateSurveyDraftAction", () => {
 
     // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
     test("answers a save that misses a survey being deleted as not found", async () => {
-      prisma.survey.findUnique
-        .mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" })
-        .mockResolvedValueOnce({ purgingAt: new Date() } as never);
+      prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
+      vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({ purgingAt: new Date() });
       prisma.survey.update.mockRejectedValue(
         new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
           code: PrismaErrorType.RecordNotFound,
@@ -4175,6 +4174,10 @@ describe("updateSurveyDraftAction", () => {
       await expect(updateSurvey({ ...updateSurveyInput, status: "draft" })).rejects.toBeInstanceOf(
         ResourceNotFoundError
       );
+      expect(prisma.survey.findUnique).toHaveBeenLastCalledWith({
+        where: { id: updateSurveyInput.id, workspaceId: mockSurveyOutput.workspaceId },
+        select: { purgingAt: true },
+      });
     });
 
     test("keeps a P2025 on the validated path a database error", async () => {

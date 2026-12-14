@@ -1,5 +1,5 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { enqueueResponseFilesDeletionCleanup } from "@/modules/deletion-cleanup/lib/enqueue";
 import { getSurveyFlatFileKeyReader } from "@/modules/storage/lib/survey-response-files";
@@ -11,13 +11,6 @@ import {
   markSurveyPurging,
 } from "./purge-survey-data";
 
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    $transaction: vi.fn(),
-    $executeRaw: vi.fn(),
-    survey: { findUnique: vi.fn() },
-  },
-}));
 vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({ enqueueResponseFilesDeletionCleanup: vi.fn() }));
 // A low cap, so the backstop is reachable in a test.
 vi.mock("./constants", () => ({
@@ -144,10 +137,8 @@ const withFlatKeyReader = () => {
   vi.mocked(getSurveyFlatFileKeyReader).mockResolvedValue((responses) =>
     responses.map((response) => (response.data as { file: string }).file)
   );
-  vi.mocked(prisma.survey.findUnique).mockResolvedValue({
-    workspaceId,
-    workspace: { organizationId },
-  } as never);
+  const survey = { workspaceId, workspace: { organizationId } };
+  vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue(survey);
 };
 
 describe("deleteSurveyRowsInBatches", () => {
@@ -205,8 +196,24 @@ describe("deleteSurveyRowsInBatches", () => {
     ]);
   });
 
-  test("stops with an error after the cap when every batch comes back full", async () => {
+  test("finishes when the final allowed batch exactly empties each table", async () => {
     vi.mocked(prisma.$executeRaw).mockResolvedValue(2);
+    vi.mocked(prisma.response.findFirst).mockResolvedValueOnce(null);
+    vi.mocked(prisma.display.findFirst).mockResolvedValueOnce(null);
+
+    await expect(deleteSurveyRowsInBatches(surveyId, 2)).resolves.toEqual({ responses: 6, displays: 6 });
+
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(6);
+    const probe = { where: { surveyId }, select: { id: true } };
+    expect(prisma.response.findFirst).toHaveBeenCalledWith(probe);
+    expect(prisma.display.findFirst).toHaveBeenCalledWith(probe);
+  });
+
+  test("stops with an error at the cap if responses remain", async () => {
+    vi.mocked(prisma.$executeRaw).mockResolvedValue(2);
+    vi.mocked(prisma.response.findFirst, { partial: true }).mockResolvedValueOnce({
+      id: "remaining-response",
+    });
 
     await expect(deleteSurveyRowsInBatches(surveyId, 2)).rejects.toThrow(
       "still had rows after 3 delete batches"
@@ -228,6 +235,16 @@ describe("deleteSurveyInvitesInBatches", () => {
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(sqlOf(vi.mocked(prisma.$executeRaw).mock.calls[0])).toContain(`DELETE FROM "SurveyInvite"`);
+  });
+
+  test("finishes on exactly the last allowed invite batch without issuing another delete", async () => {
+    vi.mocked(prisma.$executeRaw).mockResolvedValue(2);
+    vi.mocked(prisma.surveyInvite.findFirst).mockResolvedValueOnce(null);
+
+    await expect(deleteSurveyInvitesInBatches(surveyId)).resolves.toBe(6);
+
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
+    expect(prisma.surveyInvite.findFirst).toHaveBeenCalledWith({ where: { surveyId }, select: { id: true } });
   });
 
   test("locks each batch of invites, deletes their answers and queues those keys, then the invites", async () => {

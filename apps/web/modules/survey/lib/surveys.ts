@@ -18,6 +18,7 @@ import {
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { getSurveyFlatFileKeyReader } from "@/modules/storage/lib/survey-response-files";
+import { SURVEY_PURGE_ROW_BATCH_SIZE } from "@/modules/survey/archive/lib/constants";
 import {
   type TSurveyDeleteGuard,
   deleteSurveyInvitesInBatches,
@@ -34,6 +35,22 @@ const refuseIfLinkedCreatives: TSurveyDeleteGuard = async (client, survey) => {
   if (linkedCreatives.length > 0) {
     throw new SurveyLinkedCreativesError("delete", linkedCreatives);
   }
+};
+
+// The survey row lock prevents new responses. One extra row signals that the final transaction would
+// exceed a batch. Roll it back so a retry or the archive purge drains those responses in short batches.
+const deleteLateResponses = async (tx: Prisma.TransactionClient, surveyId: string) => {
+  const rows = await tx.$queryRaw<{ data: unknown }[]>`
+    DELETE FROM "Response"
+    WHERE "id" IN (
+      SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${SURVEY_PURGE_ROW_BATCH_SIZE + 1}
+    )
+    RETURNING "data"
+  `;
+  if (rows.length > SURVEY_PURGE_ROW_BATCH_SIZE) {
+    throw new Error(`Survey ${surveyId} exceeded one batch of late responses. Retry the delete.`);
+  }
+  return rows;
 };
 
 /**
@@ -123,13 +140,7 @@ export const deleteSurvey = async (
       // A response that landed after the batches would go by FK cascade, taking the upload keys in
       // `response.data` with it, so it is deleted here and its keys queued below. No new one can land:
       // creating a response takes a key-share lock on the survey row, which the lock above holds off.
-      const fileUrls = readFlatKeys
-        ? readFlatKeys(
-            await tx.$queryRaw<{ data: unknown }[]>`
-              DELETE FROM "Response" WHERE "surveyId" = ${surveyId} RETURNING "data"
-            `
-          )
-        : [];
+      const fileUrls = readFlatKeys ? readFlatKeys(await deleteLateResponses(tx, surveyId)) : [];
 
       // The Destination foreign key is NO ACTION: every creative still pointing here must go
       // first, or the delete below fails.

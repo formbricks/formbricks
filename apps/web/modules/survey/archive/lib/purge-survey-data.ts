@@ -114,30 +114,33 @@ const queueFlatKeys = async (
  * that comes after finds the row gone, so no key is deleted without a cleanup record.
  *
  * Call it only once `markSurveyPurging` or `markSurveyDeleting` has committed: every batch that commits is
- * gone for good. Each table stops after `SURVEY_PURGE_MAX_ROW_BATCHES` full batches with an error, so rows
- * that keep arriving can't hold the run forever; the survey stays marked and the next run (a retried
- * delete, or the archive purge, which picks up every marked survey) carries on.
+ * gone for good. If rows remain after `SURVEY_PURGE_MAX_ROW_BATCHES` batches, the survey stays marked
+ * and the next run (a retried delete or the archive purge) carries on.
  */
 export const deleteSurveyRowsInBatches = async (
   surveyId: string,
   batchSize: number = SURVEY_PURGE_ROW_BATCH_SIZE
 ): Promise<{ responses: number; displays: number }> => {
   const capture = await getFlatKeyCapture(surveyId);
-  const responses = await deleteInBatches(surveyId, batchSize, () =>
-    capture
-      ? prisma.$transaction(async (tx) => {
-          const deleted = await tx.$queryRaw<{ data: unknown }[]>`
+  const responses = await deleteInBatches(
+    surveyId,
+    batchSize,
+    () =>
+      capture
+        ? prisma.$transaction(async (tx) => {
+            const deleted = await tx.$queryRaw<{ data: unknown }[]>`
             DELETE FROM "Response"
             WHERE "id" IN (SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
             RETURNING "data"
           `;
-          await queueFlatKeys(tx, capture, surveyId, deleted);
-          return deleted.length;
-        })
-      : prisma.$executeRaw`
+            await queueFlatKeys(tx, capture, surveyId, deleted);
+            return deleted.length;
+          })
+        : prisma.$executeRaw`
           DELETE FROM "Response"
           WHERE "id" IN (SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
-        `
+        `,
+    () => prisma.response.findFirst({ where: { surveyId }, select: { id: true } })
   );
   const displays = await deleteInBatches(
     surveyId,
@@ -145,7 +148,8 @@ export const deleteSurveyRowsInBatches = async (
     () => prisma.$executeRaw`
       DELETE FROM "Display"
       WHERE "id" IN (SELECT "id" FROM "Display" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
-    `
+    `,
+    () => prisma.display.findFirst({ where: { surveyId }, select: { id: true } })
   );
   return { responses, displays };
 };
@@ -165,39 +169,43 @@ export const deleteSurveyRowsInBatches = async (
 export const deleteSurveyInvitesInBatches = async (surveyId: string): Promise<number> => {
   const batchSize = SURVEY_INVITE_DELETE_BATCH_SIZE;
   const capture = await getFlatKeyCapture(surveyId);
-  return deleteInBatches(surveyId, batchSize, () =>
-    capture
-      ? prisma.$transaction(async (tx) => {
-          // Locked first, so no response can be created for them before they go.
-          const invites = await tx.$queryRaw<{ id: string }[]>`
+  return deleteInBatches(
+    surveyId,
+    batchSize,
+    () =>
+      capture
+        ? prisma.$transaction(async (tx) => {
+            // Locked first, so no response can be created for them before they go.
+            const invites = await tx.$queryRaw<{ id: string }[]>`
             SELECT "id" FROM "SurveyInvite" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize} FOR UPDATE
           `;
-          if (invites.length === 0) return 0;
-          const inviteIds = invites.map((invite) => invite.id);
-          const answers = await tx.$queryRaw<{ data: unknown }[]>`
+            if (invites.length === 0) return 0;
+            const inviteIds = invites.map((invite) => invite.id);
+            const answers = await tx.$queryRaw<{ data: unknown }[]>`
             DELETE FROM "Response" WHERE "inviteId" = ANY(${inviteIds}) RETURNING "data"
           `;
-          await queueFlatKeys(tx, capture, surveyId, answers);
-          // An answered invite already went with its answer (a trigger), so count the ones locked.
-          await tx.$executeRaw`DELETE FROM "SurveyInvite" WHERE "id" = ANY(${inviteIds})`;
-          return inviteIds.length;
-        })
-      : prisma.$executeRaw`
+            await queueFlatKeys(tx, capture, surveyId, answers);
+            // An answered invite already went with its answer (a trigger), so count the ones locked.
+            await tx.$executeRaw`DELETE FROM "SurveyInvite" WHERE "id" = ANY(${inviteIds})`;
+            return inviteIds.length;
+          })
+        : prisma.$executeRaw`
           DELETE FROM "SurveyInvite"
           WHERE "id" IN (SELECT "id" FROM "SurveyInvite" WHERE "surveyId" = ${surveyId} LIMIT ${batchSize})
-        `
+        `,
+    () => prisma.surveyInvite.findFirst({ where: { surveyId }, select: { id: true } })
   );
 };
 
 /**
  * Runs `deleteBatch` until a batch deletes fewer than `batchSize` rows: none were left, and one that lands
- * afterwards goes with the survey row. Stops after `SURVEY_PURGE_MAX_ROW_BATCHES` full batches with an
- * error, so rows that keep arriving can't hold the delete forever.
+ * afterwards goes with the survey row. The cap keeps new arrivals from holding the delete forever.
  */
 const deleteInBatches = async (
   surveyId: string,
   batchSize: number,
-  deleteBatch: () => Promise<number>
+  deleteBatch: () => Promise<number>,
+  findRemaining: () => Promise<{ id: string } | null>
 ): Promise<number> => {
   let total = 0;
   for (let batch = 0; batch < SURVEY_PURGE_MAX_ROW_BATCHES; batch += 1) {
@@ -205,5 +213,7 @@ const deleteInBatches = async (
     total += deleted;
     if (deleted < batchSize) return total;
   }
+  // Exactly 10M responses fill the last allowed batch. Check for a leftover row without deleting more.
+  if ((await findRemaining()) === null) return total;
   throw new Error(`Survey ${surveyId} still had rows after ${SURVEY_PURGE_MAX_ROW_BATCHES} delete batches`);
 };
