@@ -65,6 +65,8 @@ export const getTranslatedFeedbackDirectoryError = (
   t: (key: string) => string
 ): string => {
   switch (errorCode) {
+    case "DIRECTORY_WORKSPACE_KNOWLEDGE_GRAPH_MISMATCH":
+      return t("workspace.settings.feedback_directories.error_knowledge_graph_mismatch");
     case "DIRECTORY_NAME_REQUIRED":
       return t("workspace.settings.feedback_directories.error_directory_name_required");
     case "DIRECTORY_NAME_DUPLICATE":

@@ -3,6 +3,7 @@ import {
   type TWorkflowCreateInviteActionConfig,
   type TWorkflowCreateInviteActionNode,
   type TWorkflowRunContext,
+  WORKFLOW_RENDER_LIMITS,
   ZWorkflowCreateInviteActionConfig,
 } from "@formbricks/workflows";
 import type { TWorkflowInviteOutcome } from "../../create-invite/invite-effects";
@@ -194,6 +195,27 @@ describe("createInviteStepExecutor", () => {
     expect(variables).not.toHaveProperty("isContactFound");
     expect(output).toMatchObject({ contactFound: null });
     expect(createInviteStepExecutor.variablesFromOutput?.(output)).not.toHaveProperty("isContactFound");
+  });
+
+  test("settings filling in past the budget together fail the step and make no invite (ENG-7940)", async () => {
+    const long = "a".repeat(WORKFLOW_RENDER_LIMITS.maxInsertedPayloadLength / 2 + 1);
+    const outcome = await run(
+      {
+        embeddedData: [
+          { field: "one", value: "#recall:payload.long/fallback:#" },
+          { field: "two", value: "#recall:payload.long/fallback:#" },
+        ],
+      },
+      { ...context, payload: { ...context.payload, long } }
+    );
+
+    expect(outcome).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining(
+        `at most ${WORKFLOW_RENDER_LIMITS.maxInsertedPayloadLength.toString()} characters`
+      ),
+    });
+    expect(createSurveyInvite).not.toHaveBeenCalled();
   });
 
   test("a Test run makes no invite and hands on the placeholder link with the parameters", async () => {

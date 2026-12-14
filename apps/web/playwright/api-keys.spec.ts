@@ -41,12 +41,12 @@ test.describe("Organization API keys settings", () => {
     await test.step("mint a key with read access to the workspace", async () => {
       // The first click on the page: retried, since one that lands before hydration is dropped.
       const labelInput = page.getByPlaceholder("e.g. GitHub, PostHog, Slack");
-      await clickUntilVisible(page.getByRole("button", { name: "Add API Key" }), labelInput);
+      await clickUntilVisible(page.getByRole("button", { name: "Create API key" }), labelInput);
       await labelInput.fill(label);
       await page.getByTestId("add_permission__button__test").click();
       await page.locator("#workspace-permission-select-0").click();
       await page.getByRole("option", { name: "Read", exact: true }).click();
-      await page.getByRole("button", { name: "Add API Key" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Create API key" }).click();
 
       // The plaintext is shown once, in the new row, and nowhere else.
       const plaintext = rowNamed(label).getByText(/^fbk_/);

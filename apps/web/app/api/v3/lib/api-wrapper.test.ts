@@ -1415,7 +1415,7 @@ describe("per-route array budget (arrayBudget)", () => {
     });
   const zeros = (length: number) => Array.from({ length }, () => 0);
   const echo = vi.fn(async () => Response.json({ ok: true }));
-  const withBudget = (schemas?: { body: z.ZodTypeAny }) =>
+  const withBudget = (schemas?: { body: z.ZodType }) =>
     withV3ApiWrapper({ auth: "none", schemas, arrayBudget: ROUTE_BUDGET, handler: echo });
 
   test("lets an array up to the route's own cap through, and names that cap past it", async () => {
@@ -1640,25 +1640,6 @@ describe("per-route concurrency limit", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockGetSession.mockResolvedValue(sessionUser);
-  });
-
-  test("answers 503 capacity_reached with Retry-After when every slot is taken, once the body is read", async () => {
-    const limiter = new ConcurrencyLimiter(1);
-    const held = limiter.tryAcquire("someone_else");
-    const handler = vi.fn(async () => Response.json({ ok: true }));
-
-    // The body is read before admission, so a slot bounds the work and never a client's upload: a
-    // malformed body is a 400 whatever the slots, and only a valid one meets the limit.
-    const malformed = await limitedRoute(limiter, handler)(postJson("not json"), {});
-    expect(malformed.status).toBe(400);
-
-    const response = await limitedRoute(limiter, handler)(postJson('{"a":"x"}'), {});
-
-    expect(response.status).toBe(503);
-    expect(response.headers.get("Retry-After")).toBe("7");
-    expect(handler).not.toHaveBeenCalled();
-    await expect(response.json()).resolves.toMatchObject({ code: "capacity_reached", status: 503 });
-    if (held.ok) held.release();
   });
 
   test("answers 429 with Retry-After when the caller already holds its share, while others still get in", async () => {

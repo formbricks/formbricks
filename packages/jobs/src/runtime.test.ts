@@ -18,6 +18,7 @@ import {
   JOBS_PREFIX,
   JOBS_QUEUE_NAME,
   JOB_NAMES,
+  TAXONOMY_CONTEXT_QUEUE_NAME,
   WORKFLOW_RUNS_QUEUE_NAME,
 } from "./constants";
 import type * as QueueModule from "./queue";
@@ -28,6 +29,7 @@ type TQueueModule = typeof QueueModule;
 let producerConnection = createMockRedisConnection();
 let queueMock = createMockQueue();
 let dedicatedQueueMock = createMockQueue();
+let contextQueueMock = createMockQueue();
 let retentionQueueMock = createMockQueue();
 let reconciliationQueueMock = createMockQueue();
 let workflowRunsQueueMock = createMockQueue();
@@ -50,6 +52,7 @@ const mockCreateJobsQueues = vi.fn((_: unknown) => ({
   [AUTHZED_PROJECTION_QUEUE_NAME]: asQueue(dedicatedQueueMock),
   [AUTHZED_RECONCILIATION_QUEUE_NAME]: asQueue(reconciliationQueueMock),
   [DATA_RETENTION_QUEUE_NAME]: asQueue(retentionQueueMock),
+  [TAXONOMY_CONTEXT_QUEUE_NAME]: asQueue(contextQueueMock),
   [WORKFLOW_RUNS_QUEUE_NAME]: asQueue(workflowRunsQueueMock),
 }));
 const mockWorkerConstructor = vi.fn(function MockWorker(_: string, __: unknown, ___?: unknown) {
@@ -107,6 +110,7 @@ describe("@formbricks/jobs runtime", () => {
     producerConnection = createMockRedisConnection();
     queueMock = createMockQueue();
     dedicatedQueueMock = createMockQueue();
+    contextQueueMock = createMockQueue();
     retentionQueueMock = createMockQueue();
     reconciliationQueueMock = createMockQueue();
     workflowRunsQueueMock = createMockQueue();
