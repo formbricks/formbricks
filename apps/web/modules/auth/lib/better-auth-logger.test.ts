@@ -1,3 +1,4 @@
+import { BetterAuthError } from "@better-auth/core/error";
 import * as Sentry from "@sentry/nextjs";
 import { APIError } from "better-auth/api";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -199,13 +200,7 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
   test.each(["error", "warn"] as const)(
     "a %s-level log carries the cause's name and frames, never its message",
     (level) => {
-      class BetterAuthError extends Error {
-        constructor(message: string) {
-          super(message);
-          this.name = "BetterAuthError";
-        }
-      }
-      const cause = new BetterAuthError("token exchange failed for client_secret=provider-secret");
+      const cause = new TypeError("token exchange failed for client_secret=provider-secret");
 
       log(level, "Better Auth fault", cause);
 
@@ -213,7 +208,7 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
       expect(levelLogger).toHaveBeenCalledOnce();
       const [context, label] = levelLogger.mock.calls[0];
       expect(label).toBe("Better Auth fault");
-      expect(context).toEqual({ errName: "BetterAuthError", errStack: expect.any(String) });
+      expect(context).toEqual({ errName: "TypeError", errStack: expect.any(String) });
       const { errStack } = context as { errStack: string };
       // Every line is a frame, and they point at this file — the location a self-hoster needs.
       expect(errStack.split("\n").every((line) => /^\s+at /.test(line))).toBe(true);
@@ -221,6 +216,40 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
       expect(JSON.stringify(levelLogger.mock.calls)).not.toContain("provider-secret");
     }
   );
+
+  /**
+   * Better Auth's own `BetterAuthError` sets `stack = ""`, so it has no frames of its own. Where it
+   * wraps an underlying fault, that fault's name and frames are the throw site a self-hoster needs.
+   */
+  test.each(["error", "warn"] as const)(
+    "a %s-level BetterAuthError logs its class and its wrapped cause's frames, never a message",
+    (level) => {
+      const inner = new TypeError("adapter failed for client_secret=inner-secret");
+      const cause = new BetterAuthError("token exchange failed for client_secret=provider-secret", {
+        cause: inner,
+      });
+
+      log(level, "Better Auth fault", cause);
+
+      const levelLogger = contextLoggerMock[level];
+      expect(levelLogger).toHaveBeenCalledOnce();
+      const [context] = levelLogger.mock.calls[0];
+      expect(context).toEqual({
+        errName: "BetterAuthError",
+        causeErrName: "TypeError",
+        causeErrStack: expect.stringContaining("better-auth-logger.test.ts"),
+      });
+      const serialized = JSON.stringify(levelLogger.mock.calls);
+      expect(serialized).not.toContain("provider-secret");
+      expect(serialized).not.toContain("inner-secret");
+    }
+  );
+
+  test("a BetterAuthError without a wrapped cause logs its class alone", () => {
+    log("error", "Better Auth fault", new BetterAuthError("no cause for admin@example.com"));
+
+    expect(contextLoggerMock.error).toHaveBeenCalledWith({ errName: "BetterAuthError" }, "Better Auth fault");
+  });
 
   test("keeps each fault's own name, including Better Auth's classes", () => {
     log("error", "TypeError", new TypeError("Cannot read properties of null (reading 'id')"));

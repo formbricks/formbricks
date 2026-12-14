@@ -30,23 +30,48 @@ export const redactEmailsInLogMessage = (message: unknown): unknown =>
 
 const PRISMA_ERROR_CODE = /^P\d{4}$/;
 
+type TSafeErrorContext = TLoggableError & {
+  errorCode?: string;
+  causeErrName?: string;
+  causeErrStack?: string;
+};
+
+/**
+ * The name and frames of the fault an error wraps, under `cause*` keys, or nothing. Better Auth's own
+ * `BetterAuthError` sets `stack = ""` and better-call's `APIError` keeps only its header, so neither has
+ * frames of its own; where one wraps an underlying fault, that fault's frames are the throw site. One
+ * level only, and never the message, like `loggableError` itself.
+ */
+const getWrappedCauseContext = (error: Error): Pick<TSafeErrorContext, "causeErrName" | "causeErrStack"> => {
+  if (!(error.cause instanceof Error)) return {};
+  const wrapped = loggableError(error.cause);
+  if (!("errName" in wrapped)) return {};
+
+  return {
+    causeErrName: wrapped.errName,
+    ...(wrapped.errStack && { causeErrStack: wrapped.errStack }),
+  };
+};
+
 /**
  * Error and warning causes reach application logs as `loggableError` writes them: the error's name and
  * stack frames, never its message (ENG-7465). The faults that land here are mostly Better Auth's own
- * classes (`BetterAuthError`, `StateError`, `APIError`), and without their name and frames a
- * self-hoster, who has no Sentry, can't tell where one came from. Passing the Error to Pino's `err`
- * serializer instead would also emit its message, stack header and enumerable properties, any of which
- * can contain credentials supplied by an upstream provider.
+ * classes (`BetterAuthError`, `StateError`, `APIError`), and without their name and a location a
+ * self-hoster, who has no Sentry, can't tell where one came from; those classes carry no frames of
+ * their own, so the fault they wrap supplies them. Passing the Error to Pino's `err` serializer instead
+ * would also emit its message, stack header and enumerable properties, any of which can contain
+ * credentials supplied by an upstream provider.
  *
  * `stackFrames` drops the `Name [code]: message` header, so a Prisma code is added on its own, and only
  * when it has the `P####` shape.
  */
-const getSafeErrorContext = (cause: Error): TLoggableError & { errorCode?: string } => {
+const getSafeErrorContext = (cause: Error): TSafeErrorContext => {
   const code = (cause as Error & { code?: unknown }).code;
 
   return {
     ...loggableError(cause),
     ...(typeof code === "string" && PRISMA_ERROR_CODE.test(code) && { errorCode: code }),
+    ...getWrappedCauseContext(cause),
   };
 };
 
