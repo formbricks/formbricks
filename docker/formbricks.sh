@@ -532,14 +532,58 @@ read_existing_install_secrets() {
     return 1
   fi
 
+  existing_encryption_key=$(read_existing_app_secret "$rendered_config" ENCRYPTION_KEY) || return 1
+  existing_cron_secret=$(read_existing_app_secret "$rendered_config" CRON_SECRET) || return 1
+  existing_auth_secret=$(read_existing_app_secret "$rendered_config" BETTER_AUTH_SECRET) || return 1
   # An install from before the rename keeps its auth secret under the legacy key only.
-  existing_auth_secret=$(printf '%s' "$rendered_config" | rendered_compose_env_value formbricks BETTER_AUTH_SECRET) ||
-    existing_auth_secret=$(printf '%s' "$rendered_config" | rendered_compose_env_value formbricks NEXTAUTH_SECRET) ||
-    existing_auth_secret=""
-  existing_encryption_key=$(printf '%s' "$rendered_config" | rendered_compose_env_value formbricks ENCRYPTION_KEY) ||
-    existing_encryption_key=""
-  existing_cron_secret=$(printf '%s' "$rendered_config" | rendered_compose_env_value formbricks CRON_SECRET) ||
-    existing_cron_secret=""
+  if [ -z "$existing_auth_secret" ]; then
+    existing_auth_secret=$(read_existing_app_secret "$rendered_config" NEXTAUTH_SECRET) || return 1
+  fi
+}
+
+# Prints the formbricks service's value for a key from a rendered Compose model, or nothing when the key is unset or
+# empty. Fails when a value is there but cannot be read back exactly: generating a new one would lose it.
+read_existing_app_secret() {
+  local rendered_config="$1"
+  local key="$2"
+
+  if ! printf '%s' "$rendered_config" | jq -e --arg key "$key" '
+      .services.formbricks.environment[$key] | type == "string" and length > 0
+    ' >/dev/null; then
+    return 0
+  fi
+
+  if ! printf '%s' "$rendered_config" | rendered_compose_env_value formbricks "$key"; then
+    echo "❌ Could not read the existing $key exactly. Refusing to replace it." >&2
+    return 1
+  fi
+}
+
+# Reads the RustFS credentials an earlier install wrote into .env, so a rerun keeps the accounts the rustfs-data volume
+# already holds instead of switching the app to new ones (ENG-7615). Sets the rustfs_* credential variables and succeeds
+# only when all four are there.
+read_existing_rustfs_credentials() {
+  local env_file="${1:-.env}"
+  local admin_user admin_password service_user service_password
+
+  [ -f "$env_file" ] || return 1
+  admin_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_USER)
+  admin_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_PASSWORD)
+  service_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_USER)
+  service_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_PASSWORD)
+  if [ -z "$admin_user" ] || [ -z "$admin_password" ] || [ -z "$service_user" ] || [ -z "$service_password" ]; then
+    return 1
+  fi
+
+  rustfs_admin_user="$admin_user"
+  rustfs_admin_password="$admin_password"
+  rustfs_service_user="$service_user"
+  rustfs_service_password="$service_password"
+}
+
+# Prints the last `KEY=value` of a .env file as upsert_dotenv_var wrote it, unquoted and unescaped.
+read_dotenv_raw_value() {
+  awk -v key="$2" 'index($0, key "=") == 1 { value = substr($0, length(key) + 2) } END { printf "%s", value }' "$1"
 }
 
 # Writes the app's secrets into a freshly downloaded docker-compose.yml and into .env. A value read from the earlier
@@ -558,26 +602,37 @@ write_install_secrets() {
   # configuration on day one. The legacy key is still written because this script seds a docker-compose.yml freshly
   # downloaded from `stable`, so script and compose file are version-skewed by design: an older compose file has only
   # the legacy key to match.
+  # This runs under `if !`, where `set -e` is off, so every generated value and every write is checked.
   auth_secret=${existing_auth_secret:-$(openssl rand -hex 32)}
-  set_compose_secret "$compose_file" BETTER_AUTH_SECRET "$auth_secret"
-  set_compose_secret "$compose_file" NEXTAUTH_SECRET "$auth_secret"
+  encryption_key=${existing_encryption_key:-$(openssl rand -hex 32)}
+  cron_secret=${existing_cron_secret:-$(openssl rand -hex 32)}
+  if [ -z "$auth_secret" ] || [ -z "$encryption_key" ] || [ -z "$cron_secret" ]; then
+    echo "❌ Could not generate the app's secrets with openssl."
+    return 1
+  fi
+
   # Report what actually landed. An older docker-compose.yml from `stable` carries only the legacy key and the first
-  # sed matches nothing, so claiming success either way would hide an install left with an empty secret.
-  if grep -qF "BETTER_AUTH_SECRET: $(serialize_dotenv_value "$auth_secret")" "$compose_file"; then
+  # write matches nothing, so claiming success either way would hide an install left with an empty secret.
+  if set_compose_secret "$compose_file" BETTER_AUTH_SECRET "$auth_secret"; then
+    set_compose_secret "$compose_file" NEXTAUTH_SECRET "$auth_secret" || true
     report_install_secret "BETTER_AUTH_SECRET" "$existing_auth_secret"
-  elif grep -qF "NEXTAUTH_SECRET: $(serialize_dotenv_value "$auth_secret")" "$compose_file"; then
+  elif set_compose_secret "$compose_file" NEXTAUTH_SECRET "$auth_secret"; then
     report_install_secret "NEXTAUTH_SECRET" "$existing_auth_secret"
   else
     echo "❌ Could not set an auth secret in $compose_file - no BETTER_AUTH_SECRET or NEXTAUTH_SECRET line to update."
     return 1
   fi
 
-  encryption_key=${existing_encryption_key:-$(openssl rand -hex 32)}
-  set_compose_secret "$compose_file" ENCRYPTION_KEY "$encryption_key"
+  if ! set_compose_secret "$compose_file" ENCRYPTION_KEY "$encryption_key"; then
+    echo "❌ Could not set ENCRYPTION_KEY in $compose_file - no empty ENCRYPTION_KEY line to update."
+    return 1
+  fi
   report_install_secret "ENCRYPTION_KEY" "$existing_encryption_key"
 
-  cron_secret=${existing_cron_secret:-$(openssl rand -hex 32)}
-  set_compose_secret "$compose_file" CRON_SECRET "$cron_secret"
+  if ! set_compose_secret "$compose_file" CRON_SECRET "$cron_secret"; then
+    echo "❌ Could not set CRON_SECRET in $compose_file - no empty CRON_SECRET line to update."
+    return 1
+  fi
   report_install_secret "CRON_SECRET" "$existing_cron_secret"
 
   if [ -f "$env_file" ]; then
@@ -593,18 +648,21 @@ write_install_secrets() {
   fi
 }
 
-# Fills the empty `KEY:` line of a freshly downloaded docker-compose.yml. A kept secret need not be hex, so the value is
-# written as a double-quoted YAML string that Compose renders back unchanged, then escaped for sed.
+# Fills the empty `KEY:` line of a freshly downloaded docker-compose.yml, and fails when no such line took the value. A
+# kept secret need not be hex, so the value is written as a double-quoted YAML string that Compose renders back
+# unchanged, then escaped for sed.
 set_compose_secret() {
   local compose_file="$1"
   local key="$2"
   local scalar
+  local sed_scalar
 
   scalar=$(serialize_dotenv_value "$3")
-  scalar=${scalar//\\/\\\\}
-  scalar=${scalar//&/\\&}
-  scalar=${scalar//|/\\|}
-  sed -i "/${key}:$/s|${key}:.*|${key}: ${scalar}|" "$compose_file"
+  sed_scalar=${scalar//\\/\\\\}
+  sed_scalar=${sed_scalar//&/\\&}
+  sed_scalar=${sed_scalar//|/\\|}
+  sed -i "/${key}:$/s|${key}:.*|${key}: ${sed_scalar}|" "$compose_file" || return 1
+  grep -qF "${key}: ${scalar}" "$compose_file"
 }
 
 report_install_secret() {
@@ -697,7 +755,7 @@ write_generated_env_file() (
   if [ -f "$env_file" ]; then
     awk '
       /^[[:space:]]*(export[[:space:]]+)?(POSTGRES_PASSWORD|POSTGRES_PASSWORD_URL_ENCODED|CUBEJS_JWT_ISSUER|CUBEJS_JWT_AUDIENCE)[[:space:]]*=/ { next }
-      /^[[:space:]]*(export[[:space:]]+)?(HUB_API_KEY|CUBEJS_API_SECRET)[[:space:]]*=[[:space:]]*("")?[[:space:]]*$/ { next }
+      /^[[:space:]]*(export[[:space:]]+)?(HUB_API_KEY|CUBEJS_API_SECRET)[[:space:]]*=[[:space:]]*(""|\047\047)?[[:space:]]*$/ { next }
       { print }
     ' "$env_file" >"$tmp_file"
   fi
@@ -1216,11 +1274,15 @@ EOT
       read -p "🔗 Enter the files subdomain for object storage (e.g., $default_files_domain): " files_domain
       if [[ -z $files_domain ]]; then files_domain="$default_files_domain"; fi
 
-      echo "🔑 Generating RustFS credentials..."
-      rustfs_admin_user="formbricks-$(openssl rand -hex 4)"
-      rustfs_admin_password=$(openssl rand -base64 20)
-      rustfs_service_user="formbricks-service-$(openssl rand -hex 4)"
-      rustfs_service_password=$(openssl rand -base64 20)
+      if read_existing_rustfs_credentials ".env"; then
+        echo "🔑 Keeping the existing RustFS credentials from .env."
+      else
+        echo "🔑 Generating RustFS credentials..."
+        rustfs_admin_user="formbricks-$(openssl rand -hex 4)"
+        rustfs_admin_password=$(openssl rand -base64 20)
+        rustfs_service_user="formbricks-service-$(openssl rand -hex 4)"
+        rustfs_service_password=$(openssl rand -base64 20)
+      fi
       rustfs_bucket_name="formbricks-uploads"
       rustfs_policy_name="formbricks-policy"
       

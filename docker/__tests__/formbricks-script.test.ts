@@ -3193,7 +3193,10 @@ write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
     expect(env.get("AUTHZED_TOKEN")).toBe("existing-authzed-token");
     expect(env.get("AUTHZED_DATABASE_PASSWORD")).toBe("existing-authzed-password");
 
-    writeFileSync(envPath, 'POSTGRES_PASSWORD="old-password"\nHUB_API_KEY=\nCUBEJS_API_SECRET=""\n');
+    writeFileSync(
+      envPath,
+      'POSTGRES_PASSWORD="old-password"\nHUB_API_KEY=\nCUBEJS_API_SECRET=""\nexport HUB_API_KEY=\'\'\n'
+    );
     writeGeneratedEnvFile(envPath, "old-password");
     const filled = readFileSync(envPath, "utf8");
 
@@ -3217,7 +3220,7 @@ write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
         formbricksScriptPath,
         installationDir,
       ],
-      { encoding: "utf8" }
+      { encoding: "utf8", env: getDockerComposeProcessEnv(), timeout: 30_000 }
     );
 
     expect(result.status).toBe(0);
@@ -3225,5 +3228,91 @@ write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
       "Kept the existing PostgreSQL password and generated Hub, Cube, and AuthZed secrets in .env."
     );
     expect(result.stdout).not.toContain("AuthZed credentials");
+  });
+  dockerComposeTest("refuses to replace an existing secret it cannot read back exactly", () => {
+    const installationDir = createTempDir();
+    writeFileSync(join(installationDir, ".env"), withRequiredComposeEnv("POSTGRES_PASSWORD=password\n"));
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      readFileSync(dockerComposeTemplatePath, "utf8").replace(
+        /^ {4}ENCRYPTION_KEY:$/m,
+        () => '    ENCRYPTION_KEY: "first-line\\nsecond-line"'
+      )
+    );
+
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"; cd "$2"; read_existing_install_secrets docker-compose.yml .env',
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+      ],
+      { encoding: "utf8", env: getDockerComposeProcessEnv(), timeout: 30_000 }
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "Could not read the existing ENCRYPTION_KEY exactly. Refusing to replace it."
+    );
+  });
+
+  test("install_formbricks reads the existing secrets before it downloads docker-compose.yml again", () => {
+    const script = readFileSync(formbricksScriptPath, "utf8");
+    const install = script.slice(
+      script.indexOf("install_formbricks() {"),
+      script.indexOf("uninstall_formbricks() {")
+    );
+    const readSecrets = install.indexOf('read_existing_install_secrets "docker-compose.yml" ".env"');
+    const download = install.indexOf("curl -fsSL -o docker-compose.yml");
+    const writeSecrets = install.indexOf('write_install_secrets "docker-compose.yml" ".env"');
+
+    expect(readSecrets).toBeGreaterThan(-1);
+    expect(readSecrets).toBeLessThan(download);
+    expect(writeSecrets).toBeGreaterThan(download);
+    expect(install).not.toMatch(/(AUTH_SECRET|ENCRYPTION_KEY|CRON_SECRET)[^\n]*openssl rand/);
+  });
+
+  test("a rerun keeps the RustFS credentials .env holds, and generates them only when one is missing", () => {
+    const envPath = join(createTempDir(), ".env");
+    const readCredentials = () =>
+      spawnSync(
+        "bash",
+        [
+          "-c",
+          'source "$1"; read_existing_rustfs_credentials "$2" || exit 3; printf "%s|%s|%s|%s" "$rustfs_admin_user" "$rustfs_admin_password" "$rustfs_service_user" "$rustfs_service_password"',
+          "bash",
+          formbricksScriptPath,
+          envPath,
+        ],
+        { encoding: "utf8" }
+      );
+    writeFileSync(
+      envPath,
+      [
+        "FORMBRICKS_RUSTFS_ADMIN_USER=formbricks-1a2b3c4d",
+        "FORMBRICKS_RUSTFS_ADMIN_PASSWORD=ab+c/d=",
+        "FORMBRICKS_RUSTFS_SERVICE_USER=formbricks-service-5e6f7a8b",
+        "FORMBRICKS_RUSTFS_SERVICE_PASSWORD=ef/gh+ij==",
+        "",
+      ].join("\n")
+    );
+
+    const kept = readCredentials();
+    expect(kept.status).toBe(0);
+    expect(kept.stdout).toBe("formbricks-1a2b3c4d|ab+c/d=|formbricks-service-5e6f7a8b|ef/gh+ij==");
+
+    writeFileSync(envPath, "FORMBRICKS_RUSTFS_ADMIN_USER=formbricks-1a2b3c4d\n");
+    expect(readCredentials().status).toBe(3);
+
+    const script = readFileSync(formbricksScriptPath, "utf8");
+    const install = script.slice(
+      script.indexOf("install_formbricks() {"),
+      script.indexOf("uninstall_formbricks() {")
+    );
+    expect(install.indexOf('if read_existing_rustfs_credentials ".env"; then')).toBeLessThan(
+      install.indexOf("rustfs_admin_password=$(openssl rand -base64 20)")
+    );
   });
 });
