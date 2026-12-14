@@ -5,6 +5,7 @@ interface FormbricksLogoProps {
 export const FormbricksLogo = ({ className }: FormbricksLogoProps) => {
   return (
     <svg
+      aria-label="Formbricks"
       width="220"
       height="220"
       viewBox="0 0 220 220"

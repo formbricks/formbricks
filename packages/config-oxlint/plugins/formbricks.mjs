@@ -1586,6 +1586,55 @@ const sharedUiControl = {
   },
 };
 
+/*
+ * An inline `<svg>` is either named for assistive technology (`aria-label`, `aria-labelledby`, a `<title>`
+ * child) or hidden from it (`aria-hidden`). jsx-a11y has no rule for `<svg>`, so a bare one passed lint
+ * and surfaced only in SonarCloud (S1077). A spread passes: the caller decides through its props.
+ */
+const svgAccessibleName = {
+  meta: {
+    type: "problem",
+    docs: { description: "Name an inline <svg> or hide it from assistive technology." },
+    schema: [],
+  },
+  create(context) {
+    const literalOf = (value) => (value?.type === "JSXExpressionContainer" ? value.expression : value);
+    const attributeOf = (node, name) =>
+      node.attributes.find((attribute) => attribute.type === "JSXAttribute" && attribute.name.name === name);
+    // `aria-hidden`, `aria-hidden="true"` and `aria-hidden={true}` hide; a computed value may.
+    const isHidden = (node) => {
+      const attribute = attributeOf(node, "aria-hidden");
+      if (!attribute) return false;
+      const literal = literalOf(attribute.value);
+      return !(literal?.type === "Literal" && (literal.value === false || literal.value === "false"));
+    };
+    const isNamedBy = (node, name) => {
+      const attribute = attributeOf(node, name);
+      return Boolean(attribute) && literalOf(attribute.value)?.value !== "";
+    };
+    const hasTitleChild = (element) =>
+      element.children.some(
+        (child) => child.type === "JSXElement" && child.openingElement.name.name === "title"
+      );
+    return {
+      JSXElement(node) {
+        const opening = node.openingElement;
+        if (opening.name.type !== "JSXIdentifier" || opening.name.name !== "svg") return;
+        if (opening.attributes.some((attribute) => attribute.type === "JSXSpreadAttribute")) return;
+        if (isHidden(opening) || isNamedBy(opening, "aria-label") || isNamedBy(opening, "aria-labelledby")) {
+          return;
+        }
+        if (hasTitleChild(node)) return;
+        context.report({
+          node: opening,
+          message:
+            'Hide a decorative <svg> with aria-hidden="true", or name one that carries meaning with `aria-label`, `aria-labelledby` or a <title> child.',
+        });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "formbricks" },
   rules: {
@@ -1597,5 +1646,6 @@ export default {
     "prefer-read-only-props": preferReadOnlyProps,
     "restricted-syntax": restrictedSyntax,
     "shared-ui-control": sharedUiControl,
+    "svg-accessible-name": svgAccessibleName,
   },
 };

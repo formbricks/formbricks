@@ -6,6 +6,7 @@ export const LoadingSpinner = ({ className = "h-6 w-6" }: { readonly className?:
   return (
     <div className="flex h-full w-full items-center justify-center">
       <svg
+        aria-hidden="true"
         className={cn("m-2 animate-spin text-slate-700", className)}
         xmlns="http://www.w3.org/2000/svg"
         fill="none"

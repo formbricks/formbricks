@@ -90,7 +90,9 @@ Notes:
   file in the config instead.
   Every rule except the vitest one skips test files, as Sonar does. The type-aware ones
   join only the tiers that compose `sonarParityTyped()` (library, react, react-hooks, next).
-  `jsx-a11y/no-aria-hidden-on-focusable` (`a11yParity`) is an error in every tier that loads jsx-a11y.
+  `jsx-a11y/no-aria-hidden-on-focusable` and `formbricks/svg-accessible-name` (`a11yParity`) are errors
+  in every tier that loads jsx-a11y: an inline `<svg>` carries `aria-hidden`, a name (`aria-label`,
+  `aria-labelledby`, a `<title>` child) or a props spread (S1077, which jsx-a11y has no rule for).
 - Stale disable directives are errors repo-wide (`reportUnusedDisableDirectives` in the root
   `oxlint.config.ts`). oxlint honours `eslint-disable` comments as well as its own `oxlint-disable`.
 - `jsx-a11y` runs at its recommended (error) severity in both the `react` and `react-hooks` tiers, so
