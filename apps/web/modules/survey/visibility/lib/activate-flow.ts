@@ -33,8 +33,9 @@ export type TActivationStep =
  * The Activate dialog's next step. Either choice is stored first, Restricted included: the dialog
  * opens on the effective visibility, which still reads restricted while a workspace grant is stored
  * but not in effect yet, and only writing `restricted` stops that grant from landing (ENG-7365).
- * A pending grant (503) after choosing Visible does not block activation — it finishes on its own —
- * while the feature being off, or any other failure, stops before anything is activated.
+ * A pending change (503) does not block activation — it is stored and finishes on its own, as the
+ * Collaborate modal reads it — while the feature being off, or any other failure, stops before
+ * anything is activated.
  */
 export const planActivation = (
   choice: TSurveyVisibility,
@@ -44,6 +45,6 @@ export const planActivation = (
   if (outcome.ok) return { kind: "activate", pending: false };
 
   const errorKind = classifyVisibilityError(outcome.error);
-  if (errorKind === "pending" && choice === "workspace") return { kind: "activate", pending: true };
+  if (errorKind === "pending") return { kind: "activate", pending: true };
   return { kind: "abort", hideControls: errorKind === "not_enabled" };
 };

@@ -49,7 +49,6 @@ describe("planActivation", () => {
   test.each([
     ["a blocked change", apiError(409, "visibility_blocked_by_connections")],
     ["a survey without an author", apiError(422, "visibility_change_not_allowed")],
-    ["an unexpected pending answer", apiError(503, "projection_pending")],
     ["a server error", apiError(500)],
     ["a network failure", new Error("offline")],
   ])("restricted stops without activating on %s", (_label, error) => {
@@ -70,8 +69,8 @@ describe("planActivation", () => {
     expect(planActivation("workspace", { ok: true })).toEqual({ kind: "activate", pending: false });
   });
 
-  test("a pending grant does not block activation", () => {
-    expect(planActivation("workspace", { ok: false, error: apiError(503, "projection_pending") })).toEqual({
+  test.each(["workspace", "restricted"] as const)("a pending %s change does not block activation", (choice) => {
+    expect(planActivation(choice, { ok: false, error: apiError(503, "projection_pending") })).toEqual({
       kind: "activate",
       pending: true,
     });
