@@ -196,6 +196,19 @@ describe("deleteSurveyRowsInBatches", () => {
     ]);
   });
 
+  test("retries an aborted response batch without counting it against the cap", async () => {
+    vi.mocked(prisma.$executeRaw)
+      .mockResolvedValueOnce(2)
+      .mockRejectedValueOnce(new Error("deadlock detected"))
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(0);
+
+    await expect(deleteSurveyRowsInBatches(surveyId, 2)).resolves.toEqual({ responses: 5, displays: 0 });
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(5);
+    expect(prisma.response.findFirst).not.toHaveBeenCalled();
+  });
+
   test("finishes when the final allowed batch exactly empties each table", async () => {
     vi.mocked(prisma.$executeRaw).mockResolvedValue(2);
     vi.mocked(prisma.response.findFirst).mockResolvedValueOnce(null);
@@ -235,6 +248,31 @@ describe("deleteSurveyInvitesInBatches", () => {
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(sqlOf(vi.mocked(prisma.$executeRaw).mock.calls[0])).toContain(`DELETE FROM "SurveyInvite"`);
+  });
+
+  test("retries a plain invite delete when its response cascade deadlocks", async () => {
+    const deadlock = new Error("transaction aborted", { cause: { originalCode: "40P01" } });
+    vi.mocked(prisma.$executeRaw).mockRejectedValueOnce(deadlock).mockResolvedValueOnce(1);
+
+    await expect(deleteSurveyInvitesInBatches(surveyId)).resolves.toBe(1);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
+  });
+
+  test("stops after three aborted invite transactions when capturing upload keys", async () => {
+    withFlatKeyReader();
+    const deadlock = new Error("deadlock detected");
+    vi.mocked(prisma.$transaction).mockRejectedValue(deadlock);
+
+    await expect(deleteSurveyInvitesInBatches(surveyId)).rejects.toBe(deadlock);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(3);
+  });
+
+  test("does not retry a connection loss with unknown commit status", async () => {
+    const lost = new Error("connection lost");
+    vi.mocked(prisma.$executeRaw).mockRejectedValue(lost);
+
+    await expect(deleteSurveyInvitesInBatches(surveyId)).rejects.toBe(lost);
+    expect(prisma.$executeRaw).toHaveBeenCalledOnce();
   });
 
   test("finishes on exactly the last allowed invite batch without issuing another delete", async () => {

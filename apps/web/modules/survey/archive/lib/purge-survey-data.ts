@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import { enqueueResponseFilesDeletionCleanup } from "@/modules/deletion-cleanup/lib/enqueue";
 import { getSurveyFlatFileKeyReader } from "@/modules/storage/lib/survey-response-files";
 import {
@@ -209,7 +210,9 @@ const deleteInBatches = async (
 ): Promise<number> => {
   let total = 0;
   for (let batch = 0; batch < SURVEY_PURGE_MAX_ROW_BATCHES; batch += 1) {
-    const deleted = await deleteBatch();
+    // A response trigger locks its invite, while an overlapping invite delete locks the invite first.
+    // Retry only the aborted batch, including any cleanup writes. Count it once, after commit.
+    const deleted = await retryOnTransactionConflict(deleteBatch);
     total += deleted;
     if (deleted < batchSize) return total;
   }
