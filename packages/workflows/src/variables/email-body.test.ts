@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { WORKFLOW_RENDER_LIMITS } from "../types/limits";
 import type { TWorkflowRunContext } from "./context";
 import {
   findWorkflowEmailLinkTargets,
@@ -6,6 +7,7 @@ import {
   hasInvalidWorkflowEmailLinkTarget,
   renderWorkflowEmailBody,
 } from "./email-body";
+import { WORKFLOW_TRUNCATION_MARKER, createWorkflowTextBudget } from "./insert";
 
 const INVITE_LINK = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&source=crm";
 const INVITE_LINK_HTML = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
@@ -20,6 +22,8 @@ const context: TWorkflowRunContext = {
 
 const token = (path: string, fallback = "") => `#recall:${path}/fallback:${fallback}#`;
 const linkToken = token("steps.invite.surveyInviteLink");
+// What the budget counts: the link as it goes into the email, escaped.
+const ESCAPED_INVITE_LINK = INVITE_LINK.replaceAll("&", "&amp;");
 
 describe("renderWorkflowEmailBody", () => {
   test("escapes inserted values as HTML and hands response tokens to survey recall", () => {
@@ -123,5 +127,88 @@ describe("a link shown as a button (ENG-7920)", () => {
 
   test("it is sent with the link filled in and its marker kept", () => {
     expect(renderWorkflowEmailBody(button(linkToken), context)).toBe(button(INVITE_LINK_HTML));
+  });
+});
+
+describe("renderWorkflowEmailBody budget (ENG-7940)", () => {
+  test("a long escaped value repeated many times stays within the budget, cut with the marker", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const quotes: TWorkflowRunContext = {
+      payload: { quotes: '"'.repeat(1024 * 1024) },
+      response: { data: {} },
+      steps: {},
+    };
+
+    const body = renderWorkflowEmailBody(token("payload.quotes").repeat(50), quotes);
+
+    expect(body.length).toBeLessThanOrEqual(max + 50 * WORKFLOW_TRUNCATION_MARKER.length);
+    expect(body.startsWith("&quot;".repeat(10))).toBe(true);
+    expect(body).not.toMatch(/&[a-z#0-9]*…/);
+  });
+
+  test("an invite link past the budget is left out whole, never cut into a broken address", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(max - 10) } };
+
+    const body = renderWorkflowEmailBody(`${token("payload.filler")}${linkToken}`, full);
+
+    expect(body).toBe("a".repeat(max - 10));
+    expect(body).not.toContain("<a ");
+  });
+
+  test("a link left out spends nothing: a shorter value after it still goes in whole", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(max - 10), name: "Ana" } };
+
+    const body = renderWorkflowEmailBody(
+      `${token("payload.filler")}${linkToken}${token("payload.name")}`,
+      full
+    );
+
+    expect(body).toBe(`${"a".repeat(max - 10)}Ana`);
+  });
+
+  test("a link one character over what is left is left out, and its room stays for later values", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const fillerLength = max - ESCAPED_INVITE_LINK.length + 1;
+    const full: TWorkflowRunContext = {
+      ...context,
+      payload: { filler: "a".repeat(fillerLength), name: "A" },
+    };
+
+    const body = renderWorkflowEmailBody(
+      `${token("payload.filler")}${linkToken}${token("payload.name")}`,
+      full
+    );
+
+    expect(body).toBe(`${"a".repeat(fillerLength)}A`);
+  });
+
+  test("a link that fits exactly goes in whole", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const fillerLength = max - ESCAPED_INVITE_LINK.length;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(fillerLength) } };
+
+    const body = renderWorkflowEmailBody(`${token("payload.filler")}${linkToken}`, full);
+
+    expect(body).toBe(
+      `${"a".repeat(fillerLength)}<a href="${ESCAPED_INVITE_LINK}">${ESCAPED_INVITE_LINK}</a>`
+    );
+  });
+
+  test("a link left out marks the body as cut, so the step logs it", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(max - 10) } };
+    const budget = createWorkflowTextBudget(undefined, { html: true });
+
+    renderWorkflowEmailBody(`${token("payload.filler")}${linkToken}`, full, { budget });
+
+    expect(budget.isTruncated()).toBe(true);
+  });
+
+  test("response tokens are left for survey recall and cost nothing here", () => {
+    expect(renderWorkflowEmailBody(token("response.q1").repeat(3), context)).toBe(
+      "#recall:q1/fallback:#".repeat(3)
+    );
   });
 });

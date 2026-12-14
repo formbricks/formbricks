@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { type TWorkflowRunContext } from "./context";
-import { WorkflowTemplateError } from "./insert";
+import { WorkflowTemplateError, createWorkflowPayloadBudget } from "./insert";
 import { findWorkflowUrlTemplateIssue, isWorkflowUrlPathPosition, renderWorkflowUrlPath } from "./url-path";
 
 const token = (path: string, fallback = "") => `#recall:${path}/fallback:${fallback}#`;
@@ -123,5 +123,14 @@ describe("renderWorkflowUrlPath", () => {
 
   test("fails when the filled-in URL is over 2 KB", () => {
     expect(() => render("a".repeat(2100))).toThrow("at most 2048 bytes");
+  });
+
+  test("counts the values it fills in against the step's budget", () => {
+    const budget = createWorkflowPayloadBudget(10);
+
+    expect(renderWorkflowUrlPath(`${BASE}${ID}`, withId("a".repeat(10)), budget)).toBe(
+      `${BASE}${"a".repeat(10)}`
+    );
+    expect(() => renderWorkflowUrlPath(`${BASE}${ID}`, withId("b"), budget)).toThrow("at most 10 characters");
   });
 });

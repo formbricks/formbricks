@@ -1,6 +1,5 @@
 import { Queue } from "bullmq";
-import type IORedis from "ioredis";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   ATTACHMENT_EXPORT_JOB_OPTIONS,
   ATTACHMENT_EXPORT_QUEUE_NAME,
@@ -8,11 +7,11 @@ import {
   AUTHZED_RECONCILIATION_QUEUE_NAME,
   DATA_RETENTION_QUEUE_NAME,
   JOBS_DEFAULT_JOB_OPTIONS,
-  JOBS_DEFAULT_JOB_SCHEDULER_TEMPLATE_OPTIONS,
   JOBS_PREFIX,
   JOBS_QUEUE_NAME,
   JOBS_QUEUE_NAMES,
   JOB_NAMES,
+  TAXONOMY_CONTEXT_QUEUE_NAME,
   WEBHOOK_DELIVERY_JOB_OPTIONS,
   WORKFLOW_RUNS_QUEUE_NAME,
 } from "./constants";
@@ -27,139 +26,26 @@ import {
   enqueueWorkflowRunJob,
   getBackgroundJobProducer,
   getJobsQueue,
-  recurringJobs,
   resetJobsQueueFactory,
   scheduleTestLogJobAt,
-  upsertRecurringTestLogJobSchedule,
 } from "./queue";
-import { getRecurringJobSchedulerId } from "./schedules";
-
-const {
+import {
   mockCloseRedisConnection,
+  mockConnection,
   mockLoggerError,
-  mockLoggerInfo,
   mockQueueAdd,
   mockQueueClose,
   mockQueueOn,
-  mockQueueRemoveJobScheduler,
-  mockQueueUpsertJobScheduler,
   mockQueueWaitUntilReady,
-} = vi.hoisted(() => ({
-  mockCloseRedisConnection: vi.fn(),
-  mockLoggerError: vi.fn(),
-  mockLoggerInfo: vi.fn(),
-  mockQueueAdd: vi.fn(),
-  mockQueueClose: vi.fn(),
-  mockQueueOn: vi.fn(),
-  mockQueueRemoveJobScheduler: vi.fn(),
-  mockQueueUpsertJobScheduler: vi.fn(),
-  mockQueueWaitUntilReady: vi.fn(),
-}));
-
-const mockConnection = {
-  on: vi.fn(),
-  quit: vi.fn().mockResolvedValue(undefined),
-  disconnect: vi.fn(),
-  status: "ready",
-} as unknown as IORedis;
-
-const responsePipelineJobData = {
-  workspaceId: "cm8cmpnjj000108jfdr9dfqe8",
-  event: "responseCreated" as const,
-  response: {
-    contact: null,
-    contactAttributes: null,
-    createdAt: new Date("2026-04-07T10:00:00.000Z"),
-    data: {},
-    displayId: null,
-    endingId: null,
-    finished: false,
-    id: "cm8cmpnjj000108jfdr9dfqe6",
-    language: null,
-    meta: {},
-    singleUseId: null,
-    surveyId: "cm8cmpnjj000108jfdr9dfqe7",
-    tags: [],
-    updatedAt: new Date("2026-04-07T10:00:00.000Z"),
-    variables: {},
-  },
-  surveyId: "cm8cmpnjj000108jfdr9dfqe7",
-};
-
-const surveySchedulingJobData = {
-  scope: "global" as const,
-};
-
-const workflowRunJobData = {
-  workflowRunId: "cm8cmpnjj000108jfdr9wrun1",
-  workflowId: "cm8cmpnjj000108jfdr9wflo1",
-  workspaceId: "cm8cmpnjj000108jfdr9wksp1",
-};
-
-const webhookDeliveryJobData = {
-  webhookId: "cm8cmpnjj000108jfdr9whk01",
-  workspaceId: responsePipelineJobData.workspaceId,
-  surveyId: responsePipelineJobData.surveyId,
-  event: "responseFinished" as const,
-  webhookMessageId: "f".repeat(64),
-  response: responsePipelineJobData.response,
-  survey: {
-    name: "Survey",
-    type: "link" as const,
-    status: "inProgress" as const,
-    createdAt: new Date("2026-04-01T00:00:00.000Z"),
-    updatedAt: new Date("2026-04-07T00:00:00.000Z"),
-  },
-};
-
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    error: mockLoggerError,
-    info: mockLoggerInfo,
-    warn: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
-vi.mock("./connection", () => ({
-  createProducerConnection: vi.fn(() => mockConnection),
-  getRedisUrlFromEnv: vi.fn(() => "redis://localhost:6379"),
-  closeRedisConnection: mockCloseRedisConnection.mockResolvedValue(undefined),
-}));
-
-vi.mock("bullmq", () => ({
-  // Every queue instance shares these mocks; `mock.contexts` records the instance each call was made on,
-  // which is how a test tells the default queue from the dedicated one (see `queueNamesOf`).
-  Queue: vi.fn(function MockQueue(name: string) {
-    mockQueueWaitUntilReady.mockResolvedValue(undefined);
-
-    return {
-      name,
-      add: mockQueueAdd,
-      close: mockQueueClose,
-      on: mockQueueOn,
-      removeJobScheduler: mockQueueRemoveJobScheduler,
-      upsertJobScheduler: mockQueueUpsertJobScheduler,
-      waitUntilReady: mockQueueWaitUntilReady,
-    };
-  }),
-}));
-
-/** The queue each recorded call of a shared queue-method mock was made on, in call order. */
-const queueNamesOf = (mock: { mock: { contexts: unknown[] } }): string[] =>
-  mock.mock.contexts.map((context) => (context as { name: string }).name);
+  queueNamesOf,
+  registerJobTestHooks,
+  responsePipelineJobData,
+  webhookDeliveryJobData,
+  workflowRunJobData,
+} from "./queue.test-fixture";
 
 describe("@formbricks/jobs queue helpers", () => {
-  beforeEach(async () => {
-    await resetJobsQueueFactory();
-    vi.clearAllMocks();
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-04-07T10:00:00.000Z"));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+  registerJobTestHooks();
 
   test("creates the shared queue with the expected defaults", () => {
     createJobsQueue({ connection: mockConnection });
@@ -230,6 +116,7 @@ describe("@formbricks/jobs queue helpers", () => {
       Object.values(backgroundJobDefinitions).map((definition) => [definition.name, definition.queueName])
     );
     const dedicated: Record<string, string> = {
+      [JOB_NAMES.taxonomyContextDelivery]: TAXONOMY_CONTEXT_QUEUE_NAME,
       [JOB_NAMES.authzedProjectionDelivery]: AUTHZED_PROJECTION_QUEUE_NAME,
       [JOB_NAMES.authzedReconciliationAudit]: AUTHZED_RECONCILIATION_QUEUE_NAME,
       [JOB_NAMES.authzedSurveyAudit]: AUTHZED_RECONCILIATION_QUEUE_NAME,
@@ -242,118 +129,6 @@ describe("@formbricks/jobs queue helpers", () => {
     for (const [jobName, queueName] of Object.entries(queueNameByJob)) {
       expect(queueName, jobName).toBe(dedicated[jobName] ?? JOBS_QUEUE_NAME);
     }
-  });
-
-  test("upserts the data retention sweep schedule on its own queue, then retires the legacy one", async () => {
-    mockQueueUpsertJobScheduler.mockResolvedValue({ id: "sweep-1" });
-    mockQueueRemoveJobScheduler.mockResolvedValue(false);
-
-    await recurringJobs.dataRetentionSweep.upsert({ cronPattern: "0 1 * * *", kind: "cron" });
-
-    expect(queueNamesOf(mockQueueUpsertJobScheduler)).toEqual([DATA_RETENTION_QUEUE_NAME]);
-    expect(queueNamesOf(mockQueueRemoveJobScheduler)).toEqual([JOBS_QUEUE_NAME]);
-  });
-
-  test.each([
-    ["authzedReconciliationAudit", 6 * 60 * 60 * 1_000],
-    ["authzedSurveyAudit", 24 * 60 * 60 * 1_000],
-  ] as const)(
-    "upserts the %s schedule on the AuthZed reconciliation queue, then retires the legacy one",
-    async (key, everyMs) => {
-      mockQueueUpsertJobScheduler.mockResolvedValue({ id: `${key}-1` });
-      mockQueueRemoveJobScheduler.mockResolvedValue(true);
-
-      await recurringJobs[key].upsert({ everyMs, kind: "every" });
-
-      expect(queueNamesOf(mockQueueUpsertJobScheduler)).toEqual([AUTHZED_RECONCILIATION_QUEUE_NAME]);
-      expect(queueNamesOf(mockQueueRemoveJobScheduler)).toEqual([JOBS_QUEUE_NAME]);
-      expect(mockQueueUpsertJobScheduler.mock.invocationCallOrder[0]).toBeLessThan(
-        mockQueueRemoveJobScheduler.mock.invocationCallOrder[0]
-      );
-    }
-  );
-
-  test("upserts the AuthZed delivery schedule on its own queue, then retires the legacy one", async () => {
-    mockQueueUpsertJobScheduler.mockResolvedValue({ id: "delivery-1" });
-    mockQueueRemoveJobScheduler.mockResolvedValue(true);
-
-    await recurringJobs.authzedProjectionDelivery.upsert({ everyMs: 5_000, kind: "every" });
-
-    const schedulerId = "authzed-projection.deliver:global:authzed-projection-delivery";
-    expect(mockQueueUpsertJobScheduler).toHaveBeenCalledOnce();
-    expect(mockQueueUpsertJobScheduler).toHaveBeenCalledWith(
-      schedulerId,
-      { endDate: undefined, every: 5_000, limit: undefined, startDate: undefined },
-      expect.objectContaining({ name: JOB_NAMES.authzedProjectionDelivery })
-    );
-    expect(queueNamesOf(mockQueueUpsertJobScheduler)).toEqual([AUTHZED_PROJECTION_QUEUE_NAME]);
-    // The scheduler a previous build left on the default queue is removed by the same id…
-    expect(mockQueueRemoveJobScheduler).toHaveBeenCalledExactlyOnceWith(schedulerId);
-    expect(queueNamesOf(mockQueueRemoveJobScheduler)).toEqual([JOBS_QUEUE_NAME]);
-    // …and only after the new one exists, so the job is never left without a schedule.
-    expect(mockQueueUpsertJobScheduler.mock.invocationCallOrder[0]).toBeLessThan(
-      mockQueueRemoveJobScheduler.mock.invocationCallOrder[0]
-    );
-    expect(mockLoggerInfo).toHaveBeenCalledWith(
-      {
-        jobName: JOB_NAMES.authzedProjectionDelivery,
-        legacyQueueName: JOBS_QUEUE_NAME,
-        queueName: AUTHZED_PROJECTION_QUEUE_NAME,
-        schedulerId,
-      },
-      "Removed legacy BullMQ schedule from the default queue"
-    );
-  });
-
-  test("treats an absent legacy schedule as already retired", async () => {
-    mockQueueUpsertJobScheduler.mockResolvedValue({ id: "delivery-1" });
-    mockQueueRemoveJobScheduler.mockResolvedValue(false);
-
-    await expect(
-      recurringJobs.authzedProjectionDelivery.upsert({ everyMs: 5_000, kind: "every" })
-    ).resolves.toEqual({ id: "delivery-1" });
-
-    expect(mockQueueRemoveJobScheduler).toHaveBeenCalledOnce();
-    expect(mockLoggerInfo).not.toHaveBeenCalled();
-  });
-
-  test("fails the upsert when the legacy schedule cannot be retired, so registration retries it", async () => {
-    const redisError = new Error("redis down");
-    mockQueueUpsertJobScheduler.mockResolvedValue({ id: "delivery-1" });
-    mockQueueRemoveJobScheduler.mockRejectedValueOnce(redisError);
-
-    await expect(
-      recurringJobs.authzedProjectionDelivery.upsert({ everyMs: 5_000, kind: "every" })
-    ).rejects.toThrow("redis down");
-
-    expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: redisError, jobName: JOB_NAMES.authzedProjectionDelivery }),
-      "Failed to upsert BullMQ AuthZed projection delivery schedule"
-    );
-  });
-
-  test("leaves the default queue alone for jobs that never moved", async () => {
-    mockQueueUpsertJobScheduler.mockResolvedValue({ id: "drain-1" });
-
-    await recurringJobs.deletionCleanupDrain.upsert({ everyMs: 300_000, kind: "every" });
-
-    expect(queueNamesOf(mockQueueUpsertJobScheduler)).toEqual([JOBS_QUEUE_NAME]);
-    expect(mockQueueRemoveJobScheduler).not.toHaveBeenCalled();
-  });
-
-  test("removes the AuthZed delivery schedule from its own queue and the legacy one", async () => {
-    // Only the legacy queue still holds the scheduler. Keyed on the queue rather than call order, so a
-    // routing regression fails this test instead of leaking queued return values into the next one.
-    mockQueueRemoveJobScheduler.mockImplementation(function (this: { name: string }) {
-      return Promise.resolve(this.name === JOBS_QUEUE_NAME);
-    });
-
-    await expect(recurringJobs.authzedProjectionDelivery.remove()).resolves.toBe(true);
-
-    expect(queueNamesOf(mockQueueRemoveJobScheduler)).toEqual([
-      AUTHZED_PROJECTION_QUEUE_NAME,
-      JOBS_QUEUE_NAME,
-    ]);
   });
 
   test("enqueues the test log job with the shared queue", async () => {
@@ -585,144 +360,6 @@ describe("@formbricks/jobs queue helpers", () => {
     );
   });
 
-  test("upserts a recurring scheduler using engine-neutral schedule types", async () => {
-    mockQueueUpsertJobScheduler.mockResolvedValue({
-      id: "job-4",
-      name: JOB_NAMES.testLog,
-      queueName: JOBS_QUEUE_NAME,
-    });
-
-    await upsertRecurringTestLogJobSchedule(
-      {
-        scheduleId: "nightly-test-log",
-        scope: "environment_123",
-      },
-      {
-        cronPattern: "0 2 * * *",
-        kind: "cron",
-        timeZone: "UTC",
-      },
-      { message: "hello recurring world" }
-    );
-
-    expect(mockQueueUpsertJobScheduler).toHaveBeenCalledWith(
-      getRecurringJobSchedulerId(JOB_NAMES.testLog, {
-        scheduleId: "nightly-test-log",
-        scope: "environment_123",
-      }),
-      {
-        endDate: undefined,
-        immediately: undefined,
-        limit: undefined,
-        pattern: "0 2 * * *",
-        startDate: undefined,
-        tz: "UTC",
-      },
-      {
-        data: { message: "hello recurring world" },
-        name: JOB_NAMES.testLog,
-        opts: JOBS_DEFAULT_JOB_SCHEDULER_TEMPLATE_OPTIONS,
-      }
-    );
-  });
-
-  test("upserts a recurring schedule through its handle using an every schedule", async () => {
-    mockQueueUpsertJobScheduler.mockResolvedValue({
-      id: "job-reconcile-1",
-      name: JOB_NAMES.workflowRunReconcile,
-      queueName: JOBS_QUEUE_NAME,
-    });
-
-    await recurringJobs.workflowRunReconcile.upsert({ everyMs: 180_000, kind: "every" });
-
-    expect(mockQueueUpsertJobScheduler).toHaveBeenCalledWith(
-      "workflow-run.reconcile:global:workflow-run-reconcile",
-      { endDate: undefined, every: 180_000, limit: undefined, startDate: undefined },
-      {
-        data: { scope: "global" },
-        name: JOB_NAMES.workflowRunReconcile,
-        opts: JOBS_DEFAULT_JOB_SCHEDULER_TEMPLATE_OPTIONS,
-      }
-    );
-  });
-
-  test("upserts a recurring schedule through its handle using a cron schedule", async () => {
-    mockQueueUpsertJobScheduler.mockResolvedValue({
-      id: "job-scheduling-1",
-      name: JOB_NAMES.surveyScheduling,
-      queueName: JOBS_QUEUE_NAME,
-    });
-
-    const scheduledJob = await recurringJobs.surveyScheduling.upsert({
-      cronPattern: "0 0 * * *",
-      kind: "cron",
-      timeZone: "Etc/GMT-1",
-    });
-
-    expect(mockQueueUpsertJobScheduler).toHaveBeenCalledWith(
-      "survey-scheduling.reconcile:global:daily-survey-scheduling",
-      {
-        endDate: undefined,
-        immediately: undefined,
-        limit: undefined,
-        pattern: "0 0 * * *",
-        startDate: undefined,
-        tz: "Etc/GMT-1",
-      },
-      {
-        data: surveySchedulingJobData,
-        name: JOB_NAMES.surveyScheduling,
-        opts: JOBS_DEFAULT_JOB_SCHEDULER_TEMPLATE_OPTIONS,
-      }
-    );
-    expect(scheduledJob.id).toBe("job-scheduling-1");
-  });
-
-  test("removes a recurring schedule using the identity it owns", async () => {
-    mockQueueRemoveJobScheduler.mockResolvedValue(true);
-
-    const removed = await recurringJobs.surveyScheduling.remove();
-
-    expect(removed).toBe(true);
-    expect(mockQueueRemoveJobScheduler).toHaveBeenCalledWith(
-      "survey-scheduling.reconcile:global:daily-survey-scheduling"
-    );
-  });
-
-  // These ids address schedules that already exist in production Redis. Changing one orphans the live
-  // schedule instead of updating it, so they are pinned as literals here rather than derived.
-  test.each([
-    ["authzedProjectionDelivery", "authzed-projection.deliver:global:authzed-projection-delivery"],
-    ["authzedReconciliationAudit", "authzed-reconciliation.audit:global:authzed-reconciliation-audit"],
-    ["authzedSurveyAudit", "authzed-survey.audit:global:daily-authzed-survey-audit"],
-    ["creativeStatsFlush", "creative-stats.flush:global:creative-stats-flush"],
-    ["dataRetentionSweep", "data-retention.sweep:global:daily-data-retention-sweep"],
-    ["deletionCleanupDrain", "deletion-cleanup.drain:global:deletion-cleanup-drain"],
-    ["oauthClientCleanup", "oauth-client.cleanup:global:oauth-client-cleanup"],
-    ["surveyArchivePurge", "survey-archive-purge.process:global:daily-survey-archive-purge"],
-    ["surveyScheduling", "survey-scheduling.reconcile:global:daily-survey-scheduling"],
-    ["usageTelemetry", "usage-telemetry.process:global:daily-usage-telemetry"],
-    ["workflowRunReconcile", "workflow-run.reconcile:global:workflow-run-reconcile"],
-    ["workflowRunRetention", "workflow-run.retention:global:workflow-run-retention"],
-    ["workflowScheduleTick", "workflow-schedule.tick:global:workflow-schedule-tick"],
-    ["workflowsUsageSnapshot", "workflows-usage.snapshot:global:daily-workflows-usage-snapshot"],
-  ] as const)("keeps the %s scheduler id stable", async (key, expectedSchedulerId) => {
-    mockQueueUpsertJobScheduler.mockResolvedValue({
-      id: "job-id-parity",
-      name: recurringJobs[key].name,
-      queueName: JOBS_QUEUE_NAME,
-    });
-
-    await recurringJobs[key].upsert({ everyMs: 60_000, kind: "every" });
-
-    expect(mockQueueUpsertJobScheduler).toHaveBeenCalledWith(
-      expectedSchedulerId,
-      expect.anything(),
-      expect.objectContaining({ name: recurringJobs[key].name })
-    );
-    expect(getRecurringJobSchedulerId(recurringJobs[key].name, recurringJobs[key])).toBe(expectedSchedulerId);
-  });
-
   test("rejects engine-neutral enqueues when BullMQ returns a job without an id", async () => {
     const producer = getBackgroundJobProducer();
     mockQueueAdd.mockResolvedValue({
@@ -773,3 +410,7 @@ describe("@formbricks/jobs queue helpers", () => {
     expect(Queue).toHaveBeenCalledTimes(2 * JOBS_QUEUE_NAMES.length);
   });
 });
+
+vi.mock("./connection", async () => (await import("./queue.test-fixture")).connectionBoundaryMock);
+vi.mock("@formbricks/logger", async () => (await import("./queue.test-fixture")).loggerBoundaryMock);
+vi.mock("bullmq", async () => (await import("./queue.test-fixture")).bullmqBoundaryMock);

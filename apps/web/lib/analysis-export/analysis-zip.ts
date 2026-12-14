@@ -81,7 +81,8 @@ export const createAnalysisZip = (
       if (spooled) {
         spoolDir = await mkdtemp(join(tmpdir(), "analysis-export-"));
         spoolPath = join(spoolDir, spooled.csvName);
-        spool = createWriteStream(spoolPath);
+        // This file is created at runtime outside the deployed application.
+        spool = createWriteStream(/* turbopackIgnore: true */ spoolPath);
         spool.on("error", () => undefined);
         spool.write(
           CSV_BOM + analysisCsvLine(dataHeaderCells(exported.columns, display, spooled.kind, questions))
@@ -108,7 +109,7 @@ export const createAnalysisZip = (
       if (spool && spooled) {
         spool.end();
         await once(spool, "finish");
-        await appendEntry(archive, createReadStream(spoolPath), spooled.csvName);
+        await appendEntry(archive, createReadStream(/* turbopackIgnore: true */ spoolPath), spooled.csvName);
         // Read to the end by now: free the disk before the rest is written.
         await rm(spoolDir!, { recursive: true, force: true });
         spoolDir = null;

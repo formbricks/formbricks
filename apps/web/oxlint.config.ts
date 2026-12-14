@@ -132,6 +132,8 @@ const sharedUiControl = () => {
 // environment they exercise.
 const PROCESS_ENV_EXEMPT_FILES = [
   "lib/env.ts",
+  "lib/env/runtime-values.ts",
+  "lib/env/server-schema.ts",
   "next.config.mjs",
   "instrumentation.ts",
   "instrumentation-*.ts",

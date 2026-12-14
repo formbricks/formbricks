@@ -1,13 +1,13 @@
 import type { TaxonomyFieldOption } from "@/modules/hub/types";
 
 /** Minimum open-text (value_text) records a dataset needs before the taxonomy UI is shown. */
-export const MIN_OPEN_TEXT_RECORDS = 750;
-/** Above this many records still awaiting embedding, hard-gate; at/below it, show inline progress. */
-export const EMBEDDING_HARD_GATE_THRESHOLD = 50;
+export const MIN_OPEN_TEXT_RECORDS = 200;
+/** Below this count, an existing or newly generated tree is still an early view of the themes. */
+export const EARLY_TREE_ANSWER_COUNT = 750;
 /** Poll cadence for the fields query while embeddings are still catching up. */
 export const EMBEDDING_POLL_INTERVAL_MS = 3000;
 
-export type TGateVariant = "insufficient" | "embedding" | null;
+export type TGateVariant = "insufficient" | null;
 
 export type TGateResult = {
   totalOpenTextRecords: number;
@@ -15,6 +15,7 @@ export type TGateResult = {
   pendingEmbeddings: number;
   gateVariant: TGateVariant;
   showInlineProgress: boolean;
+  showEarlyTreeNote: boolean;
 };
 
 export function pendingEmbeddingsForFields(fields: TaxonomyFieldOption[]): number {
@@ -33,6 +34,7 @@ export function pendingEmbeddingsForFields(fields: TaxonomyFieldOption[]): numbe
 export function computeGate(input: {
   fields: TaxonomyFieldOption[];
   hasDirectories: boolean;
+  hasActiveTree?: boolean;
   isLoading: boolean;
   isError: boolean;
   unavailable: boolean;
@@ -43,16 +45,21 @@ export function computeGate(input: {
 
   const canEvaluate = input.hasDirectories && !input.isLoading && !input.isError && !input.unavailable;
 
-  let gateVariant: TGateVariant = null;
-  if (canEvaluate) {
-    if (totalOpenTextRecords < MIN_OPEN_TEXT_RECORDS) {
-      gateVariant = "insufficient";
-    } else if (pendingEmbeddings > EMBEDDING_HARD_GATE_THRESHOLD) {
-      gateVariant = "embedding";
-    }
-  }
+  const gateVariant =
+    canEvaluate && !input.hasActiveTree && totalOpenTextRecords < MIN_OPEN_TEXT_RECORDS
+      ? "insufficient"
+      : null;
+  const showEarlyTreeNote =
+    canEvaluate && gateVariant === null && totalOpenTextRecords < EARLY_TREE_ANSWER_COUNT;
+  // Embeddings can aid search, but never block directory generation or classification.
+  const showInlineProgress = false;
 
-  const showInlineProgress = gateVariant === null && pendingEmbeddings > 0;
-
-  return { totalOpenTextRecords, totalEmbeddedRecords, pendingEmbeddings, gateVariant, showInlineProgress };
+  return {
+    totalOpenTextRecords,
+    totalEmbeddedRecords,
+    pendingEmbeddings,
+    gateVariant,
+    showInlineProgress,
+    showEarlyTreeNote,
+  };
 }

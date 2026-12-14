@@ -8,6 +8,7 @@ import { isInstanceAIConfigured } from "@/lib/ai/service";
 import { IS_FORMBRICKS_CLOUD, IS_STORAGE_CONFIGURED } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
 import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
+import { isTopicOrganizationAIConfigured } from "@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai";
 import { BrandingSettingsCard } from "@/modules/ee/whitelabel/remove-branding/components/branding-settings-card";
 import { getOrganizationBranding } from "@/modules/ee/whitelabel/remove-branding/lib/organization";
 import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
@@ -34,7 +35,8 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
     getFeatureAccessMap(organization.id),
     getOrganizationBranding(organization.id),
   ]);
-  const aiAccess = featureAccess["ai-smart-tools"];
+  const hasConfiguredTopics = await isTopicOrganizationAIConfigured(organization.id);
+  const aiAccess = hasConfiguredTopics ? "on" : featureAccess["ai-smart-tools"];
   const hideBrandingAccess = featureAccess["hide-branding"];
 
   const isDeleteDisabled = !isOwner || !isMultiOrgEnabled;
@@ -65,7 +67,7 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
           <AISettingsToggle
             organization={organization}
             membershipRole={currentUserRole}
-            isInstanceAIConfigured={isInstanceAIConfigured()}
+            isInstanceAIConfigured={isInstanceAIConfigured() || hasConfiguredTopics}
             access={aiAccess}
             isFormbricksCloud={IS_FORMBRICKS_CLOUD}
           />
