@@ -177,6 +177,16 @@ describe("the concurrency slot is taken before the body is read", () => {
 });
 
 describe("a body that does not arrive in time", () => {
+  /** The deadline's own 400, which a malformed body's 400 must not be mistaken for. */
+  const DEADLINE_PROBLEM = {
+    invalid_params: [
+      {
+        name: "body",
+        reason: `The request body was not received within ${REQUEST_BODY_READ_DEADLINE_MS / 1000} seconds`,
+      },
+    ],
+  };
+
   /** What `AbortSignal.timeout` hands the wrapper, so a test decides when the deadline passes. */
   const controlDeadline = () => {
     const deadline = new AbortController();
@@ -200,14 +210,7 @@ describe("a body that does not arrive in time", () => {
 
     expect(timeout).toHaveBeenCalledWith(REQUEST_BODY_READ_DEADLINE_MS);
     expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({
-      invalid_params: [
-        {
-          name: "body",
-          reason: `The request body was not received within ${REQUEST_BODY_READ_DEADLINE_MS / 1000} seconds`,
-        },
-      ],
-    });
+    await expect(response.json()).resolves.toMatchObject(DEADLINE_PROBLEM);
     expect(handler).not.toHaveBeenCalled();
     expect(limiter.inFlight).toBe(0);
   });
@@ -233,6 +236,7 @@ describe("a body that does not arrive in time", () => {
     const response = await pending;
 
     expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject(DEADLINE_PROBLEM);
     expect(handler).not.toHaveBeenCalled();
     expect(limiter.inFlight).toBe(0);
   });

@@ -3,7 +3,8 @@ export const DEFAULT_REQUEST_BODY_LIMIT_BYTES = 2 * 1024 * 1024;
 /**
  * How long a route that holds a concurrency slot may take to receive its body, in total. A slot is held
  * while the body arrives, so a client trickling bytes would otherwise pin it until Node gives up on the
- * request. Generous on purpose: the largest upload limit (15.5 MiB) still fits at about 1 Mbit/s.
+ * request. Generous on purpose: the largest upload limit (15.5 MiB, about 130 Mbit) still fits at about
+ * 1.1 Mbit/s.
  */
 export const REQUEST_BODY_READ_DEADLINE_MS = 120_000;
 
