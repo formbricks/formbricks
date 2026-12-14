@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, countingPost } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
   SURVEY_IMPORT_MAX_BODY_BYTES,
@@ -253,35 +253,21 @@ describe("POST /api/internal/surveys/import/stream", () => {
     // The headers and the first bytes of an upload, the rest never sent: a client trickling its body.
     const { bytes, contentType } = await encodeForm(uploadForm());
     let upload: ReadableStreamDefaultController<Uint8Array> | undefined;
+    let trickledPulls = 0;
     const trickling = POST(
-      new NextRequest(URL_PATH, {
-        method: "POST",
-        headers: { ...SAME_ORIGIN_HEADERS, "Content-Type": contentType },
-        body: new ReadableStream<Uint8Array>({
-          start(controller) {
-            upload = controller;
-            controller.enqueue(bytes.subarray(0, 16));
-          },
-        }),
-        duplex: "half",
-      }),
-      {}
-    );
-    // Let the first request get as far as reading its body.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-
-    // The same user is turned away before a byte of the second body is read (ENG-8055).
-    let secondBodyPulls = 0;
-    const second = await POST(
       new NextRequest(URL_PATH, {
         method: "POST",
         headers: { ...SAME_ORIGIN_HEADERS, "Content-Type": contentType },
         body: new ReadableStream<Uint8Array>(
           {
+            start(controller) {
+              upload = controller;
+            },
             pull(controller) {
-              secondBodyPulls += 1;
-              controller.enqueue(bytes);
-              controller.close();
+              trickledPulls += 1;
+              if (trickledPulls === 1) {
+                controller.enqueue(bytes.subarray(0, 16));
+              }
             },
           },
           { highWaterMark: 0 }
@@ -290,8 +276,14 @@ describe("POST /api/internal/surveys/import/stream", () => {
       }),
       {}
     );
-    expect(second.status).toBe(429);
-    expect(secondBodyPulls).toBe(0);
+    // Wait until the first request is reading its body, so it holds the slot.
+    await vi.waitFor(() => expect(trickledPulls).toBeGreaterThan(1));
+
+    // The same user is turned away before a byte of the second body is read (ENG-8055).
+    const second = countingPost(URL_PATH, bytes, { contentType });
+    const refused = await POST(second.request, {});
+    expect(refused.status).toBe(429);
+    expect(second.pulls()).toBe(0);
     expect(mocks.streamSurveyImport).not.toHaveBeenCalled();
 
     // Another user is not held up by it.

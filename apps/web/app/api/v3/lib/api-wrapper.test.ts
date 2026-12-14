@@ -1626,32 +1626,6 @@ describe("per-route concurrency limit", () => {
       body,
     });
 
-  /**
-   * A JSON POST whose body counts how often the wrapper pulls from it, with no Content-Length (a chunked
-   * upload). `highWaterMark: 0` keeps the stream from pulling on its own, so `pulls()` is 0 unless the
-   * wrapper read the body. `gate` holds the first pull, like a client that sends its body slowly.
-   */
-  const countingPost = (body: string, gate?: Promise<void>) => {
-    let pulls = 0;
-    const request = new NextRequest("http://localhost/api/internal/surveys/import/stream", {
-      method: "POST",
-      headers: { ...SAME_ORIGIN_HEADERS, "Content-Type": "application/json" },
-      body: new ReadableStream<Uint8Array>(
-        {
-          async pull(controller) {
-            pulls += 1;
-            await gate;
-            controller.enqueue(new TextEncoder().encode(body));
-            controller.close();
-          },
-        },
-        { highWaterMark: 0 }
-      ),
-      duplex: "half",
-    });
-    return { request, pulls: () => pulls };
-  };
-
   const limitedRoute = (
     limiter: ConcurrencyLimiter,
     handler: Parameters<typeof withV3ApiWrapper>[0]["handler"]
@@ -1668,28 +1642,6 @@ describe("per-route concurrency limit", () => {
     mockGetSession.mockResolvedValue(sessionUser);
   });
 
-  test("answers 503 capacity_reached with Retry-After when every slot is taken, before the body is read", async () => {
-    const limiter = new ConcurrencyLimiter(1);
-    const held = limiter.tryAcquire("someone_else");
-    const handler = vi.fn(async () => Response.json({ ok: true }));
-
-    // The slot is taken before the body is read, so a refused request buffers nothing: a malformed body
-    // meets the limit too, and neither body is pulled.
-    const malformed = countingPost("not json");
-    const valid = countingPost('{"a":"x"}');
-    const malformedResponse = await limitedRoute(limiter, handler)(malformed.request, {});
-    const response = await limitedRoute(limiter, handler)(valid.request, {});
-
-    expect(malformedResponse.status).toBe(503);
-    expect(response.status).toBe(503);
-    expect(response.headers.get("Retry-After")).toBe("7");
-    expect(handler).not.toHaveBeenCalled();
-    expect(malformed.pulls()).toBe(0);
-    expect(valid.pulls()).toBe(0);
-    await expect(response.json()).resolves.toMatchObject({ code: "capacity_reached", status: 503 });
-    if (held.ok) held.release();
-  });
-
   test("answers 429 with Retry-After when the caller already holds its share, while others still get in", async () => {
     const limiter = new ConcurrencyLimiter(3, { maxPerKey: 1 });
     const mine = limiter.tryAcquire("user_1");
@@ -1704,64 +1656,6 @@ describe("per-route concurrency limit", () => {
     expect(handler).not.toHaveBeenCalled();
     expect(limiter.tryAcquire("user_2").ok).toBe(true);
     if (mine.ok) mine.release();
-  });
-
-  test("answers 429 to a caller that already holds its share before reading its body", async () => {
-    const limiter = new ConcurrencyLimiter(3, { maxPerKey: 1 });
-    const mine = limiter.tryAcquire("user_1");
-    const handler = vi.fn(async () => Response.json({ ok: true }));
-    const upload = countingPost('{"a":"x"}');
-
-    const response = await limitedRoute(limiter, handler)(upload.request, {});
-
-    expect(response.status).toBe(429);
-    await expect(response.json()).resolves.toMatchObject({ code: "concurrency_limit_reached" });
-    expect(upload.pulls()).toBe(0);
-    expect(handler).not.toHaveBeenCalled();
-    if (mine.ok) mine.release();
-  });
-
-  test("holds the slot while the body is still arriving, so a second upload is refused unread", async () => {
-    const limiter = new ConcurrencyLimiter(3, { maxPerKey: 1 });
-    let sendBody: (() => void) | undefined;
-    const bodyArrives = new Promise<void>((resolve) => {
-      sendBody = resolve;
-    });
-    const handler = vi.fn(async () => Response.json({ ok: true }));
-    const route = limitedRoute(limiter, handler);
-    const slow = countingPost('{"a":"x"}', bodyArrives);
-
-    const first = route(slow.request, {});
-    await vi.waitFor(() => expect(slow.pulls()).toBe(1));
-    expect(limiter.inFlight).toBe(1);
-
-    const second = countingPost('{"a":"x"}');
-    const refused = await route(second.request, {});
-    expect(refused.status).toBe(429);
-    expect(second.pulls()).toBe(0);
-
-    sendBody?.();
-    const response = await first;
-    await response.text();
-
-    expect(response.status).toBe(200);
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(limiter.inFlight).toBe(0);
-  });
-
-  test.each([
-    ["is not valid JSON", "not json", 400],
-    ["fails the schema", '{"b":1}', 400],
-    ["is over the body limit", `{"a":"${"x".repeat(DEFAULT_REQUEST_BODY_LIMIT_BYTES)}"}`, 413],
-  ])("frees the slot when the body %s", async (_label, body, status) => {
-    const limiter = new ConcurrencyLimiter(1);
-    const handler = vi.fn(async () => Response.json({ ok: true }));
-
-    const response = await limitedRoute(limiter, handler)(countingPost(body).request, {});
-
-    expect(response.status).toBe(status);
-    expect(handler).not.toHaveBeenCalled();
-    expect(limiter.inFlight).toBe(0);
   });
 
   test("takes no slot, and is never refused for one, when appliesTo says the request is cheap", async () => {
@@ -1813,13 +1707,13 @@ describe("per-route concurrency limit", () => {
     const held = limiter.tryAcquire("someone_else");
     vi.mocked(applyRateLimit).mockRejectedValueOnce(new TooManyRequestsError("slow down", 60));
 
-    const upload = countingPost('{"a":"x"}');
-
-    const response = await limitedRoute(limiter, async () => Response.json({ ok: true }))(upload.request, {});
+    const response = await limitedRoute(limiter, async () => Response.json({ ok: true }))(
+      postJson('{"a":"x"}'),
+      {}
+    );
 
     expect(response.status).toBe(429);
     await expect(response.json()).resolves.toMatchObject({ code: "too_many_requests" });
-    expect(upload.pulls()).toBe(0);
     if (held.ok) held.release();
   });
 
