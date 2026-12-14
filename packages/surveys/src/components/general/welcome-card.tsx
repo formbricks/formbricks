@@ -150,7 +150,7 @@ export function WelcomeCard({
       }
     };
 
-    if (!startsOnDocumentEnter) return;
+    if (!startsOnDocumentEnter) return undefined;
     document.addEventListener("keydown", handleEnter);
     return () => {
       document.removeEventListener("keydown", handleEnter);

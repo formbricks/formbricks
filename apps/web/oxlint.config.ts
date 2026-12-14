@@ -81,6 +81,9 @@ const RAW_CONTROL_FILES: string[] = [
   // Rendered into survey emails (modules/email/components/preview-email-template.tsx), where Gmail needs a
   // table layout with inline styles, not the app's Tailwind-classed Table.
   "modules/analysis/components/RatingSmiley/index.tsx",
+  // The Upload translations button opens a hidden file picker: no shared component is a button that opens
+  // a file dialog (`FileInput` uploads to storage, `FileDropZone` is a drop target only).
+  "modules/survey/multi-language-surveys/components/translations-workbook-actions.tsx",
 ];
 
 const SHARED_UI_COMPONENTS = {
@@ -187,6 +190,10 @@ export default defineConfig(
           // and TanStack Table's `useReactTable`, both used on purpose. A disable comment at each site
           // would carry the same reason 28 times. Turn it back on with the compiler.
           "react/incompatible-library": "off",
+
+          // On in every other workspace. apps/web keeps it off until ENG-7406's two apps/web pieces (modules/,
+          // then the rest) fix its sites.
+          "typescript/consistent-return": "off",
 
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
           // it fails lint (ENG-7329). A deliberate omission carries an inline disable with its reason.

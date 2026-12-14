@@ -207,6 +207,17 @@ jobs:
           TEST_DB_PROVISIONED: "1"
         shell: bash
 
+      # SpiceDB's memory datastore never frees what the suite writes, so its heap only climbs over a run
+      # (ENG-8015). Printing where it ended, pass or fail, shows how much of the limit in
+      # scripts/start-authzed-ci.sh is left before the next suite tips it over.
+      - name: Report AuthZed memory headroom
+        if: always() && steps.harness.outputs.present == 'true'
+        run: |
+          curl -fsS --max-time 5 http://localhost:9090/metrics \
+            | awk '/^go_memstats_heap_inuse_bytes /{printf "SpiceDB heap in use at the end of the run: %d MiB\n", $2/1048576}' || true
+          docker stats --no-stream --format 'SpiceDB container memory: {{.MemUsage}}' formbricks-authzed-ci || true
+        shell: bash
+
       - name: Output AuthZed logs
         if: failure() && steps.harness.outputs.present == 'true'
         run: docker logs formbricks-authzed-ci 2>&1 || true

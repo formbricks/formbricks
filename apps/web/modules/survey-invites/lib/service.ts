@@ -132,7 +132,7 @@ const rowPath = (index: number) => `invites[${index}]`;
 /** Why an external reference is refused, or null. Refused, never trimmed: a reference is an exact key. */
 const externalReferenceIssue = (reference: string, path: string): InvalidParam | null => {
   const name = `${path}.externalReference`;
-  const length = [...reference].length;
+  const length = Array.from(reference).length;
   if (length < 1 || length > SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH) {
     return {
       name,

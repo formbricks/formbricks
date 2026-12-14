@@ -934,7 +934,7 @@ export function Survey({
 
   // --- Offline support: restore progress from IndexedDB on mount ---
   useEffect(() => {
-    if (!offlinePersistEnabled) return;
+    if (!offlinePersistEnabled) return undefined;
 
     let cancelled = false;
 
@@ -1804,6 +1804,7 @@ export function Survey({
           />
         );
       }
+      return undefined;
     } else {
       const block = localSurvey.blocks[blockIdx];
       // Re-evaluated on every render, so a question appears or hides as the answers above it change,

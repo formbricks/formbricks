@@ -107,6 +107,10 @@ export const createCacheKey = {
     // ENG-3774: the welcome-card count on public link pages, cached for 60 s and never invalidated. A
     // caller that needs the exact count must not read it from here.
     countBySurveyId: (surveyId: string): CacheKey => makeCacheKey("response", surveyId, "count"),
+    // ENG-7959: a running count of a survey's responses for PostHog milestone events. A counter, not a
+    // cache: seeded once from the response count, incremented per response, expires 30 days after the
+    // last one. Never use it where the exact count matters.
+    postHogResponseCount: (surveyId: string): CacheKey => makeCacheKey("response", surveyId, "posthog-count"),
   },
 
   // Hub-related keys
@@ -116,6 +120,29 @@ export const createCacheKey = {
     // Set only once a feedback directory (a Hub tenant) is known to have records (ENG-3794).
     hasFeedbackRecords: (directoryId: string): CacheKey =>
       makeCacheKey("hub", directoryId, "has_feedback_records"),
+    // The enrichment-status aggregate across a workspace's directories, kept a few seconds so the tabs polling
+    // it share one Hub count (ENG-8010). Never invalidated: it expires within the client's poll interval.
+    enrichmentStatus: (workspaceId: string): CacheKey =>
+      makeCacheKey("hub", workspaceId, "enrichment_status"),
+  },
+
+  // PostHog (ENG-3790): a feature flag's evaluated variant, cached for a few minutes so a page render that
+  // reads it doesn't call PostHog's /flags endpoint each time. Keyed by every input of the evaluation, so a
+  // different user or group never reads another's variant.
+  posthog: {
+    featureFlag: (
+      flagKey: string,
+      distinctId: string,
+      groups?: { organizationId?: string; workspaceId?: string }
+    ): CacheKey =>
+      makeCacheKey(
+        "posthog",
+        "feature-flag",
+        flagKey,
+        distinctId,
+        ...(groups?.organizationId ? ["org", groups.organizationId] : []),
+        ...(groups?.workspaceId ? ["ws", groups.workspaceId] : [])
+      ),
   },
 
   // Two-factor authentication (ENG-7727): one lock per user around each whole enrollment, confirmation and
