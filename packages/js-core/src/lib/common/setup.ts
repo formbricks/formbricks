@@ -328,6 +328,9 @@ export const setup = async (
         workspace,
         user: userState,
         filteredSurveys,
+        // A refetched user state may carry values changed elsewhere (for example via the API), so the
+        // record of what this SDK sent no longer tells what the backend has (ENG-7954).
+        sentAttributes: isUserStateExpired || isDebug ? undefined : existingConfig.sentAttributes,
       });
 
       const surveyIds = filteredSurveys.map((s) => s.id);
@@ -468,6 +471,8 @@ export const tearDown = (): void => {
       ...appConfig.get(),
       user: DEFAULT_USER_STATE_NO_USER_ID,
       filteredSurveys,
+      // The next user starts without a record of sent attributes (ENG-7954).
+      sentAttributes: undefined,
     },
     false
   );

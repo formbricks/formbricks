@@ -16,7 +16,7 @@ import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { sendUpdatesToBackend } from "@/lib/user/update";
 import { startVisitTracking } from "@/lib/visit/visit-tracking";
 import { fetchWorkspaceState } from "@/lib/workspace/state";
-import type { TConfig, TConfigUpdateInput } from "@/types/config";
+import type { TConfig, TConfigUpdateInput, TWorkspaceStateSettings } from "@/types/config";
 
 const setItemMock = localStorage.setItem as unknown as Mock;
 
@@ -564,6 +564,63 @@ describe("setup.ts", () => {
         })
       );
     });
+
+    test.each([
+      ["refetched after expiry", true, false, undefined],
+      ["refetched in debug mode", false, true, undefined],
+      ["still valid", false, false, { userId: "user_abc", attributes: { plan: "pro" } }],
+    ])(
+      "keeps the record of sent attributes only while the user state is not refetched (%s)",
+      async (_case, userExpired, debug, expectedRecord) => {
+        const sentAttributes = { userId: "user_abc", attributes: { plan: "pro" } };
+        const mockConfig = {
+          get: vi.fn().mockReturnValue({
+            workspaceId: "ws_123",
+            appUrl: "https://my.url",
+            workspace: { expiresAt: new Date(Date.now() + 60_000), data: { actionClasses: [] } },
+            user: {
+              data: { userId: "user_abc" },
+              expiresAt: new Date(Date.now() + (userExpired ? -5000 : 60_000)),
+            },
+            status: { value: "success", expiresAt: null },
+            sentAttributes,
+          }),
+          update: vi.fn(),
+        };
+        getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+        // The workspace expiry check, then the user one; `Once` so nothing leaks into later tests.
+        const expired = (date: Date): boolean => date.getTime() < Date.now();
+        vi.mocked(isNowExpired).mockImplementationOnce(expired).mockImplementationOnce(expired);
+        // Debug mode refetches both states on every load; `beforeEach` turns it off again.
+        vi.mocked(getIsDebug).mockReturnValue(debug);
+        vi.mocked(fetchWorkspaceState).mockResolvedValueOnce({
+          ok: true,
+          data: {
+            expiresAt: new Date(Date.now() + 60_000),
+            data: { surveys: [], actionClasses: [], settings: {} as TWorkspaceStateSettings },
+          },
+        });
+        vi.mocked(sendUpdatesToBackend).mockResolvedValueOnce({
+          ok: true,
+          data: {
+            state: {
+              ...DEFAULT_USER_STATE_NO_USER_ID,
+              data: { ...DEFAULT_USER_STATE_NO_USER_ID.data, userId: "user_abc" },
+            },
+          },
+        });
+        vi.mocked(filterSurveys).mockReturnValueOnce([]);
+
+        const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+        expect(result.ok).toBe(true);
+        const written = mockConfig.update.mock.calls.at(-1)?.[0] as TConfigUpdateInput;
+        expect(written.sentAttributes).toEqual(expectedRecord);
+        // A case that skips a refetch leaves its queued response, which must not reach the next test.
+        vi.mocked(sendUpdatesToBackend).mockReset();
+        vi.mocked(fetchWorkspaceState).mockReset();
+      }
+    );
 
     test("shows the cached state's creatives before it waits for the refresh, even when that state expired", async () => {
       const mockConfig = {
