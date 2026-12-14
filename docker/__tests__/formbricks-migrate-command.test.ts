@@ -74,8 +74,10 @@ interface TScenario {
   /** What `docker compose config --format json formbricks-migrate` prints once the file is rewritten. */
   rendered?: string;
   extraFiles?: Record<string, string>;
-  /** The operator saves docker-compose.yml just after the update read it for the rewrite. */
+  /** The operator saves docker-compose.yml while the update stages the rewrite. */
   saveDuringProbe?: boolean;
+  /** The operator saves docker-compose.yml just before the update backs it up and replaces it. */
+  saveBeforeBackup?: boolean;
   script?: string;
 }
 
@@ -113,15 +115,27 @@ exit 0
   );
 
   if (scenario.saveDuringProbe) {
-    // Saves the file right after the update has read it for the rewrite: its first checksum is of that read.
+    // Saves the file while the update stages the rewrite: just before it compares the file with its snapshot.
     writeFileSync(
-      join(binDir, "cksum"),
+      join(binDir, "cmp"),
       `#!/bin/sh
-/usr/bin/cksum
 if [ ! -e "$COMMAND_LOG.saved" ]; then
   : > "$COMMAND_LOG.saved"
   printf "# saved during the update\\n" >> docker-compose.yml
 fi
+exec /usr/bin/cmp "$@"
+`,
+      { mode: 0o700 }
+    );
+  }
+
+  if (scenario.saveBeforeBackup) {
+    // Saves the file after the update compared it with its snapshot, just as the backup is taken.
+    writeFileSync(
+      join(binDir, "cp"),
+      `#!/bin/sh
+case "$3" in *.before-migrate-command.tmp) printf "# saved during the update\\n" >> "$2" ;; esac
+exec /bin/cp "$@"
 `,
       { mode: 0o700 }
     );
@@ -358,6 +372,16 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     { name: "a compose.yaml beside it", extraFiles: { "compose.yaml": "services: {}\n" } },
     { name: "COMPOSE_FILE in .env", env: "COMPOSE_FILE=docker-compose.yml:custom.yml\n" },
   ];
+
+  test("puts back a save made just before the rewrite went in, and stops", () => {
+    const before = composeWith(service62);
+    const { result, after, leftovers } = run(before, { saveBeforeBackup: true });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("changed while this update rewrote its formbricks-migrate service");
+    expect(after).toBe(`${before}# saved during the update\n`);
+    expect(leftovers).toBe(false);
+  });
 
   test.each(otherFiles)("is not rewritten with $name, and the update stops", ({ extraFiles, env }) => {
     const { result, unchanged } = run(composeWith(service62), {

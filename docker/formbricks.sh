@@ -2177,32 +2177,49 @@ migrate_formbricks_migrate_command() {
     return 1
   fi
 
-  # Written into a `cp -p` copy so the result keeps the original's mode: a one-click file holds the app's secrets.
-  # The checksum is of the file the rewrite was made from, so a save since then (during the probe, say) is seen.
-  local source_cksum=""
-  if [[ $status -eq 0 ]] && source_cksum="$(cksum <"$compose_file")" && cp -p "$compose_file" "$temp_file"; then
-    "${rewrite[@]}" >"$temp_file" || status=$?
+  # Rewritten from a snapshot, so the file put in place is the rewrite of exactly what the snapshot holds. Both are
+  # `cp -p` copies, so the result keeps the original's mode: a one-click file holds the app's secrets, and so does
+  # the snapshot, which every path below removes.
+  local snapshot="${backup_file}.snapshot"
+  local changed_meanwhile="❌ $compose_file changed while this update rewrote its formbricks-migrate service, so the update left the file as you saved it."
+  if [[ $status -eq 0 ]] && cp -p "$compose_file" "$snapshot" && cp -p "$snapshot" "$temp_file"; then
+    awk -v "stock_command=node /home/nextjs/validate-env.mjs && $stock_migration" \
+      -v "stock_command_5_1=$stock_migration" "$rewrite_program" "$snapshot" "$snapshot" >"$temp_file" || status=$?
   else
     status=1
   fi
   if [[ $status -ne 0 ]]; then
-    rm -f "$temp_file"
+    rm -f "$snapshot" "$temp_file"
     echo "❌ Could not update the formbricks-migrate service. $compose_file is unchanged. $by_hand"
     return 1
   fi
-  if [[ "$(cksum <"$compose_file")" != "$source_cksum" ]]; then
-    rm -f "$temp_file"
-    echo "❌ $compose_file changed while this update rewrote its formbricks-migrate service, so the update left the file as you saved it."
+  if ! cmp -s "$snapshot" "$compose_file"; then
+    rm -f "$snapshot" "$temp_file"
+    echo "$changed_meanwhile"
     return 1
   fi
+  local rewrite_cksum
+  rewrite_cksum="$(cksum <"$temp_file")" || rewrite_cksum=""
 
   local replace_status=0
   replace_compose_files_validated "$compose_file" formbricks_migrate_runs_image_command \
     "$compose_file" "$temp_file" "$backup_file" || replace_status=$?
   if [[ $replace_status -ne 0 ]]; then
+    rm -f "$snapshot"
     [[ $replace_status -eq 1 ]] && echo "   $compose_file is as it was. $by_hand"
     return "$replace_status"
   fi
+  # The backup is the file as it was just before the rewrite went in. A save made since the snapshot is in it and
+  # not in the rewrite, so it goes back, unless the file was saved again since.
+  if ! cmp -s "$snapshot" "$backup_file"; then
+    rm -f "$snapshot"
+    echo "$changed_meanwhile"
+    local restore_status=0
+    restore_unedited_compose_files "$compose_file" "$backup_file" "$rewrite_cksum" || restore_status=$?
+    [[ $restore_status -eq 2 ]] && return 2
+    return 1
+  fi
+  rm -f "$snapshot"
 
   echo "✅ The formbricks-migrate service now runs the image's own migration command: the image has no shell from 6.3."
   echo "   Backup: $backup_file"
