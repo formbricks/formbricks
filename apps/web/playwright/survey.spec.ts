@@ -1156,7 +1156,6 @@ test.describe("Renaming an option on a live survey (ADR 0069)", () => {
 
     await test.step("the option's text is locked until the editor confirms the unlock", async () => {
       await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/edit`);
-      await page.getByText(headline).first().click();
       await expect(firstOption).toBeDisabled();
 
       await page.getByTestId("published-lock-optionText").first().click();
