@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
-import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { DatabaseError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getSurvey } from "@/lib/survey/service";
@@ -17,6 +17,7 @@ import {
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { getSurveyPurgeEligibleWhere } from "@/modules/survey/archive/lib/purge-eligibility";
 import { restartSurveyRetention } from "@/modules/survey/archive/lib/retention-restart";
+import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "./surveys";
 
 vi.mock("@/lib/utils/validate", () => ({
@@ -426,7 +427,7 @@ describe("archiveSurvey", () => {
       previous: { id: surveyId, status: "inProgress", archivedAt: null },
     });
 
-    const statement = String(tx.$queryRaw.mock.calls[0][0].join("?"));
+    const statement = (tx.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
     expect(statement).toContain('FROM "Survey"');
     expect(statement).toContain("FOR UPDATE");
     expect(tx.survey.update).toHaveBeenCalledWith({
@@ -489,7 +490,9 @@ describe("restoreSurvey", () => {
   const organizationId = "clq5n7p1q0000m7z0h5p6g3r9";
   const restored = { id: surveyId, status: "paused", archivedAt: null };
   const restoreTx = (
-    locked: { status?: string; archivedAt: Date | null; organizationId: string } | undefined
+    locked:
+      | { status?: string; archivedAt: Date | null; purgingAt?: Date | null; organizationId: string }
+      | undefined
   ) => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue(locked ? [{ status: "paused", ...locked }] : []),
@@ -515,8 +518,9 @@ describe("restoreSurvey", () => {
       previous: { id: surveyId, status: "paused", archivedAt },
     });
 
-    const statement = String(tx.$queryRaw.mock.calls[0][0].join("?"));
+    const statement = (tx.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
     expect(statement).toContain('FROM "Survey"');
+    expect(statement).toContain('s."purgingAt"');
     expect(statement).toContain("FOR UPDATE");
     expect(tx.survey.update).toHaveBeenCalledWith({
       where: { id: surveyId },
@@ -540,6 +544,21 @@ describe("restoreSurvey", () => {
       previous: { id: surveyId, status: "paused", archivedAt: null },
     });
     // An update would bump updated_at, which the surveys policy's "no changes" reads.
+    expect(tx.survey.update).not.toHaveBeenCalled();
+    expect(restartSurveyRetention).not.toHaveBeenCalled();
+  });
+
+  test("refuses a survey the archive purge has started on, and writes nothing", async () => {
+    // Part of its data is already gone, so restoring it would bring back a partial survey.
+    const tx = restoreTx({
+      archivedAt: new Date("2030-01-01T00:00:00.000Z"),
+      purgingAt: new Date("2030-02-01T00:00:00.000Z"),
+      organizationId,
+    });
+
+    const restore = restoreSurvey(surveyId, { restoredById: "user-1" });
+    await expect(restore).rejects.toThrow(SurveyPurgingError);
+    await expect(restore).rejects.toThrow(OperationNotAllowedError);
     expect(tx.survey.update).not.toHaveBeenCalled();
     expect(restartSurveyRetention).not.toHaveBeenCalled();
   });

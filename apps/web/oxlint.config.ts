@@ -230,8 +230,6 @@ export default defineConfig(
               // 394 when counted, nearly all in tests; source files enforce it in the override below
               // (ENG-7873), tests are ENG-7874 and ENG-7875.
               "typescript/no-unsafe-return": "off",
-              // 373.
-              "typescript/no-unsafe-call": "off",
               // 226.
               "typescript/no-unsafe-argument": "off",
               // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
@@ -241,12 +239,10 @@ export default defineConfig(
               // allowed. Any other promise passed where a void callback is expected handles its own
               // rejection (ENG-7412).
               "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
-              // The Sonar-parity type-aware rules (`sonarParityTyped()` in the `next` tier) with a
+              // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
               // backlog, counted outside tests on 2026-12-09 (ENG-7882).
               // 361, S6606 (ENG-7415, parked).
               "typescript/prefer-nullish-coalescing": "off",
-              // 71, S1874 (ENG-7883).
-              "typescript/no-deprecated": "off",
             },
           },
           {
@@ -264,6 +260,13 @@ export default defineConfig(
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**"],
             rules: { "eslint/no-shadow": "error" },
+          },
+          {
+            // `integration/` is test support outside tsconfig.json, so its imports resolve to `any` and
+            // every call through them is "unsafe" (775 when ENG-7880 turned the rule on everywhere else).
+            // ENG-7923 puts it in a TypeScript program and removes this override.
+            files: ["integration/**"],
+            rules: { "typescript/no-unsafe-call": "off" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint

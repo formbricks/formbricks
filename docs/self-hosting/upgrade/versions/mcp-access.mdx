@@ -1,12 +1,12 @@
 ---
-title: "Unreleased: MCP access per organization and workspace"
-description: "What happens to MCP clients and to permission delivery while you roll out the release that adds organization and workspace access for MCP."
+title: "6.3: MCP access per organization and workspace"
+description: "What happens to MCP clients and to permission delivery when you upgrade to 6.3, which adds organization and workspace access for MCP."
 icon: "plug"
 ---
 
-**Applies to:** the first release after 6.2. This change is on `main` and not in 6.2 or any earlier patch.
-Check it if you upgrade with a rolling update, where containers of the previous version keep running while the
-new ones start.
+**Applies to:** the upgrade to 6.3. Part of the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3).
+6.3 has no rolling upgrade. Check the [rolling upgrade](#during-a-rolling-upgrade) section only if containers of
+6.2 kept running while the new ones started.
 
 ## What changes
 
@@ -124,31 +124,10 @@ container instead of dead-lettering it, so the next new type can't cause this.
 
 ## If something goes wrong
 
-Going back to the previous version leaves the grant tables in place; that version doesn't read them, and MCP
-clients get the access their OAuth scopes give, as before. It doesn't know `mcp_grant` outbox events either, so
-it dead-letters them, and `replay` can't deliver them. The database triggers that queue them stay after a
-rollback, so deleting a user, organization or workspace that a grant selects keeps queueing them, and a
-dead-lettered one is a revocation that blocks authorization (see above).
+Going back to 6.2 needs the backups restored; see the [6.3 upgrade guide](/self-hosting/upgrade/versions/6.3#if-something-goes-wrong).
 
-Before you roll back, stop the triggers:
+The restored database has no grant tables, no grant triggers and no `mcp_grant` outbox events, so there is nothing
+to clean up for MCP access. MCP clients get the access their OAuth scopes give, as before. Grants made on 6.3 are
+gone. When you upgrade again, the migrations create the tables and triggers again.
 
-```sql
-DROP TRIGGER IF EXISTS "authzed_projection_mcp_grant_delete" ON "McpGrant";
-DROP TRIGGER IF EXISTS "authzed_projection_mcp_grant_access" ON "McpGrant";
-DROP TRIGGER IF EXISTS "authzed_projection_mcp_grant_organization" ON "McpGrantOrganization";
-DROP TRIGGER IF EXISTS "authzed_projection_mcp_grant_workspace" ON "McpGrantWorkspace";
-```
-
-Once the rollback has finished, delete the events queued before the triggers went, which mean nothing to that
-version:
-
-```sql
-DELETE FROM "AuthzedProjectionOutbox" WHERE "targetType" = 'mcp_grant' AND "processedAt" IS NULL;
-```
-
-Then run `formbricks-authzed outbox status` and expect no dead letters.
-
-Before you upgrade again, create the four triggers again: run the `CREATE TRIGGER` statements in
-`packages/database/migration/20261112140000_add_mcp_grant_projection_trigger/migration.sql`. The migration is
-already recorded as applied, so the upgrade doesn't run it again. The permission preparation then projects every
-grant's selection again.
+After the restore, run `formbricks-authzed outbox status` and expect no dead letters.

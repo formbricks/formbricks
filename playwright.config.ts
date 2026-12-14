@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { withE2eWorkerConnectionLimit } from "./scripts/e2e-database-url.mjs";
+import { withPlaywrightWorkerPool } from "./scripts/e2e-database-pool";
 
 /**
  * Read environment variables from file.
@@ -7,11 +7,15 @@ import { withE2eWorkerConnectionLimit } from "./scripts/e2e-database-url.mjs";
  */
 require("dotenv").config({ path: ".env" });
 
-/* Playwright workers inherit this process's environment, so each worker's Prisma pool is capped here
-   and the run stays under Postgres' connection limit (see scripts/e2e-database-url.mjs). */
-if (process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = withE2eWorkerConnectionLimit(process.env.DATABASE_URL);
-}
+/**
+ * Each Playwright worker seeds fixtures through its own Prisma client. Uncapped, its pool grows to
+ * 2 × CPUs + 1 connections like the app's, and eight of them plus the two servers and the outbox worker
+ * pass Postgres' 100 connections (ENG-8036, ENG-8037). The runner and every worker load this file before a spec
+ * imports @formbricks/database, and the workers inherit the runner's environment. The budget is in
+ * scripts/e2e-database-pool.ts.
+ */
+const workerDatabaseUrl = withPlaywrightWorkerPool(process.env.DATABASE_URL);
+if (workerDatabaseUrl) process.env.DATABASE_URL = workerDatabaseUrl;
 
 /**
  * PW_WORKERS (the E2E_WORKERS repository variable in e2e.yml) overrides the worker count. Playwright

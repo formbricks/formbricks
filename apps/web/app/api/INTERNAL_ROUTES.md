@@ -23,6 +23,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/contact-directories/{directoryId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/contact-directories/[directoryId]/route.ts` |
 | `/api/internal/contact-directories/{directoryId}/targeted-surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/contact-directories/[directoryId]/targeted-surveys/route.ts` |
 | `/api/internal/contacts/{contactId}` | DELETE | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/route.ts` |
+| `/api/internal/contacts/{contactId}/activity` | GET | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/activity/route.ts` |
 | `/api/internal/contacts/{contactId}/attributes` | PUT | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/attributes/route.ts` |
 | `/api/internal/contacts/{contactId}/personal-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/personal-links/route.ts` |
 | `/api/internal/contacts/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/imports/route.ts` |
@@ -71,6 +72,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/organizations` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/route.ts` |
 | `/api/internal/organizations/{organizationId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/checkout-sessions` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/checkout-sessions/route.ts` |
+| `/api/internal/organizations/{organizationId}/billing/extra-workspaces` | PUT | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/extra-workspaces/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/hobby-subscriptions` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/hobby-subscriptions/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/payment-issues` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/payment-issues/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/payment-method-waits` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/payment-method-waits/route.ts` |

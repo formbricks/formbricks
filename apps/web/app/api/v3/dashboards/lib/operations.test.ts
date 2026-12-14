@@ -232,7 +232,7 @@ describe("listV3Dashboards", () => {
 
     const body = await (await list()).json();
 
-    expect(body.data.map((row: { widgetCount: number }) => row.widgetCount)).toEqual([2]);
+    expect((body.data as { widgetCount: number }[]).map((row) => row.widgetCount)).toEqual([2]);
   });
 
   test("audits a View as list once against the workspace, even when it lists nothing", async () => {
@@ -300,7 +300,7 @@ describe("listV3Dashboards", () => {
     ]);
 
     const first = await (await list()).json();
-    expect(first.data.map((row: { id: string }) => row.id)).toEqual([
+    expect((first.data as { id: string }[]).map((row) => row.id)).toEqual([
       "clda00000000000000000000c",
       "clda00000000000000000000b",
     ]);

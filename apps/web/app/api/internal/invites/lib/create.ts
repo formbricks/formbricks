@@ -25,13 +25,13 @@ import { isUserManagementDisabled } from "@/lib/membership/user-management-floor
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getUser } from "@/lib/user/service";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { getBulkInvitePermission } from "@/modules/ee/license-check/lib/utils";
 import {
   refuseRoleAssignment,
   requireRoleManagementEntitlement,
 } from "@/modules/ee/role-management/lib/api-access";
 import { getTeamsWhereUserIsAdmin } from "@/modules/ee/teams/lib/roles";
 import { sendInviteMemberEmail } from "@/modules/email";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { inviteUser } from "@/modules/organization/settings/teams/lib/invite";
 import {
   type TBulkInviteResult,
@@ -308,7 +308,7 @@ async function refuseBatch(
 
   // A paid feature: keeps high-volume invites behind the bulk-invite entitlement (Stripe on Cloud, the
   // licence on self-hosted), which mitigates invite spam.
-  if (!(await getBulkInvitePermission(organizationId))) {
+  if (!(await isFeatureOn(organizationId, "bulk-invite"))) {
     return problemForbidden(requestId, BULK_INVITE_NOT_ALLOWED_DETAIL, instance);
   }
 

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { toast } from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
@@ -17,6 +16,7 @@ import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types"
 import { useFileUploadLimit } from "@/modules/survey/editor/hooks/use-file-upload-limit";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Input } from "@/modules/ui/components/input";
+import { FeatureUpsellInline } from "@/modules/upsell/components/feature-upsell-context";
 
 /**
  * The switches that change how a question behaves rather than what the respondent reads. They sit in the
@@ -149,23 +149,17 @@ export const FileUploadSettings = ({
           </p>
           {isMaxSizeError && (
             <p className="text-xs text-red-500">
-              <Trans
-                i18nKey="workspace.surveys.edit.max_file_size_limit_is_mb_upgrade"
-                values={{ maxSize: maxSizeInMBLimit }}
-                components={{
-                  upgradeLink: (
-                    <Link
-                      className="underline"
-                      target="_blank"
-                      href={`/organizations/${workspace.organizationId}/settings/billing`}
-                    />
-                  ),
-                }}
-              />
+              {t("workspace.surveys.edit.max_file_size_limit_is_mb", { maxSize: maxSizeInMBLimit })}
             </p>
           )}
         </label>
       </AdvancedOptionToggle>
+
+      {/* Files up to 1 GB, while they are for sale (ADR 0103). It renders only for "upsell". */}
+      <FeatureUpsellInline
+        feature="uploads-1gb"
+        description={t("workspace.surveys.edit.uploads_1gb_upsell_description")}
+      />
     </div>
   );
 };

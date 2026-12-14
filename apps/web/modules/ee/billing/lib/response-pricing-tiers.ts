@@ -56,3 +56,18 @@ export const isResponseOverageBilledAboveLimit = (
   const firstTier = tiers[0];
   return limit !== null && firstTier?.perUnitCents === 0 && firstTier.lastUnit === limit;
 };
+
+/** Responses above what the plan includes this period; none when responses are unlimited. */
+export const getExtraResponses = (responseCount: number, includedResponses: number | null): number =>
+  includedResponses === null ? 0 : Math.max(0, responseCount - includedResponses);
+
+/**
+ * What 1,000 extra responses cost, in cents of the price's currency: the first rate Stripe charges after
+ * the included responses, times 1,000. Null when no response is billed. Read from the price, never typed in.
+ */
+export const getPricePerThousandExtraResponses = (tiers: TResponsePricingTier[]): number | null => {
+  const firstPaidTier = tiers.find((tier) => tier.perUnitCents > 0);
+  if (!firstPaidTier) return null;
+  // Rates such as 4.9 cents come as decimals; round away the float noise of the multiplication.
+  return Math.round(firstPaidTier.perUnitCents * 1000 * 100) / 100;
+};

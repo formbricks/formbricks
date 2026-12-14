@@ -166,7 +166,7 @@ const requestsTo = (path: string): TReceivedRequest[] => received.filter((reques
 describe("webhook delivery job (integration)", () => {
   beforeAll(async () => {
     redisUrl = process.env.REDIS_URL ?? "";
-    expect(redisUrl, "REDIS_URL must be set by integration/setup.ts").not.toBe("");
+    if (!redisUrl) throw new Error("REDIS_URL must be set by integration/setup.ts");
 
     await startReceiver();
     runtime = await startWorker(redisUrl);

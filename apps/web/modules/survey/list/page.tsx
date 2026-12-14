@@ -5,13 +5,13 @@ import { DEFAULT_LOCALE, IS_FORMBRICKS_CLOUD, SURVEYS_PER_PAGE } from "@/lib/con
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { resolveDefaultSurveyLanguage } from "@/lib/i18n/default-survey-language";
 import { getBillingFallbackPath } from "@/lib/membership/navigation";
-import { getPostHogFeatureFlag } from "@/lib/posthog/get-feature-flag";
 import { getUserLocale } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { makeQueryClient } from "@/modules/api/lib/query-client";
 import { getSurveyAIAvailability } from "@/modules/survey/lib/get-survey-ai-availability";
 import { getWorkspaceWithTeamIds } from "@/modules/survey/lib/workspace";
 import { SurveysList } from "@/modules/survey/list/components/survey-list";
+import { getFeaturedTemplatesVariant } from "@/modules/survey/list/lib/featured-templates-variant";
 import { prefetchSurveyList } from "@/modules/survey/list/lib/prefetch-survey-list";
 import { getSurveyFilterProperties } from "@/modules/survey/list/lib/table-filters";
 import { getSurveyVisibilityUiGate } from "@/modules/survey/visibility/lib/gate";
@@ -67,7 +67,7 @@ export const SurveysPage = async ({
   const [locale, featuredTemplatesVariant, { isAIAvailable, aiUnavailableReason }, surveyVisibilityGate] =
     await Promise.all([
       getUserLocale(session.user.id).then((l) => l ?? DEFAULT_LOCALE),
-      getPostHogFeatureFlag(session.user.id, "a-b_surveys_featured-templates-create-with-ai"),
+      getFeaturedTemplatesVariant(session.user.id),
       getSurveyAIAvailability(workspace.organizationId, { isReadOnly }),
       getSurveyVisibilityUiGate(workspace.organizationId),
     ]);

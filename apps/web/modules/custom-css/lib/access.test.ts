@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { can } from "@/lib/authorization";
-import { getCustomCssPermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { canWriteWorkspaceCustomCss, getCustomCssPlanAllowed } from "./access";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getCustomCssPermission: vi.fn() }));
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({ isFeatureOn: vi.fn() }));
 
 const workspace = { workspaceId: "ws_1", organizationId: "org_1" };
 
@@ -15,9 +15,9 @@ beforeEach(() => {
 
 describe("getCustomCssPlanAllowed", () => {
   test("is the organization's custom CSS entitlement", async () => {
-    vi.mocked(getCustomCssPermission).mockResolvedValue(false);
+    vi.mocked(isFeatureOn).mockResolvedValue(false);
     await expect(getCustomCssPlanAllowed("org_1")).resolves.toBe(false);
-    expect(getCustomCssPermission).toHaveBeenCalledWith("org_1");
+    expect(isFeatureOn).toHaveBeenCalledWith("org_1", "custom-css");
   });
 });
 

@@ -22,9 +22,8 @@ const TENANT_WRITE_CONFLICT_CODE = "tenant_write_conflict";
  *
  * Each one costs a lookup plus a PATCH, and a re-import is the case where *every* record conflicts —
  * so an unbounded fan-out would put IMPORT_BATCH_SIZE x mappings round trips in flight at once and
- * invite rate-limiting. Note the create itself (`createFeedbackRecordsBatch`) is still an unbounded
- * Promise.all upstream of this; capping it is the same fix but a wider blast radius, so it is left
- * to its own change.
+ * invite rate-limiting. The create upstream of this (`createFeedbackRecordsBatch`) is capped at the
+ * same limit.
  */
 const RECONCILE_CONCURRENCY = 8;
 

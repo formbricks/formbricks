@@ -142,6 +142,7 @@ export const CreateWorkspaceModal = ({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
+        width="narrow"
         unconstrained={true}
         onOpenAutoFocus={(event) => {
           event.preventDefault();

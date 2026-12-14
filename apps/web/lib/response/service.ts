@@ -17,6 +17,7 @@ import {
 } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
+import { type TCreatedAtKeyset, ZCreatedAtKeyset, createdAtKeysetArgs } from "@/lib/utils/created-at-keyset";
 import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import {
   getWorkspaceContactDirectoryId,
@@ -34,7 +35,6 @@ import {
 } from "@/modules/storage/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/modules/survey/lib/organization";
 import { getOrganizationBilling } from "@/modules/survey/lib/survey";
-import { ITEMS_PER_PAGE } from "../constants";
 import { deleteDisplay } from "../display/service";
 import { getOrganization } from "../organization/service";
 import { getSurvey } from "../survey/service";
@@ -146,13 +146,16 @@ export const getResponsesByContactId = reactCache(
     workspaceId: string,
     /** ENG-3282: the viewer's survey-visibility clause, applied to each response's survey. */
     visibleSurveyWhere: Prisma.SurveyWhereInput,
-    page?: number
+    /** ENG-7962: one page of the contact's activity timeline, never every response. */
+    keyset: TCreatedAtKeyset
   ): Promise<TResponseWithQuotas[]> => {
-    validateInputs([contactId, ZId], [workspaceId, ZId], [page, ZOptionalNumber]);
+    validateInputs([contactId, ZId], [workspaceId, ZId], [keyset, ZCreatedAtKeyset]);
+    const page = createdAtKeysetArgs(keyset);
+    const scope = whereResponsesOfContact(contactId, workspaceId, visibleSurveyWhere);
 
     try {
       const responsePrisma = await prisma.response.findMany({
-        where: whereResponsesOfContact(contactId, workspaceId, visibleSurveyWhere),
+        where: page.where ? { AND: [scope, page.where] } : scope,
         select: {
           ...responseSelection,
           // The contact page's response cards mark what the respondent was not shown (ENG-6936).
@@ -173,11 +176,8 @@ export const getResponsesByContactId = reactCache(
             },
           },
         },
-        take: page ? ITEMS_PER_PAGE : undefined,
-        skip: page ? ITEMS_PER_PAGE * (page - 1) : undefined,
-        orderBy: {
-          createdAt: "desc",
-        },
+        take: page.take,
+        orderBy: page.orderBy,
       });
 
       const responses: TResponseWithQuotas[] = [];

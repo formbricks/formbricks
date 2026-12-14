@@ -7,8 +7,8 @@ const CreativesAccessContext = createContext<TCreativesAccess | null>(null);
 
 /**
  * The workspace's Creatives access level (ENG-6602) for the client components outside the Creatives
- * pages: the survey screens' creative UI shows in `full` and `windDown` and links to the editor only in
- * `full`. The workspace layouts decide it on the server with `getCreativesAccess` and mount this.
+ * pages: the survey screens' creative UI shows only with `full`. The workspace layouts decide it on the
+ * server with `getCreativesAccess` and mount this.
  */
 export const CreativesAccessProvider = ({
   access,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import {
   createWorkspaceOnContactDirectory,
@@ -200,5 +200,122 @@ describe("updateUser through the contact directory", () => {
     );
     expect(await prisma.contact.count()).toBe(0);
     expect(await prisma.contactAttributeKey.count()).toBe(0);
+  });
+});
+
+/**
+ * ENG-7955: identify hands the attributes it loaded to `updateAttributes`, which writes only the values
+ * that differ from what is stored. Each skipped upsert is a row lock the transaction no longer takes.
+ */
+describe("updateUser writes only the attribute values that changed", () => {
+  // Ten attributes as the SDK sends them: strings, numbers and an ISO date.
+  const TEN_ATTRIBUTES = {
+    email: "ten@example.com",
+    plan: "pro",
+    company: "Formbricks",
+    role: "admin",
+    country: "DE",
+    seats: 12,
+    mrr: 99.5,
+    logins: 3,
+    score: 0,
+    signed_up_at: "2026-01-01T00:00:00.000Z",
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const setUpContactWithTenAttributes = async () => {
+    const organizationId = await createOrganization();
+    const { workspaceId, directoryId } = await createWorkspaceWithContactDirectory(organizationId);
+    await createDirectoryDefaultKeys(directoryId);
+    const first = await updateUser(workspaceId, USER_ID, "desktop", TEN_ATTRIBUTES);
+    expect(first.errors).toBeUndefined();
+    const contactId = first.state.data?.contactId ?? "";
+    return { workspaceId, contactId, first };
+  };
+
+  const readUpdatedAt = async (contactId: string) =>
+    Object.fromEntries(
+      (
+        await prisma.contactAttribute.findMany({
+          where: { contactId },
+          select: { updatedAt: true, attributeKey: { select: { key: true } } },
+        })
+      ).map(({ attributeKey, updatedAt }) => [attributeKey.key, updatedAt.getTime()])
+    );
+
+  test("an identify with every attribute unchanged runs no contactAttribute upsert", async () => {
+    const { workspaceId, contactId, first } = await setUpContactWithTenAttributes();
+    const before = await readUpdatedAt(contactId);
+    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+
+    const repeat = await updateUser(workspaceId, USER_ID, "desktop", TEN_ATTRIBUTES);
+
+    expect(upsert).not.toHaveBeenCalled();
+    expect(await readUpdatedAt(contactId)).toEqual(before);
+    // The response is what it was.
+    expect(repeat.state.data).toEqual(first.state.data);
+    expect(repeat.messages).toBeUndefined();
+    expect(repeat.errors).toBeUndefined();
+  });
+
+  test("an identify with one changed value upserts only that value", async () => {
+    const { workspaceId, contactId } = await setUpContactWithTenAttributes();
+    const before = await readUpdatedAt(contactId);
+    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+
+    await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, seats: 13 });
+
+    expect(upsert).toHaveBeenCalledTimes(1);
+    const after = await readUpdatedAt(contactId);
+    const rewritten = Object.keys(after).filter((key) => after[key] !== before[key]);
+    expect(rewritten).toEqual(["seats"]);
+    expect(
+      await prisma.contactAttribute.findFirst({
+        where: { contactId, attributeKey: { key: "seats" } },
+        select: { value: true, valueNumber: true },
+      })
+    ).toEqual({ value: "13", valueNumber: 13 });
+  });
+
+  test("a new key is still created next to unchanged values", async () => {
+    const { workspaceId, contactId } = await setUpContactWithTenAttributes();
+    // The new key's value is written inside its own interactive transaction, not through this client.
+    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+
+    const result = await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, team: "core" });
+
+    expect(upsert).not.toHaveBeenCalled();
+    expect(result.messages).toEqual(["Created new attribute 'team' with type 'string'"]);
+    expect(
+      await prisma.contactAttribute.findFirst({
+        where: { contactId, attributeKey: { key: "team" } },
+        select: { value: true },
+      })
+    ).toEqual({ value: "core" });
+  });
+
+  test("a value whose stored type differs from what the write would set counts as changed", async () => {
+    const { workspaceId, contactId } = await setUpContactWithTenAttributes();
+    // "role" was created as a string key; a later change makes it a number key while the stored row
+    // still has no valueNumber. The text matches, the typed column does not.
+    await prisma.contactAttribute.updateMany({
+      where: { contactId, attributeKey: { key: "role" } },
+      data: { value: "7", valueNumber: null },
+    });
+    await prisma.contactAttributeKey.updateMany({ where: { key: "role" }, data: { dataType: "number" } });
+    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+
+    await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, role: 7 });
+
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(
+      await prisma.contactAttribute.findFirst({
+        where: { contactId, attributeKey: { key: "role" } },
+        select: { value: true, valueNumber: true },
+      })
+    ).toEqual({ value: "7", valueNumber: 7 });
   });
 });

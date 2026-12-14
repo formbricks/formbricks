@@ -50,7 +50,7 @@ import {
 } from "./response";
 import type { TV3AuditLog, TV3Authentication } from "./types";
 
-type TV3Schema = z.ZodTypeAny;
+type TV3Schema = z.ZodType;
 type MaybePromise<T> = T | Promise<T>;
 
 /**

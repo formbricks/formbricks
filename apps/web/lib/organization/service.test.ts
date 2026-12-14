@@ -286,7 +286,7 @@ describe("Organization Service", () => {
         limits: {
           workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
           monthly: {
-            responses: IS_FORMBRICKS_CLOUD ? 250 : 1500,
+            responses: IS_FORMBRICKS_CLOUD ? 100 : 1500,
           },
         },
         stripeCustomerId: null,
@@ -317,7 +317,7 @@ describe("Organization Service", () => {
               limits: {
                 workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
                 monthly: {
-                  responses: IS_FORMBRICKS_CLOUD ? 250 : 1500,
+                  responses: IS_FORMBRICKS_CLOUD ? 100 : 1500,
                   workflowRuns: null,
                 },
               },

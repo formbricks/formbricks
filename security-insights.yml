@@ -4,8 +4,8 @@
 # named below changes, update this file and both dates in the header.
 header:
   schema-version: 2.2.0
-  last-updated: "2026-12-09"
-  last-reviewed: "2026-12-09"
+  last-updated: "2026-12-14"
+  last-reviewed: "2026-12-14"
   url: https://raw.githubusercontent.com/formbricks/formbricks/main/security-insights.yml
   comment: Describes the Formbricks project and the formbricks/formbricks repository.
 
@@ -115,9 +115,12 @@ repository:
           release: false
         results: {}
         comment: |
-          Scans pull requests from branches of this repository and every merge-queue run (the SonarQube
-          job in .github/workflows/pr.yml), and every push to main (.github/workflows/sonarqube.yml).
-          Pull requests from forks get no SONAR_TOKEN, so they are first scanned in the merge queue.
+          Scans pull requests from branches of this repository (the SonarQube job in
+          .github/workflows/pr.yml) and pushes to main (.github/workflows/sonarqube.yml, where the
+          scan is skipped when that run's unit tests fail and the next push's scan covers the same
+          code). A failed quality gate blocks a pull request into main. The merge queue is not
+          scanned: the commits it tests are the ones pushed to main. Pull requests from forks get no
+          SONAR_TOKEN, so they are first scanned on main, after the merge.
       - name: Dependabot
         type: SCA
         rulesets:

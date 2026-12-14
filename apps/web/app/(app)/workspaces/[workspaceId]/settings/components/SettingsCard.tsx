@@ -38,6 +38,7 @@ export const SettingsCard = ({
   className,
   buttonInfo,
   cta,
+  id,
 }: {
   readonly title: string;
   readonly description: string;
@@ -48,6 +49,8 @@ export const SettingsCard = ({
   readonly className?: string;
   readonly buttonInfo?: ButtonInfo;
   readonly cta?: React.ReactNode;
+  /** The anchor a link scrolls to; the title when not given. */
+  readonly id?: string;
 }) => {
   const { t } = useTranslation();
   return (
@@ -57,7 +60,7 @@ export const SettingsCard = ({
         bodyVariant === "flush" && "overflow-hidden",
         className
       )}
-      id={title}>
+      id={id ?? title}>
       <div className="flex justify-between border-b border-slate-200 px-4 pb-4">
         <div>
           <H4 className="font-medium tracking-normal">{title}</H4>

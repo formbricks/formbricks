@@ -21,6 +21,8 @@ import {
   getAccessControlPermission,
   getOrganizationWorkspacesLimit,
 } from "@/modules/ee/license-check/lib/utils";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
+import type { TFeatureAccessMap } from "@/modules/entitlements/lib/feature-access-types";
 import { withPlanDetailsFor } from "@/modules/organization/lib/plan-details";
 import {
   pickActiveWorkspaceId,
@@ -46,6 +48,7 @@ export interface TSettingsLayoutData {
   responseCount: number;
   isFormbricksCloud: boolean;
   isDevelopment: boolean;
+  featureAccess: TFeatureAccessMap;
   // The "current" workspace used to render the sidebar's Workspace section, back link, and the
   // WorkspaceContext that reused settings components depend on. Null when the user has no workspace
   // (the org/account settings still render — Phase 2 handles that empty state).
@@ -104,16 +107,23 @@ export const getSettingsLayoutData = async (
   // organization below goes out without its billing.
   const needsResponseCount =
     IS_FORMBRICKS_CLOUD && !isDashboardViewer && needsMonthlyResponseCount(organization.billing);
-  const [isAccessControlAllowed, license, organizationWorkspacesLimit, workspaces, responseCount] =
-    await Promise.all([
-      getAccessControlPermission(organization.id),
-      getEnterpriseLicense(),
-      getOrganizationWorkspacesLimit(organization.id),
-      isDashboardViewer
-        ? listDashboardViewerWorkspaces(userId, organization.id)
-        : getWorkspacesByUserId(userId, organization.id),
-      needsResponseCount ? getMonthlyOrganizationResponseCount(organization.id) : 0,
-    ]);
+  const [
+    isAccessControlAllowed,
+    license,
+    organizationWorkspacesLimit,
+    workspaces,
+    responseCount,
+    featureAccess,
+  ] = await Promise.all([
+    getAccessControlPermission(organization.id),
+    getEnterpriseLicense(),
+    getOrganizationWorkspacesLimit(organization.id),
+    isDashboardViewer
+      ? listDashboardViewerWorkspaces(userId, organization.id)
+      : getWorkspacesByUserId(userId, organization.id),
+    needsResponseCount ? getMonthlyOrganizationResponseCount(organization.id) : 0,
+    getFeatureAccessMap(organization.id),
+  ]);
 
   // Resolve the workspace to display in the shell. Prefer the last active workspace when it belongs
   // to the accessible list; otherwise fall back to the first accessible workspace so the shell
@@ -129,6 +139,8 @@ export const getSettingsLayoutData = async (
     organization: withPlanDetailsFor(membership.role, organization),
     membershipRole: membership.role,
     isAccessControlAllowed,
+    /** The organization's access per feature: the sidebar drops Hidden items, settings make their upsells. */
+    featureAccess,
     isOwnerOrManager,
     isMultiOrgEnabled: license.features?.isMultiOrgEnabled ?? false,
     organizationWorkspacesLimit,

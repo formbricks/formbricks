@@ -5,6 +5,7 @@ import {
   createContactPersonalLink,
   deleteContact,
   importContacts,
+  listContactActivity,
   updateContactAttributes,
 } from "./api-client";
 
@@ -110,5 +111,36 @@ describe("contacts API client", () => {
     const error = await createContactPersonalLink(CONTACT_ID, SURVEY_ID).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(V3ApiError);
     expect((error as V3ApiError).message).toBe(detail);
+  });
+
+  // ENG-7962: a next page of the contact's timeline reaches the cards with the types the first page had.
+  test("GETs a page of the contact's activity and revives its dates", async () => {
+    const at = "2026-12-01T10:00:00.000Z";
+    routeFetch({
+      [`GET ${BASE}/activity?workspaceId=${PAGE_WORKSPACE_ID}&order=asc&cursor=next-page`]: [
+        json({
+          data: {
+            responses: [{ id: "r1", createdAt: at, updatedAt: at, surveyId: SURVEY_ID, tags: [] }],
+            displays: [{ id: "d1", createdAt: at, surveyId: SURVEY_ID }],
+            surveys: [{ id: SURVEY_ID, createdAt: at, updatedAt: at, closeOn: null }],
+            nextCursor: null,
+          },
+        }),
+      ],
+    });
+
+    const page = await listContactActivity({
+      contactId: CONTACT_ID,
+      workspaceId: PAGE_WORKSPACE_ID,
+      order: "asc",
+      cursor: "next-page",
+    });
+
+    expect(page.responses[0].createdAt).toEqual(new Date(at));
+    expect(page.responses[0].updatedAt).toEqual(new Date(at));
+    expect(page.displays[0].createdAt).toEqual(new Date(at));
+    expect(page.surveys[0].createdAt).toEqual(new Date(at));
+    expect(page.surveys[0].closeOn).toBeNull();
+    expect(page.nextCursor).toBeNull();
   });
 });

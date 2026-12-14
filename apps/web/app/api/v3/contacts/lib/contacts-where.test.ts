@@ -146,6 +146,7 @@ describe("keyset helpers", () => {
   test("newest-first walks backwards on (createdAt, id)", () => {
     expect(buildV3ContactsOrderBy("-createdAt")).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
     expect(buildV3ContactsCursorWhere(cursor, "-createdAt")).toEqual({
+      createdAt: { lte: at },
       OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: cursor.id } }],
     });
   });
@@ -153,6 +154,7 @@ describe("keyset helpers", () => {
   test("oldest-first walks forwards on (createdAt, id)", () => {
     expect(buildV3ContactsOrderBy("createdAt")).toEqual([{ createdAt: "asc" }, { id: "asc" }]);
     expect(buildV3ContactsCursorWhere(cursor, "createdAt")).toEqual({
+      createdAt: { gte: at },
       OR: [{ createdAt: { gt: at } }, { createdAt: at, id: { gt: cursor.id } }],
     });
   });
