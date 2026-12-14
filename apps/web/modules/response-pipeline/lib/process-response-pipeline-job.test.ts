@@ -31,6 +31,7 @@ const {
   mockLoggerWarn,
   mockHandleFeedbackSourcePipeline,
   mockPrismaOrganizationFindFirst,
+  mockPrismaResponseFindFirst,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaSurveyUpdate,
@@ -58,6 +59,7 @@ const {
     mockLoggerWarn: vi.fn(),
     mockHandleFeedbackSourcePipeline: vi.fn(),
     mockPrismaOrganizationFindFirst: vi.fn(),
+    mockPrismaResponseFindFirst: vi.fn(),
     mockPrismaResponseFindUnique: vi.fn(),
     mockPrismaSurveyFindUnique: vi.fn(),
     mockPrismaSurveyUpdate: vi.fn(),
@@ -77,6 +79,7 @@ vi.mock("@formbricks/database", () => ({
       findFirst: mockPrismaOrganizationFindFirst,
     },
     response: {
+      findFirst: mockPrismaResponseFindFirst,
       findUnique: mockPrismaResponseFindUnique,
     },
     survey: {
@@ -274,6 +277,7 @@ describe("processResponsePipelineJob", () => {
     mockSendTelemetryEvents.mockResolvedValue(undefined);
     mockPrismaSurveyUpdate.mockResolvedValue(undefined);
     mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
+    mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
     mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
   });
 
@@ -725,7 +729,13 @@ describe("processResponsePipelineJob", () => {
         ],
       },
     });
-    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith("response_123", "de-DE");
+    // ENG-7960: the job's own response, survey and organization, so follow-ups read none of them again.
+    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith({
+      response: baseData.response,
+      survey: expect.objectContaining({ id: "survey_123", followUps: [{ id: "followup_123" }] }),
+      organizationId: "org_123",
+      locale: "de-DE",
+    });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledWith(
       "owner@example.com",
       "en-US",
@@ -1122,6 +1132,22 @@ describe("processResponsePipelineJob", () => {
     );
   });
 
+  test("sends no follow-ups for a response deleted after the job was queued", async () => {
+    mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+    mockPrismaResponseFindFirst.mockResolvedValue(null);
+
+    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+
+    // Scoped to the job's survey, so a response id from another survey or workspace never matches.
+    expect(mockPrismaResponseFindFirst).toHaveBeenCalledWith({
+      where: { id: "response_123", surveyId: "survey_123" },
+      select: { id: true },
+    });
+    expect(mockSendFollowUpsForResponse).not.toHaveBeenCalled();
+    // Only follow-ups read the row again; the other finished-response work still runs.
+    expect(mockEnqueueResponseCompletedWorkflowRuns).toHaveBeenCalledTimes(1);
+  });
+
   test("continues responseFinished side effects when the fan-out fails on the final attempt", async () => {
     const enqueueError = new Error("redis unavailable");
     mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "slack" }]);
@@ -1150,7 +1176,13 @@ describe("processResponsePipelineJob", () => {
     ).resolves.toBeUndefined();
 
     expect(mockHandleIntegrations).toHaveBeenCalledTimes(1);
-    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith("response_123", undefined);
+    // ENG-7960: the job's own response, survey and organization, so follow-ups read none of them again.
+    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith({
+      response: baseData.response,
+      survey: expect.objectContaining({ id: "survey_123", followUps: [{ id: "followup_123" }] }),
+      organizationId: "org_123",
+      locale: undefined,
+    });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
     expect(mockPrismaSurveyUpdate).toHaveBeenCalledTimes(1);
     expect(mockLoggerError).toHaveBeenCalledWith(
