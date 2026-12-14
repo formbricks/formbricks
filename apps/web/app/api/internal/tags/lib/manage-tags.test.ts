@@ -3,7 +3,7 @@ import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { getTag, getTagInWorkspace, getTagsByWorkspaceId } from "@/lib/tag/service";
 import { getTagsOnResponsesCount } from "@/lib/tagOnResponse/service";
 import { deleteTag, mergeTags, updateTagName } from "@/modules/workspaces/settings/lib/tag";
-import { deleteV3Tag, listV3Tags, mergeV3Tags, renameV3Tag } from "./operations";
+import { deleteTagOperation, listTagsOperation, mergeTagsOperation, renameTagOperation } from "./manage-tags";
 
 vi.mock("server-only", () => ({}));
 
@@ -40,25 +40,25 @@ const tag = {
   updatedAt: new Date("2026-04-21T10:00:00.000Z"),
 };
 
-const base = { authentication: null, requestId: "req_1", instance: "/api/v3/tags" };
+const base = { authentication: null, requestId: "req_1", instance: "/api/internal/tags" };
 
 const grantAccess = () =>
   vi.mocked(requireV3WorkspaceAccess).mockResolvedValue({ workspaceId, organizationId });
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // Rename reads the workspace's counts to fill `TagResource.count`, so every rename test needs this
+  // Rename reads the workspace's counts to fill `count`, so every rename test needs this
   // resolved. Tests where the count itself is the subject override it.
   vi.mocked(getTagsOnResponsesCount).mockResolvedValue([]);
 });
 
-describe("listV3Tags", () => {
+describe("listTagsOperation", () => {
   test("joins each tag to its response count, defaulting to zero", async () => {
     grantAccess();
     vi.mocked(getTagsByWorkspaceId).mockResolvedValue([tag, { ...tag, id: otherTagId, name: "Churn" }]);
     vi.mocked(getTagsOnResponsesCount).mockResolvedValue([{ tagId, count: 7 }]);
 
-    const response = await listV3Tags({ ...base, workspaceId });
+    const response = await listTagsOperation({ ...base, workspaceId });
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -71,20 +71,20 @@ describe("listV3Tags", () => {
   test("propagates the authorization failure instead of listing", async () => {
     vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(new Response(null, { status: 403 }));
 
-    const response = await listV3Tags({ ...base, workspaceId });
+    const response = await listTagsOperation({ ...base, workspaceId });
 
     expect(response.status).toBe(403);
     expect(getTagsByWorkspaceId).not.toHaveBeenCalled();
   });
 });
 
-describe("renameV3Tag", () => {
+describe("renameTagOperation", () => {
   test("renames a tag the caller may write to", async () => {
     vi.mocked(getTag).mockResolvedValue(tag);
     grantAccess();
     vi.mocked(updateTagName).mockResolvedValue({ ok: true, data: { ...tag, name: "Renamed" } });
 
-    const response = await renameV3Tag({ ...base, tagId, name: "Renamed" });
+    const response = await renameTagOperation({ ...base, tagId, name: "Renamed" });
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -97,21 +97,21 @@ describe("renameV3Tag", () => {
     grantAccess();
     vi.mocked(updateTagName).mockResolvedValue({ ok: true, data: tag });
 
-    await renameV3Tag({ ...base, tagId, name: "Renamed" });
+    await renameTagOperation({ ...base, tagId, name: "Renamed" });
 
     expect(requireV3WorkspaceAccess).toHaveBeenCalledWith(
       null,
       workspaceId,
       "readWrite",
       "req_1",
-      "/api/v3/tags"
+      "/api/internal/tags"
     );
   });
 
   test("403s an unknown tag, so tag ids cannot be probed for existence", async () => {
     vi.mocked(getTag).mockResolvedValue(null);
 
-    const response = await renameV3Tag({ ...base, tagId, name: "Renamed" });
+    const response = await renameTagOperation({ ...base, tagId, name: "Renamed" });
 
     expect(response.status).toBe(403);
     expect(requireV3WorkspaceAccess).not.toHaveBeenCalled();
@@ -126,7 +126,7 @@ describe("renameV3Tag", () => {
       error: { code: "tag_name_already_exists" },
     } as unknown as Awaited<ReturnType<typeof updateTagName>>);
 
-    const response = await renameV3Tag({ ...base, tagId, name: "Bug report" });
+    const response = await renameTagOperation({ ...base, tagId, name: "Bug report" });
 
     expect(response.status).toBe(422);
   });
@@ -137,10 +137,10 @@ describe("renameV3Tag", () => {
     vi.mocked(updateTagName).mockResolvedValue({ ok: true, data: { ...tag, name: "Renamed" } });
     vi.mocked(getTagsOnResponsesCount).mockResolvedValue([{ tagId, count: 4 }]);
 
-    const response = await renameV3Tag({ ...base, tagId, name: "Renamed" });
+    const response = await renameTagOperation({ ...base, tagId, name: "Renamed" });
     const body = await response.json();
 
-    // `count` is part of the documented TagResource; answering 0 for a tag in use is false data.
+    // `count` is part of every tag the settings page shows; answering 0 for a tag in use is false data.
     expect(body.data).toMatchObject({ id: tagId, name: "Renamed", count: 4 });
     expect(getTagsOnResponsesCount).toHaveBeenCalledWith(workspaceId, {});
   });
@@ -151,7 +151,7 @@ describe("renameV3Tag", () => {
     vi.mocked(updateTagName).mockResolvedValue({ ok: true, data: tag });
     vi.mocked(getTagsOnResponsesCount).mockResolvedValue([{ tagId: otherTagId, count: 9 }]);
 
-    const body = await (await renameV3Tag({ ...base, tagId, name: "Renamed" })).json();
+    const body = await (await renameTagOperation({ ...base, tagId, name: "Renamed" })).json();
 
     expect(body.data.count).toBe(0);
   });
@@ -161,21 +161,21 @@ describe("renameV3Tag", () => {
     grantAccess();
     const renamed = { ...tag, name: "Renamed" };
     vi.mocked(updateTagName).mockResolvedValue({ ok: true, data: renamed });
-    const auditLog = {} as Parameters<typeof renameV3Tag>[0]["auditLog"];
+    const auditLog = {} as Parameters<typeof renameTagOperation>[0]["auditLog"];
 
-    await renameV3Tag({ ...base, tagId, name: "Renamed", auditLog });
+    await renameTagOperation({ ...base, tagId, name: "Renamed", auditLog });
 
     expect(auditLog).toMatchObject({ organizationId, targetId: tagId, oldObject: tag, newObject: renamed });
   });
 });
 
-describe("deleteV3Tag", () => {
+describe("deleteTagOperation", () => {
   test("deletes and reports the removed id", async () => {
     vi.mocked(getTag).mockResolvedValue(tag);
     grantAccess();
     vi.mocked(deleteTag).mockResolvedValue({ ok: true, data: tag });
 
-    const response = await deleteV3Tag({ ...base, tagId });
+    const response = await deleteTagOperation({ ...base, tagId });
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -186,7 +186,7 @@ describe("deleteV3Tag", () => {
     vi.mocked(getTag).mockResolvedValue(tag);
     vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(new Response(null, { status: 403 }));
 
-    const response = await deleteV3Tag({ ...base, tagId });
+    const response = await deleteTagOperation({ ...base, tagId });
 
     expect(response.status).toBe(403);
     expect(deleteTag).not.toHaveBeenCalled();
@@ -196,9 +196,9 @@ describe("deleteV3Tag", () => {
     vi.mocked(getTag).mockResolvedValue(tag);
     grantAccess();
     vi.mocked(deleteTag).mockResolvedValue({ ok: true, data: tag });
-    const auditLog = {} as Parameters<typeof deleteV3Tag>[0]["auditLog"];
+    const auditLog = {} as Parameters<typeof deleteTagOperation>[0]["auditLog"];
 
-    await deleteV3Tag({ ...base, tagId, auditLog });
+    await deleteTagOperation({ ...base, tagId, auditLog });
 
     // A delete has no "after", so the removed row is the whole record of what happened.
     expect(auditLog).toMatchObject({ organizationId, targetId: tagId, oldObject: tag });
@@ -211,20 +211,20 @@ describe("deleteV3Tag", () => {
       ReturnType<typeof deleteTag>
     >);
 
-    const response = await deleteV3Tag({ ...base, tagId });
+    const response = await deleteTagOperation({ ...base, tagId });
 
     expect(response.status).toBe(500);
   });
 });
 
-describe("mergeV3Tags", () => {
+describe("mergeTagsOperation", () => {
   test("merges two tags in the same workspace", async () => {
     vi.mocked(getTag).mockResolvedValue(tag);
     vi.mocked(getTagInWorkspace).mockResolvedValue({ ...tag, id: otherTagId, name: "Churn" });
     grantAccess();
     vi.mocked(mergeTags).mockResolvedValue({ ok: true, data: tag });
 
-    const response = await mergeV3Tags({ ...base, tagId, newTagId: otherTagId });
+    const response = await mergeTagsOperation({ ...base, tagId, newTagId: otherTagId });
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -241,7 +241,7 @@ describe("mergeV3Tags", () => {
     vi.mocked(getTagInWorkspace).mockResolvedValue(null);
     grantAccess();
 
-    const response = await mergeV3Tags({ ...base, tagId, newTagId: otherTagId });
+    const response = await mergeTagsOperation({ ...base, tagId, newTagId: otherTagId });
     const body = await response.json();
 
     expect(response.status).toBe(403);
@@ -257,7 +257,7 @@ describe("mergeV3Tags", () => {
     vi.mocked(getTag).mockResolvedValue(tag);
     grantAccess();
 
-    const response = await mergeV3Tags({ ...base, tagId, newTagId: tagId });
+    const response = await mergeTagsOperation({ ...base, tagId, newTagId: tagId });
 
     // `mergeTags` would reject this itself, but that path maps to 500 — the caller's bad input must not
     // be reported as our failure.
@@ -269,7 +269,7 @@ describe("mergeV3Tags", () => {
     vi.mocked(getTag).mockResolvedValue(tag);
     vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(new Response(null, { status: 403 }));
 
-    const response = await mergeV3Tags({ ...base, tagId, newTagId: otherTagId });
+    const response = await mergeTagsOperation({ ...base, tagId, newTagId: otherTagId });
 
     expect(response.status).toBe(403);
     // Bailing before the second lookup is what stops a rejected caller probing the target's existence.
@@ -283,9 +283,9 @@ describe("mergeV3Tags", () => {
     vi.mocked(getTagInWorkspace).mockResolvedValue(target);
     grantAccess();
     vi.mocked(mergeTags).mockResolvedValue({ ok: true, data: target });
-    const auditLog = {} as Parameters<typeof mergeV3Tags>[0]["auditLog"];
+    const auditLog = {} as Parameters<typeof mergeTagsOperation>[0]["auditLog"];
 
-    await mergeV3Tags({ ...base, tagId, newTagId: otherTagId, auditLog });
+    await mergeTagsOperation({ ...base, tagId, newTagId: otherTagId, auditLog });
 
     // A merge touches two rows, so the target id belongs in the audit trail alongside the source.
     expect(auditLog).toMatchObject({
@@ -304,7 +304,7 @@ describe("mergeV3Tags", () => {
       ReturnType<typeof mergeTags>
     >);
 
-    const response = await mergeV3Tags({ ...base, tagId, newTagId: otherTagId });
+    const response = await mergeTagsOperation({ ...base, tagId, newTagId: otherTagId });
 
     expect(response.status).toBe(500);
   });

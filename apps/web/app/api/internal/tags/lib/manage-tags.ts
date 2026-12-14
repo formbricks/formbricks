@@ -13,7 +13,7 @@ import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getTag, getTagInWorkspace, getTagsByWorkspaceId } from "@/lib/tag/service";
 import { getTagsOnResponsesCount } from "@/lib/tagOnResponse/service";
 import { deleteTag, mergeTags, updateTagName } from "@/modules/workspaces/settings/lib/tag";
-import { serializeV3Tag } from "../serializers";
+import { serializeCountedTag } from "../serializers";
 
 type TBaseParams = {
   authentication: TV3Authentication;
@@ -64,7 +64,7 @@ const getVisibleTagCounts = async (
     buildVisibleSurveyWhere(await resolveV3ResponsesActorContext(authentication, organizationId))
   );
 
-export async function listV3Tags(params: TBaseParams & { workspaceId: string }): Promise<Response> {
+export async function listTagsOperation(params: TBaseParams & { workspaceId: string }): Promise<Response> {
   const { authentication, workspaceId, requestId, instance } = params;
 
   const access = await requireV3WorkspaceAccess(authentication, workspaceId, "read", requestId, instance);
@@ -78,12 +78,12 @@ export async function listV3Tags(params: TBaseParams & { workspaceId: string }):
   const countByTagId = new Map(counts.map((entry) => [entry.tagId, entry.count]));
 
   return successResponse(
-    tags.map((tag) => serializeV3Tag(tag, countByTagId.get(tag.id) ?? 0)),
+    tags.map((tag) => serializeCountedTag(tag, countByTagId.get(tag.id) ?? 0)),
     { requestId }
   );
 }
 
-export async function renameV3Tag(
+export async function renameTagOperation(
   params: TBaseParams & { tagId: string; name: string; auditLog?: TV3AuditLog }
 ): Promise<Response> {
   const { tagId, name, auditLog, requestId, instance } = params;
@@ -108,7 +108,7 @@ export async function renameV3Tag(
 
   if (auditLog) auditLog.newObject = result.data;
 
-  // `count` is part of the documented `TagResource`, so a rename cannot answer 0 for a tag that is in
+  // `count` is part of every tag the settings page shows, so a rename cannot answer 0 for a tag that is in
   // use — that would be false data, not merely an omission. A rename does not change the count, so this
   // reads the current one. `getTagsOnResponsesCount` is workspace-wide and `reactCache`d, the same call
   // the list route makes.
@@ -119,10 +119,10 @@ export async function renameV3Tag(
   );
   const count = counts.find((entry) => entry.tagId === tagId)?.count ?? 0;
 
-  return successResponse(serializeV3Tag(result.data, count), { requestId });
+  return successResponse(serializeCountedTag(result.data, count), { requestId });
 }
 
-export async function deleteV3Tag(
+export async function deleteTagOperation(
   params: TBaseParams & { tagId: string; auditLog?: TV3AuditLog }
 ): Promise<Response> {
   const { tagId, auditLog, requestId, instance } = params;
@@ -145,7 +145,7 @@ export async function deleteV3Tag(
   return successResponse({ id: tagId }, { requestId });
 }
 
-export async function mergeV3Tags(
+export async function mergeTagsOperation(
   params: TBaseParams & { tagId: string; newTagId: string; auditLog?: TV3AuditLog }
 ): Promise<Response> {
   const { tagId, newTagId, auditLog, requestId, instance } = params;

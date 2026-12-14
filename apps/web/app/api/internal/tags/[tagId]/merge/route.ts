@@ -1,18 +1,18 @@
 /**
- * POST /api/v3/tags/{tagId}/merge — move every response tagged `{tagId}` onto `newTagId`, then drop
+ * POST /api/internal/tags/{tagId}/merge — move every response tagged `{tagId}` onto `newTagId`, then drop
  * `{tagId}`. Both tags must belong to the same workspace; the operation rejects a cross-workspace merge.
  */
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
-import { mergeV3Tags } from "../../lib/operations";
-import { ZV3MergeTagBody, ZV3TagIdParams } from "../../lib/schemas";
+import { mergeTagsOperation } from "../../lib/manage-tags";
+import { ZMergeTagBody, ZTagIdParams } from "../../schemas";
 
 export const POST = withV3ApiWrapper({
   auth: "session",
   action: "merged",
   targetType: "tag",
-  schemas: { params: ZV3TagIdParams, body: ZV3MergeTagBody },
+  schemas: { params: ZTagIdParams, body: ZMergeTagBody },
   handler: async ({ authentication, parsedInput, auditLog, requestId, instance }) =>
-    mergeV3Tags({
+    mergeTagsOperation({
       authentication,
       tagId: parsedInput.params.tagId,
       newTagId: parsedInput.body.newTagId,

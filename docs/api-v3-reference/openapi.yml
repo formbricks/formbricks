@@ -9488,242 +9488,6 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
-  /api/v3/tags:
-    get:
-      operationId: listTagsV3
-      x-excluded: true
-      summary: List tags
-      description: |
-        Returns a workspace's response tags, each with the number of responses currently carrying it.
-
-        Session cookie only. Tags are managed from the Formbricks app (Workspace settings → Tags); these
-        endpoints back that screen, so they do not accept `x-api-key`.
-      tags:
-        - V3 Tags
-      parameters:
-        - in: query
-          name: workspaceId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-          description: |
-            Workspace identifier. This is the canonical container ID for v3 APIs.
-      responses:
-        '200':
-          description: Tags retrieved successfully
-          headers:
-            X-Request-Id:
-              required: true
-              schema:
-                type: string
-              description: Request correlation ID
-            Cache-Control:
-              required: true
-              schema:
-                type: string
-                enum:
-                  - private, no-store
-              example: private, no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TagResource'
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3UnauthorizedSession'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-  /api/v3/tags/{tagId}:
-    patch:
-      operationId: renameTagV3
-      x-excluded: true
-      summary: Rename a tag
-      description: |
-        Renames a tag. The workspace is resolved from the tag itself, so the caller cannot choose which scope
-        it is authorized against. Requires organization owner/manager, or a workspace team membership with
-        read-write permission.
-
-        An unknown `tagId` answers `403`, not `404`, so tag ids cannot be probed for existence. A name that
-        collides with another tag in the same workspace answers `422`.
-      tags:
-        - V3 Tags
-      parameters:
-        - in: path
-          name: tagId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-                - name
-              properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 255
-                  description: New label. Trimmed; must not be empty.
-      responses:
-        '200':
-          description: Tag renamed successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    $ref: '#/components/schemas/TagResource'
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3UnauthorizedSession'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '422':
-          $ref: '#/components/responses/V3UnprocessableContent'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-    delete:
-      operationId: deleteTagV3
-      x-excluded: true
-      summary: Delete a tag
-      description: |
-        Deletes a tag and removes it from every response carrying it. Same authorization as rename.
-      tags:
-        - V3 Tags
-      parameters:
-        - in: path
-          name: tagId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-      responses:
-        '200':
-          description: Tag deleted successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: object
-                    required:
-                      - id
-                    properties:
-                      id:
-                        type: string
-                        format: cuid2
-                        description: The deleted tag's id.
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3UnauthorizedSession'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-  /api/v3/tags/{tagId}/merge:
-    post:
-      operationId: mergeTagsV3
-      x-excluded: true
-      summary: Merge a tag into another
-      description: |
-        Moves every response tagged `{tagId}` onto `newTagId`, then deletes `{tagId}`.
-
-        Both tags must belong to the same workspace — a cross-workspace merge answers `403`, since it would
-        move responses across a tenant boundary. It is the same `403` as for a `newTagId` that names no tag,
-        so a merge can't tell whether a tag exists in another workspace. Same authorization as rename.
-
-        Merging a tag into itself answers `400`.
-      tags:
-        - V3 Tags
-      parameters:
-        - in: path
-          name: tagId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-          description: The tag being merged away.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-                - newTagId
-              properties:
-                newTagId:
-                  type: string
-                  format: cuid2
-                  description: The surviving tag.
-      responses:
-        '200':
-          description: Tags merged successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: object
-                    required:
-                      - id
-                    properties:
-                      id:
-                        type: string
-                        format: cuid2
-                        description: The surviving tag's id.
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3UnauthorizedSession'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
   /api/v3/workspaces:
     get:
       operationId: listWorkspacesV3
@@ -20286,7 +20050,7 @@ components:
     ResponseTag:
       type: object
       description: |
-        A tag applied to a response, as a lightweight reference. Deliberately **not** the full `TagResource`: that shape carries a `count` of how many responses hold the tag, which would mean an extra aggregate per tag on every row of every page. Read tags in full — with counts and timestamps — from `GET /api/v3/tags`.
+        A tag applied to a response, as a lightweight reference: its id and name. Tags themselves are managed in the Formbricks app, not through this API.
       required:
         - id
         - name
@@ -20614,7 +20378,7 @@ components:
           type: array
           uniqueItems: true
           maxItems: 100
-          description: Tag ids to apply, so a tagged response can be created in one call rather than a create followed by a patch. Tags must already exist in the same workspace — create them via `POST /api/v3/tags`. Applied in the same transaction as the response.
+          description: Tag ids to apply, so a tagged response can be created in one call rather than a create followed by a patch. Tags must already exist in the same workspace — they are created in the Formbricks app. Applied in the same transaction as the response.
           items:
             type: string
             format: cuid2
@@ -20924,7 +20688,7 @@ components:
         tags:
           type: array
           maxItems: 100
-          description: Complete set of tag ids for this response, replacing whatever is currently applied. Repeats are allowed and collapse, because the set is applied as a set. Tags must already exist in the same workspace — create them via `POST /api/v3/tags`.
+          description: Complete set of tag ids for this response, replacing whatever is currently applied. Repeats are allowed and collapse, because the set is applied as a set. Tags must already exist in the same workspace — they are created in the Formbricks app.
           items:
             type: string
             format: cuid2
@@ -26177,35 +25941,6 @@ components:
             - 'null'
           description: Code-action key for code-type action classes; null for no-code actions.
       additionalProperties: false
-    TagResource:
-      type: object
-      required:
-        - id
-        - name
-        - workspaceId
-        - createdAt
-        - updatedAt
-        - count
-      properties:
-        id:
-          type: string
-          format: cuid2
-        name:
-          type: string
-          description: Tag label as shown in the app. Unique within a workspace.
-        workspaceId:
-          type: string
-          format: cuid2
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-        count:
-          type: integer
-          minimum: 0
-          description: Responses currently carrying this tag. `0` when the tag exists but has never been applied.
     WorkspaceListItem:
       type: object
       additionalProperties: false
@@ -29764,25 +29499,6 @@ components:
                 detail: Creatives is not available on this instance
                 code: creatives_not_entitled
                 requestId: req_01j8z4
-    V3UnauthorizedSession:
-      description: Not authenticated (no valid session).
-      headers:
-        X-Request-Id:
-          required: true
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          required: true
-          schema:
-            type: string
-            enum:
-              - private, no-store
-          example: private, no-store
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
     V3DefaultBrandKitStale:
       description: 'Conflict — `expectedUpdatedAt` did not match: the resource changed since your read, and nothing was written. `code` is `conflict`; `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing.'
       headers:

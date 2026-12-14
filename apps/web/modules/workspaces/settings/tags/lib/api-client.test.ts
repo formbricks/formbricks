@@ -27,7 +27,7 @@ describe("getTags", () => {
 
     await expect(getTags({ workspaceId: "ws_1" })).resolves.toEqual([tag]);
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v3/tags?workspaceId=ws_1",
+      "/api/internal/tags?workspaceId=ws_1",
       expect.objectContaining({ method: "GET", cache: "no-store" })
     );
   });
@@ -40,7 +40,7 @@ describe("getTags", () => {
     await getTags({ workspaceId: "ws_1", signal });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v3/tags?workspaceId=ws_1",
+      "/api/internal/tags?workspaceId=ws_1",
       expect.objectContaining({ signal })
     );
   });
@@ -51,7 +51,7 @@ describe("getTags", () => {
 
     await getTags({ workspaceId: "a b&c=d" });
 
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/v3/tags?workspaceId=a+b%26c%3Dd");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/internal/tags?workspaceId=a+b%26c%3Dd");
   });
 });
 
@@ -62,7 +62,7 @@ describe("renameTag", () => {
 
     await expect(renameTag({ tagId: tag.id, name: "Renamed" })).resolves.toMatchObject({ name: "Renamed" });
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/v3/tags/${tag.id}`,
+      `/api/internal/tags/${tag.id}`,
       expect.objectContaining({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -95,7 +95,7 @@ describe("deleteTag", () => {
 
     await expect(deleteTag({ tagId: tag.id })).resolves.toEqual({ id: tag.id });
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/v3/tags/${tag.id}`,
+      `/api/internal/tags/${tag.id}`,
       expect.objectContaining({ method: "DELETE" })
     );
   });
@@ -116,7 +116,7 @@ describe("mergeTags", () => {
 
     // The source is in the path and the target in the body: the route authorizes on the path id.
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/v3/tags/${tag.id}/merge`,
+      `/api/internal/tags/${tag.id}/merge`,
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ newTagId: "clyy1234567890123456789012" }),

@@ -33,7 +33,7 @@ vi.mock("./guard-permissions", () => ({
 // declarations under test do not depend on them.
 vi.mock("@/app/api/v3/responses/lib/operations", () => ({}));
 vi.mock("@/app/api/v3/responses/lib/validate-operations", () => ({}));
-vi.mock("@/app/api/v3/tags/lib/operations", () => ({}));
+vi.mock("@/app/api/internal/tags/lib/manage-tags", () => ({}));
 
 const VIEWER = { extra: { dashboardViewerOnly: true } } as unknown as AuthInfo;
 const NOT_VIEWER = { extra: {} } as unknown as AuthInfo;
