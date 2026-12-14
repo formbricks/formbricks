@@ -178,6 +178,7 @@ describe("UpdateQueue", () => {
       get: vi.fn(() => ({
         user: { data: { userId: "" } },
       })),
+      update: vi.fn(),
     }));
 
     updateQueue.updateAttributes({ name: mockAttributes.name });
