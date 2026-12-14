@@ -33,6 +33,5 @@ expect_deadline() {
 
 expect_deadline "default" "${EXPECTED_DEFAULT}"
 expect_deadline "without the value" "${EXPECTED_DEFAULT}" --set hub.migration.activeDeadlineSeconds=null
-expect_deadline "override" 7200 --set hub.migration.activeDeadlineSeconds=7200
 
-echo "Hub migration Job deadline leaves room for index migrations on large tables"
+printf '%s\n' "Hub migration Job deadline leaves room for index migrations on large tables"

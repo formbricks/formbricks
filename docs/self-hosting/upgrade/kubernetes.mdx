@@ -162,11 +162,12 @@ Before you start:
     SELECT reltuples::bigint FROM pg_class WHERE relname = 'feedback_records';
     ```
 
-    Above about 10 million rows, or on slow network disks, rehearse the upgrade on a copy of your data and set
-    `--timeout` (or Flux's `spec.timeout`) to match the Job's deadline, for example `--timeout 60m`. Raise both
-    if the rehearsal needs more. Argo CD sync hooks have no timeout of their own, so only the Job's deadline
-    applies there. Don't retry a timed-out upgrade with the same limits: the retry starts the interrupted index
-    build over.
+    A result of `-1` means the size is unknown, not zero: run `ANALYZE feedback_records;` and check again.
+    Above roughly five million rows, or on slow network disks, rehearse the upgrade on a copy of your data. If
+    the migrations come close to 30 minutes, raise `--timeout` (or Flux's `spec.timeout`) up to the Job's
+    deadline, for example `--timeout 60m`, and raise `hub.migration.activeDeadlineSeconds` too if they need more
+    than an hour. Argo CD sync hooks have no timeout of their own, so only the Job's deadline applies there.
+    Don't retry a timed-out upgrade with the same limits: the retry starts the interrupted index build over.
 
     **Argo CD:** commit the new chart version and values to Git, then sync once by hand, for example
     `argocd app sync <app>`. Keep automatic sync off until the checks pass.
