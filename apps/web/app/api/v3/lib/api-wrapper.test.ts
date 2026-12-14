@@ -1393,7 +1393,7 @@ describe("per-route concurrency limit", () => {
       vi.restoreAllMocks();
     });
 
-    test("is refused with a 400 that names the deadline, and frees the slot", async () => {
+    test("is refused with a 400 that names the limit, and frees the slot", async () => {
       const { expire, timeout } = controlDeadline();
       const limiter = new ConcurrencyLimiter(1);
       const handler = vi.fn(async () => Response.json({ ok: true }));
@@ -1415,11 +1415,12 @@ describe("per-route concurrency limit", () => {
     test("is refused the same way for a multipart upload", async () => {
       const { expire } = controlDeadline();
       const limiter = new ConcurrencyLimiter(1);
+      const handler = vi.fn(async () => Response.json({ ok: true }));
       const route = withV3ApiWrapper({
         auth: "session",
         schemas: { formData: z.object({ file: z.instanceof(File) }) },
         concurrency: { limiter, retryAfterSeconds: 7 },
-        handler: async () => Response.json({ ok: true }),
+        handler,
       });
       const upload = countingPost("--b\r\n", "multipart/form-data; boundary=b", stalled);
 
@@ -1430,6 +1431,7 @@ describe("per-route concurrency limit", () => {
 
       expect(response.status).toBe(400);
       await expect(response.json()).resolves.toMatchObject(DEADLINE_PROBLEM);
+      expect(handler).not.toHaveBeenCalled();
       expect(limiter.inFlight).toBe(0);
     });
 
