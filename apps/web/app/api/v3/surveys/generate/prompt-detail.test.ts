@@ -40,6 +40,8 @@ describe("isV3SurveyGeneratePromptDetailed", () => {
     ["顧客満足度", false], // ja: "customer satisfaction"
     ["NPS调查", false], // zh: "NPS survey"
     ["Product-Market-Fit 调查，问卷", false], // 3 words: the full-width comma between them is not a word
+    ["𠮷野家𠮷野家𠮷", false], // 7 letters, 2 outside the BMP: weighted length 21, under 24
+    ["create，an，onboarding，survey", false], // no CJK letters: full-width commas split nothing, 1 word
     ["衡量 Product-Market-Fit，了解用户的想法", true], // mixed scripts: 1 spaced word + 5 from 9 letters
   ])("%j is detailed: %s", (prompt, expected) => {
     expect(isV3SurveyGeneratePromptDetailed(prompt)).toBe(expected);

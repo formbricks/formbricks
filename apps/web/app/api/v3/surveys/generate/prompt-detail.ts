@@ -27,18 +27,24 @@ const CJK_WORD_SEPARATOR_PATTERN =
  */
 export const isV3SurveyGeneratePromptDetailed = (prompt: string): boolean => {
   const normalizedPrompt = prompt.trim();
-  const cjkLetterCount = (normalizedPrompt.match(CJK_CHARACTER_PATTERN) ?? []).filter((character) =>
+  const cjkLetters = (normalizedPrompt.match(CJK_CHARACTER_PATTERN) ?? []).filter((character) =>
     LETTER_OR_NUMBER_PATTERN.test(character)
-  ).length;
+  );
+  const cjkLetterCount = cjkLetters.length;
+  // A letter outside the BMP (such as "𠮷") is two UTF-16 units of `length`; take off what each letter
+  // already counts there before adding its weight.
+  const cjkLetterUnits = cjkLetters.reduce((units, letter) => units + letter.length, 0);
 
-  const spacedWordCount = normalizedPrompt
-    .replace(CJK_WORD_SEPARATOR_PATTERN, " ")
-    .split(/\s+/)
-    .filter(Boolean).length;
+  // Without a Chinese or Japanese letter, a prompt is split on whitespace alone, as before ENG-7512.
+  const wordSeparatedPrompt =
+    cjkLetterCount > 0 ? normalizedPrompt.replace(CJK_WORD_SEPARATOR_PATTERN, " ") : normalizedPrompt;
+  const spacedWordCount = wordSeparatedPrompt.split(/\s+/).filter(Boolean).length;
   const wordCount =
     spacedWordCount + Math.ceil(cjkLetterCount / V3_SURVEY_GENERATE_PROMPT_DETAIL_CJK_CHARACTERS_PER_WORD);
   const length =
-    normalizedPrompt.length + cjkLetterCount * (V3_SURVEY_GENERATE_PROMPT_DETAIL_CJK_CHARACTER_WEIGHT - 1);
+    normalizedPrompt.length -
+    cjkLetterUnits +
+    cjkLetterCount * V3_SURVEY_GENERATE_PROMPT_DETAIL_CJK_CHARACTER_WEIGHT;
 
   return (
     length >= V3_SURVEY_GENERATE_PROMPT_DETAIL_MIN_LENGTH &&
