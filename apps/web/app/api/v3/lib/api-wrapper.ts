@@ -2,7 +2,7 @@ import { type NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { type TReleaseSlot, releaseWhenBodySettles } from "@/app/lib/api/concurrency-limiter";
-import { DEFAULT_REQUEST_BODY_LIMIT_BYTES } from "@/app/lib/api/request-body";
+import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, REQUEST_BODY_READ_DEADLINE_MS } from "@/app/lib/api/request-body";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import {
   acquireConcurrencySlot,
@@ -210,12 +210,25 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
         return guardResponse;
       }
 
+      // Acquire before reading so the slot bounds buffered request bytes as well as handler work.
+      // Every exit releases it in `finally`; the deadline prevents a stalled upload pinning a slot.
+      const acquisition = acquireConcurrencySlot(req, authResult.authentication, concurrency, {
+        requestId,
+        instance,
+        log,
+      });
+      if ("refusal" in acquisition) {
+        return acquisition.refusal;
+      }
+      releaseSlot = acquisition.release;
+
       const parsedInputResult = await parseV3Input(req, props, schemas, {
         requestId,
         instance,
         bodyLimitBytes,
         arrayBudget,
         handlerReadsBody,
+        bodyReadSignal: releaseSlot ? AbortSignal.timeout(REQUEST_BODY_READ_DEADLINE_MS) : undefined,
       });
       if (!parsedInputResult.ok) {
         // The count and the first few names, never the array: it is as long as the caller made it,
@@ -231,16 +244,6 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
         );
         return parsedInputResult.response;
       }
-
-      const acquisition = acquireConcurrencySlot(req, authResult.authentication, concurrency, {
-        requestId,
-        instance,
-        log,
-      });
-      if ("refusal" in acquisition) {
-        return acquisition.refusal;
-      }
-      releaseSlot = acquisition.release;
 
       // Built after authentication, rate limiting and parsing on purpose (ENG-2872). A 401 has no actor
       // to attribute — and an unauthenticated caller could fill the audit store one row per bad key; a

@@ -1,6 +1,8 @@
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import {
+  REQUEST_BODY_READ_DEADLINE_MS,
+  RequestBodyTimeoutError,
   RequestBodyTooLargeError,
   discardRequestBody,
   parseFormDataWithLimit,
@@ -31,6 +33,8 @@ type TV3ParseContext = {
   bodyLimitBytes: number;
   arrayBudget: TArrayBudget;
   handlerReadsBody?: boolean;
+  /** Aborts a body read that takes too long while the request holds a concurrency slot. */
+  bodyReadSignal?: AbortSignal;
 };
 
 /** How many unknown keys a 400 will name before it stops enumerating them. */
@@ -170,6 +174,19 @@ function invalidBodyFailure(
   };
 }
 
+function bodyTimeoutFailure(requestId: string, instance: string): TV3InputParseFailure {
+  return invalidBodyFailure(
+    [
+      {
+        name: "body",
+        reason: `The request body was not received within ${REQUEST_BODY_READ_DEADLINE_MS / 1000} seconds`,
+      },
+    ],
+    requestId,
+    instance
+  );
+}
+
 function bodyTooLargeFailure(
   error: RequestBodyTooLargeError,
   requestId: string,
@@ -212,14 +229,17 @@ type TV3JsonBodyRead =
  */
 async function readV3JsonBody(
   req: Request,
-  { requestId, instance, bodyLimitBytes, arrayBudget }: TV3ParseContext
+  { requestId, instance, bodyLimitBytes, arrayBudget, bodyReadSignal }: TV3ParseContext
 ): Promise<TV3JsonBodyRead> {
   let text: string;
   try {
-    text = jsonTextDecoder.decode(await readRequestBytesWithLimit(req, bodyLimitBytes));
+    text = jsonTextDecoder.decode(await readRequestBytesWithLimit(req, bodyLimitBytes, bodyReadSignal));
   } catch (error) {
-    return error instanceof RequestBodyTooLargeError
-      ? { kind: "refused", failure: bodyTooLargeFailure(error, requestId, instance) }
+    if (error instanceof RequestBodyTooLargeError) {
+      return { kind: "refused", failure: bodyTooLargeFailure(error, requestId, instance) };
+    }
+    return error instanceof RequestBodyTimeoutError
+      ? { kind: "refused", failure: bodyTimeoutFailure(requestId, instance) }
       : { kind: "malformed" };
   }
 
@@ -323,7 +343,7 @@ const mediaTypeOf = (contentType: string | null): string =>
 async function parseV3FormData(
   req: NextRequest,
   schema: TV3Schema,
-  { requestId, instance, bodyLimitBytes }: TV3ParseContext
+  { requestId, instance, bodyLimitBytes, bodyReadSignal }: TV3ParseContext
 ): Promise<{ ok: true; formData: unknown } | TV3InputParseFailure> {
   if (mediaTypeOf(req.headers.get("content-type")) !== MULTIPART_FORM_DATA) {
     const detail = `The request body must be ${MULTIPART_FORM_DATA}`;
@@ -340,10 +360,13 @@ async function parseV3FormData(
 
   let form: FormData;
   try {
-    form = await parseFormDataWithLimit(req, bodyLimitBytes);
+    form = await parseFormDataWithLimit(req, bodyLimitBytes, bodyReadSignal);
   } catch (error) {
     if (error instanceof RequestBodyTooLargeError) {
       return bodyTooLargeFailure(error, requestId, instance);
+    }
+    if (error instanceof RequestBodyTimeoutError) {
+      return bodyTimeoutFailure(requestId, instance);
     }
     return invalidBodyFailure(
       [{ name: "body", reason: `Malformed ${MULTIPART_FORM_DATA} body` }],
