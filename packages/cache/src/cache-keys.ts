@@ -116,6 +116,10 @@ export const createCacheKey = {
     // Set only once a feedback directory (a Hub tenant) is known to have records (ENG-3794).
     hasFeedbackRecords: (directoryId: string): CacheKey =>
       makeCacheKey("hub", directoryId, "has_feedback_records"),
+    // The enrichment-status aggregate across a workspace's directories, kept a few seconds so the tabs polling
+    // it share one Hub count (ENG-8010). Never invalidated: it expires within the client's poll interval.
+    enrichmentStatus: (workspaceId: string): CacheKey =>
+      makeCacheKey("hub", workspaceId, "enrichment_status"),
   },
 
   // Two-factor authentication (ENG-7727): one lock per user around each whole enrollment, confirmation and
