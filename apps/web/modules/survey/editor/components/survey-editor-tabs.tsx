@@ -82,7 +82,7 @@ export const SurveyEditorTabs = ({
       tabs={tabsToDisplay}
       activeId={activeId}
       onChange={setActiveId}
-      className="fixed z-30 md:w-2/3"
+      className="sticky top-0 z-30 -mb-12"
     />
   );
 };

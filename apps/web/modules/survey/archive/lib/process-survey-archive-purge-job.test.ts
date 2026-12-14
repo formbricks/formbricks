@@ -5,7 +5,7 @@ import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handl
 import { SURVEY_ARCHIVE_PURGE_BATCH_SIZE } from "@/modules/survey/archive/lib/constants";
 import { deleteSurvey } from "@/modules/survey/lib/surveys";
 import { getSurveyArchivePurgeCutoff, purgeExpiredArchivedSurveys } from "./process-survey-archive-purge-job";
-import { getSurveyPurgeEligibleWhere } from "./purge-eligibility";
+import { getSurveyPurgeCandidateWhere } from "./purge-eligibility";
 import { createRetentionPurgeHistory } from "./retention-purge-history";
 
 vi.mock("@formbricks/database", () => ({
@@ -89,7 +89,7 @@ describe("purgeExpiredArchivedSurveys", () => {
     expect(history.close).toHaveBeenCalledOnce();
   });
 
-  test("queries surveys archived before the cutoff and deletes each one with the eligibility guard", async () => {
+  test("queries surveys eligible at the cutoff or already being purged, and deletes each one with the guard", async () => {
     vi.mocked(prisma.survey.findMany)
       .mockResolvedValueOnce([makeSurvey("s1"), makeSurvey("s2")] as never)
       .mockResolvedValueOnce([] as never);
@@ -104,7 +104,7 @@ describe("purgeExpiredArchivedSurveys", () => {
     expect(deleteSurvey).toHaveBeenCalledWith("s1", expect.objectContaining({ purgeCutoff: cutoff }));
     expect(deleteSurvey).toHaveBeenCalledWith("s2", expect.objectContaining({ purgeCutoff: cutoff }));
     expect(vi.mocked(prisma.survey.findMany).mock.calls[0][0]).toMatchObject({
-      where: getSurveyPurgeEligibleWhere(cutoff),
+      where: getSurveyPurgeCandidateWhere(cutoff),
       orderBy: { archivedAt: "asc" },
       take: SURVEY_ARCHIVE_PURGE_BATCH_SIZE,
     });

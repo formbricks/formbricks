@@ -71,17 +71,17 @@ export const StackedCard = ({
       rotationCoefficient = 2;
     }
 
-    return (offset: number) => {
+    return (cardOffset: number) => {
       switch (cardArrangement) {
         case "casual": {
-          if (offset < 0) return `translateX(33%)`;
+          if (cardOffset < 0) return `translateX(33%)`;
           const coefficient = hovered ? rotationCoefficient : rotationCoefficient - 0.5;
-          return `translateX(0) rotate(-${(coefficient * offset).toString()}deg)`;
+          return `translateX(0) rotate(-${(coefficient * cardOffset).toString()}deg)`;
         }
         case "straight": {
-          if (offset < 0) return `translateY(25%)`;
+          if (cardOffset < 0) return `translateY(25%)`;
           const step = hovered ? 12 : 10;
-          return `translateY(-${(step * offset).toString()}px)`;
+          return `translateY(-${(step * cardOffset).toString()}px)`;
         }
         default:
           return `translateX(0)`;

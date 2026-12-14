@@ -126,8 +126,10 @@ describe("pg-pool connection timeout patch", () => {
             shutdownComplete = true;
             resolve();
           });
-        } catch (error) {
-          reject(error instanceof Error ? error : new Error("Checkout callback assertion failed"));
+        } catch (assertionError) {
+          reject(
+            assertionError instanceof Error ? assertionError : new Error("Checkout callback assertion failed")
+          );
         }
       });
     });

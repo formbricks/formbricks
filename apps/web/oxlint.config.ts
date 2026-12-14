@@ -132,6 +132,8 @@ const sharedUiControl = () => {
 // environment they exercise.
 const PROCESS_ENV_EXEMPT_FILES = [
   "lib/env.ts",
+  "lib/env/runtime-values.ts",
+  "lib/env/server-schema.ts",
   "next.config.mjs",
   "instrumentation.ts",
   "instrumentation-*.ts",
@@ -191,6 +193,10 @@ export default defineConfig(
           // would carry the same reason 28 times. Turn it back on with the compiler.
           "react/incompatible-library": "off",
 
+          // On in every other workspace. apps/web's source turns it on in an override below (ENG-7868); its
+          // tests keep it off until ENG-7869.
+          "eslint/no-shadow": "off",
+
           // On in every other workspace. apps/web keeps it off until ENG-7406's two apps/web pieces (modules/,
           // then the rest) fix its sites.
           "typescript/consistent-return": "off",
@@ -230,8 +236,6 @@ export default defineConfig(
               // 394 when counted, nearly all in tests; source files enforce it in the override below
               // (ENG-7873), tests are ENG-7874 and ENG-7875.
               "typescript/no-unsafe-return": "off",
-              // 373.
-              "typescript/no-unsafe-call": "off",
               // 226.
               "typescript/no-unsafe-argument": "off",
               // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
@@ -245,12 +249,10 @@ export default defineConfig(
               "typescript/no-base-to-string": "off",
               // 19, nearly all rejecting with an AbortSignal's `reason`, which is passed on as received.
               "typescript/prefer-promise-reject-errors": "off",
-              // The Sonar-parity type-aware rules (`sonarParityTyped()` in the `next` tier) with a
+              // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
               // backlog, counted outside tests on 2026-12-09 (ENG-7882).
               // 361, S6606 (ENG-7415, parked).
               "typescript/prefer-nullish-coalescing": "off",
-              // 71, S1874 (ENG-7883).
-              "typescript/no-deprecated": "off",
             },
           },
           {
@@ -263,11 +265,18 @@ export default defineConfig(
           },
           {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
-            // Tests still have a backlog (ENG-7869), so they fall back to the shared "off" in
-            // packages/config-oxlint/base.mjs. The Playwright specs are in ignorePatterns above anyway.
+            // Tests still have a backlog (ENG-7869), so they keep the "off" set for apps/web above. The
+            // Playwright specs are in ignorePatterns above anyway.
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**"],
             rules: { "eslint/no-shadow": "error" },
+          },
+          {
+            // `integration/` is test support outside tsconfig.json, so its imports resolve to `any` and
+            // every call through them is "unsafe" (775 when ENG-7880 turned the rule on everywhere else).
+            // ENG-7923 puts it in a TypeScript program and removes this override.
+            files: ["integration/**"],
+            rules: { "typescript/no-unsafe-call": "off" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint

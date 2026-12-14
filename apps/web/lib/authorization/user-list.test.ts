@@ -71,7 +71,7 @@ test.each([false, true])(
     await expect(
       filterAuthorizedUserIds(["owner", "member", "admin"], "survey.response_read", resource)
     ).resolves.toEqual(new Set(["owner", "admin"]));
-    expect(batch.mock.calls[0][0].map((check: { permission: string }) => check.permission)).toEqual([
+    expect((batch.mock.calls[0][0] as { permission: string }[]).map((check) => check.permission)).toEqual([
       "read",
       "administer",
       "administer",

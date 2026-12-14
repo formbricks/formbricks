@@ -75,7 +75,9 @@ describe("acquireLock against Valkey", () => {
     const key = freshKey();
     const expired = await acquired(key);
     // The first holder's TTL ran out and the next caller took the key under its own token.
-    await cache.runRedisOperation((redis) => redis.set(key, "next-holder", { PX: 60_000 }));
+    await cache.runRedisOperation((redis) =>
+      redis.set(key, "next-holder", { expiration: { type: "PX", value: 60_000 } })
+    );
 
     await expired.release();
 
@@ -125,7 +127,9 @@ describe("acquireLock against Valkey", () => {
     if (lock.status !== "acquired") throw new Error(`expected the lock, got ${lock.status}`);
     try {
       // The next caller took the key, with a lease that outlasts every renewal this test waits for.
-      await cache.runRedisOperation((redis) => redis.set(key, "next-holder", { PX: 60_000 }));
+      await cache.runRedisOperation((redis) =>
+        redis.set(key, "next-holder", { expiration: { type: "PX", value: 60_000 } })
+      );
       const nextExpiry = await expiresAt(key);
 
       // The old holder's renewal finds the key taken and says so; one that reset it would move its expiry.

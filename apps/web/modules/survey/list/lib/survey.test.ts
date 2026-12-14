@@ -785,6 +785,7 @@ describe("copySurveyToOtherWorkspace", () => {
       // Lifecycle: every copy starts as an unpublished, unarchived draft with its own link.
       "status",
       "archivedAt",
+      "purgingAt",
       "slug",
       "publishOn",
       "closeOn",

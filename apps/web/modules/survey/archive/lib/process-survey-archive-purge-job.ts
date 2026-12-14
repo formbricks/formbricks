@@ -10,7 +10,7 @@ import {
   SURVEY_ARCHIVE_RETENTION_DAYS,
 } from "@/modules/survey/archive/lib/constants";
 import { deleteSurvey } from "@/modules/survey/lib/surveys";
-import { getSurveyPurgeEligibleWhere } from "./purge-eligibility";
+import { getSurveyPurgeCandidateWhere } from "./purge-eligibility";
 import { type TRetentionPurgeHistory, createRetentionPurgeHistory } from "./retention-purge-history";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -125,7 +125,7 @@ const purgeBatches = async (
     batches += 1;
     const expiredSurveys = await prisma.survey.findMany({
       where: {
-        ...getSurveyPurgeEligibleWhere(cutoff),
+        ...getSurveyPurgeCandidateWhere(cutoff),
         ...(excludedSurveyIds.size > 0 ? { id: { notIn: Array.from(excludedSurveyIds) } } : {}),
       },
       orderBy: { archivedAt: "asc" },

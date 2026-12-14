@@ -11,7 +11,7 @@ const FILE_NAME_MAX_RAW_CHARS = FILE_NAME_MAX_CHARS * 4;
  * display text only, cleaned of control characters and bidirectional marks (`toDisplayFileName`); a name
  * with nothing readable left once cleaned is refused like an empty one.
  */
-export const ZSurveyUploadFile = z.instanceof(File, { message: "Expected exactly one file" }).refine(
+export const ZSurveyUploadFile = z.instanceof(File, { error: "Expected exactly one file" }).refine(
   (file) => {
     if (file.name.length > FILE_NAME_MAX_RAW_CHARS) return false;
     const name = toDisplayFileName(file.name);

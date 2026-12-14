@@ -1,6 +1,7 @@
 import "server-only";
 import { type Client, createHubClient } from "@formbricks/hub";
 import { env } from "@/lib/env";
+import { fetchHubWithContextLimit } from "./context-response-limit";
 import { HubApiError } from "./utils";
 
 /**
@@ -34,7 +35,7 @@ const toHubApiError = (error: unknown, response: Response | undefined): unknown 
  * silently drop them. Interceptors run outside that `fetch`, so this sees only the final response.
  */
 const buildHubClient = (apiKey: string, baseUrl: string): Client => {
-  const client = createHubClient({ apiKey, baseUrl });
+  const client = createHubClient({ apiKey, baseUrl, fetch: fetchHubWithContextLimit });
 
   client.interceptors.error.use(toHubApiError);
 
@@ -44,7 +45,7 @@ const buildHubClient = (apiKey: string, baseUrl: string): Client => {
 // Renamed with each change of client shape: globalThis survives Next's HMR, so a stale key would hand back
 // a client built by the previous code — here, a Stainless instance with none of the functions below.
 const globalForHub = globalThis as unknown as {
-  formbricksHubHeyApiClient: Client | undefined;
+  formbricksHubContextBoundedClient: Client | undefined;
 };
 
 /**
@@ -55,12 +56,12 @@ const globalForHub = globalThis as unknown as {
  * can create the client.
  */
 export const getHubClient = (): Client | null => {
-  if (globalForHub.formbricksHubHeyApiClient) {
-    return globalForHub.formbricksHubHeyApiClient;
+  if (globalForHub.formbricksHubContextBoundedClient) {
+    return globalForHub.formbricksHubContextBoundedClient;
   }
   const apiKey = env.HUB_API_KEY;
   if (!apiKey) return null;
   const client = buildHubClient(apiKey, env.HUB_API_URL);
-  globalForHub.formbricksHubHeyApiClient = client;
+  globalForHub.formbricksHubContextBoundedClient = client;
   return client;
 };

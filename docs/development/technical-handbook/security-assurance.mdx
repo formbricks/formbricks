@@ -154,6 +154,8 @@ The table uses the OWASP Top 10 of 2021.
 | A09 Security logging and monitoring failures | Partly addressed. Audit logs record who did what, but need an Enterprise license. Each Cube query writes an audit event. Monitoring and alerting are up to the operator. | [Audit logging](/self-hosting/advanced/enterprise-features/audit-logging), [Cube tenant isolation](/development/technical-handbook/cube-tenant-isolation) |
 | A10 Server-side request forgery | Webhook and workflow HTTP request targets are resolved and checked against private, loopback, link-local and reserved address ranges. The connection is pinned to the address that was checked. | [`validate-webhook-url.ts`](https://github.com/formbricks/formbricks/blob/main/apps/web/lib/utils/validate-webhook-url.ts) |
 
-Beyond these countermeasures, SonarQube Cloud analyses every change before it is merged, and the
+Beyond these countermeasures, SonarQube Cloud analyses every pull request from a branch of this
+repository before it is merged, and `main` after a push. That scan is skipped when the push's unit tests
+fail; the next one covers the same code. The
 [security policy](https://github.com/formbricks/formbricks/blob/main/SECURITY.md) commits to a penetration
 test by an independent third party each year.

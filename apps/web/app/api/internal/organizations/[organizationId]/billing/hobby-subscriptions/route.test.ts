@@ -80,7 +80,7 @@ describe("POST /api/internal/organizations/{organizationId}/billing/hobby-subscr
       organizationId: ORG_ID,
       targetId: ORG_ID,
       status: "success",
-      newObject: { plan: "hobby" },
+      newObject: { plan: "free" },
     });
   });
 

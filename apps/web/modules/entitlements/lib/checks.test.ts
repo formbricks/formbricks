@@ -31,6 +31,7 @@ const baseContext: TOrganizationEntitlementsContext = {
   licenseActive: false,
   licenseStatus: "no-license",
   licenseFeatures: null,
+  licensePlan: null,
   stripeCustomerId: "cus_1",
   subscriptionStatus: null,
   usageCycleAnchor: null,
@@ -137,6 +138,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       licenseActive,
       licenseStatus,
       licenseFeatures: { accessControl: true } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "rbac")).toBe(allowed);
   });
@@ -147,6 +149,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       licenseActive: true,
       licenseStatus: "unreachable",
       licenseFeatures: { accessControl: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "rbac")).toBe(false);
   });
@@ -156,6 +159,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       ...baseContext,
       licenseStatus: "active",
       licenseFeatures: { accessControl: true } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "rbac")).toBe(true);
   });
@@ -165,6 +169,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       ...baseContext,
       licenseStatus: "active",
       licenseFeatures: { accessControl: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "rbac")).toBe(false);
   });
@@ -175,6 +180,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["ai-smart-tools"],
       licenseStatus: "active",
       licenseFeatures: { aiSmartTools: true } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "ai-smart-tools")).toBe(true);
   });
@@ -185,6 +191,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["ai-smart-tools"],
       licenseStatus: "active",
       licenseFeatures: { aiSmartTools: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "ai-smart-tools")).toBe(false);
   });
@@ -195,6 +202,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["workflows"],
       licenseStatus: "active",
       licenseFeatures: { workflows: true } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "workflows")).toBe(true);
   });
@@ -205,6 +213,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["workflows"],
       licenseStatus: "active",
       licenseFeatures: { workflows: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "workflows")).toBe(false);
   });
@@ -215,6 +224,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["data-retention"],
       licenseStatus: "active",
       licenseFeatures: { dataRetention: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "data-retention")).toBe(false);
   });
@@ -226,6 +236,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       licenseStatus: "active",
       subscriptionStatus: "active",
       licenseFeatures: {} as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "custom-redirect-url")).toBe(true);
   });

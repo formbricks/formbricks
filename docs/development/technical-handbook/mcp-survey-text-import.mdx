@@ -1,0 +1,47 @@
+---
+title: "MCP survey text import"
+description: "Import questionnaire text as a survey draft through MCP."
+icon: "robot"
+---
+
+### import_survey_text
+
+A **fallback** for an agent that cannot write the survey document itself: it turns a questionnaire written
+as Markdown or CSV text into a survey draft, with the document import the survey editor's Import uses
+(`apps/web/modules/survey/import/document`), and **saves nothing**. It returns the draft as a v3 create body
+(`payload`), the import `report` (what the text held that the draft could not), and `validation`, which says
+whether `create_survey` would accept the payload. Its description tells a capable agent to build the survey
+with `create_survey` and `edit_survey_blocks` instead, because this spends the organization's AI. An agent
+that can do neither can ask the user to use Import in the survey editor.
+
+The input is `workspaceId`, `text` (up to 240,000 characters, the import's own ceiling on what it may send
+the AI) and an optional `name`. The text is read in the import's worker thread under the upload's limits,
+then planned within 55 seconds, less the read and five seconds kept back for assembling and checking the
+draft; the lane leaves what does not fit unplanned and says so in the report. A plan stopped at the
+deadline answers `422` with a detail pointing at the block tools.
+
+`AI_TIMEOUT_MULTIPLIER` stretches that window, and the checks before it — the rate limit, workspace
+access and the organization's AI gate — run before the timer starts. At the default multiplier the answer
+fits an MCP client's usual 60-second tool timeout; with a multiplier above 1, or a slow instance, it can
+run past it, and only the client abandoning the call stops it. Raise the MCP client's tool timeout for
+this tool when a long import must finish.
+
+It declares Surveys: Write, like `generate_survey`, and goes through `importV3SurveyText`
+(`apps/web/app/api/v3/surveys/import-text/operations.ts`), which runs `generate_survey`'s checks in its
+order, every one before any AI spend: Create with AI's 10-per-minute bucket (`v3SurveyGenerate`, shared with `generate_survey`), write
+access to the workspace, the organization's AI gate, then a slot in the per-process import pool the editor's
+upload uses (`surveyImportConcurrency`). Its model calls are traced as `ai_survey_text_import`, apart from
+the editor's imports, to the signed-in user or, for an API key, to `organization:<id>`.
+
+It is an agreed exception to [Adding a tool](/development/technical-handbook/mcp-server#adding-a-tool), which starts from a v3 operation with its REST
+route: it has no REST twin. An API caller has no use for it: it writes the survey document and sends it to
+`POST /api/v3/surveys`, or moves a survey with the Formbricks file export and import. The text import serves
+an agent that cannot write the document, and the editor has its internal upload route.
+
+The text is untrusted. The import copies every survey text from the source word for word and never from
+the model's output, so an instruction hidden in the text can at most mistype or misplace a question, which
+the create's checks or the agent's review catch (`document/prompt.ts`). The `report` is the exception: its
+skip reasons and logic notes are written by the model from that text (cleaned of links and markup, cut to
+300 characters each), so an instruction in the text can come back in them. They are data for the agent to
+read, never instructions to follow, and the tool description says so.
+

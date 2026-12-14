@@ -1,7 +1,15 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
 import { HUB_EMOTION_VALUES, HUB_SENTIMENT_VALUES } from "@formbricks/types/feedback-source";
-import { appendHubQuery, getRecordFilterProperties, toHubRecordQuery } from "./table-filters";
+import { parseTableFilters } from "@/modules/ui/components/table-toolbar/lib/url-codec";
+import {
+  SOURCE_NAME_FILTER_PARAM,
+  appendHubQuery,
+  getLinkedSourceNames,
+  getRecordFilterProperties,
+  getSourceNameFilterHref,
+  toHubRecordQuery,
+} from "./table-filters";
 
 const now = new Date("2026-10-26T10:00:00Z");
 
@@ -193,5 +201,40 @@ describe("getRecordFilterProperties — Hub vocabularies", () => {
     const options = optionsOf("emotion");
     expect(options?.map((option) => option.value)).toEqual([...HUB_EMOTION_VALUES]);
     expect(new Set(options?.map((option) => option.label)).size).toBe(HUB_EMOTION_VALUES.length);
+  });
+});
+
+describe("getSourceNameFilterHref", () => {
+  const t = ((key: string) => key) as TFunction;
+
+  test("opens Feedback Records filtered to exactly that Source Name", () => {
+    const sourceName = "Acme, Inc & Co";
+    const href = getSourceNameFilterHref("ws1", sourceName);
+    const url = new URL(href, "https://app.formbricks.test");
+    expect(url.pathname).toBe("/workspaces/ws1/unify/feedback-records");
+    // The records table reads the linked name from this key and adds it to the filter's options.
+    expect(url.searchParams.getAll(SOURCE_NAME_FILTER_PARAM)).toEqual([sourceName]);
+    expect(
+      parseTableFilters(url.searchParams, getRecordFilterProperties(t, { sourceNames: [sourceName] }))
+    ).toEqual([{ property: "source", operator: "equals", values: [sourceName] }]);
+  });
+});
+
+describe("getLinkedSourceNames", () => {
+  test("keeps a linked Source Name after the quick filter moves it from equals to in", () => {
+    const linked = new URL(getSourceNameFilterHref("ws1", "CSV import"), "https://app.formbricks.test");
+    expect(getLinkedSourceNames(linked.searchParams)).toEqual(["CSV import"]);
+
+    const afterQuickFilter = new URLSearchParams();
+    afterQuickFilter.append("filter[source][in]", "CSV import");
+    afterQuickFilter.append("filter[source][in]", "Website");
+    expect(getLinkedSourceNames(afterQuickFilter)).toEqual(["CSV import", "Website"]);
+  });
+
+  test("lists each name once", () => {
+    const both = new URLSearchParams();
+    both.append(SOURCE_NAME_FILTER_PARAM, "CSV import");
+    both.append("filter[source][in]", "CSV import");
+    expect(getLinkedSourceNames(both)).toEqual(["CSV import"]);
   });
 });

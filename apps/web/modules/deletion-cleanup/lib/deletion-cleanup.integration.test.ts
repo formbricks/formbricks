@@ -29,7 +29,7 @@ vi.mock("./constants", async (importOriginal) => {
 // Real implementations, wrapped so a test can make one call misbehave.
 vi.mock("./enqueue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./enqueue")>();
-  return { enqueueSurveyDeletionCleanups: vi.fn(actual.enqueueSurveyDeletionCleanups) };
+  return { ...actual, enqueueSurveyDeletionCleanups: vi.fn(actual.enqueueSurveyDeletionCleanups) };
 });
 vi.mock("@/modules/storage/lib/survey-response-files", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/storage/lib/survey-response-files")>();

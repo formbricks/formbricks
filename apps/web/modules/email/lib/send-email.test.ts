@@ -244,7 +244,7 @@ describe("sendEmail SES event publishing", () => {
 
     await sendEmail(email);
 
-    const result = await mocks.sendMail.mock.results[0].value;
+    const result: { message: Buffer } = await mocks.sendMail.mock.results[0].value;
     const message = result.message.toString();
     expect(message).toMatch(/^X-SES-CONFIGURATION-SET: formbricks-email-config\r?$/im);
     expect(message).toMatch(/^X-SES-MESSAGE-TAGS: email_type=invite, environment=staging\r?$/im);

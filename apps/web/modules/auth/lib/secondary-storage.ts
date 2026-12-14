@@ -72,7 +72,7 @@ export const redisSecondaryStorage = {
     if (ttl === undefined) {
       await client.set(key, value);
     } else {
-      await client.set(key, value, { EX: ttl });
+      await client.set(key, value, { expiration: { type: "EX", value: ttl } });
     }
   },
   delete: async (key: string): Promise<void> => {
