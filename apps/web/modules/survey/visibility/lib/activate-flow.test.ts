@@ -35,12 +35,35 @@ describe("shouldAskWhoCanView", () => {
 });
 
 describe("planActivation", () => {
-  test("restricted activates directly, without touching visibility", () => {
-    expect(planActivation("restricted")).toEqual({ kind: "activate", pending: false });
+  // The editor may still show a survey as restricted while a workspace grant is stored but not in
+  // effect yet (ENG-7365). Writing `restricted` supersedes that grant; activating without a write
+  // would let it land against the choice just made.
+  test("restricted writes restricted first, so a pending workspace grant can't land", () => {
+    expect(planActivation("restricted")).toEqual({ kind: "change_visibility", visibility: "restricted" });
+  });
+
+  test("restricted activates once the write succeeded", () => {
+    expect(planActivation("restricted", { ok: true })).toEqual({ kind: "activate", pending: false });
+  });
+
+  test.each([
+    ["a blocked change", apiError(409, "visibility_blocked_by_connections")],
+    ["a survey without an author", apiError(422, "visibility_change_not_allowed")],
+    ["an unexpected pending answer", apiError(503, "projection_pending")],
+    ["a server error", apiError(500)],
+    ["a network failure", new Error("offline")],
+  ])("restricted stops without activating on %s", (_label, error) => {
+    expect(planActivation("restricted", { ok: false, error })).toEqual({ kind: "abort", hideControls: false });
+  });
+
+  test("restricted stops and hides the controls when the feature is off", () => {
+    expect(
+      planActivation("restricted", { ok: false, error: apiError(403, "visibility_not_enabled") })
+    ).toEqual({ kind: "abort", hideControls: true });
   });
 
   test("visible changes visibility first", () => {
-    expect(planActivation("workspace")).toEqual({ kind: "change_visibility" });
+    expect(planActivation("workspace")).toEqual({ kind: "change_visibility", visibility: "workspace" });
   });
 
   test("visible activates once the change succeeded", () => {

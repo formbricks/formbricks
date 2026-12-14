@@ -825,13 +825,10 @@ export const SurveyMenuBar = ({
     if (isReadyToActivate()) setIsActivateDialogOpen(true);
   };
 
-  const makeVisibleForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
+  const storeVisibilityForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
     setIsChangingVisibility(true);
     try {
-      await updateSurveyVisibility.mutateAsync({
-        surveyId: localSurvey.id,
-        visibility: "workspace",
-      });
+      await updateSurveyVisibility.mutateAsync({ surveyId: localSurvey.id, visibility: choice });
       onVisibilityChanged();
       return planActivation(choice, { ok: true });
     } catch (error) {
@@ -850,7 +847,7 @@ export const SurveyMenuBar = ({
 
   const handleActivateConfirm = async (choice: TSurveyVisibility) => {
     let step = planActivation(choice);
-    if (step.kind === "change_visibility") step = await makeVisibleForActivation(choice);
+    if (step.kind === "change_visibility") step = await storeVisibilityForActivation(step.visibility);
 
     if (step.kind === "abort") {
       if (step.hideControls) handleVisibilityNotEnabled();
