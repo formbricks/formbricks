@@ -193,7 +193,8 @@ export const runInCreativeTransaction = <T>(fn: (tx: TCreativeTx) => Promise<T>)
  * single-use or a PIN take), so linking and those changes can't interleave. The row is locked too,
  * FOR KEY SHARE: a survey delete holds it FOR UPDATE while it checks for linked creatives, so a link
  * waits for that delete and then finds no survey, instead of failing on the foreign key. `null` when no
- * such survey is in the workspace.
+ * such survey is in the workspace, or when it is being deleted (`purgingAt` set): its rows are already
+ * going in batches, so nothing may link it (ENG-7803).
  */
 export const lockDestinationSurvey = async (
   tx: TCreativeTx,
@@ -202,7 +203,10 @@ export const lockDestinationSurvey = async (
 ): Promise<TDestinationSurveyFacts | null> => {
   await lockSurveyVisibility(tx, surveyId);
   await tx.$queryRaw`SELECT 1 FROM "Survey" WHERE "id" = ${surveyId} FOR KEY SHARE`;
-  return tx.survey.findFirst({ where: { id: surveyId, workspaceId }, select: destinationSurveySelect });
+  return tx.survey.findFirst({
+    where: { id: surveyId, workspaceId, purgingAt: null },
+    select: destinationSurveySelect,
+  });
 };
 
 export const findWorkspaceActionClassIds = async (

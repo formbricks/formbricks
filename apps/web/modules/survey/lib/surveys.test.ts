@@ -18,6 +18,7 @@ import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audi
 import {
   deleteSurveyInvitesInBatches,
   deleteSurveyRowsInBatches,
+  markSurveyDeleting,
   markSurveyPurging,
 } from "@/modules/survey/archive/lib/purge-survey-data";
 import { restartSurveyRetention } from "@/modules/survey/archive/lib/retention-restart";
@@ -52,6 +53,7 @@ vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
 
 vi.mock("@/modules/survey/archive/lib/purge-survey-data", () => ({
   markSurveyPurging: vi.fn(),
+  markSurveyDeleting: vi.fn(),
   deleteSurveyRowsInBatches: vi.fn(),
   deleteSurveyInvitesInBatches: vi.fn(),
 }));
@@ -173,13 +175,20 @@ describe("deleteSurvey", () => {
     vi.mocked(findLinkedCreatives).mockResolvedValue([]);
     vi.mocked(unlinkSurveyCreatives).mockResolvedValue([]);
     vi.mocked(markSurveyPurging).mockResolvedValue(undefined);
+    vi.mocked(markSurveyDeleting).mockResolvedValue(undefined);
     vi.mocked(deleteSurveyRowsInBatches).mockResolvedValue({ responses: 0, displays: 0 });
     vi.mocked(deleteSurveyInvitesInBatches).mockResolvedValue(0);
-    vi.mocked(prisma.survey.findUnique).mockResolvedValue({ workspaceId } as never);
   });
 
-  test("locks the survey, queues its cleanup, deletes it, then drains the storage cleanup", async () => {
+  test("marks the survey, deletes its rows in batches, then deletes it guarded on the mark", async () => {
     const callOrder: string[] = [];
+    vi.mocked(markSurveyDeleting).mockImplementation(async () => {
+      callOrder.push("mark");
+    });
+    vi.mocked(deleteSurveyRowsInBatches).mockImplementation(async () => {
+      callOrder.push("batches");
+      return { responses: 0, displays: 0 };
+    });
     const tx = mockTransaction();
     tx.$queryRaw.mockImplementation(async () => {
       callOrder.push("lock");
@@ -208,11 +217,19 @@ describe("deleteSurvey", () => {
 
     const deleted = await deleteSurvey(surveyId);
 
-    // The URLs live only in response.data, which the cascade takes with it, so the scan comes first,
-    // outside the transaction; an answered invite takes its response, so its batches come after the scan.
-    // The cleanup is queued in the delete's transaction and drained after it.
-    expect(callOrder).toEqual(["scan", "invites", "lock", "enqueue", "delete", "drain"]);
+    // The mark queues the flat keys of the responses it found, and nothing may link the survey after it,
+    // so the batches that commit on their own come after it. A response that landed later is scanned
+    // before the transaction, whose cascade takes it. The cleanup is queued in the delete's transaction
+    // and drained after it.
+    expect(callOrder).toEqual(["mark", "batches", "invites", "scan", "lock", "enqueue", "delete", "drain"]);
+    expect(markSurveyDeleting).toHaveBeenCalledWith(surveyId, expect.any(Function));
+    expect(markSurveyPurging).not.toHaveBeenCalled();
+    expect(deleteSurveyRowsInBatches).toHaveBeenCalledWith(surveyId);
     expect(deleteSurveyInvitesInBatches).toHaveBeenCalledWith(surveyId);
+    expect(tx.survey.findFirst).toHaveBeenCalledWith({
+      where: { id: surveyId, purgingAt: { not: null } },
+      select: { id: true },
+    });
     expect(enqueueSurveyDeletionCleanups).toHaveBeenCalledWith(tx, {
       organizationId,
       workspaceId,
@@ -308,35 +325,37 @@ describe("deleteSurvey", () => {
       { id: "clcr1234567890123456789013", name: "Promo banner" },
     ];
 
-    test("refuses while linked creatives open it, before its invites go, and deletes nothing", async () => {
-      mockTransaction();
-      vi.mocked(findLinkedCreatives).mockResolvedValue(linked);
+    test("refuses while linked creatives open it, before anything is deleted", async () => {
+      vi.mocked(markSurveyDeleting).mockRejectedValue(new SurveyLinkedCreativesError("delete", linked));
 
       const refusal = await deleteSurvey(surveyId).catch((error: unknown) => error);
 
       expect(refusal).toBeInstanceOf(SurveyLinkedCreativesError);
       expect(refusal).toMatchObject({ statusCode: 409, blockedChange: "delete", creatives: linked });
-      // Checked before the invite batches, which commit on their own, so a refused delete keeps them.
-      expect(findLinkedCreatives).toHaveBeenCalledWith(prisma, { surveyId, workspaceId });
+      expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
       expect(deleteSurveyInvitesInBatches).not.toHaveBeenCalled();
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    test("refuses a creative linked after the first check, under the row lock", async () => {
-      const tx = mockTransaction();
-      vi.mocked(findLinkedCreatives).mockResolvedValueOnce([]).mockResolvedValueOnce(linked);
+    test("the mark's guard refuses on the client it is given while linked creatives open the survey", async () => {
+      mockTransaction();
+      await deleteSurvey(surveyId);
+      const refuse = vi.mocked(markSurveyDeleting).mock.calls[0][1];
+      const client = { creative: {} } as never;
 
-      const refusal = await deleteSurvey(surveyId).catch((error: unknown) => error);
+      vi.mocked(findLinkedCreatives).mockResolvedValue(linked);
+      await expect(refuse(client, { surveyId, workspaceId })).rejects.toMatchObject({
+        statusCode: 409,
+        blockedChange: "delete",
+        creatives: linked,
+      });
+      expect(findLinkedCreatives).toHaveBeenCalledWith(client, { surveyId, workspaceId });
 
-      expect(refusal).toBeInstanceOf(SurveyLinkedCreativesError);
-      // Checked again under the row lock a link also takes, so a creative linked meanwhile can't slip past.
-      expect(findLinkedCreatives).toHaveBeenLastCalledWith(tx, { surveyId, workspaceId });
-      expect(unlinkSurveyCreatives).not.toHaveBeenCalled();
-      expect(enqueueSurveyDeletionCleanups).not.toHaveBeenCalled();
-      expect(tx.survey.delete).not.toHaveBeenCalled();
+      vi.mocked(findLinkedCreatives).mockResolvedValue([]);
+      await expect(refuse(client, { surveyId, workspaceId })).resolves.toBeUndefined();
     });
 
-    test("unlinks its archived creatives before the delete and hands them over once it commits", async () => {
+    test("unlinks the creatives still pointing at it before the delete and hands them over once it commits", async () => {
       const callOrder: string[] = [];
       const tx = mockTransaction();
       vi.mocked(unlinkSurveyCreatives).mockImplementation(async () => {
@@ -353,11 +372,8 @@ describe("deleteSurvey", () => {
 
       await deleteSurvey(surveyId, { onCreativesUnlinked });
 
-      expect(unlinkSurveyCreatives).toHaveBeenCalledWith(tx, {
-        surveyId,
-        workspaceId,
-        include: "archived",
-      });
+      // Only archived ones can be left: the mark refused linked creatives, and nothing links a marked survey.
+      expect(unlinkSurveyCreatives).toHaveBeenCalledWith(tx, { surveyId, workspaceId, include: "all" });
       expect(onCreativesUnlinked).toHaveBeenCalledWith([linked[0]], { organizationId });
       expect(callOrder).toEqual(["unlink", "delete", "unlinked"]);
     });
@@ -413,6 +429,7 @@ describe("deleteSurvey", () => {
       await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).resolves.toEqual(mockDeletedSurveyLink);
 
       expect(markSurveyPurging).toHaveBeenCalledWith(surveyId, cutoff);
+      expect(markSurveyDeleting).not.toHaveBeenCalled();
       expect(deleteSurveyRowsInBatches).toHaveBeenCalledWith(surveyId);
       expect(callOrder).toEqual(["mark", "batches", "invites", "delete"]);
       expect(tx.survey.findFirst).toHaveBeenCalledWith({
@@ -440,20 +457,11 @@ describe("deleteSurvey", () => {
       expect(drainDeletionCleanups).not.toHaveBeenCalled();
     });
 
-    test("a manual delete marks nothing, deletes no batches and checks no mark", async () => {
-      const tx = mockTransaction();
-
-      await deleteSurvey(surveyId);
-
-      expect(markSurveyPurging).not.toHaveBeenCalled();
-      expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
-      expect(tx.survey.findFirst).not.toHaveBeenCalled();
-    });
-
-    test("a manual delete of a survey that doesn't exist deletes no invites", async () => {
-      vi.mocked(prisma.survey.findUnique).mockResolvedValue(null);
+    test("a manual delete of a survey that doesn't exist deletes nothing", async () => {
+      vi.mocked(markSurveyDeleting).mockRejectedValue(new ResourceNotFoundError("Survey", surveyId));
 
       await expect(deleteSurvey(surveyId)).rejects.toThrow(ResourceNotFoundError);
+      expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
       expect(deleteSurveyInvitesInBatches).not.toHaveBeenCalled();
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });

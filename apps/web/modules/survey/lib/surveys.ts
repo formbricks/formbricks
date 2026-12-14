@@ -19,29 +19,17 @@ import {
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
 import {
+  type TSurveyDeleteGuard,
   deleteSurveyInvitesInBatches,
   deleteSurveyRowsInBatches,
+  markSurveyDeleting,
   markSurveyPurging,
 } from "@/modules/survey/archive/lib/purge-survey-data";
 import { restartSurveyRetention } from "@/modules/survey/archive/lib/retention-restart";
 import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 
-/**
- * The app's delete removes the survey's invites in batches that commit on their own, before its
- * transaction. So a delete that would be refused (no such survey, or linked creatives open it) is refused
- * before any invite goes; the transaction checks again under the row lock.
- */
-const assertSurveyDeletable = async (surveyId: string): Promise<void> => {
-  const survey = await prisma.survey.findUnique({ where: { id: surveyId }, select: { workspaceId: true } });
-  if (!survey) throw new ResourceNotFoundError("Survey", surveyId);
-  await refuseIfLinkedCreatives(prisma, { surveyId, workspaceId: survey.workspaceId });
-};
-
 /** Refuses the delete (`SurveyLinkedCreativesError`, 409) while linked creatives open the survey. */
-const refuseIfLinkedCreatives = async (
-  client: Parameters<typeof findLinkedCreatives>[0],
-  survey: Parameters<typeof findLinkedCreatives>[1]
-): Promise<void> => {
+const refuseIfLinkedCreatives: TSurveyDeleteGuard = async (client, survey) => {
   const linkedCreatives = await findLinkedCreatives(client, survey);
   if (linkedCreatives.length > 0) {
     throw new SurveyLinkedCreativesError("delete", linkedCreatives);
@@ -52,30 +40,34 @@ const refuseIfLinkedCreatives = async (
  * Permanently deletes a survey, cascades private-segment cleanup, and removes what it leaves outside the
  * database: its respondents' uploads and its Hub records.
  *
- * `options.purgeCutoff` makes it the archive purge, which works in steps so that no statement or
- * transaction grows with the survey's size (ENG-7967):
- * 1. `markSurveyPurging` sets `purgingAt` in a short guarded transaction, with the survey still eligible at
- *    the cutoff (archived before it, not held by a retention exemption; `getSurveyPurgeEligibleWhere`), and
- *    queues its flat upload keys there. From then on the survey can't be restored. A restore or an exemption
- *    that lands first wins: the survey is treated as gone (ResourceNotFoundError) and nothing is written.
- * 2. and 3. `deleteSurveyRowsInBatches` deletes its responses, then its displays, in bounded batches.
+ * Every delete works in steps, so that no statement or transaction grows with the survey's size (ENG-7967,
+ * ENG-7803):
+ * 1. The survey is marked (`purgingAt`) in a short transaction under its row lock, which also queues the
+ *    deletion of its flat upload keys, read before any response goes. From then on it can't be restored or
+ *    linked by a creative, and every later attempt finishes it.
+ *    - The archive purge (`options.purgeCutoff`, `markSurveyPurging`) marks it while it is still eligible
+ *      at the cutoff (archived before it, not held by a retention exemption; `getSurveyPurgeEligibleWhere`).
+ *      A restore or an exemption that lands first wins: the survey is treated as gone
+ *      (ResourceNotFoundError) and nothing is written.
+ *    - The app's delete (`markSurveyDeleting`) refuses while linked creatives open the survey, with
+ *      `SurveyLinkedCreativesError` (409), checked again under the row lock a creative write linking the
+ *      survey also takes: a refused delete changes nothing.
+ * 2. `deleteSurveyRowsInBatches` deletes its responses, then its displays, in bounded batches.
+ * 3. `deleteSurveyInvitesInBatches` deletes its invites in bounded batches: as the survey row's cascade,
+ *    millions of them ran the transaction below past its timeout.
  * 4. The transaction below deletes the survey row, guarded on `purgingAt` being set.
- * Every delete, the purge's and the app's, deletes the survey's invites in bounded batches before the
- * transaction below (`deleteSurveyInvitesInBatches`, ENG-7803): as its cascade, millions of them ran it
- * past its timeout.
- * A purge interrupted anywhere after step 1 is finished by the next run, eligible or not: a survey already
- * marked skips step 1's check and scan.
+ * A delete interrupted anywhere after step 1 is finished by the next attempt, or by the next archive purge
+ * run, which picks up every marked survey: a survey already marked skips step 1's checks and scan.
  *
- * The cleanup is queued in the same transaction (`enqueueSurveyDeletionCleanups`): a delete that commits
- * always gets it, retried until done, and one that rolls back touches no file and no Hub record. The
- * storage part is drained straight after commit; the Hub part a few minutes later, once any record still
- * on its way has landed.
+ * The rest of the cleanup is queued in the same transaction (`enqueueSurveyDeletionCleanups`): a delete
+ * that commits always gets it, retried until done, and one that rolls back touches no file and no Hub
+ * record. The storage part is drained straight after commit; the Hub part a few minutes later, once any
+ * record still on its way has landed.
  *
- * Creatives: while linked creatives open the survey, the delete is refused with
- * `SurveyLinkedCreativesError` (409), checked under the row lock, which a creative write linking the
- * survey also takes. Archived creatives don't hold it: they are unlinked in the same transaction. The
- * archive purge unlinks every creative instead of refusing, so a survey archived 30 days ago can't fail
- * the purge forever. What was unlinked goes to `onCreativesUnlinked` after commit, for the caller's audit.
+ * Creatives: archived creatives don't hold a survey, and the transaction unlinks every creative still
+ * pointing at it (none of them linked: the mark refused those, and no link lands after it). The archive
+ * purge unlinks linked creatives too, instead of refusing, so a survey archived 30 days ago can't fail the
+ * purge forever. What was unlinked goes to `onCreativesUnlinked` after commit, for the caller's audit.
  */
 export const deleteSurvey = async (
   surveyId: string,
@@ -97,22 +89,17 @@ export const deleteSurvey = async (
   try {
     if (isPurge) {
       await markSurveyPurging(surveyId, purgeCutoff);
-      await deleteSurveyRowsInBatches(surveyId);
     } else {
-      await assertSurveyDeletable(surveyId);
+      await markSurveyDeleting(surveyId, refuseIfLinkedCreatives);
     }
-
-    // The responses still left (all of them, outside the purge) go by FK cascade, taking the upload URLs
-    // in `response.data` with them, so read those first. Outside the transaction on purpose: a large scan
-    // must not hold the row lock the guard takes, or run into the interactive-transaction timeout. Flat
-    // keys only: the folder delete takes every key filed under the survey, including ones the scan can't see (removed upload elements,
-    // uploads never submitted, a response that landed after the scan); a key filed under another survey
-    // is never ours to delete.
-    const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });
-
-    // After the scan: an answered invite takes its response with it. Outside the transaction, so a survey
-    // with millions of invites can't run it past its timeout (ENG-7803).
+    await deleteSurveyRowsInBatches(surveyId);
     await deleteSurveyInvitesInBatches(surveyId);
+
+    // A response that landed after the mark's scan goes by FK cascade, taking the upload URLs in
+    // `response.data` with it, so read those first. Outside the transaction on purpose: the scan must not
+    // hold the row lock the guard takes. Flat keys only: the folder delete takes every key filed under the
+    // survey, including ones the scan can't see; a key filed under another survey is never ours to delete.
+    const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });
 
     const { deletedSurvey, drainNowIds, unlinked } = await prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ workspaceId: string; organizationId: string }[]>`
@@ -122,26 +109,22 @@ export const deleteSurvey = async (
         WHERE s."id" = ${surveyId}
         FOR UPDATE OF s
       `;
-      // The purge deletes only a survey it has marked; restoreSurvey refuses one, so it stays committed.
-      const stillPurging =
-        !isPurge ||
+      // Only a marked survey is deleted; restoreSurvey refuses one, so the mark stays committed.
+      const stillMarked =
         (await tx.survey.findFirst({
           where: { id: surveyId, purgingAt: { not: null } },
           select: { id: true },
         })) !== null;
-      if (!locked || !stillPurging) {
+      if (!locked || !stillMarked) {
         throw new ResourceNotFoundError("Survey", surveyId);
       }
 
-      const survey = { surveyId, workspaceId: locked.workspaceId };
-      if (!isPurge) {
-        await refuseIfLinkedCreatives(tx, survey);
-      }
       // The Destination foreign key is NO ACTION: every creative still pointing here must go
       // first, or the delete below fails.
       const unlinkedCreatives = await unlinkSurveyCreatives(tx, {
-        ...survey,
-        include: isPurge ? "all" : "archived",
+        surveyId,
+        workspaceId: locked.workspaceId,
+        include: "all",
       });
 
       const { drainNowIds: enqueuedDrainNowIds } = await enqueueSurveyDeletionCleanups(tx, {

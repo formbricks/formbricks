@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { SurveyLinkedCreativesError } from "@/modules/ee/creatives/lib/linked-creatives";
+import { lockDestinationSurvey } from "@/modules/ee/creatives/lib/repository";
+import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
 import { purgeExpiredArchivedSurveys } from "@/modules/survey/archive/lib/process-survey-archive-purge-job";
 import { deleteSurvey } from "@/modules/survey/lib/surveys";
 
@@ -14,6 +16,11 @@ vi.mock("@/modules/storage/service", () => ({
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
   queueAuditEventWithoutRequest: vi.fn().mockResolvedValue(undefined),
 }));
+// The real scan, wrapped so a test can hand it the flat keys a survey's responses hold.
+vi.mock("@/modules/storage/lib/survey-response-files", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/storage/lib/survey-response-files")>();
+  return { ...actual, collectSurveyResponseFileUrls: vi.fn(actual.collectSurveyResponseFileUrls) };
+});
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
   IS_STORAGE_CONFIGURED: true,
@@ -29,8 +36,9 @@ const DAY = 24 * 60 * 60 * 1000;
 /**
  * Deleting a survey deletes its survey invites in bounded batches, each its own statement, before the
  * transaction that deletes the survey row (ENG-7803): a survey with millions of invites no longer runs
- * that transaction past its timeout. Against a real database, through the app's delete and the archive
- * purge.
+ * that transaction past its timeout. The batches come after the survey is marked, so a refused delete
+ * keeps everything and an interrupted one can't be linked or lose an upload. Against a real database,
+ * through the app's delete and the archive purge.
  */
 describe("deleting a survey's invites in batches (real Postgres)", () => {
   let workspaceId: string;
@@ -60,16 +68,18 @@ describe("deleting a survey's invites in batches (real Postgres)", () => {
     });
   };
 
-  /** Rows each invite-delete statement removed, in order. */
-  const recordInviteDeletes = () => {
+  /** Rows each invite-delete statement removed, in order; `failInviteDeletes` makes those throw instead. */
+  const recordInviteDeletes = ({ failInviteDeletes = false } = {}) => {
     const executeRaw = prisma.$executeRaw.bind(prisma);
     const deletedPerStatement: number[] = [];
     vi.spyOn(prisma, "$executeRaw").mockImplementation((async (
       strings: TemplateStringsArray,
       ...values: unknown[]
     ) => {
+      const isInviteDelete = strings.join("?").includes(`DELETE FROM "SurveyInvite"`);
+      if (isInviteDelete && failInviteDeletes) throw new Error("connection lost");
       const deleted = await (executeRaw as (...a: unknown[]) => Promise<number>)(strings, ...values);
-      if (strings.join("?").includes(`DELETE FROM "SurveyInvite"`)) deletedPerStatement.push(deleted);
+      if (isInviteDelete) deletedPerStatement.push(deleted);
       return deleted;
     }) as never);
     return deletedPerStatement;
@@ -82,9 +92,10 @@ describe("deleting a survey's invites in batches (real Postgres)", () => {
     workspaceId = (await prisma.workspace.create({ data: { name: "Europe", organizationId } })).id;
   });
 
-  test("the app's delete removes the invites in batches before the survey row", async () => {
+  test("the app's delete removes the invites left after its responses in batches, before the survey row", async () => {
     const surveyId = await createSurvey();
-    await addInvites(surveyId, 5, 2);
+    // The two answered invites go with their responses; the five unanswered ones need their own batches.
+    await addInvites(surveyId, 7, 2);
     const otherSurveyId = await createSurvey();
     await addInvites(otherSurveyId, 1, 0);
     const deletedPerStatement = recordInviteDeletes();
@@ -126,5 +137,36 @@ describe("deleting a survey's invites in batches (real Postgres)", () => {
     expect(deletedPerStatement).toEqual([]);
     expect(await prisma.surveyInvite.count({ where: { surveyId } })).toBe(3);
     expect(await prisma.response.count({ where: { surveyId } })).toBe(1);
+  });
+
+  test("a delete interrupted after the mark keeps the survey from being linked and loses no upload", async () => {
+    const surveyId = await createSurvey();
+    await addInvites(surveyId, 3, 1);
+    const fileUrls = [`/storage/${workspaceId}/private/a.png`];
+    vi.mocked(collectSurveyResponseFileUrls).mockResolvedValueOnce({ fileUrls, workspaceId });
+    recordInviteDeletes({ failInviteDeletes: true });
+
+    await expect(deleteSurvey(surveyId)).rejects.toThrow("connection lost");
+
+    // Its responses already went in batches, so the survey stays marked for the next attempt to finish.
+    const marked = await prisma.survey.findUniqueOrThrow({
+      where: { id: surveyId },
+      select: { purgingAt: true },
+    });
+    expect(marked.purgingAt).toBeInstanceOf(Date);
+    expect(await prisma.response.count({ where: { surveyId } })).toBe(0);
+    // The upload keys were queued with the mark, before the first response went.
+    const fileRows = await prisma.deletionCleanup.findMany({ where: { kind: "storageFiles", surveyId } });
+    expect(fileRows.flatMap((row) => row.fileKeys)).toEqual(fileUrls);
+    // A creative write can no longer link it: under the survey's lock, it is gone.
+    await expect(prisma.$transaction((tx) => lockDestinationSurvey(tx, surveyId, workspaceId))).resolves.toBe(
+      null
+    );
+
+    vi.restoreAllMocks();
+    await deleteSurvey(surveyId);
+
+    expect(await prisma.survey.count({ where: { id: surveyId } })).toBe(0);
+    expect(await prisma.surveyInvite.count({ where: { surveyId } })).toBe(0);
   });
 });

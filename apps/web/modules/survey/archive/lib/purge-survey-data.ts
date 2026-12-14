@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { enqueueResponseFilesDeletionCleanup } from "@/modules/deletion-cleanup/lib/enqueue";
 import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
@@ -31,6 +32,55 @@ export const markSurveyPurging = async (surveyId: string, cutoff: Date): Promise
 
   const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });
 
+  await commitSurveyMark(surveyId, fileUrls, async (tx) => {
+    const eligible = await tx.survey.findFirst({
+      where: { id: surveyId, ...getSurveyPurgeEligibleWhere(cutoff) },
+      select: { id: true },
+    });
+    if (!eligible) throw new ResourceNotFoundError("Survey", surveyId);
+  });
+};
+
+/** A check that refuses a survey delete (by throwing) on the client it is given. */
+export type TSurveyDeleteGuard = (
+  client: Prisma.TransactionClient,
+  survey: { surveyId: string; workspaceId: string }
+) => Promise<void>;
+
+/**
+ * The app's delete counterpart of `markSurveyPurging` (ENG-7803): marks the survey (`purgingAt`) and
+ * queues its flat upload keys in one transaction, so its rows can then go in batches that each commit on
+ * their own. `refuse` runs before the scan, and again under the row lock, before anything is written: a
+ * refused delete changes nothing. A creative write that links a survey takes the same lock and treats a
+ * marked survey as gone (`lockDestinationSurvey`), so no linked creative can appear once the mark commits.
+ * A survey already marked (an interrupted delete or purge) is left as it is, so the caller finishes it.
+ */
+export const markSurveyDeleting = async (surveyId: string, refuse: TSurveyDeleteGuard): Promise<void> => {
+  const survey = await prisma.survey.findUnique({
+    where: { id: surveyId },
+    select: { workspaceId: true, purgingAt: true },
+  });
+  if (!survey) throw new ResourceNotFoundError("Survey", surveyId);
+  if (survey.purgingAt) return;
+  await refuse(prisma, { surveyId, workspaceId: survey.workspaceId });
+
+  const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });
+
+  await commitSurveyMark(surveyId, fileUrls, (tx, locked) =>
+    refuse(tx, { surveyId, workspaceId: locked.workspaceId })
+  );
+};
+
+/**
+ * Under the survey's row lock: runs `check`, then queues the deletion of `fileUrls` and sets `purgingAt`.
+ * A survey gone meanwhile is not found; one marked meanwhile was marked by another run, which queued its
+ * files, so nothing is written.
+ */
+const commitSurveyMark = async (
+  surveyId: string,
+  fileUrls: string[],
+  check: (tx: Prisma.TransactionClient, locked: { workspaceId: string }) => Promise<void>
+): Promise<void> => {
   await prisma.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<
       { workspaceId: string; organizationId: string; purgingAt: Date | null }[]
@@ -44,11 +94,7 @@ export const markSurveyPurging = async (surveyId: string, cutoff: Date): Promise
     if (!locked) throw new ResourceNotFoundError("Survey", surveyId);
     // Another run marked it in between, and queued its files.
     if (locked.purgingAt) return;
-    const eligible = await tx.survey.findFirst({
-      where: { id: surveyId, ...getSurveyPurgeEligibleWhere(cutoff) },
-      select: { id: true },
-    });
-    if (!eligible) throw new ResourceNotFoundError("Survey", surveyId);
+    await check(tx, locked);
 
     await enqueueResponseFilesDeletionCleanup(tx, {
       organizationId: locked.organizationId,
@@ -61,14 +107,15 @@ export const markSurveyPurging = async (surveyId: string, cutoff: Date): Promise
 };
 
 /**
- * Steps 2 and 3 of the archive purge: delete the survey's responses, then its displays, at most
+ * Steps 2 and 3 of every survey delete: delete the survey's responses, then its displays, at most
  * `batchSize` rows per statement, each statement its own short transaction. A response's tag links, quota
  * links and workflow runs cascade with it, so they are bounded by the batch too. Responses go first: a
  * display deleted before its response would only rewrite that response's `displayId`.
  *
- * Call it only once `markSurveyPurging` has committed: every batch that commits is gone for good. Each
- * table stops after `SURVEY_PURGE_MAX_ROW_BATCHES` full batches with an error, so rows that keep arriving
- * can't hold the run forever; the survey stays marked and the next run carries on.
+ * Call it only once `markSurveyPurging` or `markSurveyDeleting` has committed: every batch that commits is
+ * gone for good. Each table stops after `SURVEY_PURGE_MAX_ROW_BATCHES` full batches with an error, so rows
+ * that keep arriving can't hold the run forever; the survey stays marked and the next run (a retried
+ * delete, or the archive purge, which picks up every marked survey) carries on.
  */
 export const deleteSurveyRowsInBatches = async (
   surveyId: string,
@@ -100,8 +147,8 @@ export const deleteSurveyRowsInBatches = async (
  * survey could never be deleted. An answered invite takes its response with it (`Response.inviteId` is
  * ON DELETE CASCADE), so only answered invites cost more than their own row.
  *
- * Every batch that commits is gone for good, also when the survey delete fails afterwards: the caller runs
- * its refusal checks first. An invite created meanwhile goes with the survey row.
+ * Call it only once the survey is marked (`markSurveyPurging` or `markSurveyDeleting`): every batch that
+ * commits is gone for good. An invite created meanwhile goes with the survey row.
  */
 export const deleteSurveyInvitesInBatches = async (surveyId: string): Promise<number> => {
   const batchSize = SURVEY_INVITE_DELETE_BATCH_SIZE;
