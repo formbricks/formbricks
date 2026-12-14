@@ -41,5 +41,7 @@ jobs:
       - uses: ./.github/actions/sonarqube-scan
         with:
           coverage: "true"
+          # Nothing waits on this run: the gate's result shows on the commit's SonarCloud check.
+          wait-for-quality-gate: "false"
           sonar-token: ${{ secrets.SONAR_TOKEN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}

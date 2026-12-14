@@ -24,18 +24,20 @@ jobs:
     name: Run Unit Tests
     uses: ./.github/workflows/test.yml
     with:
-      # Coverage only feeds the SonarQube job, so it is collected only where that job runs. Backport
-      # pull requests (base `release/*`) deliberately carry no tests, so they collect none and the
-      # SonarQube job tells Sonar to ignore it. The merge queue runs no SonarQube job (see below).
-      coverage: ${{ github.event_name != 'merge_group' && !startsWith(github.base_ref, 'release/') }}
+      # Backport pull requests (base `release/*`) deliberately carry no tests, so they collect no
+      # coverage and the SonarQube job tells Sonar to ignore it. `github.base_ref` is empty on
+      # `merge_group`, so the merge queue collects coverage: it runs no SonarQube job (see below), but
+      # test.yml checks the coverage thresholds against the queued merge commit.
+      coverage: ${{ !startsWith(github.base_ref, 'release/') }}
 
   # The required `SonarQube` check. It scans the coverage the unit-test run above already produced
   # instead of running the whole suite a second time (ENG-7529); sonarqube.yml still scans pushes to
   # `main`. A job, not a reusable workflow, so the check keeps the bare name branch protection
   # requires. No `required` entry: it never had one. Fork pull requests get no SONAR_TOKEN, as before.
-  # Skipped in the merge queue: it waits for the unit tests and then scans for about 13 minutes, longer
-  # than every other check, and the pull request already passed it. A skipped job reports success, so
-  # the required check still passes, and sonarqube.yml scans the merged commit on `main`.
+  # Skipped in the merge queue: there Sonar analyses a branch, not a pull request, so it re-analyses
+  # every file (about 12 minutes, against 4 on a pull request) after the unit tests, longer than every
+  # other check. The pull request already passed it, and the queued commit is the one that lands on
+  # `main`, which sonarqube.yml scans. A skipped job reports success, so the required check still passes.
   sonarqube:
     name: SonarQube
     needs: test
@@ -62,6 +64,9 @@ jobs:
       - uses: ./.github/actions/sonarqube-scan
         with:
           coverage: ${{ !startsWith(github.base_ref, 'release/') }}
+          # The check fails when the quality gate fails, so a pull request into `main` cannot merge with
+          # a red gate. Backports keep the gate advisory, as they keep Sonar off their coverage.
+          wait-for-quality-gate: ${{ github.event_name == 'pull_request' && !startsWith(github.base_ref, 'release/') }}
           sonar-token: ${{ secrets.SONAR_TOKEN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
