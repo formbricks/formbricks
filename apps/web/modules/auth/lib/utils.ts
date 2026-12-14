@@ -169,7 +169,7 @@ export const logEmailVerificationAttempt = (
 };
 
 // Rate limiting constants
-const RATE_LIMIT_WINDOW = 5 * 60 * 1000; // 5 minutes
+export const RATE_LIMIT_WINDOW = 5 * 60 * 1000; // 5 minutes
 const AGGREGATION_THRESHOLD = 3; // Counted before the insert, so the first 4 failures are logged
 
 /**
@@ -180,7 +180,7 @@ const AGGREGATION_THRESHOLD = 3; // Counted before the insert, so the first 4 fa
  * - Returns true/false to indicate whether an auth attempt should be logged
  * - Always returns true for successful authentications (no rate limiting)
  * - For failures: allows first 4 attempts per identifier within 5-minute window
- * - After 4 failures: allows every 10th attempt OR one coming 1+ minute after the previous failure
+ * - After that: allows the 11th, 21st, ... failure OR one coming 1+ minute after the previous failure
  * - Uses hashed identifiers to protect PII while enabling tracking
  * - Returns false if Redis is unavailable (fail closed)
  *

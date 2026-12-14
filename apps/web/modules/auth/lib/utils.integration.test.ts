@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type CacheKey, createCacheKey } from "@formbricks/cache";
 import { cache } from "@/lib/cache";
-import { createAuditIdentifier, shouldLogAuthFailure } from "./utils";
+import { RATE_LIMIT_WINDOW, createAuditIdentifier, shouldLogAuthFailure } from "./utils";
 
 /**
  * `shouldLogAuthFailure` against the suite's Valkey (ENG-7597). The unit tests mock the transaction's
@@ -12,7 +12,6 @@ import { createAuditIdentifier, shouldLogAuthFailure } from "./utils";
  * timers. Every test starts 1 s into a fresh 5-minute bucket, so all its failures share one key.
  */
 
-const RATE_LIMIT_WINDOW = 5 * 60 * 1000;
 const keys: CacheKey[] = [];
 
 let bucketStart: number;
