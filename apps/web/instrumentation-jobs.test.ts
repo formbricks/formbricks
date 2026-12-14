@@ -46,11 +46,7 @@ const mockProcessDataRetentionSweepJob = vi.fn();
 const mockProcessCreativeStatsFlushJob = vi.fn();
 const mockProcessEmailAuditMaintenanceJob = vi.fn();
 const mockProcessTwoFactorSessionRevocationJob = vi.fn();
-const TEST_TIMEOUT_MS = 15_000;
-
-const slowTest = (name: string, fn: () => Promise<void>): void => {
-  test(name, fn, TEST_TIMEOUT_MS);
-};
+const SLOW = { timeout: 15_000 };
 
 // Only the queue calls are stubbed: `lib/jobs/recurring-registrations` runs for real against these
 // handles, so the env-derived timing it pairs with each job stays under test.
@@ -319,7 +315,7 @@ describe("instrumentation-jobs", () => {
     }
   });
 
-  slowTest("skips worker startup when disabled", async () => {
+  test("skips worker startup when disabled", SLOW, async () => {
     mockGetJobsWorkerBootstrapConfig.mockReturnValue({
       enabled: false,
       runtimeOptions: null,
@@ -336,7 +332,7 @@ describe("instrumentation-jobs", () => {
     expect(mockDebug).toHaveBeenCalledWith("BullMQ worker startup skipped");
   });
 
-  slowTest("starts the worker once and registers handlers", async () => {
+  test("starts the worker once and registers handlers", SLOW, async () => {
     const mockRuntime = {
       close: vi.fn().mockResolvedValue(undefined),
     };
@@ -543,7 +539,7 @@ describe("instrumentation-jobs", () => {
     expect(mockProcessTwoFactorSessionRevocationJob).toHaveBeenCalledWith(revocation, revocationContext);
   });
 
-  slowTest("reuses the in-flight startup promise", async () => {
+  test("reuses the in-flight startup promise", SLOW, async () => {
     const mockRuntime = {
       close: vi.fn().mockResolvedValue(undefined),
     };
@@ -575,7 +571,7 @@ describe("instrumentation-jobs", () => {
     await expect(secondPromise).resolves.toBe(mockRuntime);
   });
 
-  slowTest("logs and rethrows startup failures", async () => {
+  test("logs and rethrows startup failures", SLOW, async () => {
     const startupError = new Error("startup failed");
 
     mockGetJobsWorkerBootstrapConfig.mockReturnValue({
@@ -614,7 +610,7 @@ describe("instrumentation-jobs", () => {
     }
   });
 
-  slowTest("retries worker startup after a transient failure", async () => {
+  test("retries worker startup after a transient failure", SLOW, async () => {
     const startupError = new Error("startup failed");
     const recoveredRuntime = {
       close: vi.fn().mockResolvedValue(undefined),
@@ -691,8 +687,9 @@ describe("instrumentation-jobs", () => {
     expect(scheduleTick).toHaveBeenCalledOnce();
   });
 
-  slowTest(
+  test(
     "registers recurring schedules once when queueing is enabled without an in-process worker",
+    SLOW,
     async () => {
       mockGetJobsQueueingConfig.mockReturnValue({
         enabled: true,
@@ -822,7 +819,7 @@ describe("instrumentation-jobs", () => {
     }
   );
 
-  slowTest("retries recurring schedule registration after a transient failure", async () => {
+  test("retries recurring schedule registration after a transient failure", SLOW, async () => {
     const scheduleError = new Error("schedule failed");
 
     mockGetJobsQueueingConfig.mockReturnValue({
@@ -852,7 +849,7 @@ describe("instrumentation-jobs", () => {
     expect(mockUpsertSurveyScheduling).toHaveBeenCalledTimes(2);
   });
 
-  slowTest("clears registration state even when reset close fails", async () => {
+  test("clears registration state even when reset close fails", SLOW, async () => {
     const failingRuntime = {
       close: vi.fn().mockRejectedValue(new Error("close failed")),
     };
