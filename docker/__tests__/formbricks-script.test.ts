@@ -3195,7 +3195,7 @@ write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
 
     writeFileSync(
       envPath,
-      'POSTGRES_PASSWORD="old-password"\nHUB_API_KEY=\nCUBEJS_API_SECRET=""\nexport HUB_API_KEY=\'\'\n'
+      'POSTGRES_PASSWORD="old-password"\nHUB_API_KEY=\nCUBEJS_API_SECRET=""\nexport HUB_API_KEY=\'\' # operator note\nCUBEJS_API_SECRET="" # operator note\n'
     );
     writeGeneratedEnvFile(envPath, "old-password");
     const filled = readFileSync(envPath, "utf8");
@@ -3204,6 +3204,31 @@ write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
     expect(filled).toMatch(/^CUBEJS_API_SECRET=[a-f0-9]{64}$/m);
     expect(filled.match(/^HUB_API_KEY=/gm)).toHaveLength(1);
     expect(filled.match(/^CUBEJS_API_SECRET=/gm)).toHaveLength(1);
+    expect(filled).not.toContain("operator note");
+  });
+
+  test("stops before writing .env when a secret cannot be written into docker-compose.yml", () => {
+    const installationDir = createTempDir();
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      readFileSync(dockerComposeTemplatePath, "utf8").replace(/^ {4}CRON_SECRET:\n/m, "")
+    );
+
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"; cd "$2"; write_install_secrets docker-compose.yml .env ""',
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+      ],
+      { encoding: "utf8", env: getDockerComposeProcessEnv(), timeout: 30_000 }
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Could not set CRON_SECRET in docker-compose.yml");
+    expect(existsSync(join(installationDir, ".env"))).toBe(false);
   });
 
   test("a compose-only install keeps its PostgreSQL password and says the other .env secrets are new", () => {
@@ -3311,6 +3336,7 @@ write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
       script.indexOf("install_formbricks() {"),
       script.indexOf("uninstall_formbricks() {")
     );
+    expect(install.indexOf('if read_existing_rustfs_credentials ".env"; then')).toBeGreaterThan(-1);
     expect(install.indexOf('if read_existing_rustfs_credentials ".env"; then')).toBeLessThan(
       install.indexOf("rustfs_admin_password=$(openssl rand -base64 20)")
     );

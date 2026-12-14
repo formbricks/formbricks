@@ -722,32 +722,33 @@ write_generated_env_file() (
   append_if_missing() {
     local key="$1"
     local value="$2"
+    local status=0
 
-    if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=" "$tmp_file"; then
-      printf '%s=%s\n' "$key" "$value" >>"$tmp_file"
-    fi
+    grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=" "$tmp_file" || status=$?
+    case "$status" in
+      0) return 0 ;;
+      1) printf '%s=%s\n' "$key" "$value" >>"$tmp_file" ;;
+      *) return 1 ;;
+    esac
   }
 
+  # Callers run this under `if !` or `||`, where `set -e` is off, so every step that can fail is checked and the old
+  # .env is only replaced once the new one is complete.
   umask 077
-  if [ -z "$postgres_password" ]; then
-    postgres_password=$(openssl rand -hex 32)
+  postgres_password=${postgres_password:-$(openssl rand -hex 32)}
+  hub_api_key=${hub_api_key:-$(openssl rand -hex 32)}
+  cubejs_api_secret=${cubejs_api_secret:-$(openssl rand -hex 32)}
+  authzed_token=${authzed_token:-$(openssl rand -hex 32)}
+  authzed_database_password=${authzed_database_password:-$(openssl rand -hex 32)}
+  if [ -z "$postgres_password" ] || [ -z "$hub_api_key" ] || [ -z "$cubejs_api_secret" ] ||
+    [ -z "$authzed_token" ] || [ -z "$authzed_database_password" ]; then
+    echo "❌ Could not generate the .env secrets with openssl." >&2
+    exit 1
   fi
-  if [ -z "$hub_api_key" ]; then
-    hub_api_key=$(openssl rand -hex 32)
-  fi
-  if [ -z "$cubejs_api_secret" ]; then
-    cubejs_api_secret=$(openssl rand -hex 32)
-  fi
-  if [ -z "$authzed_token" ]; then
-    authzed_token=$(openssl rand -hex 32)
-  fi
-  if [ -z "$authzed_database_password" ]; then
-    authzed_database_password=$(openssl rand -hex 32)
-  fi
-  serialized_postgres_password=$(serialize_dotenv_value "$postgres_password")
-  postgres_password_url_encoded=$(url_encode "$postgres_password")
+  serialized_postgres_password=$(serialize_dotenv_value "$postgres_password") || exit 1
+  postgres_password_url_encoded=$(url_encode "$postgres_password") || exit 1
 
-  tmp_file=$(mktemp "${env_file}.tmp.XXXXXX")
+  tmp_file=$(mktemp "${env_file}.tmp.XXXXXX") || exit 1
   trap 'rm -f "$tmp_file"' EXIT
 
   # A Hub key or Cube secret the file already holds stays, like the AuthZed ones below: the Hub's callers and Cube's
@@ -755,31 +756,31 @@ write_generated_env_file() (
   if [ -f "$env_file" ]; then
     awk '
       /^[[:space:]]*(export[[:space:]]+)?(POSTGRES_PASSWORD|POSTGRES_PASSWORD_URL_ENCODED|CUBEJS_JWT_ISSUER|CUBEJS_JWT_AUDIENCE)[[:space:]]*=/ { next }
-      /^[[:space:]]*(export[[:space:]]+)?(HUB_API_KEY|CUBEJS_API_SECRET)[[:space:]]*=[[:space:]]*(""|\047\047)?[[:space:]]*$/ { next }
+      /^[[:space:]]*(export[[:space:]]+)?(HUB_API_KEY|CUBEJS_API_SECRET)[[:space:]]*=[[:space:]]*(""|\047\047)?[[:space:]]*(#.*)?$/ { next }
       { print }
-    ' "$env_file" >"$tmp_file"
+    ' "$env_file" >"$tmp_file" || exit 1
   fi
 
-  cat <<EOF >>"$tmp_file"
+  cat <<EOF >>"$tmp_file" || exit 1
 POSTGRES_PASSWORD=$serialized_postgres_password
 POSTGRES_PASSWORD_URL_ENCODED=$postgres_password_url_encoded
 CUBEJS_JWT_ISSUER=formbricks-web
 CUBEJS_JWT_AUDIENCE=formbricks-cube
 EOF
 
-  append_if_missing "HUB_API_KEY" "$hub_api_key"
-  append_if_missing "CUBEJS_API_SECRET" "$cubejs_api_secret"
-  append_if_missing "AUTHZED_TOKEN" "$authzed_token"
-  append_if_missing "AUTHZED_DATABASE_PASSWORD" "$authzed_database_password"
-  append_if_missing "AUTHZED_ENABLED" "true"
+  append_if_missing "HUB_API_KEY" "$hub_api_key" || exit 1
+  append_if_missing "CUBEJS_API_SECRET" "$cubejs_api_secret" || exit 1
+  append_if_missing "AUTHZED_TOKEN" "$authzed_token" || exit 1
+  append_if_missing "AUTHZED_DATABASE_PASSWORD" "$authzed_database_password" || exit 1
+  append_if_missing "AUTHZED_ENABLED" "true" || exit 1
   # The migration container reads this file but does not inherit the app service's Compose defaults.
-  append_if_missing "AUTHZED_ENDPOINT" "spicedb:50051"
-  append_if_missing "AUTHZED_SYSTEM_KEY" "formbricks"
-  append_if_missing "AUTHZED_CONSISTENCY" "fully_consistent"
-  append_if_missing "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED" "true"
+  append_if_missing "AUTHZED_ENDPOINT" "spicedb:50051" || exit 1
+  append_if_missing "AUTHZED_SYSTEM_KEY" "formbricks" || exit 1
+  append_if_missing "AUTHZED_CONSISTENCY" "fully_consistent" || exit 1
+  append_if_missing "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED" "true" || exit 1
 
-  chmod 600 "$tmp_file"
-  mv "$tmp_file" "$env_file"
+  chmod 600 "$tmp_file" || exit 1
+  mv "$tmp_file" "$env_file" || exit 1
   trap - EXIT
 )
 
