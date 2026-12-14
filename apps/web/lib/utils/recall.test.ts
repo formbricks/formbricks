@@ -18,6 +18,7 @@ import {
   getRecallItems,
   headlineToRecall,
   parseRecallInfo,
+  parseRecallInfoIntoHtml,
   recallToHeadline,
   replaceHeadlineRecall,
   replaceRecallInfoWithUnderline,
@@ -1168,6 +1169,25 @@ describe("parseRecallInfo output budget (ENG-7940)", () => {
     expect(result.startsWith("&quot;".repeat(10))).toBe(true);
   });
 
+  test("once the budget is spent, later tokens are the marker without their value being read again", () => {
+    // A list answer is joined anew on every read; thousands of tokens over a long one were a long stall.
+    const answer = Array.from({ length: max }, () => "a");
+    const join = vi.spyOn(Array.prototype, "join");
+
+    const result = parseRecallInfo(token.repeat(1000), { q1: answer });
+    const joins = join.mock.calls.length;
+    join.mockRestore();
+
+    expect(result.endsWith(RECALL_TRUNCATION_MARKER.repeat(999))).toBe(true);
+    expect(joins).toBeLessThan(10);
+  });
+
+  test("an unescaped value keeps a `&` near the cut: only escaped text has entities to protect", () => {
+    expect(parseRecallInfo(token, { q1: `${"a".repeat(max - 3)}&bcdef` })).toBe(
+      `${"a".repeat(max - 3)}&bc${RECALL_TRUNCATION_MARKER}`
+    );
+  });
+
   test("an escaped value is never cut inside an entity", () => {
     // 99,998 plain characters leave two for the `&quot;` that follows: it must go whole or not at all.
     const result = parseRecallInfo(
@@ -1201,6 +1221,24 @@ describe("parseRecallInfo output budget (ENG-7940)", () => {
   test("a short value recalled many times is inserted every time, slash-wrapped values included", () => {
     expect(parseRecallInfo(`${token}-${token}`, { q1: "Ana" })).toBe("Ana-Ana");
     expect(parseRecallInfo(`${token}-${token}`, { q1: "Ana" }, {}, true)).toBe(String.raw`#/Ana\#-#/Ana\#`);
+  });
+
+  test("parseRecallInfoIntoHtml escapes and says whether a value was cut, not whether the budget is full", () => {
+    expect(parseRecallInfoIntoHtml(token, { q1: "<b>" }, {}, "en-US")).toEqual({
+      html: "&lt;b&gt;",
+      truncated: false,
+    });
+    // Filling the budget exactly cuts nothing.
+    expect(parseRecallInfoIntoHtml(token, { q1: "a".repeat(max) }, {}, "en-US").truncated).toBe(false);
+    expect(parseRecallInfoIntoHtml(token, { q1: "a".repeat(max + 1) }, {}, "en-US").truncated).toBe(true);
+    expect(
+      parseRecallInfoIntoHtml(`${token}${token}`, { q1: "a".repeat(max / 2) }, {}, "en-US").truncated
+    ).toBe(false);
+    // A token past a full budget is cut even though no value crossed it.
+    expect(
+      parseRecallInfoIntoHtml(`${token}#recall:q2/fallback:x#`, { q1: "a".repeat(max), q2: "b" }, {}, "en-US")
+        .truncated
+    ).toBe(true);
   });
 
   test("each token still takes its own fallback when the answer is missing", () => {

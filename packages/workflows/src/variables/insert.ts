@@ -100,11 +100,15 @@ export const WORKFLOW_TRUNCATION_MARKER = "…";
 
 const LONGEST_HTML_ENTITY_LENGTH = "&quot;".length;
 
-/** `value` cut to at most `maxLength` characters without splitting a surrogate pair or an HTML entity. */
-const cutInsertedValue = (value: string, maxLength: number): string => {
+/**
+ * `value` cut to at most `maxLength` characters without splitting a surrogate pair, nor an HTML entity
+ * when `html` says the value was escaped (plain text keeps a `&` near the cut).
+ */
+const cutInsertedValue = (value: string, maxLength: number, html: boolean): string => {
   let cut = value.slice(0, maxLength);
   const lastCode = cut.charCodeAt(cut.length - 1);
   if (lastCode >= 0xd800 && lastCode <= 0xdbff) cut = cut.slice(0, -1);
+  if (!html) return cut;
   // Only the tail can hold a cut entity: the longest escapeWorkflowHtml writes is `&quot;`.
   const entityStart = cut.lastIndexOf("&");
   if (
@@ -126,6 +130,8 @@ export interface TWorkflowInsertBudget {
   bound: (value: string) => string;
   /** `value` when it fits what is left, spending its length; past the budget, cut or refused by kind. */
   take: (value: string) => string;
+  /** Whether a value was cut; a payload budget refuses instead, so it never cuts. */
+  isTruncated: () => boolean;
 }
 
 /** For data sent to another system: a value past the budget fails the step with an error naming the limit. */
@@ -144,14 +150,20 @@ export const createWorkflowPayloadBudget = (
       remaining -= value.length;
       return value;
     },
+    isTruncated: () => false,
   };
 };
 
-/** For text a person reads: a value past the budget is cut short with the marker, and later ones become it. */
+/**
+ * For text a person reads: a value past the budget is cut short with the marker, and later ones become it.
+ * `html`: the values are HTML-escaped, so a cut never splits an entity.
+ */
 export const createWorkflowTextBudget = (
-  limit: number = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength
+  limit: number = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength,
+  { html = false }: Readonly<{ html?: boolean }> = {}
 ): TWorkflowInsertBudget => {
   let remaining = limit;
+  let truncated = false;
   return {
     bound: (value) => (value.length > remaining ? value.slice(0, remaining + 1) : value),
     take: (value) => {
@@ -159,10 +171,12 @@ export const createWorkflowTextBudget = (
         remaining -= value.length;
         return value;
       }
-      const cut = cutInsertedValue(value, remaining);
+      truncated = true;
+      const cut = cutInsertedValue(value, remaining, html);
       remaining = 0;
       return `${cut}${WORKFLOW_TRUNCATION_MARKER}`;
     },
+    isTruncated: () => truncated,
   };
 };
 

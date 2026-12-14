@@ -189,6 +189,31 @@ describe("httpRequestStepExecutor", () => {
     expect(effects.sendHttpRequest).not.toHaveBeenCalled();
   });
 
+  test("one header value past the budget fails the step before anything is sent (ENG-7940)", async () => {
+    const outcome = await httpRequestStepExecutor.execute({
+      node: node({
+        headers: [{ name: "X-Long", value: "#recall:payload.long/fallback:#" }],
+        body: undefined,
+      }),
+      context: {
+        ...context,
+        payload: {
+          ...context.payload,
+          long: "a".repeat(WORKFLOW_RENDER_LIMITS.maxInsertedPayloadLength + 1),
+        },
+      },
+      environment,
+      effects,
+      saveOutput,
+    });
+
+    expect(outcome).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining("characters in one step"),
+    });
+    expect(effects.sendHttpRequest).not.toHaveBeenCalled();
+  });
+
   test("a secret header without a stored value fails before anything is sent", async () => {
     const outcome = await httpRequestStepExecutor.execute({
       node: node(),

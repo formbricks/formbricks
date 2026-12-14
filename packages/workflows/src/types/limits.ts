@@ -54,7 +54,8 @@ export const WORKFLOW_RENDER_LIMITS = {
   maxInsertedTextLength: 100_000,
   /**
    * One HTTP request (URL, query, headers and body together) or one Create invite step. Past it the step
-   * fails for good: data sent to another system is never cut silently.
+   * fails for good: data sent to another system is never cut silently. Counted before URL or JSON encoding,
+   * which can make the bytes sent a few times longer (at most 9× for `encodeURIComponent`): still bounded.
    */
   maxInsertedPayloadLength: 1024 * 1024,
 } as const;

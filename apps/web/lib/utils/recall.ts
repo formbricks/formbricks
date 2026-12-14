@@ -335,10 +335,11 @@ const LONGEST_HTML_ENTITY_LENGTH = "&quot;".length;
  * `value` cut to at most `maxLength` characters without splitting a surrogate pair or an HTML entity
  * (`&quot;` and the like, which escaping may have put in).
  */
-const cutRecalledValue = (value: string, maxLength: number): string => {
+const cutRecalledValue = (value: string, maxLength: number, escaped: boolean): string => {
   let cut = value.slice(0, maxLength);
   const lastCode = cut.charCodeAt(cut.length - 1);
   if (lastCode >= 0xd800 && lastCode <= 0xdbff) cut = cut.slice(0, -1);
+  if (!escaped) return cut;
   // Only the tail can hold a cut entity: the longest escapeHtml writes is `&quot;`.
   const entityStart = cut.lastIndexOf("&");
   if (
@@ -351,10 +352,16 @@ const cutRecalledValue = (value: string, maxLength: number): string => {
   return cut;
 };
 
-/** What is left of {@link RECALL_MAX_INSERTED_LENGTH} in one `parseRecallInfo` call. */
-const createRecallBudget = () => {
+/**
+ * What is left of {@link RECALL_MAX_INSERTED_LENGTH} in one `parseRecallInfo` call. The workflows package
+ * budgets its own templates the same way (`createWorkflowTextBudget`); this copy stays local so survey
+ * bundles don't pull in the workflows package, and so the fix backports to lines that have none.
+ */
+const createRecallBudget = (escaped: boolean) => {
   let remaining = RECALL_MAX_INSERTED_LENGTH;
   return {
+    /** Whether nothing more can go in: every later value is the marker alone. */
+    isSpent: (): boolean => remaining === 0,
     /** `value`, or its first characters past what is left: enough to tell, once escaped, that it is cut. */
     bound: (value: string): string => (value.length > remaining ? value.slice(0, remaining + 1) : value),
     /** `value` if it fits what is left, else as much as fits followed by the marker; spends what it inserts. */
@@ -363,7 +370,7 @@ const createRecallBudget = () => {
         remaining -= value.length;
         return value;
       }
-      const cut = cutRecalledValue(value, remaining);
+      const cut = cutRecalledValue(value, remaining, escaped);
       remaining = 0;
       return `${cut}${RECALL_TRUNCATION_MARKER}`;
     },
@@ -424,17 +431,8 @@ const getRecalledValue = (
   return undefined;
 };
 
-/**
- * @param escapeValues HTML-escape each substituted value before splicing it in. Off by default because
- * most callers render the result through React, which escapes for them — escaping here too would show
- * literal `&amp;`. Turn it on when the result goes into raw HTML, e.g. the follow-up email body.
- *
- * The recalled value is a respondent's answer, i.e. data, and must never become markup. Sanitizing the
- * *combined* string afterwards is not a substitute: a sanitizer cannot tell the survey author's
- * intended markup from markup a respondent injected, so an allowlist that legitimately permits
- * `<a href>` in an author-written body will equally pass off an anchor spliced in from an answer.
- */
-export const parseRecallInfo = (
+/** The recall pass behind `parseRecallInfo`; `truncated` says the budget cut a value. */
+const renderRecall = (
   text: string,
   responseData?: TResponseData,
   variables?: TResponseVariables,
@@ -442,14 +440,21 @@ export const parseRecallInfo = (
   locale: string = "en-US",
   dateFormats?: TSurveyDateFormatMap,
   escapeValues: boolean = false
-): string => {
-  const budget = createRecallBudget();
+): { text: string; truncated: boolean } => {
+  const budget = createRecallBudget(escapeValues);
   // A value recalled by several tokens is stringified and escaped once (ENG-7940).
   const substitutedById = new Map<string, string>();
+  let truncated = false;
 
   // One pass over the tokens the text was written with: an answer is inserted as data and never read as
   // a token, so an answer that holds one cannot recall anything or keep the pass going (ENG-7933).
-  return replaceRecallTokens(text, (recallItemId, fallback) => {
+  const rendered = replaceRecallTokens(text, (recallItemId, fallback) => {
+    // Once spent, a token is the marker without its value being read: an array or record answer is
+    // joined anew on every read, which thousands of tokens would turn into a long stall.
+    if (budget.isSpent()) {
+      truncated = true;
+      return withSlash ? `#/${RECALL_TRUNCATION_MARKER}${RECALL_SLASH_SUFFIX}` : RECALL_TRUNCATION_MARKER;
+    }
     let substitutedValue = substitutedById.get(recallItemId);
     if (substitutedValue === undefined) {
       const recalledValue = getRecalledValue(recallItemId, responseData, variables, locale, dateFormats);
@@ -471,8 +476,52 @@ export const parseRecallInfo = (
     }
 
     const insertedValue = budget.fit(substitutedValue);
+    if (insertedValue !== substitutedValue) truncated = true;
     return withSlash ? `#/${insertedValue}${RECALL_SLASH_SUFFIX}` : insertedValue;
   });
+  return { text: rendered, truncated };
+};
+
+/**
+ * @param escapeValues HTML-escape each substituted value before splicing it in. Off by default because
+ * most callers render the result through React, which escapes for them — escaping here too would show
+ * literal `&amp;`. Turn it on when the result goes into raw HTML, e.g. the follow-up email body.
+ *
+ * The recalled value is a respondent's answer, i.e. data, and must never become markup. Sanitizing the
+ * *combined* string afterwards is not a substitute: a sanitizer cannot tell the survey author's
+ * intended markup from markup a respondent injected, so an allowlist that legitimately permits
+ * `<a href>` in an author-written body will equally pass off an anchor spliced in from an answer.
+ */
+export const parseRecallInfo = (
+  text: string,
+  responseData?: TResponseData,
+  variables?: TResponseVariables,
+  withSlash: boolean = false,
+  locale: string = "en-US",
+  dateFormats?: TSurveyDateFormatMap,
+  escapeValues: boolean = false
+): string => renderRecall(text, responseData, variables, withSlash, locale, dateFormats, escapeValues).text;
+
+/**
+ * `parseRecallInfo` for raw HTML (values escaped), saying whether the recall budget cut a value, so a
+ * server caller can log it: the browser callers have no logger, and a cut value shows its marker.
+ */
+export const parseRecallInfoIntoHtml = (
+  text: string,
+  responseData: TResponseData | undefined,
+  variables: TResponseVariables | undefined,
+  locale: string
+): { html: string; truncated: boolean } => {
+  const { text: html, truncated } = renderRecall(
+    text,
+    responseData,
+    variables,
+    false,
+    locale,
+    undefined,
+    true
+  );
+  return { html, truncated };
 };
 
 export const getTextContentWithRecallTruncated = (text: string, maxLength: number = 25): string => {

@@ -3,17 +3,26 @@ import type { TResolvedEmailStyle } from "@formbricks/email";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import type { TWorkflowRunContext, TWorkflowSendEmailActionNode } from "@formbricks/workflows";
+import {
+  type TWorkflowRunContext,
+  type TWorkflowSendEmailActionNode,
+  WORKFLOW_RENDER_LIMITS,
+  WORKFLOW_TRUNCATION_MARKER,
+} from "@formbricks/workflows";
 import type { WorkflowRunEffects } from "../effects";
 import type { WorkflowRunEnvironment } from "../run-environment";
 import { sendEmailStepExecutor } from "./send-email";
 
-const { buildResponseHtml, buildFixedHtml } = vi.hoisted(() => ({
+const { buildResponseHtml, buildFixedHtml, loggerWarn } = vi.hoisted(() => ({
   buildResponseHtml: vi.fn(async () => "<html>response</html>"),
   buildFixedHtml: vi.fn(async () => "<html>fixed</html>"),
+  loggerWarn: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@formbricks/logger", () => ({
+  logger: { warn: loggerWarn, error: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
 vi.mock("@/modules/email/lib/survey-response-email", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/email/lib/survey-response-email")>();
   return {
@@ -130,6 +139,32 @@ describe("send_email in its brand kit (ADR 0097)", () => {
     const outcome = await run(node(), webhookContext({ email: "lena@example.com" }));
 
     expect(outcome).toMatchObject({ status: "succeeded", output: { brandKit: stepBrandKit } });
+  });
+});
+
+describe("send_email values past the fill-in limit (ENG-7940)", () => {
+  test("cuts them with the marker, still sends, and logs a warning that names the run, never a value", async () => {
+    const long = "a".repeat(WORKFLOW_RENDER_LIMITS.maxInsertedTextLength + 1);
+    const context = webhookContext({ email: "lena@example.com", note: long });
+
+    const outcome = await run(node({ body: "<p>#recall:payload.customer.note/fallback:#</p>" }), context);
+
+    expect(outcome).toMatchObject({ status: "succeeded" });
+    expect(buildFixedHtml).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: `<p>${"a".repeat(WORKFLOW_RENDER_LIMITS.maxInsertedTextLength)}${WORKFLOW_TRUNCATION_MARKER}</p>`,
+      })
+    );
+    expect(loggerWarn).toHaveBeenCalledWith(
+      { runId: "run_1", workflowId: "wf_1", limit: WORKFLOW_RENDER_LIMITS.maxInsertedTextLength },
+      "Variables in a workflow email were cut at the fill-in limit"
+    );
+  });
+
+  test("values within the limit log nothing", async () => {
+    await run(node(), webhookContext({ email: "lena@example.com" }));
+
+    expect(loggerWarn).not.toHaveBeenCalled();
   });
 });
 

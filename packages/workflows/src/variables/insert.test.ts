@@ -201,7 +201,22 @@ describe("the filled-in characters budget (ENG-7940)", () => {
     expect(renderWorkflowText(token("payload.v"), pair, createWorkflowTextBudget(3))).toBe(
       `ab${WORKFLOW_TRUNCATION_MARKER}`
     );
-    expect(renderWorkflowText(token("payload.v"), entity, createWorkflowTextBudget(5))).toBe(
+    expect(renderWorkflowText(token("payload.v"), entity, createWorkflowTextBudget(5, { html: true }))).toBe(
+      `ab${WORKFLOW_TRUNCATION_MARKER}`
+    );
+  });
+
+  test("a plain text budget keeps a `&` near the cut; an HTML one drops a cut entity", () => {
+    const amp = {
+      payload: { v: "ab&cdef" },
+      response: { data: {} },
+      steps: {},
+    } satisfies TWorkflowRunContext;
+
+    expect(renderWorkflowText(token("payload.v"), amp, createWorkflowTextBudget(4))).toBe(
+      `ab&c${WORKFLOW_TRUNCATION_MARKER}`
+    );
+    expect(renderWorkflowText(token("payload.v"), amp, createWorkflowTextBudget(4, { html: true }))).toBe(
       `ab${WORKFLOW_TRUNCATION_MARKER}`
     );
   });
