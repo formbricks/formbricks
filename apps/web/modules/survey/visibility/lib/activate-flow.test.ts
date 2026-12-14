@@ -52,7 +52,10 @@ describe("planActivation", () => {
     ["a server error", apiError(500)],
     ["a network failure", new Error("offline")],
   ])("restricted stops without activating on %s", (_label, error) => {
-    expect(planActivation("restricted", { ok: false, error })).toEqual({ kind: "abort", hideControls: false });
+    expect(planActivation("restricted", { ok: false, error })).toEqual({
+      kind: "abort",
+      hideControls: false,
+    });
   });
 
   test("restricted stops and hides the controls when the feature is off", () => {
@@ -69,12 +72,15 @@ describe("planActivation", () => {
     expect(planActivation("workspace", { ok: true })).toEqual({ kind: "activate", pending: false });
   });
 
-  test.each(["workspace", "restricted"] as const)("a pending %s change does not block activation", (choice) => {
-    expect(planActivation(choice, { ok: false, error: apiError(503, "projection_pending") })).toEqual({
-      kind: "activate",
-      pending: true,
-    });
-  });
+  test.each(["workspace", "restricted"] as const)(
+    "a pending %s change does not block activation",
+    (choice) => {
+      expect(planActivation(choice, { ok: false, error: apiError(503, "projection_pending") })).toEqual({
+        kind: "activate",
+        pending: true,
+      });
+    }
+  );
 
   test("the feature being off stops and hides the controls", () => {
     expect(
