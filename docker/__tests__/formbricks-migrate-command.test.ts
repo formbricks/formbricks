@@ -432,6 +432,24 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     expect(leftovers).toBe(false);
   });
 
+  // The file reader knows block-style YAML only. What it cannot read is unknown, so the rendered project decides.
+  test.each([
+    { name: 'a quoted "services" key', file: composeWith(service62).replace(/^services:/, '"services":') },
+    {
+      name: "a service written in flow style",
+      file: 'services:\n  formbricks-migrate: { image: "ghcr.io/formbricks/formbricks:latest", entrypoint: ["sh", "-c"], command: ["x"] }\n',
+    },
+  ])("stops the update for a shell in $name, which the file reader cannot see", ({ file }) => {
+    const { result, unchanged } = run(file, {
+      rendered: JSON.stringify({
+        services: { "formbricks-migrate": { command: ["x"], entrypoint: ["sh", "-c"] } },
+      }),
+    });
+
+    expect(result.status).toBe(1);
+    expect(unchanged).toBe(true);
+  });
+
   test.each(otherFiles)("is not rewritten with $name, and the update stops", ({ extraFiles, env }) => {
     const { result, unchanged } = run(composeWith(service62), {
       extraFiles: { ...extraFiles, ...(env && { ".env": env }) },

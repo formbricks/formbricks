@@ -74,8 +74,20 @@ For a one-off check, use Node:
 docker compose exec formbricks node -e "fetch('http://rustfs:9000/health').then((r) => { console.log(r.status); process.exitCode = r.ok ? 0 : 1; })"
 ```
 
-Rewrite any `command`, `entrypoint`, health check or lifecycle hook of your own that starts `sh`, `wget` or
-`sleep`. On Kubernetes, use the native `sleep` action for a `preStop` delay.
+Check every `command`, `entrypoint`, health check and lifecycle hook of your own:
+
+- **One that starts `/home/nextjs/start.sh`:** the script is gone. Remove the override, or start the new one with
+  `["node", "/home/nextjs/bin/start.mjs"]`, which is the image's default.
+- **One that starts `sh`, `wget` or `sleep`:** rewrite it to start Node or one of the image's commands.
+- **A `preStop` delay on Kubernetes:** use the native `sleep` action. It is on by default from Kubernetes 1.30;
+  on 1.29 it needs the `PodLifecycleSleepAction` feature gate. Without it, start Node instead:
+
+  ```yaml
+  lifecycle:
+    preStop:
+      exec:
+        command: ["node", "-e", "setTimeout(() => {}, 20000)"]
+  ```
 
 To run the migrations without the 300-second limit, start the runner with Node:
 

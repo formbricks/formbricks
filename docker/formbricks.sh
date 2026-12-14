@@ -1993,7 +1993,7 @@ migrate_formbricks_migrate_command() {
 
   # Reads the file twice: the first pass decides, the second writes. Exits 0 when it rewrote the service, 3 when
   # the service starts Node or one of the image's own commands, 4 when it starts anything else in a shape other than
-  # the stock one, and 1 when the rewrite did not come out whole.
+  # the stock one, 5 when it finds no service it can read, and 1 when the rewrite did not come out whole.
   local rewrite_program='
     function indentation(line) {
       match(line, /[^ ]/)
@@ -2063,7 +2063,9 @@ migrate_formbricks_migrate_command() {
       kind="nested"
     }
     function decide(    command, program) {
-      if (migrate_services != 1) return 3
+      # No service this program recognises (a quoted `"services":` key, a service written in flow style): unknown,
+      # not fine. The rendered project decides.
+      if (migrate_services != 1) return 5
       command=command_text
       # The stock command is one string in a flow sequence: `[ "<command>", ]`.
       if (command ~ /^\[.*\]$/) {
@@ -2138,11 +2140,15 @@ migrate_formbricks_migrate_command() {
   local status=0
   "${rewrite[@]}" >/dev/null || status=$?
   # With COMPOSE_FILE set in .env, or a compose.yaml that Compose prefers beside it, the service may come from files
-  # this step has not read, and it is never rewritten then. An override file beside it that names the service can
+  # this step has not read, and it is never rewritten then. The same goes for a file whose service it could not read. An override file beside it that names the service can
   # change its entrypoint or its command, and the two files merge key by key. In both cases only the rendered
   # project says what the service starts.
+  # A file that never names the service has none to read: nothing is unknown about it.
+  if [[ $status -eq 5 ]] && ! grep -q 'formbricks-migrate' "$compose_file"; then
+    status=3
+  fi
   local unread_files=false override_file override_names_service=false
-  if env_sets_compose_file "$compose_file" || ! compose_loads_file "$compose_file"; then
+  if [[ $status -eq 5 ]] || env_sets_compose_file "$compose_file" || ! compose_loads_file "$compose_file"; then
     unread_files=true
   fi
   override_file="$(compose_override_file "$compose_file")"
