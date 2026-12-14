@@ -10,6 +10,14 @@ multi_bundled_model_spec="$(jq -cn --argjson model "$bundled_model_spec" \
 disabled_bundled_model_spec="$(jq -cn --argjson model "$bundled_model_spec" \
   '[($model | .name = "disabled-small" | .enabled = false | .vllmConfig.maxModelLen = 8192), ($model | .name = "large")]')"
 
+# `! grep` never fails a script under `set -e`, so every absence check goes through this.
+expect_absent() {
+  if grep -q -- "$1" "$2"; then
+    echo "Expected $(basename "$2") not to contain: $1" >&2
+    exit 1
+  fi
+}
+
 expect_taxonomy_render_failure() {
   local name="$1"
   local pattern="$2"
@@ -147,7 +155,7 @@ helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
   --set hub.worker.waitForApi.enabled=false \
   --show-only templates/hub-worker-deployment.yaml > "$render_dir/hub-worker-disabled.yaml"
-! grep -q 'wait-for-hub-api' "$render_dir/hub-worker-disabled.yaml"
+expect_absent 'wait-for-hub-api' "$render_dir/hub-worker-disabled.yaml"
 grep -q '/app/hub-worker' "$render_dir/hub-worker-disabled.yaml"
 
 helm template qa "$chart" \
@@ -157,7 +165,7 @@ helm template qa "$chart" \
   --show-only templates/hub-deployment.yaml \
   --show-only templates/hub-worker-deployment.yaml > "$render_dir/hub-embeddings-legacy.yaml"
 test "$(grep -c 'http://formbricks-hub-embeddings:8080/v1' "$render_dir/hub-embeddings-legacy.yaml")" -eq 2
-! grep -q 'hub-embeddings-background:8080/v1' "$render_dir/hub-embeddings-legacy.yaml"
+expect_absent 'hub-embeddings-background:8080/v1' "$render_dir/hub-embeddings-legacy.yaml"
 grep -A1 'name: EMBEDDING_BATCH_SIZE' "$render_dir/hub-embeddings-legacy.yaml" | grep -q 'value: "1"'
 grep -A1 'name: EMBEDDING_BATCH_MAX_WAIT_MS' "$render_dir/hub-embeddings-legacy.yaml" | grep -q 'value: "25"'
 
@@ -165,7 +173,7 @@ helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
   --set hub.embeddings.enabled=true \
   --show-only templates/hub-deployment.yaml > "$render_dir/hub-embeddings-legacy-api.yaml"
-! grep -q 'name: EMBEDDING_HTTP_DISABLE_KEEP_ALIVES' "$render_dir/hub-embeddings-legacy-api.yaml"
+expect_absent 'name: EMBEDDING_HTTP_DISABLE_KEEP_ALIVES' "$render_dir/hub-embeddings-legacy-api.yaml"
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
@@ -209,7 +217,7 @@ helm template qa "$chart" \
   --set hub.embeddings.background.enabled=true \
   --set-string hub.embeddings.background.httpDisableKeepAlives=true \
   --show-only templates/hub-deployment.yaml > "$render_dir/hub-embeddings-background-api.yaml"
-! grep -q 'name: EMBEDDING_HTTP_DISABLE_KEEP_ALIVES' "$render_dir/hub-embeddings-background-api.yaml"
+expect_absent 'name: EMBEDDING_HTTP_DISABLE_KEEP_ALIVES' "$render_dir/hub-embeddings-background-api.yaml"
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
