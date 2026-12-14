@@ -19,8 +19,8 @@ class PathOrderSequencer extends BaseSequencer {
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { shard } = this.ctx.config;
     if (!shard) return files;
-    return files
-      .toSorted((a, b) => a.moduleId.localeCompare(b.moduleId, "en"))
+    return [...files]
+      .sort((a, b) => a.moduleId.localeCompare(b.moduleId, "en"))
       .filter((_file, position) => position % shard.count === shard.index - 1);
   }
 }
