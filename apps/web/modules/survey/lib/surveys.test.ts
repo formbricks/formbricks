@@ -15,7 +15,7 @@ import {
   unlinkSurveyCreatives,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { getSurveyPurgeEligibleWhere } from "@/modules/survey/archive/lib/purge-eligibility";
+import { deleteSurveyRowsInBatches, markSurveyPurging } from "@/modules/survey/archive/lib/purge-survey-data";
 import { restartSurveyRetention } from "@/modules/survey/archive/lib/retention-restart";
 import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "./surveys";
@@ -43,6 +43,11 @@ vi.mock("@/lib/survey/service", () => ({
 
 vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
   enqueueSurveyDeletionCleanups: vi.fn(),
+}));
+
+vi.mock("@/modules/survey/archive/lib/purge-survey-data", () => ({
+  markSurveyPurging: vi.fn(),
+  deleteSurveyRowsInBatches: vi.fn(),
 }));
 
 vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
@@ -124,16 +129,16 @@ describe("deleteSurvey", () => {
   const otherSurveyFileUrl = (name: string) =>
     `/storage/${workspaceId}/private/surveys/clq5n7p1q0000m7z0h5p6g3r9/elements/${fileUploadElementId}/${name}`;
 
-  /** A transaction whose lock finds the survey (or not) and whose eligibility re-check says `eligible`. */
+  /** A transaction whose lock finds the survey (or not) and whose purge re-check finds the mark (`marked`). */
   const mockTransaction = ({
     deleted = mockDeletedSurveyLink,
     locked = true,
-    eligible = true,
-  }: { deleted?: object; locked?: boolean; eligible?: boolean } = {}) => {
+    marked = true,
+  }: { deleted?: object; locked?: boolean; marked?: boolean } = {}) => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue(locked ? [{ workspaceId, organizationId }] : []),
       survey: {
-        findFirst: vi.fn().mockResolvedValue(eligible ? { id: surveyId } : null),
+        findFirst: vi.fn().mockResolvedValue(marked ? { id: surveyId } : null),
         delete: vi.fn().mockResolvedValue(deleted),
       },
       segment: { delete: vi.fn() },
@@ -147,7 +152,6 @@ describe("deleteSurvey", () => {
     vi.clearAllMocks();
     vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
     vi.mocked(getSurvey).mockResolvedValue(surveyWithFileUpload);
-    vi.mocked(prisma.survey.findFirst).mockResolvedValue({ id: surveyId } as never);
     vi.mocked(prisma.response.findMany).mockResolvedValue([
       {
         id: "response-1",
@@ -162,6 +166,8 @@ describe("deleteSurvey", () => {
     vi.mocked(drainDeletionCleanups).mockResolvedValue({ done: 1, again: 0, failed: 0 });
     vi.mocked(findLinkedCreatives).mockResolvedValue([]);
     vi.mocked(unlinkSurveyCreatives).mockResolvedValue([]);
+    vi.mocked(markSurveyPurging).mockResolvedValue(undefined);
+    vi.mocked(deleteSurveyRowsInBatches).mockResolvedValue({ responses: 0, displays: 0 });
   });
 
   test("locks the survey, queues its cleanup, deletes it, then drains the storage cleanup", async () => {
@@ -356,45 +362,58 @@ describe("deleteSurvey", () => {
     });
   });
 
-  describe("the archive purge's guard", () => {
-    test("skips a survey no longer eligible before scanning its files", async () => {
-      vi.mocked(prisma.survey.findFirst).mockResolvedValue(null);
+  describe("the archive purge", () => {
+    test("marks the survey, deletes its rows in batches, then deletes it guarded on the mark", async () => {
+      const callOrder: string[] = [];
+      vi.mocked(markSurveyPurging).mockImplementation(async () => {
+        callOrder.push("mark");
+      });
+      vi.mocked(deleteSurveyRowsInBatches).mockImplementation(async () => {
+        callOrder.push("batches");
+        return { responses: 0, displays: 0 };
+      });
+      const tx = mockTransaction();
+      tx.survey.delete.mockImplementation(async () => {
+        callOrder.push("delete");
+        return mockDeletedSurveyLink;
+      });
 
-      await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).rejects.toThrow(ResourceNotFoundError);
-      expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: surveyId, ...getSurveyPurgeEligibleWhere(cutoff) },
+      await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).resolves.toEqual(mockDeletedSurveyLink);
+
+      expect(markSurveyPurging).toHaveBeenCalledWith(surveyId, cutoff);
+      expect(deleteSurveyRowsInBatches).toHaveBeenCalledWith(surveyId);
+      expect(callOrder).toEqual(["mark", "batches", "delete"]);
+      expect(tx.survey.findFirst).toHaveBeenCalledWith({
+        where: { id: surveyId, purgingAt: { not: null } },
         select: { id: true },
       });
+    });
+
+    test("skips a survey it can't mark, deleting and scanning nothing", async () => {
+      vi.mocked(markSurveyPurging).mockRejectedValue(new ResourceNotFoundError("Survey", surveyId));
+
+      await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).rejects.toThrow(ResourceNotFoundError);
+      expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
       expect(prisma.response.findMany).not.toHaveBeenCalled();
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    test("re-checks under the lock, and a survey restored or held in between is neither deleted nor queued", async () => {
-      const tx = mockTransaction({ eligible: false });
+    test("leaves a survey whose mark is gone under the lock, queueing nothing", async () => {
+      const tx = mockTransaction({ marked: false });
 
       await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).rejects.toThrow(ResourceNotFoundError);
-      expect(tx.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: surveyId, ...getSurveyPurgeEligibleWhere(cutoff) },
-        select: { id: true },
-      });
       expect(enqueueSurveyDeletionCleanups).not.toHaveBeenCalled();
       expect(tx.survey.delete).not.toHaveBeenCalled();
       expect(drainDeletionCleanups).not.toHaveBeenCalled();
     });
 
-    test("deletes a survey still eligible under the lock", async () => {
-      const tx = mockTransaction();
-
-      await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).resolves.toEqual(mockDeletedSurveyLink);
-      expect(tx.survey.delete).toHaveBeenCalled();
-    });
-
-    test("checks no eligibility for a manual delete", async () => {
+    test("a manual delete marks nothing, deletes no batches and checks no mark", async () => {
       const tx = mockTransaction();
 
       await deleteSurvey(surveyId);
 
-      expect(prisma.survey.findFirst).not.toHaveBeenCalled();
+      expect(markSurveyPurging).not.toHaveBeenCalled();
+      expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
       expect(tx.survey.findFirst).not.toHaveBeenCalled();
     });
   });
