@@ -343,13 +343,18 @@ export const SurveyEditor = ({
   /** A manual save or publish is in flight; its response replaces the editor's survey when it lands. */
   const [isSurveyWritePending, setIsSurveyWritePending] = useState(false);
   // ENG-7503. "Changes saved." shows when the save answers, but `survey` only follows once the refresh
-  // that save starts has landed, so the Embedded Data card reads the save's own answer until then.
+  // that save starts has landed, so every reader of the stored survey takes the save's own answer until
+  // then. The ref names the server survey when the answer lands, not when Save was clicked.
   const [lastManualSave, setLastManualSave] = useState<TManualSave | null>(null);
+  const serverSurveyRef = useRef(survey);
+  useEffect(() => {
+    serverSurveyRef.current = survey;
+  }, [survey]);
   const handleManualSave = useCallback(
-    (savedSurvey: TSurvey) => setLastManualSave({ serverSurvey: survey, savedSurvey }),
-    [survey]
+    (savedSurvey: TSurvey) => setLastManualSave({ serverSurvey: serverSurveyRef.current, savedSurvey }),
+    []
   );
-  const embeddedDataPersistedSurvey = getPersistedSurvey(survey, lastManualSave);
+  const persistedSurvey = getPersistedSurvey(survey, lastManualSave);
 
   /** A translations upload created a workspace language; put it in the picker without waiting for a tab switch. */
   const handleWorkspaceLanguageCreated = (language: Language) => {
@@ -727,8 +732,7 @@ export const SurveyEditor = ({
             <ElementsView
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurveyNonNull}
-              persistedSurvey={survey}
-              embeddedDataPersistedSurvey={embeddedDataPersistedSurvey}
+              persistedSurvey={persistedSurvey}
               activeElementId={activeElementId}
               setActiveElementId={setActiveElementId}
               workspace={localWorkspace}
@@ -783,14 +787,14 @@ export const SurveyEditor = ({
               setAppearance={setStylingAppearance}
               customCssEditor={liveCustomCssEditor}
               customCssValidation={surveyCustomCssValidation}
-              savedCustomCss={survey.customCss ?? null}
+              savedCustomCss={persistedSurvey.customCss ?? null}
             />
           )}
 
           {activeView === "language" && (
             <LanguageView
               localSurvey={localSurvey}
-              persistedSurvey={survey}
+              persistedSurvey={persistedSurvey}
               responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
               workspaceLanguages={localWorkspaceLanguages}

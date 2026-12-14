@@ -336,24 +336,33 @@ test.describe("Embedded Data library @slow", () => {
       const refreshReleased = new Promise<void>((resolve) => {
         releaseRefresh = resolve;
       });
+      let refreshHeld = false;
       const isEditorRefresh = (url: URL) => url.pathname.endsWith(`/surveys/${surveyId}/edit`);
       await page.route(isEditorRefresh, async (route) => {
         const headers = route.request().headers();
-        if (headers.rsc === "1" && headers["next-router-prefetch"] === undefined) await refreshReleased;
+        if (headers.rsc === "1" && headers["next-router-prefetch"] === undefined) {
+          refreshHeld = true;
+          await refreshReleased;
+        }
         await route.fallback();
       });
-      await saveDraft(page);
 
-      await embeddedFieldRow(page, local)
-        .getByRole("button", { name: /Open options/ })
-        .click();
-      await page.getByRole("menuitem", { name: "Add to library", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Add to library" }).click();
-      await expect(page.getByText(`${local} is now a library field`)).toBeVisible();
-      await expect.poll(async () => (await storedField(local))?.surveyId).toBeNull();
+      try {
+        await saveDraft(page);
 
-      releaseRefresh();
-      await page.unroute(isEditorRefresh);
+        await embeddedFieldRow(page, local)
+          .getByRole("button", { name: /Open options/ })
+          .click();
+        await page.getByRole("menuitem", { name: "Add to library", exact: true }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Add to library" }).click();
+        await expect(page.getByText(`${local} is now a library field`)).toBeVisible();
+        await expect.poll(async () => (await storedField(local))?.surveyId).toBeNull();
+        // Otherwise the promote above ran after the refresh, and proved nothing about the gap.
+        expect(refreshHeld).toBe(true);
+      } finally {
+        releaseRefresh();
+        await page.unroute(isEditorRefresh);
+      }
     });
 
     await test.step("see where a field is used, and fail to delete it while it is", async () => {
