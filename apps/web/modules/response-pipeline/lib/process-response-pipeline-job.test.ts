@@ -1012,12 +1012,21 @@ describe("processResponsePipelineJob", () => {
       { id: "b", email: "b@example.com", locale: "en-US" },
       { id: "c", email: "c@example.com", locale: "en-US" },
     ]);
-    mockSendResponseFinishedEmail.mockImplementation(async () => {
-      // Every send happens while the pool is still open.
-      expect(smtpPool.close).not.toHaveBeenCalled();
+    // Holds the last send open, so the test can see the pool is still open while a send is pending.
+    let finishLastSend: () => void = () => {};
+    const lastSend = new Promise<void>((resolve) => {
+      finishLastSend = resolve;
     });
+    mockSendResponseFinishedEmail
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(lastSend);
 
-    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+    const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+    await vi.waitFor(() => expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3));
+    expect(smtpPool.close).not.toHaveBeenCalled();
+    finishLastSend();
+    await job;
 
     expect(smtpPool.withPooledSmtpTransport).toHaveBeenCalledOnce();
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3);
