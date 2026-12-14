@@ -226,6 +226,23 @@ describe("setup failures (ENG-7620 #4)", () => {
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
   });
 
+  test("a refresh of saved state the server refuses answers forbidden, as a first setup does", async () => {
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => ({
+      status: 403,
+      body: JSON.stringify({ code: "forbidden", message: "No access" }),
+    }));
+    harness.start({ saved: makeSavedData({ workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }) }) });
+
+    expect(await harness.run("setup", SETUP, 60_000)).toMatchObject({ error: { code: "forbidden" } });
+
+    expect(harness.events("formbricks_setup_failed")).toEqual([{ reason: "forbidden" }]);
+    // Still retried by the 60 s check, like any failed refresh.
+    harness.route(isEnvironmentRequest, () => OK);
+    await harness.advance(60_000);
+    expect(harness.events("formbricks_setup_successful")).toEqual([{ workspaceId: WORKSPACE_ID }]);
+  });
+
   test("a setup while the 60 s check's refresh is out completes once: the check it replaced stays quiet", async () => {
     const harness = await createHarness();
     harness.route(isEnvironmentRequest, () => "network");

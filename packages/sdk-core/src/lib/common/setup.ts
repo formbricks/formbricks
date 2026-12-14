@@ -19,6 +19,7 @@ import {
 } from "@/lib/workspace/state";
 import { type TConfig, type TConfigInput, type TUserState, type TWorkspaceState } from "@/types/config";
 import {
+  type ForbiddenError,
   type InvalidInputError,
   type MissingFieldError,
   type MissingPersonError,
@@ -229,7 +230,9 @@ type TSetupInput = TConfigInput | (TConfigInput & { userId: string; attributes: 
  */
 export const setup = async (
   configInput: TSetupInput
-): Promise<Result<void, MissingFieldError | NetworkError | MissingPersonError | InvalidInputError>> => {
+): Promise<
+  Result<void, MissingFieldError | NetworkError | ForbiddenError | MissingPersonError | InvalidInputError>
+> => {
   if (!isFirstServer(configInput.appUrl)) {
     const message = "The app URL changed. Restart the app to use the new server.";
     Logger.getInstance().error(message);
@@ -268,7 +271,7 @@ const setupFailedReason = (code: unknown): TSetupFailedReason =>
 
 const runSetup = async (
   configInput: TSetupInput
-): Promise<Result<void, MissingFieldError | NetworkError | MissingPersonError>> => {
+): Promise<Result<void, MissingFieldError | NetworkError | ForbiddenError | MissingPersonError>> => {
   const isDebug = isDebugEnabled();
   const logger = Logger.getInstance();
 
