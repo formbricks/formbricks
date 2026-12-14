@@ -89,6 +89,13 @@ describe("the AuthZed install hook", () => {
       },
     },
     {
+      name: "a dead-lettered outbox event",
+      outcome: {
+        exitCode: 2,
+        result: { outbox: { status: "drained", deadLettered: 1, failed: 0 }, status: "blocked" },
+      },
+    },
+    {
       name: "a configuration the command refuses",
       outcome: { exitCode: 1, result: { code: "authzed_disabled", retryable: false, status: "failed" } },
     },

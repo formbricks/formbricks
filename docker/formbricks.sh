@@ -1885,17 +1885,21 @@ migrate_legacy_valkey_image() {
   echo "✅ Updated bundled Valkey to the native amd64/arm64 image. Backup: $backup_file"
 }
 
-# Prints the formbricks-migrate service of the rendered project as one JSON object without whitespace, or nothing
+# Prints the formbricks-migrate service of the rendered project as one JSON object without insignificant whitespace, or nothing
 # when the project has none. `config <service>` renders the service's dependencies too, so the object is cut out of
 # `.services` by walking the JSON: a search of the whole output could match another service's keys.
 rendered_formbricks_migrate_service() {
-  render_compose_project "$1" --format json formbricks-migrate | tr -d '[:space:]' | awk '
+  # Read as one record, so the walk keeps its place across lines. Whitespace is dropped only outside strings: inside
+  # one it is part of the value, and `"formbricks- migrate"` is not the image's command.
+  render_compose_project "$1" --format json formbricks-migrate | awk '
+    BEGIN { RS="\001" }
     {
       depth=0
       in_string=0
       token=""
       for (i = 1; i <= length($0); i++) {
         c=substr($0, i, 1)
+        if (!in_string && c ~ /[[:space:]]/) continue
         if (capturing) out=out c
         if (in_string) {
           if (c == "\\") {
@@ -2074,7 +2078,7 @@ migrate_formbricks_migrate_command() {
       program=entrypoints ? entrypoint_text : command_text
       if (first_item(program) == "formbricks-migrate" || first_item(program) == "/usr/local/bin/formbricks-migrate") {
         gsub(/[[:space:]"\047]/, "", program)
-        if (program ~ /^(\[|-)(\/usr\/local\/bin\/)?formbricks-migrate\]?$/ && (!entrypoints || !commands || command_text ~ /^(\[[[:space:]]*\]|null|~)?$/)) return 3
+        if (program ~ /^(\[|-)?(\/usr\/local\/bin\/)?formbricks-migrate\]?$/ && (!entrypoints || !commands || command_text ~ /^(\[[[:space:]]*\]|null|~)?$/)) return 3
         return 4
       }
       if (entrypoints ? in_image(first_item(entrypoint_text)) : (!commands || in_image(first_item(command_text)))) return 3

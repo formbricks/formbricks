@@ -314,6 +314,7 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
       name: "Node",
       keys: '    entrypoint: ["node", "packages/database/dist/scripts/apply-migrations.js"]\n',
     },
+    { name: "the image's command as a plain string", keys: "    entrypoint: formbricks-migrate\n" },
     { name: "the image's default command", keys: "" },
   ])("is left alone, without a Docker command, when it starts $name", ({ keys }) => {
     const service = `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n${keys}`;
@@ -494,6 +495,15 @@ describe("the rendered project, which holds the service's dependencies too", () 
     const { result } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
       extraFiles: { ".env": "COMPOSE_FILE=docker-compose.yml:custom.yml\n" },
       rendered: rendered({ command: ["node x.js"], entrypoint: ["formbricks-migrate"] }),
+    });
+
+    expect(result.status).toBe(1);
+  });
+
+  test("does not take an entrypoint with a space in it for the image's command", () => {
+    const { result } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
+      extraFiles: { ".env": "COMPOSE_FILE=docker-compose.yml:custom.yml\n" },
+      rendered: rendered({ command: null, entrypoint: ["formbricks- migrate"] }),
     });
 
     expect(result.status).toBe(1);

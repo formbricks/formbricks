@@ -47,7 +47,8 @@ Check these before you upgrade:
   Make the change together with the 6.3 image reference on that service: a 6.2 image doesn't have the command.
 - **The `formbricks-migrate` service (one-click):** `./formbricks.sh update` makes this change for you once it has
   pulled the 6.3 image, and keeps the old file as `docker-compose.yml.before-migrate-command`. If you gave the
-  service a command of your own, the update leaves it alone when it starts `node` or one of the image's commands.
+  service a command of your own, the update leaves it alone when it starts `node` or one of the image's commands;
+  `formbricks-migrate` takes no arguments, so it has to be the whole entrypoint, with no `command`.
   For anything else, such as a shell, it stops before it touches the running stack and asks you to make the
   change above by hand. While your image is pinned to a release before 6.3, which still has a shell, the update
   leaves the service as it is.
