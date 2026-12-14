@@ -258,8 +258,8 @@ const checkOptionTextReuse = (
       byLanguage.set(language, known);
     };
     for (const [language, text] of Object.entries(labelOf(option))) add(language, text, "current");
-    for (const [language, list] of Object.entries(nextEarlierLabels(stored, option, true))) {
-      for (const text of list) add(language, text, "earlier");
+    for (const [language, earlierTexts] of Object.entries(nextEarlierLabels(stored, option, true))) {
+      for (const text of earlierTexts) add(language, text, "earlier");
     }
     return { option, stored, byLanguage };
   });
