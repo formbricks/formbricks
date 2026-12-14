@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ZId } from "@formbricks/types/common";
+import { ZEditedSegmentFilters, ZSegment } from "@formbricks/types/segment";
 import { ZUnlockedOptionText } from "@formbricks/types/surveys/elements";
-import { ZSurvey } from "@formbricks/types/surveys/types";
+import { ZSurveyBase, surveyRefinement } from "@formbricks/types/surveys/types";
 import {
   checkEntriesMax,
   checkNumberRange,
@@ -87,9 +88,19 @@ const reviveAndBound = (body: unknown, ctx: z.RefinementCtx): unknown => {
  */
 const ZUnlockedOptionTextsField = z.object({ unlockedOptionTexts: z.array(ZUnlockedOptionText).optional() });
 
+/**
+ * ENG-7539: `ZSurvey`, with the segment's filters read as the editor sends back a redacted tree
+ * (`ZEditedSegmentFilters`): a locked rule whose surveys were all hidden from the saver holds no survey id.
+ * The save puts the hidden ids back and validates the merged tree with `ZSegmentFilters` before it stores
+ * anything (`planAppSurveySegmentUpdate`).
+ */
+const ZSavedSurvey = ZSurveyBase.extend({
+  segment: ZSegment.extend({ filters: ZEditedSegmentFilters }).nullable(),
+}).superRefine(surveyRefinement);
+
 export const ZSurveySaveBody = z.preprocess(
   reviveAndBound,
-  z.intersection(ZSurvey, ZUnlockedOptionTextsField)
+  z.intersection(ZSavedSurvey, ZUnlockedOptionTextsField)
 );
 
 /**

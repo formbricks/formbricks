@@ -12,17 +12,25 @@ import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context"
 import { andVisibleSurveys, buildHiddenSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import {
+  collectAddedFilterSurveyIds,
   collectChangedFilterSurveyIds,
   collectSegmentFilterSurveyIds,
   findBlockedHiddenFilterIds,
   findUnchangedSurveyFilterIds,
   restoreHiddenSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/filter-survey-ids";
-import { PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import {
+  PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE,
+  RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE,
+  SegmentRuleRefusedError,
+  lockedSegmentRuleChangedMessage,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
 import {
   getOtherWorkspaceSurveyIds,
+  getRestrictedSurveyIds,
   getSegmentInWorkspace,
   getSegmentsByIds,
+  getVisibleFilterSurveyIds,
   hasReachablePrivateSegment,
   isNestedByAnotherSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
@@ -412,8 +420,9 @@ export const assertAddedSurveyInteractionSurveyIds = (
 
 /**
  * `filters` as saved, with the stored survey ids this caller may not see put back into the filters
- * they came from (see `restoreHiddenSurveyIds`). A survey of another workspace on the directory is not
- * hidden: the editor shows it as "Survey in another workspace" (decision 24), so removing it there sticks.
+ * they came from (see `restoreHiddenSurveyIds`). A survey of another workspace on the directory the caller
+ * may see is not hidden: the editor shows it as "Survey in another workspace" (decision 24), so removing
+ * it there sticks.
  * `workspaceScope` is the workspaces whose surveys the caller's read showed by visibility (the page's, or
  * every linked workspace a v3 caller can read), so what a read redacted is exactly what is put back.
  */
@@ -423,31 +432,49 @@ export const restoreHiddenSegmentSurveyIds = async (
   workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput
 ): Promise<TBaseFilters> => {
-  const storedIds = [...new Set(collectSegmentFilterSurveyIds(storedFilters))];
+  const storedIds = collectSegmentFilterSurveyIds(storedFilters);
   if (storedIds.length === 0) return filters;
-  const [visible, otherWorkspaceIds] = await Promise.all([
-    prisma.survey.findMany({
-      where: {
-        AND: [
-          { workspaceId: whereWorkspaceInScope(workspaceScope), id: { in: storedIds } },
-          visibleSurveyWhere,
-        ],
-      },
-      select: { id: true },
-    }),
-    // A draft may have stored a value that is not an id: it names no survey anywhere.
-    getOtherWorkspaceSurveyIds(
-      workspaceScope,
-      storedIds.filter((surveyId) => ZId.safeParse(surveyId).success)
-    ),
-  ]);
-  const visibleIds = new Set([...visible.map((survey) => survey.id), ...otherWorkspaceIds]);
-  // ENG-6955: a filter that holds a hidden survey and was edited or duplicated cannot take it back.
+  const workspaceIds = workspaceIdsOfScope(workspaceScope);
+  // Every workspace of a scope is on the same directory. The ids a read redacts (`redactSegmentsForViewer`,
+  // the v3 segment reads) are exactly the ones this puts back: both ask `getVisibleFilterSurveyIds`.
+  const directory = await getWorkspaceContactDirectory(workspaceIds[0]);
+  const visibleIds = await getVisibleFilterSurveyIds(storedIds, {
+    workspaceIds,
+    directoryId: directory?.id ?? null,
+    visibleSurveyWhere,
+  });
+  // ENG-6955, ENG-7539: a rule that holds a hidden survey is locked as a whole: one whose operator, scope,
+  // `within` or visible surveys changed, or that was duplicated, cannot take it back. Answered naming the
+  // rules. A restored rule is the stored one, so it adds no survey (`getAddedSegmentSurveyIds`).
   const unchanged = findUnchangedSurveyFilterIds(filters, storedFilters, visibleIds);
-  if (findBlockedHiddenFilterIds(filters, storedFilters, visibleIds, unchanged).length > 0) {
-    throw new InvalidInputError(SEGMENT_FILTERS_READ_HIDDEN_SURVEY_MESSAGE);
+  const blocked = findBlockedHiddenFilterIds(filters, storedFilters, visibleIds, unchanged);
+  if (blocked.length > 0) {
+    throw new SegmentRuleRefusedError(lockedSegmentRuleChangedMessage(blocked));
   }
   return restoreHiddenSurveyIds(filters, storedFilters, visibleIds, unchanged);
+};
+
+/**
+ * ENG-7539: refuses a first-party write (the app's internal segment and survey routes) that newly names a
+ * Restricted survey in a segment's survey-interaction filters (`collectAddedFilterSurveyIds`), whoever
+ * writes, administrators included. A reference already stored keeps working. The one exception is a
+ * survey's own private segment, which may name that survey itself (`ownSurveyIds`). The public v3 survey
+ * writes and the MCP targeting tools do not call this. One query; draft trees are read defensively.
+ * @throws {SegmentRuleRefusedError} When the write adds a Restricted survey
+ */
+export const assertNoAddedRestrictedSurveyReferences = async (
+  filters: unknown,
+  storedFilters: unknown,
+  ownSurveyIds: ReadonlyArray<string> = []
+): Promise<void> => {
+  const own = new Set(ownSurveyIds);
+  const added = collectAddedFilterSurveyIds(filters as TBaseFilters, storedFilters as TBaseFilters).filter(
+    (surveyId) => !own.has(surveyId)
+  );
+  if (added.length === 0) return;
+  if ((await getRestrictedSurveyIds(added)).length > 0) {
+    throw new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
+  }
 };
 
 /**

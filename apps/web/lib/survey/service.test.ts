@@ -4394,6 +4394,8 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
     vi.clearAllMocks();
     vi.mocked(getActionClasses).mockResolvedValueOnce([mockActionClass] as TActionClass[]);
     vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
+    // ENG-7539: which stored filter surveys the saver sees, read to put back the ones they don't; none here.
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([]);
   });
 
   test("refuses a member adding a restricted survey to the targeting", async () => {
@@ -4495,11 +4497,91 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
     const visibleId = "clvisible000000000000000001";
     const stored = interaction([visibleId, restrictedId]);
     storeSegment(stored);
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: visibleId }] as never);
     vi.mocked(prisma.survey.findFirst, { partial: true }).mockResolvedValueOnce({ id: restrictedId });
 
     await expect(
       save(interaction([restrictedId]), { targetingActor: MEMBER_TARGETING_ACTOR })
     ).rejects.toThrow(InvalidInputError);
+  });
+
+  // ENG-7539: the editor only held the tree without the surveys the saver can't see.
+  test("puts the hidden surveys back into a locked rule the member saved unchanged", async () => {
+    storeSegment(interaction([restrictedId]));
+    const [base] = interaction([]);
+    const redacted = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+
+    await save(redacted, { targetingActor: MEMBER_TARGETING_ACTOR });
+
+    expect(prisma.survey.findFirst).not.toHaveBeenCalled();
+    expect(prisma.segment.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { filters: interaction([restrictedId]) } })
+    );
+  });
+
+  test("restores a locked mixed rule saved unchanged, without counting its hidden survey as added", async () => {
+    const visibleId = "clvisible000000000000000001";
+    storeSegment(interaction([visibleId, restrictedId]));
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: visibleId }] as never);
+    const [base] = interaction([visibleId]);
+    const redacted = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+
+    await save(redacted, { targetingActor: MEMBER_TARGETING_ACTOR });
+
+    expect(prisma.survey.findFirst).not.toHaveBeenCalled();
+    expect(prisma.segment.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { filters: interaction([visibleId, restrictedId]) } })
+    );
+  });
+
+  test("refuses a member who changes the visible surveys of a locked mixed rule", async () => {
+    const visibleId = "clvisible000000000000000001";
+    const otherVisibleId = "clvisible000000000000000002";
+    storeSegment(interaction([visibleId, restrictedId]));
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: visibleId }, { id: otherVisibleId }] as never);
+    const [base] = interaction([otherVisibleId]);
+    const edited = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+
+    await expect(save(edited, { targetingActor: MEMBER_TARGETING_ACTOR })).rejects.toThrow(
+      `The rule ${base.id} uses surveys you can't see`
+    );
+    expect(prisma.segment.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("refuses a member who changes the operator of a locked rule, naming the rule", async () => {
+    storeSegment(interaction([restrictedId]));
+    const [base] = interaction([]);
+    const edited = [
+      {
+        ...base,
+        resource: {
+          ...base.resource,
+          qualifier: { operator: "haveNotCompleted" },
+          value: { ...base.resource.value, hiddenSurveyCount: 1 },
+        },
+      },
+    ];
+
+    await expect(save(edited, { targetingActor: MEMBER_TARGETING_ACTOR })).rejects.toThrow(
+      `The rule ${base.id} uses surveys you can't see`
+    );
+    expect(prisma.segment.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("lets a member remove a locked rule", async () => {
+    storeSegment(interaction([restrictedId]));
+
+    await save([], { targetingActor: MEMBER_TARGETING_ACTOR });
+
+    expect(prisma.segment.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { filters: [] } })
+    );
   });
 
   test("lets an organization owner change a filter holding a restricted survey", async () => {

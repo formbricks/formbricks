@@ -15,10 +15,14 @@ import { applyRateLimitOrRespond, rateLimitedResponse } from "@/app/api/v3/lib/o
 import { problemBadRequest, problemConflict, successResponse } from "@/app/api/v3/lib/response";
 import { IS_FORMBRICKS_SURVEYS_CONFIGURED, POSTHOG_KEY } from "@/lib/constants";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import { SurveyChangedWhileSavingError, SurveySegmentChangedError } from "@/lib/survey/service";
-import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { getUserVisibleSurveyWhere, resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { getOrganizationIdFromSurveyId, getWorkspaceIdFromSurveyId } from "@/lib/utils/helper";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import { assertNoAddedRestrictedSurveyReferences } from "@/modules/ee/contacts/segments/lib/helper";
+import { SegmentRuleRefusedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import { redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { SurveyLinkedCreativesError } from "@/modules/ee/creatives/lib/linked-creatives";
 import { checkExternalUrlsPermission } from "@/modules/survey/editor/lib/check-external-urls-permission";
 import { updateSurvey, updateSurveyDraft } from "@/modules/survey/editor/lib/survey";
@@ -85,6 +89,13 @@ const checkSurveyFollowUpsPermission = async (
  * wrapper answers with a 500.
  */
 const saveRefusal = (error: unknown, { requestId, instance }: TSaveContext): Response | null => {
+  // ENG-7539: a targeting rule the app refuses (a new Restricted survey, or a locked rule changed): 400.
+  if (error instanceof SegmentRuleRefusedError) {
+    return problemBadRequest(requestId, error.message, {
+      instance,
+      invalid_params: [{ name: "segment.filters", reason: error.message }],
+    });
+  }
   const refused = refusalResponse(error, requestId, instance);
   if (refused) return refused;
   if (error instanceof ValidationError) {
@@ -160,6 +171,15 @@ async function authorizeSave(
     );
   }
 
+  // ENG-7539: the survey's own private segment may name no new Restricted survey, except this survey itself.
+  // Only the app's save refuses it; the public v3 survey writes keep accepting one.
+  const segmentId = survey.segment?.id;
+  if (survey.type === "app" && segmentId && oldSurvey && isOwnPrivateSegment(oldSurvey, segmentId)) {
+    await assertNoAddedRestrictedSurveyReferences(survey.segment?.filters, oldSurvey.segment.filters, [
+      surveyId,
+    ]);
+  }
+
   // Check external URLs permission (with grandfathering)
   await checkExternalUrlsPermission(organizationId, survey, oldSurvey);
   await assertCanWriteCustomHeadScripts({ type: "user", id: userId }, workspaceId, survey, oldSurvey);
@@ -173,6 +193,18 @@ const writeOptions = async ({ userId, organizationId }: TSaveScope) => ({
   customCssPrincipal: userId,
   targetingActor: await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
 });
+
+/**
+ * ENG-7539: the saved survey as the editor receives it, its segment's filters naming only the surveys the
+ * saver can see. The stored tree keeps the others (the save restored them); the answer must not show them.
+ */
+const forSaver = async ({ userId, organizationId, workspaceId }: TSaveScope, saved: TSurvey) =>
+  saved.segment
+    ? redactSurveySegmentForViewer(saved, {
+        workspaceId,
+        visibleSurveyWhere: await getUserVisibleSurveyWhere(userId, organizationId),
+      })
+    : saved;
 
 /** Runs a save, answering a refusal from its checks or its write with `saveRefusal`. */
 async function runSave(context: TSaveContext, save: () => Promise<Response>): Promise<Response> {
@@ -266,7 +298,10 @@ export async function saveSurveyOperation({
 
     revalidatePath(`/workspaces/${saved.workspaceId}/surveys/${saved.id}`);
 
-    return successResponse({ ...saved, isSecondPublish: secondPublish }, { requestId: context.requestId });
+    return successResponse(
+      { ...(await forSaver(scope, saved)), isSecondPublish: secondPublish },
+      { requestId: context.requestId }
+    );
   });
 }
 
@@ -300,6 +335,6 @@ export async function saveSurveyDraftOperation({
       workspaceId: saved.workspaceId,
     });
 
-    return successResponse(saved, { requestId: context.requestId });
+    return successResponse(await forSaver(scope, saved), { requestId: context.requestId });
   });
 }

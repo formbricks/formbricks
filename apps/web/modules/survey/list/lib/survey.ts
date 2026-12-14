@@ -35,6 +35,7 @@ import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   assertNoAddedPrivateSegmentReferences,
+  assertNoAddedRestrictedSurveyReferences,
   assertSegmentSurveyFiltersVisible,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import { whereSegmentsOfDirectoryOrWorkspace } from "@/modules/ee/contacts/segments/lib/segment-scope";
@@ -456,6 +457,9 @@ const buildCopiedSegment = async (
     // ENG-7269: the copy's tree is new, so a private segment it names would be a nesting it adds. It is
     // written into `targetDirectoryId` (ENG-7756), so that is the directory the guard counts.
     await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
+    // ENG-7539: every reference of the copy's tree is new, so it may name no Restricted survey, the source
+    // survey itself included: the copy is another survey, and its filters are copied as they are.
+    await assertNoAddedRestrictedSurveyReferences(segment.filters, []);
     return {
       create: { title: surveyId, isPrivate: true, filters: segment.filters, ...owner, ...directory },
     };
@@ -466,6 +470,8 @@ const buildCopiedSegment = async (
   // ENG-7269: the copy is a new tree in the target workspace's directory, where an id its filters name can be a private
   // segment the source workspace never had.
   await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
+  // ENG-7539: nor may it name a Restricted survey.
+  await assertNoAddedRestrictedSurveyReferences(segment.filters, []);
   // ENG-7561: the copy's title is the source's, written before this check covered the whole organization. In
   // the target it can be another survey's id, which that survey's save would take as its own private
   // segment, so it is renamed like a title the target already holds.

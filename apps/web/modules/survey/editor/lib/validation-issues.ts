@@ -1,5 +1,5 @@
 import { TFunction } from "i18next";
-import { ZSegmentFilters } from "@formbricks/types/segment";
+import { ZEditedSegmentFilters } from "@formbricks/types/segment";
 import { TSurvey, TSurveyStatus } from "@formbricks/types/surveys/types";
 import { getElementsWithEmptyFallbackValue } from "@/lib/utils/recall";
 import { type TPublishedLockContext, getOptionTextLockIssues } from "./option-text-lock-issues";
@@ -42,7 +42,7 @@ export const getSurveyRuleIssues = (
   }
 
   if (survey.type === "app" && survey.segment?.id === "temp") {
-    const parsedFilters = ZSegmentFilters.safeParse(survey.segment.filters);
+    const parsedFilters = ZEditedSegmentFilters.safeParse(survey.segment.filters);
     if (!parsedFilters.success) {
       const message =
         parsedFilters.error.issues.find((issue) => issue.code === "custom")?.message ||

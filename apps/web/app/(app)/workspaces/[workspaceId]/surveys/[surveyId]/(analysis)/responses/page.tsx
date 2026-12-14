@@ -19,7 +19,7 @@ import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context
 import { getTagsByWorkspaceId } from "@/lib/tag/service";
 import { getUser } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
-import { getSegments } from "@/modules/ee/contacts/segments/lib/segments";
+import { getSegments, redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { hasLinkedCreatives } from "@/modules/ee/creatives/lib/linked-creatives";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
@@ -45,8 +45,14 @@ const Page = async (
     params.surveyId
   );
 
+  // ENG-7539: the survey's segment reaches the browser, so its filters name only surveys this viewer sees.
+  const visibleSurveyWherePromise = getUserVisibleSurveyWhere(session.user.id, organization.id);
   const [survey, user, tags, isContactsEnabled, responseCount, isOpenedByCreatives] = await Promise.all([
-    getSurvey(params.surveyId),
+    Promise.all([getSurvey(params.surveyId), visibleSurveyWherePromise]).then(
+      ([storedSurvey, visibleSurveyWhere]) =>
+        storedSurvey &&
+        redactSurveySegmentForViewer(storedSurvey, { workspaceId: workspace.id, visibleSurveyWhere })
+    ),
     getUser(session.user.id),
     getTagsByWorkspaceId(workspace.id),
     getIsContactsEnabled(organization.id),
@@ -67,9 +73,7 @@ const Page = async (
   }
 
   // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
-  const segments = isContactsEnabled
-    ? await getSegments(workspace.id, await getUserVisibleSurveyWhere(session.user.id, organization.id))
-    : [];
+  const segments = isContactsEnabled ? await getSegments(workspace.id, await visibleSurveyWherePromise) : [];
 
   const publicDomain = getPublicDomain();
 

@@ -3298,6 +3298,9 @@ checksums:
     workspace/segments/invalid_segment: f03933d5c91a87f0a4e9e978b2cd27d1
     workspace/segments/invalid_segment_filters: b7b4d979e52d315faecf56c3db8e66cd
     workspace/segments/load_segment: 56e0e2c2a1c3f6b2035376a2240ff453
+    workspace/segments/locked_rule_hidden_surveys: 0212421a703d5df86bc0459d3d6297d7
+    workspace/segments/locked_rule_hint: ce8c63d50f18e8bf1dd96c9e6626ff3a
+    workspace/segments/locked_rule_more_hidden_surveys: 1ae26a3d7efd568226c484582865eaf0
     workspace/segments/most_active_users_in_the_last_30_days: 5f48c1a0ed06cf5e5b765db61ea706f9
     workspace/segments/no_attributes_yet: 57beecc917dcd598ccdd0ccfb364a960
     workspace/segments/no_filters_yet: d885a68516840e15dd27f1c17d9a8975

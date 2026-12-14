@@ -23,7 +23,7 @@ import { getCustomCssHealth, toDeliveredCustomCss } from "@/modules/custom-css/l
 import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
-import { getSegments } from "@/modules/ee/contacts/segments/lib/segments";
+import { getSegments, redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { getSurveyLinkedCreatives } from "@/modules/ee/creatives/lib/survey-linked-creatives";
 import { getSurveyDataRetentionContext } from "@/modules/ee/data-retention/lib/survey-context";
 import {
@@ -101,6 +101,7 @@ export const SurveyEditorPage = async (props: {
   const userId = session.user.id;
 
   const surveyPromise = getSurvey(params.surveyId);
+  const visibleSurveyWherePromise = getUserVisibleSurveyWhere(userId, organizationId);
   const workspaceWithTeamIdsPromise = getWorkspaceWithTeamIds(params.workspaceId);
   const surveyBrandKitPromise = getSurveyBrandKit(params.surveyId);
   const isSurveyFollowUpsAllowedPromise = getSurveyFollowUpsPermission(organizationId);
@@ -110,13 +111,17 @@ export const SurveyEditorPage = async (props: {
   const isCustomCssPlanAllowedPromise = getCustomCssPlanAllowed(organizationId);
 
   const editorDataPromise = Promise.all([
-    surveyPromise,
+    // ENG-7539: the survey's own segment reaches the browser too, its filters naming only surveys this
+    // viewer sees; a save puts the ids it leaves out back.
+    Promise.all([surveyPromise, visibleSurveyWherePromise]).then(([loadedSurvey, visibleSurveyWhere]) =>
+      redactSurveySegmentForViewer(loadedSurvey, { workspaceId: workspace.id, visibleSurveyWhere })
+    ),
     workspaceWithTeamIdsPromise,
     getActionClasses(workspace.id),
     getContactAttributeKeys(workspace.id),
     getResponseCountsBySurveyId(params.surveyId),
     // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
-    getUserVisibleSurveyWhere(userId, organizationId).then((where) => getSegments(workspace.id, where)),
+    visibleSurveyWherePromise.then((where) => getSegments(workspace.id, where)),
     getWorkspaceContactDirectoryId(workspace.id),
     getOtherDirectorySegmentId(params.surveyId),
     getWorkspaceLanguages(workspace.id),

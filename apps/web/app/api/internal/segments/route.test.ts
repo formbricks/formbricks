@@ -15,8 +15,11 @@ import { GET as listFilterSurveys } from "@/app/api/internal/workspaces/[workspa
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
+  RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE,
   SEGMENT_TITLE_TAKEN_ERROR_MESSAGE,
+  SegmentRuleRefusedError,
   SegmentSurveysChangedError,
+  lockedSegmentRuleChangedMessage,
 } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { POST as copySegment } from "./[segmentId]/copies/route";
 import { DELETE, PATCH } from "./[segmentId]/route";
@@ -65,6 +68,8 @@ const mocks = vi.hoisted(() => ({
   isPrivateSegmentOfHiddenSurvey: vi.fn(),
   checkForRecursiveSegmentFilter: vi.fn(),
   assertNoAddedPrivateSegmentReferences: vi.fn(),
+  assertNoAddedRestrictedSurveyReferences: vi.fn(),
+  redactSegmentsForViewer: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can, assertCan: vi.fn() }));
@@ -98,6 +103,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   getSurveyIdsTargetedThroughNesting: mocks.getSurveyIdsTargetedThroughNesting,
   getSurveyRefsForWorkspace: mocks.getSurveyRefsForWorkspace,
   getSurveyWorkspaceIdMap: mocks.getSurveyWorkspaceIdMap,
+  redactSegmentsForViewer: mocks.redactSegmentsForViewer,
   resetSegmentInSurvey: mocks.resetSegmentInSurvey,
   updateSegment: mocks.updateSegment,
 }));
@@ -112,6 +118,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/helper", () => ({
   assertAddedSurveyInteractionSurveyIds: mocks.assertAddedSurveyInteractionSurveyIds,
   assertNewSegmentSurveyInteractionSurveyIds: mocks.assertNewSegmentSurveyInteractionSurveyIds,
   assertNoAddedPrivateSegmentReferences: mocks.assertNoAddedPrivateSegmentReferences,
+  assertNoAddedRestrictedSurveyReferences: mocks.assertNoAddedRestrictedSurveyReferences,
   checkForRecursiveSegmentFilter: mocks.checkForRecursiveSegmentFilter,
   lockSegmentForFilterEdit: mocks.lockSegmentForFilterEdit,
   isPrivateSegmentOfHiddenSurvey: mocks.isPrivateSegmentOfHiddenSurvey,
@@ -284,6 +291,8 @@ beforeEach(() => {
   mocks.getUserVisibleSurveyWhere.mockResolvedValue(visibleWhere);
   mocks.resolveSurveyActorContext.mockResolvedValue(memberActor);
   mocks.restoreHiddenSegmentSurveyIds.mockImplementation(async (filters: unknown) => filters);
+  mocks.redactSegmentsForViewer.mockImplementation(async (segments: unknown) => segments);
+  mocks.assertNoAddedRestrictedSurveyReferences.mockResolvedValue(undefined);
   mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment());
   mocks.getPrivateSegmentFilters.mockResolvedValue(undefined);
   mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValue(false);
@@ -297,7 +306,7 @@ beforeEach(() => {
   mocks.loadNewSegmentInSurvey.mockResolvedValue({ id: SURVEY_ID, segment: storedSegment() });
   mocks.getDistinctAttributeValues.mockResolvedValue(["free", "pro"]);
   mocks.getSurveyRefsForWorkspace.mockResolvedValue([
-    { id: SURVEY_ID, name: "Onboarding", status: "inProgress" },
+    { id: SURVEY_ID, name: "Onboarding", status: "inProgress", visibility: "workspace" },
   ]);
 });
 
@@ -1375,7 +1384,7 @@ describe("the segment editor's reads", () => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual({
-      surveys: [{ id: SURVEY_ID, name: "Onboarding", status: "inProgress" }],
+      surveys: [{ id: SURVEY_ID, name: "Onboarding", status: "inProgress", restricted: false }],
       otherWorkspaceSurveyIds: [],
     });
     expect(checkedActions()).toEqual([["workspace.read", { type: "workspace", id: WORKSPACE_ID }]]);
@@ -1439,5 +1448,144 @@ describe("the segment editor's reads", () => {
   test("GET attribute values answers 400 without the workspace the editor is open in", async () => {
     expect((await attributeValues("")).status).toBe(400);
     expect(mocks.getDistinctAttributeValues).not.toHaveBeenCalled();
+  });
+});
+
+describe("Restricted surveys in segment filters (ENG-7539)", () => {
+  const surveyRule = (surveyIds: string[], hidden: Record<string, number> = {}) => [
+    {
+      id: "clfilter0000000000000009",
+      connector: null,
+      resource: {
+        id: "clresource00000000000009",
+        root: { type: "surveyInteraction" },
+        qualifier: { operator: "haveCompleted" },
+        value: { surveyScope: "specific", surveyIds, within: { amount: 30, unit: "days" }, ...hidden },
+      },
+    },
+  ];
+
+  test("PATCH answers 400 with the reason when the filters add a Restricted survey", async () => {
+    mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(
+      new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
+    );
+
+    const response = await update({ filters: surveyRule([SURVEY_2_ID]) });
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.detail).toBe(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
+    expect(body.invalid_params).toEqual([{ name: "filters", reason: RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE }]);
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(
+      surveyRule([SURVEY_2_ID]),
+      FILTERS,
+      []
+    );
+    expect(mocks.updateSegment).not.toHaveBeenCalled();
+  });
+
+  test("PATCH on a survey's private segment lets it name its own survey", async () => {
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ isPrivate: true, title: SURVEY_ID }));
+
+    await update({ filters: surveyRule([SURVEY_ID]) });
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(
+      surveyRule([SURVEY_ID]),
+      FILTERS,
+      [SURVEY_ID]
+    );
+  });
+
+  test("PATCH that leaves the filters alone doesn't run the Restricted check", async () => {
+    await update({ title: "Renamed" });
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).not.toHaveBeenCalled();
+  });
+
+  test("PATCH answers 400 when a locked rule's operator, scope or time window changed", async () => {
+    const message = lockedSegmentRuleChangedMessage(["clfilter0000000000000009"]);
+    mocks.restoreHiddenSegmentSurveyIds.mockRejectedValue(new SegmentRuleRefusedError(message));
+
+    const response = await update({ filters: surveyRule([], { hiddenSurveyCount: 1 }) });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).detail).toBe(message);
+    expect(mocks.updateSegment).not.toHaveBeenCalled();
+  });
+
+  test("POST answers 400 when the filters name a Restricted survey", async () => {
+    mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(
+      new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
+    );
+
+    const response = await create(createBody({ filters: surveyRule([SURVEY_2_ID]) }));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).detail).toBe(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
+    expect(mocks.createSegment).not.toHaveBeenCalled();
+  });
+
+  test("POST of a survey's private segment lets it name its own survey", async () => {
+    const response = await create(
+      createBody({ isPrivate: true, surveyId: SURVEY_ID, title: SURVEY_ID, filters: surveyRule([SURVEY_ID]) })
+    );
+
+    expect(response.status).toBe(201);
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(
+      surveyRule([SURVEY_ID]),
+      [],
+      [SURVEY_ID]
+    );
+  });
+
+  test("a copy may name no Restricted survey", async () => {
+    mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(
+      new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
+    );
+
+    const response = await copy();
+
+    expect(response.status).toBe(400);
+    expect(mocks.cloneSegment).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["POST /segments", () => create(createBody()), 201, false],
+    ["PATCH /segments/{id}", () => update({ title: "Renamed" }), 200, false],
+    ["POST /segments/{id}/copies", () => copy(), 201, false],
+    ["PUT /surveys/{id}/segment", () => attach(), 200, true],
+    ["POST /surveys/{id}/segment/resets", () => reset(), 200, true],
+  ])(
+    "%s answers the segment with the surveys the caller can't see redacted",
+    async (_label, call, status, onSurvey) => {
+      const redactedFilters = surveyRule([], { hiddenSurveyCount: 1 });
+      mocks.redactSegmentsForViewer.mockImplementation(async (segments: Record<string, unknown>[]) =>
+        segments.map((segment) => ({ ...segment, filters: redactedFilters }))
+      );
+
+      const response = await call();
+
+      expect(response.status).toBe(status);
+      const { data } = await response.json();
+      expect(onSurvey ? data.segment.filters : data.filters).toEqual(redactedFilters);
+      expect(mocks.redactSegmentsForViewer).toHaveBeenCalledWith(expect.any(Array), {
+        workspaceId: WORKSPACE_ID,
+        visibleSurveyWhere: visibleWhere,
+      });
+    }
+  );
+
+  test("the survey picker flags Restricted surveys", async () => {
+    mocks.getSurveyRefsForWorkspace.mockResolvedValue([
+      { id: SURVEY_ID, name: "Onboarding", status: "inProgress", visibility: "workspace" },
+      { id: SURVEY_2_ID, name: "Payroll", status: "inProgress", visibility: "restricted" },
+    ]);
+
+    const response = await filterSurveys();
+
+    expect((await response.json()).data.surveys).toEqual([
+      { id: SURVEY_ID, name: "Onboarding", status: "inProgress", restricted: false },
+      { id: SURVEY_2_ID, name: "Payroll", status: "inProgress", restricted: true },
+    ]);
   });
 });

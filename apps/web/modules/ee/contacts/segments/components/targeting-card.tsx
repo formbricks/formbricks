@@ -26,6 +26,7 @@ import {
   resetSurveySegment,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/api-client";
+import { hasLockedSurveyInteractionRule } from "@/modules/ee/contacts/segments/lib/survey-interaction-rule";
 import {
   type TSharedSegmentEdit,
   keepSharedSegmentEditFor,
@@ -455,6 +456,8 @@ export function TargetingCard({
             {isSegmentEditorOpen && Boolean(segment?.filters.length) ? (
               <Button
                 className="flex items-center gap-2"
+                // ENG-7539: a locked rule would lose the surveys the viewer can't see in a new segment.
+                disabled={hasLockedSurveyInteractionRule(segment?.filters ?? [])}
                 onClick={() => {
                   setSaveAsNewSegmentModalOpen(true);
                 }}

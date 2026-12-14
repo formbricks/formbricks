@@ -1,5 +1,6 @@
 "use client";
 
+import { LockIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,10 +14,15 @@ import {
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import {
+  getSelectableRuleSurveys,
+  getSurveyInteractionRuleLock,
+} from "@/modules/ee/contacts/segments/lib/survey-interaction-rule";
+import {
   convertOperatorToText,
   updateSurveyInteractionValueInFilter,
   withFilterOperator,
 } from "@/modules/ee/contacts/segments/lib/utils";
+import { Badge } from "@/modules/ui/components/badge";
 import { Input } from "@/modules/ui/components/input";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 import {
@@ -66,6 +72,17 @@ export function SurveyInteractionFilter({
   const { data } = useSegmentFilterSurveys(workspaceId, initialSurveyIds);
   const surveys = data?.surveys ?? [];
   const otherWorkspaceSurveyIds = data?.otherWorkspaceSurveyIds ?? [];
+  // ENG-7539: a rule naming surveys this viewer can't see is locked as a whole: it can only be removed
+  // (`getSurveyInteractionRuleLock`).
+  const {
+    isLocked,
+    hiddenSurveyCount,
+    showsHiddenSurveysChip,
+    showsMoreHiddenSurveysNote,
+    needsSurveySelection,
+  } = getSurveyInteractionRuleLock(value);
+  // A survey's own private segment is titled with its id, and may name that survey even when Restricted.
+  const ownSurveyId = segment.isPrivate ? segment.title : undefined;
 
   const commitValue = (newValue: TSegmentSurveyInteractionFilterValue) => {
     const updatedSegment = structuredClone(segment);
@@ -98,10 +115,9 @@ export function SurveyInteractionFilter({
     }
   };
 
-  // Every workspace survey stays selectable, including the one being edited: "have not seen" /
-  // "have not completed" on the survey's own segment is a legitimate re-contact rule.
+  // ENG-7539: a Restricted survey is offered only where it may be named (`getSelectableRuleSurveys`).
   const surveyOptions = [
-    ...surveys.map((survey) => ({
+    ...getSelectableRuleSurveys(surveys, { surveyIds: value.surveyIds, ownSurveyId }).map((survey) => ({
       // Name is the primary label (id beneath it as secondary); search matches both name and id.
       value: survey.id,
       label: survey.name || survey.id,
@@ -136,7 +152,7 @@ export function SurveyInteractionFilter({
         />
 
         <Select
-          disabled={viewOnly}
+          disabled={viewOnly || isLocked}
           onValueChange={(operator: TSurveyInteractionOperator) => {
             updateOperatorInSegment(operator);
           }}
@@ -158,7 +174,7 @@ export function SurveyInteractionFilter({
         </Select>
 
         <Select
-          disabled={viewOnly}
+          disabled={viewOnly || isLocked}
           onValueChange={(scope: "any" | "specific") => {
             commitValue({ ...value, surveyScope: scope });
           }}
@@ -181,11 +197,11 @@ export function SurveyInteractionFilter({
         <Input
           aria-label={t("workspace.segments.number")}
           className="h-9 w-16 bg-white"
-          disabled={viewOnly}
+          disabled={viewOnly || isLocked}
           max={999}
           min={1}
           onChange={(e) => {
-            if (viewOnly) return;
+            if (viewOnly || isLocked) return;
             handleAmountChange(e.target.value);
           }}
           step={1}
@@ -194,7 +210,7 @@ export function SurveyInteractionFilter({
         />
 
         <Select
-          disabled={viewOnly}
+          disabled={viewOnly || isLocked}
           onValueChange={(unit: TSurveyInteractionTimeUnit) => {
             commitValue({ ...value, within: { ...value.within, unit } });
           }}
@@ -228,16 +244,37 @@ export function SurveyInteractionFilter({
       {value.surveyScope === "specific" ? (
         <div className="ml-[48px] flex flex-col gap-1 rounded-lg border border-slate-300 bg-white p-3">
           <p className="text-xs font-medium text-slate-500">{t("common.surveys")}</p>
-          <MultiSelect
-            disabled={viewOnly}
-            onChange={(selected) => {
-              commitValue({ ...value, surveyIds: selected });
-            }}
-            options={surveyOptions}
-            placeholder={t("common.select")}
-            value={value.surveyIds}
-          />
-          {value.surveyIds.length === 0 ? (
+          {showsHiddenSurveysChip ? (
+            <div>
+              <Badge
+                icon={<LockIcon aria-hidden="true" />}
+                size="normal"
+                text={t("workspace.segments.locked_rule_hidden_surveys", { count: hiddenSurveyCount })}
+                type="gray"
+              />
+            </div>
+          ) : (
+            <MultiSelect
+              disabled={viewOnly}
+              // ENG-7539: a locked rule's visible surveys are shown, not edited; it can only be removed.
+              readOnly={isLocked}
+              onChange={(selected) => {
+                commitValue({ ...value, surveyIds: selected });
+              }}
+              options={surveyOptions}
+              placeholder={t("common.select")}
+              value={value.surveyIds}
+            />
+          )}
+          {showsMoreHiddenSurveysNote ? (
+            <p className="text-xs text-slate-500">
+              {t("workspace.segments.locked_rule_more_hidden_surveys", { count: hiddenSurveyCount })}
+            </p>
+          ) : null}
+          {isLocked ? (
+            <p className="text-xs text-slate-500">{t("workspace.segments.locked_rule_hint")}</p>
+          ) : null}
+          {needsSurveySelection ? (
             <p className="text-xs text-red-500">{t("workspace.segments.select_at_least_one_survey")}</p>
           ) : null}
         </div>

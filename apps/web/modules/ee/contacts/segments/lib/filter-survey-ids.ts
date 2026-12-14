@@ -1,4 +1,9 @@
-import type { TBaseFilter, TBaseFilters, TSegmentSurveyInteractionFilter } from "@formbricks/types/segment";
+import type {
+  TBaseFilter,
+  TBaseFilters,
+  TSegmentSurveyInteractionFilter,
+  TSegmentSurveyInteractionFilterValue,
+} from "@formbricks/types/segment";
 
 // The survey ids inside a segment's survey-interaction filters, and keeping the ones a caller may not
 // see out of what they read and in what they save (ENG-3282).
@@ -6,15 +11,24 @@ import type { TBaseFilter, TBaseFilters, TSegmentSurveyInteractionFilter } from 
 const isFilterGroup = (resource: TBaseFilter["resource"]): resource is TBaseFilters =>
   Array.isArray(resource);
 
+/**
+ * Read defensively: a survey's private segment can hold a half-built node, since draft saves skip filter
+ * validation, and a node without a list of survey ids names no survey.
+ */
 const isSurveyInteraction = (
   resource: TBaseFilter["resource"]
 ): resource is TSegmentSurveyInteractionFilter =>
-  !!resource && !Array.isArray(resource) && resource.root?.type === "surveyInteraction";
+  !!resource &&
+  !Array.isArray(resource) &&
+  resource.root?.type === "surveyInteraction" &&
+  Array.isArray((resource as Partial<TSegmentSurveyInteractionFilter>).value?.surveyIds);
 
 /** Every survey id a segment's survey-interaction filters name, at any depth. */
 export function collectSegmentFilterSurveyIds(filters: TBaseFilters): string[] {
   const ids: string[] = [];
-  for (const { resource } of filters) {
+  if (!Array.isArray(filters)) return ids;
+  for (const filter of filters) {
+    const resource = filter?.resource;
     if (isFilterGroup(resource)) ids.push(...collectSegmentFilterSurveyIds(resource));
     else if (isSurveyInteraction(resource)) ids.push(...resource.value.surveyIds);
   }
@@ -25,20 +39,48 @@ export function collectSegmentFilterSurveyIds(filters: TBaseFilters): string[] {
  * The filter tree with every survey id the caller may not see taken out of its survey-interaction
  * filters (ENG-3282) — otherwise `filters` would leak the ids `surveys` already hides. The filter
  * itself stays, so the tree keeps its shape and the caller still sees that a rule exists.
+ *
+ * ENG-7539: with `countHidden`, a filter that lost ids says how many (`hiddenSurveyCount`), so the app
+ * shows it as a locked rule. The public v3 read model has no such field and leaves it off.
  */
 export function redactSegmentFilterSurveyIds(
   filters: TBaseFilters,
-  visibleSurveyIds: ReadonlySet<string>
+  visibleSurveyIds: ReadonlySet<string>,
+  { countHidden = false }: { countHidden?: boolean } = {}
 ): TBaseFilters {
+  if (!Array.isArray(filters)) return filters;
   return filters.map((filter) => {
-    const { resource } = filter;
+    const resource = filter?.resource;
     if (isFilterGroup(resource)) {
-      return { ...filter, resource: redactSegmentFilterSurveyIds(resource, visibleSurveyIds) };
+      return {
+        ...filter,
+        resource: redactSegmentFilterSurveyIds(resource, visibleSurveyIds, { countHidden }),
+      };
     }
     if (!isSurveyInteraction(resource)) return filter;
     const surveyIds = resource.value.surveyIds.filter((id) => visibleSurveyIds.has(id));
-    return { ...filter, resource: { ...resource, value: { ...resource.value, surveyIds } } };
+    const hiddenSurveyCount = resource.value.surveyIds.length - surveyIds.length;
+    const value: TSegmentSurveyInteractionFilterValue = { ...resource.value, surveyIds };
+    if (countHidden && hiddenSurveyCount > 0) value.hiddenSurveyCount = hiddenSurveyCount;
+    return { ...filter, resource: { ...resource, value } };
   });
+}
+
+/**
+ * ENG-7539: the tree without the read model's `hiddenSurveyCount`, for a write that stores what it was
+ * sent unparsed (the survey draft save). Defensive, as drafts are not parsed.
+ */
+export function stripHiddenSurveyCounts<T>(filters: T): T {
+  if (!Array.isArray(filters)) return filters;
+  return filters.map((filter: unknown) => {
+    if (!filter || typeof filter !== "object") return filter;
+    const resource = (filter as TBaseFilter).resource;
+    if (Array.isArray(resource)) return { ...filter, resource: stripHiddenSurveyCounts(resource) };
+    const value = (resource as Partial<TSegmentSurveyInteractionFilter> | undefined)?.value;
+    if (!value || typeof value !== "object" || !("hiddenSurveyCount" in value)) return filter;
+    const { hiddenSurveyCount: _hidden, ...rest } = value as TSegmentSurveyInteractionFilterValue;
+    return { ...filter, resource: { ...resource, value: rest } };
+  }) as T;
 }
 
 type TSurveyInteractionTerms = {
@@ -98,10 +140,11 @@ const carriesOver = (
   const nextIds = surveyIdsOf(next);
   // A malformed list on either side (drafts are not parsed) never counts as unchanged.
   if (!storedIds || !nextIds) return false;
-  const comparable = visibleSurveyIds
-    ? storedIds.filter((surveyId) => visibleSurveyIds.has(surveyId))
-    : storedIds;
-  return sameIds(nextIds, comparable);
+  if (!visibleSurveyIds) return sameIds(nextIds, storedIds);
+  // A caller who still holds a hidden id (a client from before redaction) may send it back: only the ids
+  // they see are compared, and a hidden id the stored rule lacks is an add the write's checks refuse.
+  const seen = (ids: ReadonlyArray<string>) => ids.filter((surveyId) => visibleSurveyIds.has(surveyId));
+  return sameIds(seen(nextIds), seen(storedIds));
 };
 
 /**
@@ -110,21 +153,31 @@ const carriesOver = (
  * - its id appears exactly once in `incoming` and exactly once in `stored`;
  * - the incoming node is a survey-interaction filter with the stored filter's operator, survey scope and
  *   `within` (a missing `within` only matches a missing one);
- * - its survey ids are unchanged: the same set as stored or, with `visibleSurveyIds`, the same set as the
- *   stored ids the caller can see (an editor only ever holds those). Adding or removing a visible survey
+ * - its survey ids are unchanged: the same set as stored or, with `visibleSurveyIds`, the same set of ids
+ *   the caller can see on both sides (an editor only ever holds those). Adding or removing a visible survey
  *   therefore counts as a change, so a hidden one cannot be isolated or recombined by editing around it.
  *
  * Anything else is a new rule, so a survey the caller cannot see may not ride along in it. The filter's
  * connector and position (including moving it into or out of a group) are intentionally not compared:
  * they are equivalent to editing its siblings, which a caller may always do (agreed rule).
  *
- * Both the segment update (`restoreHiddenSurveyIds`) and the survey save (`getAddedSegmentSurveyIds`)
- * decide with it.
+ * Which survey ids an edit adds (`getAddedSegmentSurveyIds`) is decided with it.
  */
 export function findUnchangedSurveyFilterIds(
   incoming: TBaseFilters,
   stored: TBaseFilters,
   visibleSurveyIds?: ReadonlySet<string>
+): Set<string> {
+  return matchStoredSurveyFilters(incoming, stored, (next, resource) =>
+    carriesOver(next, resource, visibleSurveyIds)
+  );
+}
+
+/** The ids of the stored survey-interaction filters, unique in both trees, whose incoming node `matches`. */
+function matchStoredSurveyFilters(
+  incoming: TBaseFilters,
+  stored: TBaseFilters,
+  matches: (next: TSegmentSurveyInteractionFilter, stored: TSegmentSurveyInteractionFilter) => boolean
 ): Set<string> {
   const incomingCounts = countFilterIds(incoming);
   const storedCounts = countFilterIds(stored);
@@ -133,14 +186,14 @@ export function findUnchangedSurveyFilterIds(
     if (isSurveyInteraction(resource)) incomingLeaves.set(id, resource);
   }
 
-  const unchanged = new Set<string>();
+  const matched = new Set<string>();
   for (const { id, resource } of walkFilters(stored)) {
     if (!isSurveyInteraction(resource)) continue;
     if (incomingCounts.get(id) !== 1 || storedCounts.get(id) !== 1) continue;
     const next = incomingLeaves.get(id);
-    if (next && carriesOver(next, resource, visibleSurveyIds)) unchanged.add(id);
+    if (next && matches(next, resource)) matched.add(id);
   }
-  return unchanged;
+  return matched;
 }
 
 /**
@@ -163,10 +216,12 @@ export function collectChangedFilterSurveyIds(
 
 /**
  * The ids of stored survey-interaction filters that hold a survey the caller cannot see and that the
- * incoming tree still names in a `specific` survey-interaction filter, but not carried over unchanged
- * (edited, or duplicated). Restoring them would let the caller reshape a rule around a survey they cannot
- * see, so the update is refused (ENG-6955). A filter that became `any`, another type or a group is a
- * removal: its hidden ids are dropped, as the survey save path reads nothing from it either.
+ * incoming tree still has as a survey-interaction filter, but not carried over unchanged
+ * (`findUnchangedSurveyFilterIds` with the caller's visible ids): its operator, survey scope, `within`
+ * or visible survey ids changed, or it was duplicated. ENG-7539: such a rule is locked as a whole, so
+ * restoring its hidden ids would let the caller reshape a rule around surveys they cannot see, and the
+ * write is refused (ENG-6955). A filter that is gone, or became another type or a group, is a removal,
+ * which a caller may always make: its hidden ids go with it.
  */
 export function findBlockedHiddenFilterIds(
   incoming: TBaseFilters,
@@ -174,13 +229,13 @@ export function findBlockedHiddenFilterIds(
   visibleSurveyIds: ReadonlySet<string>,
   unchanged: ReadonlySet<string> = findUnchangedSurveyFilterIds(incoming, stored, visibleSurveyIds)
 ): string[] {
-  const specificIds = new Set<string>();
+  const incomingIds = new Set<string>();
   for (const { id, resource } of walkFilters(incoming)) {
-    if (isSurveyInteraction(resource) && resource.value?.surveyScope === "specific") specificIds.add(id);
+    if (isSurveyInteraction(resource)) incomingIds.add(id);
   }
   const blocked: string[] = [];
   for (const { id, resource } of walkFilters(stored)) {
-    if (!isSurveyInteraction(resource) || !specificIds.has(id) || unchanged.has(id)) continue;
+    if (!isSurveyInteraction(resource) || !incomingIds.has(id) || unchanged.has(id)) continue;
     if (resource.value.surveyIds.some((surveyId) => !visibleSurveyIds.has(surveyId))) blocked.push(id);
   }
   return blocked;
@@ -191,8 +246,8 @@ export function findBlockedHiddenFilterIds(
  * redacted tree, so a save would otherwise drop those ids: narrowing a positive rule, and widening a
  * negative one (`haveNotSeen`) to contacts who interacted with a survey the editor never saw. Ids go
  * back into the filter they came from, matched by filter id and only while that filter is carried over
- * unchanged (`findUnchangedSurveyFilterIds`, ENG-6955); a filter the caller removed takes its hidden ids
- * with it.
+ * unchanged (`findUnchangedSurveyFilterIds`, ENG-6955, ENG-7539), so the restored rule is the stored one;
+ * a filter the caller removed takes its hidden ids with it.
  */
 export function restoreHiddenSurveyIds(
   incoming: TBaseFilters,
@@ -202,8 +257,9 @@ export function restoreHiddenSurveyIds(
 ): TBaseFilters {
   const hiddenByFilterId = new Map<string, string[]>();
   const collectHidden = (filters: TBaseFilters) => {
+    if (!Array.isArray(filters)) return;
     for (const filter of filters) {
-      const { resource } = filter;
+      const resource = filter?.resource;
       if (isFilterGroup(resource)) collectHidden(resource);
       else if (isSurveyInteraction(resource)) {
         const hidden = resource.value.surveyIds.filter((id) => !visibleSurveyIds.has(id));
@@ -216,6 +272,7 @@ export function restoreHiddenSurveyIds(
 
   const restore = (filters: TBaseFilters): TBaseFilters =>
     filters.map((filter) => {
+      if (!filter || typeof filter !== "object") return filter;
       const { resource } = filter;
       if (isFilterGroup(resource)) return { ...filter, resource: restore(resource) };
       const hidden = unchanged.has(filter.id) ? hiddenByFilterId.get(filter.id) : undefined;
@@ -224,4 +281,32 @@ export function restoreHiddenSurveyIds(
       return { ...filter, resource: { ...resource, value: { ...resource.value, surveyIds } } };
     });
   return restore(incoming);
+}
+
+/**
+ * ENG-7539: the survey ids `incoming` names in `specific` survey-interaction filters that the stored tree
+ * did not name in the filter with the same id: a survey put into an existing rule, or a new rule naming
+ * one. A rule whose operator, scope or `within` changed keeps its surveys, so an administrator may still
+ * edit a rule that already names a survey. A filter id that is not unique in both trees (the uniqueness
+ * `matchStoredSurveyFilters` asks) marks a new rule, every survey of which counts as added, so reusing a
+ * stored rule's id can't carry a survey into a copy of it. Read defensively: drafts are not parsed.
+ */
+export function collectAddedFilterSurveyIds(incoming: TBaseFilters, stored: TBaseFilters): string[] {
+  const incomingCounts = countFilterIds(incoming);
+  const storedCounts = countFilterIds(stored);
+  const storedByFilterId = new Map<string, Set<string>>();
+  for (const { id, resource } of walkFilters(stored)) {
+    if (!isSurveyInteraction(resource)) continue;
+    storedByFilterId.set(id, new Set(resource.value.surveyIds));
+  }
+  const added = new Set<string>();
+  for (const { id, resource } of walkFilters(incoming)) {
+    if (!isSurveyInteraction(resource) || resource.value.surveyScope !== "specific") continue;
+    const unique = incomingCounts.get(id) === 1 && storedCounts.get(id) === 1;
+    const named = unique ? storedByFilterId.get(id) : undefined;
+    for (const surveyId of resource.value.surveyIds) {
+      if (typeof surveyId === "string" && !named?.has(surveyId)) added.add(surveyId);
+    }
+  }
+  return [...added];
 }

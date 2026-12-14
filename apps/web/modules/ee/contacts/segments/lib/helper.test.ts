@@ -8,6 +8,7 @@ import {
   assertAddedSegmentSurveyFiltersVisible,
   assertAddedSurveyInteractionSurveyIds,
   assertNoAddedPrivateSegmentReferences,
+  assertNoAddedRestrictedSurveyReferences,
   assertSegmentSurveyFiltersVisible,
   assertSurveyInteractionSurveyIds,
   assertSurveysInWorkspace,
@@ -23,10 +24,16 @@ import {
   segmentFiltersReadHiddenSurvey,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import {
+  RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE,
+  SegmentRuleRefusedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
+import {
   getOtherWorkspaceSurveyIds,
+  getRestrictedSurveyIds,
   getSegment,
   getSegmentInWorkspace,
   getSegmentsByIds,
+  getVisibleFilterSurveyIds,
   hasReachablePrivateSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
 
@@ -47,10 +54,16 @@ vi.mock("@formbricks/database", () => ({
 // Mock dependencies
 vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   getOtherWorkspaceSurveyIds: vi.fn(),
+  getRestrictedSurveyIds: vi.fn(),
   getSegment: vi.fn(),
   getSegmentInWorkspace: vi.fn(),
   getSegmentsByIds: vi.fn(),
+  getVisibleFilterSurveyIds: vi.fn(),
   hasReachablePrivateSegment: vi.fn(),
+}));
+
+vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
+  getWorkspaceContactDirectory: vi.fn(async () => ({ id: "cldirectory0000000000001" })),
 }));
 
 describe("checkForRecursiveSegmentFilter", () => {
@@ -784,35 +797,55 @@ describe("edits of a filter holding a hidden survey (ENG-6955)", () => {
     ).resolves.toBeUndefined();
   });
 
-  test("restoring refuses a redacted filter whose terms changed, and keeps an unchanged one", async () => {
-    mockSurveyFindMany.mockResolvedValue([]);
+  test("restoring refuses a locked rule whose terms changed, naming it, and keeps an unchanged one", async () => {
+    vi.mocked(getVisibleFilterSurveyIds).mockResolvedValue(new Set());
     const where = { visibility: "workspace" as const };
-    await expect(
-      restoreHiddenSegmentSurveyIds([leaf("f1", [], "haveNotCompleted")], stored, workspaceId, where)
-    ).rejects.toThrow(InvalidInputError);
-
-    const restored = await restoreHiddenSegmentSurveyIds([leaf("f1", [])], stored, workspaceId, where);
-    expect(surveyIdsOf(restored)).toEqual([[hiddenId]]);
-  });
-
-  test("restoring refuses reshaping [visible, hidden] into [other visible, hidden]", async () => {
-    mockSurveyFindMany.mockResolvedValue([{ id: visibleId }]);
-    const where = { visibility: "workspace" as const };
-    const storedMixed = [leaf("f1", [visibleId, hiddenId])];
-    await expect(
-      restoreHiddenSegmentSurveyIds([leaf("f1", [])], storedMixed, workspaceId, where)
-    ).rejects.toThrow(InvalidInputError);
-    const restored = await restoreHiddenSegmentSurveyIds(
-      [leaf("f1", [visibleId])],
-      storedMixed,
+    const refusal = restoreHiddenSegmentSurveyIds(
+      [leaf("f1", [], "haveNotCompleted")],
+      stored,
       workspaceId,
       where
     );
-    expect(surveyIdsOf(restored)).toEqual([[visibleId, hiddenId]]);
+    await expect(refusal).rejects.toThrow(SegmentRuleRefusedError);
+    await expect(refusal).rejects.toThrow(/The rule f1 uses surveys you can't see/);
+
+    const restored = await restoreHiddenSegmentSurveyIds([leaf("f1", [])], stored, workspaceId, where);
+    expect(surveyIdsOf(restored)).toEqual([[hiddenId]]);
+    // The same set a read redacts: the page's workspace, its directory, the caller's visibility.
+    expect(getVisibleFilterSurveyIds).toHaveBeenCalledWith([hiddenId], {
+      workspaceIds: [workspaceId],
+      directoryId: "cldirectory0000000000001",
+      visibleSurveyWhere: where,
+    });
   });
 
-  test("a filter switched to scope any gives the same outcome on both paths: hidden ids dropped, no refusal", async () => {
-    mockSurveyFindMany.mockResolvedValue([]);
+  test("restoring refuses reshaping [visible, hidden] into [other visible, hidden] (ENG-6955)", async () => {
+    vi.mocked(getVisibleFilterSurveyIds).mockResolvedValue(new Set([visibleId]));
+    const where = { visibility: "workspace" as const };
+    const storedMixed = [leaf("f1", [visibleId, hiddenId])];
+    // ENG-7539: a mixed rule is locked as a whole: its visible surveys can't change either.
+    await expect(
+      restoreHiddenSegmentSurveyIds([leaf("f1", [])], storedMixed, workspaceId, where)
+    ).rejects.toThrow(SegmentRuleRefusedError);
+    // Sent back as read, its hidden one is kept.
+    expect(
+      surveyIdsOf(
+        await restoreHiddenSegmentSurveyIds([leaf("f1", [visibleId])], storedMixed, workspaceId, where)
+      )
+    ).toEqual([[visibleId, hiddenId]]);
+    // Its operator can't change.
+    await expect(
+      restoreHiddenSegmentSurveyIds(
+        [leaf("f1", [visibleId], "haveNotCompleted")],
+        storedMixed,
+        workspaceId,
+        where
+      )
+    ).rejects.toThrow(SegmentRuleRefusedError);
+  });
+
+  test("a locked rule switched to scope any is refused; a removed one drops its hidden ids", async () => {
+    vi.mocked(getVisibleFilterSurveyIds).mockResolvedValue(new Set());
     const anyScope = {
       ...leaf("f1", []),
       resource: {
@@ -820,13 +853,12 @@ describe("edits of a filter holding a hidden survey (ENG-6955)", () => {
         value: { surveyScope: "any", surveyIds: [], within: { amount: 30, unit: "days" } },
       },
     } as unknown as TBaseFilters[number];
-    const restored = await restoreHiddenSegmentSurveyIds([anyScope], stored, workspaceId, {
-      visibility: "workspace",
-    });
-    expect(surveyIdsOf(restored)).toEqual([[]]);
     await expect(
-      assertAddedSegmentSurveyFiltersVisible([anyScope], stored, workspaceId, member)
-    ).resolves.toBeUndefined();
+      restoreHiddenSegmentSurveyIds([anyScope], stored, workspaceId, { visibility: "workspace" })
+    ).rejects.toThrow(SegmentRuleRefusedError);
+    expect(await restoreHiddenSegmentSurveyIds([], stored, workspaceId, { visibility: "workspace" })).toEqual(
+      []
+    );
   });
 });
 
@@ -877,8 +909,7 @@ describe("survey ids of a shared segment edited from another workspace (decision
   });
 
   test("a survey of another workspace the editor removed stays removed", async () => {
-    mockSurveyFindMany.mockResolvedValue([{ id: ownId }]);
-    vi.mocked(getOtherWorkspaceSurveyIds).mockResolvedValue([otherWorkspaceId]);
+    vi.mocked(getVisibleFilterSurveyIds).mockResolvedValue(new Set([ownId, otherWorkspaceId]));
 
     const restored = await restoreHiddenSegmentSurveyIds(
       tree(interaction("f1", [ownId])),
@@ -888,12 +919,10 @@ describe("survey ids of a shared segment edited from another workspace (decision
     );
 
     expect(idsOf(restored)).toEqual([[ownId]]);
-    expect(getOtherWorkspaceSurveyIds).toHaveBeenCalledWith(workspaceId, [ownId, otherWorkspaceId]);
   });
 
   test("a hidden survey comes back into an unchanged filter that also names another workspace's survey", async () => {
-    mockSurveyFindMany.mockResolvedValue([{ id: ownId }]);
-    vi.mocked(getOtherWorkspaceSurveyIds).mockResolvedValue([otherWorkspaceId]);
+    vi.mocked(getVisibleFilterSurveyIds).mockResolvedValue(new Set([ownId, otherWorkspaceId]));
 
     const restored = await restoreHiddenSegmentSurveyIds(
       tree(interaction("f1", [ownId, otherWorkspaceId])),
@@ -906,8 +935,7 @@ describe("survey ids of a shared segment edited from another workspace (decision
   });
 
   test("removing another workspace's survey from a filter that holds a hidden one is refused (ENG-6955)", async () => {
-    mockSurveyFindMany.mockResolvedValue([{ id: ownId }]);
-    vi.mocked(getOtherWorkspaceSurveyIds).mockResolvedValue([otherWorkspaceId]);
+    vi.mocked(getVisibleFilterSurveyIds).mockResolvedValue(new Set([ownId, otherWorkspaceId]));
 
     await expect(
       restoreHiddenSegmentSurveyIds(
@@ -916,7 +944,69 @@ describe("survey ids of a shared segment edited from another workspace (decision
         workspaceId,
         { visibility: "workspace" }
       )
-    ).rejects.toThrow(InvalidInputError);
+    ).rejects.toThrow(SegmentRuleRefusedError);
+  });
+});
+
+describe("assertNoAddedRestrictedSurveyReferences (ENG-7539)", () => {
+  const restrictedId = "clrestricted00000000000001";
+  const ownSurveyId = "clownsurvey000000000000001";
+  const rule = (id: string, surveyIds: string[], operator = "haveSeen") => ({
+    id,
+    connector: null,
+    resource: {
+      id: `${id}-r`,
+      root: { type: "surveyInteraction" },
+      qualifier: { operator },
+      value: { surveyScope: "specific", surveyIds, within: { amount: 30, unit: "days" } },
+    },
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getRestrictedSurveyIds).mockImplementation(async (ids) =>
+      ids.filter((id) => id === restrictedId || id === ownSurveyId)
+    );
+  });
+
+  test("refuses a Restricted survey a write newly names, as a bad request", async () => {
+    const refusal = assertNoAddedRestrictedSurveyReferences([rule("f1", [restrictedId])], []);
+    await expect(refusal).rejects.toThrow(SegmentRuleRefusedError);
+    await expect(refusal).rejects.toThrow(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
+    expect(getRestrictedSurveyIds).toHaveBeenCalledWith([restrictedId]);
+  });
+
+  test("keeps a reference already stored, even when the rule is edited", async () => {
+    const stored = [rule("f1", [restrictedId])];
+    await expect(
+      assertNoAddedRestrictedSurveyReferences([rule("f1", [restrictedId], "haveNotSeen")], stored)
+    ).resolves.toBeUndefined();
+    expect(getRestrictedSurveyIds).not.toHaveBeenCalled();
+  });
+
+  test("refuses copying a stored reference into a new rule", async () => {
+    const stored = [rule("f1", [restrictedId])];
+    await expect(
+      assertNoAddedRestrictedSurveyReferences(
+        [rule("f1", [restrictedId]), rule("f2", [restrictedId])],
+        stored
+      )
+    ).rejects.toThrow(SegmentRuleRefusedError);
+  });
+
+  test("lets a survey's own private segment name that survey", async () => {
+    await expect(
+      assertNoAddedRestrictedSurveyReferences([rule("f1", [ownSurveyId])], [], [ownSurveyId])
+    ).resolves.toBeUndefined();
+    await expect(
+      assertNoAddedRestrictedSurveyReferences([rule("f1", [ownSurveyId, restrictedId])], [], [ownSurveyId])
+    ).rejects.toThrow(SegmentRuleRefusedError);
+  });
+
+  test("lets a survey that is not Restricted through", async () => {
+    await expect(
+      assertNoAddedRestrictedSurveyReferences([rule("f1", ["clvisible000000000000000001"])], [])
+    ).resolves.toBeUndefined();
   });
 });
 

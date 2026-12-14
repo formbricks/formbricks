@@ -9,6 +9,7 @@ import { type TWorkspaceAction, requireWorkspaceActionAccess } from "@/app/api/i
 import { applyRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   noContentResponse,
+  problemBadRequest,
   problemConflict,
   problemForbidden,
   problemUnprocessableContent,
@@ -38,6 +39,7 @@ import {
 } from "@/modules/ee/contacts/segments/lib/access";
 import {
   assertNoAddedPrivateSegmentReferences,
+  assertNoAddedRestrictedSurveyReferences,
   assertSegmentSurveyFiltersVisible,
   checkForRecursiveSegmentFilter,
   isPrivateSegmentOfHiddenSurvey,
@@ -45,6 +47,7 @@ import {
 } from "@/modules/ee/contacts/segments/lib/helper";
 import {
   SEGMENT_TITLE_TAKEN_ERROR_MESSAGE,
+  SegmentRuleRefusedError,
   SegmentSurveysChangedError,
 } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import {
@@ -64,12 +67,14 @@ import {
   getSurveyIdsTargetedThroughNesting,
   getSurveyRefsForWorkspace,
   getSurveyWorkspaceIdMap,
+  redactSegmentsForViewer,
   resetSegmentInSurvey,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
 import type { TSegmentCreateBody, TSegmentUpdateBody } from "../schemas";
 import {
   type TSegmentFilterSurveysResource,
+  type TSegmentResource,
   type TSurveySegmentResource,
   serializeSegment,
 } from "../serializers";
@@ -109,6 +114,14 @@ const refusalOrThrow = (error: unknown, { requestId, instance }: TRequestContext
   // A workspace with no contact directory has no segments: 403 with the reason, as the caller was authorized.
   if (error instanceof ContactDirectoryMissingError)
     return problemForbidden(requestId, error.message, instance);
+  // ENG-7539: a filter rule the app refuses (a new Restricted survey, or a locked rule changed) is a bad
+  // request, answered with its reason.
+  if (error instanceof SegmentRuleRefusedError) {
+    return problemBadRequest(requestId, error.message, {
+      instance,
+      invalid_params: [{ name: "filters", reason: error.message }],
+    });
+  }
   const refused = refusalResponse(error, requestId, instance);
   if (refused) return refused;
   throw error;
@@ -125,6 +138,45 @@ const scopeSegmentToWorkspace = async (segment: TSegment, workspaceId: string): 
     ...segment,
     surveys: segment.surveys.filter((surveyId) => surveyWorkspaceIdMap.get(surveyId) === workspaceId),
   };
+};
+
+/**
+ * ENG-7539: a segment as a write answers it to the caller acting from `workspaceId`: its surveys scoped to
+ * that workspace (`scopeSegmentToWorkspace`), and its filters naming only the surveys the caller sees, a
+ * rule that lost some saying how many (`redactSegmentsForViewer`). The stored tree keeps them; an edit
+ * restores them.
+ */
+const serializeSegmentForViewer = async (
+  segment: TSegment,
+  { userId, organizationId, workspaceId }: { userId: string; organizationId: string; workspaceId: string }
+): Promise<TSegmentResource> => {
+  const [scoped, visibleSurveyWhere] = await Promise.all([
+    scopeSegmentToWorkspace(segment, workspaceId),
+    getUserVisibleSurveyWhere(userId, organizationId),
+  ]);
+  const [redacted] = await redactSegmentsForViewer([scoped], { workspaceId, visibleSurveyWhere });
+  return serializeSegment(redacted);
+};
+
+/** ENG-7539: the survey a create may name even when Restricted: a private segment's own survey. */
+const ownSurveyIdsOfCreate = (body: TSegmentCreateBody): string[] =>
+  body.isPrivate && body.surveyId ? [body.surveyId] : [];
+
+/**
+ * `prepareEditedSegmentFilters` for the app's edit, which first refuses a new reference to a Restricted
+ * survey (ENG-7539). A survey's private segment may name its own survey.
+ */
+const prepareAppEditedSegmentFilters = async (
+  filters: TBaseFilters,
+  oldObject: TSegmentWithDirectory,
+  options: Parameters<typeof prepareEditedSegmentFilters>[2]
+): Promise<TBaseFilters> => {
+  await assertNoAddedRestrictedSurveyReferences(
+    filters,
+    oldObject.filters,
+    oldObject.isPrivate ? oldObject.surveys : []
+  );
+  return prepareEditedSegmentFilters(filters, oldObject, options);
 };
 
 /**
@@ -276,6 +328,12 @@ export async function createSegmentOperation({
       directoryId,
       storedFilters,
     });
+    // ENG-7539: no new reference to a Restricted survey, except a private segment naming its own survey.
+    await assertNoAddedRestrictedSurveyReferences(
+      body.filters,
+      storedFilters ?? [],
+      ownSurveyIdsOfCreate(body)
+    );
 
     segment = await createSegment(
       { ...body, surveyId: body.surveyId ?? "" },
@@ -301,7 +359,10 @@ export async function createSegmentOperation({
     { organizationId, workspaceId }
   );
 
-  return successResponse(serializeSegment(segment), { requestId, status: 201 });
+  return successResponse(await serializeSegmentForViewer(segment, { userId, organizationId, workspaceId }), {
+    requestId,
+    status: 201,
+  });
 }
 
 /**
@@ -414,7 +475,7 @@ export async function updateSegmentOperation({
       changesFilters && sentFilters
         ? {
             ...rest,
-            filters: await prepareEditedSegmentFilters(sentFilters, oldObject, {
+            filters: await prepareAppEditedSegmentFilters(sentFilters, oldObject, {
               segmentId,
               workspaceScope: workspaceId,
               directoryId: oldObject.directoryId,
@@ -456,7 +517,7 @@ export async function updateSegmentOperation({
     auditLog.oldObject = oldObject;
     auditLog.newObject = updated;
   }
-  return successResponse(serializeSegment(await scopeSegmentToWorkspace(updated, workspaceId)), {
+  return successResponse(await serializeSegmentForViewer(updated, { userId, organizationId, workspaceId }), {
     requestId,
   });
 }
@@ -522,13 +583,15 @@ export async function copySegmentOperation({
     // ENG-7756: the copy lands in the source's directory, and `cloneSegment` refuses to write there once
     // the workspace has left it, so the guard checks the directory the copy would reach.
     await assertNoAddedPrivateSegmentReferences(source.filters, [], access.workspaceId, source.directoryId);
+    // ENG-7539: every reference of the copy is new, so it may name no Restricted survey.
+    await assertNoAddedRestrictedSurveyReferences(source.filters, []);
     copy = await cloneSegment(segmentId, surveyId, access.workspaceId);
   } catch (error) {
     return refusalOrThrow(error, context);
   }
 
   if (auditLog) auditLog.newObject = copy;
-  return successResponse(serializeSegment(copy), { requestId, status: 201 });
+  return successResponse(await serializeSegmentForViewer(copy, access), { requestId, status: 201 });
 }
 
 /**
@@ -596,7 +659,7 @@ export async function attachSurveySegmentOperation({
   if (!survey.segment) return problemForbidden(requestId, undefined, instance);
   const resource: TSurveySegmentResource = {
     surveyId,
-    segment: serializeSegment(await scopeSegmentToWorkspace(survey.segment, access.workspaceId)),
+    segment: await serializeSegmentForViewer(survey.segment, access),
   };
   return successResponse(resource, { requestId });
 }
@@ -636,7 +699,10 @@ export async function resetSurveySegmentOperation({
     auditLog.newObject = segment;
     auditLog.targetId = segment.id;
   }
-  const resource: TSurveySegmentResource = { surveyId, segment: serializeSegment(segment) };
+  const resource: TSurveySegmentResource = {
+    surveyId,
+    segment: await serializeSegmentForViewer(segment, { userId: access.userId, organizationId, workspaceId }),
+  };
   return successResponse(resource, { requestId });
 }
 
@@ -696,7 +762,12 @@ export async function listSegmentFilterSurveysOperation({
     getOtherWorkspaceSurveyIds(workspaceId, surveyIds),
   ]);
   const resource: TSegmentFilterSurveysResource = {
-    surveys: surveys.map(({ id, name, status }) => ({ id, name, status })),
+    surveys: surveys.map(({ id, name, status, visibility }) => ({
+      id,
+      name,
+      status,
+      restricted: visibility === "restricted",
+    })),
     otherWorkspaceSurveyIds,
   };
   return successResponse(resource, { requestId: context.requestId });

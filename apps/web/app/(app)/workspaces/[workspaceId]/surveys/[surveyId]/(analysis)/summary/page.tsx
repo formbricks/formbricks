@@ -16,7 +16,7 @@ import { getSurvey } from "@/lib/survey/service";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { getUser } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
-import { getSegments } from "@/modules/ee/contacts/segments/lib/segments";
+import { getSegments, redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { SurveyRetentionNote } from "@/modules/ee/data-retention/components/survey/survey-retention-note";
 import { getSurveyDataRetentionContext } from "@/modules/ee/data-retention/lib/survey-context";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -46,11 +46,20 @@ const SurveyPage = async (
     surveyId
   );
 
-  const survey = await getSurvey(params.surveyId);
+  const [storedSurvey, visibleSurveyWhere] = await Promise.all([
+    getSurvey(params.surveyId),
+    getUserVisibleSurveyWhere(session.user.id, organization.id),
+  ]);
 
-  if (!survey) {
+  if (!storedSurvey) {
     return notFound();
   }
+
+  // ENG-7539: the survey's segment reaches the browser, so its filters name only surveys this viewer sees.
+  const survey = await redactSurveySegmentForViewer(storedSurvey, {
+    workspaceId: workspace.id,
+    visibleSurveyWhere,
+  });
 
   const user = await getUser(session.user.id);
 
@@ -60,9 +69,7 @@ const SurveyPage = async (
 
   const isContactsEnabled = await getIsContactsEnabled(organization.id);
   // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
-  const segments = isContactsEnabled
-    ? await getSegments(workspace.id, await getUserVisibleSurveyWhere(session.user.id, organization.id))
-    : [];
+  const segments = isContactsEnabled ? await getSegments(workspace.id, visibleSurveyWhere) : [];
 
   if (!organization) {
     throw new ResourceNotFoundError(t("common.organization"), null);
