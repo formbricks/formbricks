@@ -24,18 +24,22 @@ jobs:
     name: Run Unit Tests
     uses: ./.github/workflows/test.yml
     with:
-      # Backport pull requests (base `release/*`) deliberately carry no tests, so they collect no
-      # coverage and the SonarQube job tells Sonar to ignore it. `github.base_ref` is empty on
-      # `merge_group`, so the merge queue collects coverage as before.
-      coverage: ${{ !startsWith(github.base_ref, 'release/') }}
+      # Coverage only feeds the SonarQube job, so it is collected only where that job runs. Backport
+      # pull requests (base `release/*`) deliberately carry no tests, so they collect none and the
+      # SonarQube job tells Sonar to ignore it. The merge queue runs no SonarQube job (see below).
+      coverage: ${{ github.event_name != 'merge_group' && !startsWith(github.base_ref, 'release/') }}
 
   # The required `SonarQube` check. It scans the coverage the unit-test run above already produced
   # instead of running the whole suite a second time (ENG-7529); sonarqube.yml still scans pushes to
   # `main`. A job, not a reusable workflow, so the check keeps the bare name branch protection
   # requires. No `required` entry: it never had one. Fork pull requests get no SONAR_TOKEN, as before.
+  # Skipped in the merge queue: it waits for the unit tests and then scans for about 13 minutes, longer
+  # than every other check, and the pull request already passed it. A skipped job reports success, so
+  # the required check still passes, and sonarqube.yml scans the merged commit on `main`.
   sonarqube:
     name: SonarQube
     needs: test
+    if: github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -48,8 +52,7 @@ jobs:
           egress-policy: audit
 
       # The commit the unit tests ran on (test.yml checks out the PR head through
-      # dangerous-git-checkout), so the lcov line numbers match the sources Sonar reads. Empty on
-      # `merge_group`, where both check out the queued merge commit.
+      # dangerous-git-checkout), so the lcov line numbers match the sources Sonar reads.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
