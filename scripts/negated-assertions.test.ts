@@ -38,7 +38,9 @@ const findSilentNegations = (source: string): number[] => {
       for (let next = index + 1; command.endsWith("\\") && next < lines.length; next++) {
         command = `${command.slice(0, -1)} ${lines[next]}`;
       }
-      if (!EXITS.test(command)) found.push(index + 1);
+      // Only a handler before the next `;` or `&` belongs to the negated command.
+      const negated = command.split(/;|(?<!&)&(?!&)/)[0];
+      if (!EXITS.test(negated)) found.push(index + 1);
     }
     previous = line;
   });
@@ -84,6 +86,7 @@ describe("findSilentNegations", () => {
 
   test("reads the handler of a command continued with a backslash", () => {
     expect(findSilentNegations("! grep -q \\\n  x file || exit 1\n")).toEqual([]);
+    expect(findSilentNegations("! true \\\n  ; echo reached || exit 1\n")).toEqual([1]);
   });
 
   test("allows a negation continuing an elif", () => {
