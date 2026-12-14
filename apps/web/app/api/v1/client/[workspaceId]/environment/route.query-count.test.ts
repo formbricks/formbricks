@@ -10,6 +10,7 @@ import { GET } from "./route";
  * build are stubbed, so the count below is the database work a request does.
  */
 const store = vi.hoisted(() => new Map<string, unknown>());
+const redis = vi.hoisted(() => ({ down: false }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/app/lib/api/with-api-logging", () => ({
@@ -21,7 +22,11 @@ vi.mock("@formbricks/logger", () => ({
 vi.mock("@formbricks/database", () => ({ prisma: { workspace: { findFirst: vi.fn() } } }));
 vi.mock("@/lib/cache", () => ({
   cache: {
-    get: vi.fn(async (key: string) => ({ ok: true, data: store.get(key) ?? null })),
+    get: vi.fn(async (key: string) =>
+      redis.down
+        ? { ok: false, error: { code: "redis_connection_error" } }
+        : { ok: true, data: store.get(key) ?? null }
+    ),
     set: vi.fn(async (key: string, value: unknown) => {
       store.set(key, value);
       return { ok: true, data: undefined };
@@ -60,6 +65,7 @@ const seedWorkspace = (workspaceId: string, legacyEnvironmentId: string) => {
 beforeEach(() => {
   vi.clearAllMocks();
   store.clear();
+  redis.down = false;
   vi.mocked(getWorkspaceStateData).mockResolvedValue({
     workspace: { appSetupCompleted: true, organizationId: "org", workspaceSettings },
     surveys: [],
@@ -124,5 +130,39 @@ describe("GET /environment database work (ENG-3703)", () => {
 
     expect(prisma.workspace.findFirst).toHaveBeenCalledTimes(2);
     expect(getWorkspaceStateData).toHaveBeenCalledTimes(2);
+  });
+
+  test("a warm read retires the outage copy, so a later outage never serves an older state", async () => {
+    seedWorkspace("clqcountworkspace00000006", "clqcountlegacyenv000000006");
+    const built = (surveyId: string) =>
+      ({
+        workspace: { appSetupCompleted: true, organizationId: "org", workspaceSettings },
+        surveys: [{ id: surveyId }],
+        actionClasses: [],
+        creatives: [],
+      }) as never;
+    const surveyIds = async () =>
+      (
+        (await (await callGet("clqcountworkspace00000006")).json()) as {
+          data: { data: { surveys: { id: string }[] } };
+        }
+      ).data.data.surveys.map(({ id }) => id);
+
+    // An outage: state A is built and kept as the process's outage copy.
+    redis.down = true;
+    vi.mocked(getWorkspaceStateData).mockResolvedValue(built("a"));
+    expect(await surveyIds()).toEqual(["a"]);
+
+    // Redis is back with state B, served warm.
+    redis.down = false;
+    store.set(createCacheKey.workspace.state("clqcountworkspace00000006"), {
+      data: { surveys: [{ id: "b" }] },
+    });
+    expect(await surveyIds()).toEqual(["b"]);
+
+    // Redis fails again within the outage copy's 10 s: A must not come back.
+    redis.down = true;
+    vi.mocked(getWorkspaceStateData).mockResolvedValue(built("c"));
+    expect(await surveyIds()).toEqual(["c"]);
   });
 });

@@ -169,9 +169,13 @@ export const readClientPayload = async <T extends NonNullable<unknown>>(
   const rememberedWorkspaceId = getRememberedClientWorkspaceId(id);
   if (rememberedWorkspaceId) {
     try {
-      const cached = await cache.get<T>(keyFor(rememberedWorkspaceId));
-      if (cached.ok && cached.data !== null) {
-        return { workspaceId: rememberedWorkspaceId, payload: cached.data };
+      const key = keyFor(rememberedWorkspaceId);
+      const cached = await cache.get<T>(key);
+      if (cached.ok) {
+        // As in `readCachedState`: a healthy Redis read retires the outage copy, so a later outage
+        // never serves a payload older than one already served.
+        forgetOutageEntry(key);
+        if (cached.data !== null) return { workspaceId: rememberedWorkspaceId, payload: cached.data };
       }
     } catch (error) {
       // `load` below reads Redis again and has the outage fallback.
