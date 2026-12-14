@@ -22,6 +22,8 @@ The Open Source Qualtrics Alternative
 <p align="center">
 <a href="https://github.com/formbricks/formbricks/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL-purple" alt="License"></a> <a href="https://github.com/formbricks/formbricks/stargazers"><img src="https://img.shields.io/github/stars/formbricks/formbricks?logo=github" alt="Github Stars"></a>
 <a href="https://insights.linuxfoundation.org/project/formbricks"><img src="https://insights.linuxfoundation.org/api/badge/health-score?project=formbricks"></a>
+<a href="https://www.bestpractices.dev/projects/17762"><img src="https://www.bestpractices.dev/projects/17762/badge" alt="OpenSSF Best Practices"></a>
+<a href="https://scorecard.dev/viewer/?uri=github.com/formbricks/formbricks"><img src="https://api.securityscorecards.dev/projects/github.com/formbricks/formbricks/badge" alt="OpenSSF Scorecard"></a>
 <a href="https://news.ycombinator.com/item?id=32303986"><img src="https://img.shields.io/badge/Hacker%20News-122-%23FF6600" alt="Hacker News"></a>
 <a href="https://www.producthunt.com/products/formbricks"><img src="https://img.shields.io/badge/Product%20Hunt-455-orange?logo=producthunt&logoColor=%23fff" alt="Product Hunt"></a>
 <a href="https://github.blog/2023-04-12-github-accelerator-our-first-cohort-and-whats-next/"><img src="https://img.shields.io/badge/2023-blue?logo=github&label=Github%20Accelerator" alt="Github Accelerator"></a>
@@ -178,6 +180,8 @@ Here are a few options:
 - Upvote issues with 👍 reaction so we know what the demand for a particular issue is to prioritize it within the roadmap.
 
 - Note: For the time being, we can only facilitate code contributions as an exception.
+
+See [`GOVERNANCE.md`](./GOVERNANCE.md) for how the project is run.
 
 ## All Thanks To Our Contributors
 

@@ -12,7 +12,7 @@ import {
 } from "@/lib/authzed/scope-readiness";
 import { getDisplayCountByContactId } from "@/lib/display/service";
 import { getResponseCountByContactId, getResponsesByContactId } from "@/lib/response/service";
-import { getSurveys } from "@/lib/survey/service";
+import { getSurveys, getSurveysByIds } from "@/lib/survey/service";
 import { getTagsOnResponsesCount } from "@/lib/tagOnResponse/service";
 import { getResponses as getV2Responses } from "@/modules/api/v2/management/responses/lib/response";
 import { getSurveysWithSlugsByOrganizationId } from "@/modules/survey/lib/slug";
@@ -153,6 +153,8 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
       expect(idsOf(await getSurveys(ids.workspace, where))).toEqual(expected);
       expect(idsOf(await getSurveysWithSlugsByOrganizationId(ids.organization, where))).toEqual(expected);
       expect(surveyIdsOf(await getResponsesByContactId(ids.contact, ids.workspace, where))).toEqual(expected);
+      // ENG-7961: the contact page loads only the surveys its activity references, still filtered by visibility.
+      expect(idsOf(await getSurveysByIds(ids.workspace, bothSurveys(), where))).toEqual(expected);
       // ENG-7963: the contact page's counts skip a response or display on a survey the viewer can't see.
       expect(await getResponseCountByContactId(ids.contact, ids.workspace, where)).toBe(expected.length);
       expect(await getDisplayCountByContactId(ids.contact, ids.workspace, where)).toBe(expected.length);
@@ -161,4 +163,34 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
       ]);
     }
   );
+});
+
+describe("getSurveysByIds (ENG-7961)", () => {
+  test("leaves out an archived survey and a survey of another workspace even when its id is referenced", async () => {
+    const where = await getUserVisibleSurveyWhere(ids.owner, ids.organization);
+    const archived = await prisma.survey.create({
+      data: {
+        archivedAt: new Date(),
+        name: "Archived",
+        ownerId: ids.owner,
+        visibility: "workspace",
+        workspaceId: ids.workspace,
+      },
+    });
+    const { workspaceId: otherWorkspaceId } = await createWorkspaceWithContactDirectory(
+      ids.organization,
+      "Read Paths Other"
+    );
+    const foreign = await prisma.survey.create({
+      data: { name: "Foreign", ownerId: ids.owner, visibility: "workspace", workspaceId: otherWorkspaceId },
+    });
+
+    try {
+      expect(
+        idsOf(await getSurveysByIds(ids.workspace, [ids.visibleSurvey, archived.id, foreign.id], where))
+      ).toEqual([ids.visibleSurvey]);
+    } finally {
+      await prisma.survey.deleteMany({ where: { id: { in: [archived.id, foreign.id] } } });
+    }
+  });
 });

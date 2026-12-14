@@ -4,8 +4,8 @@
 # named below changes, update this file and both dates in the header.
 header:
   schema-version: 2.2.0
-  last-updated: "2026-12-08"
-  last-reviewed: "2026-12-08"
+  last-updated: "2026-12-09"
+  last-reviewed: "2026-12-09"
   url: https://raw.githubusercontent.com/formbricks/formbricks/main/security-insights.yml
   comment: Describes the Formbricks project and the formbricks/formbricks repository.
 
@@ -22,6 +22,7 @@ project:
     quickstart-guide: https://formbricks.com/docs/surveys/link-surveys/quickstart
     code-of-conduct: https://github.com/formbricks/formbricks/blob/main/CODE_OF_CONDUCT.md
     support-policy: https://formbricks.com/docs/self-hosting/advanced/release-maintenance-policy
+    signature-verification: https://formbricks.com/docs/self-hosting/advanced/verify-release-signatures
   repositories:
     - name: formbricks
       url: https://github.com/formbricks/formbricks
@@ -76,6 +77,7 @@ repository:
       primary: true
   documentation:
     contributing-guide: https://github.com/formbricks/formbricks/blob/main/CONTRIBUTING.md
+    governance: https://github.com/formbricks/formbricks/blob/main/GOVERNANCE.md
     review-policy: https://formbricks.com/docs/development/standards/qa/code-reviews
     security-policy: https://github.com/formbricks/formbricks/blob/main/SECURITY.md
   # The LICENSE file puts the repository under AGPLv3, except packages/js, packages/android, packages/ios,
@@ -92,13 +94,16 @@ repository:
       - uri: ghcr.io/formbricks/formbricks
         comment: The self-hosting container image, signed with cosign when a release is published.
       - uri: oci://ghcr.io/formbricks/helm-charts/formbricks
-        comment: The Helm chart.
+        comment: The Helm chart. It is not signed.
   security:
     assessments:
       self:
         comment: |
-          No self-assessment report is published. The repository keeps a threat model in
-          .oss-scanner/threat_model.md.
+          The assurance case states the security requirements, the threat model, the trust boundaries,
+          the secure design principles applied and the countermeasures against common weaknesses. The
+          repository keeps the full threat model in .oss-scanner/threat_model.md.
+        evidence: https://formbricks.com/docs/development/technical-handbook/security-assurance
+        date: "2026-12-09"
     tools:
       - name: SonarQube Cloud
         type: SAST

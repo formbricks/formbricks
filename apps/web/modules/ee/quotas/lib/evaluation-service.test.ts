@@ -249,6 +249,28 @@ describe("Quota Evaluation Service", () => {
         "Error loading quota evaluation context"
       );
     });
+
+    test("reuses a survey the caller already loaded instead of reading it again", async () => {
+      vi.mocked(getQuotas).mockResolvedValue([mockQuota]);
+
+      await expect(loadQuotaEvaluationContext(mockSurveyId, mockSurvey)).resolves.toEqual({
+        quotas: [mockQuota],
+        survey: mockSurvey,
+      });
+      expect(getSurvey).not.toHaveBeenCalled();
+    });
+
+    test("reads the survey when the one passed in belongs to another survey", async () => {
+      const otherSurvey: TSurvey = { ...mockSurvey, id: "otherSurvey" };
+      vi.mocked(getQuotas).mockResolvedValue([mockQuota]);
+      vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
+
+      await expect(loadQuotaEvaluationContext(mockSurveyId, otherSurvey)).resolves.toEqual({
+        quotas: [mockQuota],
+        survey: mockSurvey,
+      });
+      expect(getSurvey).toHaveBeenCalledWith(mockSurveyId);
+    });
   });
 
   describe("screenResponseQuotas (dry run)", () => {

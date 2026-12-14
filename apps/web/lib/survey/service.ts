@@ -491,6 +491,46 @@ export const getSurveys = reactCache(
   }
 );
 
+/**
+ * ENG-7961: the surveys a known set of ids references (e.g. a contact's activity), with the same workspace,
+ * archive and visibility filters as `getSurveys`, so the caller never loads the workspace's whole list.
+ */
+export const getSurveysByIds = reactCache(
+  async (
+    workspaceId: string,
+    surveyIds: string[],
+    /** ENG-3282: the caller's survey-visibility clause; see `lib/survey/visibility/predicate.ts`. */
+    visibleSurveyWhere: Prisma.SurveyWhereInput
+  ): Promise<TSurvey[]> => {
+    validateInputs([workspaceId, ZId], [surveyIds, ZId.array()]);
+
+    if (surveyIds.length === 0) return [];
+
+    try {
+      const surveysPrisma = await prisma.survey.findMany({
+        where: {
+          id: { in: surveyIds },
+          workspaceId,
+          archivedAt: null,
+          ...andVisibleSurveys(visibleSurveyWhere),
+        },
+        select: selectSurvey,
+        orderBy: {
+          updatedAt: "desc",
+        },
+      });
+
+      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey<TSurvey>(surveyPrisma));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        logger.error(loggableError(error), "Error getting surveys by ids");
+        throw new DatabaseError(error.message);
+      }
+      throw error;
+    }
+  }
+);
+
 export const getSurveyCount = reactCache(async (workspaceId: string): Promise<number> => {
   validateInputs([workspaceId, ZId]);
   try {
@@ -1614,11 +1654,12 @@ export const updateSurveyInternal = async (
       workspaceId: updatedSurvey.workspaceId,
     });
   } catch (error) {
-    logger.error(error, "Error updating survey");
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      logger.error({ ...loggableError(error), prismaCode: error.code }, "Error updating survey");
       throw new DatabaseError(error.message);
     }
 
+    logger.error(loggableError(error), "Error updating survey");
     throw error;
   }
 };
@@ -1869,6 +1910,9 @@ const planAppSurveySegmentWrite = async (
           });
         } catch (error) {
           logger.error(loggableError(error), "Error updating survey");
+          // The message of a failed segment write can quote the segment filters, and `reportApiError`
+          // reports every cause's message, so the raw error stays off the thrown one.
+          // oxlint-disable-next-line eslint/preserve-caught-error -- see the comment above
           throw new Error("Error updating survey");
         }
         if (written.count === 0) {

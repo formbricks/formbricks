@@ -98,8 +98,6 @@ const categoryRulesOff = {
     "typescript/require-array-sort-compare": "off",
     "typescript/no-unnecessary-type-parameters": "off", // 29
     "jsx-a11y/control-has-associated-label": "off", // 25
-    // Attaching `cause` changes the errors these paths throw and log (21).
-    "eslint/preserve-caught-error": "off",
     "react/exhaustive-effect-dependencies": "off", // 20
     "typescript/no-base-to-string": "off", // 12
     // Changing a memo's dependencies changes when it recomputes (3).
