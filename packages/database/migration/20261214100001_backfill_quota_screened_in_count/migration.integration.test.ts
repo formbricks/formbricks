@@ -2,12 +2,10 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "pg";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { getPgConnectionConfig } from "../../src/pg-connection-config";
 import type { PrismaClient } from "../../src/prisma";
 import { backfillQuotaScreenedInCount } from "./migration";
-
-vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 /**
  * ENG-7968: `SurveyQuota.screenedInCount` starts at what `handleQuotas`' `groupBy` counts today: the quota's

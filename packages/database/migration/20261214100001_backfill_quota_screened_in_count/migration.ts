@@ -10,11 +10,12 @@ type TMigrationTx = {
  * the quota counts partial submissions or the response is finished.
  *
  * Idempotent: every quota is recounted, and only a quota whose stored count differs is written, so a second
- * run changes nothing unless links changed since. The app doesn't keep the count yet, so the release that
- * starts reading it runs this again (ENG-3784). Each quota is counted through the
- * `ResponseQuotaLink (quotaId, status)` index. One statement inside the runner's transaction; it locks only
- * the quota rows it updates, which response writes read but never write. No-op on a fresh database.
- * `updated_at` is not touched: this is not an edit of the quota.
+ * run changes nothing unless links changed since. The app doesn't keep the count yet, so it drifts until it
+ * does; the release that starts reading it recounts in a data migration of its own (ENG-3784), since this one
+ * runs once. Each quota is counted through the `ResponseQuotaLink (quotaId, status)` index. One statement
+ * inside the runner's transaction; it locks only the quota rows it updates. Response writes only read them,
+ * so they don't wait; a quota edit that lands during the run waits for it to commit. No-op on a fresh
+ * database. `updated_at` is not touched: this is not an edit of the quota.
  */
 export const backfillQuotaScreenedInCount: MigrationScript = {
   type: "data",
