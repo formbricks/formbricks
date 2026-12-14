@@ -2,7 +2,9 @@ import { z } from "zod";
 import { ZId } from "@formbricks/types/common";
 
 /** Which end of a `createdAt` list a page starts from: `desc` is newest first. */
-export type TCreatedAtOrder = "asc" | "desc";
+export const ZCreatedAtOrder = z.enum(["desc", "asc"]);
+
+export type TCreatedAtOrder = z.infer<typeof ZCreatedAtOrder>;
 
 /** A row's place in a `createdAt` list: the timestamp, with the id to break ties. */
 export type TCreatedAtPosition = { createdAt: Date; id: string };
@@ -20,7 +22,7 @@ export type TCreatedAtKeyset = {
 
 export const ZCreatedAtKeyset = z.object({
   take: z.int().min(1),
-  order: z.enum(["asc", "desc"]),
+  order: ZCreatedAtOrder,
   after: z.object({ createdAt: z.date(), id: ZId }).nullable(),
 });
 
@@ -29,7 +31,7 @@ export const ZCreatedAtKeyset = z.object({
  *
  * Prisma cannot write the row-constructor predicate (`(created_at, id) < ($1, $2)`) that
  * `app/api/v3/lib/keyset-cursor.ts` uses for large tables, so this is the `OR` form. The extra `lte` (or
- * `gte`) bound lets a `(…, createdAt, id)` index start at the position. Built from the position's own values,
+ * `gte`) bound lets a `(…, createdAt)` index start its range scan at the position. Built from the position's own values,
  * never by looking its row up again, so a row deleted between pages doesn't end the walk.
  */
 export const whereAfterCreatedAt = (order: TCreatedAtOrder, after: TCreatedAtPosition) =>

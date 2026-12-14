@@ -1,8 +1,8 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownUpIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TDisplay } from "@formbricks/types/displays";
 import { TResponseWithQuotas } from "@formbricks/types/responses";
@@ -53,16 +53,13 @@ export const ActivityTimeline = ({
   isReadOnly,
 }: Readonly<ActivityTimelineProps>) => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   // The sort toggle picks the end the timeline starts from; "Load more" walks on from there.
   const [order, setOrder] = useState<TCreatedAtOrder>("desc");
-  // Edits and deletes made on the cards, kept over every loaded page and both orders.
-  const [deletedResponseIds, setDeletedResponseIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [editedResponses, setEditedResponses] = useState<ReadonlyMap<string, TResponseWithQuotas>>(
-    () => new Map()
-  );
+  const queryKey = contactQueryKeys.activityPages(workspaceId, contactId, order);
 
   const query = useInfiniteQuery({
-    queryKey: contactQueryKeys.activity(workspaceId, contactId, order),
+    queryKey,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       listContactActivity({ contactId, workspaceId, order, cursor: pageParam, signal }),
@@ -74,12 +71,30 @@ export const ActivityTimeline = ({
     gcTime: 0,
   });
 
+  // `router.refresh()` (the page's Refresh button, a new tag) renders a new first page: read every loaded
+  // page again, so new activity shows and the pages already loaded stay.
+  const renderedPage = useRef(initialPage);
+  useEffect(() => {
+    if (renderedPage.current === initialPage) return;
+    renderedPage.current = initialPage;
+    void queryClient.invalidateQueries({ queryKey: contactQueryKeys.activity(workspaceId, contactId) });
+  }, [initialPage, queryClient, workspaceId, contactId]);
+
+  // A card's edit or delete goes into the loaded pages, whichever page the card is on.
+  const updateLoadedResponses = (update: (responses: TResponseWithQuotas[]) => TResponseWithQuotas[]) => {
+    queryClient.setQueryData<InfiniteData<TContactActivityPage, string | null>>(queryKey, (data) =>
+      data
+        ? { ...data, pages: data.pages.map((page) => ({ ...page, responses: update(page.responses) })) }
+        : data
+    );
+  };
+
   const updateResponseList = (responseIds: string[]) => {
-    setDeletedResponseIds((prev) => new Set([...prev, ...responseIds]));
+    updateLoadedResponses((responses) => responses.filter((r) => !responseIds.includes(r.id)));
   };
 
   const updateResponse = (responseId: string, updatedResponse: TResponseWithQuotas) => {
-    setEditedResponses((prev) => new Map(prev).set(responseId, updatedResponse));
+    updateLoadedResponses((responses) => responses.map((r) => (r.id === responseId ? updatedResponse : r)));
   };
 
   const timelineItems = useMemo(() => {
@@ -100,7 +115,6 @@ export const ActivityTimeline = ({
 
     const responseItems: TTimelineItem[] = pages
       .flatMap((page) => page.responses)
-      .filter((r) => !deletedResponseIds.has(r.id))
       .flatMap((r) => {
         const survey = surveyById.get(r.surveyId);
         if (!survey) {
@@ -108,13 +122,13 @@ export const ActivityTimeline = ({
           return [];
         }
 
-        return [{ type: "response" as const, data: editedResponses.get(r.id) ?? r, survey }];
+        return [{ type: "response" as const, data: r, survey }];
       });
 
     // Each page continues the one before in `order`, so sorting what is loaded keeps the pages in sequence.
     const compare = compareCreatedAt(order);
     return [...displayItems, ...responseItems].sort((a, b) => compare(a.data, b.data));
-  }, [query.data, deletedResponseIds, editedResponses, order]);
+  }, [query.data, order]);
 
   const toggleSort = () => {
     setOrder((prev) => (prev === "desc" ? "asc" : "desc"));
@@ -171,7 +185,11 @@ export const ActivityTimeline = ({
         {query.hasNextPage ? (
           <div className="flex flex-col items-center gap-2">
             {/* A failed load keeps the items already loaded; say so, and Load more tries again. */}
-            {query.isFetchNextPageError ? <p className="text-sm text-red-600">{errorMessage}</p> : null}
+            {query.isFetchNextPageError ? (
+              <Alert variant="error" size="small">
+                <AlertDescription>{errorMessage}</AlertDescription>
+              </Alert>
+            ) : null}
             <Button
               variant="secondary"
               size="sm"

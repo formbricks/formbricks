@@ -4,6 +4,7 @@ import { ATTRIBUTE_KEY_MAX_LENGTH } from "@/app/api/internal/contact-attribute-k
 import { ZStoredText } from "@/app/api/internal/lib/stored-text";
 import { MAX_CURSOR_LENGTH } from "@/app/api/v3/lib/keyset-cursor";
 import { MAX_CONTACT_ATTRIBUTES_PER_REQUEST } from "@/lib/constants";
+import { ZCreatedAtOrder } from "@/lib/utils/created-at-keyset";
 import {
   ZContactCSVAttributeMap,
   ZContactCSVDuplicateAction,
@@ -87,7 +88,7 @@ export type TContactImportBody = z.infer<typeof ZContactImportBody>;
 export const ZContactActivityQuery = z
   .object({
     workspaceId: ZId,
-    order: z.enum(["desc", "asc"]).default("desc"),
+    order: ZCreatedAtOrder.default("desc"),
     cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
   })
   .strict();

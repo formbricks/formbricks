@@ -1,3 +1,5 @@
+import type { TCreatedAtOrder } from "@/lib/utils/created-at-keyset";
+
 /** TanStack Query keys for the Contacts area's client-fetched data. */
 export const contactQueryKeys = {
   all: ["contacts"] as const,
@@ -21,9 +23,12 @@ export const contactQueryKeys = {
   /** The values an attribute has, for the segment editor's value picker. */
   attributeKeyValues: (contactAttributeKeyId: string, workspaceId: string) =>
     [...contactQueryKeys.all, "attribute-key-values", contactAttributeKeyId, workspaceId] as const,
-  /** A contact's activity timeline as one workspace sees it, from one end (ENG-7962). */
-  activity: (workspaceId: string, contactId: string, order: "asc" | "desc") =>
-    [...contactQueryKeys.all, "activity", workspaceId, contactId, order] as const,
+  /** A contact's activity timeline as one workspace sees it, both orders (ENG-7962). */
+  activity: (workspaceId: string, contactId: string) =>
+    [...contactQueryKeys.all, "activity", workspaceId, contactId] as const,
+  /** The timeline's pages from one end: newest (`desc`) or oldest (`asc`) first. */
+  activityPages: (workspaceId: string, contactId: string, order: TCreatedAtOrder) =>
+    [...contactQueryKeys.activity(workspaceId, contactId), order] as const,
   /** The surveys a segment's survey-interaction filter can name, for the segment editor's picker. */
   segmentFilterSurveys: (workspaceId: string, surveyIds: readonly string[] = []) =>
     [...contactQueryKeys.all, "segment-filter-surveys", workspaceId, surveyIds] as const,
