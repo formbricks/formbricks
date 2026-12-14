@@ -23,11 +23,7 @@ import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
 import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
-import {
-  type TCreativesOperation,
-  getCreativePatchOperation,
-  isCreativesOperationAllowed,
-} from "@/modules/ee/creatives/lib/access-rules";
+import { type TCreativesOperation, hasCreatives } from "@/modules/ee/creatives/lib/access-rules";
 import {
   type TAuthorizedCreative,
   type TCreativeAccess,
@@ -212,8 +208,7 @@ const getMemberAccess = (operation: TCreativesOperation): TCreativeAccess =>
 
 /**
  * The licence gate (ENG-6602), applied once the caller's own access to the workspace is settled, so it
- * only ever speaks about a workspace the caller can see: `none` refuses every operation, `windDown` all
- * but listing, reading, pausing, closing and deleting (`isCreativesOperationAllowed`).
+ * only ever speaks about a workspace the caller can see: without Creatives every operation is refused.
  */
 const refuseUnentitledOperation = async (
   authorized: V3WorkspaceContext,
@@ -224,10 +219,10 @@ const refuseUnentitledOperation = async (
     organizationId: authorized.organizationId,
     workspaceId: authorized.workspaceId,
   });
-  if (isCreativesOperationAllowed(access, operation)) return null;
+  if (hasCreatives(access)) return null;
 
   logger.withContext({ requestId }).warn({ statusCode: 403, access, operation }, "Creatives not entitled");
-  return problemCreativesNotEntitled(requestId, { windDown: access === "windDown", instance });
+  return problemCreativesNotEntitled(requestId, instance);
 };
 
 /** May the caller run `operation` on a workspace's creatives as a whole (list, create)? */
@@ -395,9 +390,7 @@ export async function patchV3Creative(
   const log = logger.withContext({ requestId, creativeId });
 
   try {
-    // Pausing and closing (a body that sets only `status`) stay allowed in wind-down; any other change
-    // needs the full licence.
-    const loaded = await loadAuthorizedCreative(params, getCreativePatchOperation(body));
+    const loaded = await loadAuthorizedCreative(params, "update");
     if ("response" in loaded) return loaded.response;
     const { record, organizationId } = loaded;
 
@@ -454,7 +447,7 @@ export async function deleteV3Creative(params: TCreativeOperationParams): Promis
  * Pauses every In progress creative a survey opens, in one request: keeping a resumed survey's creatives
  * paused must work for any number of them, and one PATCH each would run into the 100 requests a minute
  * the API allows. Access is pausing one creative's: `readWrite` on the workspace, then the licence's
- * `pause` (allowed in wind-down). The workspace is supplied, as for a create, and the survey is looked up
+ * an `update`. The workspace is supplied, as for a create, and the survey is looked up
  * within it, so an unknown survey or one in another workspace answers the same 403 as an unknown id.
  *
  * Audited like the survey-side unlinks: one entry per paused creative, by the same caller, and none for
@@ -470,7 +463,7 @@ export async function pauseV3SurveyCreatives({
   const log = logger.withContext({ requestId, workspaceId: body.workspaceId, surveyId: body.surveyId });
 
   try {
-    const authorized = await authorizeWorkspaceOperation(body.workspaceId, "pause", {
+    const authorized = await authorizeWorkspaceOperation(body.workspaceId, "update", {
       authentication,
       requestId,
       instance,

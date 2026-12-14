@@ -719,6 +719,35 @@ describe("hub service", () => {
       expect(result.results[1].data).toBeNull();
       expect(result.results[1].error).toMatchObject({ status: 429, message: "429 Rate limited" });
     });
+
+    test("keeps at most 8 Hub creates in flight and returns results in input order", async () => {
+      useClient();
+      let inFlight = 0;
+      let maxInFlight = 0;
+      vi.mocked(hub.createFeedbackRecord).mockImplementation(async ({ body }) => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        // Later inputs settle sooner, so input order is not completion order.
+        const index = Number(body.field_id.slice("el-".length));
+        await new Promise((resolve) => setTimeout(resolve, 50 - index));
+        inFlight -= 1;
+        if (index % 10 === 3) {
+          throw apiError(429, { message: "Rate limited" });
+        }
+        return resolved({ id: `hub-${body.field_id}`, ...body });
+      });
+
+      const inputs = Array.from({ length: 50 }, (_, i) => ({ ...sampleInput, field_id: `el-${i}` }));
+      const result = await createFeedbackRecordsBatch(inputs);
+
+      expect(maxInFlight).toBe(8);
+      expect(hub.createFeedbackRecord).toHaveBeenCalledTimes(50);
+      expect(result.results).toMatchObject(
+        inputs.map(({ field_id }, i) =>
+          i % 10 === 3 ? { data: null, error: { status: 429 } } : { data: { field_id }, error: null }
+        )
+      );
+    });
   });
 
   describe("getFeedbackRecordTenant", () => {

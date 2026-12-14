@@ -57,6 +57,8 @@ describe("OAuth protected resource metadata", () => {
         // Advertised since ENG-6581, with the migrations that grant them to existing clients.
         "dashboards:read",
         "dashboards:write",
+        "knowledgeGraphs:read",
+        "knowledgeGraphs:write",
         // ENG-7151 (read) and ENG-7746 (write), each with the migrations that grant it to existing clients.
         "audience:read",
         "audience:write",

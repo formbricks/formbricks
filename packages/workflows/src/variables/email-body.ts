@@ -1,8 +1,10 @@
 import type { TWorkflowRunContext } from "./context";
 import {
+  type TWorkflowInsertBudget,
+  createWorkflowTextBudget,
+  createWorkflowTokenTextReader,
   escapeWorkflowHtml,
   findWorkflowRecallTokens,
-  renderWorkflowTokenText,
   replaceWorkflowRecallTokens,
 } from "./insert";
 import { parseWorkflowVariablePath } from "./paths";
@@ -132,15 +134,23 @@ export const getWorkflowEmailInviteLinkStepIds = (body: string): Set<string> =>
  * is exactly that link is replaced by it, the author's text kept. `responseLink`, the link the runner
  * built, goes in for `response.responseLink` the same two ways; without it the token is survey recall. Both are filled before the body's
  * HTML is cleaned, which keeps an http(s) target.
+ *
+ * Payload and step values share one budget (`WORKFLOW_RENDER_LIMITS.maxInsertedTextLength`, ENG-7940):
+ * past it a value is cut short with the marker. Pass `budget` to learn afterwards whether it cut one.
+ * Survey answers are bounded by recall's own budget.
  */
 export const renderWorkflowEmailBody = (
   template: string,
   context: TWorkflowRunContext,
-  { responseLink }: Readonly<{ responseLink?: string }> = {}
+  {
+    responseLink,
+    budget = createWorkflowTextBudget(undefined, { html: true }),
+  }: Readonly<{ responseLink?: string; budget?: TWorkflowInsertBudget }> = {}
 ): string => {
   const targets = findWorkflowEmailLinkTargets(template);
   const isInTarget = (position: number) =>
     targets.some((target) => position >= target.start && position < target.end);
+  const readTokenText = createWorkflowTokenTextReader(context);
   return replaceWorkflowRecallTokens(template, (token) => {
     if (token.path === WORKFLOW_RESPONSE_LINK_PATH && responseLink !== undefined) {
       const link = escapeWorkflowHtml(responseLink);
@@ -150,8 +160,19 @@ export const renderWorkflowEmailBody = (
     if (source === "response") {
       return `${RECALL_TOKEN_START}${questionId}/fallback:${token.rawFallback}#`;
     }
-    const value = escapeWorkflowHtml(renderWorkflowTokenText(token, context));
-    if (isInTarget(token.start) || getWorkflowInviteLinkStepId(token.path) === null) return value;
-    return value === "" ? "" : `<a href="${value}">${value}</a>`;
+    if (getWorkflowInviteLinkStepId(token.path) !== null) {
+      // A link goes in whole or not at all: a cut address would be a broken link. One left out spends
+      // nothing, so shorter values after it still go in.
+      const link = escapeWorkflowHtml(readTokenText(token));
+      if (!budget.fits(link)) {
+        budget.noteLeftOut();
+        return "";
+      }
+      budget.take(link);
+      if (isInTarget(token.start)) return link;
+      return link === "" ? "" : `<a href="${link}">${link}</a>`;
+    }
+    // Cut before escaping: escaping never shrinks text, and a long value would cost six times its length.
+    return budget.take(escapeWorkflowHtml(budget.bound(readTokenText(token))));
   });
 };

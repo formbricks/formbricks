@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
+import { whereAfterCreatedAt } from "@/lib/utils/created-at-keyset";
 
 /** The last response of a batch sorted by `createdAt desc, id desc`; the next batch starts after it. */
 export const ZResponseCursor = z.object({ id: ZId, createdAt: z.date() });
@@ -27,13 +28,5 @@ export const whereAfterResponseCursor = (
 ): Prisma.ResponseWhereInput => {
   if (!cursor) return where;
 
-  return {
-    AND: [
-      where,
-      {
-        createdAt: { lte: cursor.createdAt },
-        OR: [{ createdAt: { lt: cursor.createdAt } }, { id: { lt: cursor.id } }],
-      },
-    ],
-  };
+  return { AND: [where, whereAfterCreatedAt("desc", cursor)] };
 };

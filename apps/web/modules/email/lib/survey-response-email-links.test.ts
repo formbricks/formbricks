@@ -14,13 +14,13 @@ import { response, survey } from "./survey-response-email.fixtures";
 const {
   mockRenderFollowUpEmail,
   mockGetElementResponseMapping,
-  mockParseRecallInfo,
+  mockParseRecallInfoIntoHtml,
   mockResolveStorageUrl,
   mockGetTranslate,
 } = vi.hoisted(() => ({
   mockRenderFollowUpEmail: vi.fn(),
   mockGetElementResponseMapping: vi.fn(),
-  mockParseRecallInfo: vi.fn(),
+  mockParseRecallInfoIntoHtml: vi.fn(),
   mockResolveStorageUrl: vi.fn(),
   mockGetTranslate: vi.fn(),
 }));
@@ -34,7 +34,8 @@ vi.mock("@/lib/responses", () => ({
 }));
 
 vi.mock("@/lib/utils/recall", () => ({
-  parseRecallInfo: mockParseRecallInfo,
+  RECALL_MAX_INSERTED_LENGTH: 100_000,
+  parseRecallInfoIntoHtml: mockParseRecallInfoIntoHtml,
 }));
 
 vi.mock("@/modules/storage/utils", () => ({
@@ -63,7 +64,7 @@ describe("links in an email body or footer (ENG-7910)", () => {
     vi.clearAllMocks();
     mockGetTranslate.mockResolvedValue((key: string) => key);
     mockRenderFollowUpEmail.mockResolvedValue("<html>rendered</html>");
-    mockParseRecallInfo.mockImplementation((body: string) => body);
+    mockParseRecallInfoIntoHtml.mockImplementation((body: string) => ({ html: body, truncated: false }));
     mockGetElementResponseMapping.mockReturnValue([]);
   });
 
@@ -124,7 +125,10 @@ describe("links in an email body or footer (ENG-7910)", () => {
   });
 
   test("a survey response email styles the body's links and hands the style to the layout", async () => {
-    mockParseRecallInfo.mockReturnValue('<p><a href="https://a.example.com" style="color:#000">A</a></p>');
+    mockParseRecallInfoIntoHtml.mockReturnValue({
+      html: '<p><a href="https://a.example.com" style="color:#000">A</a></p>',
+      truncated: false,
+    });
 
     await buildSurveyResponseEmailHtml({
       body: "irrelevant",
@@ -271,7 +275,7 @@ describe("buttons in an email body (ENG-7920)", () => {
 
   test("a workflow email sends the button in the step kit's colors", async () => {
     mockGetTranslate.mockResolvedValue((key: string) => key);
-    mockParseRecallInfo.mockImplementation((body: string) => body);
+    mockParseRecallInfoIntoHtml.mockImplementation((body: string) => ({ html: body, truncated: false }));
 
     await buildWorkflowEmailHtml({
       body: '<p><a data-button href="https://a.example.com">Start the survey</a></p>',

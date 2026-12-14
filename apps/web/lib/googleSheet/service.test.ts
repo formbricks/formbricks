@@ -410,7 +410,7 @@ describe("writeData", () => {
       const [, startColumn, startRow, endColumn = startColumn] =
         /^([A-Z]+)(\d+)(?::([A-Z]+)\d+)?$/.exec(range) ?? [];
       const toIndex = (letters: string) =>
-        [...letters].reduce((acc, ch) => acc * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+        Array.from(letters).reduce((acc, ch) => acc * 26 + ch.charCodeAt(0) - 64, 0) - 1;
       return { row: Number(startRow) - 1, firstColumn: toIndex(startColumn), lastColumn: toIndex(endColumn) };
     };
     const rowHasValue = (row: number, from = 0, to = Infinity) =>

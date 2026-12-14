@@ -6,15 +6,12 @@ import { IS_DEVELOPMENT_BUILD } from "@/lib/env-client";
 import {
   SurveysRendererNotInstalledError,
   isSurveysRendererReady,
-  loadSurveysScript,
+  loadSurveysScriptOnce,
 } from "@/modules/ui/components/survey/load-surveys-script";
 import { executeRecaptcha, loadRecaptchaScript } from "@/modules/ui/components/survey/recaptcha";
 import { getSurveysScriptUrl } from "@/modules/ui/components/survey/script-url";
 
 const createContainerId = () => `formbricks-survey-container`;
-
-// Module-level flag to prevent concurrent script loads across component instances
-let isLoadingScript = false;
 
 // `window.formbricksSurveys` is typed once, in packages/types/surveys.d.ts. A second declaration here
 // had drifted from it (no `setAppearance`), which TypeScript rejects as a conflicting redeclaration.
@@ -38,23 +35,24 @@ export const SurveyInline = (props: TSurveyInlineProps) => {
   const [isScriptLoaded, setIsScriptLoaded] = useState(false);
   const [rendererError, setRendererError] = useState<SurveysRendererNotInstalledError | null>(null);
   const hasLoadedRef = useRef(false);
+  const isLoadingRef = useRef(false);
 
   const loadRendererAndMarkLoaded: () => Promise<void> = async () => {
-    // Set loading flag immediately to prevent concurrent loads
-    isLoadingScript = true;
+    isLoadingRef.current = true;
     try {
+      // Shared with every other instance: one that mounts mid-download waits for it (ENG-7829).
       const scriptUrl = getSurveysScriptUrl(props.appUrl, props.rendererVersion);
-      await loadSurveysScript(scriptUrl, IS_DEVELOPMENT_BUILD ? { cache: "no-store" } : {});
+      await loadSurveysScriptOnce(scriptUrl, IS_DEVELOPMENT_BUILD ? { cache: "no-store" } : {});
       setIsScriptLoaded(true);
       hasLoadedRef.current = true;
     } finally {
-      isLoadingScript = false;
+      isLoadingRef.current = false;
     }
   };
 
   useEffect(() => {
-    // Prevent duplicate loads across multiple renders or component instances
-    if (hasLoadedRef.current || isLoadingScript) {
+    // Renders during the download would only repeat the reCAPTCHA load and the await.
+    if (hasLoadedRef.current || isLoadingRef.current) {
       return;
     }
 

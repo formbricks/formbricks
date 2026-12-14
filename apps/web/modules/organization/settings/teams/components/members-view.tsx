@@ -2,18 +2,15 @@ import { Suspense } from "react";
 import { TOrganizationRole } from "@formbricks/types/memberships";
 import { TOrganization } from "@formbricks/types/organizations";
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
-import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, INVITE_DISABLED, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { INVITE_DISABLED, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { canInviteMembers } from "@/lib/membership/user-management-floor";
 import { getAccessFlags } from "@/lib/membership/utils";
 import { getTranslate } from "@/lingodotdev/server";
-import {
-  getBulkInvitePermission,
-  getIsDashboardViewerRoleEnabled,
-  getIsMultiOrgEnabled,
-} from "@/modules/ee/license-check/lib/utils";
+import { getIsDashboardViewerRoleEnabled, getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getTeamsWhereUserIsAdmin } from "@/modules/ee/teams/lib/roles";
 import { getTeamsByOrganizationId } from "@/modules/ee/teams/team-list/lib/team";
 import { TOrganizationTeam } from "@/modules/ee/teams/team-list/types/team";
+import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
 import { EditMemberships } from "@/modules/organization/settings/teams/components/edit-memberships";
 import { OrganizationActions } from "@/modules/organization/settings/teams/components/edit-memberships/organization-actions";
 import { getInvitesByOrganizationId } from "@/modules/organization/settings/teams/lib/invite";
@@ -57,7 +54,7 @@ export const MembersView = async ({
   const isLeaveOrganizationDisabled = userMemberships.length <= 1;
 
   const isMultiOrgEnabled = await getIsMultiOrgEnabled();
-  const isBulkInviteAllowed = await getBulkInvitePermission(organization.id);
+  const bulkInviteAccess = await getFeatureAccess(organization.id, "bulk-invite");
   const isDashboardViewerRoleEnabled = await getIsDashboardViewerRoleEnabled(organization.id);
 
   // Fetch admin teams if they're a team admin
@@ -101,14 +98,13 @@ export const MembersView = async ({
       isAccessControlAllowed={isAccessControlAllowed}
       isFormbricksCloud={IS_FORMBRICKS_CLOUD}
       isDashboardViewerRoleEnabled={isDashboardViewerRoleEnabled}
-      enterpriseLicenseRequestFormUrl={ENTERPRISE_LICENSE_REQUEST_FORM_URL}
       isMultiOrgEnabled={isMultiOrgEnabled}
       teams={teams}
       isUserManagementDisabledFromUi={isUserManagementDisabledFromUi}
       isTeamAdmin={isTeamAdminUser}
       canInvite={canInvite}
       userAdminTeamIds={userAdminTeamIds}
-      isBulkInviteAllowed={isBulkInviteAllowed}
+      bulkInviteAccess={bulkInviteAccess}
       isMemberAttributesEnabled={isMemberAttributesEnabled}
     />
   ) : null;

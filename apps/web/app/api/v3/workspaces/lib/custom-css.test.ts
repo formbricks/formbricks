@@ -8,7 +8,7 @@ import { can } from "@/lib/authorization";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { getCustomCssHealth } from "@/modules/custom-css/lib/delivery";
 import { getWorkspaceCustomCssRecord, updateWorkspaceCustomCss } from "@/modules/custom-css/lib/service";
-import { getCustomCssPermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { getV3WorkspaceCustomCss, patchV3WorkspaceCustomCss } from "./custom-css";
 
 vi.mock("server-only", () => ({}));
@@ -31,7 +31,7 @@ vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() })
 
 // The real role rules in `access.ts` run against a mocked authorization engine and plan.
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getCustomCssPermission: vi.fn() }));
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({ isFeatureOn: vi.fn() }));
 vi.mock("@/modules/custom-css/lib/delivery", () => ({ getCustomCssHealth: vi.fn() }));
 vi.mock("@/modules/custom-css/lib/service", async () => {
   const { toCustomCssSource } = await vi.importActual<typeof import("@/modules/custom-css/lib/source")>(
@@ -80,7 +80,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(context);
   vi.mocked(can).mockImplementation(grant);
-  vi.mocked(getCustomCssPermission).mockResolvedValue(true);
+  vi.mocked(isFeatureOn).mockResolvedValue(true);
   vi.mocked(getCustomCssHealth).mockResolvedValue({ status: "ok" });
   vi.mocked(getWorkspaceCustomCssRecord).mockResolvedValue({ customCss: stored("a{}"), previous: null });
   vi.mocked(updateWorkspaceCustomCss).mockResolvedValue({
@@ -377,7 +377,7 @@ describe("patchV3WorkspaceCustomCss", () => {
   });
 
   test("clearing is allowed without the plan", async () => {
-    vi.mocked(getCustomCssPermission).mockResolvedValue(false);
+    vi.mocked(isFeatureOn).mockResolvedValue(false);
     vi.mocked(updateWorkspaceCustomCss).mockResolvedValue({
       ok: true,
       stored: null,

@@ -1,14 +1,13 @@
 import { notFound } from "next/navigation";
 import { can } from "@/lib/authorization";
-import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
-import { getIsFeedbackDirectoriesEnabled } from "@/modules/ee/license-check/lib/utils";
+import { getDatasetKnowledgeGraph } from "@/modules/ee/knowledge-graphs/lib/workspace-assignments";
 import { FeedbackDataEmptyState } from "@/modules/ee/unify-feedback/components/feedback-data-empty-state";
 import { UnifyConfigNavigation } from "@/modules/ee/unify-feedback/components/unify-config-navigation";
 import { getAuthorizedWorkspaceFeedbackDirectories } from "@/modules/ee/unify-feedback/lib/access";
+import { getIsTopicLabelingEnabled } from "@/modules/ee/unify-feedback/topics-subtopics/lib/entitlement";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
-import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { TopicsSubtopicsPage } from "./pages/topics-subtopics-page";
 
@@ -30,37 +29,9 @@ export const UnifyTopicsSubtopicsPage = async (
     return notFound();
   }
 
-  const isFeedbackDirectoriesAllowed = await getIsFeedbackDirectoriesEnabled(organization.id);
-  if (!isFeedbackDirectoriesAllowed) {
-    return (
-      <PageContentWrapper>
-        <PageHeader pageTitle={t("workspace.unify.feedback_data")}>
-          <UnifyConfigNavigation workspaceId={params.workspaceId} activeId="taxonomy" />
-        </PageHeader>
-        <div className="flex items-center justify-center">
-          <UpgradePrompt
-            title={t("workspace.unify.upgrade_prompt_title")}
-            description={t("workspace.unify.upgrade_prompt_description")}
-            feature="feedback-directories"
-            buttons={[
-              {
-                text: IS_FORMBRICKS_CLOUD ? t("common.upgrade_plan") : t("common.request_trial_license"),
-                href: IS_FORMBRICKS_CLOUD
-                  ? `/organizations/${organization.id}/settings/billing`
-                  : ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-              },
-              {
-                text: t("common.learn_more"),
-                href: IS_FORMBRICKS_CLOUD
-                  ? `/organizations/${organization.id}/settings/billing`
-                  : "https://formbricks.com/learn-more-self-hosting-license?utm_source=formbricks-app&utm_medium=webapp&utm_campaign=ee_lock_unify_topics",
-              },
-            ]}
-          />
-        </div>
-      </PageContentWrapper>
-    );
-  }
+  // Feedback Data is never for sale online, so not On is Hidden: not found, with no upgrade prompt
+  // (ADR 0105, ENG-7846). The unify layout answers the same; pages render in parallel with it.
+  if (!(await getIsTopicLabelingEnabled(organization.id))) notFound();
 
   const directories = await getAuthorizedWorkspaceFeedbackDirectories(session.user.id, params.workspaceId);
 
@@ -79,16 +50,32 @@ export const UnifyTopicsSubtopicsPage = async (
     );
   }
 
-  const directoryMap = Object.fromEntries(directories.map((directory) => [directory.id, directory.name]));
-  // A directory's taxonomy is one tree shared by every workspace the directory is assigned to, and it
-  // carries no workspace of its own — so changing it (generate, rename, remove) is an org-level act
-  // and stays with owners and managers (ENG-1770). Everyone else gets the read-only view.
-  const canWrite = await can({ type: "user", id: session.user.id }, "organization.manage", {
+  // A workspace has one Feedback Dataset; pages inside the workspace read it, never pick one.
+  const datasetId = directories[0].id;
+  // Workspace managers curate the shared tree. Start over has a separate organization-admin guard.
+  const canWrite = await can({ type: "user", id: session.user.id }, "workspace.manage", {
+    type: "workspace",
+    id: params.workspaceId,
+  });
+  // Datasets are managed under organization.manage, the same check the Feedback Datasets page uses.
+  const canManageDatasets = await can({ type: "user", id: session.user.id }, "organization.manage", {
     type: "organization",
     id: organization.id,
   });
+  const canStartOver = canWrite && canManageDatasets;
+  const knowledgeGraph = await getDatasetKnowledgeGraph(datasetId);
 
   return (
-    <TopicsSubtopicsPage workspaceId={params.workspaceId} directoryMap={directoryMap} canWrite={canWrite} />
+    <TopicsSubtopicsPage
+      workspaceId={params.workspaceId}
+      datasetId={datasetId}
+      datasetName={directories[0].name}
+      organizationId={organization.id}
+      canManageDatasets={canManageDatasets}
+      knowledgeGraph={knowledgeGraph}
+      canCompute={organization.isAISmartToolsEnabled}
+      canWrite={canWrite}
+      canStartOver={canStartOver}
+    />
   );
 };

@@ -8,6 +8,7 @@ import {
   TResolvedEmailStyle,
   renderFollowUpEmail,
 } from "@formbricks/email";
+import { logger } from "@formbricks/logger";
 import { labelEmbeddedFields } from "@formbricks/types/embedded-data-label";
 import {
   getComputedEmbeddedFields,
@@ -15,12 +16,11 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { DEFAULT_LOCALE, IMPRINT_ADDRESS, IMPRINT_URL, PRIVACY_URL, TERMS_URL } from "@/lib/constants";
-import { getElementResponseMapping } from "@/lib/responses";
-import { buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
-import { parseRecallInfo } from "@/lib/utils/recall";
+import { type TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
+import { type TServerEmbeddedValuesSurvey, buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
+import { RECALL_MAX_INSERTED_LENGTH, parseRecallInfoIntoHtml } from "@/lib/utils/recall";
 import { getTranslate } from "@/lingodotdev/server";
 import { displayEmbeddedValue } from "@/modules/embedded-data/lib/value-display";
 import { resolveStorageUrl } from "@/modules/storage/utils";
@@ -65,6 +65,12 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     a: ["http", "https", "mailto"],
   },
 };
+
+/**
+ * What a survey-response email reads from a survey: the answers it maps and the embedded fields its body
+ * recalls. A full `TSurvey` satisfies it, and so does the response pipeline's narrow survey (ENG-7960).
+ */
+export type TSurveyResponseEmailSurvey = TElementResponseMappingSurvey & TServerEmbeddedValuesSurvey;
 
 /** What the link rule reads from a resolved email style. */
 type TEmailLinkStyle = Pick<TResolvedEmailStyle, "brandColor" | "brandTextColor">;
@@ -172,9 +178,30 @@ export const sanitizeEmailCanvasHtml = (
 ): string =>
   cleanEmailHtml(html, `color:${emailStyle.canvasTextColor};text-decoration:underline`, emailStyle);
 
+/**
+ * An email body with its recall tokens filled in, values HTML-escaped. A body that recalls more than the
+ * recall budget gets the rest cut with a marker (ENG-7940), and a warning says so; it never names a value.
+ */
+const recallIntoEmailHtml = (
+  body: string,
+  values: Parameters<typeof parseRecallInfoIntoHtml>[1],
+  variables: Parameters<typeof parseRecallInfoIntoHtml>[2],
+  locale: string,
+  surveyId?: string
+): string => {
+  const { html, truncated } = parseRecallInfoIntoHtml(body, values, variables, locale);
+  if (truncated) {
+    logger.warn(
+      { surveyId, limit: RECALL_MAX_INSERTED_LENGTH, bodyLength: body.length },
+      "Recalled values in an email were cut at the recall limit"
+    );
+  }
+  return html;
+};
+
 const sanitizeBody = (
   body: string,
-  survey: TSurvey,
+  survey: TSurveyResponseEmailSurvey,
   response: TResponse,
   locale?: TUserLocale,
   workflowValues: Record<string, string | number> = {},
@@ -184,7 +211,7 @@ const sanitizeBody = (
     // Pass the resolved locale rather than letting it default to "en-US": recall values include date
     // answers, which parseRecallInfo formats per locale, so defaulting would render US dates in an
     // otherwise correctly localized email.
-    parseRecallInfo(
+    recallIntoEmailHtml(
       body,
       // ENG-2538: the survey's readable reserved values merged under the answers, so a body
       // recalling `country` or `durationSeconds` resolves instead of rendering its fallback. The
@@ -192,16 +219,14 @@ const sanitizeBody = (
       // (`responseLink`, `contactId`) sit under them, so a survey field of the same name wins.
       { ...workflowValues, ...buildServerEmbeddedValues(response, survey) },
       response.variables,
-      false,
       locale ?? DEFAULT_LOCALE,
-      undefined,
-      true
+      response.surveyId
     ),
     emailStyle
   );
 
 const buildResponseData = (
-  survey: TSurvey,
+  survey: TSurveyResponseEmailSurvey,
   response: TResponse,
   attachResponseData: boolean
 ): ProcessedResponseElement[] => {
@@ -228,7 +253,7 @@ const buildResponseData = (
 };
 
 const buildVariables = (
-  survey: TSurvey,
+  survey: TSurveyResponseEmailSurvey,
   response: TResponse,
   attachResponseData: boolean,
   includeVariables: boolean
@@ -253,7 +278,7 @@ const buildVariables = (
 };
 
 const buildHiddenFields = (
-  survey: TSurvey,
+  survey: TSurveyResponseEmailSurvey,
   response: TResponse,
   attachResponseData: boolean,
   includeHiddenFields: boolean
@@ -294,7 +319,7 @@ export const buildSurveyResponseEmailHtml = async ({
   workflowValues,
 }: {
   body: string;
-  survey: TSurvey;
+  survey: TSurveyResponseEmailSurvey;
   response: TResponse;
   attachResponseData: boolean;
   includeVariables?: boolean;
@@ -361,10 +386,7 @@ export const buildWorkflowEmailHtml = async ({
   const t = await getTranslate(resolvedLocale);
 
   return renderFollowUpEmail({
-    body: sanitizeEmailHtml(
-      parseRecallInfo(body, {}, {}, false, resolvedLocale, undefined, true),
-      emailStyle
-    ),
+    body: sanitizeEmailHtml(recallIntoEmailHtml(body, {}, {}, resolvedLocale), emailStyle),
     responseData: [],
     variables: [],
     hiddenFields: [],

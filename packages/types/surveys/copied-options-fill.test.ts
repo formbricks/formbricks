@@ -316,9 +316,9 @@ describe("filling requested copies (ENG-7264)", () => {
     const source = new Proxy(
       { ...sourceMulti },
       {
-        ownKeys(target) {
+        ownKeys(object) {
           enumerations += 1;
-          return Reflect.ownKeys(target);
+          return Reflect.ownKeys(object);
         },
       }
     );

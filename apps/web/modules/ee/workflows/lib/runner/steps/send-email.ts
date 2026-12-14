@@ -2,12 +2,15 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { TResolvedEmailStyle } from "@formbricks/email";
+import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { type TUserLocale, ZUserLocale } from "@formbricks/types/user";
 import {
   type TWorkflowRunContext,
   type TWorkflowSendEmailActionConfig,
   WORKFLOW_EMAIL_MAX_SUBJECT_LENGTH,
+  WORKFLOW_RENDER_LIMITS,
+  createWorkflowTextBudget,
   getIncludeEmbeddedData,
   isLiteralEmailRecipient,
   isVariableEmailRecipient,
@@ -151,7 +154,19 @@ const renderEmailHtml = async (
         responseId: surveyResponse.response.id,
       })
     : undefined;
-  const body = renderWorkflowEmailBody(config.body, context, { responseLink });
+  const budget = createWorkflowTextBudget(undefined, { html: true });
+  const body = renderWorkflowEmailBody(config.body, context, { responseLink, budget });
+  if (budget.isTruncated()) {
+    // ENG-7940: the values are cut with a marker and the email still goes; the log never names a value.
+    logger.warn(
+      {
+        runId: environment.runId,
+        workflowId: environment.workflowId,
+        limit: WORKFLOW_RENDER_LIMITS.maxInsertedTextLength,
+      },
+      "Variables in a workflow email were cut at the fill-in limit"
+    );
+  }
 
   if (!environment.surveyResponse) {
     return buildWorkflowEmailHtml({ body, emailStyle });

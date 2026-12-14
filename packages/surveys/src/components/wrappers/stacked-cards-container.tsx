@@ -176,7 +176,7 @@ export function StackedCardsContainer({
           )
         : [prevBlockIdx, currentBlockIdx, nextBlockIdx, nextBlockIdx + 1].map((dynamicBlockIndex, index) => {
             // Check for hiding extra card
-            if (!isSlotRendered(dynamicBlockIndex, endSlotInput)) return;
+            if (!isSlotRendered(dynamicBlockIndex, endSlotInput)) return undefined;
             const offset = index - 1;
             return (
               <StackedCard

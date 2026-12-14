@@ -14,6 +14,16 @@ export type OnlineIndex = Readonly<{
 // fixture schema (online-upgrade.integration.test.ts, the contact-directory migration test) create the
 // columns this list reads: a new entry adds its columns there too.
 export const ONLINE_INDEXES: readonly OnlineIndex[] = [
+  {
+    name: "Workspace_knowledgeGraphId_organizationId_idx",
+    table: "Workspace",
+    columns: ["knowledgeGraphId", "organizationId"],
+  },
+  {
+    name: "FeedbackDirectory_knowledgeGraphId_organizationId_idx",
+    table: "FeedbackDirectory",
+    columns: ["knowledgeGraphId", "organizationId"],
+  },
   { name: "Response_created_at_id_idx", table: "Response", columns: ["created_at", "id"] },
   {
     name: "Response_surveyId_created_at_id_idx",
@@ -56,6 +66,18 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
   // 20261209120002_add_response_invite_id_unique_index. Listed so an interrupted build, which leaves an
   // INVALID index that the migration's `IF NOT EXISTS` would skip on a retry, is rebuilt here.
   { name: "Response_inviteId_key", table: "Response", columns: ["inviteId"], unique: true },
+  // Hot query shapes (ENG-3786): built concurrently by their own migrations,
+  // 20261210150000_add_survey_follow_up_survey_id_index and 20261210150001_add_display_survey_id_created_at_index.
+  // Listed for the same reason as the invite index: an interrupted build is rebuilt here.
+  { name: "SurveyFollowUp_surveyId_idx", table: "SurveyFollowUp", columns: ["surveyId"] },
+  { name: "Display_surveyId_created_at_idx", table: "Display", columns: ["surveyId", "created_at"] },
+  // The contacts list's keyset order (ENG-7952): built concurrently by its own migration,
+  // 20261212200000_add_contact_directory_id_created_at_id_index. Listed for the same reason as the invite index.
+  {
+    name: "Contact_directoryId_created_at_id_idx",
+    table: "Contact",
+    columns: ["directoryId", "created_at", "id"],
+  },
 ];
 
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;
@@ -103,7 +125,10 @@ const readIndex = async (client: Client, index: OnlineIndex) => {
 };
 
 /** Autocommit statements on one connection: never CREATE/DROP CONCURRENTLY inside a transaction. */
-export const ensureOnlineIndexes = async (databaseUrl: string): Promise<void> => {
+export const ensureOnlineIndexes = async (
+  databaseUrl: string,
+  indexes: readonly OnlineIndex[] = ONLINE_INDEXES
+): Promise<void> => {
   const client = new Client({ ...getPgConnectionConfig(databaseUrl), connectionTimeoutMillis: 10_000 });
   try {
     await client.connect();
@@ -123,7 +148,7 @@ export const ensureOnlineIndexes = async (databaseUrl: string): Promise<void> =>
       if (Date.now() >= deadline) throw new Error("Timed out waiting for the online index builder");
       await delay(250);
     }
-    for (const index of ONLINE_INDEXES) {
+    for (const index of indexes) {
       const existing = await readIndex(client, index);
       if (existing?.valid) continue;
       if (existing) await client.query(`DROP INDEX CONCURRENTLY ${quote(index.name)}`);

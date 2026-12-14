@@ -3,6 +3,7 @@ import { type Page, expect } from "@playwright/test";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { prisma } from "@formbricks/database";
+import { ZClientResponseUpdateInput } from "@formbricks/types/responses";
 import { test } from "./lib/fixtures";
 import { createUserWithApiKey } from "./utils/api-key";
 import { i18nValue } from "./utils/kitchen-sink";
@@ -20,6 +21,7 @@ import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } fr
 const WELCOME = "Tell us about your delivery";
 const ORDER_QUESTION = "What did you order?";
 const DELIVERY_QUESTION = "How was the delivery?";
+const COLOR_QUESTION = "Which colors did you order?";
 const ALREADY_ANSWERED = "The survey has already been answered.";
 const PLACEHOLDER = "Type your answer here...";
 
@@ -78,11 +80,22 @@ test.describe("Survey invites @slow", () => {
     const { userId, workspaceId, apiKey } = await createUserWithApiKey(users);
     const orderQuestion = openText(ORDER_QUESTION);
     const deliveryQuestion = openText(DELIVERY_QUESTION);
+    const colorQuestion = {
+      id: createId(),
+      type: "multipleChoiceMulti",
+      headline: i18nValue(COLOR_QUESTION),
+      required: true,
+      choices: [
+        { id: "blue", label: i18nValue("Blue") },
+        { id: "other", label: i18nValue("Other") },
+      ],
+      otherOptionPlaceholder: i18nValue("Write another color"),
+    };
     const survey = await seedPublishedSurvey({
       workspaceId,
       userId,
       name: "Delivery feedback",
-      elements: [orderQuestion, deliveryQuestion] as unknown as TLegacyQuestions,
+      elements: [orderQuestion, colorQuestion, deliveryQuestion] as unknown as TLegacyQuestions,
       data: {
         welcomeCard: {
           enabled: true,
@@ -107,25 +120,59 @@ test.describe("Survey invites @slow", () => {
       return made;
     });
 
-    await test.step("open the link and answer the first block", async () => {
+    await test.step("answer text and indistinguishable fixed/write-in labels", async () => {
       await page.goto(invite.path);
-      await expect(page.getByText(WELCOME)).toBeVisible({ timeout: 30000 });
+      await expect(page.getByRole("heading", { name: WELCOME, exact: true })).toBeVisible({ timeout: 30000 });
       await page.getByRole("button", { name: "Start" }).click();
       await card(page, 0).getByPlaceholder(PLACEHOLDER).fill("A blue bicycle");
       await card(page, 0).getByRole("button", { name: "Next" }).click();
-      await expect(card(page, 1).getByText(DELIVERY_QUESTION)).toBeVisible();
-      await waitForResponse(invite.id, (data) => data[orderQuestion.id] === "A blue bicycle");
+      for (const label of ["Blue", "Other"]) {
+        const input = card(page, 1).getByRole("checkbox", { name: label, exact: true });
+        await card(page, 1).getByText(label, { exact: true }).click();
+        await expect(input).toBeChecked();
+      }
+      await card(page, 1).getByPlaceholder("Write another color").fill("Blue");
+      await card(page, 1).getByRole("button", { name: "Next" }).click();
+      await expect(card(page, 2).getByText(DELIVERY_QUESTION)).toBeVisible();
+      await waitForResponse(
+        invite.id,
+        (data) =>
+          data[orderQuestion.id] === "A blue bicycle" &&
+          JSON.stringify(data[colorQuestion.id]) === JSON.stringify(["Blue", "Blue"])
+      );
+      const stored = await prisma.response.findUniqueOrThrow({ where: { inviteId: invite.id } });
+      expect(stored.meta.choiceIds).toEqual({ [colorQuestion.id]: ["blue", "other"] });
     });
 
-    /** Opens the link in `respondentPage` and checks it continues on the second block with the earlier answer. */
+    /** A fresh renderer restores both values and their collected identities from the invite alone. */
     const expectContinued = async (respondentPage: Page) => {
       await respondentPage.goto(invite.path);
-      await expect(card(respondentPage, 1).getByText(DELIVERY_QUESTION)).toBeVisible({ timeout: 30000 });
-      await expect(respondentPage.getByText(WELCOME)).toBeHidden();
+      await expect(card(respondentPage, 2).getByText(DELIVERY_QUESTION)).toBeVisible({ timeout: 30000 });
+      await expect(respondentPage.getByRole("heading", { name: WELCOME, exact: true })).toBeHidden();
+      await card(respondentPage, 2).getByRole("button", { name: "Back" }).click();
+      await expect(
+        card(respondentPage, 1).getByRole("checkbox", { name: "Blue", exact: true })
+      ).toBeChecked();
+      await expect(
+        card(respondentPage, 1).getByRole("checkbox", { name: "Other", exact: true })
+      ).toBeChecked();
+      await expect(card(respondentPage, 1).getByPlaceholder("Write another color")).toHaveValue("Blue");
       await card(respondentPage, 1).getByRole("button", { name: "Back" }).click();
       await expect(card(respondentPage, 0).getByPlaceholder(PLACEHOLDER)).toHaveValue("A blue bicycle");
       await card(respondentPage, 0).getByRole("button", { name: "Next" }).click();
-      await expect(card(respondentPage, 1).getByText(DELIVERY_QUESTION)).toBeVisible();
+      const [continuedWrite] = await Promise.all([
+        respondentPage.waitForRequest((request) => {
+          if (request.method() !== "PUT" || !request.url().includes("/client/")) return false;
+          const parsed = ZClientResponseUpdateInput.safeParse(request.postDataJSON());
+          return parsed.success && parsed.data.data?.[colorQuestion.id] !== undefined;
+        }),
+        card(respondentPage, 1).getByRole("button", { name: "Next" }).click(),
+      ]);
+      // Assert the renderer's wire output too: the server preserving existing metadata cannot mask loss.
+      expect(ZClientResponseUpdateInput.parse(continuedWrite.postDataJSON()).choiceIds).toMatchObject({
+        [colorQuestion.id]: ["blue", "other"],
+      });
+      await expect(card(respondentPage, 2).getByText(DELIVERY_QUESTION)).toBeVisible();
     };
 
     await test.step("open the link again in the same browser", async () => {
@@ -140,7 +187,7 @@ test.describe("Survey invites @slow", () => {
         const host = await framingContext.newPage();
         await host.goto(site.origin);
         const frame = host.frameLocator("iframe[title=survey]");
-        await expect(frame.locator("#questionCard-1").getByText(DELIVERY_QUESTION)).toBeVisible({
+        await expect(frame.locator("#questionCard-2").getByText(DELIVERY_QUESTION)).toBeVisible({
           timeout: 30000,
         });
       } finally {
@@ -160,8 +207,8 @@ test.describe("Survey invites @slow", () => {
         expect(
           await secondPage.evaluate(() => window.localStorage.length + window.sessionStorage.length)
         ).toBe(0);
-        await card(secondPage, 1).getByPlaceholder(PLACEHOLDER).fill("On time");
-        await card(secondPage, 1).getByRole("button", { name: "Finish" }).click();
+        await card(secondPage, 2).getByPlaceholder(PLACEHOLDER).fill("On time");
+        await card(secondPage, 2).getByRole("button", { name: "Finish" }).click();
         await expect(secondPage.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
         await expect
           .poll(
@@ -185,11 +232,13 @@ test.describe("Survey invites @slow", () => {
 
     const stored = await prisma.response.findUniqueOrThrow({
       where: { inviteId: invite.id },
-      select: { data: true },
+      select: { data: true, meta: true },
     });
     expect(stored.data).toMatchObject({
       [orderQuestion.id]: "A blue bicycle",
+      [colorQuestion.id]: ["Blue", "Blue"],
       [deliveryQuestion.id]: "On time",
     });
+    expect(stored.meta.choiceIds).toEqual({ [colorQuestion.id]: ["blue", "other"] });
   });
 });

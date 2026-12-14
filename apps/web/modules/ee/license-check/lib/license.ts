@@ -6,7 +6,9 @@ import { env } from "@/lib/env";
 import {
   TEnterpriseLicenseDetails,
   TEnterpriseLicenseFeatures,
+  TLicensePlan,
   TLicenseStatus,
+  ZLicensePlan,
 } from "@/modules/ee/license-check/types/enterprise-license";
 import { CONFIG, DEFAULT_FEATURES, LicenseApiError, LicenseError, getCacheKeys } from "./license-config";
 import { fetchLicense } from "./license-fetch";
@@ -48,12 +50,16 @@ type TEnterpriseLicenseResult = {
   isPendingDowngrade: boolean;
   fallbackLevel: FallbackLevel;
   status: TLicenseStatus;
+  // The self-serve plan the key is marked with (ADR 0104). Absent on an active key means a contract.
+  plan?: TLicensePlan;
 };
 
 type TPreviousResult = {
   active: boolean;
   lastChecked: Date;
   features: TEnterpriseLicenseFeatures | null;
+  // The plan of the last active answer, kept so a key in its grace period stays Lite, Pro or a contract.
+  plan?: TLicensePlan;
   // The license server's last answer when it refused the license after `lastChecked` (the last active
   // answer); cleared by the next active one. While the server is unreachable, grace reports this instead
   // of "unreachable", so a refusal is not forgotten the moment a later check fails (ENG-7563).
@@ -76,6 +82,17 @@ const validateConfig = () => {
 // Cache functions with async pattern
 let getPreviousResultPromise: Promise<TPreviousResult> | null = null;
 
+// Whether two feature sets grant the same: a feature removed from a still-active key must reach the stored
+// result at once, or a later failed check would bring it back for the grace period.
+const haveSameFeatures = (
+  a: TEnterpriseLicenseFeatures | null,
+  b: TEnterpriseLicenseFeatures | null
+): boolean => {
+  if (a === null || b === null) return a === b;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof TEnterpriseLicenseFeatures>;
+  return [...keys].every((key) => a[key] === b[key]);
+};
+
 const getPreviousResult = async (): Promise<TPreviousResult> => {
   if (getPreviousResultPromise) return getPreviousResultPromise;
 
@@ -95,6 +112,7 @@ const getPreviousResult = async (): Promise<TPreviousResult> => {
           ...result.data,
           lastChecked: new Date(result.data.lastChecked),
           lastRefusal: isLicenseRefusalStatus(result.data.lastRefusal) ? result.data.lastRefusal : undefined,
+          plan: ZLicensePlan.safeParse(result.data.plan).data,
         };
       }
     } catch (error) {
@@ -261,6 +279,7 @@ const computeLicenseState = async (
         active: liveLicenseDetails.status === "active",
         features: liveLicenseDetails.features,
         lastChecked: currentTime,
+        plan: liveLicenseDetails.plan,
       };
 
       // Only update previous result if it's actually different or if it's old (1 hour)
@@ -270,6 +289,8 @@ const computeLicenseState = async (
         !previousResult.active ||
         previousResult.active !== currentLicenseState.active ||
         previousResult.lastRefusal !== undefined ||
+        previousResult.plan !== currentLicenseState.plan ||
+        !haveSameFeatures(previousResult.features, currentLicenseState.features) ||
         currentTime.getTime() - previousResult.lastChecked.getTime() > 60 * 60 * 1000
       ) {
         await setPreviousResult(currentLicenseState);
@@ -282,6 +303,7 @@ const computeLicenseState = async (
         isPendingDowngrade: false,
         fallbackLevel: "live" as const,
         status: liveLicenseDetails.status,
+        plan: currentLicenseState.plan,
       };
       memoryCache = { data: liveResult, timestamp: Date.now() };
       return liveResult;
@@ -311,6 +333,7 @@ const computeLicenseState = async (
         isPendingDowngrade: true,
         fallbackLevel: "grace" as const,
         status: liveLicenseDetails?.status ?? previousResult.lastRefusal ?? "unreachable",
+        plan: previousResult.plan,
       };
       memoryCache = { data: graceResult, timestamp: Date.now() };
       return graceResult;

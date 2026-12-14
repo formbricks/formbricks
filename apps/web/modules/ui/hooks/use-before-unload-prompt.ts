@@ -44,6 +44,7 @@ export function useBeforeUnloadPrompt(
       // current Chrome, Firefox and Safari, but older Chromium shows no dialog without it. There is
       // no browserslist target in this repo that rules those out, and the cost of being wrong is a
       // user silently losing a generation.
+      // oxlint-disable-next-line typescript/no-deprecated -- legacy Chromium shows no unload dialog without returnValue
       event.returnValue = ""; // NOSONAR
     };
 

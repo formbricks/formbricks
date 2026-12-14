@@ -24,7 +24,7 @@ import { describeAIError } from "@/lib/ai/loggable-error";
 import { env } from "@/lib/env";
 import { getOrganization } from "@/lib/organization/service";
 import { type AITracingContext, wrapAiModelWithTracing } from "@/lib/posthog/ai-tracing";
-import { getIsAISmartToolsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 
 export const AI_ERROR_CODES = {
   FEATURES_NOT_ENABLED: "ai_features_not_enabled",
@@ -179,7 +179,7 @@ export const getOrganizationAIConfig = async (organizationId: string): Promise<T
     throw new ResourceNotFoundError("Organization", organizationId);
   }
 
-  const isAISmartToolsEntitled = await getIsAISmartToolsEnabled(organizationId);
+  const isAISmartToolsEntitled = await isFeatureOn(organizationId, "ai-smart-tools");
 
   return {
     organizationId,

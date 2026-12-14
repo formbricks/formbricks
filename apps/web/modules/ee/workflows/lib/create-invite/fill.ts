@@ -1,7 +1,10 @@
 import {
   type TWorkflowCreateInviteActionConfig,
+  type TWorkflowInsertBudget,
   type TWorkflowRunContext,
   WORKFLOW_CREATE_INVITE_LIMITS,
+  WorkflowTemplateError,
+  createWorkflowPayloadBudget,
   findWorkflowRecallTokens,
   getWorkflowInviteLinkParameterName,
   renderWorkflowText,
@@ -56,7 +59,8 @@ const toEmbeddedValue = (value: unknown): TFilledEmbeddedValue | null => {
 const fillExpiry = (
   expiry: TWorkflowCreateInviteActionConfig["expiry"],
   context: TWorkflowRunContext,
-  now: Date
+  now: Date,
+  budget: TWorkflowInsertBudget
 ): { expiresAt?: string } | { error: string } => {
   switch (expiry.type) {
     case "never":
@@ -66,7 +70,7 @@ const fillExpiry = (
     case "onDate":
       return { expiresAt: expiry.date };
     case "fromVariable": {
-      const value = renderWorkflowText(expiry.value, context).trim();
+      const value = renderWorkflowText(expiry.value, context, budget).trim();
       if (FULL_TIME_WITH_OFFSET.test(value) && !Number.isNaN(Date.parse(value))) return { expiresAt: value };
       const source = describeTemplateVariables(expiry.value) ?? "the step";
       return {
@@ -78,32 +82,33 @@ const fillExpiry = (
 
 const fillLinkQuery = (
   parameters: TWorkflowCreateInviteActionConfig["linkParameters"],
-  context: TWorkflowRunContext
+  context: TWorkflowRunContext,
+  budget: TWorkflowInsertBudget
 ): string =>
   parameters
     .map((parameter) => ({
       name: getWorkflowInviteLinkParameterName(parameter),
-      value: renderWorkflowText(parameter.value, context),
+      value: renderWorkflowText(parameter.value, context, budget),
     }))
     .filter(({ value }) => value !== "")
     .map(({ name, value }) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`)
     .join("&");
 
-/** Fills a Create invite step's settings from the run. A refusal names the setting or the Variable, never the value. */
-export const fillCreateInviteStep = (
+const fillWithBudget = (
   config: TWorkflowCreateInviteActionConfig,
   context: TWorkflowRunContext,
-  now: Date
+  now: Date,
+  budget: TWorkflowInsertBudget
 ): TFillCreateInviteResult => {
   const embeddedData: Record<string, TFilledEmbeddedValue> = {};
   for (const row of config.embeddedData) {
-    const value = toEmbeddedValue(renderWorkflowTypedText(row.value, context));
+    const value = toEmbeddedValue(renderWorkflowTypedText(row.value, context, budget));
     if (value !== null) embeddedData[row.field] = value;
   }
 
   let externalReference: string | undefined;
   if (config.externalReference !== "") {
-    externalReference = renderWorkflowText(config.externalReference, context);
+    externalReference = renderWorkflowText(config.externalReference, context, budget);
     if (externalReference === "") {
       // Never "no reference": that would make a new invite on every run for an occasion that has one.
       const source = describeTemplateVariables(config.externalReference);
@@ -116,11 +121,11 @@ export const fillCreateInviteStep = (
     }
   }
 
-  const expiry = fillExpiry(config.expiry, context, now);
+  const expiry = fillExpiry(config.expiry, context, now, budget);
   if ("error" in expiry) return { ok: false, error: expiry.error };
 
   const contact = config.contact
-    ? ({ [config.contact.by]: renderWorkflowText(config.contact.value, context).trim() } as
+    ? ({ [config.contact.by]: renderWorkflowText(config.contact.value, context, budget).trim() } as
         | { id: string }
         | { email: string }
         | { userId: string })
@@ -133,9 +138,27 @@ export const fillCreateInviteStep = (
       ...(contact ? { contact } : {}),
       ...(externalReference === undefined ? {} : { externalReference }),
       ...expiry,
-      linkQuery: fillLinkQuery(config.linkParameters, context),
+      linkQuery: fillLinkQuery(config.linkParameters, context, budget),
     },
   };
+};
+
+/**
+ * Fills a Create invite step's settings from the run. A refusal names the setting or the Variable, never
+ * the value. All settings share one budget of filled-in characters
+ * (`WORKFLOW_RENDER_LIMITS.maxInsertedPayloadLength`, ENG-7940); past it no invite is made.
+ */
+export const fillCreateInviteStep = (
+  config: TWorkflowCreateInviteActionConfig,
+  context: TWorkflowRunContext,
+  now: Date
+): TFillCreateInviteResult => {
+  try {
+    return fillWithBudget(config, context, now, createWorkflowPayloadBudget());
+  } catch (error) {
+    if (error instanceof WorkflowTemplateError) return { ok: false, error: `${error.message}. ${NO_INVITE}` };
+    throw error;
+  }
 };
 
 const UTF8 = new TextEncoder();

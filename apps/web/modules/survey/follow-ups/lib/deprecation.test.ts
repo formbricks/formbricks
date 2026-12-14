@@ -12,6 +12,7 @@ describe("shouldShowFollowUpsTab", () => {
         followUpCount: 1,
         isSurveyFollowUpsAllowed: true,
         isWorkflowsAllowed: true,
+        followUpsAccess: "on",
       })
     ).toBe(true);
   });
@@ -24,6 +25,7 @@ describe("shouldShowFollowUpsTab", () => {
         followUpCount: 2,
         isSurveyFollowUpsAllowed: false,
         isWorkflowsAllowed: false,
+        followUpsAccess: "hidden",
       })
     ).toBe(true);
   });
@@ -35,6 +37,7 @@ describe("shouldShowFollowUpsTab", () => {
         followUpCount: 0,
         isSurveyFollowUpsAllowed: true,
         isWorkflowsAllowed: false,
+        followUpsAccess: "on",
       })
     ).toBe(true);
   });
@@ -45,6 +48,7 @@ describe("shouldShowFollowUpsTab", () => {
         followUpCount: 0,
         isSurveyFollowUpsAllowed: true,
         isWorkflowsAllowed: true,
+        followUpsAccess: "on",
       })
     ).toBe(false);
   });
@@ -56,6 +60,7 @@ describe("shouldShowFollowUpsTab", () => {
         followUpCount: 0,
         isSurveyFollowUpsAllowed: false,
         isWorkflowsAllowed: false,
+        followUpsAccess: "hidden",
       })
     ).toBe(false);
 
@@ -64,8 +69,21 @@ describe("shouldShowFollowUpsTab", () => {
         followUpCount: 0,
         isSurveyFollowUpsAllowed: false,
         isWorkflowsAllowed: true,
+        followUpsAccess: "hidden",
       })
     ).toBe(false);
+  });
+
+  test("shows the tab with the upsell while follow-ups are for sale, even with none yet", () => {
+    // A Cloud Pro trial excludes follow-ups, and Free does not include them: both are offered Pro here.
+    expect(
+      shouldShowFollowUpsTab({
+        followUpCount: 0,
+        isSurveyFollowUpsAllowed: false,
+        isWorkflowsAllowed: true,
+        followUpsAccess: "upsell",
+      })
+    ).toBe(true);
   });
 });
 

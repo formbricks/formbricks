@@ -158,6 +158,9 @@ describe("putResponseHandler", () => {
     expect(mocks.updateResponseWithQuotaEvaluation).toHaveBeenCalledWith(
       expect.objectContaining({ responseId, workspaceId, surveyId })
     );
+    // The survey it loaded goes along, so quota evaluation doesn't read it again (ENG-7972).
+    const survey = await mocks.getSurvey.mock.results[0].value;
+    expect(mocks.updateResponseWithQuotaEvaluation.mock.calls[0][0].loadedSurvey).toBe(survey);
   });
 
   test("returns a bad request response when the response id is missing", async () => {

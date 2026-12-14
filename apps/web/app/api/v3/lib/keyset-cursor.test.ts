@@ -45,7 +45,7 @@ describe("encode/decode round trip", () => {
 });
 
 describe("decodeKeysetCursor rejects", () => {
-  const rejects = (raw: string, expected = EXPECTED) => {
+  const expectRejected = (raw: string, expected = EXPECTED) => {
     expect(() => decodeKeysetCursor(raw, expected)).toThrow(InvalidInputError);
   };
 
@@ -79,12 +79,12 @@ describe("decodeKeysetCursor rejects", () => {
     // Against an `expected` whose kind matches the padded one, so the kind check cannot fire and the
     // length guard is the only reason left to reject. Compared against the default `EXPECTED` this
     // test passes with `MAX_CURSOR_LENGTH` deleted, which is the tautology the comment above warns of.
-    rejects(oversized, { ...EXPECTED, kind: `responses.list${"x".repeat(600)}` });
+    expectRejected(oversized, { ...EXPECTED, kind: `responses.list${"x".repeat(600)}` });
   });
 
   test("garbage, and anything that is not the expected shape", () => {
-    rejects("not-base64!!");
-    rejects(Buffer.from('{"version":1}', "utf8").toString("base64url"));
+    expectRejected("not-base64!!");
+    expectRejected(Buffer.from('{"version":1}', "utf8").toString("base64url"));
   });
 
   /**
@@ -103,7 +103,7 @@ describe("decodeKeysetCursor rejects", () => {
       Buffer.from(valid, "base64url").toString("utf8")
     );
 
-    rejects(mangle(valid));
+    expectRejected(mangle(valid));
   });
 
   test("a payload whose keys are reordered, even though the JSON is equivalent", () => {
@@ -119,7 +119,7 @@ describe("decodeKeysetCursor rejects", () => {
       "utf8"
     ).toString("base64url");
 
-    rejects(reordered);
+    expectRejected(reordered);
   });
 
   test("an unknown field, so a cursor cannot smuggle extra state", () => {
@@ -136,12 +136,12 @@ describe("decodeKeysetCursor rejects", () => {
       "utf8"
     ).toString("base64url");
 
-    rejects(extra);
+    expectRejected(extra);
   });
 
   /** A cursor minted for another collection must not validate here. */
   test("a cursor from a different collection", () => {
-    rejects(cursor({ kind: "workflows.list" }));
+    expectRejected(cursor({ kind: "workflows.list" }));
   });
 
   test("a cursor issued for another sort order", () => {
@@ -163,15 +163,15 @@ describe("decodeKeysetCursor rejects", () => {
   });
 
   test("an id that is not a cuid2, before it becomes a comparison operand", () => {
-    rejects(cursor({ id: "../../etc/passwd" }));
+    expectRejected(cursor({ id: "../../etc/passwd" }));
   });
 
   test("a timestamp carrying an offset rather than Z, which would be a second spelling", () => {
-    rejects(cursor({ value: "2026-08-27T10:14:03.417+01:00" }));
+    expectRejected(cursor({ value: "2026-08-27T10:14:03.417+01:00" }));
   });
 
   test("a version it did not issue", () => {
-    rejects(cursor({ version: 2 as never }));
+    expectRejected(cursor({ version: 2 as never }));
   });
 });
 

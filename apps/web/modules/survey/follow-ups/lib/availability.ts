@@ -12,6 +12,11 @@ type TFollowUpsAvailability = Readonly<{
   canCreate: boolean;
   /** Whether the survey's follow-ups are actually sent when a response comes in. */
   isSending: boolean;
+  /**
+   * Whether the tab announces the follow-ups sunset. Only where Workflows are available: they are what
+   * follow-ups move to. An organization without Workflows keeps its follow-ups (ENG-7846).
+   */
+  isSunsetAnnounced: boolean;
 }>;
 
 /**
@@ -33,5 +38,6 @@ export const getFollowUpsAvailability = ({
     isCreationOffered,
     canCreate: isCreationOffered && !isRestricted,
     isSending: isSurveyFollowUpsAllowed && !isRestricted,
+    isSunsetAnnounced: isWorkflowsAllowed,
   };
 };

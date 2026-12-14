@@ -10,13 +10,17 @@ import {
 } from "@formbricks/types/errors";
 import { TResponseWithQuotaFull, TSurveyQuota } from "@formbricks/types/quota";
 import { TResponse } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { TResponseInputV2 } from "@/app/api/v2/client/[workspaceId]/responses/types/response";
 import { getOrganization } from "@/lib/organization/service";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { validateInputs } from "@/lib/utils/validate";
-import { evaluateResponseQuotas } from "@/modules/ee/quotas/lib/evaluation-service";
+import {
+  evaluateResponseQuotas,
+  loadQuotaEvaluationContext,
+} from "@/modules/ee/quotas/lib/evaluation-service";
 import { getContact } from "./contact";
 import { createResponse, createResponseWithQuotaEvaluation, resolveCreateResponseContext } from "./response";
 
@@ -63,6 +67,7 @@ vi.mock("@/lib/utils/validate");
 vi.mock("@/modules/ee/quotas/lib/evaluation-service");
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: vi.fn(),
     response: {
       create: vi.fn(),
     },
@@ -164,7 +169,8 @@ describe("createResponse V2", () => {
         create: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
 
     vi.mocked(validateInputs).mockImplementation((() => {}) as typeof validateInputs);
     vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue(organizationId);
@@ -381,7 +387,8 @@ describe("createResponseWithQuotaEvaluation V2", () => {
         create: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
     vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue(organizationId);
     vi.mocked(getOrganization, { partial: true, deep: true }).mockResolvedValue(mockOrganization);
     vi.mocked(getContact).mockResolvedValue(mockContact);
@@ -411,6 +418,14 @@ describe("createResponseWithQuotaEvaluation V2", () => {
       response: expect.objectContaining({ id: expectedResponse.id }),
       tx: mockTx,
     });
+  });
+
+  test("hands the survey the route loaded to the quota load, so it isn't read again (ENG-7972)", async () => {
+    const loadedSurvey = { id: mockResponseInput.surveyId } as TSurvey;
+
+    await createResponseWithQuotaEvaluation(mockResponseInput, undefined, loadedSurvey);
+
+    expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(mockResponseInput.surveyId, loadedSurvey);
   });
 
   test("reads the organization and contact before opening its transaction, not inside it (ENG-3285)", async () => {
