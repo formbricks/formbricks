@@ -396,6 +396,46 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
   });
 });
 
+describe("the rendered project, which holds the service's dependencies too", () => {
+  // What `docker compose config --format json formbricks-migrate` prints: postgres is rendered with it.
+  const rendered = (migrate: object) =>
+    JSON.stringify(
+      {
+        name: "formbricks",
+        services: {
+          postgres: {
+            command: ["postgres", "-c", "a={b}"],
+            entrypoint: ["node"],
+            image: "pgvector/pgvector",
+          },
+          "formbricks-migrate": { ...migrate, depends_on: { postgres: { condition: "service_healthy" } } },
+        },
+        networks: { default: { name: "formbricks_default" } },
+      },
+      null,
+      2
+    );
+
+  test("does not take a dependency's entrypoint for the migration's", () => {
+    const { result, unchanged } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
+      extraFiles: { ".env": "COMPOSE_FILE=docker-compose.yml:custom.yml\n" },
+      rendered: rendered({ command: ["exit 0"], entrypoint: ["sh", "-c"] }),
+    });
+
+    expect(result.status).toBe(1);
+    expect(unchanged).toBe(true);
+  });
+
+  test("does not take a dependency's command for one after the image's command", () => {
+    const { result, after } = run(composeWith(service62), {
+      rendered: rendered({ command: null, entrypoint: ["formbricks-migrate"] }),
+    });
+
+    expect(result.status).toBe(0);
+    expect(parse(after).services["formbricks-migrate"].entrypoint).toEqual(["formbricks-migrate"]);
+  });
+});
+
 describe("./formbricks.sh update", () => {
   const update = (scenario: TScenario = {}) =>
     run(composeWith(service62), { ...scenario, script: updateFormbricksWithoutIpv6 });

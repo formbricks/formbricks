@@ -1885,14 +1885,59 @@ migrate_legacy_valkey_image() {
   echo "✅ Updated bundled Valkey to the native amd64/arm64 image. Backup: $backup_file"
 }
 
+# Prints the formbricks-migrate service of the rendered project as one JSON object without whitespace, or nothing
+# when the project has none. `config <service>` renders the service's dependencies too, so the object is cut out of
+# `.services` by walking the JSON: a search of the whole output could match another service's keys.
+rendered_formbricks_migrate_service() {
+  render_compose_project "$1" --format json formbricks-migrate | tr -d '[:space:]' | awk '
+    {
+      depth=0
+      in_string=0
+      token=""
+      for (i = 1; i <= length($0); i++) {
+        c=substr($0, i, 1)
+        if (capturing) out=out c
+        if (in_string) {
+          if (c == "\\") {
+            c=substr($0, ++i, 1)
+            if (capturing) out=out c
+            token=token "\\" c
+          } else if (c == "\"") {
+            in_string=0
+            if (depth == 1) top_key=token
+            last_string=token
+          } else token=token c
+          continue
+        }
+        if (c == "\"") {
+          in_string=1
+          token=""
+        } else if (c == "{") {
+          depth++
+          if (!capturing && !done && depth == 3 && top_key == "services" && last_string == "formbricks-migrate") {
+            capturing=1
+            out="{"
+          }
+        } else if (c == "}") {
+          if (capturing && depth == 3) {
+            capturing=0
+            done=1
+          }
+          depth--
+        }
+      }
+    }
+    END { printf "%s", out }
+  '
+}
+
 # Accepts the project only when the formbricks-migrate service renders with the image's own command as its whole
 # entrypoint and no command after it: the outcome the rewrite below is for. An override file that still wraps the
 # migration in a shell would otherwise only fail once the stack is down.
 formbricks_migrate_runs_image_command() {
-  local rendered
-  rendered=$(render_compose_project "$1" --format json formbricks-migrate | tr -d '[:space:]') || return 1
-  if [[ "$rendered" != *'"entrypoint":["formbricks-migrate"]'* ||
-    "$rendered" =~ \"command\":\[[^]] ]]; then
+  local service
+  service=$(rendered_formbricks_migrate_service "$1") || return 1
+  if [[ "$service" != *'"entrypoint":["formbricks-migrate"]'* || "$service" =~ \"command\":\[[^]] ]]; then
     echo "❌ The Compose files Docker Compose loads would not run the formbricks-migrate service with the image's own command."
     return 1
   fi
@@ -1902,13 +1947,13 @@ formbricks_migrate_runs_image_command() {
 # one of the image's own commands (or the image's CMD). For the installations whose files this script cannot read
 # one by one: COMPOSE_FILE in .env, or a compose.yaml beside docker-compose.yml.
 formbricks_migrate_renders_image_program() {
-  local rendered first
-  rendered=$(render_compose_project "$1" --format json formbricks-migrate | tr -d '[:space:]') || return 1
+  local service first
+  service=$(rendered_formbricks_migrate_service "$1") || return 1
   # A project without the service has no migration command to judge; the update fails on that as it did before.
-  [[ "$rendered" == *'"formbricks-migrate":'* ]] || return 0
+  [[ -n "$service" ]] || return 0
   # The first item of the entrypoint, or of the command when there is no entrypoint. Neither: the image's CMD.
-  first=$(printf '%s' "$rendered" | grep -oE '"entrypoint":\["[^"]*"' | head -n 1)
-  [[ -n "$first" ]] || first=$(printf '%s' "$rendered" | grep -oE '"command":\["[^"]*"' | head -n 1)
+  first=$(printf '%s' "$service" | grep -oE '"entrypoint":\["[^"]*"' | head -n 1)
+  [[ -n "$first" ]] || first=$(printf '%s' "$service" | grep -oE '"command":\["[^"]*"' | head -n 1)
   [[ -n "$first" ]] || return 0
   first="${first##*\[\"}"
   first="${first%\"}"
