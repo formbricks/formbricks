@@ -1154,6 +1154,221 @@ describe("setup.ts", () => {
     });
   });
 
+  describe("setup() starts the workspace and user requests together", () => {
+    type TDeferred<T> = { promise: Promise<T>; resolve: (value: T) => void };
+    const deferred = <T>(): TDeferred<T> => {
+      let resolve: (value: T) => void = () => {};
+      const promise = new Promise<T>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    };
+    // Lets every promise chain that can run without the deferred requests settle.
+    const settle = (): Promise<void> =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
+    beforeEach(() => {
+      // A once-value a test did not use must not leak into the next one.
+      (fetchWorkspaceState as unknown as Mock).mockReset();
+      (sendUpdatesToBackend as unknown as Mock).mockReset();
+    });
+
+    const workspaceOk = {
+      ok: true,
+      data: { data: { surveys: [] }, expiresAt: new Date(Date.now() + 60_000) },
+    };
+    const userOk = {
+      ok: true,
+      data: {
+        state: { expiresAt: new Date(Date.now() + 60_000), data: { userId: "user_abc", segments: [] } },
+      },
+    };
+
+    const expiredConfig = (): { get: Mock; update: Mock } => ({
+      get: vi.fn().mockReturnValue({
+        workspaceId: "ws_123",
+        appUrl: "https://my.url",
+        workspace: { expiresAt: new Date(Date.now() - 5000), data: { surveys: [] } },
+        user: { data: { userId: "user_abc" }, expiresAt: new Date(Date.now() - 5000) },
+        status: { value: "success", expiresAt: null },
+      }),
+      update: vi.fn(),
+    });
+
+    test("expired state: sends the user update before the workspace state arrives", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      const workspace = deferred<typeof workspaceOk>();
+      const user = deferred<typeof userOk>();
+      (fetchWorkspaceState as unknown as Mock).mockReturnValueOnce(workspace.promise);
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(user.promise);
+      (filterSurveys as unknown as Mock).mockReturnValueOnce([]);
+
+      const result = setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+      await settle();
+
+      expect(fetchWorkspaceState).toHaveBeenCalledTimes(1);
+      expect(sendUpdatesToBackend).toHaveBeenCalledTimes(1);
+
+      user.resolve(userOk);
+      workspace.resolve(workspaceOk);
+      expect((await result).ok).toBe(true);
+    });
+
+    test("expired state: a failed workspace fetch returns the workspace error and removes creatives", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", message: "down", responseMessage: "down" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce(userOk);
+
+      const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+      expect(result.ok).toBe(false);
+      expect(result.ok ? null : result.error).toMatchObject({
+        code: "network_error",
+        message: "Error fetching workspace state",
+      });
+      expect(removeCreatives).toHaveBeenCalledTimes(1);
+    });
+
+    test("expired state: a failed user update returns the user error and removes creatives", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce(workspaceOk);
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", responseMessage: "boom" },
+      });
+
+      const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+      expect(result.ok).toBe(false);
+      expect(result.ok ? null : result.error).toMatchObject({
+        code: "network_error",
+        message: "Error updating user state",
+      });
+      expect(removeCreatives).toHaveBeenCalledTimes(1);
+    });
+
+    test("expired state: when both fail, returns the workspace error as before", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", message: "down", responseMessage: "down" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", responseMessage: "boom" },
+      });
+
+      const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+      expect(result.ok).toBe(false);
+      expect(result.ok ? null : result.error).toMatchObject({ message: "Error fetching workspace state" });
+      expect(removeCreatives).toHaveBeenCalledTimes(1);
+    });
+
+    test("first visit with a user id: sends the user update before the workspace state arrives", async () => {
+      const mockConfig = createStatefulConfigMock();
+      getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+      const workspace = deferred<typeof workspaceOk>();
+      const user = deferred<typeof userOk>();
+      (fetchWorkspaceState as unknown as Mock).mockReturnValueOnce(workspace.promise);
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(user.promise);
+      (filterSurveys as unknown as Mock).mockReturnValueOnce([]);
+
+      const result = setup({
+        workspaceId: "ws_123",
+        appUrl: "https://my.url",
+        userId: "user_abc",
+        attributes: { plan: "free" },
+      });
+      await settle();
+
+      expect(fetchWorkspaceState).toHaveBeenCalledTimes(1);
+      expect(sendUpdatesToBackend).toHaveBeenCalledWith({
+        appUrl: "https://my.url",
+        workspaceId: "ws_123",
+        updates: { userId: "user_abc", attributes: { plan: "free" } },
+      });
+
+      workspace.resolve(workspaceOk);
+      user.resolve(userOk);
+      expect((await result).ok).toBe(true);
+      expect(mockConfig.read()?.user).toEqual(userOk.data.state);
+    });
+
+    test("expired state: a failed workspace fetch is handled without waiting for a stalled user update", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", message: "down", responseMessage: "down" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(deferred<typeof userOk>().promise);
+
+      const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+      expect(result.ok).toBe(false);
+      expect(removeCreatives).toHaveBeenCalledTimes(1);
+    });
+
+    test("first visit with a user id: a failed workspace fetch fails setup without waiting for a stalled user update", async () => {
+      const mockConfig = createStatefulConfigMock();
+      getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "forbidden", responseMessage: "No access" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(deferred<typeof userOk>().promise);
+
+      await expect(
+        setup({ workspaceId: "ws_123", appUrl: "https://my.url", userId: "user_abc", attributes: {} })
+      ).rejects.toThrow("Could not set up formbricks");
+    });
+
+    test("first visit with a user id: a failed workspace fetch still puts Formbricks in the error state", async () => {
+      const mockConfig = createStatefulConfigMock();
+      getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "forbidden", responseMessage: "No access" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce(userOk);
+
+      await expect(
+        setup({ workspaceId: "ws_123", appUrl: "https://my.url", userId: "user_abc", attributes: {} })
+      ).rejects.toThrow("Could not set up formbricks");
+    });
+
+    test("first visit with a user id: a failed user update keeps the anonymous default", async () => {
+      const mockConfig = createStatefulConfigMock();
+      getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce(workspaceOk);
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", responseMessage: "boom" },
+      });
+      (filterSurveys as unknown as Mock).mockReturnValueOnce([]);
+
+      const result = await setup({
+        workspaceId: "ws_123",
+        appUrl: "https://my.url",
+        userId: "user_abc",
+        attributes: {},
+      });
+
+      expect(result.ok).toBe(true);
+      expect(mockConfig.read()?.user).toEqual(DEFAULT_USER_STATE_NO_USER_ID);
+    });
+  });
+
   describe("tearDown()", () => {
     test("resets user state to default", () => {
       const mockConfig = {

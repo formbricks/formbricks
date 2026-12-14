@@ -4,6 +4,7 @@ import { Prisma, Response as ResponsePrisma } from "@formbricks/database/prisma"
 import { logger } from "@formbricks/logger";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TResponse, TResponseInput } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getResponseContact } from "@/lib/response/service";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
@@ -208,7 +209,7 @@ describe("Response Lib Tests", () => {
 
       const response = await createResponseWithQuotaEvaluation(mockResponseInputWithUserId);
 
-      expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(surveyId);
+      expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(surveyId, undefined);
       // ENG-3285 / ENG-3722: every root-client read happens before the transaction opens, so none of
       // them checks out a second connection while it holds the first.
       const transactionOpenedAt = vi.mocked(prisma.$transaction).mock.invocationCallOrder[0];
@@ -226,6 +227,20 @@ describe("Response Lib Tests", () => {
       expect(evaluateResponseQuotas).toHaveBeenCalledWith(
         expect.objectContaining({ surveyId: mockResponsePrisma.surveyId, quotaContext, tx: mockTx })
       );
+    });
+
+    test("hands the survey the route loaded to the quota load, so it isn't read again (ENG-7972)", async () => {
+      const loadedSurvey = { id: surveyId } as TSurvey;
+      vi.mocked(loadQuotaEvaluationContext).mockResolvedValue(null);
+      vi.mocked(evaluateResponseQuotas).mockResolvedValue({ shouldEndSurvey: false });
+      vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue(mockOrganization);
+      vi.mocked(getContactByUserId).mockResolvedValue({ id: "contact1", attributes: { userId: mockUserId } });
+      vi.mocked(calculateTtcTotal).mockReturnValue({ total: 10 });
+      vi.mocked(mockTx.response.create).mockResolvedValue({ ...mockResponsePrisma });
+
+      await createResponseWithQuotaEvaluation(mockResponseInputWithUserId, loadedSurvey);
+
+      expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(surveyId, loadedSurvey);
     });
   });
 

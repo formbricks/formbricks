@@ -379,6 +379,7 @@ export const putResponseHandler = async ({
     responseInput: responseUpdateInput,
     ingestFlags,
     surveyInvite,
+    loadedSurvey: survey,
   });
   if ("response" in updatedResponseResult) {
     return updatedResponseResult;
