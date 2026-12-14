@@ -124,12 +124,13 @@ export type TWithV3ApiWrapperParams<S extends TV3Schemas | undefined, TProps = u
   arrayBudget?: TArrayBudget;
   /**
    * Caps how many requests to this route one server process handles at once; the next one gets a 503
-   * `capacity_reached` with `Retry-After`. The slot is taken after authentication, rate limiting and
-   * **once the body has been read** within `bodyLimitBytes`: it bounds the work, not the transfer, so a
-   * client trickling its upload never holds one, and a body read meanwhile is capped like any other. It
-   * is held until the response body is fully sent or cancelled, so a streamed response keeps its slot for as
-   * long as it runs, or until the client disconnects. Share one `ConcurrencyLimiter` per route, created at
-   * module scope.
+   * `capacity_reached` with `Retry-After`. The slot is taken after authentication and rate limiting and
+   * **before the body is read**, so what a caller holds on this process, buffered bytes included, is
+   * bounded by the slots it can take (`maxPerKey` on the limiter): a refused request has read nothing
+   * (ENG-8055). The price is that a client trickling its upload holds its slot while the body arrives. It
+   * is held until the response body is fully sent or cancelled, so a streamed response keeps its slot for
+   * as long as it runs, or until the client disconnects. Share one `ConcurrencyLimiter` per route, created
+   * at module scope.
    *
    * With `maxPerKey` on the limiter, one caller (session user or API key) can hold only that many slots;
    * the next of theirs gets a 429 with `Retry-After` instead.
@@ -1012,6 +1013,20 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
         return guardResponse;
       }
 
+      // Taken before the body is read, because the slot is what bounds how much one caller holds on this
+      // pod: after the read, a caller could buffer a full body per request before its first refusal
+      // (ENG-8055). It depends only on the authenticated identity and the URL, both known by now. Every
+      // exit below releases it in `finally`, a parse failure included.
+      const acquisition = acquireConcurrencySlot(req, authResult.authentication, concurrency, {
+        requestId,
+        instance,
+        log,
+      });
+      if ("refusal" in acquisition) {
+        return acquisition.refusal;
+      }
+      releaseSlot = acquisition.release;
+
       const parsedInputResult = await parseV3Input(req, props, schemas, {
         requestId,
         instance,
@@ -1033,16 +1048,6 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
         );
         return parsedInputResult.response;
       }
-
-      const acquisition = acquireConcurrencySlot(req, authResult.authentication, concurrency, {
-        requestId,
-        instance,
-        log,
-      });
-      if ("refusal" in acquisition) {
-        return acquisition.refusal;
-      }
-      releaseSlot = acquisition.release;
 
       // Built after authentication, rate limiting and parsing on purpose (ENG-2872). A 401 has no actor
       // to attribute — and an unauthenticated caller could fill the audit store one row per bad key; a
