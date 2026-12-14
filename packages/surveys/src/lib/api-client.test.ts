@@ -1,13 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
 import { STORAGE_ERROR_CODES } from "@formbricks/types/storage";
+import { sentJsonBody } from "./__fixtures__/sent-json-body";
 import { ApiClient } from "./api-client";
-
-/** The parsed JSON body a stubbed `fetch` was called with. Fails the test when the body is not a string. */
-const sentJsonBody = (init: RequestInit | undefined): unknown => {
-  if (typeof init?.body !== "string") throw new Error("Expected the request to send a JSON string body");
-  return JSON.parse(init.body);
-};
 
 describe("ApiClient", () => {
   const appUrl = "http://localhost:3000";
