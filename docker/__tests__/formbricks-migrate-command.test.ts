@@ -232,6 +232,14 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
       service: service62.replace('entrypoint: ["sh", "-c"]', "entrypoint:\n      - /bin/sh\n      - -c"),
     },
     {
+      name: "a shell behind another program",
+      service: service62.replace('entrypoint: ["sh", "-c"]', 'entrypoint: ["timeout", "300", "sh", "-c"]'),
+    },
+    {
+      name: "a quoted entrypoint key",
+      service: service62.replace('entrypoint: ["sh", "-c"]', '"entrypoint": ["/usr/bin/env", "sh", "-c"]'),
+    },
+    {
       name: "a shell started from the command alone",
       service: `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n    command: ["sh", "-c", "${stockMigration}"]\n`,
     },
@@ -239,18 +247,19 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     const { result, unchanged, backup } = run(composeWith(service));
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain("its command is not the stock one");
+    expect(result.stdout).toContain("starts a command of your own");
     expect(result.stdout).toContain("self-hosting/upgrade/versions/6.3-runtime#the-app-image-has-no-shell");
     expect(unchanged).toBe(true);
     expect(backup).toBeUndefined();
   });
 
-  test("goes back to the file before when the files Compose loads still start a shell", () => {
+  test.each([
+    { name: "keep a command after it", service: { command: ["exit 0"], entrypoint: ["formbricks-migrate"] } },
+    { name: "still start a shell", service: { command: null, entrypoint: ["sh", "-c"] } },
+  ])("goes back to the file before when the files Compose loads $name", ({ service }) => {
     const before = composeWith(service62);
     const { result, unchanged, leftovers } = run(before, {
-      rendered: JSON.stringify({
-        services: { "formbricks-migrate": { command: ["exit 0"], entrypoint: ["formbricks-migrate"] } },
-      }),
+      rendered: JSON.stringify({ services: { "formbricks-migrate": service } }),
     });
 
     expect(result.status).toBe(1);
@@ -259,6 +268,21 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     );
     expect(unchanged).toBe(true);
     expect(leftovers).toBe(false);
+  });
+
+  test.each([
+    {
+      name: "Node",
+      keys: '    entrypoint: ["node", "packages/database/dist/scripts/apply-migrations.js"]\n',
+    },
+    { name: "the image's default command", keys: "" },
+  ])("is left alone, without a Docker command, when it starts $name", ({ keys }) => {
+    const service = `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n${keys}`;
+    const { result, commands, unchanged } = run(composeWith(service));
+
+    expect(result.status).toBe(0);
+    expect(commands).toEqual([]);
+    expect(unchanged).toBe(true);
   });
 
   test("is not rewritten when Compose may load another file", () => {

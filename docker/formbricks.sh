@@ -1904,9 +1904,10 @@ formbricks_migrate_runs_image_command() {
 # validates the environment and runs the migrations with the same 300 second limit.
 #
 # Only the stock command of 5.1 to 6.2 is rewritten. Returns 0 when it rewrote the service or there was nothing to
-# do: the service does not start a shell, or the image this installation pins still has one (an older release, whose
-# stock service is right for it). Returns 1 when the operator has to change the service by hand before the update
-# can go on (a shell command of their own, or the rewrite did not validate and was undone), 2 when a restore failed,
+# do: the service starts Node or one of the image's own commands, or the image this installation pins still has a
+# shell (an older release, whose stock service is right for it). Returns 1 when the operator has to change the
+# service by hand before the update can go on (a command of their own that the image may not hold, or the rewrite
+# did not validate and was undone), 2 when a restore failed,
 # and 4 when the file was saved while it was checked and stays as saved. Run after `docker compose pull`: it asks
 # the pulled image whether it has the command.
 migrate_formbricks_migrate_command() {
@@ -1920,8 +1921,8 @@ migrate_formbricks_migrate_command() {
   fi
 
   # Reads the file twice: the first pass decides, the second writes. Exits 0 when it rewrote the service, 3 when
-  # the service starts no shell, 4 when it starts one in a shape other than the stock one, and 1 when the rewrite
-  # did not come out whole.
+  # the service starts Node or one of the image's own commands, 4 when it starts anything else in a shape other than
+  # the stock one, and 1 when the rewrite did not come out whole.
   local rewrite_program='
     function indentation(line) {
       match(line, /[^ ]/)
@@ -1947,8 +1948,10 @@ migrate_formbricks_migrate_command() {
       gsub(/["\047]/, "", text)
       return text
     }
-    function is_shell(name) {
-      return name ~ /^(\/usr)?(\/bin\/)?(sh|ash|bash|dash)$/
+    # The programs the 6.3 image holds: Node and its own commands. Anything else a service starts (a shell, `timeout`,
+    # `env`) is taken for something the image may lack, so an unrecognised command stops the update, not the migration.
+    function in_image(name) {
+      return name ~ /^(\/usr\/local\/bin\/)?(node|formbricks-migrate|formbricks-authzed|formbricks-authzed-prepare|formbricks-authzed-initialize)$/
     }
     # Sets kind to "service" (a service header), "child" (a direct key of formbricks-migrate), "nested" (a line
     # below one of its keys) or "".
@@ -1981,7 +1984,8 @@ migrate_formbricks_migrate_command() {
       if (line_indent <= child_indent) {
         key=line
         sub(/^[ ]+/, "", key)
-        sub(/:.*$/, "", key)
+        sub(/[[:space:]]*:.*$/, "", key)
+        gsub(/["\047]/, "", key)
         kind="child"
         return
       }
@@ -1998,8 +2002,9 @@ migrate_formbricks_migrate_command() {
       }
       if (entrypoint_text ~ /^\[[[:space:]]*["\047]?sh["\047]?,[[:space:]]*["\047]?-c["\047]?[[:space:]]*\]$/ &&
         entrypoints == 1 && commands == 1 && (command == stock_command || command == stock_command_5_1)) return 0
-      if (is_shell(first_item(entrypoint_text)) || (!entrypoints && is_shell(first_item(command_text)))) return 4
-      return 3
+      # With neither key the service starts the image\047s own CMD.
+      if (entrypoints ? in_image(first_item(entrypoint_text)) : (!commands || in_image(first_item(command_text)))) return 3
+      return 4
     }
     FNR == 1 {
       pass++
@@ -2017,7 +2022,7 @@ migrate_formbricks_migrate_command() {
       if (kind == "child" && key == "command") commands++
       if ((kind == "child" || kind == "nested") && (key == "entrypoint" || key == "command")) {
         text=$0
-        if (kind == "child") sub(/^[ ]+[a-z]+:/, "", text)
+        if (kind == "child") sub(/^[ ]+["\047]?[a-z]+["\047]?[[:space:]]*:/, "", text)
         text=content(text)
         if (text == "") next
         if (key == "entrypoint") entrypoint_text=entrypoint_text (entrypoint_text == "" ? "" : " ") text
@@ -2064,13 +2069,13 @@ migrate_formbricks_migrate_command() {
     -e 'process.exit(require("node:fs").existsSync("/usr/local/bin/formbricks-migrate") ? 0 : 3)' || probe_status=$?
   [[ $probe_status -eq 3 ]] && return 0
   if [[ $probe_status -ne 0 ]]; then
-    echo "❌ Could not check whether the Formbricks image still has a shell, which the formbricks-migrate service in $compose_file starts. $compose_file is unchanged."
+    echo "❌ Could not check whether the Formbricks image still has a shell, which the formbricks-migrate service in $compose_file may need. $compose_file is unchanged."
     return 1
   fi
 
   local by_hand="Replace its entrypoint and command with 'entrypoint: [\"formbricks-migrate\"]', or see $migrate_command_upgrade_note_url"
   if [[ $status -eq 4 ]]; then
-    echo "❌ The formbricks-migrate service in $compose_file starts a shell, which the Formbricks image no longer has, and its command is not the stock one, so the update left it as it was. $by_hand"
+    echo "❌ The formbricks-migrate service in $compose_file starts a command of your own. The Formbricks image now holds only Node and its own commands, no shell, so the migration may not start, and the update left the service as it was. $by_hand"
     return 1
   fi
   # With COMPOSE_FILE set in .env, or a compose.yaml that Compose prefers beside it, the project the check below

@@ -117,7 +117,8 @@ that ran:
 
 ```bash
 migration_name='<the name from step 1>'
-docker compose run --rm --no-deps --entrypoint cat formbricks-migrate \
+docker compose run --rm --no-deps --entrypoint node formbricks-migrate \
+  -e 'process.stdout.write(require("node:fs").readFileSync(process.argv[1]))' \
   "packages/database/dist/migration/${migration_name}/migration.sql"
 ```
 
@@ -164,7 +165,8 @@ Then run the migrations again:
     The service stops the runner after 300 seconds. If a migration needs longer, run it without that limit:
 
     ```bash
-    docker compose run --rm --no-deps formbricks-migrate "node packages/database/dist/scripts/apply-migrations.js"
+    docker compose run --rm --no-deps --entrypoint node formbricks-migrate \
+      packages/database/dist/scripts/apply-migrations.js
     ```
 
     During a v5 to v6 upgrade, re-run `formbricks-authzed-prepare` as the

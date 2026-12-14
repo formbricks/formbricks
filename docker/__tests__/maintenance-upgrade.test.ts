@@ -1,3 +1,8 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { prepare } from "../../apps/web/scripts/docker/formbricks-authzed-prepare.mjs";
 
@@ -13,6 +18,8 @@ interface TStub {
   stubOutput?: string;
   /** What the failing step prints last. */
   stubResult?: string;
+  /** The step during which the container is stopped. */
+  interruptStep?: string;
 }
 
 // Stands in for the step runner: records each step and its limit, and prints a private value on both
@@ -34,19 +41,17 @@ const execute = async (args = acknowledgements, env: Record<string, string> = {}
     trace.push(name);
     limits.push(options.timeoutSeconds);
     environments.push(options.env);
-    const stderr = [privateValue, stub.stubOutput].filter(Boolean).join("\n");
-    const lines = [privateValue, options.capture === "both" ? stderr : ""];
-    if (name === stub.timeoutStep) {
-      return { exitCode: 124, timedOut: true, interruptedBy: undefined, output: lines.join("\n") };
+    if (name === stub.interruptStep) {
+      return { exitCode: 143, timedOut: false, interruptedBy: "SIGTERM", output: "" };
     }
+    // What the step runner hands back: stdout, plus stderr only when asked for both, and nothing uncaptured.
     const failed = name === stub.failStep;
-    if (failed && stub.stubResult) lines.push(stub.stubResult);
-    return {
-      exitCode: failed ? 1 : 0,
-      timedOut: false,
-      interruptedBy: undefined,
-      output: lines.join("\n"),
-    };
+    const stdout = [privateValue, failed ? stub.stubResult : undefined];
+    const stderr = [privateValue, stub.stubOutput];
+    const captured = { stdout, both: [...stdout, ...stderr] }[options.capture] ?? [];
+    const output = captured.filter(Boolean).join("\n");
+    if (name === stub.timeoutStep) return { exitCode: 124, timedOut: true, interruptedBy: undefined, output };
+    return { exitCode: failed ? 1 : 0, timedOut: false, interruptedBy: undefined, output };
   };
   const { exitCode, result } = await prepare(
     args,
@@ -54,7 +59,7 @@ const execute = async (args = acknowledgements, env: Record<string, string> = {}
     run,
     "/home/nextjs/"
   );
-  const stdout = JSON.stringify(result);
+  const stdout = JSON.stringify(result) ?? "";
   expect(stdout).not.toContain(privateValue);
   return { status: exitCode, output: result, stdout, trace, limits, environments };
 };
@@ -243,6 +248,36 @@ describe("maintenance-only preparation", () => {
     expect(environments).toHaveLength(steps.length);
     for (const environment of environments) {
       expect(environment).toMatchObject({ LOG_LEVEL: "fatal", NODE_ENV: "production" });
+    }
+  });
+
+  test("ends without a result, and runs nothing more, when the container is stopped during a step", async () => {
+    const result = await execute(acknowledgements, {}, { interruptStep: "health" });
+
+    expect(result.status).toBe(143);
+    expect(result.output).toBeUndefined();
+    expect(result.trace).toEqual(steps.slice(0, 2).map(([step]) => step));
+  });
+
+  // The image starts the command through a link in /usr/local/bin. Node is given the link's path, so a script
+  // that compared it with its own would take itself for an import and print nothing.
+  test("runs when started through a link, printing its one result line", () => {
+    const directory = mkdtempSync(join(tmpdir(), "formbricks-maintenance-"));
+    try {
+      const link = join(directory, "formbricks-authzed-prepare");
+      symlinkSync(
+        fileURLToPath(
+          new URL("../../apps/web/scripts/docker/formbricks-authzed-prepare.mjs", import.meta.url)
+        ),
+        link
+      );
+      const result = spawnSync(process.execPath, [link], { encoding: "utf8", timeout: 10_000 });
+
+      expect(result.status).toBe(2);
+      expect(result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toEqual({ status: "blocked", code: "upgrade_maintenance_required" });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 });

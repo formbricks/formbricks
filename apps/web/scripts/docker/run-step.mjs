@@ -86,7 +86,12 @@ export function isMain(moduleUrl) {
   if (!process.argv[1]) return false;
   try {
     return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(moduleUrl));
-  } catch {
-    return false;
+  } catch (error) {
+    // Node was started with something that is not a file (`node -e`, say), so no script is the main one.
+    if (error?.code === "ENOENT") return false;
+    throw error;
   }
 }
+
+/** The image's /home/nextjs: the entry points live in its `bin` directory, beside what they start. */
+export const imageRoot = fileURLToPath(new URL("../", import.meta.url));

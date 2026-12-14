@@ -1,14 +1,10 @@
 #!/usr/local/bin/node
-import { fileURLToPath } from "node:url";
-import { isMain, runStep, signalExitCode } from "./run-step.mjs";
+import { imageRoot, isMain, runStep, signalExitCode } from "./run-step.mjs";
 
 // Explicit maintenance-only entry point; never invoked by normal container startup.
 //
 // It prints exactly one JSON line. Raw migration or SDK output never reaches it: operators can run the
 // individual commands in a restricted session to diagnose a stable step failure.
-
-/** The image's /home/nextjs: this script lives in its `bin` directory. */
-const defaultRoot = fileURLToPath(new URL("../", import.meta.url));
 
 const DEFAULT_STEP_TIMEOUT_SECONDS = "5400";
 
@@ -22,7 +18,6 @@ const parseArguments = (args) => {
     else if (args[index] === "--expected-current-digest" && args[index + 1]) parsed.digest = args[++index];
     else return undefined;
   }
-  if (parsed.digest && !/^sha256:[a-f0-9]{64}$/.test(parsed.digest)) return undefined;
   return parsed;
 };
 
@@ -45,10 +40,12 @@ const failureFields = (output) => {
  * Runs the preparation and returns the exit code with the one result to print. `run` is the step runner
  * (`runStep`), a parameter so the tests can stand in for the image's commands.
  */
-export async function prepare(args, env, run = runStep, root = defaultRoot) {
+export async function prepare(args, env, run = runStep, root = imageRoot) {
   const parsed = parseArguments(args);
   if (!parsed) return blocked("upgrade_invalid_arguments");
   if (!parsed.backup || !parsed.writers) return blocked("upgrade_maintenance_required");
+  if (parsed.digest && !/^sha256:[a-f0-9]{64}$/.test(parsed.digest))
+    return blocked("upgrade_invalid_arguments");
 
   if (env.AUTHZED_ENABLED !== "true" && env.AUTHZED_ENABLED !== "1") {
     return blocked("upgrade_configuration_invalid", { variables: ["AUTHZED_ENABLED"] });

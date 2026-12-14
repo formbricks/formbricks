@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
 import { runStep } from "../../apps/web/scripts/docker/run-step.mjs";
+import { migrate, start } from "../../apps/web/scripts/docker/start.mjs";
 
 // The image has no shell (ENG-7336), so its CMD and `formbricks-migrate` are Node scripts. These tests run
 // them as the image does: from a `bin` directory beside the scripts they start, each of which is a stub here
@@ -55,12 +56,13 @@ const runEntryPoint = (
   root: string,
   entryPoint: string,
   env: Record<string, string> = {},
-  onStarted?: (child: ReturnType<typeof spawn>, readTrace: () => string[]) => void
+  onStarted?: (child: ReturnType<typeof spawn>, readTrace: () => string[]) => void,
+  args: string[] = []
 ) =>
   new Promise<TRun>((resolve, reject) => {
     const readTrace = () => readFileSync(join(root, "trace"), "utf8").trim().split("\n").filter(Boolean);
     // Started from another directory: the scripts must not depend on the image's WORKDIR.
-    const child = spawn(process.execPath, [entryPoint], {
+    const child = spawn(process.execPath, [entryPoint, ...args], {
       cwd: tmpdir(),
       env: { PATH: process.env.PATH, TRACE: join(root, "trace"), NODE_ENV: "test", ...env },
       stdio: ["ignore", "pipe", "pipe"],
@@ -155,6 +157,44 @@ describe("the image's CMD", () => {
   });
 });
 
+describe("the limits on the database steps", () => {
+  // The limits are minutes long, so they are read off the step runner instead of waited for.
+  const record = () => {
+    const limits: Record<string, number | undefined> = {};
+    const run = async (_command: string, args: string[], options: { timeoutSeconds?: number }) => {
+      limits[args[0]] = options.timeoutSeconds;
+      return { exitCode: 0, timedOut: false, interruptedBy: undefined, output: "" };
+    };
+    return { limits, run };
+  };
+
+  test("the CMD gives the migrations 300 seconds, the SAML setup 60 and the validation no limit", async () => {
+    const root = `${createImageRoot()}/`;
+    // start() loads the server into this process: an empty one stands in for it.
+    writeFileSync(join(root, server), "");
+    const { limits, run } = record();
+
+    await start({ root, env: {}, run });
+
+    expect(limits).toEqual({
+      [`${root}${validate}`]: undefined,
+      [`${root}${migrations}`]: 300,
+      [`${root}${samlSetup}`]: 60,
+    });
+  });
+
+  test("formbricks-migrate gives the migrations 300 seconds", async () => {
+    const { limits, run } = record();
+
+    await migrate({ root: "/home/nextjs/", env: {}, run });
+
+    expect(limits).toEqual({
+      "/home/nextjs/validate-env.mjs": undefined,
+      [`/home/nextjs/${migrations}`]: 300,
+    });
+  });
+});
+
 describe("formbricks-migrate", () => {
   test("validates without the server-only checks, then migrates, through the /usr/local/bin link", async () => {
     const root = createImageRoot();
@@ -165,6 +205,16 @@ describe("formbricks-migrate", () => {
 
     expect(result.status).toBe(0);
     expect(result.trace).toEqual([`${validate} ${ranIn(root)}`, `${migrations} ${ranIn(root)}`]);
+  });
+
+  test("refuses an argument, as the shell command of the service it replaced was, without migrating", async () => {
+    const root = createImageRoot();
+    const result = await runEntryPoint(root, join(root, "bin/formbricks-migrate.mjs"), {}, undefined, [
+      "node packages/database/dist/scripts/apply-migrations.js",
+    ]).catch((error: Error) => error);
+
+    expect(String(result)).toContain("formbricks-migrate takes no arguments");
+    expect(readFileSync(join(root, "trace"), "utf8")).toBe("");
   });
 
   test("does not migrate an invalid environment", async () => {
@@ -221,6 +271,20 @@ describe("the step runner", () => {
     });
     const both = await runStep(...node(source), { capture: "both" });
     expect(both.output.split("\n").filter(Boolean).sort()).toEqual(["err", "out"]);
+  });
+
+  test("keeps a step's error output off its own, unless it is captured too", async () => {
+    // Run in a process of its own, whose stderr is what an operator's log would hold.
+    const runner = (capture: string) => `
+      import { runStep } from ${JSON.stringify(new URL("../../apps/web/scripts/docker/run-step.mjs", import.meta.url).href)};
+      const result = await runStep(process.execPath, ["-e", "console.error('secret')"], { capture: "${capture}" });
+      console.log(JSON.stringify(result.output));
+    `;
+    const viaNode = (capture: string) =>
+      runStep(process.execPath, ["--input-type=module", "-e", runner(capture)], { capture: "both" });
+
+    expect((await viaNode("stdout")).output).toBe('""\n');
+    expect((await viaNode("both")).output).toBe('"secret\\n"\n');
   });
 
   test("reports a command that cannot start as 127", async () => {

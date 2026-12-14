@@ -1,14 +1,10 @@
 #!/usr/local/bin/node
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
-import { isMain, runStep, signalExitCode } from "./run-step.mjs";
+import { imageRoot, isMain, runStep, signalExitCode } from "./run-step.mjs";
 
 // What the chart's install hook runs: on a fresh install SpiceDB may still be starting, so the first
 // preparation is retried until it succeeds, then checked. An upgrade never runs this: preparing an
 // existing installation is an explicit maintenance operation (formbricks-authzed-prepare).
-
-/** The image's /home/nextjs: this script lives in its `bin` directory. */
-const defaultRoot = fileURLToPath(new URL("../", import.meta.url));
 
 const MAX_ATTEMPTS = 120;
 const RETRY_DELAY_MS = 5_000;
@@ -21,7 +17,7 @@ const RETRY_DELAY_MS = 5_000;
 export async function initialize({
   run = runStep,
   wait = sleep,
-  root = defaultRoot,
+  root = imageRoot,
   write = console.log,
 } = {}) {
   const authzed = (...args) =>

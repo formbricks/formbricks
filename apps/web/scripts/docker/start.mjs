@@ -1,6 +1,6 @@
 #!/usr/local/bin/node
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { isMain, runStep, signalExitCode } from "./run-step.mjs";
+import { pathToFileURL } from "node:url";
+import { imageRoot, isMain, runStep, signalExitCode } from "./run-step.mjs";
 
 // The image's CMD and its `formbricks-migrate` command. They were a shell script until the image lost
 // its shell (ENG-7336); the steps, their order and their limits are the same.
@@ -8,12 +8,9 @@ import { isMain, runStep, signalExitCode } from "./run-step.mjs";
 const MIGRATION_TIMEOUT_SECONDS = 300;
 const SAML_SETUP_TIMEOUT_SECONDS = 60;
 
-/** The image's /home/nextjs: these scripts live in its `bin` directory. */
-const defaultRoot = fileURLToPath(new URL("../", import.meta.url));
-
-const createSteps = (root, env) => {
+const createSteps = (root, env, runner) => {
   const run = async (script, args, options) => {
-    const result = await runStep(process.execPath, [`${root}${script}`, ...args], {
+    const result = await runner(process.execPath, [`${root}${script}`, ...args], {
       ...options,
       env,
       cwd: root,
@@ -50,10 +47,13 @@ const applyMigrations = (steps) =>
     "packages/database/dist/scripts/apply-migrations.js"
   );
 
-/** The container's CMD: validate, migrate unless a migration job does, set up SAML, serve. */
-export async function start({ root = defaultRoot, env = process.env } = {}) {
+/**
+ * The container's CMD: validate, migrate unless a migration job does, set up SAML, serve. `run` is the
+ * step runner, a parameter so the tests can read each step's limit without waiting for it.
+ */
+export async function start({ root = imageRoot, env = process.env, run = runStep } = {}) {
   env.NODE_ENV = "production";
-  const steps = createSteps(root, env);
+  const steps = createSteps(root, env, run);
 
   await steps.validateEnvironment("--server");
 
@@ -78,9 +78,9 @@ export async function start({ root = defaultRoot, env = process.env } = {}) {
 }
 
 /** `formbricks-migrate`: what a migration container runs. Validates without the server-only checks. */
-export async function migrate({ root = defaultRoot, env = process.env } = {}) {
+export async function migrate({ root = imageRoot, env = process.env, run = runStep } = {}) {
   env.NODE_ENV = "production";
-  const steps = createSteps(root, env);
+  const steps = createSteps(root, env, run);
 
   await steps.validateEnvironment();
   await applyMigrations(steps);
