@@ -42,12 +42,18 @@ const createFakeRedis = () => {
         return current + 1;
       }
     ),
-    set: vi.fn(async (key: string, value: string, options: { NX?: boolean; EX?: number }) => {
-      if (options.NX && values.has(key)) return null;
-      values.set(key, Number(value));
-      if (options.EX !== undefined) ttls.set(key, options.EX);
-      return "OK";
-    }),
+    set: vi.fn(
+      async (
+        key: string,
+        value: string,
+        options: { condition?: "NX"; expiration?: { type: "EX"; value: number } }
+      ) => {
+        if (options.condition === "NX" && values.has(key)) return null;
+        values.set(key, Number(value));
+        if (options.expiration) ttls.set(key, options.expiration.value);
+        return "OK";
+      }
+    ),
   };
 
   return {
@@ -109,8 +115,8 @@ describe("countSurveyResponseForPostHog", () => {
 
     expect(getResponseCountBySurveyId).toHaveBeenCalledTimes(1);
     expect(fake.client.set).toHaveBeenCalledWith(KEY, "9", {
-      NX: true,
-      EX: POSTHOG_RESPONSE_COUNT_TTL_SECONDS,
+      condition: "NX",
+      expiration: { type: "EX", value: POSTHOG_RESPONSE_COUNT_TTL_SECONDS },
     });
     expect(fake.ttls.get(KEY)).toBe(POSTHOG_RESPONSE_COUNT_TTL_SECONDS);
   });

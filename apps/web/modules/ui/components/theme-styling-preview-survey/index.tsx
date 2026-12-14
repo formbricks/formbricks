@@ -260,7 +260,7 @@ export const ThemeStylingPreviewSurvey = ({
     <MediaBackground
       surveyType={survey.type}
       styling={styling}
-      ContentRef={ContentRef as React.MutableRefObject<HTMLDivElement> | null}
+      ContentRef={ContentRef as React.RefObject<HTMLDivElement>}
       isEditorView
       useNaturalHeight={isCardless}>
       <div

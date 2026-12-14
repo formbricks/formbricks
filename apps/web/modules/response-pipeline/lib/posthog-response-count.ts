@@ -80,7 +80,10 @@ export const countSurveyResponseForPostHog = async (surveyId: string): Promise<n
   const count = await getResponseCountBySurveyId(surveyId);
   const seeded = await tryRedis(surveyId, () =>
     cache.runRedisOperation((redis) =>
-      redis.set(key, String(count), { NX: true, EX: POSTHOG_RESPONSE_COUNT_TTL_SECONDS })
+      redis.set(key, String(count), {
+        condition: "NX",
+        expiration: { type: "EX", value: POSTHOG_RESPONSE_COUNT_TTL_SECONDS },
+      })
     )
   );
   // A failed seed keeps the count; the next job tries again.

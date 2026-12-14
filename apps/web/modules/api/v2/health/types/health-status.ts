@@ -5,13 +5,13 @@ export const ZOverallHealthStatus = z
     main_database: z
       .boolean()
       .meta({
-        example: true,
+        examples: [true],
       })
       .describe("Main database connection status - true if database is reachable and running"),
     cache_database: z
       .boolean()
       .meta({
-        example: true,
+        examples: [true],
       })
       .describe("Cache database connection status - true if cache database is reachable and running"),
   })
