@@ -51,6 +51,29 @@ const handleArray = (data: string | number | string[]): string => {
   }
 };
 
+/** Rating, CSAT, CES and NPS answers. NPS is always a 0-10 number scale, shown like a number-scale CSAT. */
+const renderRatingResponse = (
+  element: TElementOfType<
+    | TSurveyElementTypeEnum.Rating
+    | TSurveyElementTypeEnum.CSAT
+    | TSurveyElementTypeEnum.CES
+    | TSurveyElementTypeEnum.NPS
+  >,
+  answer: number
+) => {
+  if (element.type === TSurveyElementTypeEnum.NPS) {
+    return <RatingResponse scale="number" answer={answer} range={10} />;
+  }
+  return (
+    <RatingResponse
+      scale={element.scale}
+      answer={answer}
+      range={element.range}
+      addColors={element.isColorCodingEnabled}
+    />
+  );
+};
+
 /** A Matrix answer: one line per answered row, in the response's language. */
 const renderMatrixResponse = (
   element: TElementOfType<TSurveyElementTypeEnum.Matrix>,
@@ -170,16 +193,8 @@ export const RenderResponse: React.FC<RenderResponseProps> = ({
     case TSurveyElementTypeEnum.Rating:
     case TSurveyElementTypeEnum.CSAT:
     case TSurveyElementTypeEnum.CES:
-      if (typeof responseData === "number") {
-        return (
-          <RatingResponse
-            scale={element.scale}
-            answer={responseData}
-            range={element.range}
-            addColors={element.isColorCodingEnabled}
-          />
-        );
-      }
+    case TSurveyElementTypeEnum.NPS:
+      if (typeof responseData === "number") return renderRatingResponse(element, responseData);
       break;
     case TSurveyElementTypeEnum.Date:
       if (typeof responseData === "string") {
