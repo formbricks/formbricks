@@ -36,8 +36,12 @@ SonarCloud project `formbricks_formbricks`; its API is public, no token needed.
 - `scripts/sonar-pr-issues.sh <N>` prints both of the next two: the analysed commit and the open issues.
 - Open issues for PR `<N>`: `https://sonarcloud.io/api/issues/search?componentKeys=formbricks_formbricks&pullRequest=<N>&resolved=false&ps=100`.
 - Is the analysis current: compare the PR's `commit.sha` from `https://sonarcloud.io/api/project_pull_requests/list?project=formbricks_formbricks` with the branch head. The issue list shows the last analysed commit until a newer analysis lands.
-- Analysis trails the push by about 15 minutes and runs only in the PR workflow. A PR with merge conflicts gets no `pull_request` runs (no merge result), so Sonar and CI stay on an older commit until the conflict is resolved.
+- A PR's analysis trails the push by about 15 minutes and runs only in the PR workflow. A PR with merge conflicts gets no `pull_request` runs (no merge result), so Sonar and CI stay on an older commit until the conflict is resolved.
 - A passing quality gate allows open issues; read the list.
+- On a PR into `main` the required `SonarQube` check waits for the quality gate and fails with it. Fix the
+  new code, or resolve the issue in SonarCloud and rerun the job (the whole run once it is over a day old:
+  the job reads coverage artifacts that expire). The merge queue runs no scan; `main` is scanned after a push
+  (`sonarqube.yml`, skipped when that run's unit tests fail), and nothing blocks on that run.
 - `pnpm lint` mirrors Sonar's rules (`packages/config-oxlint/sonar-parity.mjs`), so a new violation fails lint instead of a later review. Rules that existing code still breaks (`STAGED_LINES_RULE_IDS` there) are checked on the staged lines only, by the pre-commit hook.
 
 ## CI failure triage
