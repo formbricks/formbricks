@@ -34,6 +34,7 @@ export const MCP_PERMISSION_CATEGORIES = [
   "feedback",
   "audience",
   "organization",
+  "knowledgeGraphs",
 ] as const;
 
 export type TMcpPermissionCategory = (typeof MCP_PERMISSION_CATEGORIES)[number];
@@ -113,6 +114,12 @@ export const MCP_PERMISSIONS = {
     scopeFamily: "organization",
     levels: READ_WRITE,
   },
+  knowledgeGraphs: {
+    name: "Knowledge Graphs",
+    category: "knowledgeGraphs",
+    scopeFamily: "knowledgeGraphs",
+    levels: READ_WRITE,
+  },
 } as const satisfies Record<string, TMcpPermissionDefinition>;
 
 export type TMcpPermission = keyof typeof MCP_PERMISSIONS;
@@ -123,7 +130,11 @@ export type TMcpPermission = keyof typeof MCP_PERMISSIONS;
  * workspaces never reaches organization-level resources, so these are neither offered to it nor honoured
  * on it. SpiceDB's `mcp_reach` refuses the same calls; this keeps the grant from claiming them at all.
  */
-const MCP_WHOLE_ORGANIZATION_PERMISSIONS: ReadonlySet<TMcpPermission> = new Set(["contactDirectories"]);
+const MCP_WHOLE_ORGANIZATION_PERMISSIONS: ReadonlySet<TMcpPermission> = new Set([
+  "contactDirectories",
+  // Knowledge Graphs belong to the organization: SpiceDB reaches them through `mcp_reach` only.
+  "knowledgeGraphs",
+]);
 
 /** Whether a grant with this organization & workspace access can hold `permission`. */
 export const isMcpPermissionOfferedForAccess = (

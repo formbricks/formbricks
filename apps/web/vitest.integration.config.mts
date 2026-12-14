@@ -41,9 +41,6 @@ export default defineConfig({
     ],
   },
   test: {
-    // Needed alongside the aliases above: without inlining, the mapped modules are still handed to Node
-    // rather than transformed.
-    server: { deps: { inline: true } },
     environment: "node",
     server: {
       deps: {
@@ -61,6 +58,26 @@ export default defineConfig({
     exclude: ["node_modules/**", ".next/**", "playwright/**"],
     // All files share one test database → run them serially (vitest 4: top-level option).
     fileParallelism: false,
+    coverage: {
+      provider: "v8",
+      reporter: [["lcov", { projectRoot: resolve(here, "../..") }]],
+      reportsDirectory: "./coverage-integration",
+      include: [
+        "app/**/*.ts",
+        "lib/**/*.ts",
+        "modules/**/*.ts",
+        "lingodotdev/**/*.ts",
+        "instrumentation*.ts",
+      ],
+      exclude: [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__mocks__/**",
+        "**/test-fixtures.*",
+        "**/test-utils.*",
+        "**/*.d.ts",
+      ],
+    },
     testTimeout: 30_000,
     hookTimeout: 120_000,
   },

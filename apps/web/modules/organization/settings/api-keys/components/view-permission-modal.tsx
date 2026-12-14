@@ -73,6 +73,7 @@ export const ViewPermissionModal = ({
   const organizationAccessLabels: Record<TOrganizationAccessGroup, string> = {
     accessControl: t("workspace.api_keys.organization_access_access_control"),
     contactDirectories: t("workspace.api_keys.organization_access_contact_directories"),
+    knowledgeGraphs: t("workspace.api_keys.organization_access_knowledge_graphs"),
   };
   const workspacePermissions = apiKey.apiKeyWorkspaces ?? [];
 
@@ -181,7 +182,7 @@ export const ViewPermissionModal = ({
                         <Label
                           htmlFor={`view-organization-access-${group}-write`}
                           className="text-sm font-medium">
-                          {t("workspace.api_keys.permission_write")}
+                          {t("workspace.api_keys.permission_manage")}
                         </Label>
                         <Switch
                           id={`view-organization-access-${group}-write`}

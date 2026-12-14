@@ -1,0 +1,71 @@
+type: object
+description: All direct matches on the live dataset tree. Multiple assignments are equally valid; ancestors are inferred in each current path.
+additionalProperties: false
+required: [status, run_id, tree_revision, processing_state, reason, assignments]
+properties:
+  status:
+    type: string
+    enum: [classified, unmatched, pending, failed, incomplete, unsupported, excluded, no_active_taxonomy]
+  run_id:
+    type: [string, "null"]
+    format: uuid
+  tree_revision:
+    type: [integer, "null"]
+    minimum: 1
+  processing_state:
+    type: [string, "null"]
+    enum: [pending, completed, failed, incomplete, unsupported, excluded, null]
+  reason:
+    type: [string, "null"]
+  assignments:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          topic_id,
+          path,
+          provenance,
+          evidence,
+          source_hash,
+          matched_tree_revision,
+          graph_id,
+          context_revision,
+          provider,
+          model,
+        ]
+      properties:
+        topic_id:
+          type: string
+          format: uuid
+        path:
+          $ref: FeedbackRecordTaxonomyPath.yml
+        provenance:
+          type: string
+          enum: [legacy, verified]
+        evidence:
+          type: array
+          description: Unicode code-point offsets in the original answer, never copied answer text. Legacy links may have no evidence.
+          items:
+            type: object
+            additionalProperties: false
+            required: [start, end]
+            properties:
+              start: { type: integer, minimum: 0 }
+              end: { type: integer, minimum: 1 }
+        source_hash:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        matched_tree_revision:
+          type: [integer, "null"]
+          minimum: 1
+        graph_id:
+          type: [string, "null"]
+        context_revision:
+          type: [integer, "null"]
+          minimum: 0
+        provider:
+          type: [string, "null"]
+        model:
+          type: [string, "null"]

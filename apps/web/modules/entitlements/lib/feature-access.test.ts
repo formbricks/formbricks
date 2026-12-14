@@ -211,6 +211,7 @@ const SCENARIOS: TScenario[] = [
       "quota-management",
       "dashboards",
       "feedback-directories",
+      "topic-labeling",
       "sso",
       "saml",
       "audit-logs",

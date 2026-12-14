@@ -221,8 +221,7 @@ const senders: [string, () => Promise<unknown>][] = [
     "response_notification",
     () =>
       sendResponseFinishedEmail(
-        email,
-        locale,
+        { email, locale },
         "workspace",
         { id: "org", logo: { logoUrl: undefined, hideLogo: false } },
         survey,

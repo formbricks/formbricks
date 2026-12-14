@@ -1,0 +1,14 @@
+{
+  "groups": [
+    {
+      "group": "API v3 Documentation (Private Beta)",
+      "pages": ["api-v3-reference/introduction"]
+    }
+  ],
+  "hidden": true,
+  "openapi": {
+    "directory": "api-v3-reference",
+    "source": "/api-v3-reference/openapi.yml"
+  },
+  "tab": "API v3 Reference (Private Beta)"
+}

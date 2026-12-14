@@ -110,11 +110,12 @@ interface StatefulConfigMock {
   read: () => TConfig | undefined;
 }
 
-// Stateful stand-in for Config: `get()` throws until something is written and then returns the last
-// value written, like the real one. A mock whose `get()` always throws cannot observe whether state
-// survived the migration at all, which is the whole question these tests ask.
-const createStatefulConfigMock = (): StatefulConfigMock => {
-  let stored: TConfig | undefined;
+// Stateful stand-in for Config: `get()` returns what `Config` loaded from storage (`saved`), throws once
+// that is reset, and then returns the last value written, like the real one. A mock whose `get()` always
+// throws cannot observe whether state survived the migration at all, which is the whole question these
+// tests ask.
+const createStatefulConfigMock = (saved?: unknown): StatefulConfigMock => {
+  let stored = saved as TConfig | undefined;
 
   return {
     get: vi.fn(() => {
@@ -130,6 +131,16 @@ const createStatefulConfigMock = (): StatefulConfigMock => {
     read: () => stored,
   };
 };
+
+// `Config` parses storage once, and the migration reads that parse through `get()` (ENG-3777). These
+// mocks drop what they are given, so `get()` throws for every later call, as after `resetConfig()`.
+const savedOnce = (saved: unknown): Mock =>
+  vi
+    .fn()
+    .mockReturnValueOnce(saved)
+    .mockImplementation(() => {
+      throw new Error("no config found");
+    });
 
 describe("setup.ts", () => {
   let getInstanceConfigMock: MockInstance<() => Config>;
@@ -721,17 +732,13 @@ describe("setup.ts", () => {
 
     test("migrates a user-less legacy config and still resets + resyncs instead of throwing", async () => {
       // Old first-migration configs could be persisted without a `user` state.
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+      };
 
       const mockConfig = {
-        get: () => {
-          throw new Error("no config found");
-        },
+        get: savedOnce(legacyConfig),
         resetConfig: vi.fn(),
         update: vi.fn(),
       };
@@ -761,22 +768,20 @@ describe("setup.ts", () => {
       // and the fresh-sync path still ran
       expect(mockConfig.resetConfig).toHaveBeenCalled();
       expect(fetchWorkspaceState).toHaveBeenCalled();
+      // the migration reused Config's parse instead of reading storage a second time
+      expect(localStorage.getItem).not.toHaveBeenCalled();
     });
 
     test("migrates a legacy config whose user has no data instead of throwing", async () => {
       // A legacy blob can carry a shapeless `user` (present but without `data`).
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: {},
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: {},
+      };
 
       const mockConfig = {
-        get: () => {
-          throw new Error("no config found");
-        },
+        get: savedOnce(legacyConfig),
         resetConfig: vi.fn(),
         update: vi.fn(),
       };
@@ -816,18 +821,14 @@ describe("setup.ts", () => {
         responses: [],
         lastDisplayAt: null,
       };
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: { data: legacyUserData },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: { data: legacyUserData },
+      };
 
       const mockConfig = {
-        get: () => {
-          throw new Error("no config found");
-        },
+        get: savedOnce(legacyConfig),
         resetConfig: vi.fn(),
         update: vi.fn(),
       };
@@ -865,15 +866,13 @@ describe("setup.ts", () => {
         responses: [],
         lastDisplayAt: null,
       };
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: { expiresAt: null, data: legacyUserData },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: { expiresAt: null, data: legacyUserData },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
 
@@ -908,25 +907,23 @@ describe("setup.ts", () => {
       { label: "workspace", input: { workspaceId: "ws_999", appUrl: "https://urlX" } },
       { label: "app URL", input: { workspaceId: "ws_123", appUrl: "https://other.url" } },
     ])("does not carry a migrated user into a different $label", async ({ input }) => {
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: {
-            expiresAt: null,
-            data: {
-              userId: "user_1",
-              contactId: "contact_1",
-              segments: [],
-              displays: [],
-              responses: [],
-              lastDisplayAt: null,
-            },
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: {
+          expiresAt: null,
+          data: {
+            userId: "user_1",
+            contactId: "contact_1",
+            segments: [],
+            displays: [],
+            responses: [],
+            lastDisplayAt: null,
           },
-        })
-      );
+        },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
 
@@ -952,15 +949,13 @@ describe("setup.ts", () => {
         responses: [],
         lastDisplayAt: null,
       };
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: { expiresAt: null, data: legacyUserData },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: { expiresAt: null, data: legacyUserData },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
 
@@ -984,16 +979,14 @@ describe("setup.ts", () => {
     });
 
     test("repairs a legacy user whose data holds the wrong types", async () => {
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          // a spread over the default keeps this null, and `filterSurveys` calls `.filter` on it
-          user: { data: { userId: "user_1", displays: null, responses: [], segments: [] } },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        // a spread over the default keeps this null, and `filterSurveys` calls `.filter` on it
+        user: { data: { userId: "user_1", displays: null, responses: [], segments: [] } },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
 
@@ -1017,23 +1010,21 @@ describe("setup.ts", () => {
     test("re-syncs a migrated user whose data had to be completed", async () => {
       // `segments` is missing. Completing it to [] and trusting it would send an identified user
       // through `filterSurveys`'s `if (!segments.length) return []` — no surveys at all.
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          environment: {
-            expiresAt: new Date(Date.now() + 60000).toISOString(),
-            data: { surveys: [], settings: {} },
-          },
-          user: {
-            // not expired on its own — only the repair marks it for a re-sync
-            expiresAt: new Date(Date.now() + 60000).toISOString(),
-            data: { userId: "user_1", contactId: "contact_1", displays: [], responses: [] },
-          },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        environment: {
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+          data: { surveys: [], settings: {} },
+        },
+        user: {
+          // not expired on its own — only the repair marks it for a re-sync
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+          data: { userId: "user_1", contactId: "contact_1", displays: [], responses: [] },
+        },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
       (isNowExpired as unknown as Mock).mockImplementation(
@@ -1062,18 +1053,14 @@ describe("setup.ts", () => {
     test("completes a legacy user whose data is present but empty", async () => {
       // `Partial<TUserState>` types a present `data` as complete, so an empty one reaches
       // `filterSurveys`, which destructures `displays` and calls `.filter` on it.
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: { data: {} },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: { data: {} },
+      };
 
       const mockConfig = {
-        get: () => {
-          throw new Error("no config found");
-        },
+        get: savedOnce(legacyConfig),
         resetConfig: vi.fn(),
         update: vi.fn(),
       };
@@ -1377,6 +1364,7 @@ describe("setup.ts", () => {
           user: { data: { userId: "XYZ" } },
         }),
         update: vi.fn(),
+        save: vi.fn(),
       };
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
@@ -1386,8 +1374,11 @@ describe("setup.ts", () => {
       expect(mockConfig.update).toHaveBeenCalledWith(
         expect.objectContaining({
           user: DEFAULT_USER_STATE_NO_USER_ID,
-        })
+        }),
+        false
       );
+      // Forced: another tab may have identified a user since this tab last saved (ENG-3777).
+      expect(mockConfig.save).toHaveBeenCalledWith(true);
       expect(filterSurveys).toHaveBeenCalled();
       // The next visitor's page-view actions evaluate again on the same URL (ENG-3780).
       expect(resetPageUrlCheck).toHaveBeenCalled();

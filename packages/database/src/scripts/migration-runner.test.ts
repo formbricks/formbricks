@@ -102,7 +102,7 @@ describe("runDataMigration with transactional: false", () => {
     await runDataMigration(autocommitMigration(run));
 
     expect(transaction).not.toHaveBeenCalled();
-    expect(Object.keys(run.mock.calls[0][0]).sort()).toEqual(["prisma", "signal"]);
+    expect(Object.keys(run.mock.calls[0][0]).sort()).toEqual(["databaseUrl", "prisma", "signal"]);
     // Status writes go through the lock's session only, never Prisma's pool.
     expect(writtenStatuses()).toEqual(["pending", "applied"]);
     expect(executeRaw).not.toHaveBeenCalled();

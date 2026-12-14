@@ -1,0 +1,92 @@
+post:
+  operationId: moveTaxonomyTopicV3
+  summary: Move a Topic and its subtree
+  description: >-
+    Moves the whole subtree under a visible parent while preserving topic identities and assignments. Requires
+    management of the workspace and assigned dataset. Cycles, excessive depth and conflicting child names are
+    rejected atomically. Use the current revision and a stable mutation retry ID.
+  tags: [V3 Taxonomy]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/MoveTaxonomyTopicRequest.yml
+  parameters:
+    - in: path
+      name: topicId
+      required: true
+      schema: { type: string, format: uuid }
+      description: Visible topic identity in the named dataset's live tree.
+  responses:
+    "200":
+      description: Topic moved, or the original successful result replayed.
+      headers:
+        X-Request-Id:
+          required: true
+          schema: { type: string }
+          description: Request correlation ID.
+        Cache-Control:
+          required: true
+          schema: { type: string, enum: ["private, no-store"] }
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [data]
+            properties:
+              data:
+                $ref: ../components/schemas/TopicMutation.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "404":
+      description: Topic or live tree not found in the authorized dataset.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+    "502":
+      description: The feedback store is unavailable or returned an invalid response.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+    "503":
+      description: The feedback store is not configured on this deployment.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+    "409":
+      $ref: ../components/responses/V3TaxonomyConflict.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

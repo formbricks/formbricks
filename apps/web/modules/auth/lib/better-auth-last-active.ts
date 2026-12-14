@@ -4,6 +4,7 @@ import { createAuthMiddleware } from "better-auth/api";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { readDatabaseClock } from "@/lib/utils/database-clock";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 type SessionDatabaseHook = NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["session"]>;
 type SessionUpdateAfter = NonNullable<NonNullable<SessionDatabaseHook["update"]>["after"]>;
@@ -28,7 +29,7 @@ export const recordUserActivity = async (userId: string): Promise<void> => {
   } catch (error) {
     logger
       .withContext({ source: "better-auth" })
-      .error({ err: error, userId }, "Failed to record user activity");
+      .error({ ...loggableError(error), userId }, "Failed to record user activity");
   }
 };
 

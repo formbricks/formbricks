@@ -222,3 +222,16 @@ Use it when planning, and again against the finished diff before the PR is ready
 - The tool acts as the authenticated caller through its scope and the v3 operation.
 - Its result holds only the fields the task needs.
 - A tool that calls a model also carries the **Generation** points above, including the AI gate and token tracing.
+
+
+### Feedback Topic processing
+
+Taxonomy uses its own Topic entitlement and the Hub-configured provider. It also honors the organization's
+AI switch. Enabling survey Smart Tools entitlement or configuring the app's survey provider is not a
+prerequisite for Topics. API/MCP and app generation admissions check current opt-in; Hub checks it again
+before each compute batch through the authenticated `/api/v1/hub/taxonomy-policy` service protocol.
+Configure `TAXONOMY_ORGANIZATION_POLICY_TOKEN` on Formbricks and Hub, plus
+`TAXONOMY_ORGANIZATION_POLICY_URL` on Hub. Deploy the Formbricks endpoint before enabling the upgraded
+worker. A policy outage pauses compute without charging its processing window; it does not delete labels
+or assignments. A previously admitted batch can finish. Knowledge Graph sync failures do not affect this
+policy or block classification against the last applied context.

@@ -313,8 +313,12 @@ jobs:
           docker run --rm --entrypoint sh "formbricks-test:$GITHUB_SHA" -c '
             set -eu
             test ! -d /usr/local/lib/node_modules/npm
-            ! command -v npm >/dev/null 2>&1
-            ! command -v npx >/dev/null 2>&1
+            for tool in npm npx; do
+              if command -v "$tool" >/dev/null 2>&1; then
+                echo "Expected the runtime image to ship without $tool" >&2
+                exit 1
+              fi
+            done
             node --version
           '
 
@@ -373,7 +377,10 @@ jobs:
 
           test "$unreachable_status" -eq 1
           test "$(printf '%s\n' "$unreachable_output" | wc -l)" -eq 1
-          ! printf '%s' "$unreachable_output" | grep -F "$UNREACHABLE_TOKEN"
+          if printf '%s' "$unreachable_output" | grep -qF "$UNREACHABLE_TOKEN"; then
+            echo "Expected the unreachable health output to omit the AUTHZED_TOKEN value" >&2
+            exit 1
+          fi
           printf '%s' "$unreachable_output" | jq -e '
             .status == "unhealthy" and
             .retryable == true and

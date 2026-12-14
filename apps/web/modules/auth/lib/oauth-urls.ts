@@ -138,6 +138,7 @@ export const MCP_SCOPE_FAMILIES = [
   "feedbackRecords",
   "responses",
   "dashboards",
+  "knowledgeGraphs",
   // ENG-7151 added it read-only; ENG-7746 gave it `audience:write` for the contact write tools.
   "audience",
   // ENG-7479 added it read-only; ENG-7746 gave it `organization:write` for the contact directory writes.

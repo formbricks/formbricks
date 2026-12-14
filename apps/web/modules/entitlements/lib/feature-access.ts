@@ -134,6 +134,8 @@ const isIncluded = (input: TEntitlementDecisionInput, feature: TFeature): boolea
   const fixedEntry = getFixedEntry(input.source, feature);
   if (fixedEntry !== undefined) return fixedEntry;
   if (feature === "contract") return isContract(input);
+  // Topic labeling is an add-on to Feedback Datasets, never a standalone feature.
+  if (feature === "topic-labeling" && !isIncluded(input, "feedback-directories")) return false;
 
   if (input.source === "cloud_stripe") {
     // The plan decides its Stripe keys; the rest (sso, two-factor) come with the instance license.
