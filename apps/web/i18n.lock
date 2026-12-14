@@ -2502,7 +2502,6 @@ checksums:
     workspace/contacts/no_contact_directory_title: 7e23110ad46d7a68330a34b90f1f0592
     workspace/contacts/no_published_link_surveys_available: 529e920aed596eeec938f3145635f26f
     workspace/contacts/no_published_surveys: f604ddd0867aafd9822bed035d8fefd6
-    workspace/contacts/no_responses_found: f10190cffdda4ca1bed479acbb89b13f
     workspace/contacts/not_provided: a09e4d61bbeb04b927406a50116445e2
     workspace/contacts/number_value_required: d82a198a378eb120f3329e4d3fd4d3f7
     workspace/contacts/personal_link_generated: efb7a0420bd459847eb57bca41a4ab0d

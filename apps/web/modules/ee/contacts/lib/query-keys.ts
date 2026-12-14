@@ -21,6 +21,9 @@ export const contactQueryKeys = {
   /** The values an attribute has, for the segment editor's value picker. */
   attributeKeyValues: (contactAttributeKeyId: string, workspaceId: string) =>
     [...contactQueryKeys.all, "attribute-key-values", contactAttributeKeyId, workspaceId] as const,
+  /** A contact's activity timeline as one workspace sees it, from one end (ENG-7962). */
+  activity: (workspaceId: string, contactId: string, order: "asc" | "desc") =>
+    [...contactQueryKeys.all, "activity", workspaceId, contactId, order] as const,
   /** The surveys a segment's survey-interaction filter can name, for the segment editor's picker. */
   segmentFilterSurveys: (workspaceId: string, surveyIds: readonly string[] = []) =>
     [...contactQueryKeys.all, "segment-filter-surveys", workspaceId, surveyIds] as const,

@@ -11,10 +11,11 @@ import {
   setProjectionScopeReady,
 } from "@/lib/authzed/scope-readiness";
 import { getDisplayCountByContactId } from "@/lib/display/service";
-import { getResponseCountByContactId, getResponsesByContactId } from "@/lib/response/service";
+import { getResponseCountByContactId } from "@/lib/response/service";
 import { getSurveys, getSurveysByIds } from "@/lib/survey/service";
 import { getTagsOnResponsesCount } from "@/lib/tagOnResponse/service";
 import { getResponses as getV2Responses } from "@/modules/api/v2/management/responses/lib/response";
+import { getContactActivityPage } from "@/modules/ee/contacts/[contactId]/lib/activity-page";
 import { getSurveysWithSlugsByOrganizationId } from "@/modules/survey/lib/slug";
 import { getUserVisibleSurveyWhere } from "./actor-context";
 import { API_KEY_SURVEY_ACTOR, canApiKeyReachSurveyResource, getApiKeyVisibleSurveyWhere } from "./api-key";
@@ -152,7 +153,16 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
 
       expect(idsOf(await getSurveys(ids.workspace, where))).toEqual(expected);
       expect(idsOf(await getSurveysWithSlugsByOrganizationId(ids.organization, where))).toEqual(expected);
-      expect(surveyIdsOf(await getResponsesByContactId(ids.contact, ids.workspace, where))).toEqual(expected);
+      // ENG-7962: the contact page's activity timeline, responses and displays, a page at a time.
+      const activity = await getContactActivityPage({
+        contactId: ids.contact,
+        workspaceId: ids.workspace,
+        visibleSurveyWhere: where,
+        order: "desc",
+        after: null,
+      });
+      expect(surveyIdsOf(activity.responses)).toEqual(expected);
+      expect(surveyIdsOf(activity.displays)).toEqual(expected);
       // ENG-7961: the contact page loads only the surveys its activity references, still filtered by visibility.
       expect(idsOf(await getSurveysByIds(ids.workspace, bothSurveys(), where))).toEqual(expected);
       // ENG-7963: the contact page's counts skip a response or display on a survey the viewer can't see.

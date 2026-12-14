@@ -23,6 +23,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/contact-directories/{directoryId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/contact-directories/[directoryId]/route.ts` |
 | `/api/internal/contact-directories/{directoryId}/targeted-surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/contact-directories/[directoryId]/targeted-surveys/route.ts` |
 | `/api/internal/contacts/{contactId}` | DELETE | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/route.ts` |
+| `/api/internal/contacts/{contactId}/activity` | GET | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/activity/route.ts` |
 | `/api/internal/contacts/{contactId}/attributes` | PUT | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/attributes/route.ts` |
 | `/api/internal/contacts/{contactId}/personal-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/personal-links/route.ts` |
 | `/api/internal/contacts/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/imports/route.ts` |
