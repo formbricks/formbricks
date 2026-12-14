@@ -277,7 +277,8 @@ describe("Contacts Lib", () => {
       ]);
     });
 
-    test("reads a large segment in pages instead of one unbounded query", async () => {
+    test("reads a large segment in pages, each after the last row of the one before", async () => {
+      const whereClause = { workspaceId: mockWorkspaceId };
       vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue({
         id: mockSegmentId,
         filters: [],
@@ -286,30 +287,43 @@ describe("Contacts Lib", () => {
       });
       vi.mocked(segmentFilterToPrismaQuery).mockResolvedValue({
         ok: true,
-        data: { whereClause: { workspaceId: mockWorkspaceId } },
+        data: { whereClause },
       } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
+      const lastCreatedAt = new Date("2026-01-01T00:00:00.000Z");
       const fullPage = Array.from({ length: SEGMENT_CONTACTS_PAGE_SIZE }, (_, i) => ({
         id: `contact-${i}`,
+        createdAt: lastCreatedAt,
         attributes: [],
       }));
       vi.mocked(prisma.contact.findMany, { partial: true, deep: true })
         .mockResolvedValueOnce(fullPage)
-        .mockResolvedValueOnce([{ id: "contact-last", attributes: [] }]);
+        .mockResolvedValueOnce([{ id: "contact-last", createdAt: lastCreatedAt, attributes: [] }]);
 
       const result = await getContactsInSegment(mockSegmentId, mockWorkspaceId);
 
+      const orderBy = [{ createdAt: "desc" }, { id: "desc" }];
       expect(result).toHaveLength(SEGMENT_CONTACTS_PAGE_SIZE + 1);
       expect(prisma.contact.findMany).toHaveBeenCalledTimes(2);
       expect(prisma.contact.findMany).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ take: SEGMENT_CONTACTS_PAGE_SIZE })
+        expect.objectContaining({ where: whereClause, orderBy, take: SEGMENT_CONTACTS_PAGE_SIZE })
       );
       expect(prisma.contact.findMany).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({
+          where: {
+            AND: [
+              whereClause,
+              {
+                OR: [
+                  { createdAt: { lt: lastCreatedAt } },
+                  { createdAt: lastCreatedAt, id: { lt: `contact-${SEGMENT_CONTACTS_PAGE_SIZE - 1}` } },
+                ],
+              },
+            ],
+          },
+          orderBy,
           take: SEGMENT_CONTACTS_PAGE_SIZE,
-          cursor: { id: `contact-${SEGMENT_CONTACTS_PAGE_SIZE - 1}` },
-          skip: 1,
         })
       );
     });

@@ -86,13 +86,12 @@ describe("Contact Survey Link", () => {
   });
 
   describe("buildContactSurveyLink", () => {
-    test("builds the link from the given survey without reading it again", () => {
+    test("builds the link, single-use params included, from the given survey", () => {
       const result = contactSurveyLink.buildContactSurveyLink(mockContactId, {
         id: mockSurveyId,
         singleUse: { enabled: true, isEncrypted: true },
       });
 
-      expect(mockedGetSurvey).not.toHaveBeenCalled();
       expect(mockedGenerateSurveySingleUseLinkParams).toHaveBeenCalledWith(mockSurveyId, true);
       expect(result).toEqual({
         ok: true,

@@ -17,7 +17,6 @@ import {
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { buildContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getSurvey } from "@/modules/survey/lib/survey";
 
 export const GET = async (
   request: Request,
@@ -94,7 +93,7 @@ export const GET = async (
         return handleApiError(request, contactsResult.error as ApiErrorResponseV2);
       }
 
-      const { data: contacts, meta } = contactsResult.data;
+      const { data: contacts, meta, survey } = contactsResult.data;
 
       // Calculate expiration date based on expirationDays
       let expiresAt: string | null = null;
@@ -102,8 +101,6 @@ export const GET = async (
         expiresAt = calculateExpirationDate(query.expirationDays);
       }
 
-      // One survey read per page; each link is then built without a query.
-      const survey = await getSurvey(params.surveyId);
       const contactLinks = contacts.map((contact) => {
         const { contactId, attributes } = contact;
 

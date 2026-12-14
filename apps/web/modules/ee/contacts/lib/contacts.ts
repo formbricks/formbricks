@@ -39,6 +39,7 @@ const PERSONAL_LINK_ATTRIBUTE_KEYS = ["userId", "firstName", "lastName", "email"
 
 const selectSegmentContact = {
   id: true,
+  createdAt: true,
   attributes: {
     where: {
       attributeKey: {
@@ -81,21 +82,33 @@ export const getContactsInSegment = reactCache(async (segmentId: string, workspa
     const { whereClause } = segmentFilterToPrismaQueryResult.data;
 
     // Read the segment in pages: one `findMany` over a large segment would pull every contact and
-    // its attribute rows in a single query (ENG-3796). `id` breaks `createdAt` ties so the cursor
-    // never skips or repeats a contact.
+    // its attribute rows in a single query (ENG-3796). Each page starts strictly after the last row
+    // of the one before, by (`createdAt`, `id`): unlike Prisma's `cursor`, this keeps going when that
+    // row is deleted mid-read, and `id` breaks `createdAt` ties so no contact is skipped or repeated.
     const contacts: Prisma.ContactGetPayload<{ select: typeof selectSegmentContact }>[] = [];
-    let cursor: string | undefined;
+    let last: { createdAt: Date; id: string } | undefined;
     for (;;) {
       const page = await prisma.contact.findMany({
-        where: whereClause,
+        where: last
+          ? {
+              AND: [
+                whereClause,
+                {
+                  OR: [
+                    { createdAt: { lt: last.createdAt } },
+                    { createdAt: last.createdAt, id: { lt: last.id } },
+                  ],
+                },
+              ],
+            }
+          : whereClause,
         select: selectSegmentContact,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: SEGMENT_CONTACTS_PAGE_SIZE,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
       contacts.push(...page);
       if (page.length < SEGMENT_CONTACTS_PAGE_SIZE) break;
-      cursor = page.at(-1)?.id;
+      last = page.at(-1);
     }
 
     const contactsWithAttributes = contacts.map((contact) => {

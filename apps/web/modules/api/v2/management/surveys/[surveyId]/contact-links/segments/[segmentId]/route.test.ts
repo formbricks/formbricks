@@ -4,7 +4,6 @@ import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-
 import { handleApiError } from "@/modules/api/v2/lib/utils";
 import { getWorkspaceId } from "@/modules/api/v2/management/lib/helper";
 import { buildContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
-import { getSurvey } from "@/modules/survey/lib/survey";
 import { getContactsInSegment } from "./lib/contact";
 import { GET } from "./route";
 
@@ -20,7 +19,6 @@ vi.mock("@/modules/api/v2/lib/utils", () => ({ handleApiError: vi.fn() }));
 vi.mock("@/modules/api/v2/management/lib/helper", () => ({ getWorkspaceId: vi.fn() }));
 vi.mock("./lib/contact", () => ({ getContactsInSegment: vi.fn() }));
 vi.mock("@/modules/ee/contacts/lib/contact-survey-link", () => ({ buildContactSurveyLink: vi.fn() }));
-vi.mock("@/modules/survey/lib/survey", () => ({ getSurvey: vi.fn() }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: vi.fn(async () => true) }));
 
 const params = { surveyId: "survey-1", segmentId: "segment-1" };
@@ -47,9 +45,8 @@ describe("GET /management/surveys/{surveyId}/contact-links/segments/{segmentId}"
     );
     vi.mocked(getContactsInSegment).mockResolvedValue({
       ok: true,
-      data: { data: [{ contactId: "contact-1", attributes: {} }], meta: { total: 1 } },
+      data: { survey, data: [{ contactId: "contact-1", attributes: {} }], meta: { total: 1 } },
     } as never);
-    vi.mocked(getSurvey).mockResolvedValue(survey as never);
     vi.mocked(buildContactSurveyLink).mockReturnValue({ ok: true, data: "https://x/c/jwt" } as never);
   });
 
@@ -85,11 +82,12 @@ describe("GET /management/surveys/{surveyId}/contact-links/segments/{segmentId}"
     expect(buildContactSurveyLink).not.toHaveBeenCalled();
   });
 
-  test("reads the survey once for a whole page of contacts", async () => {
+  test("builds every link on a page from the survey the segment read returned", async () => {
     grant("write");
     vi.mocked(getContactsInSegment).mockResolvedValue({
       ok: true,
       data: {
+        survey,
         data: [
           { contactId: "contact-1", attributes: {} },
           { contactId: "contact-2", attributes: {} },
@@ -102,7 +100,9 @@ describe("GET /management/surveys/{surveyId}/contact-links/segments/{segmentId}"
     const response = await GET(request, { params: Promise.resolve(params) });
 
     expect(response.status).toBe(200);
-    expect(getSurvey).toHaveBeenCalledExactlyOnceWith("survey-1");
     expect(buildContactSurveyLink).toHaveBeenCalledTimes(3);
+    for (const call of vi.mocked(buildContactSurveyLink).mock.calls) {
+      expect(call[1]).toBe(survey);
+    }
   });
 });
