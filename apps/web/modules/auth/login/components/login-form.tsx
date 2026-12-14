@@ -213,9 +213,8 @@ export const LoginForm = ({
   const [totpBackup, setTotpBackup] = useState(false);
   const [lastLoggedInWith, setLastLoggedInWith] = useState("");
 
-  // Focus Email in the commit that shows it. The focus used to wait 100 ms on a timer, which fired after
-  // a fast typist, a password manager or a test had already moved to Password and pulled the password
-  // into Email (ENG-7925).
+  // Focus Email in the commit that shows it, before anyone can reach Password: a later focus would pull
+  // whatever is being typed there into Email (ENG-7925).
   useLayoutEffect(() => {
     if (showLogin) emailRef.current?.focus();
   }, [showLogin]);
