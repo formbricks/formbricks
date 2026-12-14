@@ -5,7 +5,7 @@ import { TTag } from "@formbricks/types/tags";
 import { DEFAULT_LOCALE } from "@/lib/constants";
 import { getDisplaysByContactId } from "@/lib/display/service";
 import { getResponsesByContactId } from "@/lib/response/service";
-import { getSurveys } from "@/lib/survey/service";
+import { getSurveysByIds } from "@/lib/survey/service";
 import { getUser } from "@/lib/user/service";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
@@ -41,8 +41,9 @@ export const ActivitySection = async ({
     ...new Set([...(responses?.map((r) => r.surveyId) || []), ...displays.map((d) => d.surveyId)]),
   ];
 
+  // ENG-7961: only the surveys this contact's activity references, not the workspace's whole list.
   const surveys: TSurvey[] =
-    allSurveyIds.length === 0 ? [] : ((await getSurveys(workspace.id, visibleSurveyWhere)) ?? []);
+    allSurveyIds.length === 0 ? [] : await getSurveysByIds(workspace.id, allSurveyIds, visibleSurveyWhere);
 
   const session = await getSession();
   const t = await getTranslate();

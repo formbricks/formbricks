@@ -57,6 +57,7 @@ import {
   getSurveyCount,
   getSurveys,
   getSurveysByActionClassId,
+  getSurveysByIds,
   getSurveysBySegmentId,
   getSurveysWithCustomCssAndOwnerName,
   loadNewSegmentInSurvey,
@@ -438,6 +439,61 @@ describe("Tests for getSurveys", () => {
       prisma.survey.findMany.mockRejectedValue(new Error(mockErrorMessage));
       await expect(getSurveys(mockId, {})).rejects.toThrow(Error);
     });
+  });
+});
+
+describe("Tests for getSurveysByIds (ENG-7961)", () => {
+  const surveyIds = ["clsurveyref0000000000001", "clsurveyref0000000000002"];
+  const visibleWhere = { visibility: "workspace" as const };
+
+  test("queries only the referenced surveys, inside the workspace, unarchived and visible to the caller", async () => {
+    prisma.survey.findMany.mockResolvedValueOnce([mockSurveyOutput]);
+
+    const surveys = await getSurveysByIds(mockId, surveyIds, visibleWhere);
+
+    expect(surveys).toEqual([mockTransformedSurveyOutput]);
+    expect(prisma.survey.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.survey.findMany.mock.calls[0][0]?.where).toEqual({
+      id: { in: surveyIds },
+      workspaceId: mockId,
+      archivedAt: null,
+      AND: [visibleWhere],
+    });
+  });
+
+  test("keeps the archive filter and the visibility clause when the caller is unrestricted", async () => {
+    prisma.survey.findMany.mockResolvedValueOnce([]);
+
+    await getSurveysByIds(mockId, surveyIds, {});
+
+    expect(prisma.survey.findMany.mock.calls[0][0]?.where).toEqual({
+      id: { in: surveyIds },
+      workspaceId: mockId,
+      archivedAt: null,
+    });
+  });
+
+  test("runs no query when no survey is referenced", async () => {
+    const surveys = await getSurveysByIds(mockId, [], visibleWhere);
+
+    expect(surveys).toEqual([]);
+    expect(prisma.survey.findMany).not.toHaveBeenCalled();
+  });
+
+  test("rejects a malformed survey id before querying", async () => {
+    await expect(getSurveysByIds(mockId, ["123#"], visibleWhere)).rejects.toThrow(ValidationError);
+    expect(prisma.survey.findMany).not.toHaveBeenCalled();
+  });
+
+  test("should throw a DatabaseError error if there is a PrismaClientKnownRequestError", async () => {
+    prisma.survey.findMany.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("Mock error message", {
+        code: PrismaErrorType.UniqueConstraintViolation,
+        clientVersion: "0.0.1",
+      })
+    );
+
+    await expect(getSurveysByIds(mockId, surveyIds, visibleWhere)).rejects.toThrow(DatabaseError);
   });
 });
 
