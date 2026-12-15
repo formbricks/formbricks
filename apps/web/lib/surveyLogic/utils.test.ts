@@ -449,7 +449,7 @@ describe("surveyLogic", () => {
   });
 
   test("evaluateLogic handles all operators and error cases", () => {
-    const baseCond = (operator: string, right: unknown = undefined) => ({
+    const baseCond = (operator: string, right?: unknown) => ({
       id: "c",
       leftOperand: { type: "hiddenField", value: "f" },
       operator,

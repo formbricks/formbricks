@@ -31,7 +31,7 @@ export const RatingElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: RatingElementFormProps) => {
   const { t } = useTranslation();

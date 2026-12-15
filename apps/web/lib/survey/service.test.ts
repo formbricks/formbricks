@@ -177,7 +177,7 @@ beforeEach(() => {
   // each test's own fixture for what got persisted.
   vi.mocked(prisma.survey.findUniqueOrThrow).mockImplementation((async () => {
     for (const result of [...vi.mocked(prisma.survey.update).mock.results].reverse()) {
-      const value = result.value instanceof Promise ? await result.value : result.value;
+      const value: unknown = result.value instanceof Promise ? await result.value : result.value;
       if (value) return value;
     }
     return undefined;
@@ -2806,8 +2806,9 @@ describe("Tests for createSurvey", () => {
     // mock has to answer that read too. Echoing whatever the test made `survey.create` resolve to
     // keeps each test's own fixture the single source of truth for the created shape.
     prisma.survey.findUniqueOrThrow.mockImplementation((async () => {
-      const created = prisma.survey.create.mock.results.at(-1)?.value;
-      return created instanceof Promise ? await created : created;
+      const created: unknown = prisma.survey.create.mock.results.at(-1)?.value;
+      const value: unknown = created instanceof Promise ? await created : created;
+      return value;
     }) as never);
   });
 

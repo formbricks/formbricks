@@ -61,7 +61,7 @@ const mockTx = () => {
     feedbackSourceFormbricksMapping: {
       count: vi.fn().mockResolvedValue(1),
       createMany: vi.fn(),
-      deleteMany: vi.fn(),
+      deleteMany: vi.fn<(args: { where: { elementId?: { in: string[] } } }) => Promise<{ count: number }>>(),
       updateMany: vi.fn(),
     },
   };
