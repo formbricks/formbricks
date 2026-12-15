@@ -4,7 +4,6 @@ import { LockIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES } from "@formbricks/types/feedback-source";
 import { getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
-import { Button } from "@/modules/ui/components/button";
 import { Checkbox } from "@/modules/ui/components/checkbox";
 import { Label } from "@/modules/ui/components/label";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -77,13 +76,14 @@ export const FormbricksQuestionList = ({
                   </Label>
                   {/* A question that cannot be imported stays in the list, locked; the reason is its tooltip. */}
                   {unsupported && (
+                    // The trigger itself takes focus: a button would be disabled with the rest of the list when
+                    // the edit modal is read-only (its fieldset), and the reason has to stay reachable there.
                     <TooltipRenderer
                       tooltipContent={t("workspace.unify.question_type_not_supported")}
-                      triggerClass="inline-flex">
-                      <Button type="button" variant="ghost" size="icon-sm" className="text-slate-500">
-                        <LockIcon className="size-3.5" aria-hidden="true" />
-                        <span className="sr-only">{t("workspace.unify.question_type_not_supported")}</span>
-                      </Button>
+                      triggerClass="inline-flex rounded-sm p-1 text-slate-500 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
+                      focusableTrigger>
+                      <LockIcon className="size-3.5" aria-hidden="true" />
+                      <span className="sr-only">{t("workspace.unify.question_type_not_supported")}</span>
                     </TooltipRenderer>
                   )}
                 </div>

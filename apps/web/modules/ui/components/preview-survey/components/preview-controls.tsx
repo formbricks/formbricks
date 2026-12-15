@@ -97,7 +97,7 @@ export const LanguageSelector = ({
         <button
           type="button"
           className="mr-1 flex size-[22px] cursor-pointer items-center justify-center rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
-          aria-label="Change preview language">
+          aria-label={t("workspace.surveys.edit.change_preview_language")}>
           <GlobeIcon className="h-full w-full" />
         </button>
       </DropdownMenuTrigger>

@@ -4885,6 +4885,7 @@
         "change_default_locked": "A kérdőív aktiválását követően az alapértelmezett nyelv nem módosítható.",
         "change_default_swap_body": "Az alapértelmezett nyelv ezentúl {newDefault} lesz, a(z) {oldDefault} nyelvű változat pedig fordításként marad meg. Egyetlen szöveg sem törlődik.",
         "change_default_swap_description": "Ön mindaddig visszaállíthatja a korábbi beállítást, amíg a kérdőív vázlat állapotban van, és nem érkezett rá válasz.",
+        "change_preview_language": "Az előnézet nyelvének módosítása",
         "change_question_type": "Kérdés típusának megváltoztatása",
         "change_survey_type": "A kérdőív típusának megváltoztatása befolyásolja a meglévő hozzáférést",
         "change_the_background_to_a_color_image_or_animation": "A háttér megváltoztatása színre, képre vagy animációra.",

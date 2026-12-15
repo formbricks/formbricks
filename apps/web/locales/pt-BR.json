@@ -4885,6 +4885,7 @@
         "change_default_locked": "O idioma padrão não pode ser alterado depois que a pesquisa estiver ativa.",
         "change_default_swap_body": "{newDefault} passa a ser o idioma padrão e {oldDefault} passa a ser uma tradução. Nenhum texto é excluído.",
         "change_default_swap_description": "Você pode reverter essa alteração enquanto a pesquisa for um rascunho sem respostas.",
+        "change_preview_language": "Alterar idioma da prévia",
         "change_question_type": "Mudar tipo de pergunta",
         "change_survey_type": "Alterar o tipo de pesquisa afeta o acesso existente",
         "change_the_background_to_a_color_image_or_animation": "Mude o fundo para uma cor, imagem ou animação.",

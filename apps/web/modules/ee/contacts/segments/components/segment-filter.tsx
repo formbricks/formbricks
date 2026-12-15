@@ -197,6 +197,7 @@ export function SegmentFilterItemContextMenu({
       </DropdownMenu>
 
       <TooltipRenderer
+        focusableTrigger={viewOnly}
         tooltipContent={
           viewOnly ? t("workspace.segments.filters_view_only") : t("workspace.segments.delete_filter")
         }>

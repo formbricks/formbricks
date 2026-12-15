@@ -4885,6 +4885,7 @@
         "change_default_locked": "No se puede cambiar el idioma predeterminado una vez que la encuesta está activa.",
         "change_default_swap_body": "{newDefault} pasa a ser el idioma predeterminado y {oldDefault} pasa a ser una traducción. No se elimina ningún texto.",
         "change_default_swap_description": "Puedes volver a cambiarlo siempre que la encuesta sea un borrador sin respuestas.",
+        "change_preview_language": "Cambiar el idioma de la vista previa",
         "change_question_type": "Cambiar tipo de pregunta",
         "change_survey_type": "Cambiar el tipo de encuesta afecta al acceso existente",
         "change_the_background_to_a_color_image_or_animation": "Cambiar el fondo a un color, imagen o animación.",

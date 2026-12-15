@@ -174,6 +174,7 @@ function PageRow({
       <td className="w-10 py-2 pr-2 align-top">
         {/* The last page can't be deleted: the button stays, disabled, and the tooltip says why. */}
         <TooltipRenderer
+          focusableTrigger={!canDelete}
           tooltipContent={
             canDelete
               ? t("workspace.analysis.dashboards.delete_page", { page: page.name })

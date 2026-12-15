@@ -4885,6 +4885,7 @@
         "change_default_locked": "Die Standardsprache kann nicht mehr geändert werden, sobald eine Umfrage aktiv ist.",
         "change_default_swap_body": "{newDefault} wird zur Standardsprache und {oldDefault} zu einer Übersetzung. Es werden keine Texte gelöscht.",
         "change_default_swap_description": "Du kannst die Änderung rückgängig machen, solange die Umfrage ein Entwurf ist und noch keine Antworten vorliegen.",
+        "change_preview_language": "Vorschausprache ändern",
         "change_question_type": "Fragetyp ändern",
         "change_survey_type": "Wechsel des Umfragetyps wirkt sich auf bestehenden Zugriff aus",
         "change_the_background_to_a_color_image_or_animation": "Ändere den Hintergrund in eine Farbe, ein Bild oder eine Animation.",

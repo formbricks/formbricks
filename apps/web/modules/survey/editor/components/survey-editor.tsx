@@ -548,8 +548,9 @@ export const SurveyEditor = ({
       setIssueReport({ ...current, issues: mergedIssues, flaggedPlaces });
     } else {
       setIssueReport({ issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus });
-      setValidationPass((count) => count + 1);
     }
+    // Every refusal is a new pass, merged or not, so a folded card or rule with a problem opens again.
+    setValidationPass((count) => count + 1);
     setSummaryFocusRequest((count) => count + 1);
   }, []);
   const clearIssues = useCallback(() => {
