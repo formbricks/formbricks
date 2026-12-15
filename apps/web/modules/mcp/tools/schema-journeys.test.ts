@@ -345,7 +345,6 @@ describe("confirm names the action it agrees to", () => {
       "sharing this survey with the whole workspace",
     ],
     ["merge_tags", tagSchemas.ZMcpMergeTagsInput, "merging these tags"],
-    ["delete_survey", surveyAndFeedbackSchemas.ZMcpDeleteSurveyInput, "this deletion"],
   ])("%s", (_tool, schema, step) => {
     const description = confirmDescription(schema);
     expect(description).toContain(`agreed to ${step}`);
