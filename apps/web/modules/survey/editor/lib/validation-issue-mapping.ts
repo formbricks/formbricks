@@ -1,6 +1,6 @@
 import { TFunction } from "i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
-import { TSurvey, ZSurvey } from "@formbricks/types/surveys/types";
+import { TSurvey, ZSurveyWithEditedSegment } from "@formbricks/types/surveys/types";
 import { withPageDates } from "@/modules/survey/editor/lib/survey-dates";
 import { describeCodeIssueAtPath } from "./code-messages";
 import { isConditionalLogicMessage, toFlowTabMessage, withoutFlowPrefix } from "./flow-error-message";
@@ -400,9 +400,13 @@ const isRepeatedShowIf = (found: TEditorIssue, kept: TEditorIssue[]): boolean =>
     (issue) => issue.tab === "flow" && issue.targetId === found.targetId && issue.field === found.field
   );
 
-/** Everything the survey schema objects to, in the editor's words. */
+/**
+ * Everything the survey schema objects to, in the editor's words. ENG-7539: the segment's filters are read
+ * as the editor holds them (`ZSurveyWithEditedSegment`): a locked rule may name no survey this viewer sees,
+ * and the save puts the hidden ones back.
+ */
 export const getSchemaIssues = (survey: TSurvey, t: TFunction, locale: string): TEditorIssue[] => {
-  const parsed = ZSurvey.safeParse(withPageDates(survey));
+  const parsed = ZSurveyWithEditedSegment.safeParse(withPageDates(survey));
   if (parsed.success) return [];
 
   const issues: TEditorIssue[] = [];

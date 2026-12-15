@@ -175,9 +175,10 @@ async function authorizeSave(
   // Only the app's save refuses it; the public v3 survey writes keep accepting one.
   const segmentId = survey.segment?.id;
   if (survey.type === "app" && segmentId && oldSurvey && isOwnPrivateSegment(oldSurvey, segmentId)) {
-    await assertNoAddedRestrictedSurveyReferences(survey.segment?.filters, oldSurvey.segment.filters, [
-      surveyId,
-    ]);
+    await assertNoAddedRestrictedSurveyReferences(survey.segment?.filters, oldSurvey.segment.filters, {
+      ownSurveyIds: [surveyId],
+      workspaceIds: [workspaceId],
+    });
   }
 
   // Check external URLs permission (with grandfathering)

@@ -2784,14 +2784,37 @@ describe("what a viewer reads of a segment's survey filters (ENG-7539)", () => {
     ]);
   });
 
-  test("names the Restricted surveys among the ids, by their stored visibility", async () => {
+  test("names the Restricted surveys among the ids, by their stored visibility, in the caller's scope", async () => {
     vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: HIDDEN }] as never);
+    const scope = { workspaceIds: ["clworkspace00000000000001"], directoryId: "cldirectory0000000000001" };
 
-    await expect(getRestrictedSurveyIds([VISIBLE, HIDDEN, "not an id"])).resolves.toEqual([HIDDEN]);
+    await expect(getRestrictedSurveyIds([VISIBLE, HIDDEN, "not an id"], scope)).resolves.toEqual([HIDDEN]);
+    // CodeRabbit 4928619113: a survey of another organization or directory answers nothing about itself.
     expect(prisma.survey.findMany).toHaveBeenCalledWith({
-      where: { id: { in: [VISIBLE, HIDDEN] }, visibility: "restricted" },
+      where: {
+        id: { in: [VISIBLE, HIDDEN] },
+        visibility: "restricted",
+        OR: [
+          { workspaceId: { in: ["clworkspace00000000000001"] } },
+          { workspace: { contactDirectoryId: "cldirectory0000000000001" } },
+        ],
+      },
       select: { id: true },
     });
-    await expect(getRestrictedSurveyIds([])).resolves.toEqual([]);
+    await expect(getRestrictedSurveyIds([], scope)).resolves.toEqual([]);
+  });
+
+  test("without a directory, looks in the workspaces alone", async () => {
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([] as never);
+
+    await getRestrictedSurveyIds([HIDDEN], {
+      workspaceIds: ["clworkspace00000000000001"],
+      directoryId: null,
+    });
+    expect(prisma.survey.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ OR: [{ workspaceId: { in: ["clworkspace00000000000001"] } }] }),
+      })
+    );
   });
 });

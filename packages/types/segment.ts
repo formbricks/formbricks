@@ -181,6 +181,16 @@ const ZEditedSegmentSurveyInteractionFilterValue = ZSegmentSurveyInteractionFilt
   { error: SELECT_AT_LEAST_ONE_SURVEY }
 );
 
+/**
+ * ENG-7539: a survey-interaction value as a public client sends it back after reading a redacted tree: a
+ * `specific` filter whose surveys were all hidden from the caller reads with no survey id, and has to be
+ * accepted back as read. Unlike {@link ZEditedSegmentSurveyInteractionFilterValue} the public read model
+ * carries no `hiddenSurveyCount`, so an empty `specific` filter passes here and the server decides: it is
+ * kept only when its filter id names a stored filter whose surveys are all hidden from the caller, whose
+ * ids are put back before the result is validated with `ZSegmentFilters`.
+ */
+const ZRedactedSegmentSurveyInteractionFilterValue = ZSegmentSurveyInteractionFilterValueBase;
+
 export const ZSegmentFilterValue = z.union([
   z.string(),
   z.number(),
@@ -664,6 +674,24 @@ export const ZSegmentFilters: z.ZodType<TBaseFilters> = buildSegmentFiltersSchem
  * `ZSegmentFilters`. Every public write keeps `ZSegmentFilters`.
  */
 export const ZEditedSegmentFilters: z.ZodType<TBaseFilters> = buildSegmentFiltersSchema(ZEditedSegmentFilter);
+
+/**
+ * ENG-7539: a filter tree as a v3 client sends it back after reading it redacted (`ZSegmentFilters`, except
+ * that a `specific` survey-interaction filter may hold no survey id). Only for the v3 segment PATCH, whose
+ * operation puts the hidden ids back by filter id and then validates what it stores with
+ * `ZSegmentFilters`, so an empty `specific` filter that isn't a stored locked one is still refused.
+ */
+export const ZRedactedSegmentFilters: z.ZodType<TBaseFilters> = buildSegmentFiltersSchema(
+  withSegmentFilterRules(
+    z.union([
+      ZSegmentAttributeFilter,
+      ZSegmentPersonFilter,
+      ZSegmentSegmentFilter,
+      ZSegmentDeviceFilter,
+      ZSegmentSurveyInteractionFilter.extend({ value: ZRedactedSegmentSurveyInteractionFilterValue }),
+    ])
+  )
+);
 
 /** A segment needs at least one filter; shared by every schema that requires filters. */
 export const requireAtLeastOneSegmentFilter = <T extends z.ZodType<TBaseFilters>>(schema: T) =>

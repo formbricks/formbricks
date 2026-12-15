@@ -141,10 +141,12 @@ const carriesOver = (
   // A malformed list on either side (drafts are not parsed) never counts as unchanged.
   if (!storedIds || !nextIds) return false;
   if (!visibleSurveyIds) return sameIds(nextIds, storedIds);
-  // A caller who still holds a hidden id (a client from before redaction) may send it back: only the ids
-  // they see are compared, and a hidden id the stored rule lacks is an add the write's checks refuse.
-  const seen = (ids: ReadonlyArray<string>) => ids.filter((surveyId) => visibleSurveyIds.has(surveyId));
-  return sameIds(seen(nextIds), seen(storedIds));
+  // Only ids known to be hidden in the stored rule are left out, on both sides: a redacted rule sent back
+  // drops them, and a client from before redaction may echo them. Any other id that differs (a visible
+  // survey added or removed, or one whose visibility only the incoming tree knows) is a change.
+  const storedHidden = new Set(storedIds.filter((surveyId) => !visibleSurveyIds.has(surveyId)));
+  const withoutHidden = (ids: ReadonlyArray<string>) => ids.filter((surveyId) => !storedHidden.has(surveyId));
+  return sameIds(withoutHidden(nextIds), withoutHidden(storedIds));
 };
 
 /**
@@ -284,26 +286,42 @@ export function restoreHiddenSurveyIds(
 }
 
 /**
- * ENG-7539: the survey ids `incoming` names in `specific` survey-interaction filters that the stored tree
- * did not name in the filter with the same id: a survey put into an existing rule, or a new rule naming
- * one. A rule whose operator, scope or `within` changed keeps its surveys, so an administrator may still
- * edit a rule that already names a survey. A filter id that is not unique in both trees (the uniqueness
- * `matchStoredSurveyFilters` asks) marks a new rule, every survey of which counts as added, so reusing a
- * stored rule's id can't carry a survey into a copy of it. Read defensively: drafts are not parsed.
+ * The ids an incoming survey-interaction rule names that its stored counterpart already named; none
+ * without one. A rule scoped to any survey reads none of its ids, so one turned `specific` names them
+ * all anew.
+ */
+const alreadyNamedSurveyIds = (
+  incoming: TSegmentSurveyInteractionFilter,
+  storedRule: TSegmentSurveyInteractionFilter | undefined
+): Set<string> | undefined => {
+  if (!storedRule) return undefined;
+  const wakesDormantIds =
+    incoming.value.surveyScope === "specific" && storedRule.value.surveyScope !== "specific";
+  return wakesDormantIds ? undefined : new Set(storedRule.value.surveyIds);
+};
+
+/**
+ * ENG-7539: the survey ids `incoming` stores in survey-interaction filters that the stored tree did not
+ * name in the filter with the same id: a survey put into an existing rule, or a new rule naming one. Ids
+ * of a rule scoped to any survey count too, so none lies dormant until the rule is switched to `specific`,
+ * and a rule switched from any to `specific` names all its ids anew. A rule whose operator or `within`
+ * changed keeps its surveys, so an administrator may still edit a rule that already names a survey. A
+ * filter id that is not unique in both trees (the uniqueness `matchStoredSurveyFilters` asks) marks a new
+ * rule, every survey of which counts as added, so reusing a stored rule's id can't carry a survey into a
+ * copy of it. Read defensively: drafts are not parsed.
  */
 export function collectAddedFilterSurveyIds(incoming: TBaseFilters, stored: TBaseFilters): string[] {
   const incomingCounts = countFilterIds(incoming);
   const storedCounts = countFilterIds(stored);
-  const storedByFilterId = new Map<string, Set<string>>();
+  const storedByFilterId = new Map<string, TSegmentSurveyInteractionFilter>();
   for (const { id, resource } of walkFilters(stored)) {
-    if (!isSurveyInteraction(resource)) continue;
-    storedByFilterId.set(id, new Set(resource.value.surveyIds));
+    if (isSurveyInteraction(resource)) storedByFilterId.set(id, resource);
   }
   const added = new Set<string>();
   for (const { id, resource } of walkFilters(incoming)) {
-    if (!isSurveyInteraction(resource) || resource.value.surveyScope !== "specific") continue;
+    if (!isSurveyInteraction(resource)) continue;
     const unique = incomingCounts.get(id) === 1 && storedCounts.get(id) === 1;
-    const named = unique ? storedByFilterId.get(id) : undefined;
+    const named = alreadyNamedSurveyIds(resource, unique ? storedByFilterId.get(id) : undefined);
     for (const surveyId of resource.value.surveyIds) {
       if (typeof surveyId === "string" && !named?.has(surveyId)) added.add(surveyId);
     }

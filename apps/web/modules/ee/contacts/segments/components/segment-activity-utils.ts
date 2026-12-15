@@ -97,3 +97,14 @@ export const buildSegmentActivitySummaryFromSegments = (
     inactiveSurveys: Array.from(inactiveSurveyMap.values()),
   };
 };
+
+/**
+ * ENG-7539: the segment the edit modal opens for a row of the segment list, taken from the segments the
+ * page read through the app (`getSegments`), not from the v3 list row. Both are redacted for the viewer,
+ * but only the app's read model says how many surveys a rule hides (`hiddenSurveyCount`), which the editor
+ * needs to show the rule locked and to send it back unchanged. `null` while the page's set doesn't hold it.
+ */
+export const findSegmentToEdit = (
+  segmentId: string,
+  allSegments: TSegmentWithSurveyRefs[]
+): TSegmentWithSurveyRefs | null => allSegments.find((segment) => segment.id === segmentId) ?? null;

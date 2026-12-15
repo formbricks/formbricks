@@ -951,6 +951,7 @@ describe("survey ids of a shared segment edited from another workspace (decision
 describe("assertNoAddedRestrictedSurveyReferences (ENG-7539)", () => {
   const restrictedId = "clrestricted00000000000001";
   const ownSurveyId = "clownsurvey000000000000001";
+  const scope = { workspaceIds: ["clworkspace00000000000001"], directoryId: "cldirectory0000000000001" };
   const rule = (id: string, surveyIds: string[], operator = "haveSeen") => ({
     id,
     connector: null,
@@ -970,16 +971,16 @@ describe("assertNoAddedRestrictedSurveyReferences (ENG-7539)", () => {
   });
 
   test("refuses a Restricted survey a write newly names, as a bad request", async () => {
-    const refusal = assertNoAddedRestrictedSurveyReferences([rule("f1", [restrictedId])], []);
+    const refusal = assertNoAddedRestrictedSurveyReferences([rule("f1", [restrictedId])], [], scope);
     await expect(refusal).rejects.toThrow(SegmentRuleRefusedError);
     await expect(refusal).rejects.toThrow(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
-    expect(getRestrictedSurveyIds).toHaveBeenCalledWith([restrictedId]);
+    expect(getRestrictedSurveyIds).toHaveBeenCalledWith([restrictedId], scope);
   });
 
   test("keeps a reference already stored, even when the rule is edited", async () => {
     const stored = [rule("f1", [restrictedId])];
     await expect(
-      assertNoAddedRestrictedSurveyReferences([rule("f1", [restrictedId], "haveNotSeen")], stored)
+      assertNoAddedRestrictedSurveyReferences([rule("f1", [restrictedId], "haveNotSeen")], stored, scope)
     ).resolves.toBeUndefined();
     expect(getRestrictedSurveyIds).not.toHaveBeenCalled();
   });
@@ -989,24 +990,42 @@ describe("assertNoAddedRestrictedSurveyReferences (ENG-7539)", () => {
     await expect(
       assertNoAddedRestrictedSurveyReferences(
         [rule("f1", [restrictedId]), rule("f2", [restrictedId])],
-        stored
+        stored,
+        scope
       )
     ).rejects.toThrow(SegmentRuleRefusedError);
   });
 
   test("lets a survey's own private segment name that survey", async () => {
     await expect(
-      assertNoAddedRestrictedSurveyReferences([rule("f1", [ownSurveyId])], [], [ownSurveyId])
+      assertNoAddedRestrictedSurveyReferences([rule("f1", [ownSurveyId])], [], {
+        ...scope,
+        ownSurveyIds: [ownSurveyId],
+      })
     ).resolves.toBeUndefined();
     await expect(
-      assertNoAddedRestrictedSurveyReferences([rule("f1", [ownSurveyId, restrictedId])], [], [ownSurveyId])
+      assertNoAddedRestrictedSurveyReferences([rule("f1", [ownSurveyId, restrictedId])], [], {
+        ...scope,
+        ownSurveyIds: [ownSurveyId],
+      })
     ).rejects.toThrow(SegmentRuleRefusedError);
   });
 
   test("lets a survey that is not Restricted through", async () => {
     await expect(
-      assertNoAddedRestrictedSurveyReferences([rule("f1", ["clvisible000000000000000001"])], [])
+      assertNoAddedRestrictedSurveyReferences([rule("f1", ["clvisible000000000000000001"])], [], scope)
     ).resolves.toBeUndefined();
+  });
+
+  test("ENG-7539: looks the ids up in the workspaces and directory it is given (CodeRabbit 4928619113)", async () => {
+    await assertNoAddedRestrictedSurveyReferences([rule("f1", [restrictedId])], [], {
+      workspaceIds: ["clworkspace00000000000002"],
+    }).catch(() => undefined);
+    // No directory given: the first workspace's own one.
+    expect(getRestrictedSurveyIds).toHaveBeenCalledWith([restrictedId], {
+      workspaceIds: ["clworkspace00000000000002"],
+      directoryId: "cldirectory0000000000001",
+    });
   });
 });
 

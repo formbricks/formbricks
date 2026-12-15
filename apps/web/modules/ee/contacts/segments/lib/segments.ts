@@ -406,14 +406,26 @@ export const redactSurveySegmentForViewer = async <T extends { segment: TSegment
 };
 
 /**
- * ENG-7539: which of `surveyIds` are Restricted surveys (`visibility = restricted`), whichever workspace
- * they are in. One query; ids that are not ids name nothing.
+ * ENG-7539: which of `surveyIds` are Restricted surveys (`visibility = restricted`) a segment of `scope`
+ * can name: surveys of its workspaces, or of any workspace on its contact directory (decision 24). One
+ * query; ids that are not ids name nothing. Scoped so a refusal never tells whether a survey elsewhere on
+ * the instance is Restricted: a foreign id gets the same answer whatever it names.
  */
-export const getRestrictedSurveyIds = async (surveyIds: readonly string[]): Promise<string[]> => {
+export const getRestrictedSurveyIds = async (
+  surveyIds: readonly string[],
+  scope: { workspaceIds: readonly string[]; directoryId: string | null }
+): Promise<string[]> => {
   const ids = [...new Set(surveyIds)].filter((surveyId) => ZId.safeParse(surveyId).success);
   if (ids.length === 0) return [];
   const surveys = await prisma.survey.findMany({
-    where: { id: { in: ids }, visibility: "restricted" },
+    where: {
+      id: { in: ids },
+      visibility: "restricted",
+      OR: [
+        { workspaceId: { in: [...scope.workspaceIds] } },
+        ...(scope.directoryId ? [{ workspace: { contactDirectoryId: scope.directoryId } }] : []),
+      ],
+    },
     select: { id: true },
   });
   return surveys.map((survey) => survey.id);

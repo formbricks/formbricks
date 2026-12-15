@@ -831,7 +831,7 @@ describe("Restricted surveys in the survey's targeting (ENG-7539)", () => {
       expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(
         surveyRule([RESTRICTED_ID]),
         [],
-        [SURVEY_ID]
+        { ownSurveyIds: [SURVEY_ID], workspaceIds: [WORKSPACE_ID] }
       );
       expect(mocks.updateSurvey).not.toHaveBeenCalled();
       expect(mocks.updateSurveyDraft).not.toHaveBeenCalled();

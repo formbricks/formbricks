@@ -1,6 +1,7 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { type TBaseFilters, type TSegment, type TSegmentUpdateInput } from "@formbricks/types/segment";
 import { forbidOnRefusal, refusalResponse } from "@/app/api/internal/lib/refusal";
@@ -44,6 +45,7 @@ import {
   checkForRecursiveSegmentFilter,
   isPrivateSegmentOfHiddenSurvey,
   lockSegmentForFilterEdit,
+  restoreHiddenSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import {
   SEGMENT_TITLE_TAKEN_ERROR_MESSAGE,
@@ -163,20 +165,39 @@ const ownSurveyIdsOfCreate = (body: TSegmentCreateBody): string[] =>
   body.isPrivate && body.surveyId ? [body.surveyId] : [];
 
 /**
- * `prepareEditedSegmentFilters` for the app's edit, which first refuses a new reference to a Restricted
- * survey (ENG-7539). A survey's private segment may name its own survey.
+ * ENG-7539: a private create's filters as stored. With no stored private segment, or for a caller who sees
+ * every survey, they are stored as sent; otherwise the stored tree's hidden survey ids are restored
+ * (`restoreHiddenSegmentSurveyIds`, which refuses a changed locked rule).
+ */
+const restoreHiddenOnPrivateUpsert = async (
+  filters: TBaseFilters,
+  storedFilters: TBaseFilters | undefined,
+  { workspaceId, visibleSurveyWhere }: { workspaceId: string; visibleSurveyWhere: Prisma.SurveyWhereInput }
+): Promise<TBaseFilters> =>
+  storedFilters && Object.keys(visibleSurveyWhere).length > 0
+    ? restoreHiddenSegmentSurveyIds(filters, storedFilters, workspaceId, visibleSurveyWhere)
+    : filters;
+
+/**
+ * `prepareEditedSegmentFilters` for the app's edit, which then refuses a new reference to a Restricted
+ * survey (ENG-7539): after the edit's own checks, so an id that is no survey of the segment's scope gets
+ * their answer whatever it names. A survey's private segment may name its own survey, judged by the
+ * privacy the edit leaves it with: a segment the same edit makes shared gets no exemption.
  */
 const prepareAppEditedSegmentFilters = async (
   filters: TBaseFilters,
   oldObject: TSegmentWithDirectory,
-  options: Parameters<typeof prepareEditedSegmentFilters>[2]
+  isPrivate: boolean,
+  options: Parameters<typeof prepareEditedSegmentFilters>[2] & { workspaceId: string }
 ): Promise<TBaseFilters> => {
-  await assertNoAddedRestrictedSurveyReferences(
-    filters,
-    oldObject.filters,
-    oldObject.isPrivate ? oldObject.surveys : []
-  );
-  return prepareEditedSegmentFilters(filters, oldObject, options);
+  const { workspaceId, ...prepareOptions } = options;
+  const prepared = await prepareEditedSegmentFilters(filters, oldObject, prepareOptions);
+  await assertNoAddedRestrictedSurveyReferences(prepared, oldObject.filters, {
+    ownSurveyIds: isPrivate ? oldObject.surveys : [],
+    workspaceIds: [workspaceId],
+    directoryId: oldObject.directoryId,
+  });
+  return prepared;
 };
 
 /**
@@ -328,15 +349,22 @@ export async function createSegmentOperation({
       directoryId,
       storedFilters,
     });
+    // ENG-7539: a private create upserting the survey's stored private segment is an edit of it: the
+    // surveys the caller can't see are put back into the rules sent back unchanged, and a locked rule that
+    // changed is refused, as `PATCH` does. Removing a whole rule stays allowed.
+    const filters = await restoreHiddenOnPrivateUpsert(body.filters, storedFilters, {
+      workspaceId,
+      visibleSurveyWhere,
+    });
     // ENG-7539: no new reference to a Restricted survey, except a private segment naming its own survey.
-    await assertNoAddedRestrictedSurveyReferences(
-      body.filters,
-      storedFilters ?? [],
-      ownSurveyIdsOfCreate(body)
-    );
+    await assertNoAddedRestrictedSurveyReferences(filters, storedFilters ?? [], {
+      ownSurveyIds: ownSurveyIdsOfCreate(body),
+      workspaceIds: [workspaceId],
+      directoryId,
+    });
 
     segment = await createSegment(
-      { ...body, surveyId: body.surveyId ?? "" },
+      { ...body, filters, surveyId: body.surveyId ?? "" },
       { expectedDirectoryId: directoryId, ...(storedFilters && { expectedFilters: storedFilters }) }
     );
   } catch (error) {
@@ -475,13 +503,19 @@ export async function updateSegmentOperation({
       changesFilters && sentFilters
         ? {
             ...rest,
-            filters: await prepareAppEditedSegmentFilters(sentFilters, oldObject, {
-              segmentId,
-              workspaceScope: workspaceId,
-              directoryId: oldObject.directoryId,
-              actor,
-              visibleSurveyWhere,
-            }),
+            filters: await prepareAppEditedSegmentFilters(
+              sentFilters,
+              oldObject,
+              rest.isPrivate ?? oldObject.isPrivate,
+              {
+                workspaceId,
+                segmentId,
+                workspaceScope: workspaceId,
+                directoryId: oldObject.directoryId,
+                actor,
+                visibleSurveyWhere,
+              }
+            ),
           }
         : rest;
 
@@ -584,7 +618,10 @@ export async function copySegmentOperation({
     // the workspace has left it, so the guard checks the directory the copy would reach.
     await assertNoAddedPrivateSegmentReferences(source.filters, [], access.workspaceId, source.directoryId);
     // ENG-7539: every reference of the copy is new, so it may name no Restricted survey.
-    await assertNoAddedRestrictedSurveyReferences(source.filters, []);
+    await assertNoAddedRestrictedSurveyReferences(source.filters, [], {
+      workspaceIds: [access.workspaceId],
+      directoryId: source.directoryId,
+    });
     copy = await cloneSegment(segmentId, surveyId, access.workspaceId);
   } catch (error) {
     return refusalOrThrow(error, context);

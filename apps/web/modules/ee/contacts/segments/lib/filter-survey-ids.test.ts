@@ -124,12 +124,22 @@ describe("a hidden id is carried over only by an unchanged filter (ENG-6955)", (
     );
   });
 
-  test("a rule sent back with its hidden id still in it is unchanged; a new hidden id is left to the add checks", () => {
+  test("a rule sent back with its hidden id still in it is unchanged; any other id that differs is a change", () => {
     expect([...findUnchangedSurveyFilterIds(stored, stored, visible)]).toEqual(["f1"]);
+    // An id whose visibility only the incoming tree knows is not ignored.
     const extra = [interaction("f1", ["visible", "hidden", "other-hidden"], days30)];
-    expect([...findUnchangedSurveyFilterIds(extra, stored, visible)]).toEqual(["f1"]);
-    // Without the visible set (`getAddedSegmentSurveyIds`) it is a change, so its ids count as added.
-    expect(findUnchangedSurveyFilterIds(extra, stored).size).toBe(0);
+    expect(findUnchangedSurveyFilterIds(extra, stored, visible).size).toBe(0);
+    expect(findBlockedHiddenFilterIds(extra, stored, visible)).toEqual(["f1"]);
+  });
+
+  // CodeRabbit 4928619088: stored [A, H] read as [A]; a new visible survey B sent as [A, B] is a change.
+  test("a visible survey added next to a hidden one is a change, not restored as [A, B, H]", () => {
+    const storedAH = [interaction("f1", ["A", "H"], days30)];
+    const sent = [interaction("f1", ["A", "B"], days30)];
+    const seen = new Set(["A"]);
+    expect(findUnchangedSurveyFilterIds(sent, storedAH, seen).size).toBe(0);
+    expect(findBlockedHiddenFilterIds(sent, storedAH, seen)).toEqual(["f1"]);
+    expect(surveyIdsOf(restoreHiddenSurveyIds(sent, storedAH, seen))).toEqual([["A", "B"]]);
   });
 
   test("without a visible set the whole stored id set must match", () => {
@@ -282,11 +292,19 @@ describe("collectAddedFilterSurveyIds (ENG-7539)", () => {
     ]);
   });
 
-  test("an edited rule keeps its surveys, and a rule scoped to any survey names none", () => {
+  test("an edited rule keeps its surveys", () => {
     const stored = [interaction("f1", ["a"])];
     expect(collectAddedFilterSurveyIds([interaction("f1", ["a"], { operator: "haveSeen" })], stored)).toEqual(
       []
     );
-    expect(collectAddedFilterSurveyIds([interaction("f2", ["b"], { scope: "any" })], [])).toEqual([]);
+  });
+
+  // CodeRabbit 4928619101: no Restricted id lies dormant in a rule scoped to any survey.
+  test("a rule scoped to any survey stores its ids as added, and switching one to specific names them anew", () => {
+    expect(collectAddedFilterSurveyIds([interaction("f2", ["b"], { scope: "any" })], [])).toEqual(["b"]);
+    const dormant = [interaction("f1", ["b"], { scope: "any" })];
+    expect(collectAddedFilterSurveyIds([interaction("f1", ["b"])], dormant)).toEqual(["b"]);
+    // Sent back unchanged, a stored dormant id adds nothing.
+    expect(collectAddedFilterSurveyIds(dormant, dormant)).toEqual([]);
   });
 });

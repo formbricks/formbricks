@@ -1104,9 +1104,11 @@ describe("copySurveyToOtherWorkspace", () => {
       copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
     ).rejects.toThrow(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
     // Every reference of the copy is new: no survey is exempt.
+    // Every id is looked up among the source's surveys (CodeRabbit 4928619113).
     expect(targetingMocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(
       surveyWithPrivateSegment.segment.filters,
-      []
+      [],
+      { workspaceIds: [sourceWorkspaceId], directoryId: null }
     );
     expect(prisma.survey.create).not.toHaveBeenCalled();
   });

@@ -21,6 +21,8 @@ import {
 import {
   MAX_SEGMENT_SURVEYS,
   TBaseFilters,
+  ZEditedSegmentFilters,
+  ZSegment,
   ZSegmentFilters,
   ZSegmentSurveyIds,
   getSegmentFilterTreeBoundsViolation,
@@ -44,9 +46,9 @@ import {
   TSurveyCreateInput,
   TSurveyVariables,
   ZStoredSurveyVariables,
-  ZSurvey,
   ZSurveyCreateInput,
   ZSurveyHiddenFields,
+  ZSurveyWithEditedSegment,
 } from "@formbricks/types/surveys/types";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { lockSurveyVisibility } from "@/lib/authzed/survey";
@@ -1185,8 +1187,13 @@ const planAppSurveySegmentUpdate = async (
     throw new InvalidInputError(boundsViolation);
   }
 
-  // parse the segment filters:
-  const parsedFilters = ZSegmentFilters.safeParse(segment.filters);
+  // parse the segment filters. ENG-7539: only the survey's own private segment has its filters written,
+  // so only it is held to the stored form. A shared segment is only linked, and its filters may come back
+  // redacted (a locked rule with no survey id the caller sees).
+  const filtersSchema = isOwnPrivateSegment(currentSurvey, segment.id)
+    ? ZSegmentFilters
+    : ZEditedSegmentFilters;
+  const parsedFilters = filtersSchema.safeParse(segment.filters);
   if (!skipValidation && !parsedFilters.success) {
     throw new InvalidInputError("Invalid user segment filters");
   }
@@ -1440,6 +1447,33 @@ const writeSurveyRow = async (
   }
 };
 
+/**
+ * ENG-7539: the second validation pass of a full save. Only the survey's own private segment has its
+ * filters written, so only it is held to the stored-form `ZSegment` once its hidden survey ids are back.
+ * A shared segment is only linked: its filters may stay redacted (a locked rule with no survey id the
+ * caller sees) and are never stored from this payload.
+ */
+const validateStoredSegment = (currentSurvey: TSurvey, segment: TSurvey["segment"]): void => {
+  if (!segment?.id || !isOwnPrivateSegment(currentSurvey, segment.id)) return;
+  validateInputs([segment, ZSegment]);
+};
+
+/**
+ * The first validation pass of a legacy write (`updateSurveyInternal`), against the Embedded Data rows it
+ * will leave the survey with (ENG-6935), its segment read as the app's editor sends it back (ENG-7539).
+ */
+const validateLegacyWrite = (updatedSurvey: TSurvey, currentSurvey: TSurvey): void => {
+  // A write with its Embedded Data was already validated before the stored survey was read.
+  if (updatedSurvey.embeddedFields !== undefined) return;
+  validateInputs([
+    {
+      ...updatedSurvey,
+      embeddedFields: getLegacyWriteEmbeddedFields(currentSurvey.embeddedFields ?? [], updatedSurvey),
+    },
+    ZSurveyWithEditedSegment,
+  ]);
+};
+
 export const updateSurveyInternal = async (
   updatedSurvey: TSurvey,
   skipValidation = false,
@@ -1449,8 +1483,11 @@ export const updateSurveyInternal = async (
   // are read, against the rows it will leave the survey with: logic may set or read a computed date
   // the legacy keys can't say (ENG-6935).
   const isLegacyWrite = updatedSurvey.embeddedFields === undefined;
+  // ENG-7539: a full save is held to `ZSurvey` in two passes: here with the segment's filters read as the
+  // app's editor sends back a redacted tree (a locked rule may hold no survey id it sees), and once its
+  // hidden survey ids are put back, the segment strictly (`withHiddenSurveyIdsRestored` below).
   if (!skipValidation && !isLegacyWrite) {
-    validateInputs([updatedSurvey, ZSurvey]);
+    validateInputs([updatedSurvey, ZSurveyWithEditedSegment]);
   }
 
   try {
@@ -1463,15 +1500,7 @@ export const updateSurveyInternal = async (
       throw new ResourceNotFoundError("Survey", surveyId);
     }
 
-    if (!skipValidation && isLegacyWrite) {
-      validateInputs([
-        {
-          ...updatedSurvey,
-          embeddedFields: getLegacyWriteEmbeddedFields(currentSurvey.embeddedFields ?? [], updatedSurvey),
-        },
-        ZSurvey,
-      ]);
-    }
+    if (!skipValidation) validateLegacyWrite(updatedSurvey, currentSurvey);
 
     assertSurveyIsEditable(currentSurvey, updatedSurvey, options.unlockedOptionTexts);
 
@@ -1486,12 +1515,15 @@ export const updateSurveyInternal = async (
     // ENG-2949: custom CSS through the shared custom CSS service, so a caller's compiled CSS or
     // processor version is never stored.
     const { triggers, languages, type, embeddedFields, variables, hiddenFields, customCss } = updatedSurvey;
+    // ENG-7539: the second validation pass: the segment as it will be stored, with `ZSurvey`'s own
+    // segment schema.
     const segment = await withHiddenSurveyIdsRestored(
       currentSurvey,
       type,
       updatedSurvey.segment,
       options.targetingActor
     );
+    if (!skipValidation) validateStoredSegment(currentSurvey, segment);
 
     // **Every Embedded Data refusal, before anything is written.** All four refusals are spent here: the two pure ones, the workspace lookup behind the
     // shared links, and the derived legacy projection. The reconcile re-runs the first two inside the

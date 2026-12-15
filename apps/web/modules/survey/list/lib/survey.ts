@@ -449,8 +449,10 @@ const copyQuotaData = (existingQuotas: Awaited<ReturnType<typeof getQuotas>>) =>
 const buildCopiedSegment = async (
   segment: NonNullable<TCopiedSurvey["segment"]>,
   surveyId: string,
-  { isSameWorkspace, targetWorkspaceId, targetDirectoryId }: TCopyTarget
+  { isSameWorkspace, sourceWorkspaceId, targetWorkspaceId, targetDirectoryId }: TCopyTarget
 ): Promise<Prisma.SurveyCreateInput["segment"]> => {
+  // ENG-7539: the surveys the source's segment can name, of which none may be Restricted in the copy.
+  const restrictedScope = { workspaceIds: [sourceWorkspaceId], directoryId: segment.directoryId ?? null };
   const owner = { workspace: { connect: { id: targetWorkspaceId } } };
   const directory = targetDirectoryId ? { directory: { connect: { id: targetDirectoryId } } } : {};
   if (segment.isPrivate) {
@@ -459,19 +461,21 @@ const buildCopiedSegment = async (
     await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
     // ENG-7539: every reference of the copy's tree is new, so it may name no Restricted survey, the source
     // survey itself included: the copy is another survey, and its filters are copied as they are.
-    await assertNoAddedRestrictedSurveyReferences(segment.filters, []);
+    await assertNoAddedRestrictedSurveyReferences(segment.filters, [], restrictedScope);
     return {
       create: { title: surveyId, isPrivate: true, filters: segment.filters, ...owner, ...directory },
     };
   }
-  if (isSegmentShared(segment, { isSameWorkspace, targetWorkspaceId, targetDirectoryId })) {
+  if (
+    isSegmentShared(segment, { isSameWorkspace, sourceWorkspaceId, targetWorkspaceId, targetDirectoryId })
+  ) {
     return { connect: { id: segment.id } };
   }
   // ENG-7269: the copy is a new tree in the target workspace's directory, where an id its filters name can be a private
   // segment the source workspace never had.
   await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
   // ENG-7539: nor may it name a Restricted survey.
-  await assertNoAddedRestrictedSurveyReferences(segment.filters, []);
+  await assertNoAddedRestrictedSurveyReferences(segment.filters, [], restrictedScope);
   // ENG-7561: the copy's title is the source's, written before this check covered the whole organization. In
   // the target it can be another survey's id, which that survey's save would take as its own private
   // segment, so it is renamed like a title the target already holds.
@@ -498,7 +502,12 @@ const buildCopiedSegment = async (
   };
 };
 
-type TCopyTarget = { isSameWorkspace: boolean; targetWorkspaceId: string; targetDirectoryId: string | null };
+type TCopyTarget = {
+  isSameWorkspace: boolean;
+  sourceWorkspaceId: string;
+  targetWorkspaceId: string;
+  targetDirectoryId: string | null;
+};
 
 /** Whether the copy can use the source's public segment itself. */
 const isSegmentShared = (
@@ -580,6 +589,7 @@ export const copySurveyToOtherWorkspace = async (
     // The target's contact directory, which a copied segment belongs to (decision 24).
     const segmentTarget: TCopyTarget = {
       isSameWorkspace,
+      sourceWorkspaceId: workspaceId,
       targetWorkspaceId,
       targetDirectoryId: existingSurvey.segment
         ? await getWorkspaceContactDirectoryId(targetWorkspaceId)

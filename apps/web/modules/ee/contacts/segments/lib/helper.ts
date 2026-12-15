@@ -459,20 +459,34 @@ export const restoreHiddenSegmentSurveyIds = async (
  * Restricted survey in a segment's survey-interaction filters (`collectAddedFilterSurveyIds`), whoever
  * writes, administrators included. A reference already stored keeps working. The one exception is a
  * survey's own private segment, which may name that survey itself (`ownSurveyIds`). The public v3 survey
- * writes and the MCP targeting tools do not call this. One query; draft trees are read defensively.
+ * writes and the MCP targeting tools do not call this. Only surveys the segment's `scope` can name count
+ * (`getRestrictedSurveyIds`): a foreign id is left to the write's own checks, so its answer doesn't depend
+ * on what it names. Its `directoryId` is read when left out. Draft trees are read defensively.
  * @throws {SegmentRuleRefusedError} When the write adds a Restricted survey
  */
 export const assertNoAddedRestrictedSurveyReferences = async (
   filters: unknown,
   storedFilters: unknown,
-  ownSurveyIds: ReadonlyArray<string> = []
+  {
+    ownSurveyIds = [],
+    workspaceIds,
+    directoryId,
+  }: {
+    ownSurveyIds?: ReadonlyArray<string>;
+    workspaceIds: readonly string[];
+    directoryId?: string | null;
+  }
 ): Promise<void> => {
   const own = new Set(ownSurveyIds);
   const added = collectAddedFilterSurveyIds(filters as TBaseFilters, storedFilters as TBaseFilters).filter(
     (surveyId) => !own.has(surveyId)
   );
   if (added.length === 0) return;
-  if ((await getRestrictedSurveyIds(added)).length > 0) {
+  const scopeDirectoryId =
+    directoryId === undefined
+      ? ((await getWorkspaceContactDirectory(workspaceIds[0]))?.id ?? null)
+      : directoryId;
+  if ((await getRestrictedSurveyIds(added, { workspaceIds, directoryId: scopeDirectoryId })).length > 0) {
     throw new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
   }
 };

@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
@@ -14,13 +15,17 @@ import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/us
 import { contactQueryKeys } from "../../lib/query-keys";
 import { DEFAULT_SEGMENT_SORT, SEGMENT_SORT_VALUES, listSegments } from "../lib/v3-segments-client";
 import { EditSegmentModal } from "./edit-segment-modal";
-import { buildSegmentActivitySummaryFromSegments } from "./segment-activity-utils";
+import { buildSegmentActivitySummaryFromSegments, findSegmentToEdit } from "./segment-activity-utils";
 import { generateSegmentTableColumns } from "./segment-table-columns";
 
 const SEGMENTS_PER_PAGE = 50;
 
 interface SegmentTableProps {
-  /** Every segment, private ones included: what the edit modal's activity summary reads. */
+  /**
+   * Every segment, private ones included, as the app reads them for this viewer: what the edit modal
+   * edits (ENG-7539: its filters carry `hiddenSurveyCount`, which the v3 list rows leave out) and what its
+   * activity summary reads.
+   */
   allSegments: TSegmentWithSurveyRefs[];
   /** The public segments, for the edit modal's segment picker. */
   segments: TSegmentWithSurveyRefs[];
@@ -45,7 +50,9 @@ export function SegmentTable({
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const queryClient = useQueryClient();
-  const [editingSegment, setEditingSegment] = useState<TSegmentWithSurveyRefs | null>(null);
+  const router = useRouter();
+  const [editingSegmentId, setEditingSegmentId] = useState<string | null>(null);
+  const editingSegment = editingSegmentId ? findSegmentToEdit(editingSegmentId, allSegments) : null;
 
   const tableState = useTableUrlState({
     properties: [],
@@ -135,7 +142,12 @@ export function SegmentTable({
           isLoading={query.isLoading}
           hasFilters={tableState.search.trim().length > 0}
           onClearFilters={tableState.clearFilters}
-          onRowClick={(row) => setEditingSegment(row.original)}
+          onRowClick={(row) => {
+            setEditingSegmentId(row.original.id);
+            // A segment the page's set doesn't hold yet (created since it loaded) opens once the refresh
+            // brings it.
+            if (!findSegmentToEdit(row.original.id, allSegments)) router.refresh();
+          }}
           isExpanded
           emptyContent={
             <div className="flex h-24 items-center justify-center">
@@ -151,7 +163,7 @@ export function SegmentTable({
       {editingSegment && (
         <EditSegmentModal
           open={!!editingSegment}
-          setOpen={(open) => !open && setEditingSegment(null)}
+          setOpen={(open) => !open && setEditingSegmentId(null)}
           currentSegment={editingSegment}
           activitySummary={buildSegmentActivitySummaryFromSegments(editingSegment, allSegments)}
           contactAttributeKeys={contactAttributeKeys}

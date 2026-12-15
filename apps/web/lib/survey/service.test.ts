@@ -4530,6 +4530,142 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
     );
   });
 
+  // CodeRabbit 4928619069: a full save is held to `ZSurvey`, which a locked rule holding no visible survey
+  // fails until its hidden surveys are back. Goes through the real validation, not a draft save.
+  test.each([
+    ["a legacy write", {}],
+    ["a write with its Embedded Data", { embeddedFields: [] }],
+  ])(
+    "a full save (%s) takes back a locked rule holding no survey the member sees, then holds it to ZSurvey",
+    async (_label, extra) => {
+      storeSegment(interaction([restrictedId]));
+      // The stored survey is live, like the save.
+      prisma.survey.findUnique.mockReset();
+      prisma.survey.findUnique.mockResolvedValueOnce({
+        ...mockSurveyOutput,
+        status: "inProgress",
+        segment: {
+          id: segmentId,
+          title: "seg",
+          description: null,
+          isPrivate: true,
+          filters: interaction([restrictedId]),
+          workspaceId: updateSurveyInput.workspaceId,
+          surveys: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as never);
+      const [base] = interaction([]);
+      const redacted = [
+        { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+      ];
+      const fullSave = (filters: unknown) =>
+        updateSurveyInternal(
+          {
+            ...updateSurveyInput,
+            ...extra,
+            status: "inProgress",
+            type: "app",
+            segment: {
+              id: segmentId,
+              title: "seg",
+              description: null,
+              isPrivate: true,
+              filters,
+              workspaceId: updateSurveyInput.workspaceId,
+              surveys: [],
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          } as Parameters<typeof updateSurveyInternal>[0],
+          false,
+          { targetingActor: MEMBER_TARGETING_ACTOR }
+        );
+
+      await fullSave(redacted);
+
+      expect(prisma.segment.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { filters: interaction([restrictedId]) } })
+      );
+    }
+  );
+
+  // A shared segment is only linked by a survey save, never written from it, so its redacted locked rule
+  // (no survey the member sees) must not fail the stored-form check.
+  test("a full save keeps a shared segment whose locked rule holds no survey the member sees", async () => {
+    storeSegment(interaction([restrictedId]));
+    const [base] = interaction([]);
+    const redacted = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+    const sharedSegment = {
+      id: segmentId,
+      title: "Shared segment",
+      description: null,
+      isPrivate: false,
+      workspaceId: updateSurveyInput.workspaceId,
+      surveys: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    prisma.survey.findUnique.mockReset();
+    prisma.survey.findUnique.mockResolvedValueOnce({
+      ...mockSurveyOutput,
+      status: "inProgress",
+      segment: { ...sharedSegment, filters: interaction([restrictedId]) },
+    } as never);
+
+    await expect(
+      updateSurveyInternal(
+        {
+          ...updateSurveyInput,
+          embeddedFields: [],
+          status: "inProgress",
+          type: "app",
+          segment: { ...sharedSegment, filters: redacted },
+        } as Parameters<typeof updateSurveyInternal>[0],
+        false,
+        { targetingActor: MEMBER_TARGETING_ACTOR }
+      )
+    ).resolves.toBeDefined();
+    expect(prisma.segment.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ filters: expect.anything() }) })
+    );
+  });
+
+  test("a full save refuses a rule that holds no survey and isn't a stored locked rule", async () => {
+    storeSegment([]);
+    const [base] = interaction([]);
+    const forged = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+
+    await expect(
+      updateSurveyInternal(
+        {
+          ...updateSurveyInput,
+          status: "inProgress",
+          type: "app",
+          segment: {
+            id: segmentId,
+            title: "seg",
+            description: null,
+            isPrivate: true,
+            filters: forged,
+            workspaceId: updateSurveyInput.workspaceId,
+            surveys: [],
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        } as Parameters<typeof updateSurveyInternal>[0],
+        false,
+        { targetingActor: MEMBER_TARGETING_ACTOR }
+      )
+    ).rejects.toThrow(ValidationError);
+    expect(prisma.segment.updateMany).not.toHaveBeenCalled();
+  });
+
   test("restores a locked mixed rule saved unchanged, without counting its hidden survey as added", async () => {
     const visibleId = "clvisible000000000000000001";
     storeSegment(interaction([visibleId, restrictedId]));
