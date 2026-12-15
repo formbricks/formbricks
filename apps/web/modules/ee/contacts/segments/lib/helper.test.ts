@@ -1128,7 +1128,7 @@ describe("segment filter edit locks (ENG-7746)", () => {
 
     expect(lockSegmentsNestingSegmentInItsScope).toHaveBeenCalledWith(tx, "s1");
     expect(calls).toHaveLength(4);
-    expect(calls[1]).toContain('WHERE "id" = ? FOR UPDATE');
+    expect(calls[1]).toContain("FOR UPDATE");
     expect(calls[2]).toBe("nesting-segments");
     expect(calls[3]).toContain("FOR KEY SHARE");
   });

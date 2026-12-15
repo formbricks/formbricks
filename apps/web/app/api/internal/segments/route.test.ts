@@ -847,23 +847,27 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.lockSegmentForFilterEdit.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.getSurveyIdsTargetedThroughNesting.mock.invocationCallOrder.at(-1)!
     );
-    // Only the survey the pre-check didn't cover is looked up again.
+    // The re-check reads through the write's transaction, the connected survey included.
     expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenLastCalledWith(
       WORKSPACE_ID,
-      [SURVEY_2_ID],
-      visibleWhere
+      [SURVEY_ID, SURVEY_2_ID],
+      visibleWhere,
+      FILTER_TX
     );
     expect(mocks.updateSegment).not.toHaveBeenCalled();
   });
 
-  test("writes a filter change when the re-check under the locks finds no survey the pre-check missed", async () => {
+  test("writes a filter change when the re-check under the locks finds every targeted survey writable", async () => {
     mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ filters: [] }));
     mocks.getSurveyIdsTargetedThroughNesting.mockResolvedValue([SURVEY_2_ID]);
 
     expect((await update({ filters: FILTERS })).status).toBe(200);
     expect(mocks.getSurveyIdsTargetedThroughNesting).toHaveBeenLastCalledWith(SEGMENT_ID, FILTER_TX);
-    // SURVEY_2_ID was checked before the locks: no second lookup.
-    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledOnce();
+    expect(mocks.getOtherWorkspaceSurveyIds).toHaveBeenLastCalledWith(
+      WORKSPACE_ID,
+      [SURVEY_ID, SURVEY_2_ID],
+      FILTER_TX
+    );
     expect(mocks.updateSegment).toHaveBeenCalledOnce();
   });
 

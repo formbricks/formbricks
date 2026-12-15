@@ -54,6 +54,7 @@ import {
   prepareEditedSegmentFilters,
 } from "@/modules/ee/contacts/segments/lib/segment-write-rules";
 import {
+  type TSegmentUpdateOptions,
   type TSegmentWithDirectory,
   cloneSegment,
   createSegment,
@@ -190,6 +191,9 @@ const requireSurveyWrite = async (
     ? null
     : problemForbidden(requestId, undefined, instance);
 
+/** The caller's survey-visibility clause (`getUserVisibleSurveyWhere`). */
+type TVisibleSurveyWhere = Awaited<ReturnType<typeof getUserVisibleSurveyWhere>>;
+
 /**
  * ENG-7269: `survey.write` on every survey of the caller's workspace a segment write targets, the ones it is
  * already connected to included — its stored filters are their targeting (`hasUnwritableTargetedSurveys`,
@@ -198,7 +202,7 @@ const requireSurveyWrite = async (
 const requireTargetSurveyWrite = async (
   surveyIds: ReadonlyArray<string>,
   workspaceId: string,
-  visibleSurveyWhere: Awaited<ReturnType<typeof getUserVisibleSurveyWhere>>,
+  visibleSurveyWhere: TVisibleSurveyWhere,
   { requestId, instance }: TRequestContext
 ): Promise<Response | null> =>
   (await hasUnwritableTargetedSurveys(surveyIds, { workspaceScope: workspaceId, visibleSurveyWhere }))
@@ -308,39 +312,34 @@ export async function createSegmentOperation({
  * ENG-7746: a filter change re-checks recursion under the locks a v3 edit takes, so an app edit and a v3
  * edit that would nest each other never both commit (the caller's check read before any lock).
  *
- * ENG-7797: under the same locks, which include the segments that directly nest this one, it also reads
- * again the surveys it targets through nesting. A survey attached to a parent after the caller's check,
- * and not checked by it, needs `survey.write` as well, or the write is refused as the check refuses it.
- * A grandparent gaining its nesting edge meanwhile is not covered (the v3 PATCH has the same residual).
+ * ENG-7797: under the same locks, which include the segments that directly nest this one, it checks the
+ * surveys it targets again, as a v3 edit does: the connected ones and those it now reaches through
+ * nesting, all read through `tx`. A survey attached to a parent after the caller's check needs
+ * `survey.write` as well, or the write is refused as the check refuses it. A grandparent gaining its
+ * nesting edge meanwhile is not covered (the v3 PATCH has the same residual).
  */
 async function writeSegmentUpdate(
   segment: { id: string; workspaceId: string; directoryId: string | null },
   data: TSegmentUpdateInput,
-  {
-    guards,
-    checkedSurveyIds,
-    visibleSurveyWhere,
-  }: {
-    guards: Parameters<typeof updateSegment>[2];
-    /** The surveys the caller's check already found writable. */
-    checkedSurveyIds: ReadonlyArray<string>;
-    visibleSurveyWhere: Awaited<ReturnType<typeof getUserVisibleSurveyWhere>>;
-  }
+  guards: TSegmentUpdateOptions & { connectedSurveyIds: ReadonlyArray<string> },
+  visibleSurveyWhere: TVisibleSurveyWhere
 ): Promise<TSegment> {
   const { id: segmentId, workspaceId, directoryId } = segment;
   const { filters } = data;
   if (!filters) return updateSegment(segmentId, data, guards);
-  const checked = new Set(checkedSurveyIds);
   return retryOnDeadlock(
     () =>
       prisma.$transaction(async (tx) => {
         await lockSegmentForFilterEdit(tx, { segmentId, scopeId: directoryId ?? workspaceId, filters });
         await checkForRecursiveSegmentFilter(filters, segmentId, workspaceId, tx);
         const nestingSurveyIds = await getSurveyIdsTargetedThroughNesting(segmentId, tx);
-        const unchecked = nestingSurveyIds.filter((surveyId) => !checked.has(surveyId));
+        const targetedSurveyIds = [...new Set([...guards.connectedSurveyIds, ...nestingSurveyIds])];
         if (
-          unchecked.length > 0 &&
-          (await hasUnwritableTargetedSurveys(unchecked, { workspaceScope: workspaceId, visibleSurveyWhere }))
+          await hasUnwritableTargetedSurveys(
+            targetedSurveyIds,
+            { workspaceScope: workspaceId, visibleSurveyWhere },
+            tx
+          )
         ) {
           throw new OperationNotAllowedError(TARGETS_UNWRITABLE_SURVEYS_MESSAGE);
         }
@@ -422,9 +421,8 @@ export async function updateSegmentOperation({
     // every survey on a segment that nests it, so a write needs `survey.write` on each — the ones this body
     // connects included. The write itself is conditional on the directly connected set.
     const connectedSurveyIds = [...new Set([...oldObject.surveys, ...(body.surveys ?? [])])];
-    const targetedSurveyIds = [...new Set([...connectedSurveyIds, ...nestingSurveyIds])];
     const refused = await requireTargetSurveyWrite(
-      targetedSurveyIds,
+      [...new Set([...connectedSurveyIds, ...nestingSurveyIds])],
       workspaceId,
       visibleSurveyWhere,
       context
@@ -468,11 +466,8 @@ export async function updateSegmentOperation({
     updated = await writeSegmentUpdate(
       { id: segmentId, workspaceId, directoryId: oldObject.directoryId },
       data,
-      {
-        guards,
-        checkedSurveyIds: targetedSurveyIds,
-        visibleSurveyWhere,
-      }
+      guards,
+      visibleSurveyWhere
     );
   } catch (error) {
     return updateRefusalOrThrow(error, context);

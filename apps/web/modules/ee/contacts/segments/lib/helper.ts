@@ -217,8 +217,8 @@ export const lockSegmentNestingInDirectory = async (
  * ENG-7746: the locks a segment filter edit takes before its recursion check, in the order a v3 edit takes
  * them (`app/api/v3/segments/lib/segment-operations.ts`): the directory's nesting lock
  * ({@link lockSegmentNestingInDirectory}), the segment `FOR UPDATE`, the segments that directly nest it
- * `FOR UPDATE` (ENG-7797), then the segments its filters nest `FOR KEY SHARE`, in id order. With the check run after them, two edits that together close a cycle never
- * both commit.
+ * `FOR UPDATE` (ENG-7797), then the segments its filters nest `FOR KEY SHARE`, in id order. With the
+ * check run after them, two edits that together close a cycle never both commit.
  */
 export const lockSegmentForFilterEdit = async (
   tx: Prisma.TransactionClient,

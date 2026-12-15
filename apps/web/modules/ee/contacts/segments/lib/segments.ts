@@ -358,7 +358,8 @@ export const getExistingWorkspaceSurveyIds = reactCache(
   async (
     workspaceScope: TSegmentWorkspaceScope,
     surveyIds: string[],
-    visibleSurveyWhere: Prisma.SurveyWhereInput
+    visibleSurveyWhere: Prisma.SurveyWhereInput,
+    client: Prisma.TransactionClient = prisma
   ): Promise<Set<string>> => {
     validateInputs([workspaceIdsOfScope(workspaceScope), z.array(ZId)], [surveyIds, z.array(ZId)]);
     const workspaceId = whereWorkspaceInScope(workspaceScope);
@@ -368,7 +369,7 @@ export const getExistingWorkspaceSurveyIds = reactCache(
     try {
       for (let i = 0; i < uniqueSurveyIds.length; i += SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE) {
         const batch = uniqueSurveyIds.slice(i, i + SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE);
-        const surveys = await prisma.survey.findMany({
+        const surveys = await client.survey.findMany({
           where: { workspaceId, id: { in: batch }, ...andVisibleSurveys(visibleSurveyWhere) },
           select: { id: true },
         });
@@ -436,25 +437,35 @@ export const isSegmentOfWorkspace = async (
  * outside `workspaceScope`, see `TSegmentWorkspaceScope`). A
  * shared segment's survey-interaction filters can name them (decision 24); the editor shows each as
  * "Survey in another workspace" and keeps it. Ids only: the caller may not see those surveys, so their
- * names never leave the server. Empty for a workspace with no directory.
+ * names never leave the server. Empty for a workspace with no directory. Pass `client` to read inside a
+ * transaction (the write's re-check under its locks).
  */
 export const getOtherWorkspaceSurveyIds = async (
   workspaceScope: TSegmentWorkspaceScope,
-  surveyIds: string[]
+  surveyIds: string[],
+  client: Prisma.TransactionClient = prisma
 ): Promise<string[]> => {
   const workspaceIds = workspaceIdsOfScope(workspaceScope);
   validateInputs([workspaceIds, z.array(ZId)], [surveyIds, z.array(ZId)]);
   const uniqueSurveyIds = Array.from(new Set(surveyIds));
   if (uniqueSurveyIds.length === 0) return [];
   // Every workspace of a scope is on the same directory.
-  const directory = await getWorkspaceContactDirectory(workspaceIds[0]);
+  const directory =
+    client === prisma
+      ? await getWorkspaceContactDirectory(workspaceIds[0])
+      : (
+          await client.workspace.findUnique({
+            where: { id: workspaceIds[0] },
+            select: { contactDirectory: { select: { id: true } } },
+          })
+        )?.contactDirectory;
   if (!directory) return [];
   try {
     const otherWorkspaceSurveyIds: string[] = [];
     for (let i = 0; i < uniqueSurveyIds.length; i += SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE) {
       const batch = uniqueSurveyIds.slice(i, i + SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE);
       // Sequential on purpose: caps concurrent database work, as getSurveyWorkspaceIdMap does.
-      const surveys = await prisma.survey.findMany({
+      const surveys = await client.survey.findMany({
         where: {
           id: { in: batch },
           workspaceId: { notIn: workspaceIds },
