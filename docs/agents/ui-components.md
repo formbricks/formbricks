@@ -24,6 +24,52 @@ to `RAW_CONTROL_FILES` in `apps/web/oxlint.config.ts`. Icons come from
 destructive variant is for the confirm step of a delete, and the two AI variants are for actions that call a
 model.
 
+## Rules
+
+Each rule names the component that carries it as its default, so a call site gets it right without props.
+`/code-review`'s Standards pass checks a diff that touches JSX in `apps/web` against them.
+
+- **One primary action.** A view shows at most one `default` button, the AI variants aside. A settings page
+  with several forms gives each form a `secondary` Save, enabled once that form changed, and the verb is
+  "Save". Editor headers (survey, Creatives, workflows) use one button size.
+- **Destructive only to confirm.** A delete trigger on a page is `secondary`; `destructive` is the confirm
+  button of `delete-dialog`.
+- **Dialogs.** Footer buttons are default size: Cancel `secondary` on the left, the confirm on the right,
+  repeating the trigger's verb ("Delete response"). A confirmation title is a question ("Delete this
+  response?"). `confirmation-modal` and `delete-dialog` draw this; a custom dialog footer copies it.
+- **Tooltips.** `tooltip` and `info-tooltip` are dark and open after 500 ms; no call site passes
+  `delayDuration`. An icon-only button gets a tooltip, never a native `title`. A disabled control stays in
+  place with a lock icon, and the reason is its tooltip, not a line of text.
+- **Toasts.** One line. At most one action, drawn by `action-toast` (`actionToast.success/error`) as a `secondary` `sm` button. A
+  status toast repeats the verb ("Survey paused").
+- **Status.** `getStatusBadge` (`survey-status-indicator`) is the one map from a status to a `badge` (word and colour), drawn by `StatusBadge`, used by every list,
+  summary and detail view. Where status can change, a `secondary` button names the action ("Pause survey",
+  "Resume survey", "Reopen survey"); the workflow editor keeps its status as its one primary control.
+- **Editor panels.** A folding card in an editor is `editor-panel`: icon, sentence-case title, and when closed a
+  one-line summary of its values or the default it falls back to ("Off", "Workspace default"); never a check
+  mark. A card with a problem shows the attention dot and opens when a publish is refused for it.
+- **Conditions.** `conditions-editor` has one layout, the sentence layout. Rules lead with "If", filters with
+  "Where". Segments keep their own editor.
+- **Form fields.** Label, help, control, error, in that order; the help is `FormDescription` (12px), the error
+  `FormError`.
+- **Table row actions.** A text action is `secondary` `sm`; an icon-only action is a `ghost` icon button with a
+  tooltip.
+- **Recall.** A recall chip is teal (`border-teal-200 bg-teal-50`, `@` in `text-teal-600`), as `editor`'s
+  `recall-node.tsx` draws it.
+- **Wording.** Labels, titles and buttons are sentence case; proper nouns, product names and acronyms keep
+  their capitals.
+
+Deliberate exceptions, each for its reason:
+
+- The integration edit modals (Notion, Airtable, Google Sheets, Slack) keep a `destructive` Delete in the
+  footer: it deletes at once, with no confirm step.
+- A warning title that explains a consequence stays a statement ("This survey can't be deleted").
+- A switch or checkbox row (`advanced-option-toggle`) keeps its label and help beside the control.
+- A native `title` stays where it is the full text of a cut-off label (table cells, chips, select items) and
+  on iframes.
+- Block, welcome and ending cards in the survey editor are the question list, not settings panels, and keep
+  their own header.
+
 The design system artifact (https://claude.ai/artifact/HaswgR1B3Wttfihn5r8dzF) shows the components rendered
 live with their guidelines, colour and type tokens. It is a snapshot synced from this folder; when the two
 disagree, the code is right.
@@ -46,6 +92,7 @@ disagree, the code is right.
 | Row of icon-only actions with tooltips                            | `iconbar`                                                                    |
 | Outline of steps and branches                                     | `flow-outline`                                                               |
 | Editor top bar: back, name renamed in place, actions; editor tabs | `editor-menu-bar`, `editor-tab-bar`                                          |
+| Folding card in an editor: icon, title, summary while closed      | `editor-panel`                                                               |
 
 ### Lists and tables
 
@@ -61,18 +108,18 @@ disagree, the code is right.
 
 ### Actions and status
 
-| Need                                | Use                                   |
-| ----------------------------------- | ------------------------------------- |
-| Any button, link styled as a button | `button`                              |
-| Status word in a pill               | `badge`                               |
-| Survey status dot or pill           | `survey-status-indicator`             |
-| Copyable ID                         | `id-badge`                            |
-| Response tag chip, tag picker       | `tag`, `tags-combobox`, `default-tag` |
-| Data type of a field                | `data-type-badge`                     |
-| Keyboard shortcut                   | `kbd`                                 |
-| Person or user avatar               | `avatars`                             |
-| Progress                            | `progress-bar`                        |
-| AI mark, model activity             | `ai`                                  |
+| Need                                                  | Use                                                                               |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Any button, link styled as a button                   | `button`                                                                          |
+| Status word in a pill                                 | `badge`                                                                           |
+| Status badge (any status), button that changes status | `survey-status-indicator` (`StatusBadge`, `getStatusBadge`, `StatusActionButton`) |
+| Copyable ID                                           | `id-badge`                                                                        |
+| Response tag chip, tag picker                         | `tag`, `tags-combobox`, `default-tag`                                             |
+| Data type of a field                                  | `data-type-badge`                                                                 |
+| Keyboard shortcut                                     | `kbd`                                                                             |
+| Person or user avatar                                 | `avatars`                                                                         |
+| Progress                                              | `progress-bar`                                                                    |
+| AI mark, model activity                               | `ai`                                                                              |
 
 ### Forms
 
@@ -111,6 +158,7 @@ disagree, the code is right.
 | Hint on hover; info icon with help text; full text of a truncated label         | `tooltip`, `info-tooltip`                                                                                |
 | Inline message: info, warning, error, success                                   | `alert`                                                                                                  |
 | Toast                                                                           | `react-hot-toast` (`toast.success`, `toast.error`); the mount is `toaster-client`                        |
+| Toast that offers one action (Undo, Try again, a link)                          | `action-toast` (`actionToast.success`, `actionToast.error`)                                              |
 | Error page body                                                                 | `error-component`                                                                                        |
 | Feature behind a plan (Upsell access)                                           | `UpsellCard`, `UpsellInline` in `@/modules/upsell/components` (Hidden: `notFound()`)                     |
 | Banners for plan limits and storage setup                                       | `limits-reached-banner`, `pending-downgrade-banner`, `storage-not-configured-toast`, `no-mobile-overlay` |
