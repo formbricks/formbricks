@@ -117,6 +117,32 @@ describe("survey refinement (blocks model)", () => {
     );
   });
 
+  test.each(["http://example.com", "HTTPS://EXAMPLE.COM/path", "mailto:hello@example.com", "tel:+123456789"])(
+    "accepts an external CTA with the formatted button URL %s",
+    (buttonUrl) => {
+      const survey = fixtureWith((s) => {
+        const { element } = locate(s, "learn_more");
+        element.buttonExternal = true;
+        element.ctaButtonLabel = i18n("Read more");
+        element.buttonUrl = buttonUrl;
+      });
+      expect(issuesOf(survey)).toEqual([]);
+    }
+  );
+
+  test("refuses an external CTA with a malformed button URL", () => {
+    expectElementIssue(
+      "learn_more",
+      (element) => {
+        element.buttonExternal = true;
+        element.ctaButtonLabel = i18n("Read more");
+        element.buttonUrl = "tel:call-us";
+      },
+      "buttonUrl",
+      (where) => `Element ${where}: tel: link must include a valid phone number`
+    );
+  });
+
   describe("Maximum ranked (ENG-7428)", () => {
     const withRules =
       (rules: { type: string; params: Record<string, unknown> }[]) => (element: Record<string, unknown>) => {
@@ -319,6 +345,32 @@ describe("survey refinement (questions model)", () => {
     expect(issuesOf(survey)).toContainEqual({
       path: "blocks",
       message: "Survey cannot have both questions and blocks. Use one model.",
+    });
+  });
+
+  test.each(["http://example.com", "mailto:hello@example.com", "tel:+123456789"])(
+    "accepts a CTA question with the formatted button URL %s",
+    (buttonUrl) => {
+      const survey = legacy({
+        type: TSurveyQuestionTypeEnum.CTA,
+        buttonExternal: true,
+        buttonUrl,
+        ctaButtonLabel: i18n("Open"),
+      });
+      expect(issuesOf(survey)).toEqual([]);
+    }
+  );
+
+  test("refuses a CTA question with a malformed button URL", () => {
+    const survey = legacy({
+      type: TSurveyQuestionTypeEnum.CTA,
+      buttonExternal: true,
+      buttonUrl: "tel:call-us",
+      ctaButtonLabel: i18n("Open"),
+    });
+    expect(issuesOf(survey)).toContainEqual({
+      path: "questions.1.buttonUrl",
+      message: "Question 2: tel: link must include a valid phone number",
     });
   });
 });

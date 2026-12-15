@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isWebUrl } from "./web-url";
 
 export const ZBoolean = z.boolean();
 
@@ -35,27 +36,6 @@ export const ZStorageUrl = z.string().refine(
     error: "Must be a valid http(s) URL or a relative storage path (/storage/...)",
   }
 );
-
-/**
- * True when a user-authored link target is safe to hand to `window.open()`, `location.replace()` or an
- * `href`.
- *
- * `z.url()` only checks that the value parses as a URL, and `new URL()` happily accepts `javascript:`,
- * `data:` and `vbscript:` — so validating a link field with `z.url()` turns it into stored XSS. Parsing
- * (rather than a prefix/regex test) also normalizes obfuscated schemes such as `java\tscript:`, which a
- * `startsWith` check would wave through.
- *
- * The scheme set is an allowlist: `http`/`https` for web links, plus `mailto` and `tel`, which are
- * legitimate CTA targets, cannot execute script, and are already tolerated by `safeUrlRefinement`.
- */
-export const isSafeLinkUrl = (url: string): boolean => {
-  try {
-    const { protocol } = new URL(url.trim());
-    return protocol === "https:" || protocol === "http:" || protocol === "mailto:" || protocol === "tel:";
-  } catch {
-    return false;
-  }
-};
 
 export const ZNumber = z.number();
 
@@ -102,28 +82,6 @@ export const ZEndingCardUrl = z.string().superRefine((url, ctx) => {
   endingCardUrlRefinement(url, ctx);
 });
 
-const DOMAIN_LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
-const TOP_LEVEL_DOMAIN = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
-
-const isIPv4 = (hostname: string): boolean => {
-  const parts = hostname.split(".");
-  return (
-    parts.length === 4 &&
-    parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255 && part === String(Number(part)))
-  );
-};
-
-// `hostname` as `new URL` normalises it: lower-cased, unicode already punycoded, IPv6 in brackets.
-const isValidHostname = (hostname: string): boolean => {
-  if (hostname === "localhost" || isIPv4(hostname)) return true;
-  if (hostname.startsWith("[") && hostname.endsWith("]")) return true;
-
-  const labels = hostname.split(".");
-  if (labels.length < 2) return false;
-  const topLevelDomain = hostname.slice(hostname.lastIndexOf(".") + 1);
-  return labels.every((label) => DOMAIN_LABEL.test(label)) && TOP_LEVEL_DOMAIN.test(topLevelDomain);
-};
-
 const RECALL_TOKEN_START = /#recall:[A-Za-z0-9_-]+\/fallback:/y;
 
 // Replaces each complete `#recall:<id>/fallback:<value>#` token with its fallback, the way the survey
@@ -150,38 +108,50 @@ const resolveRecallFallbacks = (url: string): string => {
   return resolved + url.slice(copiedUpTo);
 };
 
-export const endingCardUrlRefinement = (url: string, ctx: z.RefinementCtx): void => {
-  // Trim the URL to handle trailing/leading spaces
+const INVALID_WEB_URL = "URL must be a valid web address, like https://example.com";
+
+/**
+ * The issue with a web URL, or null when it is a valid `http://` / `https://` address. With
+ * `allowDynamicRecallHost` (ending cards), a host made entirely of recall values with no fallback is
+ * unknown until the survey runs and is left alone; a fallback is where a respondent without the value
+ * lands, so that is the host checked.
+ */
+const getWebUrlIssue = (
+  url: string,
+  { allowDynamicRecallHost = false }: { allowDynamicRecallHost?: boolean } = {}
+): string | null => {
   const trimmedUrl = url.trim();
-  const protocol = ["https://", "http://"].find((prefix) => trimmedUrl.startsWith(prefix));
+  const protocol = ["https://", "http://"].find((prefix) => trimmedUrl.toLowerCase().startsWith(prefix));
+  if (!protocol) return "URL must start with http:// or https://";
 
-  if (!protocol) {
-    ctx.addIssue({
-      code: "custom",
-      message: "URL must start with http:// or https://",
-    });
-    return;
+  // Normalize a standard case-insensitive scheme so the shared validator sees the canonical form;
+  // the stored value is left as the author wrote it.
+  const normalizedUrl = `${protocol}${trimmedUrl.slice(protocol.length)}`;
+
+  if (allowDynamicRecallHost) {
+    const resolvedUrl = resolveRecallFallbacks(normalizedUrl);
+    const hostIsFullyDynamic =
+      normalizedUrl.startsWith(`${protocol}#recall:`) &&
+      /^(?:[/?#]|$)/.test(resolvedUrl.slice(protocol.length));
+    if (resolvedUrl !== normalizedUrl && hostIsFullyDynamic) return null;
+
+    // A recall fallback is plain text and may carry spaces (`nbsp` in the token) in the path, query or
+    // fragment. Encode them before the whole-URL validator, which rejects raw whitespace; a space in
+    // the host becomes `%20` there and still fails the hostname check.
+    const encodedUrl = resolvedUrl.replaceAll(" ", "%20");
+    return isWebUrl(encodedUrl) ? null : INVALID_WEB_URL;
   }
 
-  // The fallback is where a respondent without the value lands, so that is the host to check. Only a
-  // host made entirely of recall values with no fallback is unknown until the survey runs.
-  const resolvedUrl = resolveRecallFallbacks(trimmedUrl);
-  const hostIsFullyDynamic =
-    trimmedUrl.startsWith(`${protocol}#recall:`) && /^(?:[/?#]|$)/.test(resolvedUrl.slice(protocol.length));
-  if (resolvedUrl !== trimmedUrl && hostIsFullyDynamic) return;
+  // CTA links require a literal host: recall values may appear after it (path, query, fragment), where
+  // they do not change the destination's origin, but not in the host itself — matching the element
+  // schema and runtime gate, which cannot resolve them.
+  return isWebUrl(normalizedUrl) ? null : INVALID_WEB_URL;
+};
 
-  let hostname: string;
-  try {
-    hostname = new URL(resolvedUrl).hostname;
-  } catch {
-    hostname = "";
-  }
-
-  if (!isValidHostname(hostname)) {
-    ctx.addIssue({
-      code: "custom",
-      message: "URL must be a valid web address, like https://example.com",
-    });
+export const endingCardUrlRefinement = (url: string, ctx: z.RefinementCtx): void => {
+  const message = getWebUrlIssue(url, { allowDynamicRecallHost: true });
+  if (message) {
+    ctx.addIssue({ code: "custom", message });
   }
 };
 
@@ -193,13 +163,14 @@ export const ZEndingCardButtonLink = z.string().superRefine((url, ctx) => {
 
 export const endingCardButtonLinkRefinement = (url: string, ctx: z.RefinementCtx): void => {
   const trimmedUrl = url.trim();
+  const scheme = URL_SCHEME.exec(trimmedUrl)?.[1]?.toLowerCase();
 
-  if (trimmedUrl.startsWith("http://") || trimmedUrl.startsWith("https://")) {
+  if (scheme === "http" || scheme === "https") {
     endingCardUrlRefinement(url, ctx);
     return;
   }
 
-  if (!trimmedUrl.startsWith("mailto:")) {
+  if (scheme !== "mailto") {
     ctx.addIssue({
       code: "custom",
       message: "URL must start with http://, https:// or mailto:",
@@ -207,12 +178,9 @@ export const endingCardButtonLinkRefinement = (url: string, ctx: z.RefinementCtx
     return;
   }
 
-  const recipients = trimmedUrl.slice("mailto:".length).split("?")[0];
-  if (!areMailtoRecipientsValid(recipients)) {
-    ctx.addIssue({
-      code: "custom",
-      message: "mailto: link must include a valid email address",
-    });
+  const message = getMailtoIssue(trimmedUrl);
+  if (message) {
+    ctx.addIssue({ code: "custom", message });
   }
 };
 
@@ -259,135 +227,77 @@ const areMailtoRecipientsValid = (recipients: string): boolean => {
   return decoded.split(",").every(isMailtoRecipientValid);
 };
 
-/** Simple IPv4 validation instead of complex regex: four dot-separated numbers from 0 to 255. */
-const isIpv4Address = (parts: string[]): boolean =>
-  parts.length === 4 &&
-  parts.every((part) => {
-    const num = parseInt(part, 10);
-    return !isNaN(num) && num >= 0 && num <= 255 && part === num.toString();
-  });
+const getMailtoIssue = (url: string): string | null => {
+  const recipients = url.slice("mailto:".length).split("?")[0];
+  return areMailtoRecipientsValid(recipients) ? null : "mailto: link must include a valid email address";
+};
+
+// RFC 3966 subscriber with optional parameters (`;ext=123`), without whitespace. A recall fallback is
+// resolved first, the way the survey does at runtime, so a hidden field can hold the number.
+const TEL_URI_BODY = /^\+?[0-9](?:[0-9().-]*[0-9])?(?:;[a-z0-9-]+=[a-z0-9.+-]+)*$/i;
+
+const getTelIssue = (url: string): string | null => {
+  const resolvedUrl = resolveRecallFallbacks(url);
+  const number = resolvedUrl.slice("tel:".length);
+  return TEL_URI_BODY.test(number) ? null : "tel: link must include a valid phone number";
+};
+
+const SAFE_LINK_SCHEME_ERROR = "URL must start with http://, https://, mailto: or tel:";
+const URL_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+
+type TSafeLinkValidator = (url: string) => string | null;
+
+// The one scheme allowlist for link targets: the render-time safety gate and the write-time format
+// check both read it. `http`/`https` for web links, plus `mailto` and `tel`, which are legitimate
+// link targets and cannot execute script.
+const SAFE_LINK_VALIDATORS = new Map<string, TSafeLinkValidator>([
+  ["http:", getWebUrlIssue],
+  ["https:", getWebUrlIssue],
+  ["mailto:", getMailtoIssue],
+  ["tel:", getTelIssue],
+]);
 
 /**
- * A valid top-level domain (at least 2 characters after the last dot, for example: .com, .uk, .de,
- * etc.). It must contain valid domain characters only. Supports punycode TLDs (IDNs), which can
- * contain hyphens and numbers. The DNS label limit is 63 characters, but most TLDs are much shorter.
+ * True when a user-authored link target is safe to hand to `window.open()`, `location.replace()` or an
+ * `href`.
+ *
+ * `z.url()` only checks that the value parses as a URL, and `new URL()` happily accepts `javascript:`,
+ * `data:` and `vbscript:` — so validating a link field with `z.url()` turns it into stored XSS. Parsing
+ * (rather than a prefix/regex test) also normalizes obfuscated schemes such as `java\tscript:`, which a
+ * `startsWith` check would wave through.
+ *
+ * This is the render-time safety gate only; whether a value is a properly formatted link of one of
+ * those schemes is checked on write by `getSafeLinkUrlIssue` (`safeUrlRefinement` / `getZSafeUrl`).
  */
-const isValidTld = (tld: string): boolean =>
-  tld.length >= 2 &&
-  tld.length <= 63 &&
-  /^[a-zA-Z0-9-]+$/.test(tld) &&
-  !tld.startsWith("-") &&
-  !tld.endsWith("-");
-
-/** Whether a URL's hostname has a valid domain structure (or is localhost, IPv6 or IPv4). */
-const isValidUrlHostname = (hostname: string): boolean => {
-  // Check if it's localhost (allow for easy recall testing on self-hosted environments)
-  if (hostname === "localhost") return true;
-
-  // Check if it's an IPv6 address (simplified check for bracket notation)
-  if (hostname.startsWith("[") && hostname.endsWith("]")) {
-    const ipv6 = hostname.slice(1, -1);
-    // Basic IPv6 validation - common cases like ::1, ::, and basic hex:hex format
-    if (ipv6 === "::1" || ipv6 === "::" || /^[0-9a-fA-F:]+$/.test(ipv6)) return true;
-  }
-
-  // For regular domain names, require proper structure
-  if (!hostname.includes(".")) return false;
-
-  const parts = hostname.split(".");
-
-  if (isIpv4Address(parts)) return true;
-
-  if (!isValidTld(parts[parts.length - 1])) return false;
-
-  // Special case: if we have www.something, ensure "something" is not just a single part
-  // www.domain should be www.domain.tld (at least 3 parts total)
-  if (parts[0].toLowerCase() === "www" && parts.length < 3) return false;
-
-  // Check if all parts are valid (no empty parts between dots)
-  if (parts.some((part) => part.length === 0)) return false;
-
-  // Ensure we have at least a domain name + TLD (minimum 2 parts)
-  if (parts.length < 2) return false;
-
-  // Validate each part contains only valid domain characters
-  const domainRegex = /^[a-zA-Z0-9-]+$/;
-  return parts.every((part) => domainRegex.test(part) && !part.startsWith("-") && !part.endsWith("-"));
-};
-
-const validateMailtoUrl = (url: string, ctx: z.RefinementCtx): void => {
+export const isSafeLinkUrl = (url: string): boolean => {
   try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "mailto:") {
-      ctx.addIssue({
-        code: "custom",
-        message: "Invalid mailto URL format",
-      });
-    }
+    return SAFE_LINK_VALIDATORS.has(new URL(url.trim()).protocol);
   } catch {
-    ctx.addIssue({
-      code: "custom",
-      message: "Invalid mailto URL format",
-    });
+    return false;
   }
 };
 
-/** The hostname of `url`, or null when it does not parse. */
-const parseHostname = (url: string): string | null => {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return null;
-  }
+/**
+ * The issue with a stored link target, or null when it is properly formatted. The allowed schemes are
+ * `http://`, `https://`, `mailto:` and `tel:` — the renderer's own allowlist (`isSafeLinkUrl`) — and each
+ * has to be a real URL of that kind: a web link with a valid host (recall values may appear after it),
+ * a mailto with a valid recipient, or a tel with a phone number. The scheme itself must be literal;
+ * recall fallbacks are validated where the token can stand for a value (recipients and phone numbers).
+ */
+export const getSafeLinkUrlIssue = (url: string): string | null => {
+  const trimmedUrl = url.trim();
+  if (/\s/.test(trimmedUrl)) return "URL must not contain spaces";
+  if (trimmedUrl.startsWith(RECALL_PREFIX)) return "URL must not start with a recall value";
+
+  const scheme = URL_SCHEME.exec(trimmedUrl)?.[1]?.toLowerCase();
+  const validate = scheme ? SAFE_LINK_VALIDATORS.get(`${scheme}:`) : undefined;
+  return validate ? validate(trimmedUrl) : SAFE_LINK_SCHEME_ERROR;
 };
 
 export const safeUrlRefinement = (url: string, ctx: z.RefinementCtx): void => {
-  if (url.includes(" ") || url.endsWith(" ") || url.startsWith(" ")) {
-    ctx.addIssue({
-      code: "custom",
-      message: "URL must not contain spaces",
-    });
-  }
-
-  // early recall check for better user feedback
-  if (url.startsWith("#recall:")) {
-    ctx.addIssue({
-      code: "custom",
-      message: "URL must not start with a recall value",
-    });
-  }
-
-  // Allow localhost for easy recall testing on self-hosted environments and mailto links
-  if (!url.startsWith("https://") && !url.startsWith("http://localhost") && !url.startsWith("mailto:")) {
-    ctx.addIssue({
-      code: "custom",
-      message: "URL must start with https:// or mailto:",
-    });
-  }
-
-  // Skip further validation for mailto URLs as they have different structure
-  if (url.startsWith("mailto:")) {
-    validateMailtoUrl(url, ctx);
-    return;
-  }
-
-  const hostname = parseHostname(url);
-
-  // Check if recall information appears in the hostname (not allowed)
-  if (hostname?.includes("#recall:")) {
-    ctx.addIssue({
-      code: "custom",
-      message: "Recall information must appear after the domain, not within it",
-    });
-    return;
-  }
-
-  // Validate domain structure
-  if (hostname === null || (hostname && !isValidUrlHostname(hostname))) {
-    ctx.addIssue({
-      code: "custom",
-      message: "URL is not valid",
-    });
+  const message = getSafeLinkUrlIssue(url);
+  if (message) {
+    ctx.addIssue({ code: "custom", message });
   }
 };
 

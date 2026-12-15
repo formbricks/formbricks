@@ -2782,3 +2782,118 @@ describe("Maximum ranked on the v3 survey document (ENG-7428)", () => {
     );
   });
 });
+
+describe("prepareV3SurveyPatchInput with CTA button URLs (ENG-2586)", () => {
+  const storedCtaSurvey = (buttonUrl: string): TSurvey =>
+    ({
+      ...survey,
+      languages: survey.languages.filter((language) => language.default),
+      blocks: [
+        {
+          id: "clbk1234567890123456789012",
+          name: "Main Block",
+          elements: [
+            {
+              id: "cta1",
+              type: "cta",
+              headline: { default: "Continue" },
+              required: false,
+              buttonExternal: true,
+              buttonUrl,
+              ctaButtonLabel: { default: "Open" },
+            },
+          ],
+        },
+      ],
+    }) as unknown as TSurvey;
+
+  const ctaPatch = (buttonUrl: string) => ({
+    blocks: [
+      {
+        id: "clbk1234567890123456789012",
+        name: "Main Block",
+        elements: [
+          {
+            id: "cta1",
+            type: "cta",
+            headline: { "en-US": "Continue" },
+            required: false,
+            buttonExternal: true,
+            buttonUrl,
+            ctaButtonLabel: { "en-US": "Open" },
+          },
+        ],
+      },
+    ],
+  });
+
+  test.each([
+    "https://example.com",
+    "http://example.com/docs",
+    "mailto:support@example.com",
+    "tel:+123456789",
+  ])("accepts a patch setting the formatted CTA buttonUrl %s", (buttonUrl) => {
+    const preparation = prepareV3SurveyPatchInput(
+      storedCtaSurvey("https://example.com"),
+      ctaPatch(buttonUrl)
+    );
+
+    expect(preparation.ok).toBe(true);
+  });
+
+  test.each([
+    ["https://google", "URL must be a valid web address, like https://example.com"],
+    ["mailto:not-an-email", "mailto: link must include a valid email address"],
+    ["tel:call-us", "tel: link must include a valid phone number"],
+  ])("refuses a patch introducing a malformed CTA buttonUrl %s", (buttonUrl, reason) => {
+    const preparation = prepareV3SurveyPatchInput(
+      storedCtaSurvey("https://example.com"),
+      ctaPatch(buttonUrl)
+    );
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.origin).toBe("request");
+    expect(preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({ name: "blocks.0.elements.0.buttonUrl", reason }),
+    ]);
+  });
+
+  test("still requires a URL when a patch sets buttonExternal without one", () => {
+    const { buttonUrl: _buttonUrl, ...withoutUrl } = ctaPatch("https://example.com").blocks[0].elements[0];
+    const preparation = prepareV3SurveyPatchInput(storedCtaSurvey("https://example.com"), {
+      blocks: [{ ...ctaPatch("https://example.com").blocks[0], elements: [withoutUrl] }],
+    });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.buttonUrl",
+          reason: "Button URL is required when external button is enabled",
+        }),
+      ])
+    );
+  });
+
+  test("accepts a rename that leaves a stored malformed CTA buttonUrl untouched (ENG-3975)", () => {
+    const preparation = prepareV3SurveyPatchInput(storedCtaSurvey("tel:call-us"), { name: "Renamed" });
+
+    expect(preparation.ok).toBe(true);
+  });
+
+  test("refuses publishing a draft with a stored malformed CTA buttonUrl", () => {
+    const preparation = prepareV3SurveyPatchInput(storedCtaSurvey("tel:call-us"), { status: "inProgress" });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.origin).toBe("storedSurvey");
+    expect(preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({
+        name: "blocks.0.elements.0.buttonUrl",
+        reason: "tel: link must include a valid phone number",
+      }),
+    ]);
+  });
+});

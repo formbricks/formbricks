@@ -4,6 +4,7 @@ import {
   type TValidationRule,
   getMaxRankedCap,
   getMaxRankedIssues,
+  getSurveyCtaUrlIssues,
   getSurveyMaxRankedIssues,
 } from "./validation-rules";
 
@@ -102,5 +103,61 @@ describe("getSurveyMaxRankedIssues", () => {
       },
     ];
     expect(getSurveyMaxRankedIssues(blocks)).toEqual([]);
+  });
+});
+
+describe("getSurveyCtaUrlIssues (ENG-2586)", () => {
+  test("reports a malformed external CTA button URL at its path, across blocks", () => {
+    const blocks = [
+      { elements: [{ type: "openText" }] },
+      {
+        elements: [
+          { type: "cta", buttonExternal: false, buttonUrl: "tel:call-us" },
+          { type: "cta", buttonExternal: true, buttonUrl: "https://example.com" },
+          { type: "cta", buttonExternal: true, buttonUrl: "tel:call-us" },
+        ],
+      },
+    ];
+
+    expect(getSurveyCtaUrlIssues(blocks)).toEqual([
+      {
+        path: ["blocks", 1, "elements", 2, "buttonUrl"],
+        message: "tel: link must include a valid phone number",
+      },
+    ]);
+  });
+
+  test("skips internal CTAs and those whose required URL is still empty", () => {
+    const blocks = [
+      {
+        elements: [
+          { type: "cta", buttonExternal: true },
+          { type: "cta", buttonExternal: true, buttonUrl: "   " },
+        ],
+      },
+    ];
+    expect(getSurveyCtaUrlIssues(blocks)).toEqual([]);
+  });
+
+  test("accepts recall values after the host, including nbsp fallbacks, and refuses a dynamic host", () => {
+    const blocks = [
+      {
+        elements: [
+          {
+            type: "cta",
+            buttonExternal: true,
+            buttonUrl: "https://example.com/?name=#recall:name/fallback:JohnnbspDoe#",
+          },
+          { type: "cta", buttonExternal: true, buttonUrl: "tel:#recall:phone/fallback:+15551234567#" },
+          { type: "cta", buttonExternal: true, buttonUrl: "https://#recall:url/fallback:example.com#" },
+        ],
+      },
+    ];
+    expect(getSurveyCtaUrlIssues(blocks)).toEqual([
+      {
+        path: ["blocks", 0, "elements", 2, "buttonUrl"],
+        message: "URL must be a valid web address, like https://example.com",
+      },
+    ]);
   });
 });
