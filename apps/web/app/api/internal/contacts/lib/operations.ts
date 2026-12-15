@@ -215,6 +215,8 @@ export async function updateContactAttributesOperation({
   } catch (error) {
     const refused = refusalResponse(error, requestId, instance);
     if (refused) return refused;
+    // The save refuses an identity over the length cap before any write (ENG-1744).
+    if (error instanceof ValidationError) return problemBadRequest(requestId, error.message, { instance });
     throw error;
   }
 

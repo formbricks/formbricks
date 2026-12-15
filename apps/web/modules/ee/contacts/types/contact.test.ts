@@ -979,3 +979,63 @@ describe("email directory messages stay as before", () => {
     ).toBe("Email attribute is required");
   });
 });
+
+// ENG-1744: an identity over 500 characters is refused, never truncated; a longer custom value is let
+// through to the write, which stores it cut to 500 characters.
+describe("identity value length (ENG-1744)", () => {
+  const workspaceId = "cld1234567890abcdef123456";
+  const overlong = "x".repeat(501);
+  const bulkAttribute = (key: string, value: string) => ({ attributeKey: { key, name: key }, value });
+  const messagesOf = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
+    result.error?.issues.map((issue) => issue.message) ?? [];
+
+  test.each(["userId", "email"])("the v2 create request refuses an overlong %s", (key) => {
+    const result = ZContactCreateRequest.safeParse({ workspaceId, attributes: { [key]: overlong } });
+    expect(messagesOf(result)).toContain(`${key} must be at most 500 characters`);
+  });
+
+  test("the v2 create request accepts a 500-character userId and a longer custom value", () => {
+    expect(
+      ZContactCreateRequest.safeParse({
+        workspaceId,
+        attributes: { userId: "u".repeat(500), notes: "n".repeat(9000) },
+      }).success
+    ).toBe(true);
+  });
+
+  test.each(["userId", "email"])("the v2 bulk request refuses an overlong %s, naming the contact", (key) => {
+    const result = ZContactBulkUploadRequest.safeParse({
+      workspaceId,
+      contacts: [
+        { attributes: [bulkAttribute("firstName", "J")] },
+        { attributes: [bulkAttribute(key, overlong)] },
+      ],
+    });
+    expect(messagesOf(result)).toContain(`${key} must be at most 500 characters for contact at index 1`);
+  });
+
+  test("the v2 bulk request accepts a longer custom value", () => {
+    expect(
+      ZContactBulkUploadRequest.safeParse({
+        workspaceId,
+        contacts: [{ attributes: [bulkAttribute("notes", "n".repeat(9000))] }],
+      }).success
+    ).toBe(true);
+  });
+
+  test.each([
+    ["userId", "email" as const],
+    ["email", "userId" as const],
+  ])("the CSV import refuses an overlong %s (a %s directory)", (key, identityKey) => {
+    const record = { userId: "u-1", email: "a@example.com", [key]: overlong };
+    const result = getContactCSVUploadSchema(identityKey).safeParse([record]);
+    expect(messagesOf(result)).toContain(`${key} must be at most 500 characters (record 1)`);
+  });
+
+  test("the CSV import accepts a longer custom value", () => {
+    expect(
+      getContactCSVUploadSchema("email").safeParse([{ email: "a@example.com", notes: "n".repeat(9000) }])
+        .success
+    ).toBe(true);
+  });
+});

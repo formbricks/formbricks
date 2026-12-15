@@ -5,6 +5,7 @@ import {
   zGetContactV3Path,
   zPatchContactRequest,
 } from "@formbricks/api-v3-schemas";
+import { getContactIdentityAttributeLengthIssue } from "@formbricks/types/contact-attribute";
 import { V3_CONTACT_MAX_ATTRIBUTES, V3_CONTACT_MAX_ATTRIBUTE_KEY_LENGTH } from "./limits";
 
 /**
@@ -15,7 +16,9 @@ import { V3_CONTACT_MAX_ATTRIBUTES, V3_CONTACT_MAX_ATTRIBUTE_KEY_LENGTH } from "
  * - strictness for the path parameters, which the generator emits stripping;
  * - the attribute count (`maxProperties`, pinned in `EXPECTED_UNENFORCED`), and a key's length and
  *   non-emptiness, which the contract states in prose;
- * - no U+0000 anywhere, which PostgreSQL can't store in `text`.
+ * - no U+0000 anywhere, which PostgreSQL can't store in `text`;
+ * - a `userId` or `email` of at most 500 characters (ENG-1744): an identity is refused over the cap, while
+ *   a longer custom value is stored truncated.
  *
  * Everything that needs the directory (the matching key, unknown keys, a value's type, uniqueness) is
  * checked by the operations, and answers 422 or 409.
@@ -55,6 +58,8 @@ const refineAttributes = (
         path: [...at, key],
       });
     }
+    const lengthIssue = getContactIdentityAttributeLengthIssue(key, value);
+    if (lengthIssue) ctx.addIssue({ code: "custom", message: lengthIssue, path: [...at, key] });
   }
 };
 

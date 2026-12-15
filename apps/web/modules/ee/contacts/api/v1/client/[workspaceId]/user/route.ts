@@ -1,7 +1,10 @@
 import { userAgent } from "next/server";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
-import { TContactAttributesInput } from "@formbricks/types/contact-attribute";
+import {
+  TContactAttributesInput,
+  getContactIdentityAttributeLengthIssue,
+} from "@formbricks/types/contact-attribute";
 import { ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { TJsPersonState } from "@formbricks/types/js";
 import { RequestBodyTooLargeError, parseJsonBodyWithLimit } from "@/app/lib/api/request-body";
@@ -78,6 +81,9 @@ const getAttributesError = (attributes: Record<string, unknown> | undefined): st
     if (typeof email !== "string" || !email.includes("@") || email.length < 3) {
       return "Invalid email format";
     }
+    // An identity is refused over the cap, never truncated (ENG-1744).
+    const lengthIssue = getContactIdentityAttributeLengthIssue("email", email);
+    if (lengthIssue) return lengthIssue;
   }
 
   return null;
@@ -107,6 +113,13 @@ const parseUserRequestBody = async (
 
   if (hasNullByte(jsonInput.userId)) {
     return { response: responses.badRequestResponse(`userId ${NULL_BYTE_REASON}`, undefined, true) };
+  }
+
+  // A long incompressible userId overflows the attribute index and failed the whole write with a 500
+  // (ENG-1744). A shortened userId would merge or split contacts, so it is refused, never truncated.
+  const userIdLengthIssue = getContactIdentityAttributeLengthIssue("userId", jsonInput.userId);
+  if (userIdLengthIssue) {
+    return { response: responses.badRequestResponse(userIdLengthIssue, undefined, true) };
   }
 
   // Simple email validation if present (avoid Zod)

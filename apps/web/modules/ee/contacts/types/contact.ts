@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  CONTACT_IDENTITY_ATTRIBUTE_KEYS,
+  getContactIdentityAttributeLengthIssue,
+} from "@formbricks/types/contact-attribute";
 import { TContactAttributeKey, ZContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
@@ -113,6 +117,18 @@ const identityKeyLabel = (identityKey: TContactDirectoryMatchingKey): string =>
   identityKey === "email" ? "Email" : identityKey;
 
 /**
+ * Why one of the identity attributes (`userId`, `email`) in `attributes` is too long, or null (ENG-1744).
+ * A custom value over the cap is let through: the write stores it truncated.
+ */
+const identityLengthIssueOf = (attributes: Record<string, unknown>): string | null => {
+  for (const key of CONTACT_IDENTITY_ATTRIBUTE_KEYS) {
+    const issue = getContactIdentityAttributeLengthIssue(key, attributes[key]);
+    if (issue) return issue;
+  }
+  return null;
+};
+
+/**
  * CSV rows as the import route accepts them, held to the import's caps; the identity column is checked once
  * the workspace's directory is known (`getContactCSVUploadSchema`).
  */
@@ -126,7 +142,14 @@ export type TContactCSVRecords = z.infer<typeof ZContactCSVRecords>;
 /** CSV rows for a directory: each row has the identity column, filled and unique, and userIds are unique. */
 export const getContactCSVUploadSchema = (identityKey: TContactDirectoryMatchingKey) =>
   ZContactCSVRecords.superRefine((data, ctx) => {
-    for (const record of data) {
+    for (const [index, record] of data.entries()) {
+      // An identity over the cap is refused, never truncated (ENG-1744).
+      const lengthIssue = identityLengthIssueOf(record);
+      if (lengthIssue) {
+        ctx.addIssue({ code: "custom", message: `${lengthIssue} (record ${index + 1})` });
+        return;
+      }
+
       if (!Object.keys(record).includes(identityKey)) {
         ctx.addIssue({
           code: "custom",
@@ -344,6 +367,14 @@ const buildContactBulkUploadRequestSchema = (identityKey: TContactDirectoryMatch
 
           // 3. Check for duplicate attribute keys within the same contact using helper function
           validateUniqueAttributeKeys(contact.attributes, ctx, idx);
+
+          // 4. An identity over the cap is refused, never truncated (ENG-1744)
+          for (const { attributeKey, value } of contact.attributes) {
+            const lengthIssue = getContactIdentityAttributeLengthIssue(attributeKey.key, value);
+            if (lengthIssue) {
+              ctx.addIssue({ code: "custom", message: `${lengthIssue} for contact at index ${idx}` });
+            }
+          }
         });
 
         // Report all validation issues after the single pass
@@ -394,8 +425,12 @@ export type TContactBulkUploadResponseSuccess = TContactBulkUploadResponseBase &
   failed: number;
 };
 
-// Schema for single contact creation - simplified with flat attributes
-const ZContactCreateAttributes = z.record(z.string(), z.string());
+// Schema for single contact creation - simplified with flat attributes. An identity over the cap is refused,
+// never truncated (ENG-1744).
+const ZContactCreateAttributes = z.record(z.string(), z.string()).superRefine((attributes, ctx) => {
+  const lengthIssue = identityLengthIssueOf(attributes);
+  if (lengthIssue) ctx.addIssue({ code: "custom", message: lengthIssue });
+});
 
 /** The create route's body. The identity attribute is checked once the workspace's directory is known. */
 export const ZContactCreateRequest = z.object({

@@ -5,6 +5,7 @@ import {
   OperationNotAllowedError,
   ResourceNotFoundError,
   TooManyRequestsError,
+  ValidationError,
 } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { MAX_CONTACT_ATTRIBUTES_PER_REQUEST } from "@/lib/constants";
@@ -307,6 +308,18 @@ describe("PUT /api/internal/contacts/{contactId}/attributes", () => {
 
     expect(response.status).toBe(422);
     expect((await response.json()).detail).toBe("Invalid attributes");
+  });
+
+  // ENG-1744: an identity over 500 characters that isn't the contact's own is refused by the save.
+  test("answers 400 with the save's reason for an overlong identity", async () => {
+    mocks.updateContactAttributes.mockRejectedValue(
+      new ValidationError("userId must be at most 500 characters")
+    );
+
+    const response = await saveAttributes({ attributes: { userId: "u".repeat(501) } });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).detail).toBe("userId must be at most 500 characters");
   });
 
   test.each([

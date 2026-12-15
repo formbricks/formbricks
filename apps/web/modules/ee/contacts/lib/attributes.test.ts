@@ -592,6 +592,71 @@ describe("updateAttributes", () => {
     });
   });
 
+  // ENG-1744: an incompressible value over the index's byte cap failed the whole write. A custom value is
+  // truncated to 500 characters; an identity is refused before any read or write, never shortened.
+  describe("value length cap (ENG-1744)", () => {
+    beforeEach(() => {
+      vi.mocked(getContactAttributeKeysOfDirectory).mockResolvedValue(attributeKeys);
+      vi.mocked(getContactAttributes).mockResolvedValue({ name: "Jane", email: "jane@example.com" });
+      vi.mocked(hasEmailAttribute).mockResolvedValue(false);
+      vi.mocked(hasUserIdAttribute).mockResolvedValue(false);
+    });
+
+    test.each(["userId", "email"])("refuses a 501-character %s before any write", async (key) => {
+      const update = updateAttributes(contactId, userId, workspaceId, { [key]: "x".repeat(501) }, true);
+
+      await expect(update).rejects.toThrow(ValidationError);
+      await expect(update).rejects.toThrow(`${key} must be at most 500 characters`);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.contactAttribute.upsert).not.toHaveBeenCalled();
+      expect(prisma.contactAttribute.deleteMany).not.toHaveBeenCalled();
+    });
+
+    // The contact page sends every attribute back on save; an identity stored before the cap must not block it.
+    test("lets through the overlong userId the contact already holds", async () => {
+      const storedUserId = "s".repeat(600);
+      vi.mocked(getContactAttributeKeysOfDirectory).mockResolvedValue([
+        ...attributeKeys,
+        { ...attributeKeys[0], id: "key-userid", key: "userId", name: "User ID" },
+      ]);
+      vi.mocked(getContactAttributes).mockResolvedValue({ name: "Jane", userId: storedUserId });
+
+      const result = await updateAttributes(contactId, storedUserId, workspaceId, {
+        userId: storedUserId,
+        name: "Jo",
+      });
+
+      expect(result.success).toBe(true);
+      const writes = vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update);
+      expect(writes).toEqual([expect.objectContaining({ value: "Jo" })]);
+    });
+
+    test("keeps an email of 500 characters", async () => {
+      const email = `${"e".repeat(488)}@example.com`;
+      const result = await updateAttributes(contactId, userId, workspaceId, { email });
+
+      expect(result.success).toBe(true);
+      expect(prisma.contactAttribute.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ update: expect.objectContaining({ value: email }) })
+      );
+    });
+
+    test("truncates an overlong custom value and writes the other attributes", async () => {
+      const incompressible = Array.from({ length: 9000 }, (_, index) =>
+        ((index * 31) % 16).toString(16)
+      ).join("");
+      const result = await updateAttributes(contactId, userId, workspaceId, {
+        customAttr: incompressible,
+        name: "Jo",
+      });
+
+      expect(result.success).toBe(true);
+      const writes = vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update);
+      expect(writes).toContainEqual(expect.objectContaining({ value: incompressible.slice(0, 500) }));
+      expect(writes).toContainEqual(expect.objectContaining({ value: "Jo" }));
+    });
+  });
+
   describe("concurrent-identify deadlock protection (ENG-2252)", () => {
     test("upserts existing attributes in attributeKeyId order regardless of payload key order", async () => {
       vi.mocked(getContactAttributeKeysOfDirectory).mockResolvedValue(attributeKeys);

@@ -134,6 +134,55 @@ describe("POST /api/v1/client/[workspaceId]/user NULL bytes", () => {
   });
 });
 
+// ENG-1744: a long incompressible userId overflowed the attribute index and failed the identify call with a
+// 500 after the lookup. An identity is never shortened, so an overlong one is refused before any write.
+describe("POST /api/v1/client/[workspaceId]/user value length", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId: WORKSPACE_ID });
+    mocks.getOrganizationIdFromWorkspaceId.mockResolvedValue("org-1");
+    mocks.getIsContactsEnabled.mockResolvedValue(true);
+    mocks.updateUser.mockResolvedValue({ state: {}, messages: [], errors: [] });
+  });
+
+  test.each([499, 500])("passes a %i-character userId to the update", async (length) => {
+    const { response } = await identify({ plan: "pro" }, "u".repeat(length));
+
+    expect(response.status).toBe(200);
+    expect(mocks.updateUser).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    ["501-character", "u".repeat(501)],
+    ["9,000-character", "ab12".repeat(2250)],
+    ["501-character multi-byte", "😀".repeat(501)],
+  ])("refuses a %s userId with 400 before any write, without echoing it", async (_, userId) => {
+    const { response } = await identify({ plan: "pro" }, userId);
+
+    expect(response.status).toBe(400);
+    const body = JSON.stringify(await response.json());
+    expect(body).toContain("userId must be at most 500 characters");
+    expect(body).not.toContain(userId.slice(0, 20));
+    expect(mocks.updateUser).not.toHaveBeenCalled();
+  });
+
+  test("refuses an overlong email attribute with 400 before any write", async () => {
+    const { response } = await identify({ email: `${"e".repeat(500)}@example.com` });
+
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(await response.json())).toContain("email must be at most 500 characters");
+    expect(mocks.updateUser).not.toHaveBeenCalled();
+  });
+
+  // The value is truncated where it is stored, so the rest of the request goes through.
+  test("passes an overlong custom attribute to the update", async () => {
+    const { response } = await identify({ plan: "p".repeat(9000) });
+
+    expect(response.status).toBe(200);
+    expect(mocks.updateUser).toHaveBeenCalledOnce();
+  });
+});
+
 describe("POST /api/v1/client/[workspaceId]/user failures", () => {
   beforeEach(() => {
     vi.clearAllMocks();

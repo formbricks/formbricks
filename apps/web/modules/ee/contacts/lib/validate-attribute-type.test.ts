@@ -152,3 +152,21 @@ describe("validateAndParseAttributeValue", () => {
     });
   });
 });
+
+describe("validateAndParseAttributeValue value length cap (ENG-1744)", () => {
+  test("keeps a 500-character string as it is", () => {
+    const result = validateAndParseAttributeValue("a".repeat(500), "string", "plan");
+    expect(result).toEqual({
+      valid: true,
+      parsedValue: { value: "a".repeat(500), valueNumber: null, valueDate: null },
+    });
+  });
+
+  test("truncates a 501-character string to 500 characters", () => {
+    const result = validateAndParseAttributeValue("😀".repeat(501), "string", "plan");
+    expect(result).toEqual({
+      valid: true,
+      parsedValue: { value: "😀".repeat(500), valueNumber: null, valueDate: null },
+    });
+  });
+});

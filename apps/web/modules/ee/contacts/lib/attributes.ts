@@ -6,6 +6,7 @@ import {
   TContactAttributes,
   TContactAttributesInput,
   ZContactAttributesInput,
+  getContactIdentityAttributeLengthIssue,
 } from "@formbricks/types/contact-attribute";
 import { ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
@@ -358,6 +359,27 @@ const assertNoNullByte = (key: string, value: unknown): void => {
   }
 };
 
+/**
+ * Refuses an identity (`email`, `userId`) over `CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH` (ENG-1744): a long
+ * incompressible one overflows the attribute index and fails the write, and a shortened one would merge
+ * or split contacts. A custom value over the cap is truncated where it is stored instead. Called before
+ * any write. The overlong value the contact already holds is dropped from `attributes` rather than
+ * written again (where it would be truncated), so a form that sends every attribute back still saves a
+ * contact whose identity predates the cap.
+ */
+const applyIdentityLengthCap = (
+  attributes: Record<string, string | number>,
+  currentAttributes: TContactAttributes,
+  identities: Record<"email" | "userId", string | null>
+): void => {
+  for (const [key, value] of Object.entries(identities)) {
+    const issue = getContactIdentityAttributeLengthIssue(key, value);
+    if (!issue) continue;
+    if (value !== currentAttributes[key]) throw new ValidationError(issue);
+    delete attributes[key];
+  }
+};
+
 /** A raced key vanished before the re-read; retried once. */
 class RacedKeyVanishedError extends Error {
   constructor() {
@@ -534,6 +556,7 @@ export const updateAttributes = async (
     userIdValue ? hasUserIdAttribute(userIdValue, directoryId, contactId) : Promise.resolve(null),
   ]);
   if (!contactInDirectory) throw new ResourceNotFoundError("contact", contactId);
+  applyIdentityLengthCap(coercedAttributes, currentAttributes, { email: emailValue, userId: userIdValue });
 
   // Process email and userId existence early
   const emailExists = !!existingEmailAttribute;
