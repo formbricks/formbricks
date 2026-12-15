@@ -68,6 +68,11 @@ describe("getServableLinkSurvey", () => {
     vi.mocked(getSurveyWithMetadata).mockRejectedValue(error);
 
     await expect(getServableLinkSurvey(surveyId)).rejects.toBe(error);
-    expect(logger.error).toHaveBeenCalledWith(error, expect.any(String));
+    // Logged by name and frames only (loggableError), never the message.
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: error.name }),
+      expect.any(String)
+    );
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls[0][0])).not.toContain(error.message);
   });
 });
