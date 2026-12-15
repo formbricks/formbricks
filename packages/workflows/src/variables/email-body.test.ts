@@ -201,6 +201,37 @@ describe("renderWorkflowEmailBody never hands survey recall a token a value spel
     expect(fromTwoValues).not.toMatch(recallToken);
   });
 
+  test("a value can't finish a tag after the author's id, such as `/` or the rest of `/fallback:`", () => {
+    const afterId: TWorkflowRunContext = {
+      ...context,
+      payload: { slash: "/", back: "back", empty: "" },
+      steps: { ...context.steps, http: { body: "/", status: 200 } },
+    };
+
+    for (const body of [
+      `<p>#recall:email${token("steps.http.body")}fallback:x#</p>`,
+      `<p>#recall:email${token("payload.slash")}fallback:x#</p>`,
+      `<p>#recall:email/fall${token("payload.back")}:x#</p>`,
+      `<p>#recall:email/fallback${token("payload.empty")}:x#</p>`,
+    ]) {
+      expect(renderWorkflowEmailBody(body, afterId)).not.toMatch(recallToken);
+    }
+    expect(
+      renderWorkflowEmailBody(`<p>#recall:email${token("steps.http.body")}fallback:x#</p>`, afterId)
+    ).toBe(`<p>#recall:email${WORKFLOW_EMAIL_VALUE_BOUNDARY}/fallback:x#</p>`);
+    expect(renderWorkflowEmailBody(`<p>#recall:email/fall${token("payload.back")}:x#</p>`, afterId)).toBe(
+      `<p>#recall:email/fall${WORKFLOW_EMAIL_VALUE_BOUNDARY}back:x#</p>`
+    );
+  });
+
+  test("a value in a tag's fallback text goes in without a boundary", () => {
+    const plain: TWorkflowRunContext = { ...context, payload: { name: "Ada" } };
+
+    expect(renderWorkflowEmailBody(`<p>#recall:email/fallback:${token("payload.name")}#</p>`, plain)).toBe(
+      "<p>#recall:email/fallback:Ada#</p>"
+    );
+  });
+
   test("a value whose first character doesn't go on with an open head goes in without a boundary", () => {
     const plain: TWorkflowRunContext = { ...context, payload: { name: "Ada" } };
 
