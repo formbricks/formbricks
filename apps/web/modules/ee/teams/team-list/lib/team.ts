@@ -12,11 +12,11 @@ import {
 } from "@formbricks/types/errors";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
+import { deleteTeamDashboardLimitsInWorkspaces } from "@/lib/teams/team-dashboard-limits";
 import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   type TTeamDashboardLimitsChange,
-  deleteTeamDashboardLimitsInWorkspaces,
   replaceTeamDashboardLimitsInTransaction,
 } from "@/modules/ee/dashboard-access/lib/team-dashboard-limits";
 import {

@@ -5,10 +5,10 @@ import { useId, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
+import { getAssignableOrganizationRoles } from "@/lib/membership/assignable-roles";
 import { getOrganizationRoleLabels } from "@/lib/membership/utils";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { updateInviteRole, updateMemberRole } from "@/modules/ee/role-management/lib/api-client";
-import { getAssignableOrganizationRoles } from "@/modules/ee/role-management/lib/assignable-roles";
 import { TeamPermissionTranslationKeys } from "@/modules/ee/teams/utils/teams";
 import { deleteInvite, deleteMember } from "@/modules/organization/settings/teams/lib/api-client";
 import {

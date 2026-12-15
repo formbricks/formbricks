@@ -309,9 +309,11 @@ reviews:
     - path: "apps/web/modules/ee/**"
       instructions: |
         Enterprise Edition code under a separate licence (`apps/web/modules/ee/LICENSE`). Flag any
-        change that moves EE code into OSS paths or makes OSS code import from `modules/ee` without
-        going through the `license-check` gate, and any EE feature reachable without an
-        entitlement check.
+        change that moves EE feature code into OSS paths, makes OSS code import EE feature code from
+        `modules/ee` outside the `modules/ee/license-check/` boundary, or leaves an EE feature
+        reachable without an entitlement check. Shared logic with no entitlement check in it belongs
+        in OSS `lib/` with the EE side importing it. The boundary is enforced by oxlint for
+        `apps/web/modules/api/**` (`scripts/ee-import-boundary-lint.test.ts`).
 
     - path: ".github/{workflows,actions}/**"
       instructions: |

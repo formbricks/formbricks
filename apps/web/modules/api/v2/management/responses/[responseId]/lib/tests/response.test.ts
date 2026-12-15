@@ -9,7 +9,7 @@ import { getDisplayForResponseValidation } from "@/lib/display/service";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
-} from "@/modules/ee/quotas/lib/evaluation-service";
+} from "@/modules/ee/license-check/lib/quotas-api";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { deleteDisplay } from "../display";
@@ -72,7 +72,7 @@ vi.mock("@/modules/storage/lib/replaced-signature-files", () => ({
   enqueueReplacedSignatureFileCleanup: vi.fn(),
 }));
 
-vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
+vi.mock("@/modules/ee/license-check/lib/quotas-api", () => ({
   evaluateResponseQuotas: vi.fn(),
   loadQuotaEvaluationContext: vi.fn(),
 }));

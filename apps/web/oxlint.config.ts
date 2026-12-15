@@ -37,6 +37,27 @@ const SERVED_CODE_RESTRICTED_IMPORTS = [
   },
 ];
 
+// The contact directory save is internal to the directory service (ENG-7746): everything else changes
+// a directory through its wrappers.
+const DIRECTORY_SAVE_IMPORT_RESTRICTION = {
+  group: ["**/directory-save"],
+  message:
+    "Internal to the contact directory service: use updateContactDirectory, linkWorkspaceToContactDirectory or unlinkWorkspaceFromContactDirectory.",
+};
+
+/*
+ * Enterprise Edition code under `modules/ee` is separately licensed (`modules/ee/LICENSE`). OSS code
+ * under `modules/api` may reach it only through `modules/ee/license-check`, the sanctioned entitlement
+ * boundary (ENG-2295, ENG-2577). Shared logic without an entitlement check lives in OSS `lib/` and the
+ * EE side imports it; EE feature endpoints live under `modules/ee`. Enforced for `modules/api/**` by
+ * `scripts/ee-import-boundary-lint.test.ts`; other OSS paths still carry legacy direct imports.
+ */
+const EE_IMPORT_RESTRICTION = {
+  group: ["**/ee/**", "!**/ee/license-check/**", "!**/ee/license-check"],
+  message:
+    "Enterprise Edition code is separately licensed. Import it from `@/modules/ee/license-check/...` (the sanctioned boundary), or move shared logic to OSS `lib/` and let the EE side import it.",
+};
+
 const PROCESS_ENV_ACCESS = '[object.object.name="process"][object.property.name="env"]';
 
 const noDirectProcessEnv = [
@@ -329,13 +350,24 @@ export default defineConfig(
                 "error",
                 {
                   paths: SERVED_CODE_RESTRICTED_IMPORTS,
-                  patterns: [
-                    {
-                      group: ["**/directory-save"],
-                      message:
-                        "Internal to the contact directory service: use updateContactDirectory, linkWorkspaceToContactDirectory or unlinkWorkspaceFromContactDirectory.",
-                    },
-                  ],
+                  patterns: [DIRECTORY_SAVE_IMPORT_RESTRICTION],
+                },
+              ],
+            },
+          },
+          {
+            // The Enterprise Edition import boundary for the API modules (ENG-2577). A later override
+            // replaces an earlier one's options, so it repeats the served-code paths and the
+            // directory-save pattern. Tests mock EE modules directly; build-only OpenAPI assembly lives
+            // in `scripts/openapi/`.
+            files: ["modules/api/**"],
+            excludeFiles: [...TEST_FILES],
+            rules: {
+              "no-restricted-imports": [
+                "error",
+                {
+                  paths: SERVED_CODE_RESTRICTED_IMPORTS,
+                  patterns: [DIRECTORY_SAVE_IMPORT_RESTRICTION, EE_IMPORT_RESTRICTION],
                 },
               ],
             },

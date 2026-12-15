@@ -22,7 +22,7 @@ import { ApiResponseWithMeta } from "@/modules/api/v2/types/api-success";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
-} from "@/modules/ee/quotas/lib/evaluation-service";
+} from "@/modules/ee/license-check/lib/quotas-api";
 
 export const getResponses = async (
   workspaceIds: string[],
