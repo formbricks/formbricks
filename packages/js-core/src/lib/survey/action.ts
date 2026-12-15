@@ -94,7 +94,7 @@ export const trackCodeAction = async (
 
   const {
     workspace: {
-      data: { actionClasses = [] },
+      data: { actionClasses },
     },
   } = appConfig.get();
 

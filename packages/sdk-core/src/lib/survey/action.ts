@@ -97,7 +97,7 @@ export const trackCodeAction = async (
 ): Promise<Result<void, NetworkError> | Result<void, InvalidCodeError>> => {
   const appConfig = Config.getInstance();
 
-  const { actionClasses = [] } = getActiveState(appConfig.get()).data;
+  const { actionClasses } = getActiveState(appConfig.get()).data;
 
   const codeActionClasses = actionClasses.filter((action) => action.type === "code");
   const actionClass = codeActionClasses.find((action) => action.key === code);

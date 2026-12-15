@@ -145,7 +145,7 @@ export class ApiClient {
   constructor({
     appUrl,
     workspaceId,
-    isDebug = false,
+    isDebug,
   }: {
     appUrl: string;
     workspaceId: string;
