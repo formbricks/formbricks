@@ -184,6 +184,40 @@ describe("useDraftCreation", () => {
     expect(result.current.draft.questions).toHaveLength(0);
   });
 
+  test("snapshots within one frame are drawn once, as the latest", async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+    const partial = (questions: number): TDraftStreamEvent<TReport> => ({
+      type: "partial",
+      draft: {
+        name: "Draft",
+        blocks: [
+          {
+            name: "B",
+            questions: Array.from({ length: questions }, (_, index) => ({
+              type: "openText",
+              headline: `Q${index}`,
+            })),
+          },
+        ],
+      } as never,
+    });
+    const stream = vi.fn(
+      async (_input: TInput, { onEvent }: { onEvent: (event: TDraftStreamEvent<TReport>) => void }) => {
+        onEvent(partial(1));
+        onEvent(partial(2));
+        return new Promise<void>(() => undefined);
+      }
+    );
+    const { result } = renderDraftHook({ stream });
+
+    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    expect(frames).toHaveLength(1);
+    act(() => frames.forEach((frame) => frame(0)));
+
+    expect(result.current.draft.questions).toHaveLength(2);
+  });
+
   test("an in-band error event maps to a message and returns to idle", async () => {
     const stream = scripted([{ type: "error", code: "ai_quota_exceeded" }]);
     const { result } = renderDraftHook({ stream });
