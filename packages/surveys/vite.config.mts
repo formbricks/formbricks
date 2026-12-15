@@ -183,7 +183,7 @@ const config = async ({ mode }) => {
         provider: "v8",
         reporter: ["text", "html", "lcov"],
         reportsDirectory: "./coverage",
-        include: ["src/lib/**/*.ts"],
+        include: ["src/lib/**/*.ts", "photo-assets.vite.ts"],
         exclude: ["**/*.tsx"],
       },
     },
