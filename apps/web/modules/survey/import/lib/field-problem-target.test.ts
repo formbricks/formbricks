@@ -144,7 +144,8 @@ describe("readSurveyOfFile", () => {
   test("reads no survey from a file that is not JSON, has none, or is past the import's size cap", async () => {
     await expect(readSurveyOfFile(new File(["{broken"], "survey.json"))).resolves.toBeNull();
     await expect(readSurveyOfFile(new File(['{"survey":[]}'], "survey.json"))).resolves.toBeNull();
-    const huge = new File(["{}"], "survey.json");
+    // A file with a survey, so only the cap can make the read come back empty.
+    const huge = new File(['{"survey":{}}'], "survey.json");
     Object.defineProperty(huge, "size", { value: 15 * 1024 * 1024 + 1 });
     await expect(readSurveyOfFile(huge)).resolves.toBeNull();
   });

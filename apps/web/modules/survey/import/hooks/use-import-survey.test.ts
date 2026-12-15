@@ -442,6 +442,52 @@ describe("useImportSurvey", () => {
     expect(result.current.refusalSurvey).toBeNull();
   });
 
+  test("drops a refusal whose file is still being read once another file is chosen", async () => {
+    const fieldRefusal = new SurveyImportRequestError(
+      new V3ApiError({
+        status: 422,
+        detail: "The Formbricks file is not valid.",
+        code: "formbricks_file_invalid",
+        invalid_params: [{ name: "file.survey.blocks.0.elements.0.headline", reason: "Required" }],
+      }),
+      null
+    );
+    const unsupported = new SurveyImportRequestError(
+      new V3ApiError({ status: 415, detail: "Unsupported", code: "unsupported_media_type" }),
+      null
+    );
+    let releaseSecond: () => void = () => undefined;
+    vi.mocked(streamSurveyImportFile)
+      .mockImplementationOnce(async () => {
+        throw fieldRefusal;
+      })
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => {
+          releaseSecond = resolve;
+        });
+        throw unsupported;
+      });
+    const { result } = renderImport();
+    let finishRead: (text: string) => void = () => undefined;
+    const slow = new File(["{}"], "first.json");
+    slow.text = () =>
+      new Promise<string>((resolve) => {
+        finishRead = resolve;
+      });
+
+    await act(async () => result.current.selectFile(slow));
+    // The user picks another file, which goes up while the first one's refusal is still reading the file.
+    act(() => result.current.pickAnotherFile());
+    await act(async () => result.current.selectFile(formbricksFile("second.json")));
+    await act(async () => finishRead('{"survey":{"blocks":[]}}'));
+    await act(async () => releaseSecond());
+
+    await waitFor(() => expect(result.current.errorCode).not.toBeNull());
+    // The second file's refusal names no fields, so nothing from the first one may show under it.
+    expect(result.current.invalidParams).toBeNull();
+    expect(result.current.refusalSurvey).toBeNull();
+  });
+
   test("names no survey for a refused file that is not JSON", async () => {
     streamWith(
       [],
