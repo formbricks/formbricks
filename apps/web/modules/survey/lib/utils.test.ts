@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
-import { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { TSegment } from "@formbricks/types/segment";
 import { TSurvey, TSurveyFilterCriteria, TSurveyStatus, TSurveyType } from "@formbricks/types/surveys/types";
 import { anySurveyHasFilters, buildOrderByClause, buildWhereClause, transformPrismaSurvey } from "./utils";
@@ -36,7 +35,7 @@ describe("Survey Utils", () => {
         // other survey properties
       } as TSurvey; // Cast to TSurvey to satisfy type checker for other missing props
 
-      const result = transformPrismaSurvey<TSurvey>(surveyPrisma);
+      const result = transformPrismaSurvey(surveyPrisma);
       expect(result.displayPercentage).toBe(expectedTransformedSurvey.displayPercentage);
       expect(result.segment).toEqual(expectedTransformedSurvey.segment);
       // Check other properties if necessary, ensuring they are passed through
@@ -61,7 +60,7 @@ describe("Survey Utils", () => {
         // other survey properties
       } as TSurvey;
 
-      const result = transformPrismaSurvey<TSurvey>(surveyPrisma);
+      const result = transformPrismaSurvey(surveyPrisma);
       expect(result.displayPercentage).toBe(expectedTransformedSurvey.displayPercentage);
       expect(result.segment).toBeNull();
       expect(result.id).toBe(expectedTransformedSurvey.id);
@@ -75,7 +74,7 @@ describe("Survey Utils", () => {
         displayPercentage: null,
         segment: null,
       };
-      const result = transformPrismaSurvey<TSurvey>(surveyPrisma);
+      const result = transformPrismaSurvey(surveyPrisma);
       expect(result.displayPercentage).toBeNull();
     });
 
@@ -86,7 +85,7 @@ describe("Survey Utils", () => {
         displayPercentage: undefined,
         segment: null,
       };
-      const result = transformPrismaSurvey<TSurvey>(surveyPrisma);
+      const result = transformPrismaSurvey(surveyPrisma);
       expect(result.displayPercentage).toBeNull();
     });
 
@@ -98,7 +97,7 @@ describe("Survey Utils", () => {
         segment: null,
         // other specific TJsWorkspaceStateSurvey properties if any
       };
-      const result = transformPrismaSurvey<TJsWorkspaceStateSurvey>(surveyPrisma);
+      const result = transformPrismaSurvey(surveyPrisma);
       expect(result.displayPercentage).toBe(10.0);
       expect(result.segment).toBeNull();
       expect(result.id).toBe("surveyJs");

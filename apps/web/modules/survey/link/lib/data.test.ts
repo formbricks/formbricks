@@ -519,7 +519,7 @@ describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
     const actual = await vi.importActual<typeof import("@/modules/survey/lib/utils")>(
       "@/modules/survey/lib/utils"
     );
-    const survey = actual.transformPrismaSurvey<TSurvey>({
+    const survey = actual.transformPrismaSurvey({
       id: "survey-1",
       embeddedDataLinks: [
         {

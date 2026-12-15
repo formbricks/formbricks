@@ -164,9 +164,9 @@ const resolveRecallItemLabel = (
   if (reservedEntry) return formatFieldNameToTitleCase(reservedEntry.name);
 };
 
-export const getRecallItemLabel = <T extends TSurvey>(
+export const getRecallItemLabel = (
   recallItemId: string,
-  survey: T,
+  survey: TSurvey,
   languageCode: string
 ): string | undefined =>
   resolveRecallItemLabel(
@@ -177,9 +177,9 @@ export const getRecallItemLabel = <T extends TSurvey>(
   );
 
 // Converts recall information in a headline to a corresponding recall question headline, with or without a slash.
-export const recallToHeadline = <T extends TSurvey>(
+export const recallToHeadline = (
   headline: TI18nString,
-  survey: T,
+  survey: TSurvey,
   withSlash: boolean,
   languageCode: string
 ): TI18nString => {

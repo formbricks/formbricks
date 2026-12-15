@@ -203,13 +203,13 @@ export async function getActionClassSurveysOperation({
     )
   ).filter((survey) => survey.id !== excludeSurveyId);
 
-  return successResponse<TActionClassSurveysResource>(
+  return successResponse(
     {
       activeSurveys: surveys.filter((survey) => survey.status === "inProgress").map((survey) => survey.name),
       inactiveSurveys: surveys
         .filter((survey) => survey.status !== "inProgress")
         .map((survey) => survey.name),
-    },
+    } satisfies TActionClassSurveysResource,
     { requestId: context.requestId }
   );
 }

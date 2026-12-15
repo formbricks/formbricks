@@ -217,7 +217,7 @@ export const fetchLicense = async (): Promise<TEnterpriseLicenseDetails | null> 
     if (cached !== undefined) return cached;
 
     const lockResult = await cache.tryLock(keys.FETCH_LOCK_CACHE_KEY, "1", LICENSE_FETCH_LOCK_TTL_MS);
-    const acquired = lockResult.ok && lockResult.data === true;
+    const acquired = lockResult.ok && lockResult.data;
     const redisError = !lockResult.ok;
 
     if (acquired) {

@@ -131,7 +131,7 @@ const seed = async (): Promise<void> => {
 const loadSurvey = async (surveyId: string): Promise<TSurvey> =>
   prisma.survey
     .findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
-    .then((survey) => transformPrismaSurvey<TSurvey>(survey));
+    .then((survey) => transformPrismaSurvey(survey));
 
 const segmentIdOf = async (surveyId: string) =>
   (await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { segmentId: true } })).segmentId;

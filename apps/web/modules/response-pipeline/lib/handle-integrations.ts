@@ -133,7 +133,7 @@ const processDataForIntegration = async (
   }
   if (includeCreatedAt) {
     const date = new Date(data.response.createdAt);
-    responses.push(`${getFormattedDateTimeString(date, displayTimeZone)}`);
+    responses.push(getFormattedDateTimeString(date, displayTimeZone));
     elements.push("Created At");
   }
   if (includeContactAttributes && data.response.contactAttributes) {

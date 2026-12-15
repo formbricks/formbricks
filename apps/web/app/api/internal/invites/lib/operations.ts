@@ -233,8 +233,8 @@ export async function createInviteShareLinkOperation({
   }
 
   const inviteToken = createInviteToken(inviteId, updatedInvite.email, { expiresIn: "7d" });
-  return successResponse<TInviteShareLinkResource>(
-    { inviteToken: encodeURIComponent(inviteToken) },
+  return successResponse(
+    { inviteToken: encodeURIComponent(inviteToken) } satisfies TInviteShareLinkResource,
     { requestId, status: 201 }
   );
 }

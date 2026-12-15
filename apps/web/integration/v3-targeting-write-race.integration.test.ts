@@ -64,7 +64,7 @@ const STORED_FILTERS = [
 ];
 
 const loadSurvey = async (surveyId: string): Promise<TSurvey> =>
-  transformPrismaSurvey<TSurvey>(
+  transformPrismaSurvey(
     await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
   );
 

@@ -139,8 +139,11 @@ interface WorkerResult {
   id: number;
   /** How long the parse took, measured in the worker, so a busy main thread does not count against the response. */
   ms: number;
-  /** Whether saml20 could parse it (see `ParsedSamlResponse`). */
-  readable: boolean;
+  /**
+   * Whether saml20 could parse it (see `ParsedSamlResponse`). Absent from a worker `next dev` left running
+   * from before the field existed, which is why only an explicit `false` counts below.
+   */
+  readable?: boolean;
   claims: SamlResponseClaims;
   /** How its encrypted assertion fared, when it holds one jackson would decrypt. */
   decryption?: SamlDecryption;

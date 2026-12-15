@@ -41,8 +41,8 @@ type TV3ResponseValidationResult = {
 };
 
 const invalid = (operation: "create" | "patch", invalidParams: InvalidParam[], requestId: string): Response =>
-  successResponse<TV3ResponseValidationResult>(
-    { valid: false, operation, invalid_params: invalidParams },
+  successResponse(
+    { valid: false, operation, invalid_params: invalidParams } satisfies TV3ResponseValidationResult,
     { requestId, cache: "private, no-store" }
   );
 
@@ -51,8 +51,8 @@ const valid = (
   effects: TV3ResponseValidationEffects,
   requestId: string
 ): Response =>
-  successResponse<TV3ResponseValidationResult>(
-    { valid: true, operation, invalid_params: [], effects },
+  successResponse(
+    { valid: true, operation, invalid_params: [], effects } satisfies TV3ResponseValidationResult,
     { requestId, cache: "private, no-store" }
   );
 

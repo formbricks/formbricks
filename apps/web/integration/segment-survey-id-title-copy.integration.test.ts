@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError } from "@formbricks/types/errors";
-import type { TSurvey } from "@formbricks/types/surveys/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import {
   createDefaultAttributeKeys,
@@ -165,7 +164,7 @@ const plantInSource = async (s: TSeed, title: string) => {
 };
 
 const loadSurvey = async (surveyId: string) =>
-  transformPrismaSurvey<TSurvey>(
+  transformPrismaSurvey(
     await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
   );
 

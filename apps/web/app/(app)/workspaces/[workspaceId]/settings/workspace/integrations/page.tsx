@@ -98,7 +98,7 @@ const Page = async (props: { readonly params: Promise<{ workspaceId: string }> }
     },
     {
       connectHref: `/workspaces/${params.workspaceId}/settings/workspace/integrations/google-sheets`,
-      connectText: `${isGoogleSheetsIntegrationConnected ? t("common.manage") : t("common.connect")}`,
+      connectText: isGoogleSheetsIntegrationConnected ? t("common.manage") : t("common.connect"),
       connectNewTab: false,
       docsHref: "https://formbricks.com/docs/platform/features/integrations/google-sheets",
       docsText: t("common.docs"),
@@ -112,7 +112,7 @@ const Page = async (props: { readonly params: Promise<{ workspaceId: string }> }
     },
     {
       connectHref: `/workspaces/${params.workspaceId}/settings/workspace/integrations/airtable`,
-      connectText: `${isAirtableIntegrationConnected ? t("common.manage") : t("common.connect")}`,
+      connectText: isAirtableIntegrationConnected ? t("common.manage") : t("common.connect"),
       connectNewTab: false,
       docsHref: "https://formbricks.com/docs/platform/features/integrations/airtable",
       docsText: t("common.docs"),
@@ -126,7 +126,7 @@ const Page = async (props: { readonly params: Promise<{ workspaceId: string }> }
     },
     {
       connectHref: `/workspaces/${params.workspaceId}/settings/workspace/integrations/slack`,
-      connectText: `${isSlackIntegrationConnected ? t("common.manage") : t("common.connect")}`,
+      connectText: isSlackIntegrationConnected ? t("common.manage") : t("common.connect"),
       connectNewTab: false,
       docsHref: "https://formbricks.com/docs/platform/features/integrations/slack",
       docsText: t("common.docs"),
@@ -140,7 +140,7 @@ const Page = async (props: { readonly params: Promise<{ workspaceId: string }> }
     },
     {
       docsHref: "https://formbricks.com/docs/platform/features/integrations/n8n",
-      connectText: `${isN8nIntegrationConnected ? t("common.manage") : t("common.connect")}`,
+      connectText: isN8nIntegrationConnected ? t("common.manage") : t("common.connect"),
       docsText: t("common.docs"),
       docsNewTab: true,
       connectHref: "https://n8n.io",
@@ -168,7 +168,7 @@ const Page = async (props: { readonly params: Promise<{ workspaceId: string }> }
     },
     {
       connectHref: `/workspaces/${params.workspaceId}/settings/workspace/integrations/notion`,
-      connectText: `${isNotionIntegrationConnected ? t("common.manage") : t("common.connect")}`,
+      connectText: isNotionIntegrationConnected ? t("common.manage") : t("common.connect"),
       connectNewTab: false,
       docsHref: "https://formbricks.com/docs/platform/features/integrations/notion",
       docsText: t("common.docs"),

@@ -7,12 +7,15 @@ import type {
   TAuthorizationResourceForAction,
 } from "./contract";
 
+/* oxlint-disable typescript/no-unnecessary-type-parameters -- the exact-equality check compares two generic
+   functions; each `<T>` is used once by design, which is what makes `any` and unions compare exactly. */
 type TEqual<TLeft, TRight> =
   (<T>() => T extends TLeft ? 1 : 2) extends <T>() => T extends TRight ? 1 : 2
     ? (<T>() => T extends TRight ? 1 : 2) extends <T>() => T extends TLeft ? 1 : 2
       ? true
       : false
     : false;
+/* oxlint-enable typescript/no-unnecessary-type-parameters */
 
 type TExpect<TValue extends true> = TValue;
 

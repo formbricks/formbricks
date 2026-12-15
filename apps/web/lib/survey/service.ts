@@ -327,7 +327,7 @@ const reconcilePersistedSurveySchedulingIfDue = async ({
     throw new ResourceNotFoundError("Survey", survey.id);
   }
 
-  return transformPrismaSurvey<TSurvey>(reconciledSurvey);
+  return transformPrismaSurvey(reconciledSurvey);
 };
 
 const findSurveyById = async (
@@ -356,7 +356,7 @@ const findSurveyById = async (
     return null;
   }
 
-  return transformPrismaSurvey<TSurvey>(surveyPrisma);
+  return transformPrismaSurvey(surveyPrisma);
 };
 
 /** A survey without its stored custom CSS — see {@link selectSurveyWithCustomCss}. */
@@ -394,7 +394,7 @@ export const getSurveysWithCustomCssAndOwnerName = async (
       select: { ...selectSurveyWithCustomCss, owner: { select: { name: true } } },
     });
     return surveysPrisma.map(({ owner, ...surveyPrisma }) => ({
-      survey: transformPrismaSurvey<TSurvey>(surveyPrisma),
+      survey: transformPrismaSurvey(surveyPrisma),
       ownerName: owner?.name ?? null,
     }));
   } catch (error) {
@@ -447,7 +447,7 @@ export const getSurveysByActionClassId = reactCache(
     const surveys: TSurvey[] = [];
 
     for (const surveyPrisma of surveysPrisma) {
-      const transformedSurvey = transformPrismaSurvey<TSurvey>(surveyPrisma);
+      const transformedSurvey = transformPrismaSurvey(surveyPrisma);
       surveys.push(transformedSurvey);
     }
 
@@ -481,7 +481,7 @@ export const getSurveys = reactCache(
         skip: offset,
       });
 
-      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey<TSurvey>(surveyPrisma));
+      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey(surveyPrisma));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         logger.error(error, "Error getting surveys");
@@ -521,7 +521,7 @@ export const getSurveysByIds = reactCache(
         },
       });
 
-      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey<TSurvey>(surveyPrisma));
+      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey(surveyPrisma));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         logger.error(loggableError(error), "Error getting surveys by ids");
@@ -1662,7 +1662,7 @@ export const updateSurveyInternal = async (
 
     return await reconcilePersistedSurveySchedulingIfDue({
       logSource: "survey-update",
-      survey: transformPrismaSurvey<TSurvey>(persistedSurvey),
+      survey: transformPrismaSurvey(persistedSurvey),
       workspaceId: updatedSurvey.workspaceId,
     });
   } catch (error) {
@@ -2508,7 +2508,7 @@ export const loadNewSegmentInSurvey = async (surveyId: string, newSegmentId: str
       await deletePrivateSegmentIfUnused(currentSurveySegment.id, currentSurvey.workspaceId);
     }
 
-    return transformPrismaSurvey<TSurvey>(prismaSurvey);
+    return transformPrismaSurvey(prismaSurvey);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
@@ -2528,7 +2528,7 @@ export const getSurveysBySegmentId = reactCache(async (segmentId: string): Promi
     const surveys: TSurvey[] = [];
 
     for (const surveyPrisma of surveysPrisma) {
-      const transformedSurvey = transformPrismaSurvey<TSurvey>(surveyPrisma);
+      const transformedSurvey = transformPrismaSurvey(surveyPrisma);
       surveys.push(transformedSurvey);
     }
 

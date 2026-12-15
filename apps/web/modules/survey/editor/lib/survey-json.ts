@@ -31,7 +31,7 @@ export const reviveSurveyBodyDates = (body: unknown): unknown => reviveDates(bod
 
 /**
  * A survey as a save route answers it, with its dates back as `Date`s, so the editor keeps the types the
- * page rendered it with. The route serializes a `TSurvey`, so the cast only restores what JSON took away.
+ * page rendered it with. The route serializes a `TSurvey`, so the cast only restores what JSON took away; a
+ * caller whose route adds fields (`TSavedSurvey`) narrows the result itself.
  */
-export const reviveSurveyDates = <TSaved extends TSurvey>(json: unknown): TSaved =>
-  reviveDates(json, SURVEY_JSON_DATES) as TSaved;
+export const reviveSurveyDates = (json: unknown): TSurvey => reviveDates(json, SURVEY_JSON_DATES) as TSurvey;

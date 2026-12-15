@@ -109,7 +109,7 @@ const seed = async (): Promise<void> => {
 const loadSurvey = async (surveyId: string): Promise<TSurvey> =>
   prisma.survey
     .findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
-    .then((survey) => transformPrismaSurvey<TSurvey>(survey));
+    .then((survey) => transformPrismaSurvey(survey));
 
 /** Every row outside the survey's own columns that one of the payloads below aims at. */
 const snapshot = async () => ({

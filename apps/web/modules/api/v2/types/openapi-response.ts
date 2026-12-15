@@ -15,6 +15,6 @@ export function responseWithMetaSchema<T extends z.ZodType>(contentSchema: T, me
 }
 
 // We use the partial method to make all properties optional so we don't show the response fields as required in the OpenAPI documentation
-export function makePartialSchema<T extends z.ZodObject>(schema: T) {
+export function makePartialSchema(schema: z.ZodObject) {
   return schema.partial();
 }

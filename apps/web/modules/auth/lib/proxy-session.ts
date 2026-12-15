@@ -37,7 +37,7 @@ export const getActiveSessionByToken = async (sessionToken: string | null) => {
     },
   });
 
-  if (!session || session.expires <= new Date() || session.user.isActive === false) {
+  if (!session || session.expires <= new Date() || !session.user.isActive) {
     return null;
   }
 

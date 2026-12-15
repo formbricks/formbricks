@@ -60,7 +60,7 @@ describe("stackFrames", () => {
   test("handles an empty name, whose header is the message alone", () => {
     const error = new Error(`${SECRET}\n    at ${SECRET} (looks:1:1)`);
     error.name = "";
-    error.stack = [`${SECRET}`, `    at ${SECRET} (looks:1:1)`, "    at run (/app/job.ts:1:1)"].join("\n");
+    error.stack = [SECRET, `    at ${SECRET} (looks:1:1)`, "    at run (/app/job.ts:1:1)"].join("\n");
 
     expect(stackFrames(error)).toEqual(["    at run (/app/job.ts:1:1)"]);
   });

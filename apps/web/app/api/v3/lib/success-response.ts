@@ -1,8 +1,8 @@
 import { CACHE_NO_STORE } from "./response-headers";
 
-export function successListResponse<T, TMeta extends Record<string, unknown>>(
-  data: T[],
-  meta: TMeta,
+export function successListResponse(
+  data: readonly unknown[],
+  meta: Record<string, unknown>,
   options?: { requestId?: string; cache?: string }
 ): Response {
   const headers: Record<string, string> = {
@@ -22,8 +22,8 @@ export function successListResponse<T, TMeta extends Record<string, unknown>>(
  */
 type TSuccessExtensions = { warnings?: unknown[]; meta?: Record<string, unknown> };
 
-export function successResponse<T>(
-  data: T,
+export function successResponse(
+  data: unknown,
   options?: { requestId?: string; cache?: string; status?: number; extensions?: TSuccessExtensions }
 ): Response {
   const headers: Record<string, string> = {
@@ -47,8 +47,8 @@ export function successResponse<T>(
   );
 }
 
-export function createdResponse<T>(
-  data: T,
+export function createdResponse(
+  data: unknown,
   options: { location: string; requestId?: string; cache?: string; extensions?: TSuccessExtensions }
 ): Response {
   const headers: Record<string, string> = {

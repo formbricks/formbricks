@@ -189,7 +189,7 @@ export async function getGoogleSheetsConnectionOperation(
   if (access instanceof Response) return access;
 
   const answer = (status: TIntegrationConnectionResource["status"]) =>
-    successResponse<TIntegrationConnectionResource>({ status }, { requestId: context.requestId });
+    successResponse({ status } satisfies TIntegrationConnectionResource, { requestId: context.requestId });
 
   const integration = await getIntegrationByType(context.workspaceId, "googleSheets");
   if (!integration) return answer("not_connected");

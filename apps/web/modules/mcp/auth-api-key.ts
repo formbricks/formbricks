@@ -32,7 +32,7 @@ function getMcpScopes(authentication: TAuthenticationApiKey): string[] {
   );
 
   const organizationWriteScopes =
-    contactDirectories?.write === true || accessControl?.write === true ? ["organization:write"] : [];
+    contactDirectories?.write || accessControl?.write ? ["organization:write"] : [];
   const workspaceScopes = canWrite
     ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES]
     : [...MCP_READ_SCOPES, ...organizationWriteScopes];

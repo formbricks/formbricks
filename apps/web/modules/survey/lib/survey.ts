@@ -137,7 +137,7 @@ export const getSurvey = reactCache(async (surveyId: string): Promise<TSurvey> =
       throw new ResourceNotFoundError("Survey", surveyId);
     }
 
-    return transformPrismaSurvey<TSurvey>(survey);
+    return transformPrismaSurvey(survey);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);

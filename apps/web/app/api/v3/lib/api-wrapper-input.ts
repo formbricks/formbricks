@@ -142,7 +142,7 @@ function isPromiseLike<T>(value: unknown): value is Promise<T> {
   return typeof value === "object" && value !== null && "then" in value;
 }
 
-async function getRouteParams<TProps>(props: TProps): Promise<Record<string, unknown>> {
+async function getRouteParams(props: unknown): Promise<Record<string, unknown>> {
   if (!props || typeof props !== "object" || !("params" in props)) {
     return {};
   }
@@ -389,9 +389,9 @@ async function parseV3FormData(
   return { ok: true, formData: result.data };
 }
 
-export async function parseV3Input<S extends TV3Schemas | undefined, TProps>(
+export async function parseV3Input<S extends TV3Schemas | undefined>(
   req: NextRequest,
-  props: TProps,
+  props: unknown,
   schemas: S | undefined,
   context: TV3ParseContext
 ): Promise<{ ok: true; parsedInput: TV3ParsedInput<S> } | TV3InputParseFailure> {

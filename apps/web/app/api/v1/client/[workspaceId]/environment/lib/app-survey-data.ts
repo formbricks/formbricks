@@ -165,7 +165,7 @@ export const buildAppSurvey = (
   // pre-canonicalization code keep matching (see appendLegacyLanguageCodes).
   const languagesWithLegacyCodes = appendLegacyLanguageCodes(languagesWithProjectId);
 
-  const transformed = transformPrismaSurvey<TJsWorkspaceStateSurvey>({
+  const transformed = transformPrismaSurvey({
     ...surveyWithoutSegment,
     languages: languagesWithLegacyCodes,
     segment: null,

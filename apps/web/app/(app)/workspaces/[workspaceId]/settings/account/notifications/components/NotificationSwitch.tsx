@@ -29,7 +29,7 @@ export const NotificationSwitch = ({
   const isChecked =
     notificationType === "unsubscribedOrganizationIds"
       ? !notificationSettings.unsubscribedOrganizationIds?.includes(surveyOrWorkspaceOrOrganizationId)
-      : notificationSettings[notificationType]?.[surveyOrWorkspaceOrOrganizationId] === true;
+      : notificationSettings[notificationType]?.[surveyOrWorkspaceOrOrganizationId];
 
   // `successMessage` is shown only once the write has landed, so a refused change never reads as done.
   const handleSwitchChange = async (
@@ -63,7 +63,7 @@ export const NotificationSwitch = ({
     ) {
       switch (notificationType) {
         case "alert":
-          if (notificationSettings[notificationType]?.[surveyOrWorkspaceOrOrganizationId] === true) {
+          if (notificationSettings[notificationType]?.[surveyOrWorkspaceOrOrganizationId]) {
             void handleSwitchChange(
               t(
                 "workspace.settings.notifications.you_will_not_receive_any_more_emails_for_responses_on_this_survey"

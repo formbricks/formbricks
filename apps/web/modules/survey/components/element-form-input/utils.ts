@@ -58,7 +58,7 @@ export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefi
       currentElement.country,
     ]
       .filter((field) => field.show)
-      .some((condition) => condition.required === true);
+      .some((condition) => condition.required);
   }
 
   if (currentElement.type === TSurveyElementTypeEnum.ContactInfo) {
@@ -84,7 +84,7 @@ export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefi
       currentElement.company,
     ]
       .filter((field) => field.show)
-      .some((condition) => condition.required === true);
+      .some((condition) => condition.required);
   }
 
   return false;

@@ -112,7 +112,11 @@ const ChartTooltipContent = React.forwardRef<
       }
 
       const [item] = payload;
-      const key = `${labelKey || (item as { dataKey?: string; name?: string }).dataKey || (item as { name?: string }).name || "value"}`;
+      const key =
+        labelKey ||
+        (item as { dataKey?: string; name?: string }).dataKey ||
+        (item as { name?: string }).name ||
+        "value";
       const itemConfig = getPayloadConfigFromPayload(config, item, key);
       const value =
         !labelKey && typeof label === "string" ? config[label]?.label || label : itemConfig?.label;
@@ -151,7 +155,7 @@ const ChartTooltipContent = React.forwardRef<
               value?: number;
               payload?: { fill?: string };
             };
-            const key = `${nameKey || itemObj.name || itemObj.dataKey || "value"}`;
+            const key = nameKey || itemObj.name || itemObj.dataKey || "value";
             const itemConfig = getPayloadConfigFromPayload(config, item, key);
             const indicatorColor = color || itemObj.payload?.fill || (item as { color?: string }).color;
 
@@ -240,7 +244,7 @@ const ChartLegendContent = React.forwardRef<
       )}>
       {payload.map((item) => {
         const itemObj = item as { dataKey?: string; value?: unknown; color?: string };
-        const key = `${nameKey || itemObj.dataKey || "value"}`;
+        const key = nameKey || itemObj.dataKey || "value";
         const itemConfig = getPayloadConfigFromPayload(config, item, key);
 
         return (

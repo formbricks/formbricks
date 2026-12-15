@@ -96,7 +96,7 @@ const seedSurvey = async (legacy?: {
 const readAsLegacyApi = async (surveyId: string): Promise<TSurvey> =>
   prisma.survey
     .findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
-    .then((survey) => transformPrismaSurvey<TSurvey>(survey));
+    .then((survey) => transformPrismaSurvey(survey));
 
 /** The rows, in the shape `toDesiredEmbeddedFields` produces, so columns and rows can be compared. */
 const readRows = async (surveyId: string) =>

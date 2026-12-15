@@ -66,7 +66,7 @@ const seedSurvey = async (name: string): Promise<TSurvey> => {
   }
 
   const row = await prisma.survey.findUniqueOrThrow({ where: { id: survey.id }, select: selectSurvey });
-  return transformPrismaSurvey<TSurvey>(row);
+  return transformPrismaSurvey(row);
 };
 
 type TResponseSeed = Pick<

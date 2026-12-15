@@ -105,7 +105,7 @@ export const ssoRecoverySignInPlugin = {
             where: { id },
             select: { isActive: true, emailVerified: true, twoFactorEnabled: true },
           });
-          if (!dbUser || dbUser.isActive === false) {
+          if (!dbUser || !dbUser.isActive) {
             throw new Error("User not found or inactive");
           }
           // The link is good only while the recovery it was mailed for is live (ENG-7422). Link and

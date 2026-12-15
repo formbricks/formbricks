@@ -44,7 +44,7 @@ export const SettingsTab = ({
   const { t } = useTranslation();
   const [openPanels, setOpenPanels] = useState({ workspaces: true, overrides: true });
   const rowsQuery = useBrandKitWorkspaces({ organizationId, brandKitId: kit.id });
-  const isLocked = form.watch("allowStyleOverwrite") === false;
+  const isLocked = !form.watch("allowStyleOverwrite");
 
   return (
     <>
@@ -101,7 +101,7 @@ export const SettingsTab = ({
           render={({ field }) => (
             <AdvancedOptionToggle
               htmlId="brand-kit-allow-style-overwrite"
-              isChecked={field.value !== false}
+              isChecked={field.value}
               onToggle={field.onChange}
               title={t("workspace.look.allow_survey_level_styling")}
               description={t("workspace.look.allow_survey_level_styling_description")}

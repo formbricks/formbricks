@@ -104,7 +104,7 @@ export const AnimatedSurveyBg = ({ handleBgChange, background }: AnimatedSurveyB
                 muted
                 id={`video-${index}`}
                 className="h-full w-full object-cover">
-                <source src={`${key}`} type="video/mp4" />
+                <source src={key} type="video/mp4" />
               </video>
               {isSelected && (
                 <span className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-slate-800 text-white shadow">

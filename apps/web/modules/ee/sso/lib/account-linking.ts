@@ -38,23 +38,13 @@ const ACCOUNT_TOKEN_FIELDS = [
 type TAccountTokenField = (typeof ACCOUNT_TOKEN_FIELDS)[number];
 type TAccountTokenUpdate = Partial<Pick<TSsoAccountLinkInput, TAccountTokenField>>;
 
-const setAccountTokenField = <TField extends TAccountTokenField>(
-  accountTokenUpdate: TAccountTokenUpdate,
-  account: TSsoAccountLinkInput,
-  field: TField
-) => {
-  const value = account[field];
-
-  if (value !== undefined) {
-    accountTokenUpdate[field] = value;
-  }
-};
-
 const getAccountTokenUpdate = (account: TSsoAccountLinkInput): TAccountTokenUpdate => {
   const accountTokenUpdate: TAccountTokenUpdate = {};
 
   for (const field of ACCOUNT_TOKEN_FIELDS) {
-    setAccountTokenField(accountTokenUpdate, account, field);
+    if (account[field] !== undefined) {
+      Object.assign(accountTokenUpdate, { [field]: account[field] });
+    }
   }
 
   return accountTokenUpdate;

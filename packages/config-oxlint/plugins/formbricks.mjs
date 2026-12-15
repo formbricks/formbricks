@@ -644,6 +644,7 @@ function walkTaint(program, policy) {
     };
 
     const objectLabel = (node) => {
+      /** @type {boolean | Record<string, unknown>} */
       let label = false;
       for (const property of node.properties) {
         if (property.type === "SpreadElement") {

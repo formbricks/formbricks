@@ -329,7 +329,7 @@ export async function executeV3SurveyPatch(params: {
           // `selectSurvey`'s deep select — enough to approach Prisma's 5s default on a large survey.
           SURVEY_WRITE_TRANSACTION_OPTIONS
         );
-    const patchedSurvey = transformPrismaSurvey<TSurvey>(persistedSurvey);
+    const patchedSurvey = transformPrismaSurvey(persistedSurvey);
 
     const finishAfterCommit = async (): Promise<TSurvey> => {
       // ENG-2064: this route writes blocks directly rather than going through updateSurveyInternal, so

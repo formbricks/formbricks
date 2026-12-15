@@ -194,7 +194,7 @@ export const findUpdatableSurvey = async ({
   if (!row) return null;
   if (!(await can(actor, "survey.write", { type: "survey", id: row.id }))) return null;
   const { responses, ...stored } = row;
-  return { survey: transformPrismaSurvey<TSurvey>(stored), hasResponses: responses.length > 0 };
+  return { survey: transformPrismaSurvey(stored), hasResponses: responses.length > 0 };
 };
 
 /**
@@ -429,7 +429,7 @@ export const updateSurveyFromFormbricksFile = async ({
       where: { id: surveyId },
       select: selectSurveyWithCustomCss,
     });
-    const before = transformPrismaSurvey<TSurvey>(stored);
+    const before = transformPrismaSurvey(stored);
 
     const plan = await planFormbricksFileReferences(tx, {
       workspaceId,
