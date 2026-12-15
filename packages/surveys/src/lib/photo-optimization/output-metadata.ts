@@ -18,7 +18,7 @@ const pngExif = (tiff: Uint8Array): Uint8Array => {
   chunk.set(new TextEncoder().encode("eXIf"), 4);
   chunk.set(tiff, 8);
   let crc = 0xffffffff;
-  for (const byte of chunk.subarray(4, chunk.length - 4)) {
+  for (const byte of chunk.subarray(4, -4)) {
     crc ^= byte;
     for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
   }

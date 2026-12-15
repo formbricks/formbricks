@@ -38,7 +38,7 @@ const toBase64 = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
+    reader.onerror = () => reject(reader.error ?? new Error("Unable to read file"));
     reader.readAsDataURL(file);
   });
 const displayFileName = (url: string): string => {

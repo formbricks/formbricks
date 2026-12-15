@@ -1,13 +1,13 @@
 import type { TAllowedFileExtension } from "./storage";
 
 /** Source selection and canonical storage formats share this policy across the renderer and API. */
-export const PHOTO_SOURCE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "heic"] as const;
+export const PHOTO_SOURCE_EXTENSIONS: readonly string[] = ["jpg", "jpeg", "png", "webp", "heic"];
 export const PHOTO_OUTPUT_EXTENSIONS = ["jpg", "png"] as const;
 export const OPTIMIZED_PHOTO_SCOPE = "optimized-v1";
 
 export const isPhotoFileName = (name: string): boolean => {
   const extension = name.split(".").pop()?.toLowerCase();
-  return PHOTO_SOURCE_EXTENSIONS.some((allowed) => allowed === extension);
+  return PHOTO_SOURCE_EXTENSIONS.includes(extension ?? "");
 };
 
 export const getPhotoOutputExtensions = (

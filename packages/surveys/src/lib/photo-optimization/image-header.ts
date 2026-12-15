@@ -3,7 +3,7 @@ import { PHOTO_LIMITS, PhotoOptimizationError, checkPhotoDimensions } from "./li
 
 export type PhotoFormat = "jpeg" | "png" | "webp" | "heic";
 export const readAscii = (bytes: Uint8Array, start: number, length: number): string =>
-  String.fromCharCode(...bytes.subarray(start, start + length));
+  String.fromCodePoint(...bytes.subarray(start, start + length));
 
 const invalid = (): never => {
   throw new PhotoOptimizationError("invalid");

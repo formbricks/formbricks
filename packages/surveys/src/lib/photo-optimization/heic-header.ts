@@ -3,7 +3,7 @@ import { PHOTO_LIMITS, PhotoOptimizationError, checkPhotoDimensions } from "./li
 type HeicBox = { type: string; content: number; end: number };
 const readBox = (view: DataView, offset: number, end: number): HeicBox => {
   if (offset + 8 > end) throw new PhotoOptimizationError("invalid");
-  const type = String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + offset + 4, 4));
+  const type = String.fromCodePoint(...new Uint8Array(view.buffer, view.byteOffset + offset + 4, 4));
   let size = view.getUint32(offset);
   let header = 8;
   if (size === 1) {

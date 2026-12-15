@@ -40,7 +40,7 @@ export class FileUploadQueue {
     return this.jobs.size;
   }
   async settle(): Promise<boolean> {
-    await Promise.all([...this.pending]);
+    await Promise.all(this.pending);
     return !this.abort.signal.aborted && this.jobs.size === 0;
   }
 

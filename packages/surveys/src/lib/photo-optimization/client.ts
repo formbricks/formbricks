@@ -19,7 +19,7 @@ const processInWorker = (file: File, maxBytes: number, signal?: AbortSignal): Pr
       reject(new PhotoOptimizationError("invalid"));
       return;
     }
-    if (!assetBaseUrl || typeof Worker === "undefined") {
+    if (!assetBaseUrl || globalThis.Worker === undefined) {
       reject(new PhotoOptimizationError("unsupported"));
       return;
     }
