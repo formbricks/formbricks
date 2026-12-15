@@ -1,0 +1,165 @@
+import "server-only";
+import { type BatchObservableResult, metrics } from "@opentelemetry/api";
+import { JOBS_QUEUE_NAMES, type JobsRuntimeWorkerEventHooks, type TJobsQueueName } from "@formbricks/jobs";
+import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
+
+/**
+ * Health of the BullMQ queues and their workers, for the jobs runtime only: whether jobs pile up, how
+ * long the oldest one has waited, and whether each queue's worker still finishes jobs. Attributes are
+ * the queue name and the job state, both fixed sets: never a job, run or organization id.
+ *
+ * Names carry their unit, like the AuthZed metrics (`lib/authzed/metrics.ts` says why).
+ */
+const meter = metrics.getMeter("formbricks.jobs");
+
+/** The states counted per queue. `prioritized` and `waiting-children` are unused by our jobs. */
+export const JOBS_QUEUE_COUNTED_STATES = ["waiting", "active", "delayed", "failed", "paused"] as const;
+
+/** A collection that can't read Redis in this time observes nothing instead of holding up the export. */
+export const JOBS_QUEUE_STATUS_READ_TIMEOUT_MS = 10_000;
+
+const queueJobs = meter.createObservableGauge("formbricks_jobs_queue_jobs", {
+  description: "Point-in-time BullMQ jobs per queue and state",
+  unit: "{job}",
+});
+
+const oldestWaitingAge = meter.createObservableGauge("formbricks_jobs_queue_oldest_waiting_age_seconds", {
+  description: "How long the oldest waiting job of a queue has waited; 0 when none waits",
+  unit: "s",
+});
+
+/**
+ * When the queue status was last read. A failed read observes nothing, and a cumulative reader keeps
+ * exporting the last values, so this timestamp falling behind is what says they are stale.
+ */
+const statusLastRead = meter.createObservableGauge(
+  "formbricks_jobs_queue_status_last_read_timestamp_seconds",
+  {
+    description: "Unix time at which the BullMQ queue status was last read",
+    unit: "s",
+  }
+);
+
+const stalledTotal = meter.createCounter("formbricks_jobs_stalled_total", {
+  description: "BullMQ jobs found stalled: their lock expired while they were active",
+});
+
+const workerLastJob = meter.createGauge("formbricks_jobs_worker_last_job_timestamp_seconds", {
+  description: "Unix time at which this process last finished (completed or failed) a job on the queue",
+  unit: "s",
+});
+
+/** The slice of a BullMQ `Queue` the status reads. */
+export interface TJobsQueueStatusSource {
+  getJobCounts(...types: string[]): Promise<Record<string, number>>;
+  getJobs(
+    types: "waiting"[],
+    start: number,
+    end: number,
+    asc: boolean
+  ): Promise<{ timestamp: number; delay?: number }[]>;
+}
+
+interface TQueueStatus {
+  queueName: TJobsQueueName;
+  counts: Record<string, number>;
+  oldestWaitingAgeSeconds: number;
+}
+
+const readQueueStatus = async (
+  queueName: TJobsQueueName,
+  queue: TJobsQueueStatusSource,
+  nowMs: number
+): Promise<TQueueStatus> => {
+  const [counts, oldest] = await Promise.all([
+    queue.getJobCounts(...JOBS_QUEUE_COUNTED_STATES),
+    // Ascending from the tail of the wait list: the job that has waited longest.
+    queue.getJobs(["waiting"], 0, 0, true),
+  ]);
+  const job = oldest[0];
+  // A delayed job starts waiting when its delay ends, not when it was added.
+  const waitingSinceMs = job ? job.timestamp + (job.delay ?? 0) : nowMs;
+  return { queueName, counts, oldestWaitingAgeSeconds: Math.max(0, nowMs - waitingSinceMs) / 1_000 };
+};
+
+const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T> => {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error(`Queue status read timed out after ${timeoutMs.toString()} ms`)),
+          timeoutMs
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+let queueStatusObserved = false;
+
+/**
+ * Start reporting every queue's status on each collection, read through the queues `getQueues` returns
+ * (the jobs runtime's, once it has started). Idempotent, so a retried worker startup does not register
+ * a second callback. Before the runtime is up nothing is observed.
+ *
+ * A failed read observes nothing rather than zeros, logs one warning for the collection, and leaves the
+ * last-read timestamp behind. It never throws.
+ */
+export const observeJobsQueueStatus = (
+  getQueues: () => Readonly<Record<TJobsQueueName, TJobsQueueStatusSource>> | undefined,
+  timeoutMs = JOBS_QUEUE_STATUS_READ_TIMEOUT_MS
+): void => {
+  if (queueStatusObserved) return;
+  queueStatusObserved = true;
+
+  meter.addBatchObservableCallback(
+    async (result: BatchObservableResult) => {
+      let statuses: TQueueStatus[];
+      try {
+        const queues = getQueues();
+        if (!queues) return;
+        const nowMs = Date.now();
+        statuses = await withTimeout(
+          Promise.all(
+            JOBS_QUEUE_NAMES.map((queueName) => readQueueStatus(queueName, queues[queueName], nowMs))
+          ),
+          timeoutMs
+        );
+      } catch (error) {
+        logger.warn(
+          { component: "jobs", ...loggableError(error), operation: "queue_status_metrics" },
+          "Could not read BullMQ queue status for metrics"
+        );
+        return;
+      }
+
+      for (const { queueName, counts, oldestWaitingAgeSeconds } of statuses) {
+        for (const state of JOBS_QUEUE_COUNTED_STATES) {
+          result.observe(queueJobs, counts[state] ?? 0, { queue: queueName, state });
+        }
+        result.observe(oldestWaitingAge, oldestWaitingAgeSeconds, { queue: queueName });
+      }
+      result.observe(statusLastRead, Date.now() / 1_000);
+    },
+    [queueJobs, oldestWaitingAge, statusLastRead]
+  );
+};
+
+const record = (add: () => void): void => {
+  try {
+    add();
+  } catch {
+    // Telemetry never changes what happens to a job.
+  }
+};
+
+/** The jobs runtime's worker hooks: they record the worker metrics of this process. */
+export const jobsWorkerMetricHooks: Required<JobsRuntimeWorkerEventHooks> = {
+  onJobFinished: (queueName) => record(() => workerLastJob.record(Date.now() / 1_000, { queue: queueName })),
+  onJobStalled: (queueName) => record(() => stalledTotal.add(1, { queue: queueName })),
+};

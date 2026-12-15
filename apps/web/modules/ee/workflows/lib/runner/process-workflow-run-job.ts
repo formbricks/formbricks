@@ -38,7 +38,12 @@ import {
   loadWorkflowRunEnvironment,
 } from "./run-environment";
 import { WORKFLOW_RUN_TIME_LIMIT_ERROR } from "./run-errors";
-import { recordWorkflowRunCapWait, recordWorkflowRunTimeLimitFailure } from "./run-metrics";
+import {
+  recordWorkflowRunCapWait,
+  recordWorkflowRunFinished,
+  recordWorkflowRunTimeLimitFailure,
+  recordWorkflowStepFailure,
+} from "./run-metrics";
 import { type WorkflowRunLimits, checkBeforeWorkflowStep, getWorkflowRunDeadline } from "./run-step-gate";
 import { executeStepWithInviteLinks } from "./step-invite-links";
 import { getWorkflowStepExecutor } from "./steps";
@@ -190,6 +195,21 @@ interface StepRunInput {
 }
 
 /**
+ * Counts a step this attempt ran that failed. A handed-off step's outcome belongs to its job and never
+ * fails the run, as in `walkRun`, so it is not counted here.
+ */
+const recordStepFailure = (
+  step: StepRunInput,
+  status: TWorkflowStepResult["status"],
+  output: Record<string, unknown>,
+  failedForGood: boolean
+): void => {
+  if (status === "failed" && !step.executor.handedOff?.(output)) {
+    recordWorkflowStepFailure(step.stepType, !failedForGood);
+  }
+};
+
+/**
  * Runs an owned step (we hold its `running` log row) and records the terminal outcome onto that same
  * row via `update` (never a second `create` — the `(runId, stepId)` unique constraint forbids it).
  *
@@ -216,6 +236,7 @@ const executeOwnedStep = async (step: StepRunInput): Promise<StepRunResult> => {
   );
   const finishedAt = new Date();
   const failedForGood = retryable === false || (status === "failed" && step.executor.failsForGood === true);
+  recordStepFailure(step, status, output, failedForGood);
 
   if (step.executor.handedOff?.(output) && output.delivery !== undefined) {
     // Handed to its own job, which may already have run and recorded the call's outcome (even when the
@@ -512,6 +533,7 @@ const executeClaimedRun = async (
   run: {
     id: string;
     isDryRun: boolean;
+    triggerType: string;
     workflowVersion: { definition: unknown } | null;
     testRunDefinition?: unknown;
     workflow: { definition: unknown; createdBy: string | null };
@@ -520,6 +542,7 @@ const executeClaimedRun = async (
   triggerPayload: TWorkflowTriggerRunPayload,
   effects: WorkflowRunEffects,
   limits: WorkflowRunLimits,
+  startedAt: Date,
   logContext: ReturnType<typeof getWorkflowRunLogContext>
 ): Promise<"handed_over" | void> => {
   const definition = resolveExecutableDefinition(run);
@@ -559,13 +582,22 @@ const executeClaimedRun = async (
 
   // Status-guarded terminal write: only finalize a run that is still `running`. A 0-row result means
   // another delivery already finalized it — don't clobber its verdict.
+  const finishedAt = new Date();
   const completed = await prisma.workflowRun.updateMany({
     where: { id: run.id, workspaceId: data.workspaceId, status: "running" },
-    data: { status: "completed", finishedAt: new Date(), data: runData },
+    data: { status: "completed", finishedAt, data: runData },
   });
   if (completed.count === 0) {
     logger.info(logContext, "Workflow run already finalized by another delivery; skipping completion write");
+    return;
   }
+  recordWorkflowRunFinished({
+    status: "completed",
+    triggerType: run.triggerType,
+    isDryRun: run.isDryRun,
+    startedAt,
+    finishedAt,
+  });
 };
 
 /**
@@ -579,6 +611,8 @@ const executeClaimedRun = async (
 const handleRunError = async (
   error: unknown,
   run: { id: string; triggerType: string; isDryRun: boolean },
+  /** When the run first started; null when it failed before it was claimed. */
+  startedAt: Date | null,
   data: TWorkflowRunJobData,
   context: Parameters<JobHandler<TWorkflowRunJobData>>[1],
   logContext: ReturnType<typeof getWorkflowRunLogContext>
@@ -594,14 +628,33 @@ const handleRunError = async (
     if (isDatabasePoolExhaustionError(error)) {
       logger.warn({ ...logContext, err: error }, "Workflow run job hit database pool exhaustion; will retry");
     }
-    await recordRunFailure(run.id, data.workspaceId, error, runData, false, logContext);
+    await recordRunFailure(run.id, data.workspaceId, error, runData, false, new Date(), logContext);
     throw toError(error, "Workflow run job failed");
   }
 
   // Final attempt: commit a terminal `failed` and swallow. Pool exhaustion on the last attempt must be
   // recorded here rather than rethrown into the void, or the run would stay stuck `running` forever.
-  const recorded = await recordRunFailure(run.id, data.workspaceId, error, runData, true, logContext);
+  const finishedAt = new Date();
+  const recorded = await recordRunFailure(
+    run.id,
+    data.workspaceId,
+    error,
+    runData,
+    true,
+    finishedAt,
+    logContext
+  );
   logger.error({ ...logContext, err: error }, "Workflow run job failed after final attempt");
+  // Counted once, by the delivery whose terminal write landed; a Test run too, as `run_kind="test"`.
+  if (recorded) {
+    recordWorkflowRunFinished({
+      status: "failed",
+      triggerType: run.triggerType,
+      isDryRun: run.isDryRun,
+      startedAt,
+      finishedAt,
+    });
+  }
   // Only the delivery whose terminal write landed reports the failure. A losing concurrent delivery
   // (0 rows, or a persistence error) must neither duplicate the event nor report a failure over a run
   // another delivery has already completed. A Test run failing is the author testing, not a workflow
@@ -738,22 +791,33 @@ export const createWorkflowRunJobHandler =
       return;
     }
 
+    // A retry or a hand-over finds the run's first start on the row; a first attempt gets it from its slot.
+    let startedAt: Date | null = run.startedAt;
     try {
       const triggerPayload = ZWorkflowTriggerRunPayload.parse(run.triggerPayload);
 
       const slot = await takeRunSlot(run, data, context, settings, logContext);
       if ("done" in slot) return slot.done;
+      startedAt = slot.startedAt;
 
       const limits: WorkflowRunLimits = {
         deadline: getWorkflowRunDeadline(slot.startedAt, settings.timeLimitMs),
         isStopping: context.isStopping ?? (() => false),
         now: settings.now,
       };
-      const executed = await executeClaimedRun(run, data, triggerPayload, effects, limits, logContext);
+      const executed = await executeClaimedRun(
+        run,
+        data,
+        triggerPayload,
+        effects,
+        limits,
+        slot.startedAt,
+        logContext
+      );
       // At the front of the line and without using an attempt: another process picks it up next.
       if (executed === "handed_over") return putJobBackFirst();
     } catch (error) {
-      await handleRunError(error, run, data, context, logContext);
+      await handleRunError(error, run, startedAt, data, context, logContext);
     }
   };
 
@@ -774,9 +838,9 @@ const recordRunFailure = async (
   error: unknown,
   runData: TWorkflowRunData | undefined,
   isFinalAttempt: boolean,
+  now: Date,
   logContext: ReturnType<typeof getWorkflowRunLogContext>
 ): Promise<boolean> => {
-  const now = new Date();
   try {
     // Status-guarded: only touch a run that is still non-terminal. A 0-row result means another delivery
     // already finalized it (completed/failed) — don't clobber that verdict with a stale failure.
