@@ -65,7 +65,10 @@ export const createSurveyFromScratch = async (page: Page, options: { mode?: "cx"
   if (await createSurveyButton.isVisible().catch(() => false)) {
     [surveyId] = await Promise.all([waitForSurveyCreateResponse(page), createSurveyButton.click()]);
   } else if (await startFromScratchButton.isVisible().catch(() => false)) {
+    // Armed before the click because this card may create the survey itself. If the click throws, the
+    // rejection when the page closes is handled here, not reported as an unhandled one.
     const createResponse = waitForSurveyCreateResponse(page);
+    void createResponse.catch(() => undefined);
     await startFromScratchButton.click();
 
     const createSurveyButtonAppeared = await Promise.race([

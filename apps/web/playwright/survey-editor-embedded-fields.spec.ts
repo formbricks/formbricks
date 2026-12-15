@@ -367,12 +367,15 @@ test.describe("Embedded Data library @slow", () => {
 
     await test.step("see where a field is used, and fail to delete it while it is", async () => {
       await page.goto(libraryUrl, { waitUntil: "domcontentloaded" });
-      await libraryRow(renamed).getByText("1 survey").click();
       const { name: surveyName } = await prisma.survey.findUniqueOrThrow({
         where: { id: surveyId },
         select: { name: true },
       });
-      await expect(page.getByRole("link", { name: surveyName })).toBeVisible();
+      // The library paints before it hydrates, and a first click on "1 survey" can open nothing.
+      await clickUntilVisible(
+        libraryRow(renamed).getByText("1 survey"),
+        page.getByRole("link", { name: surveyName })
+      );
       await page.keyboard.press("Escape");
 
       await libraryRow(renamed)
