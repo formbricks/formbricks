@@ -7,7 +7,8 @@ import { GET } from "./route";
 // Drives the real route handler end to end (session -> active organization/workspace -> redirect),
 // with only the session, cookies and data layer mocked (see ./__mocks__/marketing-links.mock.ts).
 const mocks = vi.hoisted(() => ({
-  getSession: vi.fn<typeof import("@/modules/auth/lib/session").getSession>(),
+  // The route reads only `user.id`, so the test hands back that much of the session.
+  getSession: vi.fn<() => Promise<{ user: { id: string } } | null>>(),
 }));
 
 vi.mock("@/lib/constants", async (importOriginal) => ({

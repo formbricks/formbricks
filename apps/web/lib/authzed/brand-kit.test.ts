@@ -40,13 +40,11 @@ const kitRow = (id: string, workspaceIds: ReadonlyArray<string>) => ({
 });
 
 const setGraph = (relationships: ReadonlyArray<TAuthzedRelationship>): void => {
-  clientMocks.readRelationships.mockImplementation(
-    async ({ filter }: { filter: { resourceId: string } }) => ({
-      cursor: null,
-      relationships: relationships.filter(({ resource }) => resource.objectId === filter.resourceId),
-      snapshot: null,
-    })
-  );
+  clientMocks.readRelationships.mockImplementation(async ({ filter }) => ({
+    cursor: null,
+    relationships: relationships.filter(({ resource }) => resource.objectId === filter.resourceId),
+    snapshot: null,
+  }));
 };
 
 const writes = (): ReadonlyArray<ReadonlyArray<TAuthzedRelationshipUpdate>> =>

@@ -3,9 +3,14 @@ import type { FeedbackRecordCreateParams } from "@/modules/hub/types";
 
 vi.mock("server-only", () => ({}));
 
-const mockCreateFeedbackRecordsBatch = vi.fn<typeof import("@/modules/hub").createFeedbackRecordsBatch>();
-const mockListFeedbackRecords = vi.fn<typeof import("@/modules/hub").listFeedbackRecords>();
-const mockUpdateFeedbackRecord = vi.fn<typeof import("@/modules/hub").updateFeedbackRecord>();
+const mockCreateFeedbackRecordsBatch =
+  vi.fn<
+    (...args: Parameters<typeof import("@/modules/hub").createFeedbackRecordsBatch>) => Promise<unknown>
+  >();
+const mockListFeedbackRecords =
+  vi.fn<(...args: Parameters<typeof import("@/modules/hub").listFeedbackRecords>) => Promise<unknown>>();
+const mockUpdateFeedbackRecord =
+  vi.fn<(...args: Parameters<typeof import("@/modules/hub").updateFeedbackRecord>) => Promise<unknown>>();
 
 vi.mock("@/modules/hub", () => ({
   createFeedbackRecordsBatch: (...args: Parameters<typeof mockCreateFeedbackRecordsBatch>) =>

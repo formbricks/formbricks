@@ -15,7 +15,7 @@ vi.mock("../context", () => ({
 vi.mock("../metrics", () => ({ recordAuthorizationDecision: decisionMetric }));
 
 beforeEach(() => {
-  batch.mockReset().mockImplementation(async (checks: unknown[]) => checks.map(() => true));
+  batch.mockReset().mockImplementation(async (checks) => checks.map(() => true));
   freshness.mockReset().mockResolvedValue(undefined);
   readiness.mockReset().mockResolvedValue(false);
   decisionMetric.mockReset();

@@ -124,7 +124,7 @@ describe("API key relationship projection", () => {
       clientMocks.deleteRelationships.mockImplementation(async (filter: { relation?: string }) => {
         if (namesAddedRelation(filter.relation)) throw missingRelation(filter.relation);
       });
-      clientMocks.writeRelationships.mockImplementation(async (batch: TAuthzedRelationshipUpdate[]) => {
+      clientMocks.writeRelationships.mockImplementation(async (batch) => {
         const added = batch.find(({ relationship }) => namesAddedRelation(relationship.relation));
         if (added) throw missingRelation(added.relationship.relation);
       });
@@ -155,7 +155,7 @@ describe("API key relationship projection", () => {
           contactDirectories: { read: true, write: false },
         },
       });
-      clientMocks.writeRelationships.mockImplementation(async (batch: TAuthzedRelationshipUpdate[]) => {
+      clientMocks.writeRelationships.mockImplementation(async (batch) => {
         if (batch.some(({ relationship }) => namesAddedRelation(relationship.relation))) {
           throw missingRelation("api_key_reader");
         }

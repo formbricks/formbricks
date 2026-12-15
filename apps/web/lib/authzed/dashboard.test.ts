@@ -67,16 +67,13 @@ const pageRow = (teamIds: ReadonlyArray<string>, teamLimited = teamIds.length > 
 
 /** The graph's current edges for one resource, as `readRelationships` pages them. */
 const setGraph = (relationships: ReadonlyArray<TAuthzedRelationship>): void => {
-  clientMocks.readRelationships.mockImplementation(
-    async ({ filter }: { filter: { resourceId: string; resourceType: string } }) => ({
-      cursor: null,
-      relationships: relationships.filter(
-        ({ resource }) =>
-          resource.objectId === filter.resourceId && resource.objectType === filter.resourceType
-      ),
-      snapshot: null,
-    })
-  );
+  clientMocks.readRelationships.mockImplementation(async ({ filter }) => ({
+    cursor: null,
+    relationships: relationships.filter(
+      ({ resource }) => resource.objectId === filter.resourceId && resource.objectType === filter.resourceType
+    ),
+    snapshot: null,
+  }));
 };
 
 const writtenUpdates = (): ReadonlyArray<TAuthzedRelationshipUpdate> =>
