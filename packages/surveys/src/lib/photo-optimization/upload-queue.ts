@@ -1,7 +1,13 @@
 import { PHOTO_LIMITS } from "./limits";
 
 export type UploadJob = { id: number; name: string; state: "pending" | "failed"; error?: unknown };
-type RetainedJob = UploadJob & { file: File; prepared?: File; bytes: number; bounded: boolean };
+type RetainedJob = UploadJob & {
+  file: File;
+  prepared?: File;
+  bytes: number;
+  bounded: boolean;
+  uploadAbort?: AbortController;
+};
 let retainedBytes = 0;
 
 /** Retain failed files in memory only. Successful files release their slot immediately. */
@@ -14,7 +20,7 @@ export class FileUploadQueue {
   constructor(
     private readonly callbacks: {
       prepare(file: File, signal: AbortSignal): Promise<File>;
-      upload(file: File, originalName: string): Promise<string>;
+      upload(file: File, originalName: string, signal: AbortSignal): Promise<string>;
       success(url: string, name: string): void;
       change(jobs: UploadJob[]): void;
     }
@@ -64,6 +70,7 @@ export class FileUploadQueue {
   remove(id: number): void {
     const job = this.jobs.get(id);
     if (!job) return;
+    job.uploadAbort?.abort();
     retainedBytes -= job.bytes;
     this.jobs.delete(id);
     this.emit();
@@ -71,7 +78,10 @@ export class FileUploadQueue {
 
   dispose(): void {
     this.abort.abort();
-    for (const job of this.jobs.values()) retainedBytes -= job.bytes;
+    for (const job of this.jobs.values()) {
+      job.uploadAbort?.abort();
+      retainedBytes -= job.bytes;
+    }
     this.jobs.clear();
   }
 
@@ -80,6 +90,46 @@ export class FileUploadQueue {
       this.callbacks.change(
         [...this.jobs.values()].map(({ id, name, state, error }) => ({ id, name, state, error }))
       );
+  }
+
+  /** Bound the whole signing/storage attempt, including callbacks that ignore cancellation. */
+  private async upload(job: RetainedJob, file: File): Promise<string> {
+    const controller = new AbortController();
+    job.uploadAbort = controller;
+    try {
+      return await new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(
+          () => controller.abort(new Error("upload_timeout")),
+          PHOTO_LIMITS.uploadTimeoutMs
+        );
+        const cleanup = () => {
+          clearTimeout(timer);
+          controller.signal.removeEventListener("abort", abort);
+        };
+        const abort = () => {
+          cleanup();
+          reject(controller.signal.reason);
+        };
+        controller.signal.addEventListener("abort", abort, { once: true });
+        void Promise.resolve()
+          .then(() => {
+            if (controller.signal.aborted) throw controller.signal.reason;
+            return this.callbacks.upload(file, job.name, controller.signal);
+          })
+          .then(
+            (url) => {
+              cleanup();
+              resolve(url);
+            },
+            (error: unknown) => {
+              cleanup();
+              reject(error);
+            }
+          );
+      });
+    } finally {
+      if (job.uploadAbort === controller) job.uploadAbort = undefined;
+    }
   }
 
   private schedule(job: RetainedJob): void {
@@ -99,7 +149,7 @@ export class FileUploadQueue {
           job.prepared = prepared;
           job.file = prepared;
         }
-        const url = await this.callbacks.upload(job.prepared, job.name);
+        const url = await this.upload(job, job.prepared);
         if (this.abort.signal.aborted || !this.jobs.has(job.id)) return;
         this.callbacks.success(url, job.name);
         this.remove(job.id);

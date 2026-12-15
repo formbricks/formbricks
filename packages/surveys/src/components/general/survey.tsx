@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
-import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
-import { TJsFileUploadParams, type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
+import { type SurveyContainerProps, type TFileUploadHandler } from "@formbricks/types/formbricks-surveys";
+import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
-import { TUploadFileConfig } from "@formbricks/types/storage";
 import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { ApiClient } from "@/lib/api-client";
 import { getPageVisibility } from "@/lib/block-flow";
@@ -369,7 +368,7 @@ export function Survey({
     return localSurvey.showLanguageSwitch && enabledLanguages.length > 1 && offset <= 0;
   };
 
-  const onFileUpload = async (file: TJsFileUploadParams["file"], params?: TUploadFileConfig) => {
+  const onFileUpload: TFileUploadHandler = async (file, params, signal) => {
     if (isPreviewMode) {
       // return mock url since an url is required for the preview
       return `https://example.com/${file.name}`;
@@ -391,7 +390,8 @@ export function Survey({
         inviteToken: surveyState?.inviteToken,
         singleUseId: surveyState?.singleUseId,
         url: getWebSurveyMeta().url,
-      }
+      },
+      signal
     );
 
     return response;

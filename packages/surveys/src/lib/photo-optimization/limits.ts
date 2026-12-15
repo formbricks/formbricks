@@ -15,6 +15,7 @@ export const PHOTO_LIMITS = {
   pendingBytes: 256 * 1024 * 1024,
   outputBytes: 32 * 1024 * 1024,
   timeoutMs: 30_000,
+  uploadTimeoutMs: 5 * 60_000,
   longEdge: 2560,
   jpegQuality: 0.9,
 } as const;

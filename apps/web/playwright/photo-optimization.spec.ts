@@ -218,11 +218,7 @@ test.describe("Photo optimization @storage-smoke", () => {
       ]);
     for (const source of sources)
       await expect(page.getByRole("button", { name: `Delete ${source.name}`, exact: true })).toBeVisible();
-    await expect(
-      page.getByText("broken.jpeg: This photo could not be optimized. Retry or choose another photo.", {
-        exact: true,
-      })
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry broken.jpeg", exact: true })).toBeVisible();
     expect(signedFiles).toHaveLength(3);
     expect(decoderRequests).toHaveLength(0);
     const files = await Promise.all(signedFiles);

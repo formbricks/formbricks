@@ -12,6 +12,13 @@ import type { TUploadFileConfig } from "./storage";
 import type { TSurveyStyling } from "./surveys/types";
 import type { TWorkspaceStyling } from "./workspace";
 
+/** Upload transport cancellation spans signing and storage, including question retries. */
+export type TFileUploadHandler = (
+  file: TJsFileUploadParams["file"],
+  config?: TUploadFileConfig,
+  signal?: AbortSignal
+) => Promise<string>;
+
 /**
  * How the survey renders. "system" follows the browser's dark-mode setting on the web; the native
  * SDKs resolve their app's own theme and pass "light" or "dark". Omitted means light.
@@ -90,7 +97,7 @@ export interface SurveyBaseProps {
    *  SURVEY's active language, which the host does not track — its own i18n is in the viewer's UI
    *  locale. Embedded widgets omit the callback, so a host page is never touched. */
   onPageChange?: (page: { index: number; total: number; label: string }) => void;
-  onFileUpload: (file: TJsFileUploadParams["file"], config?: TUploadFileConfig) => Promise<string>;
+  onFileUpload: TFileUploadHandler;
   responseCount?: number;
   isCardBorderVisible?: boolean;
   startAtQuestionId?: string;
@@ -144,7 +151,7 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    * session replays); in preview mode it fires at submit time with no id, since nothing is stored.
    */
   onResponseCreated?: (responseId?: string) => void | Promise<void>;
-  onFileUpload?: (file: TJsFileUploadParams["file"], config?: TUploadFileConfig) => Promise<string>;
+  onFileUpload?: TFileUploadHandler;
   onOpenExternalURL?: (url: string) => void | Promise<void>;
   /** Notifies the host where the survey card is, and `null` once no card is on screen (while it
    *  animates out, or before the first paint). Exists so a native host can pass touches outside the

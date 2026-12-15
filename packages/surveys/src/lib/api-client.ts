@@ -136,7 +136,8 @@ export class ApiClient {
       inviteToken,
       singleUseId,
       url,
-    }: (TUploadFileConfig & TUploadFileAccess) | undefined = {}
+    }: (TUploadFileConfig & TUploadFileAccess) | undefined = {},
+    signal?: AbortSignal
   ): Promise<string> {
     if (!file.name || !file.type || !file.base64) {
       throw new Error(`Invalid file object`);
@@ -161,6 +162,7 @@ export class ApiClient {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),
+      signal,
     });
 
     if (!response.ok) {
@@ -222,6 +224,7 @@ export class ApiClient {
       uploadResponse = await fetch(signedUrl, {
         method: "POST",
         body: formData,
+        signal,
       });
     } catch (err) {
       console.error("Error uploading file", err);

@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
 import { Button, FileUpload, type UploadedFile } from "@formbricks/survey-ui";
 import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
+import type { TFileUploadHandler } from "@formbricks/types/formbricks-surveys";
 import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
-import { type TUploadFileConfig } from "@formbricks/types/storage";
 import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/elements";
 import { type SubmitContributor } from "@/lib/block-submit";
 import { getLocalizedValue } from "@/lib/i18n";
@@ -21,10 +21,7 @@ interface FileUploadElementProps {
   element: TSurveyFileUploadElement;
   value: string[];
   onChange: (responseData: TResponseData) => void;
-  onFileUpload: (
-    file: { name: string; type: string; base64: string },
-    config?: TUploadFileConfig
-  ) => Promise<string>;
+  onFileUpload: TFileUploadHandler;
   surveyId: string;
   languageCode: string;
   ttc: TResponseTtc;
@@ -97,7 +94,7 @@ export function FileUploadElement({
           }
           return output;
         },
-        upload: async (file, originalName) => {
+        upload: async (file, originalName, signal) => {
           const callbacks = callbacksRef.current;
           return callbacks.onFileUpload(
             { name: file.name, type: file.type, base64: await toBase64(file) },
@@ -106,7 +103,8 @@ export function FileUploadElement({
               surveyId: callbacks.surveyId,
               elementId: callbacks.element.id,
               optimizedPhoto: shouldOptimizePhoto(callbacks.element, originalName),
-            }
+            },
+            signal
           );
         },
         success: (url, name) => {

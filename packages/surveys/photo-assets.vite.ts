@@ -11,9 +11,10 @@ const metadataRoot = dirname(require.resolve("exifreader/package.json"));
 const decoder = readFileSync(resolve(decoderRoot, "libheif/libheif.js"));
 const digest = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex").slice(0, 16);
 export const heicDecoderFile = `fb-photo-heic-${digest(decoder)}.js`;
+const virtualId = "virtual:formbricks-photo-assets";
+const resolvedId = `\0${virtualId}`;
 
-/** Hash the emitted worker bytes, including its compiler and metadata-reader dependencies. */
-export const getPhotoAssets = async (root: string): Promise<{ workerFile: string; plugin: Plugin }> => {
+const buildWorker = async (root: string) => {
   const result = await build({
     configFile: false,
     logLevel: "warn",
@@ -28,18 +29,48 @@ export const getPhotoAssets = async (root: string): Promise<{ workerFile: string
     },
   });
   const outputs = Array.isArray(result) ? result : [result];
-  const code = outputs
+  const chunks = outputs
     .flatMap((output) => ("output" in output ? output.output : []))
-    .find((entry) => entry.type === "chunk");
-  if (code?.type !== "chunk") throw new Error("Photo worker build produced no JavaScript");
-  const workerFile = `fb-photo-worker-${digest(code.code)}.js`;
-  const currentFiles = new Set([workerFile, heicDecoderFile, "fb-photo-licenses.txt"]);
+    .filter((entry) => entry.type === "chunk");
+  const code = chunks[0];
+  if (!code) throw new Error("Photo worker build produced no JavaScript");
   return {
-    workerFile,
+    code: code.code,
+    fileName: `fb-photo-worker-${digest(code.code)}.js`,
+    dependencies: chunks.flatMap((chunk) => chunk.moduleIds).filter((id) => !id.startsWith("\0")),
+  };
+};
+
+/** Hash emitted bytes and expose their current name to each renderer build, including watch rebuilds. */
+export const getPhotoAssets = async (
+  root: string
+): Promise<{ readonly workerFile: string; plugin: Plugin }> => {
+  let worker = await buildWorker(root);
+  let isBuild = false;
+  return {
+    get workerFile() {
+      return worker.fileName;
+    },
     plugin: {
       name: "formbricks-photo-assets",
-      apply: "build",
+      configResolved(config) {
+        isBuild = config.command === "build";
+      },
+      resolveId(id) {
+        return id === virtualId ? resolvedId : undefined;
+      },
+      load(id) {
+        return id === resolvedId
+          ? `export const workerFile = ${JSON.stringify(worker.fileName)};`
+          : undefined;
+      },
       async buildStart() {
+        if (!isBuild) return;
+        if (this.meta.watchMode) worker = await buildWorker(root);
+        for (const dependency of worker.dependencies) this.addWatchFile(dependency);
+        // Concurrent ESM/UMD watchers must retain assets still referenced by the other watcher.
+        if (this.meta.watchMode) return;
+        const currentFiles = new Set([worker.fileName, heicDecoderFile, "fb-photo-licenses.txt"]);
         for (const directory of [resolve(root, "dist"), resolve(root, "../../apps/web/public/js")]) {
           const files = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
             if (error.code === "ENOENT") return [];
@@ -50,7 +81,7 @@ export const getPhotoAssets = async (root: string): Promise<{ workerFile: string
         }
       },
       generateBundle() {
-        this.emitFile({ type: "asset", fileName: workerFile, source: code.code });
+        this.emitFile({ type: "asset", fileName: worker.fileName, source: worker.code });
         this.emitFile({ type: "asset", fileName: heicDecoderFile, source: decoder });
         const notices = [
           "libheif-js 1.23.7 — unmodified decoder; corresponding source and build scripts: https://github.com/catdad-experiments/libheif-js/tree/1.23.7",

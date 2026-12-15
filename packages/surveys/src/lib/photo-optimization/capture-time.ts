@@ -7,9 +7,13 @@ import { checkMetadataBounds } from "./metadata-bounds";
 export type CaptureTime = { date: string; offset?: string; subsecond?: string };
 const reader = createReader({
   formats: [jpeg, png, webp, heic],
+  decompress: { maxDecompressedSize: PHOTO_LIMITS.metadataBytes },
   tags: [DateTimeOriginal, OffsetTimeOriginal, Orientation, SubSecTimeOriginal],
 });
-const headerReader = createReader({ formats: [jpeg, png, webp, heic] });
+const headerReader = createReader({
+  formats: [jpeg, png, webp, heic],
+  decompress: { maxDecompressedSize: PHOTO_LIMITS.metadataBytes },
+});
 
 const tagText = (tag: { value: unknown } | undefined): string | undefined => {
   if (!tag) return undefined;

@@ -1,8 +1,66 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { PHOTO_LIMITS } from "./limits";
 import { FileUploadQueue } from "./upload-queue";
 
 const file = (name: string) => new File(["photo"], name, { type: "image/jpeg" });
+afterEach(() => vi.useRealTimers());
 describe("file upload retries", () => {
+  test("times out a stalled upload, releases submission and ignores its late result after retry", async () => {
+    vi.useFakeTimers();
+    let finish!: (url: string) => void;
+    let signal: AbortSignal | undefined;
+    const upload = vi.fn((_file: File, _name: string, abort?: AbortSignal) => {
+      signal = abort;
+      return new Promise<string>((resolve) => {
+        finish = resolve;
+      });
+    });
+    const prepare = vi.fn(async (source: File) => source);
+    const success = vi.fn();
+    const change = vi.fn();
+    const queue = new FileUploadQueue({ prepare, upload, success, change });
+    try {
+      queue.add(file("stalled.jpg"));
+      await vi.advanceTimersByTimeAsync(PHOTO_LIMITS.uploadTimeoutMs);
+      expect(change).toHaveBeenLastCalledWith([expect.objectContaining({ state: "failed" })]);
+      expect(signal?.aborted).toBe(true);
+      expect(await queue.settle()).toBe(false);
+      upload.mockResolvedValueOnce("retry-url");
+      queue.retry(0);
+      expect(await queue.settle()).toBe(true);
+      expect(prepare).toHaveBeenCalledOnce();
+      finish("late-url");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(success).toHaveBeenCalledExactlyOnceWith("retry-url", "stalled.jpg");
+    } finally {
+      queue.dispose();
+    }
+  });
+  test.each(["remove", "dispose"] as const)(
+    "%s aborts an active upload and releases submission",
+    async (action) => {
+      let signal: AbortSignal | undefined;
+      const upload = vi.fn((_file: File, _name: string, abort?: AbortSignal) => {
+        signal = abort;
+        return new Promise<string>(() => undefined);
+      });
+      const success = vi.fn();
+      const queue = new FileUploadQueue({
+        prepare: async (source) => source,
+        upload,
+        success,
+        change: vi.fn(),
+      });
+      queue.add(file("cancelled.jpg"));
+      await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+      if (action === "remove") queue.remove(0);
+      else queue.dispose();
+      expect(signal?.aborted).toBe(true);
+      expect(await queue.settle()).toBe(action === "remove");
+      expect(success).not.toHaveBeenCalled();
+    }
+  );
+
   test("allows another network upload to finish while an earlier one waits", async () => {
     let release!: (url: string) => void;
     const success = vi.fn();

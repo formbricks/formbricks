@@ -1,12 +1,11 @@
 import { useEffect, useRef } from "preact/hooks";
-import { type TJsFileUploadParams } from "@formbricks/types/js";
+import type { TFileUploadHandler } from "@formbricks/types/formbricks-surveys";
 import {
   type TResponseChoiceIds,
   type TResponseData,
   type TResponseDataValue,
   type TResponseTtc,
 } from "@formbricks/types/responses";
-import { type TUploadFileConfig } from "@formbricks/types/storage";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TSurveyElement } from "@formbricks/types/surveys/elements";
 import { TSurveyLanguage } from "@formbricks/types/surveys/types";
@@ -50,7 +49,7 @@ interface ElementConditionalProps {
   value: TResponseDataValue;
   onChange: (responseData: TResponseData, choiceIds?: TResponseChoiceIds) => void;
   collectedChoiceIds?: TResponseChoiceIds[string];
-  onFileUpload: (file: TJsFileUploadParams["file"], config?: TUploadFileConfig) => Promise<string>;
+  onFileUpload: TFileUploadHandler;
   languageCode: string;
   ttc: TResponseTtc;
   setTtc: (ttc: TResponseTtc) => void;

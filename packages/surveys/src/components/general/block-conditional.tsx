@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { type TJsFileUploadParams } from "@formbricks/types/js";
+import type { TFileUploadHandler } from "@formbricks/types/formbricks-surveys";
 import { type TResponseChoiceIds, type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
-import { type TUploadFileConfig } from "@formbricks/types/storage";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyLanguage } from "@formbricks/types/surveys/types";
 import { TValidationErrorMap } from "@formbricks/types/surveys/validation-rules";
@@ -32,7 +31,7 @@ interface BlockConditionalProps {
   choiceIds?: TResponseChoiceIds;
   onSubmit: (data: TResponseData, ttc: TResponseTtc) => void;
   onBack: () => void;
-  onFileUpload: (file: TJsFileUploadParams["file"], config?: TUploadFileConfig) => Promise<string>;
+  onFileUpload: TFileUploadHandler;
   isFirstBlock: boolean;
   isLastBlock: boolean;
   languageCode: string;

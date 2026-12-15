@@ -1,7 +1,7 @@
+import { workerFile } from "virtual:formbricks-photo-assets";
 import { isPhotoFileName } from "@formbricks/types/photo-optimization";
 import { PHOTO_LIMITS, type PhotoErrorCode, PhotoOptimizationError } from "./limits";
 
-declare const __FB_PHOTO_WORKER_FILE__: string;
 declare const __FB_HEIC_DECODER_FILE__: string;
 let assetBaseUrl: string | undefined;
 let queue: Promise<void> = Promise.resolve();
@@ -19,11 +19,11 @@ const processInWorker = (file: File, maxBytes: number, signal?: AbortSignal): Pr
       reject(new PhotoOptimizationError("invalid"));
       return;
     }
-    if (!assetBaseUrl || typeof Worker === "undefined" || typeof __FB_PHOTO_WORKER_FILE__ === "undefined") {
+    if (!assetBaseUrl || typeof Worker === "undefined") {
       reject(new PhotoOptimizationError("unsupported"));
       return;
     }
-    const workerUrl = new URL(__FB_PHOTO_WORKER_FILE__, assetBaseUrl).href;
+    const workerUrl = new URL(workerFile, assetBaseUrl).href;
     const decoderUrl = new URL(__FB_HEIC_DECODER_FILE__, assetBaseUrl).href;
     // A classic Blob worker can import our asset from another origin without adopting host globals.
     const bootstrapUrl = URL.createObjectURL(

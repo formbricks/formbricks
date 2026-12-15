@@ -104,7 +104,6 @@ const config = async ({ mode }) => {
       "process.env.NODE_ENV": JSON.stringify(mode),
       __FB_LOCALES_HASH__: JSON.stringify(computeLocalesHash()),
       __FB_FONTS_HASH__: JSON.stringify(computeFontsHash()),
-      __FB_PHOTO_WORKER_FILE__: JSON.stringify(photoAssets.workerFile),
       __FB_HEIC_DECODER_FILE__: JSON.stringify(heicDecoderFile),
     },
     plugins: [preact(), tsconfigPaths(), photoAssets.plugin],

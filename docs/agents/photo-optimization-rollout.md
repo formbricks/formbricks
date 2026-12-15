@@ -10,7 +10,9 @@ measurements prove the pipeline, not NIQ savings, receipt readability, or produc
 64 million pixels, 32768 px per dimension, 1 MiB metadata, 4096 container/IFD entries, 8 HEIC container
 levels, 64 metadata ranges, 32 bytes per capture-time tag, one active processing worker, 30 seconds
 per file, 25 active/waiting processing files across questions, 25 retained upload jobs per question,
-and 256 MiB of retained photo bytes across questions.
+and 256 MiB of retained photo bytes across questions. Each signing/storage upload attempt has a five-minute
+deadline; cancellation aborts both network stages, releases submission, and retains prepared bytes for retry.
+Both metadata-reader passes cap decompressed metadata at 1 MiB.
 Network uploads may overlap. Failed preparation retains its source for retry; failed network uploads
 retain prepared bytes only. Success, removal and unmount release retained bytes. Non-photo uploads
 keep their existing limits. Encoding makes one attempt; a larger sanitized image is accepted within
