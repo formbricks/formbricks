@@ -1,6 +1,4 @@
 import * as fs from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import * as yaml from "yaml";
 
 // Define the v1 (now v2) client endpoints to be merged
@@ -476,13 +474,8 @@ const v1ClientEndpoints = {
   },
 };
 
-const scriptDir = dirname(fileURLToPath(import.meta.url));
-const openapiFilePath = resolve(
-  process.argv[2] ?? resolve(scriptDir, "../../../../docs/api-v2-reference/openapi.yml")
-);
-
-// Read the generated openapi.yml file
-const openapiContent = fs.readFileSync(openapiFilePath, "utf8");
+// Read the generated openapi.yml from stdin and write the merged document to stdout.
+const openapiContent = fs.readFileSync(0, "utf8");
 
 // Parse the YAML content
 const openapiDoc = yaml.parse(openapiContent);
@@ -493,14 +486,5 @@ openapiDoc.paths = {
   ...openapiDoc.paths,
 };
 
-// Write the updated content back to the openapi.yml file
-const updatedOpenapiContent = yaml.stringify(openapiDoc);
-
-// Write the updated content back to the openapi.yml file
-try {
-  fs.writeFileSync(openapiFilePath, updatedOpenapiContent);
-  console.log("Merged v1 client endpoints into the generated v2 documentation.");
-} catch (error) {
-  console.error(error instanceof Error ? error.message : "Error writing to OpenAPI file");
-  process.exit(1);
-}
+// Write the updated content to stdout
+process.stdout.write(yaml.stringify(openapiDoc));

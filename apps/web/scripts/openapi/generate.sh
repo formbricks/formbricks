@@ -28,6 +28,7 @@ fi
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/formbricks-openapi-v2.XXXXXX")"
 trap 'rm -rf "$work_dir"' 0
 trap 'exit 1' HUP INT TERM
+openapi_document="$work_dir/openapi-document.yml"
 generated="$work_dir/openapi.yml"
 
 DATABASE_ENUMS="$PROJECT_ROOT/packages/database/generated/prisma/enums.ts"
@@ -49,13 +50,13 @@ echo "Generating OpenAPI YAML..."
 (
   cd "$APPS_WEB_DIR"
   pnpm exec node dist/openapi/openapi-document.mjs
-) > "$generated"
+) > "$openapi_document"
 
 # The client API paths live outside the zod-openapi document and are merged in here.
 (
   cd "$APPS_WEB_DIR"
-  pnpm exec tsx scripts/openapi/merge-client-endpoints.ts "$generated"
-)
+  pnpm exec tsx scripts/openapi/merge-client-endpoints.ts
+) < "$openapi_document" > "$generated"
 
 if [ "$check" -eq 1 ]; then
   pnpm exec node "$APPS_WEB_DIR/scripts/openapi/check-spec.mjs" "$SPEC_FILE" "$generated"
