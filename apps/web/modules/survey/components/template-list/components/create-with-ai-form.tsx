@@ -281,7 +281,7 @@ export const CreateWithAIForm = ({
   );
 
   return (
-    <form className="flex h-full w-full flex-col space-y-4" onSubmit={handleGenerate}>
+    <form className="flex h-full min-h-0 w-full flex-col space-y-4" onSubmit={handleGenerate}>
       {errorMessage && (
         <Alert variant="error">
           <AlertTitle>{t("common.error")}</AlertTitle>

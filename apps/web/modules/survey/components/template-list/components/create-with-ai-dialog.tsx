@@ -127,8 +127,10 @@ export const CreateWithAIDialog = ({
           <DialogDescription>{t("workspace.surveys.ai_create.dialog_description")}</DialogDescription>
         </DialogHeader>
 
-        {/* The body sizes to its content, so the idle form carries no empty space beneath it. */}
-        <DialogBody unconstrained className="-mx-1 -mt-1 flex flex-col px-1 pt-1 pb-1">
+        {/* The body sizes to its content, so the idle form carries no empty space beneath it. min-h-0
+            lets it shrink to the dialog's 90dvh cap when a long draft streams in: the question list
+            scrolls inside it and the footer stays in reach. */}
+        <DialogBody unconstrained className="-mx-1 -mt-1 flex min-h-0 flex-col px-1 pt-1 pb-1">
           <CreateWithAIForm
             workspaceId={workspaceId}
             language={language}
