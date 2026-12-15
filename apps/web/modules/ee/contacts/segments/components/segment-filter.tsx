@@ -4,6 +4,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   FingerprintIcon,
+  LockIcon,
   MonitorSmartphoneIcon,
   MoreVertical,
   Trash2,
@@ -209,8 +210,15 @@ export function SegmentFilterItemContextMenu({
             onDeleteFilter(filterId);
           }}
           variant="outline"
-          aria-label={t("workspace.segments.delete_filter")}>
-          <Trash2 className={cn("h-4 w-4 cursor-pointer", viewOnly && "cursor-not-allowed")} />
+          aria-label={
+            viewOnly ? t("workspace.segments.filters_view_only") : t("workspace.segments.delete_filter")
+          }>
+          {/* A locked control shows a lock in place of its action; the reason is the tooltip. */}
+          {viewOnly ? (
+            <LockIcon className="h-4 w-4 cursor-not-allowed" />
+          ) : (
+            <Trash2 className="h-4 w-4 cursor-pointer" />
+          )}
         </Button>
       </TooltipRenderer>
     </div>
