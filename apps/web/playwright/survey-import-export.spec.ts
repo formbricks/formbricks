@@ -38,7 +38,7 @@ const headlinesOf = (blocks: unknown, englishKey: "default" | "en-US" = "default
 
 /** Opens Import survey from the New survey menu and hands it a file. */
 const importFile = async (page: Page, filePath: string) => {
-  await page.getByRole("button", { name: "New Survey" }).click();
+  await page.getByRole("button", { name: "New survey" }).click();
   await page.getByTestId("import-survey-menu-item").click();
   const dialog = page.getByRole("dialog", { name: "Import a survey" });
   await dialog.getByLabel(/Drop a file here or click to choose one/).setInputFiles(filePath);

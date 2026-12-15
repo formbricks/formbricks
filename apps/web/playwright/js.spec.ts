@@ -298,7 +298,7 @@ for (const sdkScript of SDK_SCRIPTS) {
       const surveyId = await test.step("create a survey from the PMF template", async () => {
         // The template list paints before it hydrates, and a click that lands first is dropped.
         await clickUntilVisible(
-          page.getByRole("heading", { name: "Product Market Fit (Superhuman)" }),
+          page.getByRole("heading", { name: "Product market fit (Superhuman)" }),
           page.getByRole("button", { name: "Use this template" })
         );
         return useSelectedTemplate(page);
@@ -313,8 +313,8 @@ for (const sdkScript of SDK_SCRIPTS) {
         await page.locator("#whenToSendCardTrigger").click();
         await page.getByRole("button", { name: "Add action" }).click();
         await page.getByRole("button", { name: "Capture new action" }).click();
-        await page.getByPlaceholder("E.g. Clicked Download").fill("New Session");
-        await page.getByText("Page View").click();
+        await page.getByPlaceholder("E.g. Clicked download").fill("New Session");
+        await page.getByText("Page view").click();
         await page.getByRole("button", { name: "Create action" }).click();
 
         await page.locator("#recontactOptionsCardTrigger").click();

@@ -54,7 +54,7 @@ test.describe("App CSP", () => {
 
         // Hydrated: the page's own scripts ran under the policy.
         await expect(
-          page.getByRole("button", { name: /Log in with Email|Continue with Email|Reset/ }).first()
+          page.getByRole("button", { name: /Log in with email|Continue with email|Reset/ }).first()
         ).toBeVisible();
         await expectNoCspViolations(page, cspConsoleMessages);
       });

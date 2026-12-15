@@ -161,10 +161,11 @@ export const EditOrganizationSettingsForm = ({
 
           <Button
             type="submit"
+            variant="secondary"
             size="sm"
             loading={isSubmitting}
             disabled={isSubmitting || !isDirty || (!isOwner && !canEditTimeZone)}>
-            {t("common.update")}
+            {t("common.save")}
           </Button>
         </form>
       </FormProvider>

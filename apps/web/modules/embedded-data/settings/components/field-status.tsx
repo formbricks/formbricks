@@ -57,7 +57,7 @@ export const StatusIcon = ({
   title?: string;
   iconClassName?: string;
 }>) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
         <button
@@ -69,7 +69,7 @@ export const StatusIcon = ({
       </TooltipTrigger>
       {title ? (
         <TooltipContent className="max-w-96">
-          <span className="block text-sm font-medium text-slate-800">{title}</span>
+          <span className="block font-semibold">{title}</span>
           {label}
         </TooltipContent>
       ) : (

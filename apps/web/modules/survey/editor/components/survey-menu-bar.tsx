@@ -179,7 +179,7 @@ const ErrorBlockedTooltip = ({
   readonly message: string;
   readonly children: ReactNode;
 }) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip open={blocked ? undefined : false}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <InfoTooltipContent side="bottom" align="end">
@@ -398,7 +398,7 @@ export const SurveyMenuBar = ({
       : t("workspace.surveys.edit.issue_try_again");
 
   // ENG-6957: the survey save leaves a shared segment as stored, so a save now would drop the targeting
-  // card's unsaved filters while reporting success. They are saved with the card's "Save changes".
+  // card's unsaved filters while reporting success. They are saved with the card's "Save".
   const blockOnUnsavedSharedSegmentEdit = (): boolean => {
     if (!isSaveBlockedBySharedSegmentEdit(localSurvey, sharedSegmentEdit)) return false;
 

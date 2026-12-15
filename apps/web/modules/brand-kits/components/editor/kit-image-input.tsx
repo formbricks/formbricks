@@ -155,7 +155,7 @@ export const KitImageSlot = ({
           onClick={() => inputRef.current?.click()}>
           {t("common.replace")}
         </Button>
-        <Button type="button" size="sm" variant="destructive" onClick={onRemove}>
+        <Button type="button" size="sm" variant="secondary" onClick={onRemove}>
           {t("common.remove")}
         </Button>
       </div>

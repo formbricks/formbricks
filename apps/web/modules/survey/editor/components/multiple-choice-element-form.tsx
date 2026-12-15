@@ -23,10 +23,7 @@ import { BulkEditOptionsModal } from "@/modules/survey/editor/components/bulk-ed
 import { CarryForwardSelect } from "@/modules/survey/editor/components/carry-forward-select";
 import { ElementOptionChoice } from "@/modules/survey/editor/components/element-option-choice";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
-import {
-  LOCK_TOOLTIP_DELAY_MS,
-  PublishedLockNotice,
-} from "@/modules/survey/editor/components/published-lock-notice";
+import { PublishedLockNotice } from "@/modules/survey/editor/components/published-lock-notice";
 import { getCarriedOptionIds, getCarryForwardSource } from "@/modules/survey/editor/lib/carry-forward";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import {
@@ -37,8 +34,8 @@ import {
 import { findOptionUse } from "@/modules/survey/editor/lib/utils";
 import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import { Button } from "@/modules/ui/components/button";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface MultipleChoiceElementFormProps {
   readonly localSurvey: TSurvey;
@@ -362,9 +359,8 @@ export const MultipleChoiceElementForm = ({
                   </Button>
                 );
               })}
-              <InfoTooltipRenderer
+              <TooltipRenderer
                 shouldRender={lock.isTypeLocked}
-                delayDuration={LOCK_TOOLTIP_DELAY_MS}
                 tooltipContent={t("workspace.surveys.edit.bulk_edit_locked")}>
                 <Button
                   size="sm"
@@ -374,7 +370,7 @@ export const MultipleChoiceElementForm = ({
                   onClick={() => setIsBulkEditOpen(true)}>
                   {bulkEditButtonLabel}
                 </Button>
-              </InfoTooltipRenderer>
+              </TooltipRenderer>
               <CarryForwardSelect
                 localSurvey={localSurvey}
                 element={element}

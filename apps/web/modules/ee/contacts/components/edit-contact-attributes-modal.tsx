@@ -276,7 +276,7 @@ export const EditContactAttributesModal = ({
                   {t("common.cancel")}
                 </Button>
                 <Button type="submit" loading={form.formState.isSubmitting}>
-                  {t("common.save_changes")}
+                  {t("common.save")}
                 </Button>
               </DialogFooter>
             </form>

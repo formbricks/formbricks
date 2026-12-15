@@ -62,7 +62,7 @@ vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
   return {
     ...actual,
-    cache: vi.fn((fn) => fn), // Return the function itself, as reactCache is a HOF
+    cache: vi.fn(<T>(fn: T) => fn), // Return the function itself, as reactCache is a HOF
   };
 });
 

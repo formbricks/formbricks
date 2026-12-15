@@ -204,7 +204,7 @@ function buildLanguageVariantsQsf(variants: number) {
       reads.ownKeys += 1;
       return Reflect.ownKeys(target);
     },
-    get: (target, key, receiver) => {
+    get: (target, key, receiver): unknown => {
       reads.get += 1;
       return Reflect.get(target, key, receiver);
     },

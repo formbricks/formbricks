@@ -1,10 +1,12 @@
 "use client";
 
-import * as Collapsible from "@radix-ui/react-collapsible";
-import { ChevronDownIcon, type LucideIcon } from "lucide-react";
+import { type LucideIcon } from "lucide-react";
 import { type ReactNode, createContext, useContext, useMemo } from "react";
-import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import {
+  EditorPanel as SharedEditorPanel,
+  type TEditorPanelAttention,
+} from "@/modules/ui/components/editor-panel";
 import { Tabs, TabsList, TabsTrigger } from "@/modules/ui/components/tabs";
 import type { TEditorPanelId } from "../../lib/editor-panels";
 
@@ -39,7 +41,7 @@ export interface TEditorPanelFold {
   /** What the closed header says about the panel's values: text, swatches or an icon, never a control. */
   summary: ReactNode;
   /** A dot in the header, open or closed. Only a mark: the editor opens panels for flagged issues. */
-  attention?: "error" | "warning";
+  attention?: TEditorPanelAttention;
 }
 
 type TEditorPanelProps = {
@@ -58,30 +60,24 @@ type TEditorPanelProps = {
       /** Folds the panel to one row whose header is its toggle, so it takes no `action`. */
       fold: TEditorPanelFold;
       action?: never;
+      icon: LucideIcon;
     }
 );
 
-export const EditorPanel = ({
-  title,
-  icon: Icon,
-  description,
-  action,
-  fold,
-  children,
-  className,
-}: Readonly<TEditorPanelProps>) => {
-  if (fold) {
+export const EditorPanel = (props: Readonly<TEditorPanelProps>) => {
+  if (props.fold) {
     return (
       <FoldingEditorPanel
-        title={title}
-        icon={Icon}
-        description={description}
-        fold={fold}
-        className={className}>
-        {children}
+        title={props.title}
+        icon={props.icon}
+        description={props.description}
+        fold={props.fold}
+        className={props.className}>
+        {props.children}
       </FoldingEditorPanel>
     );
   }
+  const { title, icon: Icon, description, action, children, className } = props;
   return (
     <section className={cn("space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs", className)}>
       <header className="space-y-1">
@@ -99,33 +95,17 @@ export const EditorPanel = ({
   );
 };
 
-const AttentionDot = ({ kind }: Readonly<{ kind: NonNullable<TEditorPanelFold["attention"]> }>) => {
-  const { t } = useTranslation();
-  return (
-    <>
-      <span
-        className={cn("size-1.5 shrink-0 rounded-full", kind === "error" ? "bg-red-500" : "bg-amber-500")}
-        aria-hidden="true"
-      />
-      <span className="sr-only">{kind === "error" ? t("common.error") : t("common.warning")}</span>
-    </>
-  );
-};
-
-/**
- * A panel folded to its header: icon, title, an attention dot, and its summary at the end while closed.
- * The summary is part of the toggle's accessible name ("Colors, 2 of 3 set") and leaves it while open.
- */
+/** A panel folded to its header, the shared `EditorPanel`, with its open state from the editor. */
 const FoldingEditorPanel = ({
   title,
-  icon: Icon,
+  icon,
   description,
   fold,
   children,
   className,
 }: Readonly<{
   title: string;
-  icon?: LucideIcon;
+  icon: LucideIcon;
   description?: string;
   fold: TEditorPanelFold;
   children: ReactNode;
@@ -133,31 +113,17 @@ const FoldingEditorPanel = ({
 }>) => {
   const { openPanels, setPanelsOpen } = useEditorPanels();
   return (
-    <Collapsible.Root
+    <SharedEditorPanel
+      title={title}
+      icon={icon}
+      description={description}
       open={openPanels.has(fold.id)}
       onOpenChange={(open) => setPanelsOpen([fold.id], open)}
-      className={cn("rounded-xl border border-slate-200 bg-white shadow-xs", className)}>
-      <h3 className="text-sm">
-        <Collapsible.Trigger className="group flex w-full items-center gap-2 rounded-xl px-5 py-4 text-left transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden data-[state=open]:rounded-b-none">
-          {Icon && <Icon className="size-4 shrink-0 text-slate-500" aria-hidden="true" />}
-          <span className="font-semibold whitespace-nowrap text-slate-900">{title}</span>
-          {fold.attention && <AttentionDot kind={fold.attention} />}
-          <span className="ml-auto flex min-w-0 items-center gap-2 text-xs text-slate-500 group-data-[state=open]:invisible">
-            {fold.summary}
-          </span>
-          <ChevronDownIcon
-            className="size-4 shrink-0 text-slate-400 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
-            aria-hidden="true"
-          />
-        </Collapsible.Trigger>
-      </h3>
-      <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
-        <div className="space-y-4 px-5 pb-5">
-          {description && <p className="text-xs text-slate-500">{description}</p>}
-          {children}
-        </div>
-      </Collapsible.Content>
-    </Collapsible.Root>
+      summary={fold.summary}
+      attention={fold.attention}
+      className={className}>
+      {children}
+    </SharedEditorPanel>
   );
 };
 

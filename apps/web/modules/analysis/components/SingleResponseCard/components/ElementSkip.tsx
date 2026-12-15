@@ -94,7 +94,7 @@ export const ElementSkip = ({
                     "repeating-linear-gradient(to bottom,   rgb(148 163 184),  rgb(148 163 184) 8px, transparent 5px, transparent 15px)",
                 }}>
                 {skippedElements.length > 1 && (
-                  <TooltipProvider delayDuration={50}>
+                  <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <ChevronsDownIcon className="w-5 min-w-5 rounded-full bg-slate-400 p-0.5 text-white" />
@@ -122,7 +122,7 @@ export const ElementSkip = ({
                 <EyeOffIcon className="min-h-6 min-w-6 rounded-full bg-white p-0.5 text-slate-400" />
               </div>
               <div className="mb-2 ml-4 flex flex-col" data-testid="response-card-not-shown-group">
-                <TooltipProvider delayDuration={50}>
+                <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <p
