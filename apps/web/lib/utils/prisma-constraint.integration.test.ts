@@ -4,7 +4,7 @@ import { Prisma, type PrismaClientKnownRequestError } from "@formbricks/database
 import { resetDb } from "@/integration/reset-db";
 import { getUniqueConstraintFields } from "@/lib/utils/prisma-constraint";
 
-const expectRejection = (): never => {
+const failIfResolved = (): never => {
   throw new Error("Expected the write to be rejected");
 };
 
@@ -30,7 +30,7 @@ describe("getUniqueConstraintFields vs real Prisma 7 + adapter-pg (ENG-1801)", (
 
     const error = await prisma.user
       .create({ data: { name: "Second", email } })
-      .then(expectRejection, (e: PrismaClientKnownRequestError) => e);
+      .then(failIfResolved, (e: PrismaClientKnownRequestError) => e);
 
     expect(error?.code).toBe("P2002");
     // The regression premise: the driver adapter no longer populates meta.target.
@@ -49,7 +49,7 @@ describe("getUniqueConstraintFields vs real Prisma 7 + adapter-pg (ENG-1801)", (
 
     const error = await prisma.passwordResetToken
       .create({ data: { userId: userB.id, tokenHash, expiresAt } })
-      .then(expectRejection, (e: PrismaClientKnownRequestError) => e);
+      .then(failIfResolved, (e: PrismaClientKnownRequestError) => e);
 
     expect(error?.code).toBe("P2002");
     // The adapter reports the DB column name (`token_hash`), not the Prisma field name (`tokenHash`).
@@ -62,7 +62,7 @@ describe("getUniqueConstraintFields vs real Prisma 7 + adapter-pg (ENG-1801)", (
 
     const error = await prisma.workspace
       .create({ data: { name: "Duplicate", organizationId: organization.id } })
-      .then(expectRejection, (e: PrismaClientKnownRequestError) => e);
+      .then(failIfResolved, (e: PrismaClientKnownRequestError) => e);
 
     expect(error?.code).toBe("P2002");
     // The premise (prisma#29587): from 7.10 the adapter reports the constraint name and table, and
@@ -93,7 +93,7 @@ describe("getUniqueConstraintFields vs real Prisma 7 + adapter-pg (ENG-1801)", (
 
     const error = await prisma.tagsOnResponses
       .create({ data: { responseId: response.id, tagId: tag.id } })
-      .then(expectRejection, (e: PrismaClientKnownRequestError) => e);
+      .then(failIfResolved, (e: PrismaClientKnownRequestError) => e);
 
     expect(error?.code).toBe("P2002");
     expect(getUniqueConstraintFields(error)).toEqual(["responseId", "tagId"]);

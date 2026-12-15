@@ -1,6 +1,5 @@
 import { vi } from "vitest";
-import type { TAuthzedClient } from "../client";
-import type { TAuthzedRelationshipUpdate } from "../client";
+import type { TAuthzedClient, TAuthzedRelationshipUpdate } from "../client";
 
 export const clientMocks = {
   deleteRelationships: vi.fn<TAuthzedClient["deleteRelationships"]>(),
