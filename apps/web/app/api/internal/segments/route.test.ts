@@ -1255,6 +1255,20 @@ describe("PUT /api/internal/surveys/{surveyId}/segment", () => {
   test("answers 400 for a segment that isn't an id", async () => {
     expect((await attach({ segmentId: "segment-1" })).status).toBe(400);
   });
+  // ENG-7798: the write re-checks the filters under its locks; a refusal there answers as the pre-check does.
+  test("answers 422 when the filters, re-checked under the write's locks, read a survey the caller can't see", async () => {
+    mocks.loadNewSegmentInSurvey.mockRejectedValue(
+      new InvalidInputError("Segment filters reference a survey you don't have access to")
+    );
+    expect((await attach()).status).toBe(422);
+  });
+
+  test("answers 409 when the segment kept changing under the attach", async () => {
+    mocks.loadNewSegmentInSurvey.mockRejectedValue(new SegmentSurveysChangedError());
+    const response = await attach();
+    expect(response.status).toBe(409);
+    expect(mocks.queueAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ status: "failure" }));
+  });
 });
 
 describe("attaching or copying a segment onto a survey", () => {

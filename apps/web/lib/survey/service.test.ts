@@ -35,7 +35,10 @@ import {
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { holdSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
-import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import {
+  SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE,
+  SegmentSurveysChangedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { lockSavedSegmentTarget } from "@/modules/ee/contacts/segments/lib/segment-target-lock";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { handleTriggerUpdates } from "@/modules/survey/lib/trigger-updates";
@@ -3948,10 +3951,13 @@ describe("Tests for loadNewSegmentInSurvey", () => {
         return { ...mockSurveyOutput, segmentId: mockNewSegmentId };
       }) as never);
 
+      // A client of its own, so the lock is seen to take the transaction's, not the global one.
+      const tx = { survey: prisma.survey, segment: prisma.segment, $executeRaw: prisma.$executeRaw };
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (callback) => callback(tx as never));
+
       await loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor);
 
-      expect(prisma.$transaction).toHaveBeenCalledOnce();
-      expect(lockSavedSegmentTarget).toHaveBeenCalledWith(prisma, {
+      expect(lockSavedSegmentTarget).toHaveBeenCalledWith(tx, {
         workspaceId: mockSurveyOutput.workspaceId,
         segmentId: mockNewSegmentId,
         directoryId: mockDirectoryId,
@@ -3972,6 +3978,19 @@ describe("Tests for loadNewSegmentInSurvey", () => {
       );
       expect(prisma.survey.update).not.toHaveBeenCalled();
       expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    test("answers a deadlock with a segment write that outlasts the retries as a changed segment", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput });
+      vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValueOnce({ isPrivate: false });
+      vi.mocked(lockSavedSegmentTarget).mockRejectedValue(new Error("deadlock detected"));
+
+      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor)).rejects.toThrow(
+        SegmentSurveysChangedError
+      );
+      expect(lockSavedSegmentTarget).toHaveBeenCalledTimes(3);
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+      vi.mocked(lockSavedSegmentTarget).mockReset();
     });
 
     test("throws ResourceNotFoundError when segment not found", async () => {

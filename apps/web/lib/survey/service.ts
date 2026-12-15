@@ -73,7 +73,7 @@ import {
   SurveyWriteAfterCommitError,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
-import { retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
+import { isDeadlockError, retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
 import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
@@ -96,7 +96,10 @@ import {
   checkReferencedSegmentsForRecursion,
   getAddedSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
-import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import {
+  SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE,
+  SegmentSurveysChangedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
 import { lockSavedSegmentTarget } from "@/modules/ee/contacts/segments/lib/segment-target-lock";
 import { isSurveyIdTitleHeldByOtherSegment } from "@/modules/ee/contacts/segments/lib/segment-titles";
@@ -2453,7 +2456,8 @@ export const createSurvey = async (
  * its own private segment when nothing else uses it. ENG-7798: the caller's sight of every survey the
  * segment's filters read was checked before this call; the write holds the segment and the segments it
  * nests and repeats that check under the locks ({@link lockSavedSegmentTarget}), so a filter edit landing in
- * between can't attach filters `actor` can't use. A deadlock with such an edit re-runs the whole write.
+ * between can't attach filters `actor` can't use. A deadlock with such an edit re-runs the whole write; one
+ * that outlasts the retries throws `SegmentSurveysChangedError`.
  */
 export const loadNewSegmentInSurvey = async (
   surveyId: string,
@@ -2521,6 +2525,8 @@ export const loadNewSegmentInSurvey = async (
 
     return transformPrismaSurvey<TSurvey>(prismaSurvey);
   } catch (error) {
+    // Still deadlocked with a segment write after the retries: the segment changed meanwhile.
+    if (isDeadlockError(error)) throw new SegmentSurveysChangedError();
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
     }
