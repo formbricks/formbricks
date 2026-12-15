@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
@@ -50,15 +50,19 @@ export function SegmentTable({
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const queryClient = useQueryClient();
-  // The row clicked; the segment the modal edits is read when it opens (`useSegmentToEdit`).
-  const [editingRow, setEditingRow] = useState<TSegmentWithSurveyRefs | null>(null);
-  const { segment: editingSegment, error: editingSegmentError } = useSegmentToEdit(workspaceId, editingRow);
+  // The segment the modal edits is read when its row is clicked (`useSegmentToEdit`).
+  const {
+    segment: editingSegment,
+    error: editingSegmentError,
+    open: openSegmentEditor,
+    close: closeSegmentEditor,
+  } = useSegmentToEdit(workspaceId);
   // A segment that can't be read (deleted since the list loaded, or no longer the viewer's) opens nothing.
   useEffect(() => {
     if (!editingSegmentError) return;
     toast.error(getV3ApiErrorMessage(editingSegmentError, t("common.something_went_wrong_please_try_again")));
-    setEditingRow(null);
-  }, [editingSegmentError, t]);
+    closeSegmentEditor();
+  }, [editingSegmentError, t, closeSegmentEditor]);
 
   const tableState = useTableUrlState({
     properties: [],
@@ -148,7 +152,7 @@ export function SegmentTable({
           isLoading={query.isLoading}
           hasFilters={tableState.search.trim().length > 0}
           onClearFilters={tableState.clearFilters}
-          onRowClick={(row) => setEditingRow(row.original)}
+          onRowClick={(row) => openSegmentEditor(row.original)}
           isExpanded
           emptyContent={
             <div className="flex h-24 items-center justify-center">
@@ -164,7 +168,7 @@ export function SegmentTable({
       {editingSegment && (
         <EditSegmentModal
           open={!!editingSegment}
-          setOpen={(open) => !open && setEditingRow(null)}
+          setOpen={(open) => !open && closeSegmentEditor()}
           currentSegment={editingSegment}
           activitySummary={buildSegmentActivitySummaryFromSegments(editingSegment, allSegments)}
           contactAttributeKeys={contactAttributeKeys}

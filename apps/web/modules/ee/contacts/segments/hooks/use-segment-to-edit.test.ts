@@ -59,6 +59,21 @@ const resource = {
   surveys: [SURVEY_ID],
 };
 
+/** The hook, with `row` opened as a click on it would. */
+const renderOpened = (wrapper: ReturnType<typeof createQueryWrapper>["wrapper"]) => {
+  const rendered = renderHook(() => useSegmentToEdit(WORKSPACE_ID), { wrapper });
+  act(() => rendered.result.current.open(row));
+  return rendered;
+};
+
+const seedEarlierRead = (queryClient: ReturnType<typeof createQueryWrapper>["queryClient"]) =>
+  queryClient.setQueryData(contactQueryKeys.segmentDetail(WORKSPACE_ID, SEGMENT_ID), {
+    ...resource,
+    title: "Old title",
+    createdAt: new Date(ISO),
+    updatedAt: new Date(ISO),
+  });
+
 describe("useSegmentToEdit (ENG-7539)", () => {
   beforeEach(() => {
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -73,9 +88,7 @@ describe("useSegmentToEdit (ENG-7539)", () => {
   test("opens the segment as read now, its locked rule included, keeping the row's survey names", async () => {
     routeFetch({ [URL]: [json({ data: resource })] });
 
-    const { result } = renderHook(() => useSegmentToEdit(WORKSPACE_ID, row), {
-      wrapper: createQueryWrapper().wrapper,
-    });
+    const { result } = renderOpened(createQueryWrapper().wrapper);
 
     // Never the stale row while the read is on its way.
     expect(result.current.segment).toBeNull();
@@ -92,14 +105,9 @@ describe("useSegmentToEdit (ENG-7539)", () => {
     let answer: (response: Response) => void = () => undefined;
     vi.mocked(global.fetch).mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
     const { queryClient, wrapper } = createQueryWrapper();
-    queryClient.setQueryData(contactQueryKeys.segmentDetail(WORKSPACE_ID, SEGMENT_ID), {
-      ...resource,
-      title: "Old title",
-      createdAt: new Date(ISO),
-      updatedAt: new Date(ISO),
-    });
+    seedEarlierRead(queryClient);
 
-    const { result } = renderHook(() => useSegmentToEdit(WORKSPACE_ID, row), { wrapper });
+    const { result } = renderOpened(wrapper);
 
     expect(result.current.segment).toBeNull();
     await act(async () => answer(json({ data: resource })));
@@ -109,9 +117,18 @@ describe("useSegmentToEdit (ENG-7539)", () => {
   test("opens nothing for a segment that can't be read, and says why", async () => {
     routeFetch({ [URL]: [json({ title: "Forbidden", status: 403, detail: "Forbidden" }, 403)] });
 
-    const { result } = renderHook(() => useSegmentToEdit(WORKSPACE_ID, row), {
-      wrapper: createQueryWrapper().wrapper,
-    });
+    const { result } = renderOpened(createQueryWrapper().wrapper);
+
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.segment).toBeNull();
+  });
+
+  test("never opens an earlier read still in the cache when the new one fails", async () => {
+    routeFetch({ [URL]: [json({ title: "Unavailable", status: 503, detail: "Unavailable" }, 503)] });
+    const { queryClient, wrapper } = createQueryWrapper();
+    seedEarlierRead(queryClient);
+
+    const { result } = renderOpened(wrapper);
 
     await waitFor(() => expect(result.current.error).not.toBeNull());
     expect(result.current.segment).toBeNull();
@@ -125,7 +142,7 @@ describe("useSegmentToEdit (ENG-7539)", () => {
       ],
     });
     const { queryClient, wrapper } = createQueryWrapper();
-    const { result } = renderHook(() => useSegmentToEdit(WORKSPACE_ID, row), { wrapper });
+    const { result } = renderOpened(wrapper);
     await waitFor(() => expect(result.current.segment).not.toBeNull());
 
     await act(() => queryClient.refetchQueries());
@@ -136,7 +153,7 @@ describe("useSegmentToEdit (ENG-7539)", () => {
   });
 
   test("asks nothing while no row is open", () => {
-    const { result } = renderHook(() => useSegmentToEdit(WORKSPACE_ID, null), {
+    const { result } = renderHook(() => useSegmentToEdit(WORKSPACE_ID), {
       wrapper: createQueryWrapper().wrapper,
     });
 

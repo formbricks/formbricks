@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import type { TSegmentWithSurveyRefs } from "@formbricks/types/segment";
 import { contactQueryKeys } from "../../lib/query-keys";
 import { getSegment } from "../lib/api-client";
@@ -11,20 +12,39 @@ import { getSegment } from "../lib/api-client";
  * write back a stale title, and the v3 list row lacks the `hiddenSurveyCount` the editor needs to keep a
  * rule locked. `segment` is the row's survey names under the read's fields, and stays `null` until the
  * read answers: it never falls back to the row.
+ *
+ * `open` drops any earlier read of the segment first, so the modal opens only from a read that succeeded
+ * since; a failed one is `error`. Once open, a failed background refetch keeps the draft rather than
+ * discarding unsaved edits.
  */
-export const useSegmentToEdit = (workspaceId: string, row: TSegmentWithSurveyRefs | null) => {
+export const useSegmentToEdit = (workspaceId: string) => {
+  const queryClient = useQueryClient();
+  const [row, setRow] = useState<TSegmentWithSurveyRefs | null>(null);
   const query = useQuery({
     queryKey: contactQueryKeys.segmentDetail(workspaceId, row?.id ?? ""),
     queryFn: ({ signal }) => getSegment(row?.id ?? "", workspaceId, { signal }),
     enabled: row !== null,
-    // Never opened from a cached read: a later rename or rule change must reach the modal.
     gcTime: 0,
   });
-  // Only data read since this segment was opened: `gcTime: 0` removes an earlier read on a timer, so a
-  // quick reopen could otherwise show it while the new read is on its way.
+
+  const open = useCallback(
+    (nextRow: TSegmentWithSurveyRefs) => {
+      queryClient.removeQueries({
+        queryKey: contactQueryKeys.segmentDetail(workspaceId, nextRow.id),
+        exact: true,
+      });
+      setRow(nextRow);
+    },
+    [queryClient, workspaceId]
+  );
+  const close = useCallback(() => setRow(null), []);
+
   const segment: TSegmentWithSurveyRefs | null =
-    row && query.isFetchedAfterMount && query.data?.id === row.id ? { ...row, ...query.data } : null;
-  // Only a failed first read is an error: a background refetch that fails after the modal opened keeps the
-  // draft open rather than discarding unsaved edits.
-  return { segment, error: query.isError && query.data === undefined ? query.error : null };
+    row && query.data?.id === row.id ? { ...row, ...query.data } : null;
+  return {
+    segment,
+    error: row && query.isError && query.data === undefined ? query.error : null,
+    open,
+    close,
+  };
 };
