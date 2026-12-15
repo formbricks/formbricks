@@ -110,16 +110,13 @@ jobs:
 
       - name: Fill ENTERPRISE_LICENSE_KEY and E2E_TESTING in .env
         env:
-          ENTERPRISE_LICENSE_KEY: ${{ secrets.DEVELOPMENT_LICENSE_KEY || secrets.ENTERPRISE_LICENSE_KEY }}
+          DEVELOPMENT_LICENSE_KEY: ${{ secrets.DEVELOPMENT_LICENSE_KEY }}
+          ENTERPRISE_LICENSE_KEY: ${{ secrets.ENTERPRISE_LICENSE_KEY }}
         run: |
-          sed -i "/^ENTERPRISE_LICENSE_KEY=/d" .env
-          printf 'ENTERPRISE_LICENSE_KEY=%s\n' "${ENTERPRISE_LICENSE_KEY}" >> .env
+          bash "$RUNNER_TEMP/formbricks-ci/configure-ci-license.sh"
           sed -i "s|REDIS_URL=.*|REDIS_URL=redis://localhost:6379|" .env
           sed -i "s|AUTHZED_CONSISTENCY=.*|AUTHZED_CONSISTENCY=fully_consistent|" .env
           echo "" >> .env
-          if [[ "$ENTERPRISE_LICENSE_KEY" == dev_* ]]; then
-            echo "ENVIRONMENT=staging" >> .env
-          fi
           echo "E2E_TESTING=1" >> .env
           echo "S3_REGION=us-east-1" >> .env
           echo "S3_BUCKET_NAME=formbricks-e2e" >> .env
@@ -411,13 +408,13 @@ jobs:
         shell: bash
 
       - name: Check for Enterprise License
+        if: ${{ !github.event.pull_request.head.repo.fork }}
         run: |
           LICENSE_KEY=$(grep '^ENTERPRISE_LICENSE_KEY=' .env | cut -d'=' -f2-)
           if [ -z "$LICENSE_KEY" ]; then
             echo "::error::ENTERPRISE_LICENSE_KEY in .env is empty. Please check your secret configuration."
             exit 1
           fi
-          echo "License key length: ${#LICENSE_KEY}"
 
       - name: Disable rate limiting for E2E tests
         run: |
@@ -427,7 +424,7 @@ jobs:
 
       - name: Run App
         run: |
-          echo "Starting app with enterprise license..."
+          echo "Starting app..."
           NODE_ENV=test pnpm start --filter=@formbricks/web | tee app.log 2>&1 &
           sleep 10  # Optional: gives some buffer for the app to start
           for attempt in {1..10}; do
@@ -450,6 +447,7 @@ jobs:
       # override what is already set. POSTHOG_KEY is emptied so the billing A/B flags always resolve to
       # control (`a-b_billing_plan-comparison-table`, `a-b_billing_shorten-trial-days`).
       - name: Run Cloud App
+        if: ${{ !github.event.pull_request.head.repo.fork }}
         env:
           STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
         run: |
@@ -520,7 +518,13 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
           PLAYWRIGHT_CLOUD_BASE_URL: http://localhost:3001
         run: |
-          pnpm test:e2e
+          # Forks have neither license nor Stripe secrets. Exercise signed-out
+          # flows on the self-hosted server. Trusted runs keep the full suite.
+          if [[ "${{ github.event.pull_request.head.repo.fork }}" == "true" ]]; then
+            pnpm test:e2e --project=chromium signup.spec.ts password-reset.spec.ts email-verification.spec.ts
+          else
+            pnpm test:e2e
+          fi
 
       - name: Verify AuthZed CI outbox worker
         if: always() && steps.authzed-worker-start.outcome == 'success'
