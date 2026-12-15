@@ -233,7 +233,7 @@ including when arguments were rejected before any work ran. The code identifies 
 | `upgrade_configuration_invalid` | Correct the required runtime environment and fully consistent mode. The result's `variables` array, when present, names the variables to fix, never their values. |
 | `upgrade_spicedb_unhealthy` | Check datastore migrations, networking, TLS, and token configuration. |
 | `upgrade_database_migration_failed` | Diagnose the migration in a restricted operator session; do not restart v5 blindly. |
-| `upgrade_graph_not_ready` | Inspect `schema check`, outbox status, and aggregate `upgrade check`; investigate invalid/orphaned data. |
+| `upgrade_graph_not_ready` | Inspect `schema check`, outbox status, and aggregate `upgrade check`; investigate invalid/orphaned data. If `schema check` reports `drifted` and the release changes the permission schema, review the change and rerun with its digest, as [schema changes](#schema-changes) shows. |
 | `upgrade_verification_failed` | Keep maintenance active and resolve remaining graph or outbox drift. |
 
 A blocked result can carry more fields, never values from your data:
