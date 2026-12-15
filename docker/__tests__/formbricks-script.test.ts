@@ -1016,12 +1016,10 @@ describe("docker/formbricks.sh AuthZed setup", () => {
     }
   );
 
-  // The check's JSON stays the only line on stdout, for anyone who parses it; the operator's next step goes to stderr.
-  test.each([
-    { checkExitCode: 2, hint: /needs upgrade preparation before it can start/ },
-    { checkExitCode: 1, hint: /upgrade check could not finish \(exit code 1\)/ },
-    { checkExitCode: 0, hint: null },
-  ])("tells the operator what to do when the upgrade check stops the update: %j", ({ checkExitCode, hint }) => {
+  // The check's JSON stays the last line on stdout, for anyone who parses it; the operator's next step goes to stderr.
+  const checkOutput = '{"schema":{"status":"drifted"},"status":"blocked"}';
+  const prepareGuide = "https://formbricks.com/docs/self-hosting/upgrade/prepare#docker-and-one-click";
+  const updateWithUpgradeCheckExiting = (checkExitCode: number) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
     const binDir = join(tempDir, "bin");
@@ -1029,31 +1027,37 @@ describe("docker/formbricks.sh AuthZed setup", () => {
     mkdirSync(binDir, { recursive: true });
     writeFileSync(join(installationDir, "docker-compose.yml"), "services:\n  authzed-ops:\n  hub-worker:\n  spicedb:\n");
     writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
-    const checkOutput = '{"schema":{"status":"drifted"},"status":"blocked"}';
     writeFileSync(
       join(binDir, "sudo"),
       `#!/bin/sh\ncase "$*" in *"config --services") printf "authzed-ops\\nhub-worker\\nspicedb\\n" ;; *"upgrade check") echo '${checkOutput}'; exit "$CHECK_EXIT_CODE" ;; esac\n`,
       { mode: 0o700 }
     );
-
-    const result = spawnSync("bash", ["-c", updateFormbricksWithoutIpv6, "bash", formbricksScriptPath], {
+    return spawnSync("bash", ["-c", updateFormbricksWithoutIpv6, "bash", formbricksScriptPath], {
       cwd: tempDir,
       encoding: "utf8",
       env: { ...process.env, CHECK_EXIT_CODE: String(checkExitCode), PATH: `${binDir}:${process.env.PATH ?? ""}` },
     });
+  };
+
+  test.each([
+    { checkExitCode: 2, hint: /needs upgrade preparation before it can start/ },
+    { checkExitCode: 1, hint: /upgrade check could not finish \(exit code 1\)/ },
+  ])("tells the operator what to do when the upgrade check stops the update: %j", ({ checkExitCode, hint }) => {
+    const result = updateWithUpgradeCheckExiting(checkExitCode);
 
     expect(result.status).toBe(checkExitCode);
-    const prepareGuide = "https://formbricks.com/docs/self-hosting/upgrade/prepare#docker-and-one-click";
-    if (hint) {
-      expect(result.stdout.trim().split("\n").at(-1)).toBe(checkOutput);
-      expect(result.stderr).toMatch(hint);
-      expect(result.stderr).toContain("The running stack was not changed");
-      expect(result.stderr).toContain(prepareGuide);
-    } else {
-      expect(result.stdout).toContain(checkOutput);
-      expect(result.stderr).not.toContain("upgrade check");
-      expect(`${result.stdout}${result.stderr}`).not.toContain(prepareGuide);
-    }
+    expect(result.stdout.trim().split("\n").at(-1)).toBe(checkOutput);
+    expect(result.stderr).toMatch(hint);
+    expect(result.stderr).toContain("The running containers were not changed");
+    expect(result.stderr).toContain(prepareGuide);
+  });
+
+  test("prints no preparation hint when the upgrade check passes", () => {
+    const result = updateWithUpgradeCheckExiting(0);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(checkOutput);
+    expect(`${result.stdout}${result.stderr}`).not.toContain(prepareGuide);
   });
 
   // Runs the first startup against a stub Docker CLI. FAIL_ON names the command that fails; EXITED is what

@@ -423,14 +423,14 @@ start_formbricks_stack() {
 # Explains, on stderr, why `upgrade check` stopped the update and what to do next. The check's own JSON stays the
 # only thing it printed on stdout. Exit 2 means blocked, which has several causes (a changed permission schema is the
 # usual one on a minor upgrade), so this names none of them: the guide and the check's output tell them apart.
-report_blocked_upgrade_check() {
+report_stopped_upgrade_check() {
   local check_status="$1"
   if [[ $check_status -eq 2 ]]; then
     echo "❌ The upgrade check blocked this update: the new version needs upgrade preparation before it can start," >&2
-    echo "   for example because it changes the permission schema. The running stack was not changed." >&2
+    echo "   for example because it changes the permission schema. The running containers were not changed." >&2
     echo "   Back up, stop the app and run the preparation, then run the update again:" >&2
   else
-    echo "❌ The upgrade check could not finish (exit code $check_status), so the update stopped. The running stack was not changed." >&2
+    echo "❌ The upgrade check could not finish (exit code $check_status), so the update stopped. The running containers were not changed." >&2
     echo "   Fix the cause shown above and run the update again. If preparation is needed, follow:" >&2
   fi
   echo "   $upgrade_preparation_url" >&2
@@ -3036,7 +3036,7 @@ update_formbricks() {
         restore_status=$?
       [[ $restore_status -eq 4 ]] && echo "   Reconcile the files above, then run the update again."
     fi
-    report_blocked_upgrade_check "$check_status"
+    report_stopped_upgrade_check "$check_status"
     exit "$check_status"
   fi
   # After the last gate that can stop the update, so the narrowing is never announced and then left unapplied:

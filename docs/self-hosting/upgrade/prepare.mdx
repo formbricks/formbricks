@@ -73,6 +73,9 @@ docker compose --profile authzed-ops run --rm --no-deps \
   --backup-confirmed --writers-stopped
 ```
 
+When the release changes the permission schema, as from 6.0 to 6.1, add the reviewed digest as
+[schema changes](#schema-changes) shows.
+
 Supply your normal `--project-name`, `--env-file`, and `-f` options when customized. The operator service
 must receive the application database URL, migration credentials when different, the app's `ENCRYPTION_KEY`
 and auth secret, and the six AuthZed client variables. From 6.3 the distributed `authzed-ops` service takes the
