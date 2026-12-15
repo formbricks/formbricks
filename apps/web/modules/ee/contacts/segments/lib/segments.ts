@@ -752,6 +752,22 @@ export const lockSharedSegmentOfDirectory = async (
   return rows.length > 0;
 };
 
+/** The segments in `scope` whose filters directly nest `segmentId`, locked `FOR UPDATE` in id order. */
+const lockNestingSegments = async (
+  tx: Prisma.TransactionClient,
+  segmentId: string,
+  scope: Prisma.Sql
+): Promise<string[]> => {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "parent"."id" FROM "Segment" AS "parent"
+    WHERE ${scope}
+      AND "parent"."id" <> ${segmentId}
+      AND jsonb_path_exists("parent"."filters", ${NESTS_SEGMENT_PATH}::jsonpath, jsonb_build_object('id', ${segmentId}::text))
+    ORDER BY "parent"."id"
+    FOR UPDATE OF "parent"`;
+  return rows.map(({ id }) => id);
+};
+
 /**
  * ENG-7746: locks the segments of `directoryId` whose filters directly nest `segmentId` (`FOR UPDATE`, in
  * id order), for a filter write of `segmentId` that re-checks the surveys it targets through nesting. The
@@ -765,16 +781,18 @@ export const lockSegmentsNestingSegment = async (
   tx: Prisma.TransactionClient,
   segmentId: string,
   directoryId: string
-): Promise<string[]> => {
-  const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT "id" FROM "Segment"
-    WHERE "directoryId" = ${directoryId}
-      AND "id" <> ${segmentId}
-      AND jsonb_path_exists("filters", ${NESTS_SEGMENT_PATH}::jsonpath, jsonb_build_object('id', ${segmentId}::text))
-    ORDER BY "id"
-    FOR UPDATE`;
-  return rows.map(({ id }) => id);
-};
+): Promise<string[]> =>
+  lockNestingSegments(tx, segmentId, Prisma.sql`"parent"."directoryId" = ${directoryId}`);
+
+/**
+ * ENG-7797: {@link lockSegmentsNestingSegment} for an app filter edit, in the scope
+ * {@link getSurveyIdsTargetedThroughNesting} reads: the segment's own directory, or its workspace while it
+ * has none. The edit's re-check through `tx` then covers every survey attached to a direct parent.
+ */
+export const lockSegmentsNestingSegmentInItsScope = async (
+  tx: Prisma.TransactionClient,
+  segmentId: string
+): Promise<string[]> => lockNestingSegments(tx, segmentId, inScopeOfSegmentSql("parent", segmentId));
 
 /**
  * A copy of the segment for the survey, in the segment's directory. `workspaceId` is the survey's

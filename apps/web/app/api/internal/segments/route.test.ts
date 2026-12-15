@@ -825,6 +825,48 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.updateSegment).not.toHaveBeenCalled();
   });
 
+  // ENG-7797: the pre-check reads the nesting surveys before any lock. A survey the caller can't write,
+  // attached to a segment nesting this one while the edit waited, must refuse it under the write's locks.
+  test("re-checks the surveys of nesting segments in the write's transaction, after its locks", async () => {
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ filters: [] }));
+    // Before the locks no segment nesting this one has a survey; under them SURVEY_2_ID is attached.
+    mocks.getSurveyIdsTargetedThroughNesting.mockImplementation(async (_id: string, client?: unknown) =>
+      client === FILTER_TX ? [SURVEY_2_ID] : []
+    );
+    mocks.getExistingWorkspaceSurveyIds.mockImplementation(
+      async (_workspaceId: string, surveyIds: string[]) => new Set(surveyIds.filter((id) => id === SURVEY_ID))
+    );
+
+    const response = await update({ filters: FILTERS });
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toBe(
+      "This segment targets surveys you can't edit, so you can't change it. Copy it to change your own survey's targeting."
+    );
+    expect(mocks.getSurveyIdsTargetedThroughNesting).toHaveBeenLastCalledWith(SEGMENT_ID, FILTER_TX);
+    expect(mocks.lockSegmentForFilterEdit.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.getSurveyIdsTargetedThroughNesting.mock.invocationCallOrder.at(-1)!
+    );
+    // Only the survey the pre-check didn't cover is looked up again.
+    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenLastCalledWith(
+      WORKSPACE_ID,
+      [SURVEY_2_ID],
+      visibleWhere
+    );
+    expect(mocks.updateSegment).not.toHaveBeenCalled();
+  });
+
+  test("writes a filter change when the re-check under the locks finds no survey the pre-check missed", async () => {
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ filters: [] }));
+    mocks.getSurveyIdsTargetedThroughNesting.mockResolvedValue([SURVEY_2_ID]);
+
+    expect((await update({ filters: FILTERS })).status).toBe(200);
+    expect(mocks.getSurveyIdsTargetedThroughNesting).toHaveBeenLastCalledWith(SEGMENT_ID, FILTER_TX);
+    // SURVEY_2_ID was checked before the locks: no second lookup.
+    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledOnce();
+    expect(mocks.updateSegment).toHaveBeenCalledOnce();
+  });
+
   test.each([
     ["no filters", { title: "Renamed" }],
     // The editor sends the stored filters back with a rename.
