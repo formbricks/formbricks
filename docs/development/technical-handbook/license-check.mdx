@@ -7,8 +7,8 @@ icon: "key"
 ## Import Boundary
 
 `apps/web/modules/ee/**` is Enterprise Edition code under its own licence (`apps/web/modules/ee/LICENSE`).
-OSS code reaches it only through `apps/web/modules/ee/license-check/**`, the sanctioned boundary that
-holds the entitlement gates and the thin entry points for EE features the OSS API has to call.
+`apps/web/modules/api/**` reaches it only through `apps/web/modules/ee/license-check/**`, the sanctioned
+boundary that holds the entitlement gates and the thin entry points for EE features the OSS API has to call.
 
 - Shared logic with no entitlement check in it belongs in OSS `lib/` (or the owning OSS module); the EE
   side imports it. EE feature endpoints and their helpers live under `modules/ee`.

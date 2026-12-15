@@ -19,7 +19,13 @@ const flagged: Record<string, string> = {
   "modules/api/v2/lib/type-import.ts":
     'import type { TAuditAction } from "@/modules/ee/audit-logs/types/audit-log";\nexport type T = TAuditAction;\n',
   "modules/api/v2/lib/relative-import.ts":
-    'import { x } from "../../ee/contacts/lib/contact-directory";\nexport { x };\n',
+    'import { x } from "../../../ee/contacts/lib/contact-directory";\nexport { x };\n',
+  "modules/api/v2/lib/license-check-traversal.ts":
+    'import { x } from "@/modules/ee/license-check/../audit-logs/lib/handler";\nexport { x };\n',
+  "modules/api/v2/lib/dynamic-import.ts":
+    'export const load = () => import("@/modules/ee/audit-logs/lib/handler");\n',
+  "modules/api/v2/lib/import-equals.ts":
+    'import handler = require("@/modules/ee/audit-logs/lib/handler");\nexport { handler };\n',
   "modules/api/lib/top-level.ts":
     'import { getKnowledgeGraph } from "@/modules/ee/knowledge-graphs/lib/service";\nexport { getKnowledgeGraph };\n',
   "modules/api/v2/lib/schema-testing.ts":

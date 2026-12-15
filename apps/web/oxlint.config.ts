@@ -53,7 +53,15 @@ const DIRECTORY_SAVE_IMPORT_RESTRICTION = {
  * `scripts/ee-import-boundary-lint.test.ts`; other OSS paths still carry legacy direct imports.
  */
 const EE_IMPORT_RESTRICTION = {
-  group: ["**/ee/**", "!**/ee/license-check/**", "!**/ee/license-check"],
+  // The first two entries allow the boundary itself; the traversal entries catch a path that
+  // names `ee/license-check` but walks back out of it with `..` before resolving.
+  group: [
+    "**/ee/**",
+    "!**/ee/license-check/**",
+    "!**/ee/license-check",
+    "**/ee/**/../**",
+    "**/ee/license-check/..**",
+  ],
   message:
     "Enterprise Edition code is separately licensed. Import it from `@/modules/ee/license-check/...` (the sanctioned boundary), or move shared logic to OSS `lib/` and let the EE side import it.",
 };

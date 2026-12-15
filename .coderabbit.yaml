@@ -255,11 +255,12 @@ reviews:
 
     - path: "apps/web/{app/api/v2,modules/api/v2}/**"
       instructions: |
-        Public API v2. Route handlers stay thin; logic lives in `apps/web/modules/api/v2/`. Any
-        change to a request or response shape must be mirrored in the endpoint's `lib/openapi.ts`,
-        or the published `openapi.yml` silently goes stale. Once a release carries the shape,
-        renaming, removing or retyping a field, or requiring one that was optional, is breaking; a
-        new optional field is additive and stays unticked.
+        Public API v2. Route handlers stay thin; logic lives in `apps/web/modules/api/v2/` or, for
+        Enterprise contacts endpoints, `apps/web/modules/ee/contacts/api/v2/`. Any change to a request
+        or response shape must be mirrored in the endpoint's `lib/openapi.ts`, or the published
+        `openapi.yml` silently goes stale. Once a release carries the shape, renaming, removing or
+        retyping a field, or requiring one that was optional, is breaking; a new optional field is
+        additive and stays unticked.
 
     - path: "apps/web/app/api/v3/**"
       instructions: |

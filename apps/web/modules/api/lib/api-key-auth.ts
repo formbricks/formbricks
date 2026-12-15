@@ -1,7 +1,7 @@
 import { logger } from "@formbricks/logger";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { parseApiKeyV2 } from "@/lib/crypto";
-import { getApiKeyKnowledgeGraphScopes } from "@/modules/api/lib/api-key-scopes";
+import { getApiKeyKnowledgeGraphScopes } from "@/modules/ee/license-check/lib/knowledge-graphs-api";
 import { getApiKeyWithPermissions } from "@/modules/organization/settings/api-keys/lib/api-key";
 
 type THeadersLike = Pick<Headers, "get">;
