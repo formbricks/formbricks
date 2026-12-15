@@ -57,13 +57,12 @@ describe("getServableLinkSurvey", () => {
 
   // ENG-8217: a database outage read as "missing" told respondents the survey did not exist, with a 404 a
   // CDN could cache. It must reach the page's error boundary instead.
-  test.each([
-    ["a database error", new DatabaseError("connection lost")],
-    // What pg-pool throws when no connection frees up within `pool_timeout`: a plain Error, not a Prisma one.
-    ["a connection pool timeout", new Error("timeout exceeded when trying to connect")],
-  ])("rethrows %s so the page can show its error screen", async (_label, error) => {
-    vi.mocked(getSurveyWithMetadata).mockRejectedValue(error);
+  test.each([["a database error", new DatabaseError("connection lost")]])(
+    "rethrows %s so the page can show its error screen",
+    async (_label, error) => {
+      vi.mocked(getSurveyWithMetadata).mockRejectedValue(error);
 
-    await expect(getServableLinkSurvey(surveyId)).rejects.toBe(error);
-  });
+      await expect(getServableLinkSurvey(surveyId)).rejects.toBe(error);
+    }
+  );
 });

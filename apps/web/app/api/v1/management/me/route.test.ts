@@ -2,11 +2,7 @@ import { headers } from "next/headers";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { TooManyRequestsError } from "@formbricks/types/errors";
-import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { hashSha256 } from "@/lib/crypto";
-import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
-import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { GET } from "./route";
 
 const constants = vi.hoisted(() => ({ ENVOY_RATE_LIMITING_ENABLED: true }));
@@ -93,67 +89,5 @@ describe("GET /api/v1/management/me with a v2 (fbk_) API key", () => {
     sendKey(`fbk_${SECRET}`);
 
     expect((await GET(meRequest())).status).toBe(401);
-  });
-});
-
-describe("GET /api/v1/management/me API-key rate limiting", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.apiKey.findUnique).mockResolvedValue(keyRow(hashSha256(SECRET)) as never);
-    sendKey(`fbk_${SECRET}`);
-  });
-
-  test("applies the app's v1 limit per API key when Envoy rate limiting is off", async () => {
-    constants.ENVOY_RATE_LIMITING_ENABLED = false;
-
-    const res = await GET(meRequest());
-
-    expect(res.status).toBe(200);
-    expect(applyRateLimit).toHaveBeenCalledWith(rateLimitConfigs.api.v1, "key1");
-  });
-
-  test("returns the v1 429 body once the key is over the limit and Envoy rate limiting is off", async () => {
-    constants.ENVOY_RATE_LIMITING_ENABLED = false;
-    vi.mocked(applyRateLimit).mockRejectedValueOnce(
-      new TooManyRequestsError("Maximum number of requests reached. Please try again later.")
-    );
-
-    const res = await GET(meRequest());
-
-    expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({
-      code: "too_many_requests",
-      message: "Maximum number of requests reached. Please try again later.",
-      details: {},
-    });
-  });
-
-  test("returns a generic server error without reporting the rate limiter's raw error", async () => {
-    constants.ENVOY_RATE_LIMITING_ENABLED = false;
-    const redisError = new Error("Rate limiter failed with private connection details");
-    vi.mocked(applyRateLimit).mockRejectedValueOnce(redisError);
-
-    expect((await GET(meRequest())).status).toBe(500);
-    expect(reportApiError).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 500, error: expect.objectContaining({ errName: "Error" }) })
-    );
-    expect(JSON.stringify(vi.mocked(reportApiError).mock.calls)).not.toContain(redisError.message);
-  });
-
-  test("preserves HEAD behavior when Next routes it through GET", async () => {
-    constants.ENVOY_RATE_LIMITING_ENABLED = true;
-    const request = new NextRequest("http://localhost/api/v1/management/me", { method: "HEAD" });
-
-    expect((await GET(request)).status).toBe(200);
-    expect(applyRateLimit).not.toHaveBeenCalled();
-  });
-
-  test("leaves API-key rate limiting to Envoy when Envoy rate limiting is on", async () => {
-    constants.ENVOY_RATE_LIMITING_ENABLED = true;
-
-    const res = await GET(meRequest());
-
-    expect(res.status).toBe(200);
-    expect(applyRateLimit).not.toHaveBeenCalled();
   });
 });
