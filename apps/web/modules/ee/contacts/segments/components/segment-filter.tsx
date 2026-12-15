@@ -199,6 +199,7 @@ export function SegmentFilterItemContextMenu({
 
       <TooltipRenderer
         focusableTrigger={viewOnly}
+        lockedControlLabel={t("workspace.segments.delete_filter")}
         tooltipContent={
           viewOnly ? t("workspace.segments.filters_view_only") : t("workspace.segments.delete_filter")
         }>

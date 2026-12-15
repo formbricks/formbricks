@@ -175,6 +175,7 @@ function PageRow({
         {/* The last page can't be deleted: the button stays, disabled, and the tooltip says why. */}
         <TooltipRenderer
           focusableTrigger={!canDelete}
+          lockedControlLabel={t("workspace.analysis.dashboards.delete_page", { page: page.name })}
           tooltipContent={
             canDelete
               ? t("workspace.analysis.dashboards.delete_page", { page: page.name })
