@@ -66,7 +66,6 @@ export const MultipleChoiceElementForm = ({
   onSetOptionHidden,
 }: MultipleChoiceElementFormProps): JSX.Element => {
   const { t } = useTranslation();
-  const lastChoiceRef = useRef<HTMLInputElement>(null);
   const [isNew, setIsNew] = useState(true);
   const [isInvalidValue, setisInvalidValue] = useState<string | null>(null);
   const [isBulkEditOpen, setIsBulkEditOpen] = useState(false);
@@ -192,13 +191,6 @@ export const MultipleChoiceElementForm = ({
       ...(nextShuffleOption && { shuffleOption: nextShuffleOption }),
     });
   };
-
-  useEffect(() => {
-    if (lastChoiceRef.current) {
-      lastChoiceRef.current?.focus();
-    }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- an added or removed choice is the trigger to focus the last one
-  }, [element.choices?.length]);
 
   // This effect will run once on initial render, setting focus to the element input.
   useEffect(() => {
