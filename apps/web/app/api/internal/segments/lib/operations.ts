@@ -586,7 +586,9 @@ export async function attachSurveySegmentOperation({
 
   let survey: Awaited<ReturnType<typeof loadNewSegmentInSurvey>>;
   try {
-    survey = await loadNewSegmentInSurvey(surveyId, segmentId);
+    // ENG-7798: the write repeats the caller's sight check on the segment's filters under its locks.
+    const actor = await resolveSurveyActorContext({ type: "user", id: access.userId }, access.organizationId);
+    survey = await loadNewSegmentInSurvey(surveyId, segmentId, actor);
   } catch (error) {
     return refusalOrThrow(error, context);
   }

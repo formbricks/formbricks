@@ -1233,7 +1233,7 @@ describe("PUT /api/internal/surveys/{surveyId}/segment", () => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual({ surveyId: SURVEY_ID, segment: serialized() });
-    expect(mocks.loadNewSegmentInSurvey).toHaveBeenCalledWith(SURVEY_ID, SEGMENT_ID);
+    expect(mocks.loadNewSegmentInSurvey).toHaveBeenCalledWith(SURVEY_ID, SEGMENT_ID, memberActor);
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "updated",
