@@ -2,26 +2,15 @@
 // Syncs GitHub Dependabot alerts into Linear issues, in BOTH directions.
 // Runs daily in CI (.github/workflows/dependabot-to-linear.yml).
 //
-// Create pass: for each OPEN Dependabot alert it creates one Linear issue (if
-// not already present), on the Engineering team, in the Triage state (so the
-// triage bot can run the security assessment and CWSS rating), with the
-// `vulnerability` label and a priority mapped from the alert severity.
+// Create pass: for each OPEN alert, one Engineering issue in Triage (if not
+// already present), with the `vulnerability` label and a priority from severity.
+// Reconcile pass: for each RESOLVED alert, close the matching issue (unless
+// already completed/canceled).
 //
-// Reconcile pass: for each RESOLVED alert (fixed / dismissed / auto-dismissed)
-// it moves the matching Linear issue to a completed state, so tickets don't
-// linger as "ghosts" after GitHub has already closed the alert. Issues already
-// in a completed/canceled state are left untouched.
-//
-// Release-line gate: Dependabot only reads the default branch, so "fixed" means
-// fixed on main. The image Cloud deploys is built from the latest release's
-// `release/X.Y` branch, and the image scanners (AWS Inspector, Oneleet) count a
-// package there at its upstream severity. So a FIXED critical/high runtime npm
-// alert whose branch lockfile still resolves a vulnerable version gets one
-// sub-ticket under its Dependabot ticket: `Backport to release/X.Y: <package>`,
-// with the `backport-X.Y` label, in Todo. The parent stays open while that
-// branch is still vulnerable. The sub-ticket closes through its backport PR
-// (`Fixes`), or the sync closes it once the branch's lockfile is clean; the
-// parent closes on the first sync after that.
+// Release-line gate: a fixed critical/high runtime npm alert whose deployed
+// release branch still resolves a vulnerable version gets one backport
+// sub-ticket (`Backport to release/X.Y: <package>`, Todo, `backport-X.Y`).
+// The parent stays open while the branch is vulnerable. See release-line-gate.mjs.
 //
 // Both passes are idempotent: issues are matched by a stable
 // `[Dependabot #<number>]` title prefix, so re-running never creates duplicates
@@ -41,6 +30,17 @@
 // Flags:
 //   --dry-run  log what would be created without writing to Linear
 import { pathToFileURL } from "node:url";
+import {
+  FETCH_TIMEOUT_MS,
+  backportChildFor,
+  backportDescription,
+  backportLabelFor,
+  backportTitleFor,
+  gatedAlert,
+  isClosedState,
+  loadReleaseLine,
+  releaseLineHold,
+} from "./release-line-gate.mjs";
 
 const DRY_RUN = process.argv.includes("--dry-run");
 
@@ -62,10 +62,6 @@ const PRIORITY_BY_SEVERITY = {
 };
 
 const LINEAR_API_URL = "https://api.linear.app/graphql";
-
-// Abort any outbound request that hangs, so a stuck connection can't tie up the
-// runner until the workflow-level timeout.
-const FETCH_TIMEOUT_MS = 30000;
 
 function requireEnv(name, ...fallbacks) {
   for (const key of [name, ...fallbacks]) {
@@ -285,214 +281,6 @@ function buildIssue(alert) {
   return { titlePrefix, title, description, priority };
 }
 
-// ---- Release-line gate -------------------------------------------------------
-
-const GATED_SEVERITIES = new Set(["critical", "high"]);
-const LOCKFILE = "pnpm-lock.yaml";
-
-// Dependabot names the manifest it matched: `pnpm-lock.yaml` for a transitive dependency and the
-// workspace's `package.json` (root, apps/*, docker, packages/*) for a direct one. Both resolve through the root
-// lockfile. A directory with a lockfile of its own is a different tree and is not gated: neither its
-// lockfile nor its `package.json` says anything about what the root lockfile resolves.
-const OWN_LOCKFILE_DIRS = ["docker/cube-image/"];
-const isWorkspaceManifest = (path) =>
-  path === LOCKFILE ||
-  (/(^|\/)package\.json$/.test(path ?? "") && !OWN_LOCKFILE_DIRS.some((dir) => path.startsWith(dir)));
-
-// "6.2.7" -> "release/6.2". Null for a tag that is not a stable SemVer release.
-function releaseBranchFor(tag) {
-  const match = /^v?(\d+)\.(\d+)\.\d+$/.exec(tag ?? "");
-  return match ? `release/${match[1]}.${match[2]}` : null;
-}
-
-// Numeric core plus prerelease flag. Build metadata and pnpm's peer suffix never reach here: the
-// lockfile regex below stops at the first character that cannot be part of a version.
-function parseVersion(version) {
-  const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-[0-9A-Za-z.-]+)?/.exec(version.trim());
-  if (!match) return null;
-  return { core: [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)], pre: match[4] ?? "" };
-}
-
-// A prerelease sorts below its release. Two different prereleases of one release are not ordered
-// here (null): the caller treats that as unknown and holds, rather than guess with half of SemVer.
-function compareVersions(a, b) {
-  for (let i = 0; i < 3; i += 1) {
-    if (a.core[i] !== b.core[i]) return a.core[i] < b.core[i] ? -1 : 1;
-  }
-  if (a.pre === b.pre) return 0;
-  if (a.pre && b.pre) return null;
-  return a.pre ? -1 : 1;
-}
-
-const COMPARATORS = {
-  "<": (c) => c < 0,
-  "<=": (c) => c <= 0,
-  ">": (c) => c > 0,
-  ">=": (c) => c >= 0,
-  "=": (c) => c === 0,
-};
-
-/**
- * Whether `version` falls in a GitHub advisory range such as ">= 7.0.0, < 7.1.0" or "< 3.5.0".
- * Returns null when the range or the version cannot be read, so the caller can tell "not vulnerable"
- * from "unknown" and never close a ticket on a parse failure.
- */
-function isInVulnerableRange(version, range) {
-  const parsed = parseVersion(version);
-  if (!parsed || !range) return null;
-  for (const part of range.split(",")) {
-    const match = /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part);
-    const bound = match && parseVersion(match[2]);
-    const order = bound ? compareVersions(parsed, bound) : null;
-    if (order === null) return null;
-    if (!COMPARATORS[match[1]](order)) return false;
-  }
-  return true;
-}
-
-// Every version of `pkg` a pnpm lockfile resolves. Keys look like `  name@1.2.3:` or
-// `  '@scope/name@1.2.3(peer@4.5.6)':`; an override such as `  name@7: 7.1.2` has no full version in
-// its key and is skipped, and so is everything above `packages:` (importers, overrides, catalogs).
-function lockfileVersions(lockfile, pkg) {
-  const start = lockfile.search(/^packages:\s*$/m);
-  if (start === -1) return [];
-  const escaped = pkg.replace(/[.*+?^${}()|[\]\\/]/g, String.raw`\$&`);
-  const pattern = new RegExp(String.raw`^ {2}'?${escaped}@(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)`, "gm");
-  const versions = new Set();
-  for (const match of lockfile.slice(start).matchAll(pattern)) versions.add(match[1]);
-  return [...versions];
-}
-
-/**
- * The package and advisory ranges the gate checks for a fixed alert, or null when the alert is outside
- * the gate (not fixed, below high, development scope, not npm, another lockfile).
- */
-function gatedAlert(alert) {
-  if (alert.state !== "fixed") return null;
-  const vuln = alert.security_vulnerability ?? {};
-  const dependency = alert.dependency ?? {};
-  if (!GATED_SEVERITIES.has(vuln.severity)) return null;
-  if (dependency.scope !== "runtime" || dependency.package?.ecosystem !== "npm") return null;
-  if (!isWorkspaceManifest(dependency.manifest_path)) return null;
-  const pkg = dependency.package.name;
-  // The alert carries the one range main matched. A release line on an older major can sit in another
-  // range of the same advisory, so read every range the advisory lists for this package.
-  const ranges = (alert.security_advisory?.vulnerabilities ?? [])
-    .filter((v) => v.package?.name === pkg && v.package?.ecosystem === "npm")
-    .map((v) => v.vulnerable_version_range);
-  if (!ranges.includes(vuln.vulnerable_version_range)) ranges.push(vuln.vulnerable_version_range);
-  return { pkg, ranges };
-}
-
-// The versions of the package a lockfile resolves inside any advisory range, or null when none.
-function vulnerableVersions({ pkg, ranges }, lockfile) {
-  const versions = lockfileVersions(lockfile, pkg).filter((version) =>
-    // An unreadable range holds the ticket: a person decides, the script does not guess "clean".
-    ranges.some((range) => isInVulnerableRange(version, range) !== false)
-  );
-  return versions.length > 0 ? versions : null;
-}
-
-/**
- * Decides whether a fixed alert must stay open for the release line. `releaseLine` is
- * `{ branch, tag, lockfile }` or null when the gate is off.
- * Returns null (close as before) or `{ branch, tag, pkg, versions }` naming what is still vulnerable.
- */
-function releaseLineHold(alert, releaseLine) {
-  const gated = releaseLine && gatedAlert(alert);
-  const versions = gated && vulnerableVersions(gated, releaseLine.lockfile);
-  if (!versions) return null;
-  return { branch: releaseLine.branch, tag: releaseLine.tag, pkg: gated.pkg, versions };
-}
-
-const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
-
-const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
-const backportTitleFor = (branch, pkg) => `Backport to ${branch}: ${pkg}`;
-
-function backportDescription(alert, hold, parent) {
-  const vuln = alert.security_vulnerability ?? {};
-  const patched = vuln.first_patched_version?.identifier ?? "none";
-  const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
-  const parentLink = parent.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
-  return [
-    `Hygiene backport for ${parentLink}: the Dependabot alert is fixed on \`main\`, but \`${hold.branch}\` (latest release ${hold.tag}) still resolves a vulnerable version.`,
-    "",
-    `- **Package:** \`${hold.pkg}\``,
-    `- **Still resolved on \`${hold.branch}\`:** ${versions}`,
-    `- **Advisory covers:** \`${vuln.vulnerable_version_range}\` (patched in ${patched})`,
-    `- **Upstream severity:** ${vuln.severity}`,
-    "",
-    `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`,
-    "",
-    `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; ${parentLink} then closes too.`,
-  ].join("\n");
-}
-
-// The sub-issue that backports this line under the Dependabot ticket: an open one first, matched by its
-// `backport-X.Y` label or its title, so a re-run after a partial failure never creates a second one.
-function backportChildFor(children, branch) {
-  const label = backportLabelFor(branch);
-  const prefix = `Backport to ${branch}:`;
-  const matching = (children ?? []).filter(
-    (child) => child.labels?.nodes?.some((node) => node.name === label) || child.title?.startsWith(prefix)
-  );
-  return matching.find((child) => !isClosedState(child.state)) ?? matching[0] ?? null;
-}
-
-async function githubRequest(token, path, accept = "application/vnd.github+json") {
-  const res = await fetch(`https://api.github.com/${path}`, {
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: accept,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "formbricks-dependabot-to-linear",
-    },
-  });
-  return res;
-}
-
-/**
- * The branch behind the latest stable release and its lockfile, or null when the gate cannot apply:
- * no token, no release, a tag that is not SemVer, or no such branch (repositories that release from
- * main). Each case logs its reason. An API failure, or a branch without the lockfile, throws instead: closing tickets with the gate silently off is the failure this
- * gate exists to stop.
- */
-async function loadReleaseLine(repo, token) {
-  if (!token) {
-    console.log("Release-line gate off: GITHUB_TOKEN is not set.");
-    return null;
-  }
-  const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
-  if (latest.status === 404) {
-    console.log("Release-line gate off: no published release (or the token cannot read this repository).");
-    return null;
-  }
-  if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
-  const tag = (await latest.json()).tag_name;
-  const branch = releaseBranchFor(tag);
-  if (!branch) {
-    console.log(`Release-line gate off: latest release "${tag}" is not a SemVer tag.`);
-    return null;
-  }
-  const ref = await githubRequest(token, `repos/${repo}/branches/${encodeURIComponent(branch)}`);
-  if (ref.status === 404) {
-    console.log(`Release-line gate off: no ${branch} branch (latest release ${tag}).`);
-    return null;
-  }
-  if (!ref.ok) throw new Error(`GitHub API ${ref.status} reading the ${branch} branch`);
-  const file = await githubRequest(
-    token,
-    `repos/${repo}/contents/${LOCKFILE}?ref=${encodeURIComponent(branch)}`,
-    "application/vnd.github.raw+json"
-  );
-  // The branch exists, so a missing lockfile is a failure, not "no release line": fail closed.
-  if (!file.ok) throw new Error(`GitHub API ${file.status} reading ${LOCKFILE} on ${branch}`);
-  console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
-  return { branch, tag, lockfile: await file.text() };
-}
-
 // Team labels and workspace labels (no team) both apply to an Engineering issue.
 async function findLabelId(apiKey, name) {
   const data = await linearRequest(
@@ -693,6 +481,18 @@ async function main() {
   if (failed > 0) process.exit(1);
 }
 
+export {
+  releaseBranchFor,
+  isInVulnerableRange,
+  lockfileVersions,
+  releaseLineHold,
+  backportLabelFor,
+  backportTitleFor,
+  backportDescription,
+  backportChildFor,
+  loadReleaseLine,
+} from "./release-line-gate.mjs";
+
 // Shared by the container scanner; importing this module must never start a sync.
 export {
   linearRequest,
@@ -702,16 +502,7 @@ export {
   LINEAR_TEAM_ID,
   LINEAR_TRIAGE_STATE_ID,
   LINEAR_TODO_STATE_ID,
-  releaseBranchFor,
-  isInVulnerableRange,
-  lockfileVersions,
-  releaseLineHold,
   reconcileResolved,
-  backportLabelFor,
-  backportTitleFor,
-  backportDescription,
-  backportChildFor,
-  loadReleaseLine,
   closeResolvedAlert,
 };
 
