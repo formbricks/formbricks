@@ -305,6 +305,51 @@ describe("assembleDocumentDraft: elements", () => {
     expect(checkImportDraft(document)).toEqual([]);
   });
 
+  test("a consent entry with its checkbox text keeps it as the label in every language, with no warning", async () => {
+    const { document, issues } = await assemble(
+      [
+        entry("R12", {
+          kind: "consent",
+          label: "terms",
+          headline: text(
+            "Do you agree to the terms and conditions?",
+            "Stimmen Sie den Allgemeinen Geschäftsbedingungen zu?"
+          ),
+          subheader: text("I agree", "Ich stimme zu"),
+        }),
+      ],
+      { languages: BILINGUAL }
+    );
+
+    expect(elementById(document, "terms")).toMatchObject({
+      type: "consent",
+      label: { "en-US": "I agree", "de-DE": "Ich stimme zu" },
+    });
+    expect(issueCodes(issues)).not.toContain("consent_label_from_headline");
+  });
+
+  test("a consent entry with no checkbox text keeps the question, labelled with its text, and warns to check it", async () => {
+    const headline = text(
+      "Do you agree to the terms and conditions?",
+      "Stimmen Sie den Allgemeinen Geschäftsbedingungen zu?"
+    );
+    const { document, issues } = await assemble(
+      [entry("R12", { kind: "consent", label: "terms", headline, subheader: null })],
+      { languages: BILINGUAL }
+    );
+
+    // The draft stays editable: the question is kept, its text standing in for the label.
+    expect(elementById(document, "terms")).toMatchObject({
+      type: "consent",
+      headline: Object.fromEntries(headline),
+      label: Object.fromEntries(headline),
+    });
+    expect(issues.filter((issue) => issue.code === "consent_label_from_headline")).toEqual([
+      { code: "consent_label_from_headline", severity: "warning", questionTag: "terms", questionRef: "R12" },
+    ]);
+    expect(checkImportDraft(document)).toEqual([]);
+  });
+
   test("an address or contact form shows the fields the file lists, labelled with its texts", async () => {
     const field = (english: string, name: TDocumentPlannedOption["field"]) => ({
       ...option(english),

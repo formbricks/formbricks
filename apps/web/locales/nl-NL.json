@@ -5943,6 +5943,7 @@
           "attribute_key_created": "Het attribuut “{key}” is nieuw in deze contactenmap en wordt aangemaakt.",
           "choice_dropped": "Een optie is weggelaten omdat de bijbehorende ID niet gelezen kon worden.",
           "choice_label_renamed": "Herhaalde optielabels zijn genummerd, zodat ze allemaal uniek zijn.",
+          "consent_label_from_headline": "Er is geen tekst voor het selectievakje gevonden bij deze toestemmingsvraag. Daarom wordt de vraagtekst gebruikt als label voor het selectievakje. Controleer het label voordat je de enquête publiceert.",
           "content_only": "Opmaak, instellingen, vervolgacties en quota maken geen deel uit van het bestand.",
           "custom_css_removed": "Aangepaste CSS is verwijderd: opmaak wordt niet geïmporteerd.",
           "ending_added": "Het eindbericht staat niet in het bestand, dus is er een standaardafsluiting toegevoegd.",
