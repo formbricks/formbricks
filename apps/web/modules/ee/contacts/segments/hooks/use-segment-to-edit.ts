@@ -29,13 +29,16 @@ export const useSegmentToEdit = (workspaceId: string) => {
 
   const open = useCallback(
     (nextRow: TSegmentWithSurveyRefs) => {
+      // A second click on the open row keeps its read: removing it would cancel the request, and the
+      // unchanged row would start no other.
+      if (nextRow.id === row?.id) return;
       queryClient.removeQueries({
         queryKey: contactQueryKeys.segmentDetail(workspaceId, nextRow.id),
         exact: true,
       });
       setRow(nextRow);
     },
-    [queryClient, workspaceId]
+    [queryClient, workspaceId, row?.id]
   );
   const close = useCallback(() => setRow(null), []);
 

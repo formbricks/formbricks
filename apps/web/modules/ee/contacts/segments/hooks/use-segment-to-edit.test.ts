@@ -152,6 +152,15 @@ describe("useSegmentToEdit (ENG-7539)", () => {
     expect(result.current.segment).toMatchObject({ title: "Renamed" });
   });
 
+  test("keeps the read on its way when the open row is clicked again", async () => {
+    routeFetch({ [URL]: [json({ data: resource })] });
+    const { result } = renderOpened(createQueryWrapper().wrapper);
+
+    act(() => result.current.open(row));
+
+    await waitFor(() => expect(result.current.segment).toMatchObject({ title: "Renamed" }));
+  });
+
   test("asks nothing while no row is open", () => {
     const { result } = renderHook(() => useSegmentToEdit(WORKSPACE_ID), {
       wrapper: createQueryWrapper().wrapper,
