@@ -251,7 +251,11 @@ test.describe("Organization general settings", () => {
     });
 
     await test.step("delete the organization", async () => {
-      await page.getByRole("button", { name: "Delete organization", exact: true }).click();
+      // The page was just reloaded: a click that lands before hydration opens nothing, so retry it.
+      await clickUntilVisible(
+        page.getByRole("button", { name: "Delete organization", exact: true }),
+        page.locator("#deleteOrganizationConfirmation")
+      );
       await page.locator("#deleteOrganizationConfirmation").fill(`Renamed Org ${run}`);
       await page
         .getByRole("dialog")

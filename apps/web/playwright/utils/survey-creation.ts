@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { Page } from "playwright";
+import { clickUntilVisible } from "./click-until";
 
 const SURVEY_CREATE_API_PATHS = new Set(["/api/v3/surveys", "/api/v3/surveys/templates"]);
 
@@ -78,8 +79,10 @@ export const createSurveyFromScratch = async (page: Page, options: { mode?: "cx"
       await createSurveyButton.click();
     }
   } else {
-    await page.getByRole("button", { name: "New survey" }).click();
-    await page.getByRole("menuitem", { name: "Start from scratch" }).click();
+    // A click that lands before the list page hydrates opens no menu, so retry it until the menu shows.
+    const startFromScratchItem = page.getByRole("menuitem", { name: "Start from scratch" });
+    await clickUntilVisible(page.getByRole("button", { name: "New survey" }), startFromScratchItem);
+    await startFromScratchItem.click();
   }
 
   const surveyId = await createResponse;
