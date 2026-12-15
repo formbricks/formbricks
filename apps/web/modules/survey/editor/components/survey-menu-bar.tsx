@@ -63,8 +63,8 @@ import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
 import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
-import { InfoTooltipContent, InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
-import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
+import { Tooltip, TooltipProvider, TooltipRenderer, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { saveSurvey, saveSurveyDraft } from "../lib/api-client";
 import { type TAutoSaveFailure } from "../lib/auto-save-badge";
 import { createAutoSaveInFlight } from "../lib/auto-save-in-flight";
@@ -895,7 +895,7 @@ export const SurveyMenuBar = ({
           canSaveManually={!isCxMode}
         />
         <div className="flex items-center">
-          <InfoTooltipRenderer tooltipContent={t("common.undo")}>
+          <TooltipRenderer tooltipContent={t("common.undo")}>
             <Button
               type="button"
               variant="ghost"
@@ -906,8 +906,8 @@ export const SurveyMenuBar = ({
               onClick={history.undo}>
               <Undo2Icon />
             </Button>
-          </InfoTooltipRenderer>
-          <InfoTooltipRenderer tooltipContent={t("common.redo")}>
+          </TooltipRenderer>
+          <TooltipRenderer tooltipContent={t("common.redo")}>
             <Button
               type="button"
               variant="ghost"
@@ -918,7 +918,7 @@ export const SurveyMenuBar = ({
               onClick={history.redo}>
               <Redo2Icon />
             </Button>
-          </InfoTooltipRenderer>
+          </TooltipRenderer>
         </div>
         {errorBadge}
         {!isStorageConfigured && (
