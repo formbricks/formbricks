@@ -41,6 +41,7 @@ import {
   getSurveyToAutosave,
   isCustomCssBlockingManualSave,
 } from "@/modules/survey/editor/lib/custom-css-autosave";
+import { adoptSegment } from "@/modules/survey/editor/lib/history-segment";
 import { withPageDates } from "@/modules/survey/editor/lib/survey-dates";
 import {
   buildDraftSurveyToPersist,
@@ -523,7 +524,10 @@ export const SurveyMenuBar = ({
         setLocalSurveyFromServer((current) => {
           if (!isDeepEqual(current.segment, currentSurvey.segment)) return current;
           if (isDeepEqual(current.segment, savedData.segment)) return current;
-          return { ...current, segment: savedData.segment };
+          // An undo while the tick was in flight can bring back an app survey on the segment this save
+          // deleted. It takes a temporary segment with its filters (the next save creates it again):
+          // `null` would leave the targeting card without a segment, and the deleted id would fail the save.
+          return { ...current, segment: savedData.segment ?? adoptSegment(current, null) };
         });
 
         // Update surveyRef (not localSurvey state) to prevent re-renders during auto-save.

@@ -5,12 +5,12 @@ import { type TEditorHistory, mapHistory } from "@/lib/editor-history";
 const segmentKey = (segment: TSurvey["segment"]): string | null => segment?.id ?? null;
 
 /**
- * The segment a snapshot on the replaced segment takes. It keeps its own filters, so undo still
+ * The segment a survey on the replaced segment takes. It keeps its own filters, so undo still
  * restores the targeting as it was then. A snapshot on the server's segment takes its identity. An app
  * snapshot whose private segment the server deleted takes a temporary one (the next save creates it
  * again), since the targeting card needs a segment on an app survey. Any other snapshot takes none.
  */
-const adoptSegment = (snapshot: TSurvey, adopted: TSurvey["segment"]): TSurvey["segment"] => {
+export const adoptSegment = (snapshot: TSurvey, adopted: TSurvey["segment"]): TSurvey["segment"] => {
   const own = snapshot.segment;
   if (adopted) return own ? { ...adopted, filters: own.filters } : adopted;
   if (snapshot.type !== "app" || !own) return null;

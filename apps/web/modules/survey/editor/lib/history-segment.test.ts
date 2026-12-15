@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { type TEditorHistory } from "@/lib/editor-history";
-import { withAdoptedSegment } from "./history-segment";
+import { adoptSegment, withAdoptedSegment } from "./history-segment";
 
 const segment = (id: string, filters: unknown[] = []) =>
   ({ id, filters, isPrivate: true }) as unknown as TSurvey["segment"];
@@ -59,5 +59,21 @@ describe("withAdoptedSegment", () => {
     const history = historyOf([snapshot("a", segment("private"))]);
     expect(withAdoptedSegment(history, segment("private"), segment("private"))).toBe(history);
     expect(withAdoptedSegment(history, null, null)).toBe(history);
+  });
+});
+
+describe("adoptSegment", () => {
+  test("an app survey whose private segment the server deleted gets a temporary one with its filters", () => {
+    const survey = snapshot("a", segment("private", ["filter"]), "app");
+    expect(adoptSegment(survey, null)).toMatchObject({
+      id: "temp",
+      isPrivate: true,
+      filters: ["filter"],
+      surveys: ["survey"],
+    });
+  });
+
+  test("a link survey takes the server's null", () => {
+    expect(adoptSegment(snapshot("a", segment("private", ["filter"])), null)).toBeNull();
   });
 });
