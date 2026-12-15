@@ -601,6 +601,7 @@
     "quotas_description": "特定の基準を満たす参加者からの回答数を制限する",
     "read_docs": "ドキュメントを読む",
     "recipients": "受信者",
+    "redo": "やり直す",
     "refresh": "更新",
     "reload_page": "ページを再読み込み",
     "remove": "削除",

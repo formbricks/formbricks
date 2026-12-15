@@ -1,6 +1,6 @@
 "use client";
 
-import { SettingsIcon, UsersIcon } from "lucide-react";
+import { Redo2Icon, SettingsIcon, Undo2Icon, UsersIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   type Dispatch,
@@ -62,7 +62,7 @@ import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
 import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
-import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
+import { InfoTooltipContent, InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { saveSurvey, saveSurveyDraft } from "../lib/api-client";
 import { type TAutoSaveFailure } from "../lib/auto-save-badge";
@@ -79,8 +79,15 @@ import { AutoSaveIndicator } from "./auto-save-indicator";
 interface SurveyMenuBarProps {
   localSurvey: TSurvey;
   survey: TSurvey;
-  /** React's own setter: the auto-save adopts through the updater form, so a value alone is not enough. */
+  /** React's own setter, for the author's edits made here (the name). */
   setLocalSurvey: Dispatch<SetStateAction<TSurvey>>;
+  /**
+   * Writes what the server answered (a save's stored survey, a segment the auto-save adopts) without
+   * an undo step. Takes the updater form: the auto-save adopts through it, so a value alone is not enough.
+   */
+  setLocalSurveyFromServer: Dispatch<SetStateAction<TSurvey>>;
+  /** Undo and Redo for the survey; both are disabled while there is nothing to undo or redo. */
+  history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
   activeId: TSurveyEditorTabs;
   setActiveId: React.Dispatch<React.SetStateAction<TSurveyEditorTabs>>;
   /** What stopped a save or publish: the editor lists it and marks the cards that carry it. */
@@ -185,6 +192,8 @@ export const SurveyMenuBar = ({
   localSurvey,
   survey,
   setLocalSurvey,
+  setLocalSurveyFromServer,
+  history,
   activeId,
   setActiveId,
   onIssuesFound,
@@ -420,7 +429,7 @@ export const SurveyMenuBar = ({
    * There is nothing to spell out at each call site: spreading `localSurvey` carries all three keys.
    *
    * The save return does not always replace the working copy, and the dirty check is what closes
-   * that gap. `handleSurveySave` / `handleSurveySaveDraft` both `setLocalSurvey(response)`, so there
+   * that gap. `handleSurveySave` / `handleSurveySaveDraft` both `setLocalSurveyFromServer(response)`, so there
    * the freshly written rows — with their `id`, `key`, `locked` and minted storage keys — land back
    * in state. The interval auto-save below deliberately does **not**: it updates its refs only, to
    * avoid re-rendering the editor while the author is typing. So the working copy legitimately keeps
@@ -536,7 +545,7 @@ export const SurveyMenuBar = ({
         //
         // The Embedded Data keys need no such adoption: `hasUnsavedSurveyChanges` normalizes them
         // on both sides, which settles the dirty check without re-rendering the editor at all.
-        setLocalSurvey((current) => {
+        setLocalSurveyFromServer((current) => {
           if (!isDeepEqual(current.segment, currentSurvey.segment)) return current;
           if (isDeepEqual(current.segment, savedData.segment)) return current;
           return { ...current, segment: savedData.segment };
@@ -575,7 +584,13 @@ export const SurveyMenuBar = ({
     const intervalId = setInterval(() => autoSaveInFlight.track(runTick()), 10000);
 
     return () => clearInterval(intervalId);
-  }, [autoSaveInFlight, localSurvey.publishOn, localSurvey.status, saveAttemptOrder, setLocalSurvey]);
+  }, [
+    autoSaveInFlight,
+    localSurvey.publishOn,
+    localSurvey.status,
+    saveAttemptOrder,
+    setLocalSurveyFromServer,
+  ]);
 
   /**
    * Hold new ticks off and wait out the one in flight, so the save that follows is the last write the
@@ -634,7 +649,7 @@ export const SurveyMenuBar = ({
       const savedSurvey = await saveSurveyDraft(buildDraftSurveyToPersist(localSurvey, segment));
 
       setIsSurveySaving(false);
-      setLocalSurvey(savedSurvey);
+      setLocalSurveyFromServer(savedSurvey);
       lastSavedSurveyRef.current = structuredClone(savedSurvey);
       onManualSave(savedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
@@ -678,7 +693,7 @@ export const SurveyMenuBar = ({
       );
 
       setIsSurveySaving(false);
-      setLocalSurvey(updatedSurvey);
+      setLocalSurveyFromServer(updatedSurvey);
       lastSavedSurveyRef.current = structuredClone(updatedSurvey);
       onManualSave(updatedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
@@ -874,7 +889,8 @@ export const SurveyMenuBar = ({
         back={isCxMode ? undefined : { onClick: handleBack }}
         prefix={workspace.name}
         nameInputProps={{
-          defaultValue: localSurvey.name,
+          // Controlled, so an undo of a rename shows in the input.
+          value: localSurvey.name,
           onChange: (e) => {
             const updatedSurvey = { ...localSurvey, name: e.target.value };
             setLocalSurvey(updatedSurvey);
@@ -903,6 +919,32 @@ export const SurveyMenuBar = ({
           // CX mode hides the manual save, so the badge must not suggest one.
           canSaveManually={!isCxMode}
         />
+        <div className="flex items-center">
+          <InfoTooltipRenderer tooltipContent={t("common.undo")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-slate-500"
+              aria-label={t("common.undo")}
+              disabled={!history.canUndo}
+              onClick={history.undo}>
+              <Undo2Icon />
+            </Button>
+          </InfoTooltipRenderer>
+          <InfoTooltipRenderer tooltipContent={t("common.redo")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-slate-500"
+              aria-label={t("common.redo")}
+              disabled={!history.canRedo}
+              onClick={history.redo}>
+              <Redo2Icon />
+            </Button>
+          </InfoTooltipRenderer>
+        </div>
         {errorBadge}
         {!isStorageConfigured && (
           <div>

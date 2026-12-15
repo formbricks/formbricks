@@ -601,6 +601,7 @@
     "quotas_description": "限制符合特定條件的參與者所能提交的回應數量。",
     "read_docs": "閱讀文件",
     "recipients": "收件者",
+    "redo": "重做",
     "refresh": "重新整理",
     "reload_page": "重新載入頁面",
     "remove": "移除",

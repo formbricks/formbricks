@@ -601,6 +601,7 @@
     "quotas_description": "Begränsa antalet svar du får från deltagare som uppfyller vissa kriterier.",
     "read_docs": "Läs dokumentation",
     "recipients": "Mottagare",
+    "redo": "Gör om",
     "refresh": "Uppdatera",
     "reload_page": "Ladda om sidan",
     "remove": "Ta bort",
