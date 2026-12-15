@@ -220,8 +220,8 @@ export default defineConfig(
           // tests keep it off until ENG-7869.
           "eslint/no-shadow": "off",
 
-          // On in every other workspace. apps/web keeps it off until ENG-7406's two apps/web pieces (modules/,
-          // then the rest) fix its sites.
+          // On in every other workspace, and in apps/web outside `modules/` through an override below
+          // (ENG-7872). `modules/` keeps it off until ENG-7871 fixes its sites.
           "typescript/consistent-return": "off",
 
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
@@ -296,6 +296,13 @@ export default defineConfig(
             files: TEST_FILES,
             excludeFiles: ["modules/**", "app/api/**", "integration/**", "**/playwright/**"],
             rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // A function that returns a value on one path and nothing on another (ENG-7872). `modules/`
+            // still has a backlog (ENG-7871); once it reaches zero, drop this override and the "off" above.
+            files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+            excludeFiles: ["modules/**"],
+            rules: { "typescript/consistent-return": "error" },
           },
           {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).

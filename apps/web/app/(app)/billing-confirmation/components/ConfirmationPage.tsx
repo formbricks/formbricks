@@ -27,7 +27,7 @@ export const ConfirmationPage = () => {
     setShowConfetti(true);
 
     if (globalThis.window === undefined) {
-      return;
+      return undefined;
     }
 
     // Prefer the organizationId Stripe appends to the return URL so the back link survives a
@@ -47,7 +47,7 @@ export const ConfirmationPage = () => {
     // billing page renders the new plan on return.
     const plan = params.get("plan");
     if (!organizationId || !isSyncablePlan(plan)) {
-      return;
+      return undefined;
     }
 
     let cancelled = false;

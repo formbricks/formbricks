@@ -398,6 +398,20 @@ describe("surveyLogic", () => {
     expect(result.jumpTarget).toBe("q3");
   });
 
+  test("performActions keeps the value for an operator the schema doesn't know", () => {
+    const actions = [
+      {
+        id: "a1",
+        objective: "calculate",
+        variableId: "v",
+        operator: "modulo",
+        value: { type: "static", value: 3 },
+      },
+    ] as unknown as TSurveyBlockLogicAction[];
+    const result = performActions(mockSurvey, actions, {}, { v: 7 });
+    expect(result.calculations.v).toBe(7);
+  });
+
   test("evaluateLogic reads a Signature answer (one URL string) as signed, and empty or missing as not signed", () => {
     // eslint-disable-next-line typescript/no-unnecessary-type-assertion -- tsc 5.9, which typechecks apps/web, still needs it
     const surveyWithSignature = {

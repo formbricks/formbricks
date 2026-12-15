@@ -15,6 +15,7 @@ import {
   findRecallInfoById,
   getElementsWithEmptyFallbackValue,
   getFallbackValues,
+  getRecallItemLabel,
   getRecallItems,
   headlineToRecall,
   parseRecallInfo,
@@ -514,6 +515,17 @@ describe("recall utility functions", () => {
   });
 
   describe("getRecallItems", () => {
+    test("has no label for an id the survey doesn't know", () => {
+      const survey = {
+        blocks: [{ id: "b1", elements: [{ id: "id1", headline: { en: "Question One" } }] }],
+        hiddenFields: { fieldIds: [] },
+        variables: [],
+      } as unknown as TSurvey;
+
+      expect(getRecallItemLabel("unknown", survey, "en")).toBeUndefined();
+      expect(getRecallItems("Hi #recall:unknown/fallback:x#", survey, "en")).toEqual([]);
+    });
+
     test("extracts recall items from text", () => {
       const text = "Text with #recall:id1/fallback:val1# and #recall:id2/fallback:val2#";
       const survey: TSurvey = {

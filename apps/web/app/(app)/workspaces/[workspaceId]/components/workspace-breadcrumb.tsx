@@ -90,7 +90,7 @@ export const WorkspaceBreadcrumb = ({
     const errorMessage = `Workspace not found for workspace id: ${currentWorkspaceId}`;
     logger.error(errorMessage);
     Sentry.captureException(new Error(errorMessage));
-    return;
+    return null;
   }
 
   const handleWorkspaceChange = (workspaceId: string) => {

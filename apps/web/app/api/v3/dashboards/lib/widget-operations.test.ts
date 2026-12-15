@@ -384,6 +384,13 @@ describe("updateV3DashboardWidget", () => {
     }
   );
 
+  test("answers 500 for a refusal kind it has no answer for", async () => {
+    vi.mocked(updateWidgetRow).mockResolvedValueOnce({ kind: "bogus" } as unknown as Awaited<
+      ReturnType<typeof updateWidgetRow>
+    >);
+    expect((await update({ layout }, freshAuditLog())).status).toBe(500);
+  });
+
   test("answers a repoint racing another widget onto the same chart (unique violation) as 409", async () => {
     vi.mocked(updateWidgetRow).mockRejectedValueOnce(prismaError("P2002"));
     expect((await update({ chartId: CHART_ID })).status).toBe(409);
