@@ -65,7 +65,7 @@ export const FileInput = ({
   maxSizeInMB,
   isVideoAllowed = false,
   disabled = false,
-  isStorageConfigured = true,
+  isStorageConfigured,
   renderImageAction,
   getRemoveLockReason,
   uploadFile,

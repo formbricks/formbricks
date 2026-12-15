@@ -401,7 +401,7 @@ const renderSubmenuChild = (
 );
 
 export const InputCombobox: React.FC<InputComboboxProps> = ({
-  id = "temp",
+  id,
   showSearch = true,
   searchPlaceholder,
   placeholder,

@@ -102,7 +102,7 @@ export const ElementsView = ({
   isCxMode,
   locale,
   responseCount,
-  isStorageConfigured = true,
+  isStorageConfigured,
   quotas,
   isExternalUrlsAllowed,
   showLogicMovedNotice = false,

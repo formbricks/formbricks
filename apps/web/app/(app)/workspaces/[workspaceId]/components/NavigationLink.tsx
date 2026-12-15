@@ -18,10 +18,10 @@ interface NavigationLinkProps {
 export const NavigationLink = ({
   href,
   isActive,
-  isCollapsed = false,
+  isCollapsed,
   children,
   linkText,
-  isTextVisible = true,
+  isTextVisible,
   disabled = false,
   disabledMessage,
 }: NavigationLinkProps) => {

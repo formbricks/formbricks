@@ -53,7 +53,7 @@ export const RankingElementForm = ({
   localSurvey,
   selectedLanguageCode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   lock = NO_ELEMENT_LOCK,
   onSetOptionHidden,

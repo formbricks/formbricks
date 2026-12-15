@@ -78,7 +78,7 @@ export const StylingView = ({
   setLocalStylingChanges,
   isUnsplashConfigured,
   isCxMode,
-  isStorageConfigured = true,
+  isStorageConfigured,
   appearance = "light",
   setAppearance,
   customCssEditor,

@@ -49,7 +49,7 @@ export const PictureSelectionForm = ({
   updateElement,
   isInvalid,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   lock = NO_ELEMENT_LOCK,
   onSetOptionHidden,
