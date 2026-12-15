@@ -334,10 +334,14 @@ describe("link-survey metadata", () => {
     expect(notFound).toHaveBeenCalled();
   });
 
-  test("rethrows a loader failure that is not a missing survey", async () => {
-    vi.mocked(getSurveyWithMetadata).mockRejectedValue(new DatabaseError("connection lost"));
+  // ENG-8217: a database outage must not read as "survey not found".
+  test.each([
+    ["a database error", new DatabaseError("connection lost")],
+    ["a connection pool timeout", new Error("timeout exceeded when trying to connect")],
+  ])("rethrows %s instead of calling notFound", async (_label, error) => {
+    vi.mocked(getSurveyWithMetadata).mockRejectedValue(error);
 
-    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toBeInstanceOf(DatabaseError);
+    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toBe(error);
     expect(notFound).not.toHaveBeenCalled();
   });
 

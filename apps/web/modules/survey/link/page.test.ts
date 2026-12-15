@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { findMatchingLocale, getAcceptedLanguages } from "@/lib/utils/locale";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
@@ -92,5 +93,31 @@ describe("LinkSurveyPage single-use response handoff", () => {
     releaseWorkspace({ workspace: {} } as never);
     await page;
     expect(renderSurvey).toHaveBeenCalledWith(expect.objectContaining({ responseCount: 42 }));
+  });
+});
+
+// ENG-8217: only a survey the page may not serve is "not found"; a failed lookup is a server error.
+describe("LinkSurveyPage survey lookup", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("404s a survey that is missing or not servable", async () => {
+    vi.mocked(getServableLinkSurvey).mockResolvedValue(null);
+
+    await LinkSurveyPage({ params: Promise.resolve({ surveyId }), searchParams: Promise.resolve({}) });
+
+    expect(notFound).toHaveBeenCalled();
+    expect(renderSurvey).not.toHaveBeenCalled();
+  });
+
+  test("lets a database failure reach the error boundary instead of 404ing", async () => {
+    const error = new Error("timeout exceeded when trying to connect");
+    vi.mocked(getServableLinkSurvey).mockRejectedValue(error);
+
+    await expect(
+      LinkSurveyPage({ params: Promise.resolve({ surveyId }), searchParams: Promise.resolve({}) })
+    ).rejects.toBe(error);
+    expect(notFound).not.toHaveBeenCalled();
   });
 });
