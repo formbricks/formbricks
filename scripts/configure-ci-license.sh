@@ -9,7 +9,7 @@ if [[ -f apps/web/modules/ee/license-check/lib/development-license.ts && -n "${D
   key="${key#"${key%%[![:space:]]*}"}"
   key="${key%"${key##*[![:space:]]}"}"
   if [[ ! "$key" =~ ^dev_[0-9a-f]{64}$ ]]; then
-    echo "::error::Invalid DEVELOPMENT_LICENSE_KEY format."
+    echo "::error::Invalid DEVELOPMENT_LICENSE_KEY format." >&2
     exit 1
   fi
   sed -i '/^ENVIRONMENT=/d' .env

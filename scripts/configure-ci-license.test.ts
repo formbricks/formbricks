@@ -21,8 +21,14 @@ const configure = (supported: boolean, key: string, legacy = "customer") => {
     writeFileSync(dotenv, "ENVIRONMENT=production\nENTERPRISE_LICENSE_KEY=old\n");
     writeFileSync(github, "");
     execFileSync("bash", [script], {
+      stdio: "pipe",
       cwd,
-      env: { PATH: process.env.PATH, GITHUB_ENV: github, DEVELOPMENT_LICENSE_KEY: key, ENTERPRISE_LICENSE_KEY: legacy },
+      env: {
+        PATH: process.env.PATH,
+        GITHUB_ENV: github,
+        DEVELOPMENT_LICENSE_KEY: key,
+        ENTERPRISE_LICENSE_KEY: legacy,
+      },
     });
     return { settings: readFileSync(dotenv, "utf8"), probe: readFileSync(github, "utf8") };
   } finally {
@@ -44,9 +50,12 @@ test("older branches and runs before rollout retain customer settings", () => {
 });
 
 test("a fork without secrets clears any prefilled key", () => {
-  expect(configure(true, "", "")).toEqual({ settings: "ENVIRONMENT=production\nENTERPRISE_LICENSE_KEY=\n", probe: "" });
+  expect(configure(true, "", "")).toEqual({
+    settings: "ENVIRONMENT=production\nENTERPRISE_LICENSE_KEY=\n",
+    probe: "",
+  });
 });
 
 test("an invalid development key fails setup without falling back to shallow coverage", () => {
-  expect(() => configure(true, "dev_bad")).toThrow();
+  expect(() => configure(true, "dev_bad")).toThrow("Invalid DEVELOPMENT_LICENSE_KEY format.");
 });
