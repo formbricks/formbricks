@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "Aperçu mobile",
         "month_day_year": "Mois-Jour-Année",
+        "move_breaks_show_if_order": "Ce déplacement placerait une question sous une condition « Afficher uniquement si » qui utilise cette question. Modifie ou supprime d’abord cette condition.",
         "move_question_to_block": "Déplacer la question vers le bloc",
         "multiply": "Multiplier",
         "narrow": "Étroit",

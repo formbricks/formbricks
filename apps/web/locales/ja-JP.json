@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "モバイルプレビュー",
         "month_day_year": "月-日-年",
+        "move_breaks_show_if_order": "この移動を行うと、質問が、その質問を参照する「次の場合のみ表示」条件よりも下に配置されます。先にその条件を変更するか、削除してください。",
         "move_question_to_block": "質問をブロックに移動",
         "multiply": "乗算",
         "narrow": "狭い",

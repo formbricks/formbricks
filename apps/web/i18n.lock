@@ -5105,6 +5105,7 @@ checksums:
     workspace/surveys/edit/missing_label/subfield_label: ef6fd9dec55f2979b69423e542a50b5d
     workspace/surveys/edit/mobile_preview: 7f21be8b4113adfa0dc16748923b5b55
     workspace/surveys/edit/month_day_year: 499e6ab925dc409bcfc545f336eecf19
+    workspace/surveys/edit/move_breaks_show_if_order: 0533a11eb3d915c46e49c2c0dc427618
     workspace/surveys/edit/move_question_to_block: e8d7ef1e2f727921cb7f5788849492ad
     workspace/surveys/edit/multiply: 8f11f66eb447d2f7e4a81648baf1abc3
     workspace/surveys/edit/narrow: 37b2cbde2ea4e7bea7b4938abfabd282

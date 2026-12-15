@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "Mobile preview",
         "month_day_year": "Month-Day-Year",
+        "move_breaks_show_if_order": "This move would put a question below a “shown only if” condition that uses it. Change or remove that condition first.",
         "move_question_to_block": "Move question to block",
         "multiply": "Multiply",
         "narrow": "Narrow",

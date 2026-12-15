@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "Förhandsvisning på mobil",
         "month_day_year": "Månad-dag-år",
+        "move_breaks_show_if_order": "Den här flytten skulle placera en fråga nedanför ett ”visas endast om”-villkor som använder frågan. Ändra eller ta bort villkoret först.",
         "move_question_to_block": "Flytta fråga till block",
         "multiply": "Multiplicera",
         "narrow": "Smal",

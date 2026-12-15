@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "Vista previa móvil",
         "month_day_year": "Mes-Día-Año",
+        "move_breaks_show_if_order": "Este cambio dejaría una pregunta por debajo de una condición de «mostrar solo si» que depende de ella. Modifica o elimina esa condición primero.",
         "move_question_to_block": "Mover pregunta al bloque",
         "multiply": "Multiplicar",
         "narrow": "Estrecho",
