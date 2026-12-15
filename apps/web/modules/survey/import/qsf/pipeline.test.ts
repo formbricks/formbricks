@@ -22,7 +22,7 @@ import { prepareQsfImport } from "./prepare";
 const mocks = vi.hoisted(() => ({
   generateOrganizationAIObject: vi.fn(),
   getExternalUrlsPermission: vi.fn(),
-  checkImportDraft: vi.fn(),
+  checkImportDraft: vi.fn<typeof import("../core/final-gate").checkImportDraft>(),
   realCheckImportDraft: undefined as unknown as typeof import("../core/final-gate").checkImportDraft,
 }));
 
@@ -291,7 +291,7 @@ describe("runQsfImport on recorded plans", () => {
           .map((issue) => `${issue.code}${issue.params?.cause ? `:${String(issue.params.cause)}` : ""}`)
           .sort()
       ).toEqual(codes);
-      expect(onProgress.mock.calls.map(([stage]) => stage)).toEqual(["ai", "assembling"]);
+      expect(onProgress.mock.calls.map(([stage]): unknown => stage)).toEqual(["ai", "assembling"]);
       expect(result.usage?.inputTokens).toBeGreaterThan(0);
       expect(result.usage?.outputTokens).toBeGreaterThan(0);
     },

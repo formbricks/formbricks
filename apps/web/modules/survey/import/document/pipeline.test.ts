@@ -28,7 +28,7 @@ import { type TPreparedDocumentImport, prepareDocumentImport } from "./prepare";
 
 const mocks = vi.hoisted(() => ({
   generateOrganizationAIObject: vi.fn(),
-  checkImportDraft: vi.fn(),
+  checkImportDraft: vi.fn<typeof import("../core/final-gate").checkImportDraft>(),
   realCheckImportDraft: undefined as unknown as typeof import("../core/final-gate").checkImportDraft,
 }));
 
@@ -204,7 +204,7 @@ describe("runDocumentImport, on files shaped like the ones it was built for", ()
       { onProgress }
     );
 
-    expect(onProgress.mock.calls.map(([stage]) => stage)).toEqual(["ai", "assembling"]);
+    expect(onProgress.mock.calls.map(([stage]): unknown => stage)).toEqual(["ai", "assembling"]);
     expect(result.report.source).toEqual({ kind: "xlsx", fileName: "library-short.xlsx" });
     // A document points at nothing outside itself, so the dialog creates it through the draft create, not
     // the Formbricks file's.
@@ -759,7 +759,7 @@ describe("runDocumentImport: the final gate", () => {
   });
 
   test("a draft whose every element the create refuses leaves no question to import", async () => {
-    mocks.checkImportDraft.mockImplementation((document: TSurveyImportDraft) =>
+    mocks.checkImportDraft.mockImplementation((document) =>
       document.blocks.flatMap((block, blockIndex) =>
         block.elements.map((_element, index) => ({
           name: `blocks.${blockIndex}.elements.${index}`,
@@ -1031,7 +1031,7 @@ describe("runDocumentImport: cancellation and time", () => {
     await expect(run(prepared(), generate, { signal: controller.signal, onProgress })).rejects.toThrow(
       "Stopped"
     );
-    expect(onProgress.mock.calls.map(([stage]) => stage)).toEqual(["ai"]);
+    expect(onProgress.mock.calls.map(([stage]): unknown => stage)).toEqual(["ai"]);
   });
 
   test("an import with no time left to plan anything took too long", async () => {

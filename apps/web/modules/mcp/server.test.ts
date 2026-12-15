@@ -49,7 +49,7 @@ describe("mcpHandler options", () => {
         execute
       );
     }, MCP_HANDLER_OPTIONS);
-    const call = async (data: Record<string, unknown>) => {
+    const call = async (data: Record<string, unknown>): Promise<{ result: { content: unknown } }> => {
       const response = await handler(
         new Request("http://localhost/api/mcp", {
           method: "POST",
@@ -72,7 +72,7 @@ describe("mcpHandler options", () => {
           .split("\n")
           .find((line) => line.startsWith("data:"))
           ?.slice(5) ?? text;
-      return JSON.parse(payload);
+      return JSON.parse(payload) as { result: { content: unknown } };
     };
 
     const oversized = Object.fromEntries(

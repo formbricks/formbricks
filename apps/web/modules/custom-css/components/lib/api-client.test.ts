@@ -172,10 +172,11 @@ describe("workspace custom CSS resource", () => {
       vi.fn().mockResolvedValue(problemResponse(422, { details: { errors: [syntaxError] } }))
     );
 
-    const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch((e) => e);
+    const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch(
+      (e: unknown) => e
+    );
     expect(error).toBeInstanceOf(CustomCssApiError);
-    expect(error.cssErrors).toEqual([syntaxError]);
-    expect(error.detail).toBe("Rejected");
+    expect(error).toMatchObject({ cssErrors: [syntaxError], detail: "Rejected" });
   });
 
   test("PATCH rejection without CSS errors is a plain V3ApiError", async () => {
@@ -184,9 +185,11 @@ describe("workspace custom CSS resource", () => {
       vi.fn().mockResolvedValue(problemResponse(403, { code: "custom_css_plan_required" }))
     );
 
-    const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch((e) => e);
+    const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch(
+      (e: unknown) => e
+    );
     expect(error).toBeInstanceOf(V3ApiError);
     expect(error).not.toBeInstanceOf(CustomCssApiError);
-    expect(error.code).toBe("custom_css_plan_required");
+    expect(error).toMatchObject({ code: "custom_css_plan_required" });
   });
 });
