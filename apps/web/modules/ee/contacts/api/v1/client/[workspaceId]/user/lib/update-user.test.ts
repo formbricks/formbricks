@@ -225,10 +225,11 @@ describe("updateUser", () => {
 
     test("identifies an existing contact whose stored userId is over 500 characters", async () => {
       const storedUserId = "u".repeat(600);
-      vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue({
+      const storedContact = {
         ...mockContactData,
         attributes: [{ ...mockContactData.attributes[0], value: storedUserId }],
-      });
+      };
+      vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue(storedContact);
 
       const result = await updateUser(mockWorkspaceId, storedUserId, "desktop");
 
