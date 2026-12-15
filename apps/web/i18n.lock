@@ -4974,6 +4974,7 @@ checksums:
     workspace/surveys/edit/hide_logo: eef4de2e3fffe8cbe32bff4f6f7250d8
     workspace/surveys/edit/hide_logo_from_survey: 9d44321539cc2b397376a35bb8b3d1cd
     workspace/surveys/edit/hide_option_tooltip: a015097387ba124becf3924d838afa48
+    workspace/surveys/edit/hide_photo_or_video: 2284672fddd4a0ae61bd536a590907e2
     workspace/surveys/edit/hide_preview: 1b912aa266a97f63f1d2e8f6a2148182
     workspace/surveys/edit/hide_progress_bar: 7eefe7db6a051105bded521d94204933
     workspace/surveys/edit/hide_row_tooltip: 441f252b9d13d9ebf5d548930cb60a2c

@@ -41,6 +41,7 @@ import {
   determineImageUploaderVisibility,
   getChoiceLabel,
   getEndingCardText,
+  getImageUploaderToggleLabel,
   getIndex,
   getMatrixLabel,
   getPlaceHolderById,
@@ -208,6 +209,7 @@ export const ElementFormInput = ({
     determineImageUploaderVisibility(elementIdx, elements) ||
       (endingCard?.type === "endScreen" && Boolean(endingCard.imageUrl ?? endingCard.videoUrl))
   );
+  const imageUploaderToggleLabel = getImageUploaderToggleLabel(showImageUploader, t);
 
   // Sync text state when elementText changes (e.g., on page reload or when value prop changes).
   // Adjusted during render.
@@ -553,13 +555,12 @@ export const ElementFormInput = ({
             </div>
 
             {id === "headline" && !isWelcomeCard && (
-              <TooltipRenderer
-                tooltipContent={t("workspace.surveys.edit.add_photo_or_video")}
-                delayDuration={100}>
+              <TooltipRenderer tooltipContent={imageUploaderToggleLabel} delayDuration={100}>
                 <Button
                   variant="secondary"
                   size="icon"
-                  aria-label={t("workspace.surveys.edit.add_photo_or_video")}
+                  aria-label={imageUploaderToggleLabel}
+                  aria-expanded={showImageUploader}
                   data-testid="toggle-image-uploader-button"
                   onClick={(e) => {
                     e.preventDefault();

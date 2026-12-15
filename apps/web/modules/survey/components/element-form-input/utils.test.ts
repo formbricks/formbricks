@@ -11,6 +11,7 @@ import {
   determineImageUploaderVisibility,
   getChoiceLabel,
   getEndingCardText,
+  getImageUploaderToggleLabel,
   getIndex,
   getMatrixLabel,
   getPlaceHolderById,
@@ -367,6 +368,22 @@ describe("utils", () => {
 
       const result = determineImageUploaderVisibility(0, survey.blocks[0].elements);
       expect(result).toBe(false);
+    });
+  });
+
+  describe("getImageUploaderToggleLabel", () => {
+    const t = vi.fn((key) => `Translated: ${key}`) as unknown as TFunction;
+
+    test("names the action that opens a closed uploader", () => {
+      expect(getImageUploaderToggleLabel(false, t)).toBe(
+        "Translated: workspace.surveys.edit.add_photo_or_video"
+      );
+    });
+
+    test("names the action that hides an open uploader", () => {
+      expect(getImageUploaderToggleLabel(true, t)).toBe(
+        "Translated: workspace.surveys.edit.hide_photo_or_video"
+      );
     });
   });
 
