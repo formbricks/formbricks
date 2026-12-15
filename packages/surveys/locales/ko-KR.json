@@ -62,7 +62,7 @@
       "invalid_file_name": "파일 이름에 사용할 수 없는 문자가 포함되어 있어요. 파일 이름을 변경한 후 다시 시도해 주세요.",
       "no_valid_file_types_selected": "유효한 파일 형식이 선택되지 않았어요. 올바른 파일 형식을 선택해 주세요.",
       "only_one_file_can_be_uploaded_at_a_time": "파일은 한 번에 하나만 업로드할 수 있어요.",
-      "photo_optimization_failed": "이 사진을 최적화하지 못했어요. 다시 시도하거나 다른 사진을 선택해 주세요.",
+      "photo_optimization_failed": "이 사진을 최적화하지 못했어요.",
       "placeholder_text": "클릭하거나 드래그해서 파일을 업로드하세요",
       "remove_failed_upload": "제거",
       "remove_named_upload": "{fileName} 제거",

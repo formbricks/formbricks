@@ -62,7 +62,7 @@
       "invalid_file_name": "Tiedostonimi sisältää virheellisiä merkkejä. Nimeä tiedosto uudelleen ja yritä uudelleen.",
       "no_valid_file_types_selected": "Kelvollista tiedostotyyppiä ei ole valittu. Valitse kelvollinen tiedostotyyppi.",
       "only_one_file_can_be_uploaded_at_a_time": "Vain yksi tiedosto voidaan ladata kerrallaan.",
-      "photo_optimization_failed": "Tätä kuvaa ei voitu optimoida. Yritä uudelleen tai valitse toinen kuva.",
+      "photo_optimization_failed": "Tätä kuvaa ei voitu optimoida.",
       "placeholder_text": "Napsauta tai vedä ja pudota tiedostot tänne",
       "remove_failed_upload": "Poista",
       "remove_named_upload": "Poista {fileName}",

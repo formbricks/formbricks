@@ -62,7 +62,7 @@
       "invalid_file_name": "Naziv datoteke sadrži nevaljane znakove. Preimenuj datoteku i pokušaj ponovno.",
       "no_valid_file_types_selected": "Nije odabrana nijedna valjana vrsta datoteke. Odaberi valjanu vrstu datoteke.",
       "only_one_file_can_be_uploaded_at_a_time": "Može se prenijeti samo jedna datoteka odjednom.",
-      "photo_optimization_failed": "Ovu fotografiju nije moguće optimizirati. Pokušaj ponovno ili odaberi drugu fotografiju.",
+      "photo_optimization_failed": "Ovu fotografiju nije bilo moguće optimizirati.",
       "placeholder_text": "Klikni ili povuci za prijenos datoteka",
       "remove_failed_upload": "Ukloni",
       "remove_named_upload": "Ukloni {fileName}",

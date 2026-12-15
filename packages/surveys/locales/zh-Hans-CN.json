@@ -62,7 +62,7 @@
       "invalid_file_name": "文件名包含无效字符。请重命名文件后重试。",
       "no_valid_file_types_selected": "未选择有效的文件类型。请选择有效的文件类型。",
       "only_one_file_can_be_uploaded_at_a_time": "一次只能上传一个文件。",
-      "photo_optimization_failed": "无法优化这张照片。请重试或选择其他照片。",
+      "photo_optimization_failed": "无法优化这张照片。",
       "placeholder_text": "点击或拖拽上传文件",
       "remove_failed_upload": "移除",
       "remove_named_upload": "移除 {fileName}",

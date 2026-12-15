@@ -62,7 +62,7 @@
       "invalid_file_name": "Filnavnet inneholder ugyldige tegn. Vennligst gi filen et nytt navn og prøv igjen.",
       "no_valid_file_types_selected": "Ingen gyldige filtyper valgt. Vennligst velg en gyldig filtype.",
       "only_one_file_can_be_uploaded_at_a_time": "Bare én fil kan lastes opp om gangen.",
-      "photo_optimization_failed": "Dette bildet kunne ikke optimaliseres. Prøv igjen eller velg et annet bilde.",
+      "photo_optimization_failed": "Dette bildet kunne ikke optimaliseres.",
       "placeholder_text": "Klikk eller dra for å laste opp filer",
       "remove_failed_upload": "Fjern",
       "remove_named_upload": "Fjern {fileName}",

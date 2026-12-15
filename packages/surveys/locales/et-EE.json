@@ -62,7 +62,7 @@
       "invalid_file_name": "Failinimi sisaldab sobimatuid märke. Nimeta fail ümber ja proovi uuesti.",
       "no_valid_file_types_selected": "Ühtegi kehtivat failitüüpi pole valitud. Palun vali kehtiv failitüüp.",
       "only_one_file_can_be_uploaded_at_a_time": "Korraga saab üles laadida ainult ühe faili.",
-      "photo_optimization_failed": "Seda fotot ei õnnestunud optimeerida. Proovi uuesti või vali teine foto.",
+      "photo_optimization_failed": "Seda fotot ei õnnestunud optimeerida.",
       "placeholder_text": "Klõpsa või lohista failide üleslaadimiseks",
       "remove_failed_upload": "Eemalda",
       "remove_named_upload": "Eemalda {fileName}",

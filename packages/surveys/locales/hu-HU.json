@@ -62,7 +62,7 @@
       "invalid_file_name": "A fájlnév érvénytelen karaktereket tartalmaz. Nevezze át a fájlt, és próbálja meg újra.",
       "no_valid_file_types_selected": "Nincs érvényes fájltípus kiválasztva. Válasszon egy érvényes fájltípust.",
       "only_one_file_can_be_uploaded_at_a_time": "Egyszerre csak egy fájl tölthető fel.",
-      "photo_optimization_failed": "Ezt a fényképet nem sikerült optimalizálni. Kérjük, próbálja meg újra, vagy válasszon másik fényképet.",
+      "photo_optimization_failed": "A fénykép optimalizálása nem sikerült.",
       "placeholder_text": "Kattintson vagy húzza ide a fájlok feltöltéséhez",
       "remove_failed_upload": "Eltávolítás",
       "remove_named_upload": "{fileName} eltávolítása",

@@ -62,7 +62,7 @@
       "invalid_file_name": "Nazwa pliku zawiera nieprawidłowe znaki. Zmień nazwę pliku i spróbuj ponownie.",
       "no_valid_file_types_selected": "Nie wybrano prawidłowych typów plików. Wybierz prawidłowy typ pliku.",
       "only_one_file_can_be_uploaded_at_a_time": "Można przesłać tylko jeden plik na raz.",
-      "photo_optimization_failed": "Nie udało się zoptymalizować tego zdjęcia. Spróbuj ponownie lub wybierz inne zdjęcie.",
+      "photo_optimization_failed": "Nie udało się zoptymalizować tego zdjęcia.",
       "placeholder_text": "Kliknij lub przeciągnij, aby przesłać pliki",
       "remove_failed_upload": "Usuń",
       "remove_named_upload": "Usuń {fileName}",

@@ -62,7 +62,7 @@
       "invalid_file_name": "Nama fail mengandungi aksara yang tidak sah. Sila namakan semula fail dan cuba lagi.",
       "no_valid_file_types_selected": "Tiada jenis fail yang sah dipilih. Sila pilih jenis fail yang sah.",
       "only_one_file_can_be_uploaded_at_a_time": "Hanya satu fail boleh dimuat naik pada satu masa.",
-      "photo_optimization_failed": "Foto ini tidak dapat dioptimumkan. Cuba lagi atau pilih foto lain.",
+      "photo_optimization_failed": "Foto ini tidak dapat dioptimumkan.",
       "placeholder_text": "Klik atau seret untuk memuat naik fail",
       "remove_failed_upload": "Alih keluar",
       "remove_named_upload": "Alih keluar {fileName}",

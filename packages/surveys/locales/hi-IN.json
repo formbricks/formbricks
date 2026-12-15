@@ -62,7 +62,7 @@
       "invalid_file_name": "फ़ाइल नाम में अमान्य वर्ण हैं। कृपया फ़ाइल का नाम बदलें और फिर से प्रयास करें।",
       "no_valid_file_types_selected": "कोई मान्य फ़ाइल प्रकार नहीं चुना गया है। कृपया एक मान्य फ़ाइल प्रकार चुनें।",
       "only_one_file_can_be_uploaded_at_a_time": "एक समय में केवल एक फ़ाइल अपलोड की जा सकती है।",
-      "photo_optimization_failed": "इस फ़ोटो को ऑप्टिमाइज़ नहीं किया जा सका। फिर से कोशिश करो या कोई दूसरी फ़ोटो चुनो।",
+      "photo_optimization_failed": "इस फ़ोटो को ऑप्टिमाइज़ नहीं किया जा सका।",
       "placeholder_text": "फ़ाइलें अपलोड करने के लिए क्लिक करें या ड्रैग करें",
       "remove_failed_upload": "हटाओ",
       "remove_named_upload": "{fileName} हटाओ",

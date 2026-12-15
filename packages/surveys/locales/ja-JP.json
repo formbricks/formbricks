@@ -62,7 +62,7 @@
       "invalid_file_name": "ファイル名に無効な文字が含まれています。ファイル名を変更してもう一度お試しください。",
       "no_valid_file_types_selected": "有効なファイルタイプが選択されていません。有効なファイルタイプを選択してください。",
       "only_one_file_can_be_uploaded_at_a_time": "一度にアップロードできるファイルは1つだけです。",
-      "photo_optimization_failed": "この写真を最適化できませんでした。もう一度試すか、別の写真を選んでください。",
+      "photo_optimization_failed": "この写真を最適化できませんでした。",
       "placeholder_text": "クリックまたはドラッグしてファイルをアップロード",
       "remove_failed_upload": "削除",
       "remove_named_upload": "{fileName}を削除",

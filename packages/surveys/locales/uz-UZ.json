@@ -62,7 +62,7 @@
       "invalid_file_name": "Fayl nomida yaroqsiz belgilar bor. Fayl nomini o‘zgartirib, qayta urinib ko‘ring.",
       "no_valid_file_types_selected": "Hech qanday yaroqli fayl turi tanlanmadi. Iltimos, yaroqli fayl turini tanlang.",
       "only_one_file_can_be_uploaded_at_a_time": "Bir vaqtning o'zida faqat bitta fayl yuklanishi mumkin.",
-      "photo_optimization_failed": "Bu suratni optimallashtirib bo‘lmadi. Qayta urinib ko‘r yoki boshqa surat tanla.",
+      "photo_optimization_failed": "Bu suratni optimallashtirib bo‘lmadi.",
       "placeholder_text": "Fayllarni yuklash uchun bosing yoki sudrab olib keling",
       "remove_failed_upload": "Olib tashla",
       "remove_named_upload": "{fileName} faylini olib tashla",

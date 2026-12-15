@@ -62,7 +62,7 @@
       "invalid_file_name": "يحتوي اسم الملف على أحرف غير صالحة. يُرجى إعادة تسمية الملف والمحاولة مرة أخرى.",
       "no_valid_file_types_selected": "لم يتم اختيار أنواع ملفات صالحة. يرجى اختيار نوع ملف صالح.",
       "only_one_file_can_be_uploaded_at_a_time": "يمكن تحميل ملف واحد فقط في المرة الواحدة.",
-      "photo_optimization_failed": "ماقدرناش نحسّن الصورة دي. جرّب تاني أو اختار صورة تانية.",
+      "photo_optimization_failed": "ما قدرناش نحسّن الصورة دي.",
       "placeholder_text": "انقر أو اسحب لرفع الملفات",
       "remove_failed_upload": "إزالة",
       "remove_named_upload": "إزالة {fileName}",

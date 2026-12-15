@@ -62,7 +62,7 @@
       "invalid_file_name": "Filnavnet indeholder ugyldige tegn. Omdøb filen, og prøv igen.",
       "no_valid_file_types_selected": "Ingen gyldige filtyper valgt. Vælg venligst en gyldig filtype.",
       "only_one_file_can_be_uploaded_at_a_time": "Du kan kun uploade én fil ad gangen.",
-      "photo_optimization_failed": "Dette billede kunne ikke optimeres. Prøv igen, eller vælg et andet billede.",
+      "photo_optimization_failed": "Dette billede kunne ikke optimeres.",
       "placeholder_text": "Klik eller træk for at uploade filer",
       "remove_failed_upload": "Fjern",
       "remove_named_upload": "Fjern {fileName}",

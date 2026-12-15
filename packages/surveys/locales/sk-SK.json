@@ -62,7 +62,7 @@
       "invalid_file_name": "Názov súboru obsahuje neplatné znaky. Premenuj súbor a skús to znova.",
       "no_valid_file_types_selected": "Nie sú vybrané žiadne platné typy súborov. Vyber platný typ súboru.",
       "only_one_file_can_be_uploaded_at_a_time": "Naraz možno nahrať iba jeden súbor.",
-      "photo_optimization_failed": "Túto fotku sa nepodarilo optimalizovať. Skús to znova alebo vyber inú fotku.",
+      "photo_optimization_failed": "Túto fotku sa nepodarilo optimalizovať.",
       "placeholder_text": "Klikni alebo pretiahni sem súbory na nahranie",
       "remove_failed_upload": "Odstrániť",
       "remove_named_upload": "Odstrániť {fileName}",

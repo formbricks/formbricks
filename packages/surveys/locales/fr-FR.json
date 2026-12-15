@@ -62,7 +62,7 @@
       "invalid_file_name": "Le nom du fichier contient des caractères non valides. Renommez le fichier et réessayez.",
       "no_valid_file_types_selected": "Aucun type de fichier valide sélectionné. Veuillez sélectionner un type de fichier valide.",
       "only_one_file_can_be_uploaded_at_a_time": "Un seul fichier peut être téléchargé à la fois.",
-      "photo_optimization_failed": "Cette photo n’a pas pu être optimisée. Réessaie ou choisis une autre photo.",
+      "photo_optimization_failed": "Cette photo n’a pas pu être optimisée.",
       "placeholder_text": "Cliquez ou glissez pour télécharger des fichiers",
       "remove_failed_upload": "Supprimer",
       "remove_named_upload": "Supprimer {fileName}",

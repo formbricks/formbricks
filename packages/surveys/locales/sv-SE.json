@@ -62,7 +62,7 @@
       "invalid_file_name": "Filnamnet innehåller ogiltiga tecken. Byt namn på filen och försök igen.",
       "no_valid_file_types_selected": "Inga giltiga filtyper valda. Vänligen välj en giltig filtyp.",
       "only_one_file_can_be_uploaded_at_a_time": "Endast en fil kan laddas upp åt gången.",
-      "photo_optimization_failed": "Det gick inte att optimera det här fotot. Försök igen eller välj ett annat foto.",
+      "photo_optimization_failed": "Det gick inte att optimera det här fotot.",
       "placeholder_text": "Klicka eller dra för att ladda upp filer",
       "remove_failed_upload": "Ta bort",
       "remove_named_upload": "Ta bort {fileName}",

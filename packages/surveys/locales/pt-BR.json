@@ -62,7 +62,7 @@
       "invalid_file_name": "O nome do ficheiro contém caracteres inválidos. Altere o nome do ficheiro e tente novamente.",
       "no_valid_file_types_selected": "Nenhum tipo de arquivo válido selecionado. Por favor, selecione um tipo de arquivo válido.",
       "only_one_file_can_be_uploaded_at_a_time": "Apenas um arquivo pode ser carregado de cada vez.",
-      "photo_optimization_failed": "Não foi possível otimizar esta foto. Tente novamente ou escolha outra foto.",
+      "photo_optimization_failed": "Não foi possível otimizar esta foto.",
       "placeholder_text": "Clique ou arraste para enviar ficheiros",
       "remove_failed_upload": "Remover",
       "remove_named_upload": "Remover {fileName}",

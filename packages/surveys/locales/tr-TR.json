@@ -62,7 +62,7 @@
       "invalid_file_name": "Dosya adı geçersiz karakterler içeriyor. Lütfen dosyayı yeniden adlandırıp tekrar deneyin.",
       "no_valid_file_types_selected": "Geçerli dosya türü seçilmedi. Lütfen geçerli bir dosya türü seçin.",
       "only_one_file_can_be_uploaded_at_a_time": "Aynı anda yalnızca bir dosya yüklenebilir.",
-      "photo_optimization_failed": "Bu fotoğraf optimize edilemedi. Tekrar dene veya başka bir fotoğraf seç.",
+      "photo_optimization_failed": "Bu fotoğraf optimize edilemedi.",
       "placeholder_text": "Dosyaları yüklemek için tıklayın veya sürükleyin",
       "remove_failed_upload": "Kaldır",
       "remove_named_upload": "{fileName} dosyasını kaldır",

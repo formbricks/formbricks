@@ -62,7 +62,7 @@
       "invalid_file_name": "Ime datoteke vsebuje neveljavne znake. Preimenuj datoteko in poskusi znova.",
       "no_valid_file_types_selected": "Ni izbranih veljavnih vrst datotek. Izberi veljavno vrsto datoteke.",
       "only_one_file_can_be_uploaded_at_a_time": "Naenkrat lahko naloži samo eno datoteko.",
-      "photo_optimization_failed": "Te fotografije ni bilo mogoče optimizirati. Poskusi znova ali izberi drugo fotografijo.",
+      "photo_optimization_failed": "Te fotografije ni bilo mogoče optimizirati.",
       "placeholder_text": "Klikni ali povleci za nalaganje datotek",
       "remove_failed_upload": "Odstrani",
       "remove_named_upload": "Odstrani {fileName}",

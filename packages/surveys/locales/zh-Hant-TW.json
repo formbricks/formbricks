@@ -62,7 +62,7 @@
       "invalid_file_name": "檔案名稱包含無效字元。請重新命名檔案後再試一次。",
       "no_valid_file_types_selected": "未選擇有效的檔案類型。請選擇有效的檔案類型。",
       "only_one_file_can_be_uploaded_at_a_time": "一次只能上傳一個檔案。",
-      "photo_optimization_failed": "無法最佳化這張相片。請重試或選擇其他相片。",
+      "photo_optimization_failed": "無法最佳化這張照片。",
       "placeholder_text": "點擊或拖曳以上傳檔案",
       "remove_failed_upload": "移除",
       "remove_named_upload": "移除 {fileName}",

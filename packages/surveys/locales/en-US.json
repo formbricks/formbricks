@@ -62,7 +62,7 @@
       "invalid_file_name": "The file name contains invalid characters. Please rename the file and try again.",
       "no_valid_file_types_selected": "No valid file types selected. Please select a valid file type.",
       "only_one_file_can_be_uploaded_at_a_time": "Only one file can be uploaded at a time.",
-      "photo_optimization_failed": "This photo could not be optimized. Retry or choose another photo.",
+      "photo_optimization_failed": "This photo could not be optimized.",
       "placeholder_text": "Click or drag to upload files",
       "remove_failed_upload": "Remove",
       "remove_named_upload": "Remove {fileName}",

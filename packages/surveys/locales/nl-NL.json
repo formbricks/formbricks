@@ -62,7 +62,7 @@
       "invalid_file_name": "De bestandsnaam bevat ongeldige tekens. Wijzig de bestandsnaam en probeer het opnieuw.",
       "no_valid_file_types_selected": "Geen geldige bestandstypen geselecteerd. Selecteer een geldig bestandstype.",
       "only_one_file_can_be_uploaded_at_a_time": "Er kan slechts één bestand tegelijk worden geüpload.",
-      "photo_optimization_failed": "Deze foto kon niet worden geoptimaliseerd. Probeer het opnieuw of kies een andere foto.",
+      "photo_optimization_failed": "Deze foto kon niet worden geoptimaliseerd.",
       "placeholder_text": "Klik of sleep bestanden om te uploaden",
       "remove_failed_upload": "Verwijderen",
       "remove_named_upload": "{fileName} verwijderen",

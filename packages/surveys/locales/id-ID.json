@@ -62,7 +62,7 @@
       "invalid_file_name": "Nama file mengandung karakter yang tidak valid. Harap ubah nama file dan coba lagi.",
       "no_valid_file_types_selected": "Tidak ada jenis file valid yang dipilih. Harap pilih jenis file yang valid.",
       "only_one_file_can_be_uploaded_at_a_time": "Hanya satu file yang dapat diunggah dalam satu waktu.",
-      "photo_optimization_failed": "Foto ini tidak dapat dioptimalkan. Coba lagi atau pilih foto lain.",
+      "photo_optimization_failed": "Foto ini tidak dapat dioptimalkan.",
       "placeholder_text": "Klik atau seret untuk mengunggah file",
       "remove_failed_upload": "Hapus",
       "remove_named_upload": "Hapus {fileName}",
