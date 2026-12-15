@@ -372,7 +372,7 @@ test.describe("Embedded Data library @slow", () => {
         where: { id: surveyId },
         select: { name: true },
       });
-      // Just navigated: a click before hydration opens no popover, so retry it until the survey shows.
+      // The library paints before it hydrates, and a first click on "1 survey" can open nothing.
       await clickUntilVisible(
         libraryRow(renamed).getByText("1 survey"),
         page.getByRole("link", { name: surveyName })
