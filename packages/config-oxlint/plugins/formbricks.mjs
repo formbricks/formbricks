@@ -1590,7 +1590,8 @@ const sharedUiControl = {
 
 /*
  * `formbricks/ui-rules` checks the mechanical lines of docs/agents/ui-components.md "Rules" that a single
- * file can show: dialog footer buttons are default size and Cancel is `secondary`; `destructive` is the
+ * file can show: dialog footer buttons are default size and Cancel is `secondary` (so a footer has one
+ * primary button); `destructive` is the
  * confirm of a dialog, never a trigger on a page; an icon-only button explains itself with the shared
  * tooltip, not a native `title`; a toast that offers an action draws it with `actionToast`. "One primary button per
  * view" spans files, so `/code-review` checks it instead.
@@ -1662,10 +1663,10 @@ const uiRules = {
           if (size === "sm") {
             context.report({ node, message: `Dialog footer buttons are default size, not sm. ${GUIDE}` });
           }
-          if ((variant === "ghost" || variant === "outline") && isCancelButton(node)) {
+          if (variant !== "secondary" && isCancelButton(node)) {
             context.report({
               node,
-              message: `A dialog footer's Cancel is secondary, not ${variant}. ${GUIDE}`,
+              message: `A dialog footer's Cancel is secondary, not ${variant ?? "the default (a second primary)"}. ${GUIDE}`,
             });
           }
         } else if (variant === "destructive" && !insideAny(node, DIALOGS)) {

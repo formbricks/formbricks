@@ -26,6 +26,10 @@ const flagged: Record<string, string> = {
   "modules/survey/list/sm-footer.tsx": inDialog('<Button size="sm">Save</Button>'),
   "modules/survey/list/ghost-cancel.tsx": inDialog('<Button variant="ghost">{t("common.cancel")}</Button>'),
   "modules/survey/list/outline-cancel.tsx": inDialog('<Button variant="outline">Cancel</Button>'),
+  // A Cancel with no variant is a second primary button in the footer.
+  "modules/survey/list/default-cancel.tsx": inDialog(
+    '<Button>{t("common.cancel")}</Button><Button>Rename</Button>'
+  ),
   "modules/survey/list/destructive-trigger.tsx": file(
     '<Button variant="destructive">Delete workspace</Button>'
   ),
