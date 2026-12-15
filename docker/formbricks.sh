@@ -8,6 +8,8 @@ multi_arch_valkey_image="valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5
 # docker/traefik-auth-smoke.sh runs this image with the installer's static config and labels.
 traefik_image="traefik:v3.6.25"
 stable_docker_files_url="https://raw.githubusercontent.com/formbricks/formbricks/stable/docker"
+# Where an operator prepares a minor or major upgrade of a Docker or one-click installation.
+upgrade_preparation_url="https://formbricks.com/docs/self-hosting/upgrade/prepare#docker-and-one-click"
 # Says how to prepare an upgrade from a Compose file whose authzed-ops service lacks the app's environment.
 authzed_ops_upgrade_note_url="https://formbricks.com/docs/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade"
 # Cube reads its model from these files, bind-mounted out of the installation directory.
@@ -416,6 +418,24 @@ start_formbricks_stack() {
   run_formbricks_startup_step "checking the AuthZed permission graph" \
     --profile authzed-ops run --rm --interactive=false -T authzed-ops upgrade check || return
   run_formbricks_startup_step "starting Formbricks" up -d || return
+}
+
+# Explains, on stderr, why `upgrade check` stopped the update and what to do next. The check's own JSON stays the
+# only thing it printed on stdout. Exit 2 means blocked, which has several causes (a changed permission schema is the
+# usual one on a minor upgrade), so this names none of them: the guide and the check's output tell them apart.
+report_stopped_upgrade_check() {
+  local check_status="$1"
+  if [[ $check_status -eq 2 ]]; then
+    echo "❌ The upgrade check blocked this update. The running containers were not changed." >&2
+    echo "   Read the check's output above for the cause: SpiceDB that is not healthy must be fixed first, while a" >&2
+    echo "   changed permission schema or pending permission data needs upgrade preparation before the new version" >&2
+    echo "   can start. Resolve the cause, back up, stop the app and run the preparation if it needs one, then run" >&2
+    echo "   the update again:" >&2
+  else
+    echo "❌ The upgrade check could not finish (exit code $check_status), so the update stopped. The running containers were not changed." >&2
+    echo "   Fix the cause shown above and run the update again. If preparation is needed, follow:" >&2
+  fi
+  echo "   $upgrade_preparation_url" >&2
 }
 
 # Prints the rendered Compose model of an installation as JSON. The keys an installation keeps in its own files are
@@ -3018,6 +3038,7 @@ update_formbricks() {
         restore_status=$?
       [[ $restore_status -eq 4 ]] && echo "   Reconcile the files above, then run the update again."
     fi
+    report_stopped_upgrade_check "$check_status"
     exit "$check_status"
   fi
   # After the last gate that can stop the update, so the narrowing is never announced and then left unapplied:
