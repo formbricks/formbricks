@@ -198,7 +198,12 @@ export const ResponseTable = ({
       decrementQuotas,
     });
     // Awaited, so the dialog stays open until the list shows what the server holds.
-    if (result.isShort) await refreshAnalysisData();
+    if (result.isShort) {
+      await refreshAnalysisData();
+      // The bar only reports confirmed ids to `updateResponseList`, so with none it would skip the
+      // survey-total refresh (example responses, the edit warning). Run it here, removing nothing.
+      if (result.deleted.length === 0) updateResponseList([]);
+    }
     return result;
   };
 

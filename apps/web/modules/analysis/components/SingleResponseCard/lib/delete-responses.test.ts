@@ -61,8 +61,8 @@ describe("deleteResponses", () => {
   });
 
   test("stops at a failed batch: earlier batches count as deleted, the failed and later ones stay", async () => {
-    const refusal = { status: 403, detail: "You are not allowed to delete these responses" };
-    answerBatches((_sent, call) => (call === 2 ? json(refusal, 403) : undefined));
+    const refusal = { status: 429, detail: "Too many requests" };
+    answerBatches((_sent, call) => (call === 2 ? json(refusal, 429) : undefined));
 
     const result = await deleteResponses({
       workspaceId: WORKSPACE_ID,
@@ -74,6 +74,49 @@ describe("deleteResponses", () => {
     expect(result.deleted).toEqual(ids(100));
     expect(result.error).toBeInstanceOf(V3ApiError);
     expect((result.error as V3ApiError).detail).toBe(refusal.detail);
+    expect(result.isShort).toBe(false);
+  });
+
+  test("a 403 from batch-delete (a readWrite member, no workspace manage) falls back to the internal delete", async () => {
+    const refusal = { status: 403, detail: "You are not allowed to perform this action" };
+    vi.mocked(global.fetch).mockImplementation(async (url, init) => {
+      if ((url as string).startsWith("/api/v3/responses/batch-delete")) {
+        const { ids: sent } = requestJsonBody(init) as { ids: string[] };
+        return sent[0] === "resp0" ? json({ data: { deleted: sent.length } }) : json(refusal, 403);
+      }
+      return new Response(null, { status: 204 });
+    });
+
+    const result = await deleteResponses({
+      workspaceId: WORKSPACE_ID,
+      ids: ids(102),
+      decrementQuotas: false,
+    });
+
+    const internalDeletes = calls().filter(([url]) => (url as string).startsWith("/api/internal/responses/"));
+    expect(internalDeletes.map(([url, init]) => [url, init?.method])).toEqual([
+      ["/api/internal/responses/resp100", "DELETE"],
+      ["/api/internal/responses/resp101", "DELETE"],
+    ]);
+    expect(result).toEqual({ deleted: ids(102), isShort: false });
+  });
+
+  test("a batch whose outcome is unknown (no answer) stops the run and asks for a reload", async () => {
+    answerBatches((_sent, call) => {
+      if (call === 2) throw new TypeError("Failed to fetch");
+      return undefined;
+    });
+
+    const result = await deleteResponses({
+      workspaceId: WORKSPACE_ID,
+      ids: ids(250),
+      decrementQuotas: false,
+    });
+
+    expect(calls()).toHaveLength(2);
+    expect(result.deleted).toEqual(ids(100));
+    expect(result.error).toBeInstanceOf(V3ApiError);
+    expect(result.isShort).toBe(true);
   });
 
   test("a batch deleting fewer than it was sent leaves that batch's rows unconfirmed and flags it", async () => {

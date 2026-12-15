@@ -82,6 +82,8 @@ describe("response card API client", () => {
     expect(await batchDeleteResponses(WORKSPACE_ID, ["r1", "r2"])).toEqual({ deleted: 2 });
     expect(sentRequest()[0]).toBe(batchDeletePath);
     expect(requestJsonBody(sentRequest()[1])).toEqual({ ids: ["r1", "r2"] });
+    // No client deadline: the server answers after the commit and its own cleanup budget.
+    expect(sentRequest()[1]?.signal).toBeUndefined();
   });
 
   test("POSTs a new tag with its workspace", async () => {
