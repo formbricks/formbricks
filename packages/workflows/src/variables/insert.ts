@@ -95,10 +95,31 @@ const valueToText = (value: unknown): string => {
   return String(value);
 };
 
+/**
+ * What `escapeWorkflowHtml` writes for each character it escapes. `#` and `:` too (ENG-7941): an email
+ * body goes through survey recall after its Variables are filled in, and a recall tag
+ * (`#recall:<id>/fallback:<x>#`) needs both, so a value that spelled one, such as a step's output an
+ * endpoint reflected, would be read as a tag for another field of the response. Every entity is named,
+ * so an escaped value holds no `#` or `:` at all: it can't open a tag, nor finish one the author's own
+ * `#` started. The email's cleaner decodes them, so the email still shows `#` and `:`.
+ */
+const HTML_ENTITIES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&apos;",
+  "#": "&num;",
+  ":": "&colon;",
+};
+/** Escapes text for HTML content or a double-quoted attribute value, so survey recall reads it as text. */
+export const escapeWorkflowHtml = (value: string): string =>
+  value.replaceAll(/[&<>"'#:]/g, (char) => HTML_ENTITIES[char]);
+
 /** Ends a value an email's budget cut short, and stands in for every value after it. */
 export const WORKFLOW_TRUNCATION_MARKER = "…";
 
-const LONGEST_HTML_ENTITY_LENGTH = "&quot;".length;
+const LONGEST_HTML_ENTITY_LENGTH = Math.max(...Object.values(HTML_ENTITIES).map((entity) => entity.length));
 
 /**
  * `value` cut to at most `maxLength` characters without splitting a surrogate pair, nor an HTML entity
@@ -109,7 +130,7 @@ const cutInsertedValue = (value: string, maxLength: number, html: boolean): stri
   // A cut ending on the first half of a surrogate pair drops that half.
   if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
   if (!html) return cut;
-  // Only the tail can hold a cut entity: the longest escapeWorkflowHtml writes is `&quot;`.
+  // Only the tail can hold a cut entity: none escapeWorkflowHtml writes is longer than the longest.
   const entityStart = cut.lastIndexOf("&");
   if (
     entityStart !== -1 &&
@@ -329,19 +350,3 @@ export const renderWorkflowJsonBody = (
   }
   return JSON.stringify(renderJsonValue(parsed, context, budget));
 };
-
-const HTML_ENTITIES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-  // ENG-7941: an email body goes through survey recall after its Variables are filled in, so a value
-  // that spelled `#recall:<id>/fallback:…#` (a step's output an endpoint reflected) would be read as a tag
-  // for another field of the response. Escaped, no `#` of a value is followed by `recall:`, and the email
-  // still shows `#`.
-  "#": "&#35;",
-};
-/** Escapes text for HTML content or a double-quoted attribute value; `#` too, so survey recall skips it. */
-export const escapeWorkflowHtml = (value: string): string =>
-  value.replaceAll(/[&<>"'#]/g, (char) => HTML_ENTITIES[char]);

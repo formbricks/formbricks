@@ -36,7 +36,10 @@ vi.mock("@/modules/email/lib/survey-response-email", async (importOriginal) => {
 
 // What an earlier Create invite step gave the run (in a Test run, the placeholder link).
 const inviteLink = "https://surveys.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&source=crm";
+// In the sent email, once the cleaner decoded it.
 const inviteLinkHtml = "https://surveys.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
+// In the body the step hands the email builder: escaped, `:` too, so survey recall reads it as text (ENG-7941).
+const inviteLinkInBody = inviteLinkHtml.replace("https:", "https&colon;");
 
 const node = (
   config: Partial<TWorkflowSendEmailActionNode["config"]> = {}
@@ -187,7 +190,7 @@ describe("send_email to an address from the payload (ENG-7180)", () => {
     });
     expect(buildFixedHtml).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: `<p>Thanks for calling. <a href="${inviteLinkHtml}">Start the survey</a></p>`,
+        body: `<p>Thanks for calling. <a href="${inviteLinkInBody}">Start the survey</a></p>`,
       })
     );
     expect(sendEmail).toHaveBeenCalledWith(
@@ -242,7 +245,7 @@ describe("send_email to an address from the payload (ENG-7180)", () => {
 
     expect(buildFixedHtml).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: `<p>Your survey: <a href="${inviteLinkHtml}">${inviteLinkHtml}</a></p>`,
+        body: `<p>Your survey: <a href="${inviteLinkInBody}">${inviteLinkInBody}</a></p>`,
       })
     );
   });
@@ -306,7 +309,9 @@ describe("send_email with a survey response", () => {
     );
 
     expect(buildResponseHtml).toHaveBeenCalledWith(
-      expect.objectContaining({ body: `<p><a href="${built}">Open it</a></p>` })
+      expect.objectContaining({
+        body: `<p><a href="${built.replace("https:", "https&colon;")}">Open it</a></p>`,
+      })
     );
   });
 
@@ -330,28 +335,50 @@ describe("send_email with a step's output that spells a recall tag (ENG-7941)", 
   const response = {
     id: "response_1",
     surveyId: "survey_1",
-    data: { email: "private@example.com", feedback: "#recall:email/fallback:x#" },
+    data: { email: "private@example.com" },
     variables: {},
     language: null,
   } as unknown as TResponse;
 
-  test("survey recall reads the output as text and never resolves it to another field of the response", async () => {
-    // An answer an HTTP step's endpoint reflected back, inserted in the body as the step's output.
+  /** The body the step built, through stage 2 as the real email builder runs it: recall, then the cleaner. */
+  const sendAndClean = async (body: string, httpBody: string): Promise<string> => {
     await run(
-      node({ to: "team@example.com", body: "<p>Endpoint said: #recall:steps.http.body/fallback:#</p>" }),
+      node({ to: "team@example.com", body }),
       {
-        steps: { http: { status: 200, body: "#recall:email/fallback:x#" } },
+        steps: { http: { status: 200, body: httpBody }, invite: { surveyInviteLink: inviteLink } },
         response: { data: response.data },
       },
       environment({ surveyResponse: { survey, response } })
     );
+    const [{ body: built }] = buildResponseHtml.mock.calls[0] as unknown as [{ body: string }];
+    const { html } = parseRecallInfoIntoHtml(built, response.data, response.variables, "en-US");
+    return sanitizeEmailHtml(html);
+  };
 
-    const [{ body }] = buildResponseHtml.mock.calls[0] as unknown as [{ body: string }];
-    // Stage 2, as the real email builder runs it: survey recall against the response, then the cleaner.
-    const { html } = parseRecallInfoIntoHtml(body, response.data, response.variables, "en-US");
-    const sent = sanitizeEmailHtml(html);
+  test("survey recall reads the output as text and never resolves it to another field of the response", async () => {
+    // An answer an HTTP step's endpoint reflected back, inserted in the body as the step's output.
+    const sent = await sendAndClean(
+      "<p>Endpoint said: #recall:steps.http.body/fallback:#</p>",
+      "#recall:email/fallback:x#"
+    );
 
     expect(sent).not.toContain("private@example.com");
     expect(sent).toBe("<p>Endpoint said: #recall:email/fallback:x#</p>");
+  });
+
+  test("the output can't finish a tag the author's own # starts", async () => {
+    const sent = await sendAndClean(
+      "<p>Order ##recall:steps.http.body/fallback:#</p>",
+      "recall:email/fallback:x's"
+    );
+
+    expect(sent).not.toContain("private@example.com");
+    expect(sent).toBe("<p>Order #recall:email/fallback:x's</p>");
+  });
+
+  test("an invite link still reaches the email as its address", async () => {
+    const sent = await sendAndClean("<p>#recall:steps.invite.surveyInviteLink/fallback:#</p>", "");
+
+    expect(sent).toBe(`<p><a href="${inviteLinkHtml}">${inviteLinkHtml}</a></p>`);
   });
 });

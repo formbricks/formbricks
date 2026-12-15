@@ -10,7 +10,8 @@ import {
 import { WORKFLOW_TRUNCATION_MARKER, createWorkflowTextBudget } from "./insert";
 
 const INVITE_LINK = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&source=crm";
-const INVITE_LINK_HTML = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
+// As it goes into the body before the email's cleaner decodes it: escaped, `:` too (ENG-7941).
+const INVITE_LINK_HTML = "https&colon;//forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
 
 const context: TWorkflowRunContext = {
   payload: { html: "<b>bold</b>", redirect: "https://evil.example.com" },
@@ -22,8 +23,6 @@ const context: TWorkflowRunContext = {
 
 const token = (path: string, fallback = "") => `#recall:${path}/fallback:${fallback}#`;
 const linkToken = token("steps.invite.surveyInviteLink");
-// What the budget counts: the link as it goes into the email, escaped.
-const ESCAPED_INVITE_LINK = INVITE_LINK.replaceAll("&", "&amp;");
 
 describe("renderWorkflowEmailBody", () => {
   test("escapes inserted values as HTML and hands response tokens to survey recall", () => {
@@ -61,7 +60,7 @@ describe("renderWorkflowEmailBody", () => {
   test("a target that is not exactly an invite link is never filled with a link of its own", () => {
     // Enable refuses these; if one runs anyway, a payload value goes in as escaped text, never markup.
     expect(renderWorkflowEmailBody(`<a href="${token("payload.redirect")}">Open</a>`, context)).toBe(
-      '<a href="https://evil.example.com">Open</a>'
+      '<a href="https&colon;//evil.example.com">Open</a>'
     );
     expect(renderWorkflowEmailBody(`<a href="x${linkToken}">Open</a>`, context)).toBe(
       `<a href="x${INVITE_LINK_HTML}">Open</a>`
@@ -71,7 +70,7 @@ describe("renderWorkflowEmailBody", () => {
   test("the response's link goes in as a link, from the link the runner built and never the run's data", () => {
     const responseLink = "https://app.example.com/workspaces/w1/surveys/s1/responses?responseId=r1&x=1";
     const responseLinkHtml =
-      "https://app.example.com/workspaces/w1/surveys/s1/responses?responseId=r1&amp;x=1";
+      "https&colon;//app.example.com/workspaces/w1/surveys/s1/responses?responseId=r1&amp;x=1";
     const withForgedField: TWorkflowRunContext = {
       ...context,
       response: { data: { responseLink: "https://evil.example.com" } },
@@ -106,7 +105,7 @@ describe("renderWorkflowEmailBody never hands survey recall a token a value spel
     const body = renderWorkflowEmailBody(`<p>${token("steps.http.body")}</p>`, reflectingContext);
 
     expect(body).not.toMatch(recallToken);
-    expect(body).toBe("<p>&#35;recall:email/fallback:x&#35;</p>");
+    expect(body).toBe("<p>&num;recall&colon;email/fallback&colon;x&num;</p>");
   });
 
   test("two values can't make a tag between them", () => {
@@ -118,19 +117,40 @@ describe("renderWorkflowEmailBody never hands survey recall a token a value spel
     expect(body).not.toMatch(recallToken);
   });
 
+  test("a value after the author's own # can't finish a tag, with an apostrophe or a later #", () => {
+    const authorHash: TWorkflowRunContext = {
+      ...context,
+      payload: { apostrophe: "recall:email/fallback:x's", bare: "recall:email/fallback:x" },
+    };
+
+    for (const body of [
+      `<p>Order #${token("payload.apostrophe")}</p>`,
+      `<p>Order #${token("payload.bare")} and ticket #5</p>`,
+    ]) {
+      expect(renderWorkflowEmailBody(body, authorHash)).not.toMatch(recallToken);
+    }
+  });
+
+  test("an escaped value holds neither # nor :, the characters a recall tag is made of", () => {
+    const body = renderWorkflowEmailBody(`<p>${token("steps.http.body")}</p>`, reflectingContext);
+    const value = body.slice("<p>".length, -"</p>".length);
+
+    expect(value).not.toMatch(/[#:]/);
+  });
+
   test("the author's own response tokens still reach survey recall", () => {
     expect(renderWorkflowEmailBody(`<p>${token("response.q1", "none")}</p>`, reflectingContext)).toBe(
       `<p>${token("q1", "none")}</p>`
     );
   });
 
-  test("an invite link with a fragment keeps it, escaped", () => {
+  test("an invite link keeps its scheme and fragment, escaped", () => {
     const withFragment: TWorkflowRunContext = {
       ...context,
       steps: { invite: { ...context.steps.invite, surveyInviteLink: "https://forms.example.com/i/a#top" } },
     };
     expect(renderWorkflowEmailBody(`<p>${linkToken}</p>`, withFragment)).toBe(
-      '<p><a href="https://forms.example.com/i/a&#35;top">https://forms.example.com/i/a&#35;top</a></p>'
+      '<p><a href="https&colon;//forms.example.com/i/a&num;top">https&colon;//forms.example.com/i/a&num;top</a></p>'
     );
   });
 });
@@ -174,6 +194,15 @@ describe("a link shown as a button (ENG-7920)", () => {
 });
 
 describe("renderWorkflowEmailBody budget (ENG-7940)", () => {
+  test("a cut never splits the longest entity a value is escaped to (`&colon;`, ENG-7941)", () => {
+    const colon: TWorkflowRunContext = { ...context, payload: { v: "ab:cd" } };
+    const budget = createWorkflowTextBudget(8, { html: true });
+
+    expect(renderWorkflowEmailBody(token("payload.v"), colon, { budget })).toBe(
+      `ab${WORKFLOW_TRUNCATION_MARKER}`
+    );
+  });
+
   test("a long escaped value repeated many times stays within the budget, cut with the marker", () => {
     const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
     const quotes: TWorkflowRunContext = {
@@ -213,7 +242,7 @@ describe("renderWorkflowEmailBody budget (ENG-7940)", () => {
 
   test("a link one character over what is left is left out, and its room stays for later values", () => {
     const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
-    const fillerLength = max - ESCAPED_INVITE_LINK.length + 1;
+    const fillerLength = max - INVITE_LINK_HTML.length + 1;
     const full: TWorkflowRunContext = {
       ...context,
       payload: { filler: "a".repeat(fillerLength), name: "A" },
@@ -229,14 +258,12 @@ describe("renderWorkflowEmailBody budget (ENG-7940)", () => {
 
   test("a link that fits exactly goes in whole", () => {
     const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
-    const fillerLength = max - ESCAPED_INVITE_LINK.length;
+    const fillerLength = max - INVITE_LINK_HTML.length;
     const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(fillerLength) } };
 
     const body = renderWorkflowEmailBody(`${token("payload.filler")}${linkToken}`, full);
 
-    expect(body).toBe(
-      `${"a".repeat(fillerLength)}<a href="${ESCAPED_INVITE_LINK}">${ESCAPED_INVITE_LINK}</a>`
-    );
+    expect(body).toBe(`${"a".repeat(fillerLength)}<a href="${INVITE_LINK_HTML}">${INVITE_LINK_HTML}</a>`);
   });
 
   test("a link left out marks the body as cut, so the step logs it", () => {
