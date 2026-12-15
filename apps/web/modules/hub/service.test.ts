@@ -3,6 +3,7 @@ import { createCacheKey } from "@formbricks/cache";
 import * as hub from "@formbricks/hub";
 import { logger } from "@formbricks/logger";
 import {
+  batchDeleteFeedbackRecords,
   countFeedbackRecords,
   createFeedbackRecord,
   createFeedbackRecordsBatch,
@@ -39,6 +40,7 @@ const { mockFailFastFetch } = vi.hoisted(() => ({ mockFailFastFetch: vi.fn() }))
 
 vi.mock("@formbricks/hub", () => ({
   createHubFetch: vi.fn(() => mockFailFastFetch),
+  batchDeleteFeedbackRecords: vi.fn(),
   countFeedbackRecords: vi.fn(),
   countTaxonomyNodeRecords: vi.fn(),
   createFeedbackRecord: vi.fn(),
@@ -578,6 +580,68 @@ describe("hub service", () => {
         code: "tenant_write_conflict",
         problemDetail: "tenant data deletion in progress",
       });
+    });
+  });
+
+  describe("batchDeleteFeedbackRecords", () => {
+    test("returns config error when getHubClient returns null", async () => {
+      vi.mocked(getHubClient).mockReturnValue(null);
+
+      const result = await batchDeleteFeedbackRecords("tenant-1", ["r1", "r2"]);
+
+      expect(result.data).toBeNull();
+      expect(result.error?.message).toContain("HUB_API_KEY");
+      expect(hub.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+    });
+
+    test("sends tenant_id and ids and maps the Hub response", async () => {
+      useClient();
+      vi.mocked(hub.batchDeleteFeedbackRecords).mockResolvedValue(
+        resolved({
+          deleted_count: 1,
+          deleted_ids: ["r1"],
+          not_deleted_ids: ["r2"],
+          message: "Successfully deleted 1 feedback records",
+        })
+      );
+
+      const result = await batchDeleteFeedbackRecords("tenant-1", ["r1", "r2"]);
+
+      expect(hub.batchDeleteFeedbackRecords).toHaveBeenCalledWith({
+        client,
+        body: { tenant_id: "tenant-1", ids: ["r1", "r2"] },
+        throwOnError: true,
+      });
+      expect(result).toEqual({
+        data: { deletedCount: 1, deletedIds: ["r1"], notDeletedIds: ["r2"] },
+        error: null,
+      });
+    });
+
+    test("preserves the Hub's problem members when the delete conflicts", async () => {
+      useClient();
+      vi.mocked(hub.batchDeleteFeedbackRecords).mockRejectedValue(
+        apiError(409, { code: "tenant_write_conflict", detail: "tenant data deletion in progress" })
+      );
+
+      const result = await batchDeleteFeedbackRecords("tenant-1", ["r1"]);
+
+      expect(result.data).toBeNull();
+      expect(result.error).toMatchObject({
+        status: 409,
+        code: "tenant_write_conflict",
+        problemDetail: "tenant data deletion in progress",
+      });
+    });
+
+    test("returns error on a non-API throw", async () => {
+      useClient();
+      vi.mocked(hub.batchDeleteFeedbackRecords).mockRejectedValue(new Error("network"));
+
+      const result = await batchDeleteFeedbackRecords("tenant-1", ["r1"]);
+
+      expect(result.data).toBeNull();
+      expect(result.error).toMatchObject({ status: 0, message: "network" });
     });
   });
 

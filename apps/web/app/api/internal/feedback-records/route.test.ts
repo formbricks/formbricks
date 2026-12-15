@@ -6,6 +6,7 @@ import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
 import { DELETE, GET as RETRIEVE } from "./[recordId]/route";
+import { POST as BATCH_DELETE } from "./batch-delete/route";
 import { POST as LOOKUP_CONTACTS } from "./contact-lookups/route";
 
 const mocks = vi.hoisted(() => ({
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   getDatasets: vi.fn(),
   retrieveFeedbackRecord: vi.fn(),
   deleteFeedbackRecord: vi.fn(),
+  batchDeleteFeedbackRecords: vi.fn(),
   getContactIdsByUserIds: vi.fn(),
   applyRateLimit: vi.fn(),
   queueAuditEvent: vi.fn(),
@@ -34,6 +36,7 @@ vi.mock("@/modules/ee/feedback-directory/lib/feedback-directory", () => ({
 vi.mock("@/modules/hub/service", () => ({
   retrieveFeedbackRecord: mocks.retrieveFeedbackRecord,
   deleteFeedbackRecord: mocks.deleteFeedbackRecord,
+  batchDeleteFeedbackRecords: mocks.batchDeleteFeedbackRecords,
 }));
 vi.mock("@/modules/ee/unify-feedback/lib/contacts", () => ({
   getContactIdsByUserIds: mocks.getContactIdsByUserIds,
@@ -60,6 +63,7 @@ const WORKSPACE_ID = "clwork1111111111111111111";
 const DATASET_ID = "cldata1111111111111111111";
 const OTHER_DATASET_ID = "cldata2222222222222222222";
 const RECORD_ID = "0b6d1b8a-4f3e-4c1a-9c7e-2d5f8a9b1c3d";
+const SECOND_RECORD_ID = "0197f5c8-9d3a-7b2e-8f41-2c6ad0e4b915";
 
 const actor = { type: "user", id: USER_ID };
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -96,6 +100,13 @@ const remove = (options?: TOptions) =>
   DELETE(send("DELETE", `${base}/${RECORD_ID}?workspaceId=${WORKSPACE_ID}`, undefined, options), recordProps);
 const lookupContacts = (userIds: string[]) =>
   LOOKUP_CONTACTS(send("POST", `${base}/contact-lookups?workspaceId=${WORKSPACE_ID}`, { userIds }), noParams);
+const batchDelete = (body: unknown, options?: TOptions) =>
+  BATCH_DELETE(send("POST", `${base}/batch-delete?workspaceId=${WORKSPACE_ID}`, body, options), noParams);
+const batchIds = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, index) => `0197f5c8-9d3a-7b2e-8f41-${index.toString(16).padStart(12, "0")}`
+  );
 
 const refuse = (refused: string) =>
   mocks.assertCan.mockImplementation(async (_actor: unknown, action: string) => {
@@ -120,6 +131,10 @@ beforeEach(() => {
   mocks.getDatasets.mockResolvedValue([{ id: DATASET_ID, name: "Support" }]);
   mocks.retrieveFeedbackRecord.mockResolvedValue({ data: record(), error: null });
   mocks.deleteFeedbackRecord.mockResolvedValue({ data: { id: RECORD_ID }, error: null });
+  mocks.batchDeleteFeedbackRecords.mockResolvedValue({
+    data: { deletedCount: 0, deletedIds: [], notDeletedIds: [] },
+    error: null,
+  });
   mocks.getContactIdsByUserIds.mockResolvedValue({ "user-a": "clcont1111111111111111111" });
   mocks.applyRateLimit.mockResolvedValue(undefined);
 });
@@ -265,6 +280,231 @@ describe("DELETE /api/internal/feedback-records/{recordId}", () => {
   test("refuses a cross-site request (CSRF)", async () => {
     expect((await remove({ headers: { "sec-fetch-site": "cross-site" } })).status).toBe(403);
     expect(mocks.deleteFeedbackRecord).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/internal/feedback-records/batch-delete", () => {
+  test("deletes in the workspace's dataset once, on the shared deletion budget, and audits only ids", async () => {
+    mocks.batchDeleteFeedbackRecords.mockResolvedValue({
+      data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [SECOND_RECORD_ID] },
+      error: null,
+    });
+
+    const response = await batchDelete({ ids: [RECORD_ID, SECOND_RECORD_ID] });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [SECOND_RECORD_ID] },
+    });
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledWith(DATASET_ID, [RECORD_ID, SECOND_RECORD_ID]);
+    expect(mocks.applyRateLimit).toHaveBeenCalledWith(
+      rateLimitConfigs.actions.feedbackRecordDeletion,
+      USER_ID
+    );
+    expect(mocks.assertCan).toHaveBeenCalledWith(actor, "organization.manage", {
+      type: "organization",
+      id: ORG_ID,
+    });
+    expect(mocks.assertCan).toHaveBeenCalledWith(actor, "feedbackDirectoryAssignment.read", {
+      type: "feedbackDirectoryAssignment",
+      feedbackDirectoryId: DATASET_ID,
+      workspaceId: WORKSPACE_ID,
+    });
+    expect(lastAudit()).toMatchObject({
+      action: "deleted",
+      targetType: "feedbackRecord",
+      status: "success",
+      organizationId: ORG_ID,
+      oldObject: {
+        workspaceId: WORKSPACE_ID,
+        requested: 2,
+        deleted: 1,
+        deletedIds: [RECORD_ID],
+      },
+    });
+  });
+
+  test("fans out across every assigned dataset and merges deleted ids in request order", async () => {
+    mocks.getDatasets.mockResolvedValue([
+      { id: DATASET_ID, name: "Support" },
+      { id: OTHER_DATASET_ID, name: "Sales" },
+    ]);
+    mocks.batchDeleteFeedbackRecords.mockImplementation(async (tenantId: string) =>
+      tenantId === DATASET_ID
+        ? {
+            data: { deletedCount: 1, deletedIds: [SECOND_RECORD_ID], notDeletedIds: [RECORD_ID] },
+            error: null,
+          }
+        : {
+            data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [SECOND_RECORD_ID] },
+            error: null,
+          }
+    );
+
+    const response = await batchDelete({ ids: [RECORD_ID, SECOND_RECORD_ID] });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      data: {
+        deletedCount: 2,
+        deletedIds: [RECORD_ID, SECOND_RECORD_ID],
+        notDeletedIds: [],
+      },
+    });
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledTimes(2);
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenNthCalledWith(1, DATASET_ID, [
+      RECORD_ID,
+      SECOND_RECORD_ID,
+    ]);
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenNthCalledWith(2, OTHER_DATASET_ID, [
+      RECORD_ID,
+      SECOND_RECORD_ID,
+    ]);
+    expect(mocks.assertCan).toHaveBeenCalledWith(actor, "feedbackDirectoryAssignment.read", {
+      type: "feedbackDirectoryAssignment",
+      feedbackDirectoryId: OTHER_DATASET_ID,
+      workspaceId: WORKSPACE_ID,
+    });
+  });
+
+  test("returns every id as not deleted when the workspace has no assigned dataset", async () => {
+    mocks.getDatasets.mockResolvedValue([]);
+
+    const response = await batchDelete({ ids: [RECORD_ID] });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      data: { deletedCount: 0, deletedIds: [], notDeletedIds: [RECORD_ID] },
+    });
+    expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+  });
+
+  test("keeps a successful dataset's deletions when another dataset fails", async () => {
+    mocks.getDatasets.mockResolvedValue([
+      { id: DATASET_ID, name: "Support" },
+      { id: OTHER_DATASET_ID, name: "Sales" },
+    ]);
+    mocks.batchDeleteFeedbackRecords
+      .mockResolvedValueOnce({
+        data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [] },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { status: 500, message: "boom", detail: "boom" },
+      });
+
+    const response = await batchDelete({ ids: [RECORD_ID, SECOND_RECORD_ID] });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [SECOND_RECORD_ID] },
+    });
+  });
+
+  test.each([
+    ["an empty ids array", { ids: [] }],
+    ["more than 100 ids", { ids: batchIds(101) }],
+    ["duplicate ids", { ids: [RECORD_ID, RECORD_ID] }],
+    ["a malformed id", { ids: ["not-a-uuid"] }],
+    ["an unsupported field", { ids: [RECORD_ID], tenantId: DATASET_ID }],
+  ])("rejects %s with 400, before any Hub call", async (_label, body) => {
+    const response = await batchDelete(body);
+
+    expect(response.status).toBe(400);
+    expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+  });
+
+  test("rejects a missing workspaceId before any Hub call", async () => {
+    const response = await BATCH_DELETE(send("POST", `${base}/batch-delete`, { ids: [RECORD_ID] }), noParams);
+
+    expect(response.status).toBe(400);
+    expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+  });
+
+  test("accepts exactly 100 ids, the documented maximum", async () => {
+    const ids = batchIds(100);
+    mocks.batchDeleteFeedbackRecords.mockResolvedValue({
+      data: { deletedCount: 0, deletedIds: [], notDeletedIds: ids },
+      error: null,
+    });
+
+    const response = await batchDelete({ ids });
+
+    expect(response.status).toBe(200);
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledWith(DATASET_ID, ids);
+  });
+
+  test("refuses a workspace member who isn't an organization owner or manager (ENG-1770)", async () => {
+    refuse("organization.manage");
+
+    const response = await batchDelete({ ids: [RECORD_ID] });
+
+    expect(response.status).toBe(403);
+    expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+  });
+
+  test("refuses an organization without the feedback directories entitlement", async () => {
+    mocks.isEnabled.mockResolvedValue(false);
+
+    const response = await batchDelete({ ids: [RECORD_ID] });
+
+    expect(response.status).toBe(403);
+    expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+  });
+
+  test("refuses a caller without access to the workspace's dataset", async () => {
+    refuse("feedbackDirectoryAssignment.read");
+
+    const response = await batchDelete({ ids: [RECORD_ID] });
+
+    expect(response.status).toBe(403);
+    expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+  });
+
+  test("refuses a cross-site request (CSRF)", async () => {
+    const response = await batchDelete({ ids: [RECORD_ID] }, { headers: { "sec-fetch-site": "cross-site" } });
+
+    expect(response.status).toBe(403);
+    expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+  });
+
+  test("maps an unconfigured Hub to 503", async () => {
+    mocks.batchDeleteFeedbackRecords.mockResolvedValue({ data: null, error: NOT_CONFIGURED });
+
+    expect((await batchDelete({ ids: [RECORD_ID] })).status).toBe(503);
+  });
+
+  test("maps a Hub failure to 502 without relaying upstream internals", async () => {
+    mocks.batchDeleteFeedbackRecords.mockResolvedValue({
+      data: null,
+      error: { status: 500, message: "http://hub.internal:8080 exploded", detail: "internal detail" },
+    });
+
+    const response = await batchDelete({ ids: [RECORD_ID] });
+    const body = await response.text();
+
+    expect(response.status).toBe(502);
+    expect(JSON.parse(body).detail).toBe("The feedback records could not be deleted.");
+    expect(body).not.toContain("hub.internal");
+  });
+
+  test("maps a tenant purge conflict from the Hub to 409", async () => {
+    mocks.batchDeleteFeedbackRecords.mockResolvedValue({
+      data: null,
+      error: {
+        status: 409,
+        code: "tenant_write_conflict",
+        problemDetail: "tenant data purge in progress",
+        message: "409",
+        detail: "409",
+      },
+    });
+
+    const response = await batchDelete({ ids: [RECORD_ID] });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).detail).toBe("tenant data purge in progress");
   });
 });
 

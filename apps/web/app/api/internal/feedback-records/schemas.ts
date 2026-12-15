@@ -1,12 +1,26 @@
 import { z } from "zod";
 import { ZId } from "@formbricks/types/common";
 import { IDENTIFIER_MAX_LENGTH } from "@/app/api/internal/lib/limits";
+import { FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS } from "@/modules/ee/unify-feedback/lib/limits";
 import { ZFeedbackRecordId } from "@/modules/ee/unify-feedback/types";
 
 export const ZFeedbackRecordParams = z.object({ recordId: ZFeedbackRecordId }).strict();
 
 /** A record is reached through a workspace: one its dataset is assigned to. */
 export const ZFeedbackRecordWorkspaceQuery = z.object({ workspaceId: ZId }).strict();
+
+/** Up to `FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS` unique feedback record ids to delete in one request. */
+export const ZFeedbackRecordBatchDeleteBody = z
+  .object({
+    ids: z
+      .array(ZFeedbackRecordId)
+      .min(1)
+      .max(FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS)
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: "Feedback record ids must be unique",
+      }),
+  })
+  .strict();
 
 /** Records' `user_id`s resolved in one lookup: a page of records holds at most this many. */
 export const CONTACT_LOOKUP_USER_IDS_MAX = 1000;

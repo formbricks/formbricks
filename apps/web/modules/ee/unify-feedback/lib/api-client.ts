@@ -1,5 +1,6 @@
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import type { FeedbackRecordData } from "@/modules/hub/types";
+import type { TFeedbackRecordBatchDeleteResult } from "../types";
 
 /** Client fetchers for the feedback records table and drawer. Every call throws a `V3ApiError` on a refusal. */
 
@@ -16,6 +17,16 @@ export const getFeedbackRecord = (recordId: string, workspaceId: string) =>
 
 export const deleteFeedbackRecord = (recordId: string, workspaceId: string) =>
   sendApiRequest<void>(recordPath(recordId, workspaceId), { method: "DELETE" });
+
+/** Delete up to `FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS` records in one request. */
+export const deleteFeedbackRecords = (workspaceId: string, ids: string[]) =>
+  sendApiRequest<TFeedbackRecordBatchDeleteResult>(
+    buildApiUrl(`${BASE_PATH}/batch-delete`, { workspaceId }),
+    {
+      method: "POST",
+      body: { ids },
+    }
+  );
 
 /** Resolve records' `user_id`s to this workspace's contact ids — at most 1000 per call. */
 export const lookupFeedbackRecordContacts = (workspaceId: string, userIds: string[]) =>

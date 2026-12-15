@@ -15,10 +15,16 @@ import {
   assertRecordBelongsToWorkspace,
   ensureDeleteAccess,
   ensureReadAccess,
+  getAuthorizedWorkspaceFeedbackDirectories,
   getWorkspaceDirectoryIds,
 } from "@/modules/ee/unify-feedback/lib/access";
 import { getContactIdsByUserIds } from "@/modules/ee/unify-feedback/lib/contacts";
-import { deleteFeedbackRecord, retrieveFeedbackRecord } from "@/modules/hub/service";
+import {
+  batchDeleteFeedbackRecords,
+  deleteFeedbackRecord,
+  retrieveFeedbackRecord,
+} from "@/modules/hub/service";
+import type { HubError } from "@/modules/hub/utils";
 
 /**
  * Feedback records live in the Hub, one tenant per dataset. They are reached through a workspace: a
@@ -129,6 +135,77 @@ export async function deleteFeedbackRecordOperation({
     };
   }
   return noContentResponse({ requestId });
+}
+
+/**
+ * `POST /api/internal/feedback-records/batch-delete?workspaceId=`: delete up to 100 records from the
+ * workspace's authorized datasets in one request. Organization owners and managers only (ENG-1770):
+ * a record carries no workspace of its own.
+ *
+ * A batch has no single record to prove reachable first, so authorization is enforced on the
+ * workspace's datasets instead: each active dataset assigned to the workspace is checked once and
+ * passed to the Hub as the tenant scope. Ids outside those datasets therefore match nothing, are
+ * never deleted, and come back in notDeletedIds. Each dataset is one Hub call, normally one in total.
+ */
+export async function batchDeleteFeedbackRecordsOperation({
+  ids,
+  ...context
+}: TWorkspaceRequestContext & { ids: string[] }): Promise<Response> {
+  const { workspaceId, requestId, instance, auditLog } = context;
+  const session = requireSessionUser(context);
+  if (session instanceof Response) return session;
+  const { userId } = session;
+
+  const organizationId = await ensureDeleteAccess(userId, workspaceId);
+  if (auditLog) auditLog.organizationId = organizationId;
+
+  const directories = await getAuthorizedWorkspaceFeedbackDirectories(userId, workspaceId);
+  const results =
+    directories.length > 0
+      ? await Promise.all(directories.map((directory) => batchDeleteFeedbackRecords(directory.id, ids)))
+      : [];
+
+  const deletedSet = new Set<string>();
+  let failedError: HubError | null = null;
+  let hasFailure = false;
+
+  for (const result of results) {
+    if (result.error || !result.data) {
+      hasFailure = true;
+      failedError ??= result.error;
+      continue;
+    }
+
+    result.data.deletedIds.forEach((id) => deletedSet.add(id));
+  }
+
+  if (hasFailure && deletedSet.size === 0) {
+    return hubErrorToProblemResponse(failedError, requestId, instance ?? "", {
+      badGatewayDetail: "The feedback records could not be deleted.",
+    });
+  }
+
+  const deletedIds = ids.filter((id) => deletedSet.has(id));
+  const notDeletedIds = ids.filter((id) => !deletedSet.has(id));
+
+  if (auditLog) {
+    // Identity only: the audit trail records which records were removed, never their feedback text.
+    auditLog.oldObject = {
+      workspaceId,
+      requested: ids.length,
+      deleted: deletedIds.length,
+      deletedIds,
+    };
+  }
+
+  return successResponse(
+    {
+      deletedCount: deletedIds.length,
+      deletedIds,
+      notDeletedIds,
+    },
+    { requestId }
+  );
 }
 
 /**
