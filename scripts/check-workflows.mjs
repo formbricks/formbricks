@@ -24,8 +24,24 @@ const hardensRunnerFirst = (job) => {
   );
 };
 
+// The workflow-level map must be explicit and read-only: every job inherits it, so a write scope
+// there also reaches jobs added later.
+const workflowPermissionErrors = (permissions) => {
+  if (permissions === undefined) return [];
+  if (!isMap(permissions)) {
+    return ["Workflow permissions must be an explicit map; enumerate required scopes."];
+  }
+  return Object.entries(permissions)
+    .filter(([, access]) => access === "write")
+    .map(
+      ([scope]) =>
+        `Workflow permissions grant ${scope}: write to every job; grant write scopes on the jobs that use them.`
+    );
+};
+
 // Dynamic runners and least-privilege choices still need review. This check covers the
-// mechanical rules: explicit permission maps and hardening first on literal ubuntu-* jobs.
+// mechanical rules: explicit permission maps, write scopes only on jobs, and hardening first on
+// literal ubuntu-* jobs.
 // A workflow that is only called declares its map too: one left to inherit its caller's token has
 // no ceiling of its own, and OpenSSF Scorecard scores the whole repository 0 for it.
 export function checkWorkflow(source) {
@@ -35,9 +51,7 @@ export function checkWorkflow(source) {
   }
 
   const errors = [];
-  if (workflow.permissions !== undefined && !isMap(workflow.permissions)) {
-    errors.push("Workflow permissions must be an explicit map; enumerate required scopes.");
-  }
+  errors.push(...workflowPermissionErrors(workflow.permissions));
   for (const [name, job] of Object.entries(workflow.jobs)) {
     if (!isMap(job)) {
       errors.push(`${name}: expected a job map.`);

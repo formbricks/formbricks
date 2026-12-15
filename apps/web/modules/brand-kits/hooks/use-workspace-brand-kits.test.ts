@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestJsonBody, requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   useBrandKitPreviewCss,
@@ -39,7 +40,7 @@ const json = (body: unknown, status = 200): Response =>
 /** Answers `fetch` by method and URL; the last answer of a route repeats. */
 const routeFetch = (routes: Record<string, Response[]>) =>
   vi.mocked(global.fetch).mockImplementation(async (input, init) => {
-    const key = `${init?.method ?? "GET"} ${String(input)}`;
+    const key = `${init?.method ?? "GET"} ${requestUrl(input)}`;
     const answers = routes[key];
     if (!answers) throw new Error(`Unexpected request: ${key}`);
     return (answers.length > 1 ? answers.shift()! : answers[0]).clone();
@@ -102,8 +103,8 @@ describe("workspace brand kit hooks", () => {
 
     const put = vi
       .mocked(global.fetch)
-      .mock.calls.find(([input, init]) => String(input) === DEFAULT_URL && init?.method === "PUT");
-    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ brandKitId: PRO.id });
+      .mock.calls.find(([input, init]) => requestUrl(input) === DEFAULT_URL && init?.method === "PUT");
+    expect(requestJsonBody(put?.[1])).toEqual({ brandKitId: PRO.id });
     await waitFor(() =>
       expect(result.current.list.data?.find((kit) => kit.isWorkspaceDefault)?.id).toBe(PRO.id)
     );

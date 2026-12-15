@@ -31,7 +31,11 @@ import { type TAuditStatus, UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/a
 import { recordResponseCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
 import { dispatchWorkflowRunViaJobs } from "@/modules/ee/workflows/lib/runner/dispatch";
 import { enqueueResponseCompletedWorkflowRuns } from "@/modules/ee/workflows/lib/runner/enqueue-response-completed-runs";
-import { type TResponseFinishedEmailOrganization, sendResponseFinishedEmail } from "@/modules/email";
+import {
+  type TResponseFinishedEmailOrganization,
+  sendResponseFinishedEmail,
+  withPooledSmtpTransport,
+} from "@/modules/email";
 import { captureSurveyResponsePostHogEvent } from "@/modules/response-pipeline/lib/posthog";
 import { countSurveyResponseForPostHog } from "@/modules/response-pipeline/lib/posthog-response-count";
 import { sendFollowUpsForResponse } from "@/modules/survey/follow-ups/lib/follow-ups";
@@ -602,31 +606,34 @@ const sendNotificationEmailsSafely = async ({
     return;
   }
 
+  // ENG-7965: one pooled SMTP transport for every alert of this job, closed when the step ends.
   await measurePipelineSink(
     "notification_emails",
     () =>
-      Promise.all(
-        usersWithNotifications.map(async (user) => {
-          try {
-            await sendResponseFinishedEmail(
-              user.email,
-              user.locale,
-              workspaceId,
-              organization,
-              survey,
-              data.response,
-              responseCount
-            );
-            return true;
-          } catch (error) {
-            logger.error(
-              // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
-              { ...logContext, err: loggableError(error) },
-              "Response pipeline notification email failed"
-            );
-            return false;
-          }
-        })
+      withPooledSmtpTransport((transport) =>
+        Promise.all(
+          usersWithNotifications.map(async (user) => {
+            try {
+              await sendResponseFinishedEmail(
+                user,
+                workspaceId,
+                organization,
+                survey,
+                data.response,
+                responseCount,
+                transport
+              );
+              return true;
+            } catch (error) {
+              logger.error(
+                // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
+                { ...logContext, err: loggableError(error) },
+                "Response pipeline notification email failed"
+              );
+              return false;
+            }
+          })
+        )
       ),
     (sent) => (sent.every(Boolean) ? "success" : "failure")
   );

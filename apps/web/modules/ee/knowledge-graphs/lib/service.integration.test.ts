@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { InvalidInputError } from "@formbricks/types/errors";
 import { resetDb } from "@/integration/reset-db";
 import {
   createKnowledgeGraph,
@@ -159,7 +160,7 @@ test("content writes preserve identity and immutable versions, reject stale or i
       expectedUpdatedAt: updated.updatedAt.toISOString(),
       document: { ...replacement, organizationId: "foreign" },
     })
-  ).rejects.toThrow();
+  ).rejects.toThrow(InvalidInputError);
   expect(await getKnowledgeGraph(org.id, created.id)).toMatchObject(updated);
   await expect(createKnowledgeGraph(org.id, { ...input, name: "Different request" })).rejects.toThrow(
     "Idempotency"

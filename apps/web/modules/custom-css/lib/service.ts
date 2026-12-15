@@ -13,8 +13,7 @@ import {
   ZCustomCssStored,
 } from "@formbricks/types/custom-css";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { cache } from "@/lib/cache";
-import { getWorkspaceStateCacheKeys } from "@/lib/cache/workspace-state-keys";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { invalidateBrandKitCaches } from "@/modules/brand-kits/lib/kit-cache";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -354,14 +353,7 @@ const toJsonColumn = (value: TCustomCssStored | null) => value ?? Prisma.DbNull;
  * Best-effort: a failed invalidation only delays the change by the cache TTL.
  */
 export const invalidateCustomCssCaches = async (workspaceId: string): Promise<void> => {
-  try {
-    const result = await cache.del(getWorkspaceStateCacheKeys(workspaceId));
-    if (!result.ok) {
-      logger.warn({ workspaceId }, "Could not invalidate the workspace state after a custom CSS change");
-    }
-  } catch (error) {
-    logger.warn({ error, workspaceId }, "Could not invalidate the workspace state after a custom CSS change");
-  }
+  await invalidateWorkspaceStates([workspaceId], "custom CSS change", { workspaceId });
 };
 
 type TWorkspaceCustomCssLockRow = { brandKitId: string; customCss: unknown };

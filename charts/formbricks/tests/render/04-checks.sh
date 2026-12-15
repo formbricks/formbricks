@@ -95,7 +95,7 @@ helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
   --show-only templates/hub-deployment.yaml \
   --show-only templates/hub-worker-deployment.yaml > "$render_dir/hub-default.yaml"
-! grep -q 'qa-hub-credentials' "$render_dir/hub-default.yaml"
+expect_absent 'qa-hub-credentials' "$render_dir/hub-default.yaml"
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
@@ -147,13 +147,15 @@ grep -q 'argocd.argoproj.io/sync-wave: "-1"' "$render_dir/default.yaml"
 test "$(grep -c '^          image: ' "$render_dir/default.yaml")" -eq 2
 test "$(grep '^          image: ' "$render_dir/default.yaml" | sort -u | wc -l | tr -d ' ')" -eq 1
 test "$(grep -c 'name: formbricks-app-secrets' "$render_dir/default.yaml")" -eq 2
-! grep -q '^          env:$' "$render_dir/default.yaml"
+# The Job copies deployment.env, so the default render carries the chart's one default entry per container.
+test "$(grep -c '^          env:$' "$render_dir/default.yaml")" -eq 2
+test "$(grep -A2 '^          env:$' "$render_dir/default.yaml" | grep -c 'name: TRUSTED_PROXY_HOP_COUNT$')" -eq 2
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
   --set migration.waitForDatabase.enabled=false \
   --show-only templates/migration-job.yaml > "$render_dir/disabled.yaml"
-! grep -q 'wait-for-database' "$render_dir/disabled.yaml"
+expect_absent 'wait-for-database' "$render_dir/disabled.yaml"
 grep -q 'packages/database/dist/scripts/apply-migrations.js' "$render_dir/disabled.yaml"
 
 helm template qa "$chart" \

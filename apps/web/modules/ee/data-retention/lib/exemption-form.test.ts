@@ -72,6 +72,6 @@ describe("toCreateRetentionExemptionInput", () => {
   test("refuses an incomplete form rather than sending it", () => {
     expect(() =>
       toCreateRetentionExemptionInput({ survey: null, policy: "surveys", until: null, reason: "x" }, "UTC")
-    ).toThrow();
+    ).toThrow("The exemption form was submitted incomplete");
   });
 });

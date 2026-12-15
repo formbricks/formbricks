@@ -153,7 +153,9 @@ describe("@formbricks/workflows", () => {
   test("rejects trigger-less definitions for executable parsing", () => {
     const definition = { schemaVersion: 1, trigger: null, nodes: [], edges: [], entryNodeId: null };
 
-    expect(() => ZWorkflowExecutableDefinition.parse(definition)).toThrow();
+    expect(() => ZWorkflowExecutableDefinition.parse(definition)).toThrow(
+      "Invalid input: expected object, received null"
+    );
   });
 
   test.each(["to", "subject", "body"] as const)(
@@ -196,7 +198,9 @@ describe("@formbricks/workflows", () => {
     const overNode = overLimit.nodes[0];
     if (overNode.type !== "action") throw new Error("expected send_email node");
     overNode.config = { ...overNode.config, [field]: "a".repeat(limit + 1) };
-    expect(() => ZWorkflowDefinition.parse(overLimit)).toThrow();
+    expect(() => ZWorkflowDefinition.parse(overLimit)).toThrow(
+      `expected string to have <=${limit} characters`
+    );
   });
 
   test("allows persisting a draft definition whose send_email node is incomplete", () => {
@@ -385,7 +389,7 @@ describe("@formbricks/workflows", () => {
       ],
     };
 
-    expect(() => ZWorkflowDefinition.parse(definition)).toThrow();
+    expect(() => ZWorkflowDefinition.parse(definition)).toThrow("Invalid discriminator value");
   });
 
   test("uses the Survey Follow-up sendEmail fields", () => {

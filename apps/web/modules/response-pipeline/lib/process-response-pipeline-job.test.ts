@@ -7,6 +7,21 @@ import { processResponsePipelineJob } from "./process-response-pipeline-job";
 
 const online = vi.hoisted(() => ({ enabled: true, deliver: vi.fn(async () => {}) }));
 const emailLogo = vi.hoisted(() => ({ get: vi.fn() }));
+const smtpPool = vi.hoisted(() => {
+  const transport = { pool: "smtp-pool" };
+  const close = vi.fn();
+  return {
+    transport,
+    close,
+    withPooledSmtpTransport: vi.fn(async (fn: (pool: typeof transport) => Promise<unknown>) => {
+      try {
+        return await fn(transport);
+      } finally {
+        close();
+      }
+    }),
+  };
+});
 const posthog = vi.hoisted(() => ({ key: undefined as string | undefined, count: vi.fn() }));
 vi.mock("./posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
@@ -154,6 +169,7 @@ vi.mock("@/modules/ee/billing/lib/metering", () => ({
 
 vi.mock("@/modules/email", () => ({
   sendResponseFinishedEmail: mockSendResponseFinishedEmail,
+  withPooledSmtpTransport: smtpPool.withPooledSmtpTransport,
 }));
 
 vi.mock("@/modules/survey/follow-ups/lib/follow-ups", () => ({
@@ -629,7 +645,9 @@ describe("processResponsePipelineJob", () => {
       }
     );
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
-    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toBe("owner@example.com");
+    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ email: "owner@example.com" })
+    );
   });
 
   test("processes responseFinished jobs and preserves legacy side effects", async () => {
@@ -737,15 +755,15 @@ describe("processResponsePipelineJob", () => {
       locale: "de-DE",
     });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledWith(
-      "owner@example.com",
-      "en-US",
+      expect.objectContaining({ email: "owner@example.com", locale: "en-US" }),
       "workspace_123",
       { id: "org_123", logo: teamEmailLogo },
       expect.objectContaining({ id: "survey_123" }),
       baseData.response,
       // The notification email deliberately reports the *total* response count, not the
       // completed-only count the response limit uses.
-      7
+      7,
+      smtpPool.transport
     );
     expect(mockPrismaSurveyUpdate).toHaveBeenCalledWith({
       data: {
@@ -983,14 +1001,46 @@ describe("processResponsePipelineJob", () => {
     expect(emailLogo.get).toHaveBeenCalledExactlyOnceWith("org_123");
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3);
     for (const call of mockSendResponseFinishedEmail.mock.calls) {
-      expect(call.slice(2, 4)).toEqual(["workspace_123", { id: "org_123", logo: teamEmailLogo }]);
+      expect(call.slice(1, 3)).toEqual(["workspace_123", { id: "org_123", logo: teamEmailLogo }]);
     }
+  });
+
+  // ENG-7965: one pooled SMTP transport per job, not one connection per alert email.
+  test("sends every alert email through one pooled SMTP transport and closes it after the step", async () => {
+    mockPrismaUserFindMany.mockResolvedValue([
+      { id: "a", email: "a@example.com", locale: "en-US" },
+      { id: "b", email: "b@example.com", locale: "en-US" },
+      { id: "c", email: "c@example.com", locale: "en-US" },
+    ]);
+    // Holds the last send open, so the test can see the pool is still open while a send is pending.
+    let finishLastSend: () => void = () => {};
+    const lastSend = new Promise<void>((resolve) => {
+      finishLastSend = resolve;
+    });
+    mockSendResponseFinishedEmail
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(lastSend);
+
+    const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+    await vi.waitFor(() => expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3));
+    expect(smtpPool.close).not.toHaveBeenCalled();
+    finishLastSend();
+    await job;
+
+    expect(smtpPool.withPooledSmtpTransport).toHaveBeenCalledOnce();
+    expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3);
+    for (const call of mockSendResponseFinishedEmail.mock.calls) {
+      expect(call.at(-1)).toBe(smtpPool.transport);
+    }
+    expect(smtpPool.close).toHaveBeenCalledOnce();
   });
 
   test("does not load the email logo when nobody subscribes to alerts", async () => {
     await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
 
     expect(emailLogo.get).not.toHaveBeenCalled();
+    expect(smtpPool.withPooledSmtpTransport).not.toHaveBeenCalled();
     expect(mockSendResponseFinishedEmail).not.toHaveBeenCalled();
   });
 
@@ -1069,7 +1119,9 @@ describe("processResponsePipelineJob", () => {
       type: "survey",
     });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledOnce();
-    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toBe("member@example.com");
+    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ email: "member@example.com" })
+    );
   });
 
   test("continues side effects after a permanently rejected inline webhook", async () => {

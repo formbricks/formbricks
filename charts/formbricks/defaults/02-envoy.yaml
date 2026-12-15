@@ -347,6 +347,8 @@ cube:
     capabilities:
       drop:
         - ALL
+    seccompProfile:
+      type: RuntimeDefault
 
   livenessProbe:
     httpGet:

@@ -25,12 +25,12 @@ helm template qa "$chart" \
   --show-only templates/hub-embeddings-background-statefulset.yaml > "$render_dir/hub-embeddings-background-ephemeral.yaml"
 grep -q '^      volumes:$' "$render_dir/hub-embeddings-background-ephemeral.yaml"
 grep -q 'emptyDir: {}' "$render_dir/hub-embeddings-background-ephemeral.yaml"
-! grep -q '^  volumeClaimTemplates:$' "$render_dir/hub-embeddings-background-ephemeral.yaml"
+expect_absent '^  volumeClaimTemplates:$' "$render_dir/hub-embeddings-background-ephemeral.yaml"
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
   > "$render_dir/hub-embedding-backfill-disabled.yaml"
-! grep -q 'app.kubernetes.io/component: hub-embedding-backfill' "$render_dir/hub-embedding-backfill-disabled.yaml"
+expect_absent 'app.kubernetes.io/component: hub-embedding-backfill' "$render_dir/hub-embedding-backfill-disabled.yaml"
 
 if helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
@@ -80,7 +80,7 @@ helm template qa "$chart" --set formbricks.webappUrl=https://qa.example.com \
   > "$render_dir/taxonomy-policy-existing.yaml"
 test "$(grep -c 'name: operator-policy' "$render_dir/taxonomy-policy-existing.yaml")" -eq 2
 test "$(grep -c 'key: "callback-key"' "$render_dir/taxonomy-policy-existing.yaml")" -eq 2
-! grep -q 'app.kubernetes.io/component: taxonomy-policy' "$render_dir/taxonomy-policy-existing.yaml"
+expect_absent 'app.kubernetes.io/component: taxonomy-policy' "$render_dir/taxonomy-policy-existing.yaml"
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
@@ -99,9 +99,9 @@ grep -A1 'name: TAXONOMY_LLM_CONTEXT_WINDOW_TOKENS' "$render_dir/taxonomy-openai
 grep -A1 'name: HUB_HEARTBEAT_INTERVAL_SECONDS' "$render_dir/taxonomy-openai-compatible.yaml" | grep -q 'value: "30"'
 grep -A1 'name: TAXONOMY_RUN_TIMEOUT_SECONDS' "$render_dir/taxonomy-openai-compatible.yaml" | grep -q 'value: "900"'
 grep -A1 'name: TAXONOMY_MAX_RECORDS' "$render_dir/taxonomy-openai-compatible.yaml" | grep -q 'value: "10000"'
-! grep -q 'TAXONOMY_VERTEX_' "$render_dir/taxonomy-openai-compatible.yaml"
-! grep -q 'TAXONOMY_GOOGLE_CLOUD_CREDENTIALS_JSON' "$render_dir/taxonomy-openai-compatible.yaml"
-! grep -q 'name: AWS_REGION' "$render_dir/taxonomy-openai-compatible.yaml"
+expect_absent 'TAXONOMY_VERTEX_' "$render_dir/taxonomy-openai-compatible.yaml"
+expect_absent 'TAXONOMY_GOOGLE_CLOUD_CREDENTIALS_JSON' "$render_dir/taxonomy-openai-compatible.yaml"
+expect_absent 'name: AWS_REGION' "$render_dir/taxonomy-openai-compatible.yaml"
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
@@ -154,9 +154,9 @@ helm template qa "$chart" \
   --show-only templates/taxonomy-deployment.yaml > "$render_dir/taxonomy-vertex.yaml"
 grep -A1 'name: TAXONOMY_LLM_PROVIDER' "$render_dir/taxonomy-vertex.yaml" | grep -q 'value: "vertex-gemini"'
 grep -A1 'name: TAXONOMY_VERTEX_THINKING_BUDGET' "$render_dir/taxonomy-vertex.yaml" | grep -q 'value: "0"'
-! grep -q 'name: TAXONOMY_LLM_BASE_URL' "$render_dir/taxonomy-vertex.yaml"
-! grep -q 'name: TAXONOMY_LLM_API_KEY' "$render_dir/taxonomy-vertex.yaml"
-! grep -q 'name: AWS_REGION' "$render_dir/taxonomy-vertex.yaml"
+expect_absent 'name: TAXONOMY_LLM_BASE_URL' "$render_dir/taxonomy-vertex.yaml"
+expect_absent 'name: TAXONOMY_LLM_API_KEY' "$render_dir/taxonomy-vertex.yaml"
+expect_absent 'name: AWS_REGION' "$render_dir/taxonomy-vertex.yaml"
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
@@ -169,11 +169,11 @@ helm template qa "$chart" \
   --show-only templates/taxonomy-deployment.yaml > "$render_dir/taxonomy-bedrock.yaml"
 grep -A1 'name: TAXONOMY_LLM_STRUCTURED_OUTPUT_MODE' "$render_dir/taxonomy-bedrock.yaml" | grep -q 'value: "auto"'
 grep -A1 'name: AWS_REGION' "$render_dir/taxonomy-bedrock.yaml" | grep -q 'value: "eu-central-1"'
-! grep -q 'TAXONOMY_VERTEX_' "$render_dir/taxonomy-bedrock.yaml"
-! grep -q 'TAXONOMY_GOOGLE_CLOUD_CREDENTIALS_JSON' "$render_dir/taxonomy-bedrock.yaml"
-! grep -q 'name: TAXONOMY_LLM_BASE_URL' "$render_dir/taxonomy-bedrock.yaml"
-! grep -q 'name: TAXONOMY_LLM_API_KEY' "$render_dir/taxonomy-bedrock.yaml"
-! grep -q 'serviceAccountName:' "$render_dir/taxonomy-bedrock.yaml"
+expect_absent 'TAXONOMY_VERTEX_' "$render_dir/taxonomy-bedrock.yaml"
+expect_absent 'TAXONOMY_GOOGLE_CLOUD_CREDENTIALS_JSON' "$render_dir/taxonomy-bedrock.yaml"
+expect_absent 'name: TAXONOMY_LLM_BASE_URL' "$render_dir/taxonomy-bedrock.yaml"
+expect_absent 'name: TAXONOMY_LLM_API_KEY' "$render_dir/taxonomy-bedrock.yaml"
+expect_absent 'serviceAccountName:' "$render_dir/taxonomy-bedrock.yaml"
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \
@@ -191,7 +191,7 @@ grep -q 'serviceAccountName: formbricks-taxonomy$' "$render_dir/taxonomy-bedrock
 grep -q 'eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/taxonomy' "$render_dir/taxonomy-bedrock-irsa.yaml"
 grep -q 'automountServiceAccountToken: false' "$render_dir/taxonomy-bedrock-irsa.yaml"
 grep -q 'team: taxonomy' "$render_dir/taxonomy-bedrock-irsa.yaml"
-! grep -q 'serviceAccountName:' "$render_dir/taxonomy-vertex.yaml"
+expect_absent 'serviceAccountName:' "$render_dir/taxonomy-vertex.yaml"
 
 helm template qa "$chart" \
   --set formbricks.webappUrl=https://qa.example.com \

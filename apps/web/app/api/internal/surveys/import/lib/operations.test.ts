@@ -8,6 +8,7 @@ import {
   V3_REQUEST_MAX_DEPTH,
 } from "@/app/api/v3/lib/array-budget";
 import { problemForbidden } from "@/app/api/v3/lib/response";
+import { toError } from "@/lib/utils/to-error";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
   openSurveyImportUploadInProcess,
@@ -197,7 +198,7 @@ const hangUntilAborted = () =>
     ({ signal, onProgress }: TRunQsfImportParams) =>
       new Promise((_resolve, reject) => {
         onProgress("ai");
-        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        signal.addEventListener("abort", () => reject(toError(signal.reason)), { once: true });
       })
   );
 

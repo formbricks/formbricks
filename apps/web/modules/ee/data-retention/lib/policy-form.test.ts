@@ -167,7 +167,7 @@ describe("toPolicyPatch", () => {
     const values = toPolicyFormValues(RETENTION_POLICY_DEFAULTS.members);
     expect(() =>
       toPolicyPatch("members", { ...values, periodPreset: CUSTOM, customPeriodAmount: null })
-    ).toThrow();
+    ).toThrow("The policy form was submitted invalid");
   });
 });
 
