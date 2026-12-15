@@ -23,7 +23,7 @@ export const OnboardingOptionsContainer = ({ options }: Readonly<OnboardingOptio
     <div className="grid w-full max-w-5xl grid-cols-1 gap-8 text-center sm:grid-cols-2 lg:grid-cols-3">
       {options.map((option) => {
         const Icon = option.icon;
-        // A disabled option stays in place with a lock; why it is disabled is in its tooltip (U5).
+        // A disabled option stays in place with a lock; why it is disabled is in its tooltip, never on a line of its own.
         const lockReason = option.disabled ? option.disabledDescription : undefined;
 
         return (

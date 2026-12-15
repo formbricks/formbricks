@@ -28,8 +28,9 @@ import { toPlainText } from "@/modules/survey/editor/lib/reference-chips";
 import { SHOW_IF_ANCHOR_PROPS } from "@/modules/survey/editor/lib/show-if-anchor";
 import type { TShowIfTarget } from "@/modules/survey/editor/lib/show-if-editing";
 import { FieldError } from "@/modules/ui/components/field-error";
-import { InfoTooltip, InfoTooltipRenderer, TruncationTooltip } from "@/modules/ui/components/info-tooltip";
+import { InfoTooltip, TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 /**
  * Show-if on the Questions tab (ENG-6949): "Show block if…" on a block's Settings tab, "Show question
@@ -67,20 +68,20 @@ const ShowIfSettingsSection = ({ title, help, info, errors = [], children }: Sec
 
 /** "Add condition", disabled, with why nothing can be added yet. */
 const UnavailableAddCondition = ({ reason, label }: { readonly reason: string; readonly label: string }) => (
-  <InfoTooltipRenderer tooltipContent={reason}>
+  <TooltipRenderer tooltipContent={reason}>
     {/* A disabled button gets no pointer events: the span keeps the tooltip working. */}
     <span className="inline-flex cursor-not-allowed">
       <AddConditionButton disabled aria-label={label} />
     </span>
-  </InfoTooltipRenderer>
+  </TooltipRenderer>
 );
 
 const ReadOnlyCell = ({ children }: { readonly children: ReactNode }) => {
   const { t } = useTranslation();
   return (
-    <InfoTooltipRenderer tooltipContent={t("workspace.surveys.edit.show_if_read_only_hint")}>
+    <TooltipRenderer tooltipContent={t("workspace.surveys.edit.show_if_read_only_hint")}>
       <span className={SHOW_IF_CELL_CLASS.readOnly}>{children}</span>
-    </InfoTooltipRenderer>
+    </TooltipRenderer>
   );
 };
 

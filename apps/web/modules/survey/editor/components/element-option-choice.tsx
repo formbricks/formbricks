@@ -29,7 +29,6 @@ import { TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { isLabelValidForAllLanguages } from "../lib/validation";
 
@@ -211,14 +210,14 @@ export const ElementOptionChoice = ({
       <div className="flex items-center gap-2">
         {isHidden && <HiddenOptionBadge />}
         {isCarried && (
-          <InfoTooltipRenderer tooltipContent={t("workspace.surveys.edit.carried_option_tooltip")}>
+          <TooltipRenderer tooltipContent={t("workspace.surveys.edit.carried_option_tooltip")}>
             <Badge
               type="gray"
               size="tiny"
               text={t("workspace.surveys.edit.carried_from_badge", { question: carriedFrom })}
               className="shrink-0 whitespace-nowrap"
             />
-          </InfoTooltipRenderer>
+          </TooltipRenderer>
         )}
         {isTextLocked && <PublishedLockNotice kind="optionText" onUnlock={unlockWithCarriedCopies} />}
         {/* An option added since launch has no lock; keep its row in line with the locked ones. */}
@@ -239,7 +238,7 @@ export const ElementOptionChoice = ({
             <Button
               variant="secondary"
               size="icon"
-              aria-label="Delete choice"
+              aria-label={t("workspace.surveys.edit.delete_choice")}
               disabled={isDeleteLocked}
               onClick={(e) => {
                 e.preventDefault();

@@ -25,8 +25,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Input } from "@/modules/ui/components/input";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { MAX_TOPIC_LEVEL, topicDestinations, topicPaths } from "../lib/topic-presentation";
 import type { TTopicEditSelection } from "./topic-edit-dialog";
 
@@ -152,7 +152,7 @@ export const TopicRowMenu = ({
   const { t } = useTranslation();
   if (lockedReason)
     return (
-      <InfoTooltipRenderer tooltipContent={lockedReason} triggerClass="ml-1.5 inline-flex shrink-0">
+      <TooltipRenderer tooltipContent={lockedReason} triggerClass="ml-1.5 inline-flex shrink-0">
         {/* The span takes the hover: a disabled button gets no pointer events of its own. */}
         <Button
           variant="outline"
@@ -162,7 +162,7 @@ export const TopicRowMenu = ({
           aria-label={t("workspace.unify.topic_management.topic_actions", { topic: label })}>
           <MoreHorizontalIcon />
         </Button>
-      </InfoTooltipRenderer>
+      </TooltipRenderer>
     );
   return (
     <DropdownMenu>

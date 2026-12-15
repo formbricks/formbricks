@@ -10,6 +10,7 @@ import type { TSurveyStatus, TSurveyVisibility } from "@formbricks/types/surveys
 import type { TUserLocale } from "@formbricks/types/user";
 import { timeSince } from "@/lib/time";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
+import { getSurveyBadgeStatus } from "@/modules/survey/lib/status-change";
 import { SurveyTypeIndicator } from "@/modules/survey/list/components/survey-type-indicator";
 import type { surveyKeys } from "@/modules/survey/list/lib/query";
 import type { TSurveyListItem } from "@/modules/survey/list/types/survey-overview";
@@ -140,17 +141,7 @@ const getSurveyColumns = ({
     header: t("common.status"),
     meta: { label: t("common.status") },
     size: 185,
-    cell: ({ row }) => {
-      const state = rowStates.get(row.original.id);
-      return (
-        <StatusBadge
-          kind="survey"
-          status={row.original.status}
-          isArchived={state?.isArchived ?? false}
-          isScheduled={state?.isScheduled ?? false}
-        />
-      );
-    },
+    cell: ({ row }) => <StatusBadge status={getSurveyBadgeStatus(row.original)} />,
   },
   {
     id: "responses",

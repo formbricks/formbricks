@@ -25,7 +25,7 @@ import {
   resetSurveySegment,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/api-client";
-import { useSettingsCardIssues } from "@/modules/survey/editor/hooks/use-settings-card";
+import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
 import { getTargetingSummary } from "@/modules/survey/editor/lib/settings-cards";
 import {
   type TSharedSegmentEdit,
@@ -56,35 +56,23 @@ interface TargetingCardProps {
   readonly otherDirectorySegmentId?: string | null;
   /**
    * The shared-segment edit open in this card (ENG-6957). A survey save does not write a shared segment,
-   * so the editor stops Save and Publish while it holds unsaved filters, until "Save changes" or Cancel.
+   * so the editor stops Save and Publish while it holds unsaved filters, until Save or Cancel.
    */
   readonly sharedSegmentEdit: TSharedSegmentEdit | null;
   readonly setSharedSegmentEdit: React.Dispatch<React.SetStateAction<TSharedSegmentEdit | null>>;
 }
 
 /**
- * The card's open state, adjusted during render from the first one: a segment with filters expands
- * it, a link survey, which cannot target, collapses it, and a refused publish over its filters expands it.
+ * The card's open state: the shared Settings card behaviour (a refused publish over its filters opens it, a
+ * link survey, which cannot target, folds it), and a segment with filters opens it.
  */
 const useTargetingCardOpen = (segment: TSegment | null, surveyType: TSurvey["type"], hasIssue: boolean) => {
-  const [open, setOpen] = useState(false);
-
-  const [hadIssue, setHadIssue] = useState(false);
-  if (hasIssue !== hadIssue) {
-    setHadIssue(hasIssue);
-    if (hasIssue) setOpen(true);
-  }
+  const [open, setOpen] = useSettingsCardOpen(false, hasIssue, surveyType);
 
   const [seenSegment, setSeenSegment] = useState<TSegment | null | undefined>(undefined);
   if (segment !== seenSegment) {
     setSeenSegment(segment);
     if (segment && segment.filters.length > 0) setOpen(true);
-  }
-
-  const [seenSurveyType, setSeenSurveyType] = useState<TSurvey["type"] | null>(null);
-  if (surveyType !== seenSurveyType) {
-    setSeenSurveyType(surveyType);
-    if (surveyType === "link") setOpen(false);
   }
 
   return [open, setOpen] as const;
@@ -264,7 +252,7 @@ export function TargetingCard({
             }}
             size="sm"
             variant="secondary">
-            {t("common.save_changes")}
+            {t("common.save")}
           </Button>
         ) : null}
 
@@ -276,7 +264,7 @@ export function TargetingCard({
               setSegmentEditorViewOnly(true);
 
               // Back to the filters as stored when the edit opened or was last saved: `initialSegment`
-              // is the page's copy, which an earlier "Save changes" leaves behind.
+              // is the page's copy, which an earlier Save leaves behind.
               if (segment && sharedSegmentEdit?.segmentId === segment.id) {
                 setSegment({ ...segment, filters: sharedSegmentEdit.savedFilters });
               } else if (initialSegment) {

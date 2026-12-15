@@ -60,9 +60,10 @@ const ToastActionButton = ({ action, toastId }: Readonly<{ action: TToastAction;
 };
 
 /**
- * What a toast says, on one line, then at most one action, always drawn as a `secondary` `sm` button
- * (U6). Use it through `actionToast`; render it yourself only where the message has to be translated
- * inside the toast (a helper called outside React, as the storage-not-configured toast is).
+ * What a toast says, on one line, then at most one action, always drawn as a `secondary` `sm` button, so
+ * every toast draws its action the same way. Use it through `actionToast`; render it yourself only where
+ * the message has to be translated inside the toast (a helper called outside React, as the
+ * storage-not-configured toast is).
  */
 export const ToastMessage = ({ message, action, toastId }: ToastMessageProps) => (
   <span className="flex items-center gap-3">

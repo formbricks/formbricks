@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * How long the pointer rests on a control before its tooltip opens, the same everywhere in the app
- * (D4, ENG-7587). Once one tooltip is open, the next opens at once (Radix skip delay). Call sites never
+ * (ENG-7587). Once one tooltip is open, the next opens at once (Radix skip delay). Call sites never
  * set their own delay: the providers below leave no prop for it.
  */
 export const TOOLTIP_DELAY_MS = 500;

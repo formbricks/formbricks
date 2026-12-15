@@ -29,7 +29,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 type EditorCardMenuSurveyElement = TSurveyElement & {
@@ -225,7 +224,7 @@ export const EditorCardMenu = ({
         <DropdownMenuContent className="w-56">
           <div className="flex flex-col">
             {cardType === "element" && isTypeLocked && (
-              <InfoTooltipRenderer
+              <TooltipRenderer
                 triggerClass="block"
                 tooltipContent={
                   <>
@@ -241,7 +240,7 @@ export const EditorCardMenu = ({
                   icon={<LockIcon className="size-4" />}>
                   {t("workspace.surveys.edit.change_question_type")}
                 </DropdownMenuItem>
-              </InfoTooltipRenderer>
+              </TooltipRenderer>
             )}
             {cardType === "element" && !isTypeLocked && (
               <DropdownMenuSub>

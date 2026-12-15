@@ -23,7 +23,7 @@ interface InfoTooltipContentProps {
 }
 
 /**
- * The one look of every tooltip (ENG-6969 T12, D4), on the side and alignment an explanation needs. The
+ * The one look of every tooltip (ENG-6969 T12: the dark tooltip everywhere), on the side and alignment an explanation needs. The
  * look itself lives in `TooltipContent`.
  */
 export const InfoTooltipContent = ({
@@ -75,34 +75,6 @@ export const InfoTooltip = ({ children, label, className, ...contentProps }: Inf
     </Tooltip>
   </TooltipProvider>
 );
-
-/**
- * The tooltip around any control (an icon button, an indicator). The same as `TooltipRenderer`, kept so
- * existing imports keep working.
- */
-export const InfoTooltipRenderer = ({
-  children,
-  tooltipContent,
-  triggerClass,
-  shouldRender = true,
-}: Readonly<{
-  children: ReactNode;
-  tooltipContent: ReactNode;
-  triggerClass?: string;
-  shouldRender?: boolean;
-}>) => {
-  if (!shouldRender) return <>{children}</>;
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className={triggerClass}>{children}</span>
-        </TooltipTrigger>
-        <InfoTooltipContent>{tooltipContent}</InfoTooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-};
 
 interface TruncationTooltipProps extends Omit<InfoTooltipContentProps, "children"> {
   /** The whole text, as plain words. Omitted: the line's own text, read as the tooltip opens. */

@@ -95,7 +95,7 @@ test.describe("User actions settings", () => {
     await test.step("rename the click action: the new name survives a reload", async () => {
       await openActionSettings(page, click.name);
       await page.getByLabel("What did your user do?").fill(renamedClick);
-      await page.getByRole("button", { name: "Save changes", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(actionTitle(page, renamedClick)).toBeVisible({ timeout: 15000 });
 
       await page.reload({ waitUntil: "load" });

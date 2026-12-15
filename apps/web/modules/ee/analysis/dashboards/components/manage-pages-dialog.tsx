@@ -171,16 +171,18 @@ function PageRow({
         </div>
       </td>
       <td className="w-10 py-2 pr-2 align-top">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="mt-0.5"
-          disabled={!canDelete}
-          aria-label={t("workspace.analysis.dashboards.delete_page", { page: page.name })}
-          onClick={() => onDeletePage(page.id)}>
-          <TrashIcon />
-        </Button>
+        <TooltipRenderer tooltipContent={t("workspace.analysis.dashboards.delete_page", { page: page.name })}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="mt-0.5"
+            disabled={!canDelete}
+            aria-label={t("workspace.analysis.dashboards.delete_page", { page: page.name })}
+            onClick={() => onDeletePage(page.id)}>
+            <TrashIcon />
+          </Button>
+        </TooltipRenderer>
       </td>
     </tr>
   );

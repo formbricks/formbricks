@@ -238,7 +238,7 @@ export function SegmentSettings({
                     void handleUpdateSegment();
                   }}
                   type="submit">
-                  {t("common.save_changes")}
+                  {t("common.save")}
                 </Button>
               </>
             )}

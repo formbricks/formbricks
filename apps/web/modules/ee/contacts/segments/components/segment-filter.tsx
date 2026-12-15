@@ -65,6 +65,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { AddFilterModal } from "./add-filter-modal";
 import { AttributeValueInput } from "./attribute-value-input";
 import { DateFilterValue } from "./date-filter-value";
@@ -195,16 +196,19 @@ export function SegmentFilterItemContextMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Button
-        size="icon"
-        disabled={viewOnly}
-        onClick={() => {
-          if (viewOnly) return;
-          onDeleteFilter(filterId);
-        }}
-        variant="outline">
-        <Trash2 className={cn("h-4 w-4 cursor-pointer", viewOnly && "cursor-not-allowed")} />
-      </Button>
+      <TooltipRenderer tooltipContent={t("workspace.segments.delete_filter")}>
+        <Button
+          size="icon"
+          disabled={viewOnly}
+          onClick={() => {
+            if (viewOnly) return;
+            onDeleteFilter(filterId);
+          }}
+          variant="outline"
+          aria-label={t("workspace.segments.delete_filter")}>
+          <Trash2 className={cn("h-4 w-4 cursor-pointer", viewOnly && "cursor-not-allowed")} />
+        </Button>
+      </TooltipRenderer>
     </div>
   );
 }

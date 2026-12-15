@@ -1,8 +1,33 @@
 import type { TFunction } from "i18next";
+import { CircleCheckIcon, type LucideIcon, PauseIcon, PlayIcon, RotateCcwIcon } from "lucide-react";
 import type { TSurveyStatus } from "@formbricks/types/surveys/types";
+import type { TStatusBadgeStatus } from "@/modules/ui/components/survey-status-indicator/lib/status-badge";
 
-// The status control of a published survey (D3): a button that names the change, with the other change
-// behind its arrow, and a toast that repeats the verb.
+// Where a survey stands and how it changes: the status its badge names, the changes its status control
+// offers (a button that names the change, with the other change behind its arrow, or the same changes in
+// the survey list's row menu), and the toast that repeats the verb.
+
+/**
+ * The status a survey's badge names, the same in the list, the summary and a contact's responses. An
+ * archived survey reads Archived whatever its status; a paused survey with a publish date reads Scheduled.
+ */
+export const getSurveyBadgeStatus = (survey: {
+  status: TSurveyStatus;
+  publishOn?: Date | string | null;
+  archivedAt?: Date | string | null;
+}): TStatusBadgeStatus => {
+  if (survey.archivedAt) return "archived";
+  switch (survey.status) {
+    case "draft":
+      return "draft";
+    case "inProgress":
+      return "active";
+    case "paused":
+      return survey.publishOn ? "scheduled" : "paused";
+    case "completed":
+      return "closed";
+  }
+};
 
 export type TSurveyStatusAction = "pause" | "resume" | "reopen" | "close";
 
@@ -38,6 +63,14 @@ export const getSurveyStatusActions = (status: TSurveyStatus): TSurveyStatusActi
     case "draft":
       return [];
   }
+};
+
+/** The icon before a change where it sits in a menu. */
+export const SURVEY_STATUS_ACTION_ICONS: Record<TSurveyStatusAction, LucideIcon> = {
+  pause: PauseIcon,
+  resume: PlayIcon,
+  reopen: RotateCcwIcon,
+  close: CircleCheckIcon,
 };
 
 export const getSurveyStatusActionLabel = (action: TSurveyStatusAction, t: TFunction): string => {

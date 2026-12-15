@@ -133,6 +133,7 @@ export const MatrixSortableItem = ({
               variant="secondary"
               size="icon"
               className="ml-2"
+              aria-label={t("common.delete")}
               disabled={isDeleteLocked}
               onClick={(e) => {
                 e.preventDefault();

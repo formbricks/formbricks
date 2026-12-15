@@ -25,6 +25,7 @@ import { workspaceSettingsPath } from "@/modules/settings/lib/routes";
 import { actionToast } from "@/modules/ui/components/action-toast";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useBeforeUnloadPrompt } from "@/modules/ui/hooks/use-before-unload-prompt";
 import { useCreativeResource, useUpdateCreative } from "../../hooks/use-creative-editor";
 import { useCreativeStatusChange } from "../../hooks/use-creative-status-change";
@@ -63,7 +64,7 @@ import {
 import { keepSaveFromGoingLive, toSurveyStates } from "../../lib/save-status";
 import { CREATIVE_CSS_SCOPE, getCreativeStyle } from "../../lib/style";
 import { type TCreativeDevice, toStyleSource, withTheme } from "../../lib/styling-form";
-import { getSummaryStatusControl } from "../../lib/summary";
+import { canChangeCreativeStatus } from "../../lib/summary";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
 import { LastOpenerConfirmationModal } from "../last-opener-confirmation-modal";
@@ -350,18 +351,20 @@ export const CreativeEditor = ({
   const isSaving = updateCreative.isPending;
   // One write at a time: a save decides on the status the menu may be changing.
   const isBusy = isSaving || statusChange.isPending;
-  // Like the summary: a published creative's menu (Active · Paused · Closed); a Draft goes live with Publish.
-  const statusControl = getSummaryStatusControl(creative, isReadOnly);
+  // Like the summary: a published creative gets a status button; a Draft goes live with Publish.
+  const canChangeStatus = canChangeCreativeStatus(creative, isReadOnly);
   const displayState = { status: creative.displayStatus, reason: creative.displayStatusReason };
 
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4">
-        <Button variant="ghost" size="icon" className="size-8 shrink-0 text-slate-600" asChild>
-          <Link href={getCreativesPath(workspaceId)} aria-label={t("common.back")}>
-            <ArrowLeftIcon />
-          </Link>
-        </Button>
+        <TooltipRenderer tooltipContent={t("common.back")}>
+          <Button variant="ghost" size="icon" className="size-8 shrink-0 text-slate-600" asChild>
+            <Link href={getCreativesPath(workspaceId)} aria-label={t("common.back")}>
+              <ArrowLeftIcon />
+            </Link>
+          </Button>
+        </TooltipRenderer>
         <div className="flex min-w-0 items-center gap-1">
           <CreativeTypeIcon type={creative.type} />
           <input
@@ -377,7 +380,7 @@ export const CreativeEditor = ({
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <CreativeStatusPill state={displayState} size="normal" />
-          {statusControl.kind === "select" && (
+          {canChangeStatus && (
             <CreativeStatusAction
               creative={creative}
               disabled={isBusy}

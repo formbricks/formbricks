@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import type { TCreativeStatus } from "../lib/display-status";
 import {
-  type TStatusChangeOutcome,
-  type TSummaryDisplayStatus,
+  type TStatusChangeMessage,
   type TSummaryStatus,
+  getStatusChangeMessage,
   getStatusChangeOutcome,
 } from "../lib/summary";
 import { useUpdateCreative } from "./use-creative-editor";
@@ -23,8 +23,10 @@ export const useCreativeStatusChange = (creativeId: string) => {
   const update = useUpdateCreative(creativeId);
   const reasons = useCreativeStatusReasonText();
 
-  const outcomeMessages: Record<TStatusChangeOutcome["message"], string> = {
+  const messages: Record<TStatusChangeMessage, string> = {
     active: t("workspace.creatives.summary.toast_active"),
+    resumed: t("workspace.creatives.summary.toast_resumed"),
+    reopened: t("workspace.creatives.summary.toast_reopened"),
     scheduled: t("workspace.creatives.summary.toast_scheduled"),
     paused: t("workspace.creatives.summary.toast_paused"),
     closed: t("workspace.creatives.summary.toast_closed"),
@@ -34,13 +36,6 @@ export const useCreativeStatusChange = (creativeId: string) => {
     actionMissing: reasons.actionMissing,
   };
 
-  // Turning it back on repeats the verb that did it, when the caller knows what it was.
-  const getSuccessMessage = (message: TSummaryDisplayStatus, from: TCreativeStatus | undefined) => {
-    if (message === "active" && from === "paused") return t("workspace.creatives.summary.toast_resumed");
-    if (message === "active" && from === "completed") return t("workspace.creatives.summary.toast_reopened");
-    return outcomeMessages[message];
-  };
-
   /** `from` is the author's status before the change, for the toast's verb. */
   const changeStatus = (status: TSummaryStatus, from?: TCreativeStatus) =>
     update.mutate(
@@ -48,8 +43,9 @@ export const useCreativeStatusChange = (creativeId: string) => {
       {
         onSuccess: (updated) => {
           const outcome = getStatusChangeOutcome(status, updated);
-          if (outcome.kind === "success") toast.success(getSuccessMessage(outcome.message, from));
-          else toast(outcomeMessages[outcome.message], { duration: 6000 });
+          const message = messages[getStatusChangeMessage(outcome, from)];
+          if (outcome.kind === "success") toast.success(message);
+          else toast(message, { duration: 6000 });
         },
         onError: (error) =>
           toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"))),

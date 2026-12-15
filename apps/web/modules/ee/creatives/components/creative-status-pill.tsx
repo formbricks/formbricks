@@ -6,8 +6,9 @@ import { useCreativeStatusReasonText } from "../hooks/use-creative-status-reason
 import type { TCreativeDisplayState } from "../lib/display-status";
 
 /**
- * The status badge creatives share with surveys, workflows and responses. When the schedule, the
- * Destination or the survey it opens decide what it shows, the reason is on hover.
+ * The status badge creatives share with surveys, workflows and responses; a creative's display statuses
+ * carry the shared statuses' names. When the schedule, the Destination or the survey it opens decide what
+ * it shows, the reason is on hover.
  */
 export const CreativeStatusPill = ({
   state,
@@ -18,7 +19,7 @@ export const CreativeStatusPill = ({
 
   return (
     <TooltipRenderer shouldRender={!!reason} tooltipContent={reason} triggerClass="inline-flex cursor-help">
-      <StatusBadge kind="creative" status={state.status} size={size} />
+      <StatusBadge status={state.status} size={size} />
       {reason && <span className="sr-only">{reason}</span>}
     </TooltipRenderer>
   );

@@ -42,9 +42,9 @@ import {
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 const EXAMPLE_BODY = '{"customer":{"email":"jane@example.com"}}';
 
@@ -164,15 +164,17 @@ const ExampleRequest = ({ url }: Readonly<{ url: string }>) => {
       <pre className="py-2.5 pr-10 pl-3 font-mono text-[11px] leading-5 break-all whitespace-pre-wrap text-slate-100">
         {buildCurl(maskWebhookSecretUrl(url))}
       </pre>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="absolute top-1 right-1 text-slate-300 hover:bg-slate-800 hover:text-white"
-        aria-label={t("workspace.workflows.webhook_curl_copy")}
-        onClick={() => void copyCurl()}>
-        <CopyIcon />
-      </Button>
+      <TooltipRenderer tooltipContent={t("workspace.workflows.webhook_curl_copy")}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="absolute top-1 right-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+          aria-label={t("workspace.workflows.webhook_curl_copy")}
+          onClick={() => void copyCurl()}>
+          <CopyIcon />
+        </Button>
+      </TooltipRenderer>
     </div>
   );
 };
@@ -590,7 +592,7 @@ const PayloadActions = ({
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   return (
     <div className="flex shrink-0 items-center gap-0.5">
-      <InfoTooltipRenderer tooltipContent={t("workspace.workflows.webhook_payload_reset")}>
+      <TooltipRenderer tooltipContent={t("workspace.workflows.webhook_payload_reset")}>
         <Button
           type="button"
           variant="ghost"
@@ -601,15 +603,15 @@ const PayloadActions = ({
           onClick={() => setIsResetConfirmOpen(true)}>
           <RotateCcwIcon />
         </Button>
-      </InfoTooltipRenderer>
+      </TooltipRenderer>
       {/* Not a control: when it was saved, in the tooltip and, for screen readers, as text. */}
-      <InfoTooltipRenderer tooltipContent={savedLabel}>
+      <TooltipRenderer tooltipContent={savedLabel}>
         <span className="flex size-7 items-center justify-center text-slate-400">
           <SaveIcon className="size-4" aria-hidden />
           <span className="sr-only">{savedLabel}</span>
         </span>
-      </InfoTooltipRenderer>
-      <InfoTooltipRenderer tooltipContent={t("common.edit")}>
+      </TooltipRenderer>
+      <TooltipRenderer tooltipContent={t("common.edit")}>
         <Button
           type="button"
           variant="ghost"
@@ -620,7 +622,7 @@ const PayloadActions = ({
           onClick={() => onViewChange(isEditing ? "variables" : "json")}>
           <PencilIcon />
         </Button>
-      </InfoTooltipRenderer>
+      </TooltipRenderer>
       {/* Reset deletes the payload enabling needs and the last call, so it asks first, as Regenerate does. */}
       <ConfirmationModal
         open={isResetConfirmOpen}

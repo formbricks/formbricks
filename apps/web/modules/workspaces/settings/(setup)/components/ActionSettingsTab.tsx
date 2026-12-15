@@ -172,7 +172,7 @@ export const ActionSettingsTab = ({
             {isReadOnly ? null : (
               <div className="flex gap-x-2">
                 <Button type="submit" loading={isUpdatingAction} disabled={!isDirty}>
-                  {t("common.save_changes")}
+                  {t("common.save")}
                 </Button>
               </div>
             )}

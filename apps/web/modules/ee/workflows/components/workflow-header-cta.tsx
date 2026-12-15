@@ -20,7 +20,6 @@ import { useWorkflowBuilder } from "@/modules/ee/workflows/hooks/use-workflow-bu
 import { summarizeValidationProblems, trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
 import { deleteWorkflow } from "@/modules/ee/workflows/lib/api-client";
-import { getWorkflowStatusBadge } from "@/modules/ee/workflows/lib/display";
 import {
   setWorkflowDefinitionAtom,
   workflowAtom,
@@ -37,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { getStatusBadge } from "@/modules/ui/components/survey-status-indicator";
 
 interface WorkflowHeaderCtaProps {
   workflowId: string;
@@ -138,7 +138,7 @@ export const WorkflowHeaderCta = ({
             size="sm"
             loading={builder.isTransitioning}
             disabled={isReadOnly || isTransitioning || isDeleting}>
-            {getWorkflowStatusBadge(workflow.status, t).label}
+            {getStatusBadge(workflow.status, t).label}
             <ChevronDownIcon />
           </Button>
         </DropdownMenuTrigger>

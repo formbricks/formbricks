@@ -1,9 +1,31 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
-import { getSurveyStatusActionLabel, getSurveyStatusActions, getSurveyStatusToast } from "./status-change";
+import {
+  getSurveyBadgeStatus,
+  getSurveyStatusActionLabel,
+  getSurveyStatusActions,
+  getSurveyStatusToast,
+} from "./status-change";
 
 // Identity translator, so each case checks the key the toast or label reads.
 const t = ((key: string) => key) as unknown as TFunction;
+
+describe("getSurveyBadgeStatus", () => {
+  test.each([
+    ["draft", null, null, "draft"],
+    ["inProgress", null, null, "active"],
+    ["paused", null, null, "paused"],
+    ["paused", new Date("2026-12-20"), null, "scheduled"],
+    ["completed", null, null, "closed"],
+    ["inProgress", null, new Date("2026-12-01"), "archived"],
+    ["paused", new Date("2026-12-20"), new Date("2026-12-01"), "archived"],
+  ] as const)(
+    "names a %s survey (publish date %s, archived %s) %s",
+    (status, publishOn, archivedAt, badge) => {
+      expect(getSurveyBadgeStatus({ status, publishOn, archivedAt })).toBe(badge);
+    }
+  );
+});
 
 describe("getSurveyStatusActions", () => {
   test("offers Pause first on an active survey, with Close behind it", () => {

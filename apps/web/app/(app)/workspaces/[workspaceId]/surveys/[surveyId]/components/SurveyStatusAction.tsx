@@ -1,6 +1,5 @@
 "use client";
 
-import { CircleCheckIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
@@ -12,6 +11,7 @@ import { SurveyStatusChangeDialog } from "@/modules/ee/creatives/components/surv
 import { useSurveyStatusChangeWithCreatives } from "@/modules/ee/creatives/hooks/use-survey-linked-creatives";
 import { saveSurvey } from "@/modules/survey/editor/lib/api-client";
 import {
+  SURVEY_STATUS_ACTION_ICONS,
   getSurveyStatusActionLabel,
   getSurveyStatusActions,
   getSurveyStatusToast,
@@ -19,7 +19,7 @@ import {
 import { StatusActionButton } from "@/modules/ui/components/survey-status-indicator";
 
 /**
- * The summary's status control (D3): a button that names the change ("Pause survey", "Resume survey",
+ * The summary's status control: a button that names the change ("Pause survey", "Resume survey",
  * "Reopen survey"), with "Close survey" behind its arrow. The status itself is the badge beside the title.
  */
 export const SurveyStatusAction = () => {
@@ -67,7 +67,7 @@ export const SurveyStatusAction = () => {
   const actions = getSurveyStatusActions(survey.status).map(({ action, to }) => ({
     id: action,
     label: getSurveyStatusActionLabel(action, t),
-    icon: action === "close" ? CircleCheckIcon : undefined,
+    icon: SURVEY_STATUS_ACTION_ICONS[action],
     onSelect: () => {
       void statusChange.requestStatusChange(to);
     },

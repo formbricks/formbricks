@@ -8,7 +8,7 @@ import { ActionMenuButton, type ActionMenuButtonItem } from "@/modules/ui/compon
 import { AiIcon } from "@/modules/ui/components/ai";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import type { TActiveTopicJob } from "../lib/active-job";
 
 type TRunButtonProps = {
@@ -146,7 +146,7 @@ export const TaxonomyControls = ({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {knowledgeGraph && (
-          <InfoTooltipRenderer tooltipContent={knowledgeGraphLabel}>
+          <TooltipRenderer tooltipContent={knowledgeGraphLabel}>
             {canManageDatasets ? (
               <Button variant="secondary" size="icon" asChild>
                 <Link href={knowledgeGraph.href} aria-label={knowledgeGraphLabel}>
@@ -159,9 +159,9 @@ export const TaxonomyControls = ({
                 <LibraryIcon className="size-4" />
               </Button>
             )}
-          </InfoTooltipRenderer>
+          </TooltipRenderer>
         )}
-        <InfoTooltipRenderer tooltipContent={datasetLabel}>
+        <TooltipRenderer tooltipContent={datasetLabel}>
           {canManageDatasets ? (
             <Button variant="secondary" size="icon" asChild>
               <Link href={datasetSettingsHref} aria-label={datasetLabel}>
@@ -173,7 +173,7 @@ export const TaxonomyControls = ({
               <FoldersIcon className="size-4" />
             </Button>
           )}
-        </InfoTooltipRenderer>
+        </TooltipRenderer>
         <TaxonomyRunButton {...runButton} />
       </div>
     </div>

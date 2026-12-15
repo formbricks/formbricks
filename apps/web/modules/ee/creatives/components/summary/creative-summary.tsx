@@ -23,7 +23,7 @@ import { useCreativeStatusChange } from "../../hooks/use-creative-status-change"
 import { useCreativeStats } from "../../hooks/use-creative-summary";
 import type { TCreativeResource } from "../../lib/editor-form";
 import { getCreativeEditPath } from "../../lib/paths";
-import { getSummaryStatusControl } from "../../lib/summary";
+import { canChangeCreativeStatus } from "../../lib/summary";
 import { getUiLocale } from "../../lib/ui-locale";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
@@ -98,7 +98,7 @@ export const CreativeSummary = ({
     }
   };
 
-  const statusControl = getSummaryStatusControl(creative, isReadOnly);
+  const canChangeStatus = canChangeCreativeStatus(creative, isReadOnly);
   const state = { status: creative.displayStatus, reason: creative.displayStatusReason };
 
   let body: ReactNode;
@@ -131,7 +131,7 @@ export const CreativeSummary = ({
         }
         cta={
           <div className="flex shrink-0 items-center gap-x-1.5">
-            {statusControl.kind === "select" && (
+            {canChangeStatus && (
               <CreativeStatusAction
                 creative={creative}
                 loading={statusChange.isPending}

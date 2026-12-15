@@ -505,7 +505,9 @@ export const ResponseOptionsCard = ({
               <div className="flex w-full items-center gap-1">
                 <div className="text-center">
                   <p className="mx-2">0.1</p>
-                  <p className="mx-2 text-xs text-slate-500">Lenient</p>
+                  <p className="mx-2 text-xs text-slate-500">
+                    {t("workspace.surveys.edit.spam_protection_threshold_lenient")}
+                  </p>
                 </div>
 
                 <Slider
@@ -520,7 +522,9 @@ export const ResponseOptionsCard = ({
                 />
                 <div className="text-center">
                   <p className="mx-2">0.9</p>
-                  <p className="mx-2 text-xs text-slate-500">Strict</p>
+                  <p className="mx-2 text-xs text-slate-500">
+                    {t("workspace.surveys.edit.spam_protection_threshold_strict")}
+                  </p>
                 </div>
               </div>
               <Alert variant="warning" size="default" className="w-fill mt-2 text-sm" alertRole="status">

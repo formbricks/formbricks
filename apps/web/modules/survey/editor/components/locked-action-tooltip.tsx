@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface LockedActionTooltipProps {
@@ -18,7 +17,7 @@ interface LockedActionTooltipProps {
  */
 export const LockedActionTooltip = ({ tooltipContent, isLocked, children }: LockedActionTooltipProps) =>
   isLocked ? (
-    <InfoTooltipRenderer tooltipContent={tooltipContent}>{children}</InfoTooltipRenderer>
+    <TooltipRenderer tooltipContent={tooltipContent}>{children}</TooltipRenderer>
   ) : (
     <TooltipRenderer tooltipContent={tooltipContent}>{children}</TooltipRenderer>
   );

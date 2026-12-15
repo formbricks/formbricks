@@ -31,7 +31,7 @@ interface StatusActionButtonProps {
 }
 
 /**
- * The control beside a status badge where the status can change (D3): a `secondary` button that names the
+ * The control beside a status badge where the status can change: a `secondary` button that names the
  * change ("Pause survey"), split with an arrow that holds the other changes ("Close survey"). Secondary,
  * so the page's one primary button stays the only dark one. Renders nothing when no change is offered.
  */

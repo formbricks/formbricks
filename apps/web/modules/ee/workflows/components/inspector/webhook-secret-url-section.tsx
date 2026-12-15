@@ -17,8 +17,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { InfoTooltip, InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
+import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 const SECRET_URL_FIELD_ID = "workflow-webhook-secret-url";
 
@@ -75,7 +76,7 @@ export const WebhookSecretUrlSection = ({
       }
       aside={
         <div className="flex items-center gap-1">
-          <InfoTooltipRenderer tooltipContent={t("workspace.workflows.webhook_url_copy")}>
+          <TooltipRenderer tooltipContent={t("workspace.workflows.webhook_url_copy")}>
             <Button
               type="button"
               variant="ghost"
@@ -85,7 +86,7 @@ export const WebhookSecretUrlSection = ({
               onClick={() => void copy()}>
               <CopyIcon />
             </Button>
-          </InfoTooltipRenderer>
+          </TooltipRenderer>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

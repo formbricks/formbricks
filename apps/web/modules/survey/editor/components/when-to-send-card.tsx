@@ -13,7 +13,7 @@ import { getTeamPermissionFlags } from "@/modules/ee/teams/utils/teams";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
 import { ShowConditionsBlock } from "@/modules/show-conditions/components/show-conditions-block";
 import { AddActionModal } from "@/modules/survey/editor/components/add-action-modal";
-import { useSettingsCardIssues } from "@/modules/survey/editor/hooks/use-settings-card";
+import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
 import { getTriggerSummary } from "@/modules/survey/editor/lib/settings-cards";
 import { ActionClassInfo } from "@/modules/ui/components/action-class-info";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
@@ -39,29 +39,6 @@ interface WhenToSendCardProps {
 }
 
 const NO_CREATIVES: readonly TSurveyLinkedCreative[] = [];
-
-/**
- * The card's open state, adjusted during render: an app survey starts expanded, switching to a link
- * survey collapses it, and an error appearing on it (a missing trigger, or another field a refused
- * publish flagged) expands it — a collapsed card cannot show the user what to fix.
- */
-const useWhenToSendCardOpen = (surveyType: TSurvey["type"], showError: boolean) => {
-  const [open, setOpen] = useState(surveyType === "app");
-
-  const [seenSurveyType, setSeenSurveyType] = useState(surveyType);
-  if (surveyType !== seenSurveyType) {
-    setSeenSurveyType(surveyType);
-    if (surveyType === "link") setOpen(false);
-  }
-
-  const [wasShowingError, setWasShowingError] = useState(false);
-  if (showError !== wasShowingError) {
-    setWasShowingError(showError);
-    if (showError) setOpen(true);
-  }
-
-  return [open, setOpen] as const;
-};
 
 export const WhenToSendCard = ({
   workspaceId,
@@ -204,7 +181,8 @@ export const WhenToSendCard = ({
   const otherIssues = useSettingsCardIssues("trigger").filter((issue) => issue.field !== "trigger");
   const hasCardError = showError || otherIssues.length > 0;
 
-  const [open, setOpen] = useWhenToSendCardOpen(localSurvey.type, hasCardError);
+  // An app survey starts open; switching to a link survey folds the card; an error on it opens it.
+  const [open, setOpen] = useSettingsCardOpen(localSurvey.type === "app", hasCardError, localSurvey.type);
 
   if (localSurvey.type === "link") {
     return null; // Hide card completely

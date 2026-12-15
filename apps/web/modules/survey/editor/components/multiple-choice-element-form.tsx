@@ -34,8 +34,8 @@ import {
 import { findOptionUse } from "@/modules/survey/editor/lib/utils";
 import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import { Button } from "@/modules/ui/components/button";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface MultipleChoiceElementFormProps {
   readonly localSurvey: TSurvey;
@@ -359,7 +359,7 @@ export const MultipleChoiceElementForm = ({
                   </Button>
                 );
               })}
-              <InfoTooltipRenderer
+              <TooltipRenderer
                 shouldRender={lock.isTypeLocked}
                 tooltipContent={t("workspace.surveys.edit.bulk_edit_locked")}>
                 <Button
@@ -370,7 +370,7 @@ export const MultipleChoiceElementForm = ({
                   onClick={() => setIsBulkEditOpen(true)}>
                   {bulkEditButtonLabel}
                 </Button>
-              </InfoTooltipRenderer>
+              </TooltipRenderer>
               <CarryForwardSelect
                 localSurvey={localSurvey}
                 element={element}

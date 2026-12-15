@@ -430,7 +430,7 @@ export const generateResponseTableColumns = (
     header: () => <div className="gap-x-1.5">{t("common.status")}</div>,
     cell: ({ row }) => {
       const status = responseStatus(row.original.status, row.original.outcome);
-      return <StatusBadge kind="response" status={status} />;
+      return <StatusBadge status={status} />;
     },
   };
 

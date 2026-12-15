@@ -8,7 +8,7 @@ import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { DropdownMenuItem } from "@/modules/ui/components/dropdown-menu";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { hasLockedTranslations } from "../lib/published-translation-lock";
 import type { TranslatableString } from "../lib/types";
 import {
@@ -108,14 +108,14 @@ export const useDefaultLanguageChange = ({
   const isDefaultChangeLocked = !canSwapDefault && hasLockedTranslations(persistedSurvey);
 
   const renderDefaultChangeItem = (label: string, onSelect: () => void) => (
-    <InfoTooltipRenderer
+    <TooltipRenderer
       shouldRender={isDefaultChangeLocked}
       triggerClass="block"
       tooltipContent={t("workspace.surveys.edit.change_default_locked")}>
       <DropdownMenuItem disabled={isDefaultChangeLocked} onClick={onSelect}>
         {label}
       </DropdownMenuItem>
-    </InfoTooltipRenderer>
+    </TooltipRenderer>
   );
 
   const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string, swapped: TSurvey) => {

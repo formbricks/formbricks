@@ -114,14 +114,9 @@ import {
   FlowOutlineRow,
   FlowOutlineSectionLabel,
 } from "@/modules/ui/components/flow-outline";
-import {
-  InfoTooltip,
-  InfoTooltipContent,
-  InfoTooltipRenderer,
-  TruncationTooltip,
-} from "@/modules/ui/components/info-tooltip";
+import { InfoTooltip, InfoTooltipContent, TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { InputCombobox } from "@/modules/ui/components/input-combo-box";
-import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { Tooltip, TooltipProvider, TooltipRenderer, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 interface FlowViewProps {
   readonly localSurvey: TSurvey;
@@ -698,7 +693,7 @@ export const FlowView = ({
           </DropdownMenuItem>
         ))}
         {/* Greyed out, it says why on hover: the item itself takes no pointer events. */}
-        <InfoTooltipRenderer
+        <TooltipRenderer
           shouldRender={blockShowIfBlocker !== null}
           tooltipContent={blockShowIfBlocker}
           triggerClass="block">
@@ -715,7 +710,7 @@ export const FlowView = ({
             onClick={() => addShowIf(`block:${block.id}`)}>
             {t("workspace.surveys.edit.flow.show_block_if")}
           </DropdownMenuItem>
-        </InfoTooltipRenderer>
+        </TooltipRenderer>
       </DropdownMenuContent>
     </DropdownMenu>
   );
