@@ -359,7 +359,7 @@ const BlockCardComponent = ({
           variant="ghost"
           size="icon-sm"
           // Keeps the handle's bare look on the dark sidebar: white icon, no hover fill, no padding box.
-          className="size-auto text-white opacity-0 group-hover:opacity-100 not-disabled:not-aria-disabled:hover:cursor-move not-disabled:not-aria-disabled:hover:bg-transparent not-disabled:not-aria-disabled:hover:text-white"
+          className="size-auto text-white opacity-0 group-hover:opacity-100 hover:cursor-move not-disabled:not-aria-disabled:hover:bg-transparent not-disabled:not-aria-disabled:hover:text-white"
           aria-label={t("workspace.surveys.edit.drag_to_reorder_block")}>
           <GripIcon className="size-4" />
         </Button>
