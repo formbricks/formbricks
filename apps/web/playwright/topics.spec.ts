@@ -24,9 +24,7 @@ const saveTopic = async (page: Page, action: string, label?: string, destination
         response.url().includes("/api/v3/taxonomy/topics") && response.request().method() !== "GET",
       { timeout: 20_000 }
     ),
-    dialog
-      .getByRole("button", { name: action === "Remove" ? "Remove" : "Save changes", exact: true })
-      .click(),
+    dialog.getByRole("button", { name: action === "Remove" ? "Remove" : "Save", exact: true }).click(),
   ]);
   expect(response.ok()).toBe(true);
   expect((await response.json()).data.revision).toBeGreaterThan(1);

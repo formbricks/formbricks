@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "Reimportar dados históricos?",
       "reimport_no_survey_mapped": "Esta fonte não tem uma pesquisa mapeada, então não há nada para reimportar.",
       "request_feedback_source": "Solicitar integração de fonte",
-      "save_changes": "Salvar alterações",
       "select_a_survey_to_see_questions": "Selecione uma pesquisa para ver suas perguntas",
       "select_a_value": "Selecione um valor...",
       "select_feedback_directory": "Selecionar um conjunto de dados",

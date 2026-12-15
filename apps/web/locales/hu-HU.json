@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "Kívánja újraimportálni a korábbi adatokat?",
       "reimport_no_survey_mapped": "Ez a forrás nem rendelkezik leképezett kérdőívvel, így nincs mit újraimportálni.",
       "request_feedback_source": "Forrásintegráció kérése",
-      "save_changes": "Változtatások mentése",
       "select_a_survey_to_see_questions": "Kérdőív kiválasztása a kérdései megtekintéséhez",
       "select_a_value": "Érték kiválasztása…",
       "select_feedback_directory": "Adathalmaz kiválasztása",

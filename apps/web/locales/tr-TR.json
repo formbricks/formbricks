@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "Geçmiş veriler yeniden içe aktarılsın mı?",
       "reimport_no_survey_mapped": "Bu kaynakla eşleştirilmiş bir anket yok, bu yüzden yeniden içe aktarılacak bir şey yok.",
       "request_feedback_source": "Kaynak entegrasyonu talep et",
-      "save_changes": "Değişiklikleri kaydet",
       "select_a_survey_to_see_questions": "Sorularını görmek için bir anket seç",
       "select_a_value": "Bir değer seç...",
       "select_feedback_directory": "Bir veri kümesi seç",

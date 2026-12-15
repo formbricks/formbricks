@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "要重新匯入歷史資料嗎？",
       "reimport_no_survey_mapped": "此資料來源尚未對應問卷，因此無法重新匯入。",
       "request_feedback_source": "申請新增來源整合",
-      "save_changes": "儲存變更",
       "select_a_survey_to_see_questions": "請選擇問卷以查看其問題",
       "select_a_value": "請選擇一個值...",
       "select_feedback_directory": "選擇資料集",

@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "過去のデータを再インポートしますか？",
       "reimport_no_survey_mapped": "このソースにはアンケートがマッピングされていないため、再インポートするものがありません。",
       "request_feedback_source": "ソース統合をリクエスト",
-      "save_changes": "変更を保存",
       "select_a_survey_to_see_questions": "アンケートを選択して質問を表示",
       "select_a_value": "値を選択...",
       "select_feedback_directory": "データセットを選択",

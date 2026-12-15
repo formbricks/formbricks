@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "Historische Daten erneut importieren?",
       "reimport_no_survey_mapped": "Diese Quelle hat keine verknüpfte Umfrage, daher gibt es nichts zu importieren.",
       "request_feedback_source": "Quellen-Integration anfragen",
-      "save_changes": "Änderungen speichern",
       "select_a_survey_to_see_questions": "Wähle eine Umfrage aus, um ihre Fragen zu sehen",
       "select_a_value": "Wähle einen Wert aus...",
       "select_feedback_directory": "Datensatz auswählen",

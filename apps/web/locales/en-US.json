@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "Re-import historic data?",
       "reimport_no_survey_mapped": "This source has no survey mapped, so there is nothing to re-import.",
       "request_feedback_source": "Request source integration",
-      "save_changes": "Save changes",
       "select_a_survey_to_see_questions": "Select a survey to see its questions",
       "select_a_value": "Select a value…",
       "select_feedback_directory": "Select a dataset",

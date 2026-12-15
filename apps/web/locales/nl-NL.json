@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "Historische gegevens opnieuw importeren?",
       "reimport_no_survey_mapped": "Deze bron heeft geen gekoppelde enquête, dus er is niets om opnieuw te importeren.",
       "request_feedback_source": "Bronintegratie aanvragen",
-      "save_changes": "Wijzigingen opslaan",
       "select_a_survey_to_see_questions": "Selecteer een enquête om de vragen te zien",
       "select_a_value": "Selecteer een waarde...",
       "select_feedback_directory": "Selecteer een dataset",

@@ -334,7 +334,7 @@ export const WebhookSettingsTab = ({
           {!isReadOnly && (
             <div className="flex gap-x-2">
               <Button type="submit" loading={isUpdatingWebhook}>
-                {t("common.save_changes")}
+                {t("common.save")}
               </Button>
             </div>
           )}

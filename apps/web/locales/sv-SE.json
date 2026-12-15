@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "Importera historiska data igen?",
       "reimport_no_survey_mapped": "Denna källa har ingen enkät kopplad, så det finns inget att återimportera.",
       "request_feedback_source": "Begär källintegration",
-      "save_changes": "Spara ändringar",
       "select_a_survey_to_see_questions": "Välj en enkät för att se dess frågor",
       "select_a_value": "Välj ett värde...",
       "select_feedback_directory": "Välj ett dataset",

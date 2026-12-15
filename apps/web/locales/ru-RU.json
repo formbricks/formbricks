@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "Повторно импортировать исторические данные?",
       "reimport_no_survey_mapped": "К этому источнику не привязан опрос, поэтому нечего импортировать повторно.",
       "request_feedback_source": "Запросить интеграцию источника",
-      "save_changes": "Сохранить изменения",
       "select_a_survey_to_see_questions": "Выберите опрос, чтобы увидеть его вопросы",
       "select_a_value": "Выберите значение...",
       "select_feedback_directory": "Выбрать датасет",

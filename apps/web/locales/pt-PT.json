@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "Voltar a importar dados históricos?",
       "reimport_no_survey_mapped": "Esta fonte não tem nenhum inquérito associado, portanto não há nada para reimportar.",
       "request_feedback_source": "Solicitar integração de fonte",
-      "save_changes": "Guardar alterações",
       "select_a_survey_to_see_questions": "Seleciona um inquérito para ver as suas perguntas",
       "select_a_value": "Seleciona um valor...",
       "select_feedback_directory": "Selecionar um conjunto de dados",

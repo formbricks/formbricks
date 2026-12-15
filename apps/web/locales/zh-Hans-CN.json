@@ -6890,7 +6890,6 @@
       "reimport_historic_data_question": "重新导入历史数据？",
       "reimport_no_survey_mapped": "此数据源未映射问卷，因此没有可重新导入的内容。",
       "request_feedback_source": "请求来源集成",
-      "save_changes": "保存更改",
       "select_a_survey_to_see_questions": "请选择一个调查以查看其问题",
       "select_a_value": "选择一个值...",
       "select_feedback_directory": "选择数据集",
