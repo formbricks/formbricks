@@ -145,6 +145,8 @@ export const getContactsInSegment = reactCache(
       });
 
       return ok({
+        // The route builds each contact's link from this, so the survey is read once per request.
+        survey: { id: survey.id, singleUse: survey.singleUse },
         data: contactsWithAttributes,
         meta: {
           total: totalContacts,

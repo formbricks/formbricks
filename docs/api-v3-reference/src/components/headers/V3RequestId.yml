@@ -1,0 +1,4 @@
+required: true
+description: Request correlation ID.
+schema:
+  type: string

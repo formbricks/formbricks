@@ -3,7 +3,7 @@ import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/err
 import { can } from "@/lib/authorization";
 import { getOrganization, updateOrganization } from "@/lib/organization/service";
 import { getUserWorkspaces, getWorkspaces } from "@/lib/workspace/service";
-import { getIsAISmartToolsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { getOnboardingWorkspaceContext, selectOldestWorkspace } from "./onboarding-workspace";
 
 vi.mock("@/lib/authorization", () => ({
@@ -15,8 +15,8 @@ vi.mock("@/lib/organization/service", () => ({
   updateOrganization: vi.fn(),
 }));
 
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsAISmartToolsEnabled: vi.fn(),
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  isFeatureOn: vi.fn(),
 }));
 
 vi.mock("@/lib/workspace/service", () => ({
@@ -77,7 +77,7 @@ describe("onboarding-workspace", () => {
     vi.clearAllMocks();
     vi.mocked(can).mockResolvedValue(true);
     vi.mocked(getOrganization).mockResolvedValue(mockOrganization);
-    vi.mocked(getIsAISmartToolsEnabled).mockResolvedValue(true);
+    vi.mocked(isFeatureOn).mockResolvedValue(true);
     vi.mocked(updateOrganization).mockResolvedValue({
       ...mockOrganization,
       isAISmartToolsEnabled: true,
@@ -137,7 +137,7 @@ describe("onboarding-workspace", () => {
   });
 
   test("skips org update when not entitled", async () => {
-    vi.mocked(getIsAISmartToolsEnabled).mockResolvedValueOnce(false);
+    vi.mocked(isFeatureOn).mockResolvedValueOnce(false);
     vi.mocked(getUserWorkspaces).mockResolvedValueOnce([mockWorkspace]);
 
     await getOnboardingWorkspaceContext({ userId: "user1", organizationId: "org1" });
@@ -146,7 +146,7 @@ describe("onboarding-workspace", () => {
   });
 
   test("returns isAISmartToolsEntitled false when organization is not entitled", async () => {
-    vi.mocked(getIsAISmartToolsEnabled).mockResolvedValueOnce(false);
+    vi.mocked(isFeatureOn).mockResolvedValueOnce(false);
     vi.mocked(getUserWorkspaces).mockResolvedValueOnce([mockWorkspace]);
 
     const result = await getOnboardingWorkspaceContext({ userId: "user1", organizationId: "org1" });

@@ -14,7 +14,7 @@ const PopoverAnchor: React.FC<React.ComponentProps<typeof PopoverPrimitive.Ancho
 
 const PopoverContent: React.ForwardRefExoticComponent<
   React.PropsWithoutRef<React.ComponentProps<typeof PopoverPrimitive.Content>> &
-    React.RefAttributes<React.ElementRef<typeof PopoverPrimitive.Content>>
+    React.RefAttributes<React.ComponentRef<typeof PopoverPrimitive.Content>>
 > = React.forwardRef(({ className, align = "center", sideOffset = 4, ...props }, ref) => (
   <PopoverPrimitive.Portal>
     <PopoverPrimitive.Content

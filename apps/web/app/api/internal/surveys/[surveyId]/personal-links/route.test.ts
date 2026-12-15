@@ -81,7 +81,7 @@ describe("POST /api/internal/surveys/{surveyId}/personal-links", () => {
     const response = await generate();
 
     expect(response.status).toBe(200);
-    const { data } = await response.json();
+    const { data }: { data: { fileName: string; csvContent: string } } = await response.json();
     expect(data.fileName).toMatch(new RegExp(`^personal-links-${SURVEY_ID}-\\d+\\.csv$`));
     const [header, first, second] = data.csvContent.split("\n");
     expect(header).toBe('"Formbricks Contact ID","User ID","First Name","Last Name","Email","Personal Link"');

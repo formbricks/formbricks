@@ -87,7 +87,7 @@ describe("createSetupCheckoutSession", () => {
       "https://app.formbricks.com/workspaces/ws_1/settings/organization/billing",
       "org_1",
       {
-        targetPlan: "scale",
+        targetPlan: "pro",
         targetInterval: "monthly",
       }
     );
@@ -99,7 +99,7 @@ describe("createSetupCheckoutSession", () => {
         metadata: {
           organizationId: "org_1",
           subscriptionId: "sub_1",
-          targetPlan: "scale",
+          targetPlan: "pro",
           targetInterval: "monthly",
         },
       })

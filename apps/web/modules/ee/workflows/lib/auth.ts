@@ -19,15 +19,17 @@ export const getWorkflowsRouteAuth = async (workspaceId: string) => {
     notFound();
   }
 
-  // Workflows is an EE feature (Cloud plan entitlement / self-hosted EE license). Routes render an
-  // upgrade prompt instead of the feature when the organization is not entitled.
-  const isWorkflowsEnabled = await getIsWorkflowsEnabled(auth.organization.id);
+  // Workflows is never for sale online, so an organization without it has it Hidden: its pages are
+  // not found, with no upgrade prompt (ADR 0105, ENG-7846). This is the guard of the Workflows route
+  // layouts; the pages call it too, because they render in parallel with the layout.
+  if (!(await getIsWorkflowsEnabled(auth.organization.id))) {
+    notFound();
+  }
 
-  // Consumers only need these flags (plus the organization id for the upgrade prompt's billing
-  // link, and whether the viewer may open Organization settings › Directories); keep the contract narrow.
+  // Consumers only need these flags (plus the organization id for the display time zone, and whether
+  // the viewer may open Organization settings › Directories); keep the contract narrow.
   return {
     isReadOnly: auth.isReadOnly,
-    isWorkflowsEnabled,
     organizationId: auth.organization.id,
     isOwnerOrManager: auth.isOwner || auth.isManager,
   };

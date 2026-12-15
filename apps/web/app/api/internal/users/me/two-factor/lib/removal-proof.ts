@@ -33,7 +33,7 @@ export const keepRemovalProof = async (userId: string, digest: string): Promise<
   try {
     await cache.runRedisOperation((redis) =>
       redis.set(createCacheKey.twoFactor.removalProof(userId), digest, {
-        PX: TWO_FACTOR_REMOVAL_PROOF_TTL_MS,
+        expiration: { type: "PX", value: TWO_FACTOR_REMOVAL_PROOF_TTL_MS },
       })
     );
   } catch (error) {

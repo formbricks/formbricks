@@ -14,6 +14,16 @@ export type OnlineIndex = Readonly<{
 // fixture schema (online-upgrade.integration.test.ts, the contact-directory migration test) create the
 // columns this list reads: a new entry adds its columns there too.
 export const ONLINE_INDEXES: readonly OnlineIndex[] = [
+  {
+    name: "Workspace_knowledgeGraphId_organizationId_idx",
+    table: "Workspace",
+    columns: ["knowledgeGraphId", "organizationId"],
+  },
+  {
+    name: "FeedbackDirectory_knowledgeGraphId_organizationId_idx",
+    table: "FeedbackDirectory",
+    columns: ["knowledgeGraphId", "organizationId"],
+  },
   { name: "Response_created_at_id_idx", table: "Response", columns: ["created_at", "id"] },
   {
     name: "Response_surveyId_created_at_id_idx",
@@ -115,7 +125,10 @@ const readIndex = async (client: Client, index: OnlineIndex) => {
 };
 
 /** Autocommit statements on one connection: never CREATE/DROP CONCURRENTLY inside a transaction. */
-export const ensureOnlineIndexes = async (databaseUrl: string): Promise<void> => {
+export const ensureOnlineIndexes = async (
+  databaseUrl: string,
+  indexes: readonly OnlineIndex[] = ONLINE_INDEXES
+): Promise<void> => {
   const client = new Client({ ...getPgConnectionConfig(databaseUrl), connectionTimeoutMillis: 10_000 });
   try {
     await client.connect();
@@ -135,7 +148,7 @@ export const ensureOnlineIndexes = async (databaseUrl: string): Promise<void> =>
       if (Date.now() >= deadline) throw new Error("Timed out waiting for the online index builder");
       await delay(250);
     }
-    for (const index of ONLINE_INDEXES) {
+    for (const index of indexes) {
       const existing = await readIndex(client, index);
       if (existing?.valid) continue;
       if (existing) await client.query(`DROP INDEX CONCURRENTLY ${quote(index.name)}`);

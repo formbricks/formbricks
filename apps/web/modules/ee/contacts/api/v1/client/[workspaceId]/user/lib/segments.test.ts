@@ -10,7 +10,7 @@ import { getPersonSegmentIds, getSegments } from "./segments";
 
 vi.mock("@/lib/cache", () => ({
   cache: {
-    withCache: vi.fn(async (fn) => await fn()),
+    withCache: vi.fn(async (fn: () => Promise<unknown>) => await fn()),
   },
 }));
 

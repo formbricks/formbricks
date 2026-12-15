@@ -43,6 +43,18 @@ describe("takeChartDataTurn", () => {
     expect(order).toEqual(Array.from({ length: MAX_CHART_DATA_IN_FLIGHT + 3 }, (_, index) => index));
   });
 
+  test("keeps a null abort reason as the cause when a request arrives already cancelled", async () => {
+    const { request, releases } = tracker();
+    const busy = Array.from({ length: MAX_CHART_DATA_IN_FLIGHT }, () =>
+      takeChartDataTurn(undefined, request)
+    );
+    const cancelled = takeChartDataTurn(AbortSignal.abort(null), async () => "ran");
+    for (const release of releases) release();
+    await Promise.all(busy);
+
+    await expect(cancelled).rejects.toMatchObject({ name: "AbortError", cause: null });
+  });
+
   test("drops a waiting request whose signal aborts, without running it or blocking the next", async () => {
     const { request, releases } = tracker();
     const busy = Array.from({ length: MAX_CHART_DATA_IN_FLIGHT }, () =>

@@ -142,8 +142,17 @@ const composite = (name: string) =>
   load(
     readFileSync(fileURLToPath(new URL(`../../.github/actions/${name}/action.yml`, import.meta.url)), "utf8")
   ) as {
+    outputs?: Record<string, { value: string }>;
     runs: { steps: Step[] };
   };
+// The cloud and community candidates are built by the same composite actions from two workflows, so
+// each workflow's jobs ask only for their own registry's token scope.
+const candidateWorkflows = [
+  { name: "build-and-push-ecr", registry: "ecr", scope: "id-token" },
+  { name: "build-docker-candidate", registry: "ghcr", scope: "packages" },
+];
+const candidateStage = (name: string, stage: "build" | "merge") =>
+  workflow(name).jobs[stage].steps.find((step) => step.uses?.endsWith(`/${stage}-candidate-image`));
 
 describe("release promotion boundary", () => {
   test("logs in and tags the deployment-check image in GHCR using the declared environment", () => {
@@ -194,29 +203,49 @@ describe("release promotion boundary", () => {
     expect(build?.with?.load).toBe(true);
   });
 
-  test("uses run-specific tags in the selected release repository until validation", () => {
-    const candidate = workflow("build-docker-candidate");
-    const build = candidate.jobs.build.steps.find((step) => step.name === "Build native candidate");
-    expect(candidate.jobs.build.env?.CANDIDATE_REPOSITORY).toBe(
-      "${{ needs.prepare.outputs.candidate_repository }}"
-    );
-    expect(candidate.jobs.merge.env?.CANDIDATE_REPOSITORY).toBe(
-      candidate.jobs.build.env?.CANDIDATE_REPOSITORY
+  test("pushes run-specific tags until validation", () => {
+    const build = composite("build-candidate-image").runs.steps.find(
+      (step) => step.name === "Build native candidate"
     );
     expect(build?.with?.tags).toBe(
-      "${{ env.CANDIDATE_REPOSITORY }}:${{ env.CANDIDATE_TAG }}-${{ matrix.arch }}"
+      "${{ inputs.candidate_repository }}:${{ inputs.candidate_tag }}-${{ inputs.arch }}"
     );
     expect(build?.with?.push).toBe(true);
-    expect(candidate.jobs.merge.needs).toContain("build");
     expect(steps.some((step) => step.uses?.includes("build-push-action"))).toBe(false);
   });
 
-  test("rerunning a failed architecture retains the original preparation's candidate tags", () => {
-    const { jobs } = workflow("build-docker-candidate");
-    expect(jobs.build.env?.CANDIDATE_TAG).toBe("${{ needs.prepare.outputs.candidate_tag }}");
-    expect(jobs.merge.env?.CANDIDATE_TAG).toBe(jobs.build.env?.CANDIDATE_TAG);
-    expect(jobs.prepare.outputs?.candidate_tag).toBe("${{ steps.candidate.outputs.tag }}");
-  });
+  test.each(candidateWorkflows)(
+    "$name builds and merges in the release repository the preparation selected",
+    ({ name }) => {
+      const { jobs } = workflow(name);
+      for (const stage of ["build", "merge"] as const) {
+        expect(candidateStage(name, stage)?.with?.candidate_repository).toBe(
+          "${{ needs.prepare.outputs.candidate_repository }}"
+        );
+      }
+      expect(candidateStage(name, "build")?.with?.arch).toBe("${{ matrix.arch }}");
+      expect(jobs.merge.needs).toContain("build");
+      expect(jobs.prepare.outputs?.candidate_repository).toBe(
+        "${{ steps.prepare.outputs.candidate_repository }}"
+      );
+    }
+  );
+
+  test.each(candidateWorkflows)(
+    "$name: rerunning a failed architecture retains the original preparation's candidate tags",
+    ({ name }) => {
+      const { jobs } = workflow(name);
+      for (const stage of ["build", "merge"] as const) {
+        expect(candidateStage(name, stage)?.with?.candidate_tag).toBe(
+          "${{ needs.prepare.outputs.candidate_tag }}"
+        );
+      }
+      expect(jobs.prepare.outputs?.candidate_tag).toBe("${{ steps.prepare.outputs.candidate_tag }}");
+      expect(composite("prepare-docker-image").outputs?.candidate_tag.value).toBe(
+        "${{ steps.candidate-location.outputs.tag }}"
+      );
+    }
+  );
 
   test.each(["build-and-push-ecr", "release-docker-github", "release-docker-github-experimental"])(
     "%s gates promotion on both native architectures testing the same digest",
@@ -230,7 +259,7 @@ describe("release promotion boundary", () => {
       ]);
       expect(validation["runs-on"]).toBe("${{ matrix.runner }}");
       expect(promotion.needs).toContain("validate");
-      expect(promotion.needs).toContain(validation.needs);
+      for (const need of [validation.needs].flat()) expect(promotion.needs).toContain(need);
       expect(promotion.if).toBeUndefined();
       const smoke = validation.steps.find((step) => step.uses?.endsWith("/test-release-image"));
       const promote = promotion.steps.find((step) => step.uses?.endsWith("/promote-verified-image"));
@@ -300,11 +329,15 @@ describe("release promotion boundary", () => {
   );
 
   test("keeps explicit repair cache bypass", () => {
-    const build = workflow("build-docker-candidate").jobs.build.steps.find(
+    const build = composite("build-candidate-image").runs.steps.find(
       (step) => step.name === "Build native candidate"
     );
+    // A composite action's inputs are strings.
     expect(build?.with?.["no-cache-filters"]).toBe(
-      "${{ inputs.rebuild_application == true && 'installer,runner' || '' }}"
+      "${{ inputs.rebuild_application == 'true' && 'installer,runner' || '' }}"
+    );
+    expect(candidateStage("build-and-push-ecr", "build")?.with?.rebuild_application).toBe(
+      "${{ inputs.rebuild_application }}"
     );
   });
 
@@ -321,9 +354,7 @@ describe("release promotion boundary", () => {
     const directory = mkdtempSync(join(tmpdir(), "candidate-repository-"));
     const output = join(directory, "output");
     try {
-      const script = workflow("build-docker-candidate").jobs.prepare.steps.find(
-        (step) => step.id === "candidate"
-      )?.run;
+      const script = steps.find((step) => step.id === "candidate-location")?.run;
       expect(script).toBeTruthy();
       const result = spawnSync("/bin/bash", ["-c", script!], {
         encoding: "utf8",
@@ -345,13 +376,26 @@ describe("release promotion boundary", () => {
     }
   });
 
-  test("authenticates each stage against the selected registry with caller-scoped permissions", () => {
-    const candidate = workflow("build-docker-candidate");
-    for (const job of [candidate.jobs.build, candidate.jobs.merge]) {
-      const login = job.steps.find((step) => step.uses?.endsWith("/image-registry-login"));
-      expect(login?.with?.registry_type).toBe("${{ inputs.registry_type }}");
+  test.each(candidateWorkflows)(
+    "$name builds and merges with only its own registry's write scope",
+    ({ name, registry, scope }) => {
+      const { jobs, permissions } = workflow(name);
+      expect(permissions).toEqual({ contents: "read" });
+      expect(jobs.prepare.permissions).toEqual({ contents: "read" });
+      for (const stage of ["build", "merge"] as const) {
+        expect(jobs[stage].permissions).toEqual({ contents: "read", [scope]: "write" });
+        expect(candidateStage(name, stage)?.with?.registry_type).toBe(registry);
+      }
     }
-    for (const name of ["test-release-image", "promote-verified-image"]) {
+  );
+
+  test("authenticates each stage against the selected registry with caller-scoped permissions", () => {
+    for (const name of [
+      "build-candidate-image",
+      "merge-candidate-image",
+      "test-release-image",
+      "promote-verified-image",
+    ]) {
       const logins = composite(name).runs.steps.filter((step) =>
         step.uses?.endsWith("/image-registry-login")
       );
@@ -368,10 +412,6 @@ describe("release promotion boundary", () => {
       const smoke = jobs.validate.steps.find((step) => step.uses?.endsWith("/test-release-image"));
       expect(smoke?.with?.aws_role_arn).toBeUndefined();
     }
-    expect(workflow("build-and-push-ecr").jobs["build-and-push"].permissions).toEqual({
-      contents: "read",
-      "id-token": "write",
-    });
   });
 });
 

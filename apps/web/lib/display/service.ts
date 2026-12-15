@@ -7,6 +7,7 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { TDisplay, TDisplayFilters, TDisplayWithContact, ZDisplayFilters } from "@formbricks/types/displays";
 import { DatabaseError, InvalidInputError, ValidationError } from "@formbricks/types/errors";
+import { type TCreatedAtKeyset, ZCreatedAtKeyset, createdAtKeysetArgs } from "@/lib/utils/created-at-keyset";
 import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 import { isContactReachable } from "../response/results-contact";
 import { validateInputs } from "../utils/validate";
@@ -96,19 +97,24 @@ export const getDisplaysByContactId = reactCache(
     contactId: string,
     workspaceId: string,
     /** ENG-3282: the viewer's survey-visibility clause, applied to each display's survey. */
-    visibleSurveyWhere: Prisma.SurveyWhereInput
+    visibleSurveyWhere: Prisma.SurveyWhereInput,
+    /** ENG-7962: one page of the contact's activity timeline, never every display. */
+    keyset: TCreatedAtKeyset
   ): Promise<Pick<TDisplay, "id" | "createdAt" | "surveyId">[]> => {
-    validateInputs([contactId, ZId], [workspaceId, ZId]);
+    validateInputs([contactId, ZId], [workspaceId, ZId], [keyset, ZCreatedAtKeyset]);
+    const page = createdAtKeysetArgs(keyset);
+    const scope = whereDisplaysOfContact(contactId, workspaceId, visibleSurveyWhere);
 
     try {
       const displays = await prisma.display.findMany({
-        where: whereDisplaysOfContact(contactId, workspaceId, visibleSurveyWhere),
+        where: page.where ? { AND: [scope, page.where] } : scope,
         select: {
           id: true,
           createdAt: true,
           surveyId: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: page.orderBy,
+        take: page.take,
       });
 
       return displays;

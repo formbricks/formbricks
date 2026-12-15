@@ -4,7 +4,7 @@ description: "Sources that bring feedback data into a Feedback Dataset."
 icon: "plug"
 ---
 
-<Note>Feedback Datasets require a paid Cloud plan or a self-hosted [Enterprise license](/self-hosting/advanced/license).</Note>
+<Note>Feedback Datasets are part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). You have them when your Cloud plan or your self-hosted license includes Unify Feedback.</Note>
 
 A **Source** defines how external data is mapped into Feedback Records inside a Feedback Dataset. Manage them from **Analyze → Feedback Data → Feedback Sources**.
 
@@ -15,6 +15,8 @@ Formbricks supports three source types:
 ### 1. Formbricks Surveys
 
 Pipe responses from a Formbricks survey directly into a Feedback Dataset. Pick a survey, select the questions you want to ingest - that's it. Formbricks automatically maps each question to its `field_type`. Optionally create Feedback Records of existing responses on connect.
+
+The question list says which of two cases applies. When every supported question is selected, questions you add to the survey later are tracked automatically. When only some are selected, questions added later are not tracked until you select them. A source connected before 6.2 keeps tracking only its selected questions, even when all of them are selected: open it and save it once with every supported question selected to track later questions too.
 
 ### 2. CSV Import
 

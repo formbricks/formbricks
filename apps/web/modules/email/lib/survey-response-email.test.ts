@@ -13,15 +13,17 @@ import { response, survey } from "./survey-response-email.fixtures";
 const {
   mockRenderFollowUpEmail,
   mockGetElementResponseMapping,
-  mockParseRecallInfo,
+  mockParseRecallInfoIntoHtml,
   mockResolveStorageUrl,
   mockGetTranslate,
+  mockLoggerWarn,
 } = vi.hoisted(() => ({
   mockRenderFollowUpEmail: vi.fn(),
   mockGetElementResponseMapping: vi.fn(),
-  mockParseRecallInfo: vi.fn(),
+  mockParseRecallInfoIntoHtml: vi.fn(),
   mockResolveStorageUrl: vi.fn(),
   mockGetTranslate: vi.fn(),
+  mockLoggerWarn: vi.fn(),
 }));
 
 vi.mock("@formbricks/email", () => ({
@@ -33,7 +35,12 @@ vi.mock("@/lib/responses", () => ({
 }));
 
 vi.mock("@/lib/utils/recall", () => ({
-  parseRecallInfo: mockParseRecallInfo,
+  RECALL_MAX_INSERTED_LENGTH: 100_000,
+  parseRecallInfoIntoHtml: mockParseRecallInfoIntoHtml,
+}));
+
+vi.mock("@formbricks/logger", () => ({
+  logger: { warn: mockLoggerWarn, error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
 vi.mock("@/modules/storage/utils", () => ({
@@ -96,13 +103,13 @@ describe("buildSurveyResponseEmailHtml", () => {
     vi.clearAllMocks();
     mockGetTranslate.mockResolvedValue((key: string) => key);
     mockRenderFollowUpEmail.mockResolvedValue("<html>rendered</html>");
-    mockParseRecallInfo.mockImplementation((body: string) => body);
+    mockParseRecallInfoIntoHtml.mockImplementation((body: string) => ({ html: body, truncated: false }));
     mockGetElementResponseMapping.mockReturnValue([]);
     mockResolveStorageUrl.mockImplementation((url: string) => `https://cdn.example.com/${url}`);
   });
 
   const sanitizedBodyOf = (html: string): Promise<string> => {
-    mockParseRecallInfo.mockReturnValue(html);
+    mockParseRecallInfoIntoHtml.mockReturnValue({ html, truncated: false });
     return buildSurveyResponseEmailHtml({
       body: "irrelevant",
       survey,
@@ -112,7 +119,10 @@ describe("buildSurveyResponseEmailHtml", () => {
   };
 
   test("sanitizes the recall-parsed body before rendering (drops disallowed markup)", async () => {
-    mockParseRecallInfo.mockReturnValue('<p>Hi Jane</p><script>alert("x")</script><img src=x>');
+    mockParseRecallInfoIntoHtml.mockReturnValue({
+      html: '<p>Hi Jane</p><script>alert("x")</script><img src=x>',
+      truncated: false,
+    });
 
     await buildSurveyResponseEmailHtml({
       body: "#recall:name/fallback:there#",
@@ -121,7 +131,7 @@ describe("buildSurveyResponseEmailHtml", () => {
       attachResponseData: false,
     });
 
-    // The trailing `true` is `escapeValues`: recall values are escaped as they are substituted. The
+    // parseRecallInfoIntoHtml escapes recall values as they are substituted. The
     // allowlist below permits `<a href>` for author-written body HTML, so without escaping a
     // respondent could smuggle a clickable link through an open-text answer into an owner-facing
     // email. The locale is passed explicitly so recalled date answers aren't formatted as en-US.
@@ -131,22 +141,48 @@ describe("buildSurveyResponseEmailHtml", () => {
     // resolving correctly in the live survey. Asserted as a superset — every answer still reachable,
     // plus the reserved values — rather than a literal object, so a catalog addition (ENG-1858) does
     // not fail this test for saying nothing about sanitization.
-    expect(mockParseRecallInfo).toHaveBeenCalledWith(
+    expect(mockParseRecallInfoIntoHtml).toHaveBeenCalledWith(
       "#recall:name/fallback:there#",
       expect.objectContaining({ ...response.data, responseId: response.id, surveyId: response.surveyId }),
       response.variables,
-      false,
-      "en-US",
-      undefined,
-      true
+      "en-US"
     );
     // The declared answers are not merely present, they still WIN: `name` is the respondent's, and
     // nothing reserved may overwrite it.
-    expect(mockParseRecallInfo.mock.calls[0][1]).toMatchObject(response.data);
+    expect(mockParseRecallInfoIntoHtml.mock.calls[0][1]).toMatchObject(response.data);
     const rendered = mockRenderFollowUpEmail.mock.calls[0][0];
     expect(rendered.body).toBe("<p>Hi Jane</p>");
     expect(rendered.body).not.toContain("<script>");
     expect(rendered.body).not.toContain("<img");
+  });
+
+  test("a body whose recalled values were cut logs a warning that names the survey, never a value (ENG-7940)", async () => {
+    mockParseRecallInfoIntoHtml.mockReturnValue({ html: "<p>cut…</p>", truncated: true });
+
+    await buildSurveyResponseEmailHtml({
+      body: "#recall:name/fallback:#",
+      survey,
+      response,
+      attachResponseData: false,
+    });
+
+    expect(mockLoggerWarn).toHaveBeenCalledWith(
+      { surveyId: response.surveyId, limit: 100_000, bodyLength: "#recall:name/fallback:#".length },
+      "Recalled values in an email were cut at the recall limit"
+    );
+  });
+
+  test("a body within the recall limit logs nothing", async () => {
+    mockParseRecallInfoIntoHtml.mockReturnValue({ html: "<p>Hi</p>", truncated: false });
+
+    await buildSurveyResponseEmailHtml({
+      body: "#recall:name/fallback:#",
+      survey,
+      response,
+      attachResponseData: false,
+    });
+
+    expect(mockLoggerWarn).not.toHaveBeenCalled();
   });
 
   test("a workflow's own values reach the body's recall, and the survey's value of the same name wins", async () => {
@@ -158,7 +194,7 @@ describe("buildSurveyResponseEmailHtml", () => {
       workflowValues: { responseLink: "https://app.example.com/r/1", name: "from the workflow" },
     });
 
-    const lookup = mockParseRecallInfo.mock.calls[0][1];
+    const lookup = mockParseRecallInfoIntoHtml.mock.calls[0][1];
     expect(lookup.responseLink).toBe("https://app.example.com/r/1");
     expect(lookup).toMatchObject(response.data);
   });
@@ -342,7 +378,7 @@ describe("buildSurveyResponseEmailHtml", () => {
     });
 
     expect(
-      mockRenderFollowUpEmail.mock.calls[0][0].hiddenFields.map((f: { name: string }) => f.name)
+      (mockRenderFollowUpEmail.mock.calls[0][0].hiddenFields as { name: string }[]).map((f) => f.name)
     ).toEqual(["Source", "Source (referrer)"]);
   });
 
@@ -403,6 +439,10 @@ describe("buildSurveyResponseEmailHtml", () => {
 });
 
 describe("buildWorkflowEmailHtml logo", () => {
+  beforeEach(() => {
+    mockParseRecallInfoIntoHtml.mockImplementation((body: string) => ({ html: body, truncated: false }));
+  });
+
   test("renders no logo when the organization removed it (ENG-545)", async () => {
     await buildWorkflowEmailHtml({ body: "Body", logoUrl: "", hideLogo: true });
 
@@ -421,7 +461,7 @@ describe("buildWorkflowEmailHtml with a Create invite link (ADR 0082)", () => {
 
   beforeEach(() => {
     mockGetTranslate.mockResolvedValue((key: string) => key);
-    mockParseRecallInfo.mockImplementation((body: string) => body);
+    mockParseRecallInfoIntoHtml.mockImplementation((body: string) => ({ html: body, truncated: false }));
   });
 
   test("keeps a filled-in link target and the author's text when it cleans the body", async () => {

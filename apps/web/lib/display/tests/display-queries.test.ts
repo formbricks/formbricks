@@ -17,6 +17,7 @@ import {
 
 const mockContactId = "clqnj99r9000008lebgf8734j";
 const mockWorkspaceId = "clqkr8dlv000308jybb08evgz";
+const firstPage = { take: 26, order: "desc" as const, after: null };
 const mockResponseId = "clqnfg59i000208i426pb4wcv";
 const mockDirectoryId = "clqdirectory0000000000001";
 
@@ -149,7 +150,7 @@ describe("getDisplaysByContactId", () => {
         mockDisplaysForContact
       );
 
-      const result = await getDisplaysByContactId(mockContactId, mockWorkspaceId, {});
+      const result = await getDisplaysByContactId(mockContactId, mockWorkspaceId, {}, firstPage);
 
       expect(result).toEqual(mockDisplaysForContact);
       expect(prisma.display.findMany).toHaveBeenCalledWith({
@@ -163,14 +164,48 @@ describe("getDisplaysByContactId", () => {
           createdAt: true,
           surveyId: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 26,
       });
+    });
+
+    // ENG-7962: the contact page reads one page of displays, never all of them.
+    test("reads one page after the cursor, inside the contact's workspace scope", async () => {
+      vi.mocked(prisma.display.findMany).mockResolvedValue([]);
+      const visibleSurveyWhere = { createdBy: "user-1" };
+      const after = { createdAt: new Date("2026-12-01T10:00:00.000Z"), id: mockDisplayId };
+
+      await getDisplaysByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere, {
+        take: 26,
+        order: "asc",
+        after,
+      });
+
+      expect(prisma.display.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            AND: [
+              {
+                contactId: mockContactId,
+                contact: { directory: { workspaces: { some: { id: mockWorkspaceId } } } },
+                survey: { AND: [{ workspaceId: mockWorkspaceId }, visibleSurveyWhere] },
+              },
+              {
+                createdAt: { gte: after.createdAt },
+                OR: [{ createdAt: { gt: after.createdAt } }, { id: { gt: after.id } }],
+              },
+            ],
+          },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          take: 26,
+        })
+      );
     });
 
     test("returns empty array when contact has no displays", async () => {
       vi.mocked(prisma.display.findMany).mockResolvedValue([]);
 
-      const result = await getDisplaysByContactId(mockContactId, mockWorkspaceId, {});
+      const result = await getDisplaysByContactId(mockContactId, mockWorkspaceId, {}, firstPage);
 
       expect(result).toEqual([]);
     });
@@ -183,7 +218,7 @@ describe("getDisplaysByContactId", () => {
       vi.mocked(prisma.display.findMany).mockResolvedValue([]);
       const visibleSurveyWhere = { createdBy: "user-1" };
 
-      await getDisplaysByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere);
+      await getDisplaysByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere, firstPage);
 
       expect(prisma.display.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -199,7 +234,7 @@ describe("getDisplaysByContactId", () => {
 
   describe("Sad Path", () => {
     test("throws a ValidationError if the contactId is invalid", async () => {
-      await expect(getDisplaysByContactId("not-a-cuid", mockWorkspaceId, {})).rejects.toThrow(
+      await expect(getDisplaysByContactId("not-a-cuid", mockWorkspaceId, {}, firstPage)).rejects.toThrow(
         ValidationError
       );
     });
@@ -212,13 +247,17 @@ describe("getDisplaysByContactId", () => {
 
       vi.mocked(prisma.display.findMany).mockRejectedValue(errToThrow);
 
-      await expect(getDisplaysByContactId(mockContactId, mockWorkspaceId, {})).rejects.toThrow(DatabaseError);
+      await expect(getDisplaysByContactId(mockContactId, mockWorkspaceId, {}, firstPage)).rejects.toThrow(
+        DatabaseError
+      );
     });
 
     test("throws generic Error for other exceptions", async () => {
       vi.mocked(prisma.display.findMany).mockRejectedValue(new Error("Mock error"));
 
-      await expect(getDisplaysByContactId(mockContactId, mockWorkspaceId, {})).rejects.toThrow(Error);
+      await expect(getDisplaysByContactId(mockContactId, mockWorkspaceId, {}, firstPage)).rejects.toThrow(
+        Error
+      );
     });
   });
 });
@@ -234,7 +273,7 @@ describe("getDisplayCountByContactId", () => {
     await expect(
       getDisplayCountByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere)
     ).resolves.toBe(2);
-    await getDisplaysByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere);
+    await getDisplaysByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere, firstPage);
 
     // A display on a survey the viewer can't see fails `visibleSurveyWhere`, so it is not counted.
     const expectedWhere = {

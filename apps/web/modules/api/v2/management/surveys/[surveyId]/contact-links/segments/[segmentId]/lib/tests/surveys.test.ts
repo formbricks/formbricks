@@ -17,6 +17,7 @@ describe("getSurvey", () => {
   const mockSurvey = {
     id: mockSurveyId,
     workspaceId: mockWorkspaceId,
+    singleUse: null,
   };
 
   beforeEach(() => {
@@ -41,6 +42,7 @@ describe("getSurvey", () => {
         workspaceId: true,
         status: true,
         type: true,
+        singleUse: true,
       },
     });
 
@@ -62,6 +64,7 @@ describe("getSurvey", () => {
         workspaceId: true,
         status: true,
         type: true,
+        singleUse: true,
       },
     });
 

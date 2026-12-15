@@ -30,6 +30,18 @@ its identifiers are not in `fixtures.json` it runs against a generated cuid2 and
 403 — still a real contract check, just a shallower one. To exercise it against real data, add the
 resource in `packages/database/src/scripts/seed-contract-fixtures.ts`.
 
+The `V3 Taxonomy` operations require Hub and are excluded from this app-only job, which has no
+feedback store. Their public route runs with a real workspace API key, PostgreSQL and SpiceDB in
+`apps/web/app/api/v3/taxonomy/lib/assignment-operations.integration.test.ts`; real OAuth/MCP dispatch
+runs in `apps/web/modules/mcp/taxonomy-tools.integration.test.ts`. Both use a loopback Hub receiver
+at the external service boundary and parse successful responses through the generated public
+schema. Topic-tree reads also run through the real API-key wrapper in
+`apps/web/app/api/v3/taxonomy/lib/topic-operations.integration.test.ts` and the OAuth/MCP suite above,
+using Hub's bare response shape, generated flat metadata contracts and current dataset permissions.
+The Hub's native suite separately covers the tenant-scoped assignment query, current paths,
+plural matches and processing states. These checks do not establish live-provider quality or load
+acceptance.
+
 ## Running it locally
 
 Against a dev stack (`pnpm db:up`, app on `localhost:3000`):
@@ -75,12 +87,10 @@ Three things to know before reading the result:
   pinned Cube image, and `db:seed:contract` then writes NPS rows for the fixture dataset. Without Cube
   those three answer a 502, which fails the run like any other server error. The job's post-boot probe
   says whether Dashboards is granted on every run.
-- **Creatives endpoints need a licence with `creatives`.** Without it the fixture workspace, which
-  has seeded creatives, is in wind-down: list, get, stats and delete still run against real data, a
-  `PATCH` that only pauses or closes runs too, as does the survey-wide pause
-  (`/api/v3/creatives/pause`, on a fixture survey of its own), and create, other patches, archive,
-  restore and duplicate answer the documented 403 `creatives_not_entitled`. No fixture change is needed
-  either way.
+- **Creatives endpoints need a licence with `creatives`.** Without it every Creatives operation,
+  the survey-wide pause (`/api/v3/creatives/pause`) included, answers the documented 403
+  `creatives_not_entitled`, although the fixture workspace has seeded creatives. No fixture change is
+  needed either way.
 - **The four `/tags` operations are session-only** (`auth: "session"`, and the spec declares only
   `sessionAuth`), so an API key gets a documented 401 before any handler runs. They are checked
   against that 401, which is a real assertion that they stay session-only — but no tag fixtures

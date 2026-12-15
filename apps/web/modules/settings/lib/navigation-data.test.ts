@@ -18,6 +18,7 @@ const mocks = {
   cookieGet: vi.fn(),
   listDashboardViewerOrganizations: vi.fn(),
   listDashboardViewerWorkspaces: vi.fn(),
+  getFeatureAccessMap: vi.fn(),
 };
 
 vi.mock("next/headers", () => ({
@@ -59,6 +60,10 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getOrganizationWorkspacesLimit: (...a: unknown[]) => mocks.getOrganizationWorkspacesLimit(...a),
 }));
 
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  getFeatureAccessMap: (...a: unknown[]) => mocks.getFeatureAccessMap(...a),
+}));
+
 const { getSettingsLayoutData } = await import("./navigation-data");
 
 const seedSuccess = () => {
@@ -74,6 +79,7 @@ const seedSuccess = () => {
   mocks.getEnterpriseLicense.mockResolvedValue({ features: { isMultiOrgEnabled: true } });
   mocks.getOrganizationWorkspacesLimit.mockResolvedValue(3);
   mocks.getMonthlyOrganizationResponseCount.mockResolvedValue(42);
+  mocks.getFeatureAccessMap.mockResolvedValue({ contacts: "on" });
   mocks.getPublicDomain.mockReturnValue("https://app.formbricks.com");
   // No active-workspace cookie by default.
   mocks.cookieGet.mockReturnValue(undefined);
@@ -109,6 +115,8 @@ describe("getSettingsLayoutData", () => {
     expect(data?.backUrl).toBe("/workspaces/ws-1/surveys");
     expect(data?.isOwnerOrManager).toBe(true);
     expect(data?.responseCount).toBe(42);
+    expect(data?.featureAccess).toEqual({ contacts: "on" });
+    expect(mocks.getFeatureAccessMap).toHaveBeenCalledWith("org-1");
   });
 
   // The count scans the whole cycle's responses; on a plan with no response limit nothing reads it (ENG-3789).

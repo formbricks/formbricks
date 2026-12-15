@@ -20,7 +20,10 @@ describe("cloud-billing-display", () => {
   });
 
   test("returns billing context with plan from stripe", async () => {
-    const billing = { stripe: { plan: "pro" }, usageCycleAnchor: new Date("2026-01-15T00:00:00.000Z") };
+    const billing = {
+      stripe: { plan: "pro", catalog: "Q4_26" },
+      usageCycleAnchor: new Date("2026-01-15T00:00:00.000Z"),
+    };
     mocks.getOrganizationBillingWithReadThroughSync.mockResolvedValue(billing);
 
     const { getCloudBillingDisplayContext } = await import("./cloud-billing-display");
@@ -29,6 +32,7 @@ describe("cloud-billing-display", () => {
     expect(result).toEqual({
       organizationId: "org_1",
       currentCloudPlan: "pro",
+      legacyPlan: null,
       currentBillingInterval: null,
       currentSubscriptionStatus: null,
       pendingChange: null,
@@ -47,6 +51,28 @@ describe("cloud-billing-display", () => {
     const result = await getCloudBillingDisplayContext("org_1");
 
     expect(result.currentCloudPlan).toBe("unknown");
+  });
+
+  test("shows legacy Hobby as Free and the old Pro as a legacy plan", async () => {
+    const { getCloudBillingDisplayContext } = await import("./cloud-billing-display");
+
+    mocks.getOrganizationBillingWithReadThroughSync.mockResolvedValue({
+      stripe: { plan: "hobby" },
+      usageCycleAnchor: null,
+    });
+    expect(await getCloudBillingDisplayContext("org_1")).toMatchObject({
+      currentCloudPlan: "free",
+      legacyPlan: "hobby",
+    });
+
+    mocks.getOrganizationBillingWithReadThroughSync.mockResolvedValue({
+      stripe: { plan: "pro" },
+      usageCycleAnchor: null,
+    });
+    expect(await getCloudBillingDisplayContext("org_1")).toMatchObject({
+      currentCloudPlan: "legacy",
+      legacyPlan: "pro",
+    });
   });
 
   test("throws ResourceNotFoundError when billing is null", async () => {

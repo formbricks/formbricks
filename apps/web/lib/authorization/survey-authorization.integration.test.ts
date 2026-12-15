@@ -121,7 +121,8 @@ beforeAll(async () => {
   await synchronizeAuthzedIntegrationFixture();
   // Deactivate a previously authorized reader, then deliver the revocation before recipient checks.
   await prisma.user.update({ where: { id: ids.inactive }, data: { isActive: false } });
-  expect((await drainAuthzedOutbox()).status).toBe("drained");
+  const drained = await drainAuthzedOutbox();
+  if (drained.status !== "drained") throw new Error(`AuthZed outbox did not drain: ${drained.status}`);
 
   // A grant stored but not yet acknowledged: the graph still says restricted, PostgreSQL says workspace.
   await prisma.survey.update({

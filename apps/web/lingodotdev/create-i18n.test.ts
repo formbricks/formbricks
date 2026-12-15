@@ -46,7 +46,7 @@ describe("createI18n", () => {
   test("rejects a switch to a locale that does not exist", async () => {
     const i18n = createI18n("en-US", { greeting: "Hello" });
 
-    await expect(i18n.changeLanguage("xx-XX")).rejects.toThrow();
+    await expect(i18n.changeLanguage("xx-XX")).rejects.toThrow(/xx-XX\.json/);
     expect(i18n.language).toBe("en-US");
   });
 });

@@ -6,12 +6,7 @@ import { ResponsePage } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surv
 import { loadLinkedResponse } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/linked-response";
 import { SurveyAnalysisCTA } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/SurveyAnalysisCTA";
 import { getAISmartToolsUnavailableReason, getOrganizationAIConfig } from "@/lib/ai/service";
-import {
-  ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-  IS_FORMBRICKS_CLOUD,
-  IS_STORAGE_CONFIGURED,
-  RESPONSES_PER_PAGE,
-} from "@/lib/constants";
+import { IS_FORMBRICKS_CLOUD, IS_STORAGE_CONFIGURED, RESPONSES_PER_PAGE } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getResponseCountBySurveyId, getResponses } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
@@ -21,8 +16,9 @@ import { getUser } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSegments, redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { hasLinkedCreatives } from "@/modules/ee/creatives/lib/linked-creatives";
-import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
+import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
+import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
 import { getOrganizationBilling } from "@/modules/survey/lib/survey";
 import { getSurveyAuth } from "@/modules/survey/lib/survey-auth";
 import { RestrictedSurveyBanner } from "@/modules/survey/visibility/components/restricted-survey-banner";
@@ -40,14 +36,14 @@ const Page = async (
   const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const t = await getTranslate();
 
-  const { session, organization, isReadOnly, canManage, workspace } = await getSurveyAuth(
+  const { session, organization, isReadOnly, canManage, workspace, isOwner, isManager } = await getSurveyAuth(
     params.workspaceId,
     params.surveyId
   );
 
   // ENG-7539: the survey's segment reaches the browser, so its filters name only surveys this viewer sees.
   const visibleSurveyWherePromise = getUserVisibleSurveyWhere(session.user.id, organization.id);
-  const [survey, user, tags, isContactsEnabled, responseCount, isOpenedByCreatives] = await Promise.all([
+  const [survey, user, tags, contactsAccess, responseCount, isOpenedByCreatives] = await Promise.all([
     Promise.all([getSurvey(params.surveyId), visibleSurveyWherePromise]).then(
       ([storedSurvey, visibleSurveyWhere]) =>
         storedSurvey &&
@@ -55,7 +51,7 @@ const Page = async (
     ),
     getUser(session.user.id),
     getTagsByWorkspaceId(workspace.id),
-    getIsContactsEnabled(organization.id),
+    getFeatureAccess(organization.id, "contacts"),
     getResponseCountBySurveyId(params.surveyId),
     hasLinkedCreatives(prisma, { surveyId: params.surveyId, workspaceId: workspace.id }),
   ]);
@@ -73,7 +69,8 @@ const Page = async (
   }
 
   // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
-  const segments = isContactsEnabled ? await getSegments(workspace.id, await visibleSurveyWherePromise) : [];
+  const segments =
+    contactsAccess === "on" ? await getSegments(workspace.id, await visibleSurveyWherePromise) : [];
 
   const publicDomain = getPublicDomain();
 
@@ -125,10 +122,10 @@ const Page = async (
             publicDomain={publicDomain}
             responseCount={responseCount}
             segments={segments}
-            isContactsEnabled={isContactsEnabled}
+            contactsAccess={contactsAccess}
+            isOwnerOrManager={isOwner || isManager}
             isFormbricksCloud={IS_FORMBRICKS_CLOUD}
             isStorageConfigured={IS_STORAGE_CONFIGURED}
-            enterpriseLicenseRequestFormUrl={ENTERPRISE_LICENSE_REQUEST_FORM_URL}
             aiUnavailableReason={aiUnavailableReason}
           />
         }>

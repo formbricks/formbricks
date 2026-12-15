@@ -1,7 +1,7 @@
 import { toast } from "react-hot-toast";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TAllowedFileExtension } from "@formbricks/types/storage";
-import { jsonResponse } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse, requestJsonBody } from "@/modules/api/lib/hook-test-utils";
 import { checkForYoutubePrivacyMode, getAllowedFiles } from "./utils";
 
 // Mock FileReader
@@ -99,7 +99,7 @@ describe("File Input Utils", () => {
       expect(url).toBe(CONVERSION_URL);
       expect(init?.method).toBe("POST");
       // The photo goes up base64-encoded, without its data-URL prefix ("test" is "dGVzdA==").
-      expect(JSON.parse(String(init?.body))).toEqual({ image: "dGVzdA==" });
+      expect(requestJsonBody(init)).toEqual({ image: "dGVzdA==" });
     });
 
     test("names a converted upper-case .HEIC file .jpg", async () => {

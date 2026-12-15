@@ -327,25 +327,55 @@ test.describe("Embedded Data library @slow", () => {
       await expect(embeddedFieldRow(page, renamed)).toBeVisible();
 
       await addEmbeddedField(page, { name: local, source: "Passed in", type: "Text" });
-      await saveDraft(page);
 
-      await embeddedFieldRow(page, local)
-        .getByRole("button", { name: /Open options/ })
-        .click();
-      await page.getByRole("menuitem", { name: "Add to library", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Add to library" }).click();
-      await expect(page.getByText(`${local} is now a library field`)).toBeVisible();
-      await expect.poll(async () => (await storedField(local))?.surveyId).toBeNull();
+      // ENG-7503: "Changes saved." shows when the save answers, before the refresh it starts brings the
+      // saved survey back from the server. An author can promote inside that gap, and on a busy runner
+      // so did this test. Holding the refresh until the promote is done makes the gap certain instead
+      // of a matter of timing.
+      let releaseRefresh = () => {};
+      const refreshReleased = new Promise<void>((resolve) => {
+        releaseRefresh = resolve;
+      });
+      let refreshHeld = false;
+      const isEditorRefresh = (url: URL) => url.pathname.endsWith(`/surveys/${surveyId}/edit`);
+      await page.route(isEditorRefresh, async (route) => {
+        const headers = route.request().headers();
+        if (headers.rsc === "1" && headers["next-router-prefetch"] === undefined) {
+          refreshHeld = true;
+          await refreshReleased;
+        }
+        await route.fallback();
+      });
+
+      try {
+        await saveDraft(page);
+
+        await embeddedFieldRow(page, local)
+          .getByRole("button", { name: /Open options/ })
+          .click();
+        await page.getByRole("menuitem", { name: "Add to library", exact: true }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Add to library" }).click();
+        await expect(page.getByText(`${local} is now a library field`)).toBeVisible();
+        await expect.poll(async () => (await storedField(local))?.surveyId).toBeNull();
+        // Otherwise the promote above ran after the refresh, and proved nothing about the gap.
+        expect(refreshHeld).toBe(true);
+      } finally {
+        releaseRefresh();
+        await page.unroute(isEditorRefresh);
+      }
     });
 
     await test.step("see where a field is used, and fail to delete it while it is", async () => {
       await page.goto(libraryUrl, { waitUntil: "domcontentloaded" });
-      await libraryRow(renamed).getByText("1 survey").click();
       const { name: surveyName } = await prisma.survey.findUniqueOrThrow({
         where: { id: surveyId },
         select: { name: true },
       });
-      await expect(page.getByRole("link", { name: surveyName })).toBeVisible();
+      // The library paints before it hydrates, and a first click on "1 survey" can open nothing.
+      await clickUntilVisible(
+        libraryRow(renamed).getByText("1 survey"),
+        page.getByRole("link", { name: surveyName })
+      );
       await page.keyboard.press("Escape");
 
       await libraryRow(renamed)

@@ -47,7 +47,7 @@ export const RedirectUrlForm = ({ localSurvey, endingCard, updateSurvey }: Redir
                 <div
                   className={`absolute top-0 z-0 mt-0.5 flex h-10 w-full no-scrollbar overflow-scroll px-3 py-2 text-center text-sm whitespace-nowrap text-transparent`}
                   dir="auto"
-                  key={highlightedJSX.toString()}>
+                  key={highlightedJSX.length}>
                   {highlightedJSX}
                 </div>
                 <Input

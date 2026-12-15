@@ -199,7 +199,8 @@ describe("Quota Evaluation Service", () => {
         findUnique: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
   });
 
   afterEach(() => {

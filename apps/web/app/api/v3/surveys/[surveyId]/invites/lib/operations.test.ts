@@ -251,7 +251,7 @@ describe("listV3SurveyInvites", () => {
 
     const { body } = await json(await list("limit=1&includeTotalCount=true"));
 
-    expect(body.data.map((row: { id: string }) => row.id)).toEqual(["clinvitea0000000000000000"]);
+    expect((body.data as { id: string }[]).map((row) => row.id)).toEqual(["clinvitea0000000000000000"]);
     expect(body.meta).toEqual({ limit: 1, nextCursor: expect.any(String), totalCount: 7 });
     expect(listSurveyInvites).toHaveBeenCalledWith(
       expect.objectContaining({ limit: 1, includeTotalCount: true })

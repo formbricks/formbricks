@@ -7,13 +7,28 @@ import type { TDebugEvent } from "@/types/debug";
  * `formbricks.on()` subscribers and pushes all but `formbricks_debug` to `window.dataLayer`; Android,
  * React Native and Flutter drop them.
  *
- * No PII: payloads carry ids and the `finished` boolean, never response content or scores.
+ * No PII: payloads carry ids, the `finished` boolean and fixed reason codes, never response content or scores.
  * `formbricks_debug` is the one exception, so it goes out only in debug mode.
  */
+
+/**
+ * Why a `setup()` left the SDK not set up. `error_state`: an earlier first setup failed and its 10-minute
+ * error state still holds. `missing_field` and `invalid_input`: the setup call itself is wrong.
+ * `forbidden` and `network_error`: the server refused or could not be reached. `unknown`: anything else.
+ */
+export type TSetupFailedReason =
+  | "error_state"
+  | "missing_field"
+  | "invalid_input"
+  | "forbidden"
+  | "network_error"
+  | "unknown";
 
 /** What each event carries. */
 export interface TFormbricksEventPayloads {
   formbricks_setup_successful: { workspaceId: string };
+  /** Setup ended with the SDK not set up. A saved state the 60 s check recovers then sends `setup_successful`. */
+  formbricks_setup_failed: { reason: TSetupFailedReason };
   formbricks_action_tracked: { action: string };
   formbricks_survey_shown: { surveyId: string };
   /**
@@ -33,6 +48,7 @@ type THostEventName = Exclude<TFormbricksEventName, "formbricks_debug">;
 
 export const FORMBRICKS_EVENTS = {
   setupSuccessful: "formbricks_setup_successful",
+  setupFailed: "formbricks_setup_failed",
   actionTracked: "formbricks_action_tracked",
   surveyShown: "formbricks_survey_shown",
   responseSubmitted: "formbricks_response_submitted",

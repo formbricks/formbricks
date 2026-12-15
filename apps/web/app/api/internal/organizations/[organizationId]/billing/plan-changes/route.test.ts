@@ -47,7 +47,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 
 const send = (options: Parameters<typeof sendBillingRequest>[2] = {}) =>
   sendBillingRequest(POST, "plan-changes", {
-    body: { targetPlan: "scale", targetInterval: "monthly" },
+    body: { targetPlan: "pro", targetInterval: "monthly" },
     ...options,
   });
 
@@ -84,7 +84,7 @@ describe("POST /api/internal/organizations/{organizationId}/billing/plan-changes
     expect(mocks.switchOrganizationToCloudPlan).toHaveBeenCalledWith({
       organizationId: ORG_ID,
       customerId: "cus_1",
-      targetPlan: "scale",
+      targetPlan: "pro",
       targetInterval: "monthly",
       idempotencyKey: `plan-change:${ORG_ID}:${INTENT_KEY}`,
     });
@@ -96,7 +96,7 @@ describe("POST /api/internal/organizations/{organizationId}/billing/plan-changes
       targetId: ORG_ID,
       userId: USER_ID,
       status: "success",
-      newObject: { targetPlan: "scale", targetInterval: "monthly", mode: "immediate" },
+      newObject: { targetPlan: "pro", targetInterval: "monthly", mode: "immediate" },
     });
   });
 
@@ -149,13 +149,13 @@ describe("POST /api/internal/organizations/{organizationId}/billing/plan-changes
   test("answers a scheduled downgrade with its pending change and leaves the resync to the webhook", async () => {
     const pendingChange = {
       type: "plan_change",
-      targetPlan: "hobby",
+      targetPlan: "free",
       targetInterval: "monthly",
       effectiveAt: "2026-12-01T00:00:00.000Z",
     };
     mocks.switchOrganizationToCloudPlan.mockResolvedValue({ mode: "scheduled", pendingChange });
 
-    const response = await send({ body: { targetPlan: "hobby", targetInterval: "monthly" } });
+    const response = await send({ body: { targetPlan: "free", targetInterval: "monthly" } });
 
     expect((await response.json()).data).toEqual({
       mode: "scheduled",
@@ -177,9 +177,9 @@ describe("POST /api/internal/organizations/{organizationId}/billing/plan-changes
     expect(queuedAudit()).toMatchObject({ status: "failure", organizationId: ORG_ID, targetId: ORG_ID });
   });
 
-  test("lets a no-card organization go back to Hobby", async () => {
+  test("lets a no-card organization go back to Free", async () => {
     mocks.getOrganization.mockResolvedValue(billingOrganization({ hasPaymentMethod: false }));
-    expect((await send({ body: { targetPlan: "hobby", targetInterval: "monthly" } })).status).toBe(200);
+    expect((await send({ body: { targetPlan: "free", targetInterval: "monthly" } })).status).toBe(200);
   });
 
   test("answers the billing service's refusal with its reason", async () => {
@@ -232,7 +232,7 @@ describe("POST /api/internal/organizations/{organizationId}/billing/plan-changes
   });
 
   test.each([
-    { targetPlan: "hobby", targetInterval: "yearly" },
+    { targetPlan: "free", targetInterval: "yearly" },
     { targetPlan: "enterprise", targetInterval: "monthly" },
     { targetPlan: "pro", targetInterval: "monthly", organizationId: ORG_ID },
   ])("rejects the body %o", async (body) => {

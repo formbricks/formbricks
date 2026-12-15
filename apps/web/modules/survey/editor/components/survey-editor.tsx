@@ -55,6 +55,7 @@ import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-si
 import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/types";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
 import type { TRevealRequest } from "@/modules/survey/editor/components/block-card";
+import { CollapsiblePreviewPanel } from "@/modules/survey/editor/components/collapsible-preview-panel";
 import { EditorErrorBadge } from "@/modules/survey/editor/components/editor-error-badge";
 import { EditorIssueBar } from "@/modules/survey/editor/components/editor-issue-bar";
 import { EditorIssuesProvider } from "@/modules/survey/editor/components/editor-issues-context";
@@ -86,6 +87,7 @@ import {
   getIssueSummaryLabel,
   mergeRepeatedIssues,
 } from "@/modules/survey/editor/lib/issue-summary";
+import { type TManualSave, getPersistedSurvey } from "@/modules/survey/editor/lib/persisted-survey";
 import { scrollElementCardIntoView } from "@/modules/survey/editor/lib/utils";
 import {
   type TEditorIssue,
@@ -113,6 +115,10 @@ import {
 } from "@/modules/survey/visibility/lib/state";
 import { type TErrorSummaryItem } from "@/modules/ui/components/error-summary/error-list";
 import { PreviewSurvey } from "@/modules/ui/components/preview-survey";
+import {
+  FeatureUpsellProvider,
+  type TFeatureUpsellContext,
+} from "@/modules/upsell/components/feature-upsell-context";
 import { getEditorWorkspace, getWorkspaceLanguages } from "../lib/api-client";
 import type { TSharedSegmentEdit } from "../lib/shared-segment-edit";
 
@@ -162,7 +168,8 @@ interface SurveyEditorProps {
   quotas: TSurveyQuota[];
   isExternalUrlsAllowed: boolean;
   publicDomain: string;
-  enterpriseLicenseRequestFormUrl: string;
+  /** The access map and viewer the settings' upsells read (On, Upsell or nothing for Hidden). */
+  featureUpsell: TFeatureUpsellContext;
   surveyVisibilityGate: TSurveyVisibilityUiGate;
   /** The effective visibility (a change in flight counts as restricted), not the stored flag. */
   visibility: TSurveyVisibility;
@@ -211,7 +218,7 @@ export const SurveyEditor = ({
   quotas,
   isExternalUrlsAllowed,
   publicDomain,
-  enterpriseLicenseRequestFormUrl,
+  featureUpsell,
   surveyVisibilityGate,
   visibility,
   surveyAccess,
@@ -231,6 +238,7 @@ export const SurveyEditor = ({
     followUpCount: survey.followUps.length,
     isSurveyFollowUpsAllowed,
     isWorkflowsAllowed,
+    followUpsAccess: featureUpsell.featureAccess["follow-ups"],
   });
 
   const [activeView, setActiveView] = useState<TSurveyEditorTabs>("elements");
@@ -334,6 +342,19 @@ export const SurveyEditor = ({
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
   /** A manual save or publish is in flight; its response replaces the editor's survey when it lands. */
   const [isSurveyWritePending, setIsSurveyWritePending] = useState(false);
+  // ENG-7503. "Changes saved." shows when the save answers, but `survey` only follows once the refresh
+  // that save starts has landed, so every reader of the stored survey takes the save's own answer until
+  // then. The ref names the server survey when the answer lands, not when Save was clicked.
+  const [lastManualSave, setLastManualSave] = useState<TManualSave | null>(null);
+  const serverSurveyRef = useRef(survey);
+  useEffect(() => {
+    serverSurveyRef.current = survey;
+  }, [survey]);
+  const handleManualSave = useCallback(
+    (savedSurvey: TSurvey) => setLastManualSave({ serverSurvey: serverSurveyRef.current, savedSurvey }),
+    []
+  );
+  const persistedSurvey = getPersistedSurvey(survey, lastManualSave);
 
   /** A translations upload created a workspace language; put it in the picker without waiting for a tab switch. */
   const handleWorkspaceLanguageCreated = (language: Language) => {
@@ -675,6 +696,7 @@ export const SurveyEditor = ({
         onVisibilityChanged={handleVisibilityChanged}
         onVisibilityNotEnabled={handleVisibilityNotEnabled}
         onWritePendingChange={setIsSurveyWritePending}
+        onManualSave={handleManualSave}
         surveyAccess={surveyAccess}
         ownerName={ownerName}
         customCssValidationStatus={surveyCustomCssValidation.status}
@@ -696,7 +718,7 @@ export const SurveyEditor = ({
       />
       <div className="relative z-0 flex flex-1 overflow-hidden">
         <main
-          className="relative z-0 w-full overflow-y-auto bg-slate-50 focus:outline-hidden md:w-2/3"
+          className="relative z-0 w-full min-w-0 flex-1 overflow-y-auto bg-slate-50 focus:outline-hidden"
           ref={surveyEditorRef}>
           <SurveyEditorTabs
             activeId={activeView}
@@ -710,7 +732,7 @@ export const SurveyEditor = ({
             <ElementsView
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurveyNonNull}
-              persistedSurvey={survey}
+              persistedSurvey={persistedSurvey}
               activeElementId={activeElementId}
               setActiveElementId={setActiveElementId}
               workspace={localWorkspace}
@@ -765,14 +787,14 @@ export const SurveyEditor = ({
               setAppearance={setStylingAppearance}
               customCssEditor={liveCustomCssEditor}
               customCssValidation={surveyCustomCssValidation}
-              savedCustomCss={survey.customCss ?? null}
+              savedCustomCss={persistedSurvey.customCss ?? null}
             />
           )}
 
           {activeView === "language" && (
             <LanguageView
               localSurvey={localSurvey}
-              persistedSurvey={survey}
+              persistedSurvey={persistedSurvey}
               responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
               workspaceLanguages={localWorkspaceLanguages}
@@ -800,13 +822,11 @@ export const SurveyEditor = ({
               otherDirectorySegmentId={otherDirectorySegmentId}
               isSpamProtectionAllowed={isSpamProtectionAllowed}
               workspacePermission={workspacePermission}
-              isFormbricksCloud={isFormbricksCloud}
               isQuotasAllowed={isQuotasAllowed}
               quotas={quotas}
               surveySchedulingConfig={surveySchedulingConfig}
               locale={locale}
               appSetupCompleted={localWorkspace.appSetupCompleted}
-              enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
               hasTriggerError={hasTriggerError}
               linkedCreatives={linkedCreatives}
               sharedSegmentEdit={sharedSegmentEdit}
@@ -832,34 +852,39 @@ export const SurveyEditor = ({
           )}
         </main>
 
-        <aside className="group hidden w-1/3 shrink-0 items-center justify-center overflow-hidden border-l border-slate-200 bg-slate-100 shadow-inner md:flex md:flex-col">
-          <MemoizedPreviewSurvey
-            survey={previewSurvey}
-            // The Flow tab's preview is for trying the flow: editing a rule there must not pull it
-            // back to the question last active on the Questions tab.
-            elementId={activeView === "flow" ? null : activeElementId}
-            workspace={editorWorkspace}
-            previewType={previewSurvey.type === "app" ? "modal" : "fullwidth"}
-            languageCode={selectedLanguageCode}
-            setLanguageCode={setSelectedLanguageCode}
-            locale={locale}
-            isSpamProtectionAllowed={isSpamProtectionAllowed}
-            publicDomain={publicDomain}
-            appearance={activeView === "styling" ? stylingAppearance : "light"}
-            onAppearanceChange={
-              activeView === "styling" && previewSurvey.type === "app" ? setStylingAppearance : undefined
-            }
-            customCss={previewCustomCss}
-            describeStartRule={describeStartRule}
-          />
-        </aside>
+        <CollapsiblePreviewPanel>
+          {(collapsePreview) => (
+            <MemoizedPreviewSurvey
+              survey={previewSurvey}
+              // The Flow tab's preview is for trying the flow: editing a rule there must not pull it
+              // back to the question last active on the Questions tab.
+              elementId={activeView === "flow" ? null : activeElementId}
+              workspace={editorWorkspace}
+              previewType={previewSurvey.type === "app" ? "modal" : "fullwidth"}
+              languageCode={selectedLanguageCode}
+              setLanguageCode={setSelectedLanguageCode}
+              locale={locale}
+              isSpamProtectionAllowed={isSpamProtectionAllowed}
+              publicDomain={publicDomain}
+              appearance={activeView === "styling" ? stylingAppearance : "light"}
+              onAppearanceChange={
+                activeView === "styling" && previewSurvey.type === "app" ? setStylingAppearance : undefined
+              }
+              customCss={previewCustomCss}
+              describeStartRule={describeStartRule}
+              onCollapse={collapsePreview}
+            />
+          )}
+        </CollapsiblePreviewPanel>
       </div>
     </div>
   );
 
   return (
-    <EditorIssuesProvider value={issues}>
-      <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
-    </EditorIssuesProvider>
+    <FeatureUpsellProvider value={featureUpsell}>
+      <EditorIssuesProvider value={issues}>
+        <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+      </EditorIssuesProvider>
+    </FeatureUpsellProvider>
   );
 };
