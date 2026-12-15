@@ -435,11 +435,11 @@ describe("useImportSurvey", () => {
     await waitFor(() => expect(result.current.errorCode).toBe("formbricks_file_invalid"));
     expect(result.current.invalidParams).toEqual(invalidParams);
     // The file's own survey, so the dialog can name the refused question by its text (ENG-7067).
-    expect(result.current.problemSurvey).toEqual(fileSurvey);
+    expect(result.current.refusalSurvey).toEqual(fileSurvey);
 
     act(() => result.current.pickAnotherFile());
     expect(result.current.invalidParams).toBeNull();
-    expect(result.current.problemSurvey).toBeNull();
+    expect(result.current.refusalSurvey).toBeNull();
   });
 
   test("names no survey for a refused file that is not JSON", async () => {
@@ -460,7 +460,7 @@ describe("useImportSurvey", () => {
     await act(async () => result.current.selectFile(new File(["{not json"], "survey.json")));
 
     await waitFor(() => expect(result.current.errorCode).toBe("formbricks_file_invalid"));
-    expect(result.current.problemSurvey).toBeNull();
+    expect(result.current.refusalSurvey).toBeNull();
   });
 
   test("picking another file goes back to the drop zone", async () => {
@@ -628,7 +628,7 @@ describe("useImportSurvey on a Match", () => {
     expect(result.current.conflict).toBe("refused");
     expect(result.current.match?.updateRefusal).toEqual(updateRefusal);
     // The reviewed draft the Update would send, whose paths the refusal names.
-    expect(result.current.problemSurvey).toEqual(payload);
+    expect(result.current.refusalSurvey).toEqual(payload);
 
     act(() => result.current.handleOpenInEditor());
 

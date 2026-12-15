@@ -23,7 +23,7 @@ type ImportMatchChoiceProps = {
   onTriggersChoiceChange: (choice: TSurveyImportTriggersChoice) => void;
   conflict: TSurveyImportMatchConflict | null;
   /** The reviewed draft the refusal's paths point into, so it names questions by their text. */
-  problemSurvey?: unknown;
+  refusalSurvey?: unknown;
   /**
    * The file is the survey's Excel export (ENG-6809), whose Update edits texts and adds what the sheet
    * adds, rather than replacing the survey's content.
@@ -107,7 +107,7 @@ export const ImportMatchChoice = ({
   triggersChoice,
   onTriggersChoiceChange,
   conflict,
-  problemSurvey,
+  refusalSurvey,
   isSheet = false,
 }: Readonly<ImportMatchChoiceProps>) => {
   const { t } = useTranslation();
@@ -161,7 +161,7 @@ export const ImportMatchChoice = ({
           {conflict === "refused" ? (
             <ImportFieldProblems
               problems={match.updateRefusal}
-              survey={problemSurvey}
+              survey={refusalSurvey}
               testId="survey-import-update-refusal"
             />
           ) : null}

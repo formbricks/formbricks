@@ -109,10 +109,30 @@ export const readSurveyOfFile = async (file: Blob): Promise<unknown> => {
 
 type TTranslate = (key: string, options?: Record<string, unknown>) => string;
 
+/** The row an Excel export's refusal is renamed to (`R5`, `R5 (en-US)`): see `nameRefusalsBySheetRow`. */
+const SHEET_ROW_NAME = /^R(\d+)(?: \(([^()]+)\))?$/;
+
+/** One part of the target: by its text when it has one, else by its position. */
+const describePart = (
+  part: TFieldProblemTarget["question"],
+  kind: "question" | "option",
+  t: TTranslate
+): string => {
+  if (kind === "option") {
+    return part.text
+      ? t("workspace.surveys.import.errors.field_problems.option_named", { text: part.text })
+      : t("workspace.surveys.import.errors.field_problems.option_numbered", { position: part.position });
+  }
+  return part.text
+    ? t("workspace.surveys.import.errors.field_problems.question_named", { text: part.text })
+    : t("workspace.surveys.import.errors.field_problems.question_numbered", { position: part.position });
+};
+
 /**
- * The question, and the option, a refused field belongs to as the dialog shows them, in the user's
- * language: "Question “Pick a plan” › Option 2", by text where the survey has one, else by position.
- * `null` when the path leads to no question of `survey` (see {@link getFieldProblemTarget}).
+ * Where a refused field is, as the dialog shows it in the user's language: "Question “Pick a plan” ›
+ * Option 2", by text where the survey has one, else by position; for an Excel export's refusal, the sheet
+ * row it was renamed to ("Row 5 (en-US)"). `null` when the name leads nowhere a user would recognise (see
+ * {@link getFieldProblemTarget}), so the dialog shows only what is wrong.
  */
 export const describeFieldProblemTarget = (
   name: string,
@@ -120,22 +140,15 @@ export const describeFieldProblemTarget = (
   userLocale: string,
   t: TTranslate
 ): string | null => {
+  const row = SHEET_ROW_NAME.exec(name);
+  if (row) {
+    const [, number, language] = row;
+    const label = t("common.row_n", { n: Number(number) });
+    return language ? `${label} (${language})` : label;
+  }
   const target = getFieldProblemTarget(name, survey, userLocale);
   if (!target) return null;
-  const { question, option } = target;
-  const parts = [
-    question.text
-      ? t("workspace.surveys.import.errors.field_problems.question_named", { text: question.text })
-      : t("workspace.surveys.import.errors.field_problems.question_numbered", {
-          position: question.position,
-        }),
-  ];
-  if (option) {
-    parts.push(
-      option.text
-        ? t("workspace.surveys.import.errors.field_problems.option_named", { text: option.text })
-        : t("workspace.surveys.import.errors.field_problems.option_numbered", { position: option.position })
-    );
-  }
+  const parts = [describePart(target.question, "question", t)];
+  if (target.option) parts.push(describePart(target.option, "option", t));
   return parts.join(" › ");
 };

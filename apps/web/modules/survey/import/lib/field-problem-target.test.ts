@@ -124,6 +124,11 @@ describe("describeFieldProblemTarget", () => {
     ).toBe('de:question_named {"text":"Wähle einen Plan"} › de:option_numbered {"position":1}');
   });
 
+  test("names an Excel export's refusal by the sheet row it was renamed to", () => {
+    expect(describeFieldProblemTarget("R5 (en-US)", survey(), "de-DE", t)).toBe('de:row_n {"n":5} (en-US)');
+    expect(describeFieldProblemTarget("R12", null, "de-DE", t)).toBe('de:row_n {"n":12}');
+  });
+
   test("names nothing where the path leads to no question, so the dialog shows only what is wrong", () => {
     expect(describeFieldProblemTarget("file.survey.whatever", survey(), "de-DE", t)).toBeNull();
     expect(describeFieldProblemTarget("file.survey.blocks.0.elements.0", undefined, "de-DE", t)).toBeNull();

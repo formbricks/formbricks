@@ -405,7 +405,7 @@ export const useImportSurvey = ({ workspaceId, isAIAvailable, onSuccess }: UseIm
      * The survey the refused fields' paths point into (ENG-7067): the refused file's, or on a Match the
      * reviewed draft an Update would send. `null` when there is neither.
      */
-    problemSurvey: (errorCode ? refusedFileSurvey : null) ?? draft.payload ?? null,
+    refusalSurvey: (errorCode ? refusedFileSurvey : null) ?? draft.payload ?? null,
     retryAfterSeconds,
     /** Set when the route said AI is off after the page loaded, so the dialog shows the shared alert. */
     aiUnavailableReason: getAIUnavailableReasonForErrorCode(draft.state.errorCode ?? undefined),
