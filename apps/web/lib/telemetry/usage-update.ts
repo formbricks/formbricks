@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { hashString } from "@/lib/hash-string";
 import { getInstanceInfo } from "@/lib/instance";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
+import { getDevelopmentKey } from "@/modules/ee/license-check/lib/development-key";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import packageJson from "@/package.json";
 
@@ -106,7 +107,7 @@ export const sendTelemetryEvents = async () => {
     // ============================================================
     // Purpose: Unconditionally skip telemetry in dev and test/CI environments.
     // No EE bypass — these are internal flags, not customer-facing.
-    if (E2E_TESTING || IS_DEVELOPMENT) {
+    if (E2E_TESTING || IS_DEVELOPMENT || getDevelopmentKey()) {
       return;
     }
 

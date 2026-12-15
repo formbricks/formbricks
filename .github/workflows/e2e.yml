@@ -3,8 +3,10 @@ name: E2E Tests
 on:
   workflow_call:
     secrets:
+      DEVELOPMENT_LICENSE_KEY:
+        required: false
       ENTERPRISE_LICENSE_KEY:
-        required: true
+        required: false
       # A restricted key for the Stripe sandbox staging uses (never a live key). billing.spec.ts reads the
       # price catalog and opens Checkout Sessions with it; it never completes a payment.
       E2E_STRIPE_SECRET_KEY:
@@ -72,6 +74,7 @@ jobs:
           # Docker Hub serves every container image used by this workflow.
           allowed-endpoints: |
             ee.formbricks.com:443
+            staging.ee.formbricks.com:443
             api.stripe.com:443
             registry-1.docker.io:443
             docker.io:443
@@ -106,11 +109,17 @@ jobs:
         shell: bash
 
       - name: Fill ENTERPRISE_LICENSE_KEY and E2E_TESTING in .env
+        env:
+          ENTERPRISE_LICENSE_KEY: ${{ secrets.DEVELOPMENT_LICENSE_KEY || secrets.ENTERPRISE_LICENSE_KEY }}
         run: |
-          sed -i "s/ENTERPRISE_LICENSE_KEY=.*/ENTERPRISE_LICENSE_KEY=${{ secrets.ENTERPRISE_LICENSE_KEY }}/" .env
+          sed -i "/^ENTERPRISE_LICENSE_KEY=/d" .env
+          printf 'ENTERPRISE_LICENSE_KEY=%s\n' "${ENTERPRISE_LICENSE_KEY}" >> .env
           sed -i "s|REDIS_URL=.*|REDIS_URL=redis://localhost:6379|" .env
           sed -i "s|AUTHZED_CONSISTENCY=.*|AUTHZED_CONSISTENCY=fully_consistent|" .env
           echo "" >> .env
+          if [[ "$ENTERPRISE_LICENSE_KEY" == dev_* ]]; then
+            echo "ENVIRONMENT=staging" >> .env
+          fi
           echo "E2E_TESTING=1" >> .env
           echo "S3_REGION=us-east-1" >> .env
           echo "S3_BUCKET_NAME=formbricks-e2e" >> .env
