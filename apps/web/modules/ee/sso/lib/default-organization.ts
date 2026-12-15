@@ -3,9 +3,11 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
 import { DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_ROLE, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
-import { createOrganization } from "@/lib/organization/service";
+import { getIsEligibleFirstOrganizationOwner } from "@/lib/instance/service";
+import { createOrganization, createOrganizationIfNoneExists } from "@/lib/organization/service";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
 import { ensureCloudStripeSetupForOrganization } from "@/modules/ee/billing/lib/organization-billing";
+import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 
 /** Role a new SSO member gets in an organization that already existed. Legacy default (PR #5046). */
@@ -22,11 +24,18 @@ export type TDefaultOrganizationAssignment = Readonly<{
  * (ENG-2089; the env var was last honored by `sso-handlers.ts` before PR #5046 replaced it with
  * `AUTH_SSO_DEFAULT_TEAM_ID`).
  *
- * Role, unchanged from the legacy handler: the sign-up that *creates* the organization gets `owner`,
- * so the first user through can administer it; every later sign-up gets `DEFAULT_ORGANIZATION_ROLE`,
- * defaulting to `manager`.
+ * Role: the sign-up that *creates* the organization gets `owner`, so the first user through can
+ * administer it; every later sign-up gets `DEFAULT_ORGANIZATION_ROLE`, defaulting to `manager`.
  *
- * Returns `null` when there is nothing to assign to — no env var, or creation failed. Callers treat
+ * Creating a missing organization follows the first-organization rule of the setup flow (ENG-7313,
+ * ENG-7530): only the user `getIsEligibleFirstOrganizationOwner` names (the bootstrap administrator, else
+ * the earliest user) may create it, and on a single-organization instance only through
+ * `createOrganizationIfNoneExists`, under the lock the setup flow takes, while no organization exists.
+ * Any other sign-up is provisioned without an organization rather than becoming the owner of one it
+ * re-created, or of a second organization next to the instance's own.
+ *
+ * Returns `null` when there is nothing to assign to — no env var, creation not allowed, or creation
+ * failed. Callers treat
  * that as "provision the user without an organization" rather than as a sign-in failure: this runs
  * post-commit, after Better Auth has already created the user (see `provisionSsoUserMemberships`).
  *
@@ -34,9 +43,13 @@ export type TDefaultOrganizationAssignment = Readonly<{
  * Stripe setup) — v5 requires one, so creating the bare organization would drop the user into an
  * unusable instance.
  */
-export const ensureDefaultOrganization = async (
-  userName: string
-): Promise<TDefaultOrganizationAssignment | null> => {
+export const ensureDefaultOrganization = async ({
+  userId,
+  userName,
+}: {
+  userId: string;
+  userName: string;
+}): Promise<TDefaultOrganizationAssignment | null> => {
   const defaultOrganizationId = DEFAULT_ORGANIZATION_ID;
   if (!defaultOrganizationId) return null;
 
@@ -64,10 +77,30 @@ export const ensureDefaultOrganization = async (
     const existing = await findExisting();
     if (existing) return existing;
 
-    const organization = await createOrganization({
-      id: defaultOrganizationId,
-      name: `${userName}'s Organization`,
-    });
+    if (!(await getIsEligibleFirstOrganizationOwner(userId))) {
+      logger.warn(
+        `Default organization "${defaultOrganizationId}" does not exist and only the instance's first-organization owner may create it; the new SSO user was created without an organization`
+      );
+      return null;
+    }
+
+    const organizationInput = { id: defaultOrganizationId, name: `${userName}'s Organization` };
+    // Multi-org: other organizations are expected, so this one is created next to them. Single-org: it is
+    // the instance's only organization, claimed under the same lock as the setup flow's claim.
+    const organization = (await getIsMultiOrgEnabled())
+      ? await createOrganization(organizationInput)
+      : await createOrganizationIfNoneExists(organizationInput);
+
+    if (!organization) {
+      // Another organization holds the instance: a setup claim, or a concurrent sign-up that created this
+      // one first. Join it in the latter case; never create a second organization next to it.
+      const raced = await findExisting();
+      if (raced) return raced;
+      logger.warn(
+        `Default organization "${defaultOrganizationId}" does not exist and this single-organization instance already has an organization; the new SSO user was created without an organization`
+      );
+      return null;
+    }
     createdOrganizationId = organization.id;
 
     if (IS_FORMBRICKS_CLOUD) {

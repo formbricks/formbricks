@@ -504,7 +504,7 @@ export const provisionSsoUserMemberships = async ({
   // it has been since the migration; the default-organization path find-or-creates it instead.
   let assignment: TDefaultOrganizationAssignment | null = null;
   if (useDefaultOrganization) {
-    assignment = await ensureDefaultOrganization(name || email.split("@")[0]);
+    assignment = await ensureDefaultOrganization({ userId, userName: name || email.split("@")[0] });
   } else if (organizationId) {
     assignment = { organizationId, role: "member" };
   }
