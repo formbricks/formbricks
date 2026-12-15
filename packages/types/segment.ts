@@ -139,12 +139,14 @@ export type TRelativeDateValue = z.infer<typeof ZRelativeDateValue>;
 // The base object is kept separate from the refined schema so the exported TYPE is inferred from a
 // plain ZodObject (spreadable in consumers); the refinement only adds runtime validation and does not
 // change the output shape.
+/** Most survey ids one survey-interaction filter may name; also bounds its `hiddenSurveyCount`. */
+export const MAX_SURVEY_INTERACTION_FILTER_SURVEY_IDS = 100;
 const ZSegmentSurveyInteractionFilterValueBase = z.object({
   surveyScope: z.enum(["any", "specific"]),
   // Bounded to cap the payload from an untrusted client (no unbounded array). 100 surveys is far
   // beyond any realistic single-filter selection. Ownership is still enforced at write time by
   // assertSurveyInteractionSurveyIds (checks the ids exist in the workspace).
-  surveyIds: z.array(ZId).max(100),
+  surveyIds: z.array(ZId).max(MAX_SURVEY_INTERACTION_FILTER_SURVEY_IDS),
   within: z.object({
     amount: z.number().int().min(1).max(999),
     unit: ZSurveyInteractionTimeUnit,
@@ -173,8 +175,7 @@ export type TSegmentSurveyInteractionFilterValue = z.infer<
  * the result with `ZSegmentFilters`; `hiddenSurveyCount` is never stored.
  */
 const ZEditedSegmentSurveyInteractionFilterValue = ZSegmentSurveyInteractionFilterValueBase.extend({
-  // At most the per-filter survey id cap above.
-  hiddenSurveyCount: z.number().int().min(1).max(100).optional(),
+  hiddenSurveyCount: z.number().int().min(1).max(MAX_SURVEY_INTERACTION_FILTER_SURVEY_IDS).optional(),
 }).refine(
   (value) => value.surveyScope === "any" || value.surveyIds.length > 0 || (value.hiddenSurveyCount ?? 0) > 0,
   { error: SELECT_AT_LEAST_ONE_SURVEY }
@@ -664,9 +665,11 @@ export const ZSegmentFilters: z.ZodType<TBaseFilters> = buildSegmentFiltersSchem
  */
 export const ZEditedSegmentFilters: z.ZodType<TBaseFilters> = buildSegmentFiltersSchema(ZEditedSegmentFilter);
 
-const ZRequiredSegmentFilters = ZSegmentFilters.refine((filters) => filters.length > 0, {
-  error: "At least one filter is required",
-});
+/** A segment needs at least one filter; shared by every schema that requires filters. */
+export const requireAtLeastOneSegmentFilter = <T extends z.ZodType<TBaseFilters>>(schema: T) =>
+  schema.refine((filters) => filters.length > 0, { error: "At least one filter is required" });
+
+const ZRequiredSegmentFilters = requireAtLeastOneSegmentFilter(ZSegmentFilters);
 
 /**
  * Maximum number of surveys a single segment may be linked to. The links are supplied by the client

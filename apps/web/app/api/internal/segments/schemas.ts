@@ -8,6 +8,7 @@ import {
   ZSegmentCreateInput,
   ZSegmentSurveyIds,
   ZSegmentUpdateInput,
+  requireAtLeastOneSegmentFilter,
 } from "@formbricks/types/segment";
 import { ATTRIBUTE_KEY_MAX_LENGTH } from "@/app/api/internal/contact-attribute-keys/schemas";
 import { FILTER_TEXT_MAX_LENGTH } from "@/app/api/internal/lib/limits";
@@ -149,9 +150,7 @@ export const ZSegmentUpdateBody = z
     title: ZStoredText(SEGMENT_TITLE_MAX_LENGTH).optional(),
     description: ZStoredText(SEGMENT_DESCRIPTION_MAX_LENGTH).nullable().optional(),
     isPrivate: z.boolean().optional(),
-    filters: ZEditedSegmentFilters.refine((filters) => filters.length > 0, {
-      error: "At least one filter is required",
-    }).optional(),
+    filters: requireAtLeastOneSegmentFilter(ZEditedSegmentFilters).optional(),
     surveys: ZSegmentUpdateInput.shape.surveys,
   })
   .strict()
