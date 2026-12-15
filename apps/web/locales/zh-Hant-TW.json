@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "行動裝置預覽",
         "month_day_year": "月-日-年",
+        "move_breaks_show_if_order": "這次移動會將問題放到引用該問題的「僅在符合條件時顯示」條件下方。請先修改或移除該條件。",
         "move_question_to_block": "將問題移至區塊",
         "multiply": "乘",
         "narrow": "窄版",

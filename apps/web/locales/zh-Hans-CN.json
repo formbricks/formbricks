@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "移动端预览",
         "month_day_year": "月-日-年",
+        "move_breaks_show_if_order": "这次移动会将问题放到引用该问题的“仅在满足条件时显示”条件下方。请先修改或移除该条件。",
         "move_question_to_block": "将问题移动到区块",
         "multiply": "乘以",
         "narrow": "窄",

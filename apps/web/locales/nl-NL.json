@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "Mobiel voorbeeld",
         "month_day_year": "Maand-Dag-Jaar",
+        "move_breaks_show_if_order": "Als je deze vraag verplaatst, komt die onder een voorwaarde voor ‘alleen tonen als’ te staan die deze vraag gebruikt. Pas die voorwaarde eerst aan of verwijder die.",
         "move_question_to_block": "Vraag naar blok verplaatsen",
         "multiply": "Vermenigvuldigen",
         "narrow": "Smal",

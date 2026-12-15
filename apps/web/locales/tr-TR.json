@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "Mobil önizleme",
         "month_day_year": "Ay-Gün-Yıl",
+        "move_breaks_show_if_order": "Bu taşıma işlemi, bir soruyu o soruyu kullanan bir “yalnızca şu koşulda göster” koşulunun altına yerleştirir. Önce bu koşulu değiştir veya kaldır.",
         "move_question_to_block": "Soruyu bloğa taşı",
         "multiply": "Çarp",
         "narrow": "Dar",

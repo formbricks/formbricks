@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "Mobile Vorschau",
         "month_day_year": "Monat-Tag-Jahr",
+        "move_breaks_show_if_order": "Durch das Verschieben würde eine Frage unter einer „Nur anzeigen, wenn“-Bedingung stehen, die sich auf diese Frage bezieht. Ändere oder entferne zuerst diese Bedingung.",
         "move_question_to_block": "Frage in Block verschieben",
         "multiply": "Multiplizieren",
         "narrow": "Schmal",

@@ -5286,6 +5286,7 @@
         },
         "mobile_preview": "Mobil előnézet",
         "month_day_year": "Hónap–nap–év",
+        "move_breaks_show_if_order": "Az áthelyezés következtében egy kérdés az arra hivatkozó „csak akkor jelenjen meg, ha” feltétel alá kerülne. Kérjük, először módosítsa vagy távolítsa el az érintett feltételt.",
         "move_question_to_block": "Kérdés áthelyezése egy blokkba",
         "multiply": "Szorzás",
         "narrow": "Keskeny",
