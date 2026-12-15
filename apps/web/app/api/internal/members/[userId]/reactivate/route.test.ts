@@ -102,6 +102,12 @@ describe("POST /api/internal/members/{userId}/reactivate", () => {
     expect(forbidden).toStrictEqual(notMember);
   });
 
+  test("answers 500 for a result it has no answer for", async () => {
+    mocks.reactivate.mockResolvedValueOnce({ status: "bogus" });
+
+    expect((await reactivate()).status).toBe(500);
+  });
+
   test("refuses a manager reactivating an owner, saying why", async () => {
     mocks.reactivate.mockResolvedValueOnce({ status: "owner_needs_owner" });
 

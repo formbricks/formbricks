@@ -43,6 +43,15 @@ beforeEach(() => {
 });
 
 describe("resolveAuthorizationScope", () => {
+  test("denies a resource type it has no scope for", async () => {
+    await expect(
+      resolveAuthorizationScope({ type: "user", id: "user-1" }, {
+        type: "bogus",
+        id: "resource-1",
+      } as unknown as Parameters<typeof resolveAuthorizationScope>[1])
+    ).resolves.toBeNull();
+  });
+
   test.each([
     ["organization", getAuthorizationOrganizationId],
     ["workspace", getWorkspaceOrganizationId],

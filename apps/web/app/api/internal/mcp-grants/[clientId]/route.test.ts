@@ -174,6 +174,12 @@ describe("PATCH /api/internal/mcp-grants/{clientId}", () => {
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ status: "failure" }));
   });
 
+  test("answers 500 for an edit result it has no answer for", async () => {
+    mocks.editMcpGrant.mockResolvedValueOnce({ status: "bogus" });
+
+    expect((await edit({ permissions: { surveys: "read" } })).status).toBe(500);
+  });
+
   test("refuses a level above the client's scopes with 422 instead of capping it", async () => {
     mocks.editMcpGrant.mockResolvedValueOnce({ status: "beyond_scopes" });
 
