@@ -88,6 +88,8 @@ const validateResponse = (
       ),
     };
   }
+
+  return undefined;
 };
 
 /** The request body, or the 413 or 400 response that refuses it. */

@@ -213,6 +213,7 @@ const fieldIcon = (
     case "quota":
       return PieChartIcon;
   }
+  throw new Error("Unhandled response field kind", { cause: kind satisfies never });
 };
 
 type TBuildContext = {

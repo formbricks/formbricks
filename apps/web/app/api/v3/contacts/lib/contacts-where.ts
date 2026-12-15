@@ -24,6 +24,7 @@ const setCondition = (filter: TV3ContactAttributeFilter): ContactAttributeWhereI
     case "date":
       return { valueDate: { not: null } };
   }
+  throw new Error("Unhandled attribute data type", { cause: filter satisfies never });
 };
 
 /** The per-row condition an attribute filter puts on that key's `ContactAttribute` row. */
@@ -88,6 +89,7 @@ const rowCondition = (filter: TV3ContactAttributeFilter): ContactAttributeWhereI
     case "isNotSet":
       return setCondition(filter);
   }
+  throw new Error("Unhandled date filter operator", { cause: filter satisfies never });
 };
 
 /**

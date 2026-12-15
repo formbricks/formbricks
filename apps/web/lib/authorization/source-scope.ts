@@ -218,6 +218,7 @@ const resolveResourceScope = async (resource: TAuthorizationResource): Promise<T
         : null;
     }
   }
+  throw new Error("Unhandled authorization resource type", { cause: resource satisfies never });
 };
 
 /**

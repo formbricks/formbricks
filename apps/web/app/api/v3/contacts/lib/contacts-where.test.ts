@@ -99,6 +99,18 @@ describe("buildAttributeFilterCondition — date", () => {
   });
 });
 
+describe("buildAttributeFilterCondition — outside the parsed shape", () => {
+  // The query parser never produces these; the builder refuses them rather than filtering on nothing.
+  test("throws on a date operator it does not know", () => {
+    expect(() => buildAttributeFilterCondition(date("contains"))).toThrow("Unhandled date filter operator");
+  });
+
+  test("throws on a data type it does not know", () => {
+    const filter = { ...str("isSet", []), dataType: "boolean" } as unknown as TV3ContactAttributeFilter;
+    expect(() => buildAttributeFilterCondition(filter)).toThrow("Unhandled attribute data type");
+  });
+});
+
 describe("buildV3ContactsWhere", () => {
   // A contact is the directory's whichever linked workspace created it; the contact's own
   // `workspaceId` is never the filter.

@@ -208,6 +208,7 @@ const handleAuthentication = async (
     case AuthenticationMethod.None:
       return null;
   }
+  throw new Error("Unhandled authentication method", { cause: authenticationMethod satisfies never });
 };
 
 /**

@@ -141,6 +141,7 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
@@ -165,6 +166,7 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
@@ -189,6 +191,7 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
@@ -457,6 +460,7 @@ export const generateResponseTableColumns = (
           />
         );
       }
+      return null;
     },
   };
 
@@ -526,6 +530,7 @@ export const generateResponseTableColumns = (
             </div>
           );
         }
+        return null;
       },
     };
   });

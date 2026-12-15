@@ -41,6 +41,7 @@ const parseLegacyStoredDateValue = (value: string, format: TSurveyDateElement["f
     case "y-M-d":
       return buildDate(first, second, third);
   }
+  return null;
 };
 
 export const parseStoredDateValue = (value: string, format?: TSurveyDateElement["format"]): Date | null => {
