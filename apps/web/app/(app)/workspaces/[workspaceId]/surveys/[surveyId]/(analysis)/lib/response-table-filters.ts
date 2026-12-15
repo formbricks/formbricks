@@ -310,9 +310,9 @@ const typedFieldEntries = (
 };
 
 const optionEntries = (option: ElementOptions["option"][number], context: TBuildContext): TModelEntry[] => {
-  const id = String(option.id ?? "");
+  const id = option.id ?? "";
   if (!id) return [];
-  const label = String(option.label ?? id);
+  const label = option.label ?? id;
   if (option.type === OptionsType.ELEMENTS) {
     return option.elementType ? elementEntries(id, label, option.elementType, context) : [];
   }
@@ -626,7 +626,7 @@ const questionRule = (
   filterType: FilterValue["filterType"]
 ): TTableFilter | null => {
   const property = `question.${element.id}`;
-  const type = String(element.elementType ?? "");
+  const type = element.elementType ?? "";
   const value = filterType.filterComboBoxValue;
   if (PRESENCE_TYPES.has(type)) {
     if (value === "Filled out") return { property, operator: "isSet", values: [] };

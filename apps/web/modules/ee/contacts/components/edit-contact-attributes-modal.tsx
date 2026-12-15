@@ -104,7 +104,7 @@ export const EditContactAttributesModal = ({
   const getAvailableOptions = (currentIndex: number) => {
     const selectedKeys = new Set(
       watchedAttributes
-        .map((attr, index) => (index !== currentIndex && attr.key ? String(attr.key) : null))
+        .map((attr, index) => (index !== currentIndex && attr.key ? attr.key : null))
         .filter((key): key is string => key !== null && key !== "")
     );
 

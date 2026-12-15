@@ -168,7 +168,7 @@ describe("deletion cleanup (real Postgres)", () => {
       );
 
       const fileRows = (await queueRows()).filter((row) => row.kind === "storageFiles");
-      expect(fileRows.map((row) => row.fileKeys.length).sort()).toEqual([100, 100, 50]);
+      expect(fileRows.map((row) => row.fileKeys.length).sort((a, b) => a - b)).toEqual([50, 100, 100]);
       expect(fileRows.flatMap((row) => row.fileKeys).sort()).toEqual([...fileUrls].sort());
     });
   });

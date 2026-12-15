@@ -146,7 +146,9 @@ describe("getExistingWorkspaceSurveyIds (ENG-7269)", () => {
       })
     );
 
-    expect([...found].sort()).toEqual([ids.memberPrivate, ids.visible].sort());
+    expect([...found].sort((a, b) => a.localeCompare(b))).toEqual(
+      [ids.memberPrivate, ids.visible].sort((a, b) => a.localeCompare(b))
+    );
   });
 });
 

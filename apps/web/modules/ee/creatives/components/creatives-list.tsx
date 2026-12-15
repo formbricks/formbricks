@@ -305,7 +305,7 @@ export const CreativesList = ({ workspaceId, isReadOnly }: Readonly<CreativesLis
           onClearFilters={tableState.clearFilters}
           onRowClick={(row) => router.push(columns.getRowHref(row.original))}
           emptyContent={<CreativesEmptyState />}
-          hasNextPage={listFilters !== null && Boolean(list.hasNextPage)}
+          hasNextPage={listFilters !== null && list.hasNextPage}
           isFetchingNextPage={list.isFetchingNextPage}
           onLoadMore={() => void list.fetchNextPage()}
         />

@@ -110,6 +110,8 @@ describe("survey ids in a shared segment's filters, listed by a reader of the ot
   test("keep the other workspace's survey, drop a hidden own survey and another directory's", async () => {
     const [segment] = await listFrom(workspaceB);
 
-    expect([...segment.filters[0].resource.value.surveyIds].sort()).toEqual([surveys.a, surveys.b].sort());
+    expect([...segment.filters[0].resource.value.surveyIds].sort((a, b) => a.localeCompare(b))).toEqual(
+      [surveys.a, surveys.b].sort((a, b) => a.localeCompare(b))
+    );
   });
 });

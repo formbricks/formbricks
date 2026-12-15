@@ -237,8 +237,8 @@ describe("emitWorkflowUsageSnapshots", () => {
     const nodeTypeRows = vi
       .mocked(capturePostHogEvent)
       .mock.calls.filter(([, event]) => event === "workflow_node_type_snapshot")
-      .map(([, , properties]) => properties?.node_type)
-      .sort();
+      .map(([, , properties]) => String(properties?.node_type))
+      .sort((a, b) => a.localeCompare(b));
     expect(nodeTypeRows).toEqual(["if_else", "response.completed", "send_email"]);
 
     expect(groupIdentifyPostHog).toHaveBeenCalledWith("organization", "orgA", {

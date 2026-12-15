@@ -207,11 +207,11 @@ export const AddIntegrationModal = ({
       const { index: _index, ...rest } = defaultData;
       reset(rest);
       void fetchTable(defaultData.base);
-      setIncludeVariables(!!defaultData.includeVariables);
-      setIncludeHiddenFields(!!defaultData.includeHiddenFields);
-      setIncludeMetadata(!!defaultData.includeMetadata);
-      setIncludeCreatedAt(!!defaultData.includeCreatedAt);
-      setIncludeContactAttributes(!!defaultData.includeContactAttributes);
+      setIncludeVariables(defaultData.includeVariables);
+      setIncludeHiddenFields(defaultData.includeHiddenFields);
+      setIncludeMetadata(defaultData.includeMetadata);
+      setIncludeCreatedAt(defaultData.includeCreatedAt);
+      setIncludeContactAttributes(defaultData.includeContactAttributes);
     } else {
       reset();
     }
