@@ -123,6 +123,26 @@ describe("withV1ApiWrapper", () => {
     vi.clearAllMocks();
   });
 
+  test("refuses an authentication method it does not know", async () => {
+    const { isClientSideApiRoute, isManagementApiRoute, isIntegrationRoute } =
+      await import("@/app/middleware/endpoint-validator");
+    vi.mocked(isClientSideApiRoute).mockReturnValue({ isClientSideApi: false, isRateLimited: true });
+    vi.mocked(isManagementApiRoute).mockReturnValue({
+      isManagementApi: true,
+      authenticationMethod: "bogus" as unknown as AuthenticationMethod,
+    });
+    vi.mocked(isIntegrationRoute).mockReturnValue(false);
+
+    const handler = vi.fn();
+    const { withV1ApiWrapper } = await import("./with-api-logging");
+    const wrapped = withV1ApiWrapper({ handler });
+
+    await expect(wrapped(createMockRequest({ url: V1_MANAGEMENT_SURVEYS_URL }), undefined)).rejects.toThrow(
+      "Unhandled authentication method"
+    );
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   test("logs and audits on error response with API key authentication", async () => {
     const { queueAuditEvent: mockedQueueAuditEvent } =
       (await import("@/modules/ee/audit-logs/lib/handler")) as unknown as { queueAuditEvent: Mock };

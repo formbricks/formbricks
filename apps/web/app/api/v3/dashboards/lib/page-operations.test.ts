@@ -155,6 +155,11 @@ describe("updateV3DashboardPage", () => {
     expect(response.status).toBe(status);
     if (status === 422) expect((await response.json()).invalid_params[0].name).toBe("teamIds");
   });
+
+  test("answers 500 for a refusal kind it has no answer for", async () => {
+    vi.mocked(updatePageRow).mockResolvedValueOnce({ kind: "bogus" } as unknown as TPageWriteResult);
+    expect((await update({ teamIds: [TEAM_ID] })).status).toBe(500);
+  });
 });
 
 describe("deleteV3DashboardPage", () => {

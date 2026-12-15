@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { reactivateMemberOperation } from "./lib/operations";
 import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -100,6 +101,21 @@ describe("POST /api/internal/members/{userId}/reactivate", () => {
 
     expect(notMember.status).toBe(403);
     expect(forbidden).toStrictEqual(notMember);
+  });
+
+  test("refuses a reactivation result it has no answer for", async () => {
+    mocks.reactivate.mockResolvedValueOnce({ status: "bogus" });
+
+    await expect(
+      reactivateMemberOperation({
+        authentication: { user: { id: ACTOR_ID } } as Parameters<
+          typeof reactivateMemberOperation
+        >[0]["authentication"],
+        userId: MEMBER_ID,
+        organizationId: ORG_ID,
+        requestId: "req_1",
+      })
+    ).rejects.toThrow("Unhandled reactivation result");
   });
 
   test("refuses a manager reactivating an owner, saying why", async () => {

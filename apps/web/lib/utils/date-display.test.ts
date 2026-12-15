@@ -47,6 +47,12 @@ describe("date display utils", () => {
     expect(formatStoredDateForDisplay("2025-02-30", "y-M-d")).toBeNull();
   });
 
+  test("returns null for a legacy stored date in a format it does not know", () => {
+    expect(
+      parseStoredDateValue("01-02-2025", "d.M.y" as unknown as Parameters<typeof parseStoredDateValue>[1])
+    ).toBeNull();
+  });
+
   test("builds a date format map for survey date elements", () => {
     const elements = [
       {
