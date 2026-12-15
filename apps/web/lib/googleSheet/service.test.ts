@@ -323,7 +323,9 @@ describe("writeData", () => {
         .slice(1)
         .map((row) =>
           Object.fromEntries(
-            sheet[0].map((label, index) => [label, row[index] ?? ""]).filter(([, value]) => value !== "")
+            sheet[0]
+              .map((label, index): [string, string] => [label, row[index] ?? ""])
+              .filter(([, value]) => value !== "")
           )
         );
 

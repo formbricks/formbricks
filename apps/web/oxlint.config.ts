@@ -256,9 +256,9 @@ export default defineConfig(
               "typescript/no-unsafe-assignment": "off",
               // 1,446, nearly all in tests.
               "typescript/no-unsafe-member-access": "off",
-              // 394 when counted, nearly all in tests. Source files (ENG-7873) and tests under modules/
-              // (ENG-7874) enforce it in the overrides below; the other tests are ENG-7875, ENG-8011
-              // and ENG-8012.
+              // 394 when counted, nearly all in tests. Source files (ENG-7873), tests under modules/
+              // (ENG-7874) and tests outside modules/ and app/api/ (ENG-7875) enforce it in the overrides
+              // below; modules/ee/ tests are ENG-8011, app/api/ tests ENG-8012.
               "typescript/no-unsafe-return": "off",
               // 226.
               "typescript/no-unsafe-argument": "off",
@@ -285,9 +285,16 @@ export default defineConfig(
           },
           {
             // Tests under modules/ are at zero too (ENG-7874). modules/ee/** still has a backlog
-            // (ENG-8011), and tests outside modules/ are ENG-7875 and ENG-8012.
+            // (ENG-8011).
             files: TEST_FILES.map((glob) => `modules/${glob}`),
             excludeFiles: ["modules/ee/**"],
+            rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // The same rule for tests outside `modules/` (ENG-7875). `app/api/` is ENG-8012, and
+            // `integration/` waits on ENG-7923 for the reason above.
+            files: TEST_FILES,
+            excludeFiles: ["modules/**", "app/api/**", "integration/**", "**/playwright/**"],
             rules: { "typescript/no-unsafe-return": "error" },
           },
           {
