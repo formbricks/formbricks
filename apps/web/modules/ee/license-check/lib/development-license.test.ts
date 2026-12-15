@@ -77,6 +77,25 @@ describe("development license checks", () => {
     expect((await getEnterpriseLicense()).active).toBe(false);
   });
 
+  test("a dropped response body preserves offline access only until the original expiry", async () => {
+    const dropped = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.error(new TypeError("terminated"));
+        },
+      })
+    );
+    request
+      .mockResolvedValueOnce(Response.json({ data: grant(2 * hour) }))
+      .mockResolvedValueOnce(dropped)
+      .mockRejectedValue(new TypeError("offline"));
+    expect((await getEnterpriseLicense()).active).toBe(true);
+    vi.advanceTimersByTime(hour);
+    expect(await getEnterpriseLicense()).toMatchObject({ active: true, status: "unreachable" });
+    vi.advanceTimersByTime(hour);
+    expect((await getEnterpriseLicense()).active).toBe(false);
+  });
+
   test("release builds and production never send the key, even with a cached staging grant", async () => {
     request.mockResolvedValueOnce(Response.json({ data: grant() }));
     expect((await getEnterpriseLicense()).active).toBe(true);

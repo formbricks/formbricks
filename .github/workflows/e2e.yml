@@ -518,10 +518,10 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
           PLAYWRIGHT_CLOUD_BASE_URL: http://localhost:3001
         run: |
-          # Forks have neither license nor Stripe secrets. Exercise signed-out
-          # flows on the self-hosted server. Trusted runs keep the full suite.
+          # Forks have neither license nor Stripe secrets. Use seeded users
+          # for password reset and public surveys. Open signup needs multi-org.
           if [[ "${{ github.event.pull_request.head.repo.fork }}" == "true" ]]; then
-            pnpm test:e2e --project=chromium signup.spec.ts password-reset.spec.ts email-verification.spec.ts
+            pnpm test:e2e --project=chromium password-reset.spec.ts link-survey-responses.spec.ts
           else
             pnpm test:e2e
           fi

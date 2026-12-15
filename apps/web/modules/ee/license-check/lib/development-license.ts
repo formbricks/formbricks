@@ -72,9 +72,9 @@ const getRetryAfter = (response: Response | null): number => {
   return Number.isFinite(timestamp) && new Date(timestamp).toUTCString() === value ? timestamp : 0;
 };
 
-const request = async (licenseKey: string, instanceId: string): Promise<Response | null | "failed"> => {
+const request = async (licenseKey: string, instanceId: string) => {
   try {
-    return await fetch(endpoint, {
+    const response = await fetch(endpoint, {
       method: "POST",
       body: JSON.stringify({ licenseKey, instanceId }),
       dispatcher: proxyDispatcher,
@@ -82,26 +82,23 @@ const request = async (licenseKey: string, instanceId: string): Promise<Response
       redirect: "manual",
       signal: AbortSignal.timeout(CONFIG.API.TIMEOUT_MS),
     } as TProxiedRequestInit);
+    // A connection can break after the headers arrive. Read the body under
+    // the same transport policy, but reject malformed JSON and invalid grants.
+    const body: unknown = response.ok ? await response.json() : undefined;
+    return { response, grant: z.object({ data: grantSchema }).safeParse(body).data?.data };
   } catch (error) {
-    if (error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError"))
+    if (
+      error instanceof TypeError ||
+      (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError"))
+    )
       return null;
     logger.error({ error: loggableError(error) }, "Unexpected development license request failure");
-    return "failed";
-  }
-};
-
-const readGrant = async (response: Response) => {
-  try {
-    const body: unknown = await response.json();
-    return z.object({ data: grantSchema }).safeParse(body).data?.data;
-  } catch (error) {
-    logger.error({ error: loggableError(error) }, "Unreadable development license response");
-    return undefined;
+    return "failed" as const;
   }
 };
 
 const refresh = async (licenseKey: string, instanceId: string, identity: string): Promise<TEntry> => {
-  const response = await request(licenseKey, instanceId);
+  const result = await request(licenseKey, instanceId);
   const retryAt = Date.now() + CONFIG.CACHE.FAILED_FETCH_TTL_MS;
   const deny = (status: "invalid_license" | "expired" | "unreachable") => ({
     identity,
@@ -110,7 +107,8 @@ const refresh = async (licenseKey: string, instanceId: string, identity: string)
     validUntil: retryAt,
   });
 
-  if (response === "failed") return deny("invalid_license");
+  if (result === "failed") return deny("invalid_license");
+  const response = result?.response ?? null;
   if (!response || response.status >= 500 || response.status === 429 || response.status === 408) {
     const retryAfter = getRetryAfter(response);
     const { previous } = cache;
@@ -126,7 +124,7 @@ const refresh = async (licenseKey: string, instanceId: string, identity: string)
   }
 
   if (!response.ok) return deny("invalid_license");
-  const grant = await readGrant(response);
+  const grant = result?.grant;
   if (!grant) return deny("invalid_license");
   const { status, expiresAt } = grant;
   const now = Date.now();
