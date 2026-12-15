@@ -8,6 +8,7 @@ export const createMetadataDecompressor = () => {
       maxDecompressedSize: PHOTO_LIMITS.metadataBytes,
       // ExifReader serializes these calls and supplies the remaining aggregate budget plus one byte.
       deflate: async (data: Uint8Array, { maxOutputLength }: { maxOutputLength: number }) => {
+        if (exceeded) throw new PhotoOptimizationError("source_limit");
         const stream = new Blob([new Uint8Array(data)])
           .stream()
           .pipeThrough(new DecompressionStream("deflate"));

@@ -44,3 +44,14 @@ test("a refused read cannot poison a concurrent or later photo's budget", async 
   expect(results[1].status).toBe("fulfilled");
   await expect(readPhotoMetadata(compressedPng(PHOTO_LIMITS.metadataBytes))).resolves.toBeDefined();
 });
+
+test("exhaustion prevents inflation of later compressed blocks", async () => {
+  const NativeStream = globalThis.DecompressionStream;
+  const stream = vi.spyOn(globalThis, "DecompressionStream").mockImplementation(function (format) {
+    return new NativeStream(format);
+  });
+  await expect(
+    readPhotoMetadata(compressedPng(PHOTO_LIMITS.metadataBytes + 1, PHOTO_LIMITS.metadataBytes + 1))
+  ).rejects.toThrow("source_limit");
+  expect(stream).toHaveBeenCalledTimes(1);
+});
