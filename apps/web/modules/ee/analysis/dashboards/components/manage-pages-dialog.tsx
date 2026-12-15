@@ -174,8 +174,6 @@ function PageRow({
       <td className="w-10 py-2 pr-2 align-top">
         {/* The last page can't be deleted: the button stays, disabled, and the tooltip says why. */}
         <TooltipRenderer
-          focusableTrigger={!canDelete}
-          lockedControlLabel={t("workspace.analysis.dashboards.delete_page", { page: page.name })}
           tooltipContent={
             canDelete
               ? t("workspace.analysis.dashboards.delete_page", { page: page.name })
@@ -186,9 +184,12 @@ function PageRow({
             variant="ghost"
             size="icon"
             className="mt-0.5"
-            disabled={!canDelete}
+            // aria-disabled, not disabled: the button keeps its focus, so keyboard users reach the reason.
+            aria-disabled={!canDelete}
             aria-label={t("workspace.analysis.dashboards.delete_page", { page: page.name })}
-            onClick={() => onDeletePage(page.id)}>
+            onClick={() => {
+              if (canDelete) onDeletePage(page.id);
+            }}>
             <TrashIcon />
           </Button>
         </TooltipRenderer>

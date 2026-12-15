@@ -198,22 +198,19 @@ export function SegmentFilterItemContextMenu({
       </DropdownMenu>
 
       <TooltipRenderer
-        focusableTrigger={viewOnly}
-        lockedControlLabel={t("workspace.segments.delete_filter")}
         tooltipContent={
           viewOnly ? t("workspace.segments.filters_view_only") : t("workspace.segments.delete_filter")
         }>
         <Button
           size="icon"
-          disabled={viewOnly}
+          // aria-disabled, not disabled: the button keeps its focus, so keyboard users reach the reason.
+          aria-disabled={viewOnly}
           onClick={() => {
             if (viewOnly) return;
             onDeleteFilter(filterId);
           }}
           variant="outline"
-          aria-label={
-            viewOnly ? t("workspace.segments.filters_view_only") : t("workspace.segments.delete_filter")
-          }>
+          aria-label={t("workspace.segments.delete_filter")}>
           {/* A locked control shows a lock in place of its action; the reason is the tooltip. */}
           {viewOnly ? (
             <LockIcon className="h-4 w-4 cursor-not-allowed" />

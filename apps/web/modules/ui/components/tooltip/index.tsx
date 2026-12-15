@@ -68,11 +68,6 @@ interface TooltipRendererProps {
    * button already takes focus.
    */
   readonly focusableTrigger?: boolean;
-  /**
-   * With `focusableTrigger` around a disabled button: the focused trigger stands in for that button, so it
-   * announces itself as one (a disabled button with this name, the button's own label).
-   */
-  readonly lockedControlLabel?: string;
 }
 
 /**
@@ -81,16 +76,7 @@ interface TooltipRendererProps {
  * opens over a disabled button.
  */
 export const TooltipRenderer = (props: TooltipRendererProps) => {
-  const {
-    children,
-    shouldRender = true,
-    tooltipContent,
-    className,
-    triggerClass,
-    focusableTrigger,
-    lockedControlLabel,
-  } = props;
-  const standsInForDisabledButton = Boolean(focusableTrigger && lockedControlLabel);
+  const { children, shouldRender = true, tooltipContent, className, triggerClass, focusableTrigger } = props;
   if (shouldRender) {
     return (
       <TooltipProvider>
@@ -99,12 +85,11 @@ export const TooltipRenderer = (props: TooltipRendererProps) => {
             <span
               className={triggerClass}
               // Opt-in tab stop for a trigger with nothing focusable inside, so its tooltip (the reason a
-              // control is locked) opens on focus too (WCAG 2.1.1). Around a disabled button it takes the
-              // button's place for assistive technology: a disabled button with the button's name.
+              // control is locked) opens on focus too (WCAG 2.1.1). It is not a control, so no role. Around a
+              // button, mark the button aria-disabled instead: it keeps its focus and its name.
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see above
               tabIndex={focusableTrigger ? 0 : undefined} // NOSONAR
-              role={standsInForDisabledButton ? "button" : undefined}
-              aria-disabled={standsInForDisabledButton ? true : undefined}
-              aria-label={standsInForDisabledButton ? lockedControlLabel : undefined}>
+            >
               {children}
             </span>
           </TooltipTrigger>
