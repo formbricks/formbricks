@@ -646,14 +646,76 @@ describe("updateAttributes", () => {
       expect(writes).toEqual([expect.objectContaining({ value: "Jo" })]);
     });
 
-    test("keeps an email of 500 characters", async () => {
-      const email = `${"e".repeat(488)}@example.com`;
+    // The email lookup's own check (`ZUserEmail`) stops at 255: a longer one is a 400, not its 500.
+    test("keeps an email of 255 characters", async () => {
+      const email = `${"e".repeat(243)}@example.com`;
       const result = await updateAttributes(contactId, userId, workspaceId, { email });
 
       expect(result.success).toBe(true);
       expect(prisma.contactAttribute.upsert).toHaveBeenCalledWith(
         expect.objectContaining({ update: expect.objectContaining({ value: email }) })
       );
+    });
+
+    test.each([256, 501])(
+      "refuses a changed %i-character email before the lookup or any write",
+      async (length) => {
+        const email = `${"e".repeat(length - 12)}@example.com`;
+        const update = updateAttributes(contactId, userId, workspaceId, { email }, true);
+
+        await expect(update).rejects.toThrow(ContactIdentityTooLongError);
+        expect(hasEmailAttribute).not.toHaveBeenCalled();
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+        expect(prisma.contactAttribute.upsert).not.toHaveBeenCalled();
+        expect(prisma.contactAttribute.deleteMany).not.toHaveBeenCalled();
+      }
+    );
+
+    test("refuses a changed 501-character userId before its lookup", async () => {
+      const update = updateAttributes(contactId, userId, workspaceId, { userId: "u".repeat(501) });
+
+      await expect(update).rejects.toThrow(ContactIdentityTooLongError);
+      expect(hasUserIdAttribute).not.toHaveBeenCalled();
+    });
+
+    test("lets through the overlong email the contact already holds, without looking it up", async () => {
+      const storedEmail = `${"e".repeat(588)}@example.com`;
+      vi.mocked(getContactAttributes).mockResolvedValue({ name: "Jane", email: storedEmail });
+
+      const result = await updateAttributes(contactId, userId, workspaceId, {
+        email: storedEmail,
+        name: "Jo",
+      });
+
+      expect(result.success).toBe(true);
+      expect(hasEmailAttribute).not.toHaveBeenCalled();
+      const writes = vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update);
+      expect(writes).toEqual([expect.objectContaining({ value: "Jo" })]);
+    });
+
+    // A blank userId restores the stored one; written again it would be cut to 500.
+    test("does not rewrite a restored overlong userId truncated", async () => {
+      const storedUserId = "s".repeat(600);
+      vi.mocked(getContactAttributeKeysOfDirectory).mockResolvedValue([
+        ...attributeKeys,
+        { ...attributeKeys[0], id: "key-userid", key: "userId", name: "User ID" },
+      ]);
+      vi.mocked(getContactAttributes).mockResolvedValue({ name: "Jane", userId: storedUserId });
+
+      const result = await updateAttributes(contactId, storedUserId, workspaceId, { userId: "", name: "Jo" });
+
+      expect(result.success).toBe(true);
+      const writes = vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update);
+      expect(writes).toEqual([expect.objectContaining({ value: "Jo" })]);
+    });
+
+    test("refuses a NULL byte past the cap on an existing key", async () => {
+      const update = updateAttributes(contactId, userId, workspaceId, {
+        name: `${"a".repeat(500)}\u0000`,
+      });
+
+      await expect(update).rejects.toThrow("must not contain NULL bytes");
+      expect(prisma.contactAttribute.upsert).not.toHaveBeenCalled();
     });
 
     test("truncates an overlong custom value and writes the other attributes", async () => {

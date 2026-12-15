@@ -360,6 +360,9 @@ const assertNoNullByte = (key: string, value: unknown): void => {
   }
 };
 
+/** `ZUserEmail`'s length cap: the email lookup refuses a longer one with a plain `ValidationError`. */
+const LOOKUP_EMAIL_MAX_LENGTH = 255;
+
 /** An identity (`email`, `userId`) over the length cap, refused before any write (ENG-1744). Answers 400. */
 export class ContactIdentityTooLongError extends ValidationError {}
 
@@ -382,6 +385,33 @@ const applyValueLengthCap = (
     }
     const issue = getContactIdentityAttributeLengthIssue(key, value);
     if (issue) throw new ContactIdentityTooLongError(issue);
+  }
+};
+
+/** The submitted identities to look up: one too long for its lookup is left out (ENG-1744). */
+const getIdentityLookupValues = (
+  emailValue: string | null,
+  userIdValue: string | null
+): { lookupEmail: string | null; lookupUserId: string | null } => ({
+  lookupEmail: emailValue && emailValue.length <= LOOKUP_EMAIL_MAX_LENGTH ? emailValue : null,
+  lookupUserId: userIdValue && !isContactAttributeValueTooLong(userIdValue) ? userIdValue : null,
+});
+
+/**
+ * Refuses a changed identity over the cap, or a changed email too long for its lookup, before any write
+ * (ENG-1744). One the contact already holds is its own, so it skipped the lookups and is left as it is.
+ */
+const assertIdentitiesWithinCap = (
+  coercedAttributes: Record<string, string | number>,
+  currentAttributes: TContactAttributes,
+  emailValue: string | null,
+  lookupEmail: string | null
+): void => {
+  applyValueLengthCap(coercedAttributes, currentAttributes);
+  if (emailValue && !lookupEmail && emailValue !== currentAttributes.email) {
+    throw new ContactIdentityTooLongError(
+      `email must be at most ${String(LOOKUP_EMAIL_MAX_LENGTH)} characters`
+    );
   }
 };
 
@@ -540,6 +570,10 @@ export const updateAttributes = async (
   assertNoNullByte("email", emailValue);
   assertNoNullByte("userId", userIdValue);
 
+  // An identity too long for its lookup is not looked up: it is either the contact's own, or refused
+  // below with a 400 before any write (ENG-1744).
+  const { lookupEmail, lookupUserId } = getIdentityLookupValues(emailValue, userIdValue);
+
   // Keys and the email/userId checks belong to the workspace's contact directory. Throws for a workspace
   // with no directory, before anything is read or written.
   const { id: directoryId } = await requireWorkspaceContactDirectory(workspaceId);
@@ -557,11 +591,11 @@ export const updateAttributes = async (
     prisma.contact.findFirst({ where: { id: contactId, directoryId }, select: { id: true } }),
     readCurrentAttributes(contactId, storedAttributes),
     getContactAttributeKeysOfDirectory(directoryId),
-    emailValue ? hasEmailAttribute(emailValue, directoryId, contactId) : Promise.resolve(null),
-    userIdValue ? hasUserIdAttribute(userIdValue, directoryId, contactId) : Promise.resolve(null),
+    lookupEmail ? hasEmailAttribute(lookupEmail, directoryId, contactId) : Promise.resolve(null),
+    lookupUserId ? hasUserIdAttribute(lookupUserId, directoryId, contactId) : Promise.resolve(null),
   ]);
   if (!contactInDirectory) throw new ResourceNotFoundError("contact", contactId);
-  applyValueLengthCap(coercedAttributes, currentAttributes);
+  assertIdentitiesWithinCap(coercedAttributes, currentAttributes, emailValue, lookupEmail);
 
   // Process email and userId existence early
   const emailExists = !!existingEmailAttribute;
@@ -578,6 +612,8 @@ export const updateAttributes = async (
     userIdExists,
     messages,
   });
+  // An identity restored from the stored one (a blank one submitted) equals it: not written, so not cut.
+  applyValueLengthCap(contactAttributes, currentAttributes);
 
   // Create lookup map for attribute keys
   const contactAttributeKeyMap = new Map(contactAttributeKeys.map((ack) => [ack.key, ack]));

@@ -1,7 +1,6 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { ValidationError } from "@formbricks/types/errors";
 import {
   createWorkspaceOnContactDirectory,
   createWorkspaceWithContactDirectory,
@@ -406,13 +405,12 @@ describe("updateUser with values past the 500-character cap", () => {
     await expect(
       updateAttributes(contactId, USER_ID, workspaceId, { userId: randomHex(9000), plan: "pro" })
     ).rejects.toThrow("userId must be at most 500 characters");
-    // An email past 255 characters is already refused by the email lookup's format check.
     await expect(
       updateAttributes(contactId, USER_ID, workspaceId, {
         email: `${randomHex(9000)}@example.com`,
         plan: "pro",
       })
-    ).rejects.toThrow(ValidationError);
+    ).rejects.toThrow("email must be at most 500 characters");
 
     expect(await storedValues(contactId)).toEqual(before);
     expect(await prisma.contact.count()).toBe(1);

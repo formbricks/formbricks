@@ -169,4 +169,11 @@ describe("validateAndParseAttributeValue value length cap (ENG-1744)", () => {
       parsedValue: { value: "😀".repeat(500), valueNumber: null, valueDate: null },
     });
   });
+
+  // Cut, the NUL would be gone and the writer's NUL check would let the value through.
+  test("leaves an overlong value holding U+0000 whole, so the NUL check still refuses it", () => {
+    const value = `${"a".repeat(500)}\u0000`;
+    const result = validateAndParseAttributeValue(value, "string", "plan");
+    expect(result).toEqual({ valid: true, parsedValue: { value, valueNumber: null, valueDate: null } });
+  });
 });

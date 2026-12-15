@@ -5,6 +5,7 @@ import {
   truncateContactAttributeValue,
 } from "@formbricks/types/contact-attribute";
 import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
+import { hasNullByte } from "@/lib/utils/postgres-text";
 import { detectAttributeDataType, detectSDKAttributeDataType, tryParseDate } from "./detect-attribute-type";
 
 type TRawValue = string | number | Date;
@@ -153,7 +154,9 @@ const handleDateType = (value: TRawValue): TAttributeStorageColumns => {
  * warning carries the length, never the value.
  */
 export const capAttributeStorageColumns = (columns: TAttributeStorageColumns): TAttributeStorageColumns => {
-  if (!isContactAttributeValueTooLong(columns.value)) return columns;
+  // A value holding U+0000 is left whole, so the writer's NUL check still sees it and refuses it: a cut
+  // could drop the NUL and let the value through.
+  if (!isContactAttributeValueTooLong(columns.value) || hasNullByte(columns.value)) return columns;
   logger.warn(
     { valueUtf16Length: columns.value.length, maxLength: CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH },
     "Truncated an overlong contact attribute value"

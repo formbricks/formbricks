@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DatabaseError, ValidationError } from "@formbricks/types/errors";
 import { MAX_CONTACT_ATTRIBUTES_PER_REQUEST } from "@/lib/constants";
+import { ContactIdentityTooLongError } from "@/modules/ee/contacts/lib/attributes";
 import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   ContactDirectoryMissingError,
@@ -135,7 +136,8 @@ describe("POST /api/v1/client/[workspaceId]/user NULL bytes", () => {
 });
 
 // ENG-1744: a long incompressible userId overflowed the attribute index and failed the identify call with a
-// 500 after the lookup. An identity is never shortened, so an overlong one is refused before any write.
+// 500 after the lookup. The route passes identities through unchanged: `updateUser` refuses a new overlong
+// one before any write, and keeps an existing contact's own identity stored before the cap.
 describe("POST /api/v1/client/[workspaceId]/user value length", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -145,41 +147,49 @@ describe("POST /api/v1/client/[workspaceId]/user value length", () => {
     mocks.updateUser.mockResolvedValue({ state: {}, messages: [], errors: [] });
   });
 
-  test.each([499, 500])("passes a %i-character userId to the update", async (length) => {
-    const { response } = await identify({ plan: "pro" }, "u".repeat(length));
+  test.each([499, 500, 501])("passes a %i-character userId to the update unchanged", async (length) => {
+    const userId = "u".repeat(length);
+    const { response } = await identify({ plan: "pro" }, userId);
 
     expect(response.status).toBe(200);
-    expect(mocks.updateUser).toHaveBeenCalledOnce();
+    expect(mocks.updateUser).toHaveBeenCalledExactlyOnceWith(WORKSPACE_ID, userId, expect.any(String), {
+      plan: "pro",
+    });
   });
 
-  test.each([
-    ["501-character", "u".repeat(501)],
-    ["9,000-character", "ab12".repeat(2250)],
-    ["501-character multi-byte", "😀".repeat(501)],
-  ])("refuses a %s userId with 400 before any write, without echoing it", async (_, userId) => {
+  test("passes an overlong email attribute to the update unchanged", async () => {
+    const email = `${"e".repeat(500)}@example.com`;
+    const { response } = await identify({ email });
+
+    expect(response.status).toBe(200);
+    expect(mocks.updateUser).toHaveBeenCalledExactlyOnceWith(WORKSPACE_ID, "user-1", expect.any(String), {
+      email,
+    });
+  });
+
+  test("answers the update's refusal of an overlong identity with 400, without echoing it", async () => {
+    const userId = "ab12".repeat(2250);
+    mocks.updateUser.mockRejectedValue(
+      new ContactIdentityTooLongError("userId must be at most 500 characters")
+    );
+
     const { response } = await identify({ plan: "pro" }, userId);
 
     expect(response.status).toBe(400);
     const body = JSON.stringify(await response.json());
     expect(body).toContain("userId must be at most 500 characters");
     expect(body).not.toContain(userId.slice(0, 20));
-    expect(mocks.updateUser).not.toHaveBeenCalled();
-  });
-
-  test("refuses an overlong email attribute with 400 before any write", async () => {
-    const { response } = await identify({ email: `${"e".repeat(500)}@example.com` });
-
-    expect(response.status).toBe(400);
-    expect(JSON.stringify(await response.json())).toContain("email must be at most 500 characters");
-    expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 
   // The value is truncated where it is stored, so the rest of the request goes through.
-  test("passes an overlong custom attribute to the update", async () => {
-    const { response } = await identify({ plan: "p".repeat(9000) });
+  test("passes an overlong custom attribute to the update whole", async () => {
+    const plan = "p".repeat(9000);
+    const { response } = await identify({ plan });
 
     expect(response.status).toBe(200);
-    expect(mocks.updateUser).toHaveBeenCalledOnce();
+    expect(mocks.updateUser).toHaveBeenCalledExactlyOnceWith(WORKSPACE_ID, "user-1", expect.any(String), {
+      plan,
+    });
   });
 });
 
