@@ -21,7 +21,11 @@ const cases: Record<string, { dir: string; file: string; severity: "error" | und
   react: { dir: dirOf("../packages/survey-ui/"), file: FILE, severity: "error" },
   "react-hooks": { dir: dirOf("../packages/surveys/"), file: FILE, severity: "error" },
   "next, outside modules/": { dir: dirOf("../apps/web/"), file: `lib/${FILE}`, severity: "error" },
-  "next, app/ component": { dir: dirOf("../apps/web/"), file: "app/consistent-return.tsx", severity: "error" },
+  "next, app/ component": {
+    dir: dirOf("../apps/web/"),
+    file: "app/consistent-return.tsx",
+    severity: "error",
+  },
   "next, under modules/": { dir: dirOf("../apps/web/"), file: `modules/${FILE}`, severity: undefined },
   tooling: { dir: dirOf("./"), file: FILE, severity: "error" },
 };
