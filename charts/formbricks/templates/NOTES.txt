@@ -131,7 +131,7 @@ Email verification:
 {{- if and (not (kindIs "map" $emailVerificationDisabled)) (eq (toString $emailVerificationDisabled) "1") }}
    Off: deployment.env.EMAIL_VERIFICATION_DISABLED is "1", so new accounts don't confirm their email address.
 {{- else }}
-   On, unless deployment.env.EMAIL_VERIFICATION_DISABLED is "1" (the chart doesn't set it). Every new account,
+   On, unless deployment.env.EMAIL_VERIFICATION_DISABLED resolves to "1"; the chart never sets it for you. Every new account,
    the first administrator included, must confirm its email address, and Formbricks sends that email over SMTP.
    Without SMTP the first administrator is stuck at "Please confirm your email address". Either configure SMTP
    (https://formbricks.com/docs/self-hosting/configuration/smtp) or turn verification off in your values:
