@@ -27,7 +27,11 @@ model.
 ## Rules
 
 Each rule names the component that carries it as its default, so a call site gets it right without props.
-`/code-review`'s Standards pass checks a diff that touches JSX in `apps/web` against them.
+Checks back them up: the `formbricks/ui-rules` lint fails a small or ghost/outline-Cancel dialog footer button,
+a `destructive` button outside a dialog, a native `title` on an icon-only button and a toast with a hand-built
+action; `scripts/ui-components/sentence-case.test.ts` fails a Title Case en-US label; the tooltip's types
+reject `delayDuration`. `/code-review`'s Standards pass checks a diff that touches JSX in `apps/web` against
+every rule, including the ones no check can see, such as one primary button per view.
 
 - **One primary action.** A view shows at most one `default` button, the AI variants aside. A settings page
   with several forms gives each form a `secondary` Save, enabled once that form changed, and the verb is

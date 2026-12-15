@@ -96,6 +96,29 @@ const SHARED_UI_COMPONENTS = {
   dialog: "`Dialog` (@/modules/ui/components/dialog)",
 };
 
+/*
+ * The lines of docs/agents/ui-components.md "Rules" that one file can show (formbricks/ui-rules): dialog
+ * footer buttons, destructive only on a dialog's confirm, tooltips on icon-only buttons, toast actions.
+ * The shared components, which draw these on purpose, and stories and tests are outside it. A file that
+ * departs from a rule for a reason the guide names goes into UI_RULE_EXCEPTIONS with that reason.
+ */
+const UI_RULE_EXCEPTIONS: string[] = [];
+
+const uiRules = () => [
+  {
+    files: ["app/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}"],
+    excludeFiles: [
+      "modules/ui/**",
+      "modules/email/**",
+      "app/api/**",
+      "**/stories.tsx",
+      ...TEST_FILES,
+      ...UI_RULE_EXCEPTIONS,
+    ],
+    rules: { "formbricks/ui-rules": "error" as const },
+  },
+];
+
 const sharedUiControl = () => {
   const severity = stagedSeverity();
   if (severity === "off") return [];
@@ -300,6 +323,7 @@ export default defineConfig(
             },
           },
           ...sharedUiControl(),
+          ...uiRules(),
           {
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: PROCESS_ENV_EXEMPT_FILES,
