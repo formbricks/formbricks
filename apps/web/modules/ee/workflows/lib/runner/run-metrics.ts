@@ -85,7 +85,7 @@ export const recordWorkflowRunFinished = (run: {
 
 /**
  * One failed step of a real run (Test runs are not counted). `retryable`: a later attempt of the run
- * will run the step again; false on the run's final attempt and for a failure no attempt can fix.
+ * may run the step again; false on the run's final attempt and for a failure no attempt can fix.
  */
 export const recordWorkflowStepFailure = (stepType: TWorkflowStepType, retryable: boolean): void =>
   record(() => stepFailuresTotal.add(1, { step_type: stepType, retryable }));

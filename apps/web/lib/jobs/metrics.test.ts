@@ -101,8 +101,8 @@ describe("observeJobsQueueStatus", () => {
       "failed",
       "paused"
     );
-    // The tail of the wait list, read ascending: the job that has waited longest.
-    expect(workflowRuns.getJobs).toHaveBeenCalledWith(["waiting"], 0, 0, true);
+    // A bounded window from the end workers take from.
+    expect(workflowRuns.getJobs).toHaveBeenCalledWith(["waiting"], 0, 49, true);
     expect(observed.filter(([, , attributes]) => attributes?.queue === "workflow-runs")).toEqual([
       ["formbricks_jobs_queue_jobs", 4, { queue: "workflow-runs", state: "waiting" }],
       ["formbricks_jobs_queue_jobs", 2, { queue: "workflow-runs", state: "active" }],
@@ -145,6 +145,26 @@ describe("observeJobsQueueStatus", () => {
     expect(observed).toContainEqual([
       "formbricks_jobs_queue_oldest_waiting_age_seconds",
       40,
+      { queue: "workflow-runs" },
+    ]);
+  });
+
+  test("a job handed back ahead of older jobs does not hide their wait", async () => {
+    const { observeJobsQueueStatus } = await loadMetrics();
+    const nowMs = NOW.getTime();
+    const handedBack: TWaitingJob = { timestamp: nowMs - 3_600_000, processedOn: nowMs - 2_000 };
+    const waitingLonger: TWaitingJob = { timestamp: nowMs - 902_000 };
+    observeJobsQueueStatus(() =>
+      allQueues((queueName) =>
+        queueName === "workflow-runs" ? queue({}, [handedBack, waitingLonger]) : queue()
+      )
+    );
+
+    const observed = await collect();
+
+    expect(observed).toContainEqual([
+      "formbricks_jobs_queue_oldest_waiting_age_seconds",
+      902,
       { queue: "workflow-runs" },
     ]);
   });

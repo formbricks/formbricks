@@ -50,6 +50,13 @@ const workerLastJob = meter.createGauge("formbricks_jobs_worker_last_job_timesta
   unit: "s",
 });
 
+/**
+ * How many jobs, from the end workers take from, the oldest-waiting read looks at. Handed-back jobs sit
+ * ahead of older ones there, and there are at most as many of them as worker slots were stopping, so a
+ * window this size reaches past them while staying one bounded Redis read per queue.
+ */
+const OLDEST_WAITING_WINDOW = 50;
+
 /** The fields of a BullMQ `Job` that say when it last started waiting. */
 export interface TWaitingJob {
   /** When the job was added. Kept through every put-back, retry, hand-over and stall. */
@@ -89,13 +96,17 @@ const readQueueStatus = async (
   queue: TJobsQueueStatusSource,
   nowMs: number
 ): Promise<TQueueStatus> => {
-  const [counts, oldest] = await Promise.all([
+  const [counts, nextJobs] = await Promise.all([
     queue.getJobCounts(...JOBS_QUEUE_COUNTED_STATES),
-    // Ascending from the tail of the wait list: the job that has waited longest.
-    queue.getJobs(["waiting"], 0, 0, true),
+    // Ascending from the end workers take from. New jobs join the other end, but a hand-over
+    // (`moveToWait`) puts a job back on this end, ahead of jobs that have waited longer. So read a bounded
+    // window and take the longest wait in it, rather than trusting the very next job.
+    queue.getJobs(["waiting"], 0, OLDEST_WAITING_WINDOW - 1, true),
   ]);
-  const job = oldest[0];
-  const waitingSinceMs = job ? getWaitingSinceMs(job) : nowMs;
+  const waitingSinceMs = nextJobs.reduce(
+    (earliest, job) => Math.min(earliest, getWaitingSinceMs(job)),
+    nowMs
+  );
   return { queueName, counts, oldestWaitingAgeSeconds: Math.max(0, nowMs - waitingSinceMs) / 1_000 };
 };
 
