@@ -46,6 +46,7 @@ import {
   buildDraftSurveyToPersist,
   buildSurveySavePayload,
 } from "@/modules/survey/editor/lib/survey-save-payload";
+import { resolveSegmentToSave } from "@/modules/survey/editor/lib/temporary-segment";
 import { hasUnsavedSurveyChanges, isJustSavedBypassValid } from "@/modules/survey/editor/lib/unsaved-changes";
 import { TSurveyDraft } from "@/modules/survey/editor/types/survey";
 import { ActivateDialog } from "@/modules/survey/visibility/components/activate-dialog";
@@ -446,37 +447,9 @@ export const SurveyMenuBar = ({
     }
   };
 
-  const handleTemporarySegment = async () => {
-    if (localSurvey.segment && localSurvey.type === "app" && localSurvey.segment?.id === "temp") {
-      const { filters } = localSurvey.segment;
-
-      // A segment needs at least one filter, so the create would only be refused: the save goes on
-      // without one, as it does on any refusal, and skips the doomed request.
-      if (filters.length === 0) return undefined;
-
-      // create a new private segment; the save goes on without one when it is refused, as before
-      try {
-        return await createSegment({
-          workspaceId: localSurvey.workspaceId,
-          filters,
-          isPrivate: true,
-          surveyId: localSurvey.id,
-          title: localSurvey.id,
-        });
-      } catch {
-        return undefined;
-      }
-    }
-  };
-
-  const handleSegmentUpdate = async (): Promise<TSegment | null> => {
-    if (localSurvey.segment?.id === "temp") {
-      const segment = await handleTemporarySegment();
-      return segment ?? null;
-    }
-
-    return localSurvey.segment;
-  };
+  // A save creates a `temp` segment first, so its filters are stored with it.
+  const handleSegmentUpdate = (): Promise<TSegment | null> =>
+    resolveSegmentToSave(localSurvey, createSegment);
 
   // Interval-based auto-save for draft surveys (every 10 seconds)
   useEffect(() => {
@@ -514,9 +487,11 @@ export const SurveyMenuBar = ({
       const attempt = saveAttemptOrder.begin();
 
       try {
+        // A `temp` segment is created with its filters first, as a manual save does: sending `null` would
+        // have the server create an empty one, and the adoption below would drop the filters an undo restored.
         const savedData = await saveSurveyDraft({
           ...currentSurvey,
-          segment: currentSurvey.segment?.id === "temp" ? null : currentSurvey.segment,
+          segment: await resolveSegmentToSave(currentSurvey, createSegment),
         } as unknown as TSurveyDraft);
 
         // The server deletes a private segment when a survey switches from app to link, so the
@@ -539,9 +514,9 @@ export const SurveyMenuBar = ({
         // the survey's object identity instead settles the same race by abandoning the adoption
         // after any unrelated keystroke, which is what left the editor unsaveable.
         //
-        // `currentSurvey.segment` rather than what was serialized: a `temp` segment goes out as
-        // `null`, and comparing against the wire value would read that rewrite as an author edit
-        // and never adopt the real segment the server answers with.
+        // `currentSurvey.segment` rather than what was serialized: a `temp` segment goes out as the
+        // segment it was created as (or `null`), and comparing against the wire value would read that
+        // rewrite as an author edit and never adopt the real segment the server answers with.
         //
         // The Embedded Data keys need no such adoption: `hasUnsavedSurveyChanges` normalizes them
         // on both sides, which settles the dirty check without re-rendering the editor at all.
