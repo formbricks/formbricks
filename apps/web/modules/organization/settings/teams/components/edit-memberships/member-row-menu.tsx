@@ -155,13 +155,23 @@ export const MemberRowMenu = ({
       <DeleteDialog
         open={isDeleteOpen}
         setOpen={setIsDeleteOpen}
-        deleteWhat={t("workspace.settings.general.from_your_organization", {
-          memberName: row.name || row.email,
-        })}
-        buttonLabel={t("workspace.settings.members.delete_member")}
+        deleteWhat={
+          invite
+            ? t("workspace.settings.members.invite_for", { email: row.email })
+            : t("workspace.settings.general.from_your_organization", { memberName: row.name || row.email })
+        }
+        buttonLabel={
+          invite
+            ? t("workspace.settings.members.delete_invite")
+            : t("workspace.settings.members.delete_member")
+        }
         onDelete={() => void handleDelete()}
         isDeleting={isDeleting}
-        text={t("workspace.settings.general.delete_member_confirmation")}
+        text={
+          invite
+            ? t("workspace.settings.members.delete_invite_confirmation")
+            : t("workspace.settings.general.delete_member_confirmation")
+        }
       />
       {shareToken && (
         <ShareInviteModal

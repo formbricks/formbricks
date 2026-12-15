@@ -31,7 +31,9 @@ export const OnboardingOptionsContainer = ({ options }: Readonly<OnboardingOptio
             <TooltipRenderer
               shouldRender={Boolean(lockReason)}
               tooltipContent={lockReason}
-              triggerClass="flex h-full w-full">
+              // The locked card is not a control, so the trigger itself takes focus to reach the reason.
+              focusableTrigger
+              triggerClass="flex h-full w-full rounded-xl focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 focus-visible:outline-hidden">
               <OptionCard
                 size="md"
                 title={option.title}

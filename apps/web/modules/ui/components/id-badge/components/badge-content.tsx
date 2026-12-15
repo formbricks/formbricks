@@ -30,6 +30,9 @@ export const BadgeContent: React.FC<BadgeContentProps> = ({
   label,
 }) => {
   const { t } = useTranslation();
+  // Radix opens the tooltip on hover (after the provider's delay) and focus. Pressing the badge closes it,
+  // so after a copy it stays open while the pointer or focus is still on the badge, to show "Copied".
+  const [isTooltipOpen, setIsTooltipOpen] = React.useState(false);
   const getAriaLabel = () => {
     const prefix = t("common.copy");
     const labelPart = label ? ` ${label}` : "";
@@ -91,7 +94,7 @@ export const BadgeContent: React.FC<BadgeContentProps> = ({
 
   return (
     <TooltipProvider>
-      <Tooltip open={isHovered}>
+      <Tooltip open={isTooltipOpen || (isCopied && isHovered)} onOpenChange={setIsTooltipOpen}>
         <TooltipTrigger asChild>{content}</TooltipTrigger>
         <TooltipContent className="translate-y-[2px]">
           <p>{getTooltipContent()}</p>

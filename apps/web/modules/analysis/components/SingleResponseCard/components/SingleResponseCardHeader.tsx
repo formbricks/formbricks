@@ -156,7 +156,7 @@ export const SingleResponseCardHeader = ({
                       size="icon"
                       disabled
                       className="text-slate-400"
-                      aria-label={t("workspace.surveys.responses.delete_response")}>
+                      aria-label={t("workspace.surveys.responses.cannot_delete_response_in_progress")}>
                       <TrashIcon className="size-4" />
                     </Button>
                   </TooltipTrigger>

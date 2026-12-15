@@ -164,12 +164,14 @@ const ExampleRequest = ({ url }: Readonly<{ url: string }>) => {
       <pre className="py-2.5 pr-10 pl-3 font-mono text-[11px] leading-5 break-all whitespace-pre-wrap text-slate-100">
         {buildCurl(maskWebhookSecretUrl(url))}
       </pre>
-      <TooltipRenderer tooltipContent={t("workspace.workflows.webhook_curl_copy")}>
+      <TooltipRenderer
+        tooltipContent={t("workspace.workflows.webhook_curl_copy")}
+        triggerClass="absolute top-1 right-1 inline-flex">
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="absolute top-1 right-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+          className="text-slate-300 hover:bg-slate-800 hover:text-white"
           aria-label={t("workspace.workflows.webhook_curl_copy")}
           onClick={() => void copyCurl()}>
           <CopyIcon />

@@ -2300,6 +2300,7 @@ checksums:
     workspace/analysis/dashboards/add_page: 1e8b254707b404a4e709709fff7a8df5
     workspace/analysis/dashboards/all_teams: 29179cbc5a9c8e85a19b37aa7a6afad0
     workspace/analysis/dashboards/already_on_this_page: f9f60ec996d4e7ad788f49c047afe128
+    workspace/analysis/dashboards/cannot_delete_last_page: 92c0a8a56f70a2b0ed883cc9ca13dbee
     workspace/analysis/dashboards/chart_cannot_be_filtered_by: 39518f0bb66ad3440a225d69e1a21a46
     workspace/analysis/dashboards/chart_duplicate_failed: 90d7166c85188b52f821c9d9f53ff8c4
     workspace/analysis/dashboards/chart_duplicated: 52765f173bd6fd5382731f8e06e436e0
@@ -2392,6 +2393,7 @@ checksums:
     workspace/analysis/dashboards/remove_block: dba2fe5fe9f83f8078c687f28cba4b52
     workspace/analysis/dashboards/remove_block_confirmation: db02db3b5c1561ece377ad507353a94f
     workspace/analysis/dashboards/remove_block_title: d2ee7c1ea7f9e378736864fa4b3713e5
+    workspace/analysis/dashboards/rename_page: b0652290f05ce9caddf1dc51510bff63
     workspace/analysis/dashboards/reorder_page: ef14d5dba6b062e7161f224dfa3f3411
     workspace/analysis/dashboards/select_teams: ae5d451929846ae6367562bc671a1af9
     workspace/analysis/dashboards/separator: c20d7a65f4ce31b5ffa7d7ae4c9851d3
@@ -3384,6 +3386,7 @@ checksums:
     workspace/segments/ex_fully_activated_recurring_users: d242c30b7ad8191c19378f597e99e684
     workspace/segments/ex_power_users: c585714ab41797326ca14891c90d17fb
     workspace/segments/filters_reset_successfully: c3893460d8c2970e43d906c272c517e8
+    workspace/segments/filters_view_only: b3b46d9ce1159173a83a07b0f72bcfd3
     workspace/segments/hide_filters: 6371822c921a146ca7860a2795c94fcd
     workspace/segments/invalid_segment: f03933d5c91a87f0a4e9e978b2cd27d1
     workspace/segments/invalid_segment_filters: b7b4d979e52d315faecf56c3db8e66cd
@@ -4287,8 +4290,11 @@ checksums:
     workspace/settings/members/csv_too_many_rows: 8aaf470c42c3bbd9a3b7952f5913b5c0
     workspace/settings/members/csv_unknown_columns: 88500dea7bbf5cc1e33b0ca21a49b9e9
     workspace/settings/members/csv_update: 079fc039262fd31b10532929685c2d1b
+    workspace/settings/members/delete_invite: 656de1cddb7855cfe59f2b39d9184a6e
+    workspace/settings/members/delete_invite_confirmation: aca1cf53ca81f70c63f817077dbb4965
     workspace/settings/members/delete_member: e23b40c3dd9d3658667367c5ed4a7a88
     workspace/settings/members/download_member_list: 3deb686c8cd11e8c31ff4f1eb8bad52a
+    workspace/settings/members/invite_for: 55aedd2a9ea0c109fe78d2329637e91c
     workspace/settings/members/invited: f86eea76ae5f07605d84e85fe9f1f4c7
     workspace/settings/members/member_actions: ec9fc460fb16a783ea466553203558fa
     workspace/settings/members/member_count: 292a80b4abb097c794d0128eb51686be
@@ -5968,6 +5974,7 @@ checksums:
     workspace/surveys/responses/attachments_download_started: b948e9c08cdcd043e8107d7921fc725c
     workspace/surveys/responses/browser: e58e554eb7b0761ede25f2425173d31f
     workspace/surveys/responses/bulk_delete_response_quotas: ae1b3a7684c53ea681a3de6c7f911e70
+    workspace/surveys/responses/cannot_delete_response_in_progress: 1aba3f09de350ac6a4353708e291db66
     workspace/surveys/responses/city: 1831f32e1babbb29af27fac3053504a2
     workspace/surveys/responses/company: 9e36d11fa82d1bd4563eef2abc4fcfba
     workspace/surveys/responses/contact_id: 76d8c4635732192cacd9f9e5a82a738d

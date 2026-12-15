@@ -4,6 +4,7 @@ import { LockIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES } from "@formbricks/types/feedback-source";
 import { getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
+import { Button } from "@/modules/ui/components/button";
 import { Checkbox } from "@/modules/ui/components/checkbox";
 import { Label } from "@/modules/ui/components/label";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -78,9 +79,11 @@ export const FormbricksQuestionList = ({
                   {unsupported && (
                     <TooltipRenderer
                       tooltipContent={t("workspace.unify.question_type_not_supported")}
-                      triggerClass="flex">
-                      <LockIcon className="size-3.5 text-slate-500" aria-hidden="true" />
-                      <span className="sr-only">{t("workspace.unify.question_type_not_supported")}</span>
+                      triggerClass="inline-flex">
+                      <Button type="button" variant="ghost" size="icon-sm" className="text-slate-500">
+                        <LockIcon className="size-3.5" aria-hidden="true" />
+                        <span className="sr-only">{t("workspace.unify.question_type_not_supported")}</span>
+                      </Button>
                     </TooltipRenderer>
                   )}
                 </div>

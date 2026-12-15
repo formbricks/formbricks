@@ -120,6 +120,7 @@ function PageRow({
               type="button"
               variant="ghost"
               className="mt-1.5 block h-auto max-w-full truncate rounded px-1 py-0 text-left text-sm font-medium text-slate-800 hover:bg-slate-100"
+              aria-label={t("workspace.analysis.dashboards.rename_page", { page: page.name })}
               onClick={() => setIsRenaming(true)}>
               {page.name}
             </Button>
@@ -171,7 +172,13 @@ function PageRow({
         </div>
       </td>
       <td className="w-10 py-2 pr-2 align-top">
-        <TooltipRenderer tooltipContent={t("workspace.analysis.dashboards.delete_page", { page: page.name })}>
+        {/* The last page can't be deleted: the button stays, disabled, and the tooltip says why. */}
+        <TooltipRenderer
+          tooltipContent={
+            canDelete
+              ? t("workspace.analysis.dashboards.delete_page", { page: page.name })
+              : t("workspace.analysis.dashboards.cannot_delete_last_page")
+          }>
           <Button
             type="button"
             variant="ghost"

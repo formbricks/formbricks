@@ -196,7 +196,10 @@ export function SegmentFilterItemContextMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <TooltipRenderer tooltipContent={t("workspace.segments.delete_filter")}>
+      <TooltipRenderer
+        tooltipContent={
+          viewOnly ? t("workspace.segments.filters_view_only") : t("workspace.segments.delete_filter")
+        }>
         <Button
           size="icon"
           disabled={viewOnly}

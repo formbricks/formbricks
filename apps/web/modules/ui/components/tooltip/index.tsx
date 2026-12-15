@@ -62,6 +62,12 @@ interface TooltipRendererProps {
   readonly className?: string;
   readonly triggerClass?: string;
   readonly shouldRender?: boolean;
+  /**
+   * Puts the trigger in the tab order, for a trigger with nothing focusable inside (a disabled card whose
+   * reason is the tooltip), so keyboard users can reach the reason. Leave it off around a button: the
+   * button already takes focus.
+   */
+  readonly focusableTrigger?: boolean;
 }
 
 /**
@@ -70,13 +76,21 @@ interface TooltipRendererProps {
  * opens over a disabled button.
  */
 export const TooltipRenderer = (props: TooltipRendererProps) => {
-  const { children, shouldRender = true, tooltipContent, className, triggerClass } = props;
+  const { children, shouldRender = true, tooltipContent, className, triggerClass, focusableTrigger } = props;
   if (shouldRender) {
     return (
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className={triggerClass}>{children}</span>
+            <span
+              className={triggerClass}
+              // Opt-in tab stop for a trigger with nothing focusable inside, so its tooltip (the reason a
+              // control is locked) opens on focus too (WCAG 2.1.1). It is not a control, so no role.
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see above
+              tabIndex={focusableTrigger ? 0 : undefined} // NOSONAR
+            >
+              {children}
+            </span>
           </TooltipTrigger>
           <TooltipContent className={className}>{tooltipContent}</TooltipContent>
         </Tooltip>
