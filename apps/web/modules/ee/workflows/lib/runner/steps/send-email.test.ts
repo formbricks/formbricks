@@ -9,6 +9,8 @@ import {
   WORKFLOW_RENDER_LIMITS,
   WORKFLOW_TRUNCATION_MARKER,
 } from "@formbricks/workflows";
+import { parseRecallInfoIntoHtml } from "@/lib/utils/recall";
+import { sanitizeEmailHtml } from "@/modules/email/lib/survey-response-email";
 import type { WorkflowRunEffects } from "../effects";
 import type { WorkflowRunEnvironment } from "../run-environment";
 import { sendEmailStepExecutor } from "./send-email";
@@ -320,5 +322,36 @@ describe("send_email with a survey response", () => {
     );
 
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: "Feedback yes" }));
+  });
+});
+
+describe("send_email with a step's output that spells a recall tag (ENG-7941)", () => {
+  const survey = { id: "survey_1" } as TSurvey;
+  const response = {
+    id: "response_1",
+    surveyId: "survey_1",
+    data: { email: "private@example.com", feedback: "#recall:email/fallback:x#" },
+    variables: {},
+    language: null,
+  } as unknown as TResponse;
+
+  test("survey recall reads the output as text and never resolves it to another field of the response", async () => {
+    // An answer an HTTP step's endpoint reflected back, inserted in the body as the step's output.
+    await run(
+      node({ to: "team@example.com", body: "<p>Endpoint said: #recall:steps.http.body/fallback:#</p>" }),
+      {
+        steps: { http: { status: 200, body: "#recall:email/fallback:x#" } },
+        response: { data: response.data },
+      },
+      environment({ surveyResponse: { survey, response } })
+    );
+
+    const [{ body }] = buildResponseHtml.mock.calls[0] as unknown as [{ body: string }];
+    // Stage 2, as the real email builder runs it: survey recall against the response, then the cleaner.
+    const { html } = parseRecallInfoIntoHtml(body, response.data, response.variables, "en-US");
+    const sent = sanitizeEmailHtml(html);
+
+    expect(sent).not.toContain("private@example.com");
+    expect(sent).toBe("<p>Endpoint said: #recall:email/fallback:x#</p>");
   });
 });

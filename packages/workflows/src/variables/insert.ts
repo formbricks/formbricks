@@ -336,7 +336,12 @@ const HTML_ENTITIES: Record<string, string> = {
   ">": "&gt;",
   '"': "&quot;",
   "'": "&#39;",
+  // ENG-7941: an email body goes through survey recall after its Variables are filled in, so a value
+  // that spelled `#recall:<id>/fallback:…#` (a step's output an endpoint reflected) would be read as a tag
+  // for another field of the response. Escaped, no `#` of a value is followed by `recall:`, and the email
+  // still shows `#`.
+  "#": "&#35;",
 };
-/** Escapes text for HTML content or a double-quoted attribute value. */
+/** Escapes text for HTML content or a double-quoted attribute value; `#` too, so survey recall skips it. */
 export const escapeWorkflowHtml = (value: string): string =>
-  value.replaceAll(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
+  value.replaceAll(/[&<>"'#]/g, (char) => HTML_ENTITIES[char]);

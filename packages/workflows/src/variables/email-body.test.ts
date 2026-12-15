@@ -92,6 +92,49 @@ describe("renderWorkflowEmailBody", () => {
   });
 });
 
+describe("renderWorkflowEmailBody never hands survey recall a token a value spells (ENG-7941)", () => {
+  // A respondent's answer an HTTP step's endpoint reflected back, spelling a recall tag for another field.
+  const reflected = token("email", "x");
+  const reflectingContext: TWorkflowRunContext = {
+    ...context,
+    payload: { opener: "#recall:email/fallback:", closer: "#" },
+    steps: { ...context.steps, http: { body: reflected, status: 200 } },
+  };
+  const recallToken = /#recall:[^#]*\/fallback:[^#]*#/;
+
+  test("a step's output that spells a recall tag goes in as text, not a tag", () => {
+    const body = renderWorkflowEmailBody(`<p>${token("steps.http.body")}</p>`, reflectingContext);
+
+    expect(body).not.toMatch(recallToken);
+    expect(body).toBe("<p>&#35;recall:email/fallback:x&#35;</p>");
+  });
+
+  test("two values can't make a tag between them", () => {
+    const body = renderWorkflowEmailBody(
+      `<p>${token("payload.opener")}${token("payload.closer")}</p>`,
+      reflectingContext
+    );
+
+    expect(body).not.toMatch(recallToken);
+  });
+
+  test("the author's own response tokens still reach survey recall", () => {
+    expect(renderWorkflowEmailBody(`<p>${token("response.q1", "none")}</p>`, reflectingContext)).toBe(
+      `<p>${token("q1", "none")}</p>`
+    );
+  });
+
+  test("an invite link with a fragment keeps it, escaped", () => {
+    const withFragment: TWorkflowRunContext = {
+      ...context,
+      steps: { invite: { ...context.steps.invite, surveyInviteLink: "https://forms.example.com/i/a#top" } },
+    };
+    expect(renderWorkflowEmailBody(`<p>${linkToken}</p>`, withFragment)).toBe(
+      '<p><a href="https://forms.example.com/i/a&#35;top">https://forms.example.com/i/a&#35;top</a></p>'
+    );
+  });
+});
+
 describe("findWorkflowEmailLinkTargets", () => {
   test("finds each anchor's href value and where it stands", () => {
     const html = `<p><a href="${linkToken}">A</a> <A data-x="1" HREF='b'>B</A> <a>none</a> <abbr href="c">C</abbr></p>`;
