@@ -328,12 +328,10 @@ const runSetup = async (
     const refreshed = await setupFromSavedState(target, force || isDebug, () => completeSetup(target));
     if (!refreshed.ok) return refreshed;
   } else {
-    // A forced clean start can find a survey on screen; it belongs to the state thrown away.
-    // A late callback for a show it closed earlier belongs there too.
-    if (wasSetUp) {
-      forgetClosedShows();
-      closeSurvey();
-    }
+    // A late callback for a show closed earlier belongs to the state thrown away, even when a failed
+    // forced refresh already left the SDK not set up. A forced clean start can also find a survey on screen.
+    forgetClosedShows();
+    if (wasSetUp) closeSurvey();
     await setupFromScratch(target, configInput, usersToCarry(existingConfig, changed, target));
   }
 

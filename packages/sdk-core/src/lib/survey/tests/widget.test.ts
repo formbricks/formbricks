@@ -486,6 +486,28 @@ describe("a callback that arrives after survey.closed", () => {
     expect(savedUserData(harness).displays).toEqual([]);
     expect(harness.events("formbricks_response_submitted")).toEqual([]);
   });
+
+  test("after a forced refresh fails, a late callback writes nothing into the next workspace's state", async () => {
+    const harness = await setUpUntilResponded();
+    const id = await showThenClose(harness);
+
+    let offline = true;
+    harness.route(
+      () => offline,
+      () => "network"
+    );
+    expect(
+      await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL, force: true }, 60_000)
+    ).toMatchObject({ error: { code: "network_error" } });
+    offline = false;
+
+    await harness.run("setup", { workspaceId: "workspace-2", appUrl: APP_URL });
+    harness.receive({ type: "survey.responseCreated", id, responseId: "response-1" });
+    await harness.settle();
+
+    expect(savedUserData(harness).responses).toEqual([]);
+    expect(harness.events("formbricks_response_submitted")).toEqual([]);
+  });
 });
 
 describe("the segment refresh after an interaction", () => {
