@@ -51,11 +51,13 @@ const workerLastJob = meter.createGauge("formbricks_jobs_worker_last_job_timesta
 });
 
 /**
- * How many jobs, from the end workers take from, the oldest-waiting read looks at. Handed-back jobs sit
- * ahead of older ones there, and there are at most as many of them as worker slots were stopping, so a
- * window this size reaches past them while staying one bounded Redis read per queue.
+ * The oldest-waiting read pages from the end workers take from, this many jobs at a time, for at most
+ * `OLDEST_WAITING_MAX_PAGES` pages. Jobs pushed back onto that end (a hand-over, a stall recovery) have all
+ * run before, so it stops at the first page holding a job that never ran: that job, and everything behind
+ * it, joined from the other end in arrival order. The page cap keeps the read bounded per queue.
  */
-const OLDEST_WAITING_WINDOW = 50;
+const OLDEST_WAITING_PAGE_SIZE = 50;
+const OLDEST_WAITING_MAX_PAGES = 10;
 
 /** The fields of a BullMQ `Job` that say when it last started waiting. */
 export interface TWaitingJob {
@@ -91,22 +93,34 @@ interface TQueueStatus {
   oldestWaitingAgeSeconds: number;
 }
 
+/**
+ * When the longest-waiting job started waiting, or `nowMs` when nothing waits. New jobs join the far end of
+ * the wait list, but `moveToWait` (a hand-over) and stall recovery push a job back onto the end workers take
+ * from, ahead of jobs that have waited longer. So this does not trust the very next job: it reads pages from
+ * that end until it reaches a job that has never run.
+ */
+const readEarliestWaitingSinceMs = async (queue: TJobsQueueStatusSource, nowMs: number): Promise<number> => {
+  let earliest = nowMs;
+  for (let page = 0; page < OLDEST_WAITING_MAX_PAGES; page++) {
+    const start = page * OLDEST_WAITING_PAGE_SIZE;
+    // Pages are read one after another: each depends on whether the last one reached a never-run job.
+    const jobs = await queue.getJobs(["waiting"], start, start + OLDEST_WAITING_PAGE_SIZE - 1, true);
+    for (const job of jobs) earliest = Math.min(earliest, getWaitingSinceMs(job));
+    const reachedNeverRunJob = jobs.some((job) => job.processedOn === undefined);
+    if (reachedNeverRunJob || jobs.length < OLDEST_WAITING_PAGE_SIZE) break;
+  }
+  return earliest;
+};
+
 const readQueueStatus = async (
   queueName: TJobsQueueName,
   queue: TJobsQueueStatusSource,
   nowMs: number
 ): Promise<TQueueStatus> => {
-  const [counts, nextJobs] = await Promise.all([
+  const [counts, waitingSinceMs] = await Promise.all([
     queue.getJobCounts(...JOBS_QUEUE_COUNTED_STATES),
-    // Ascending from the end workers take from. New jobs join the other end, but a hand-over
-    // (`moveToWait`) puts a job back on this end, ahead of jobs that have waited longer. So read a bounded
-    // window and take the longest wait in it, rather than trusting the very next job.
-    queue.getJobs(["waiting"], 0, OLDEST_WAITING_WINDOW - 1, true),
+    readEarliestWaitingSinceMs(queue, nowMs),
   ]);
-  const waitingSinceMs = nextJobs.reduce(
-    (earliest, job) => Math.min(earliest, getWaitingSinceMs(job)),
-    nowMs
-  );
   return { queueName, counts, oldestWaitingAgeSeconds: Math.max(0, nowMs - waitingSinceMs) / 1_000 };
 };
 

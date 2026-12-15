@@ -169,6 +169,54 @@ describe("observeJobsQueueStatus", () => {
     ]);
   });
 
+  test("an older job behind more than a page of handed-back jobs is still found", async () => {
+    const { observeJobsQueueStatus } = await loadMetrics();
+    const nowMs = NOW.getTime();
+    const handedBack: TWaitingJob[] = Array.from({ length: 120 }, () => ({
+      timestamp: nowMs - 3_600_000,
+      processedOn: nowMs - 2_000,
+    }));
+    const waitingLonger: TWaitingJob = { timestamp: nowMs - 902_000 };
+    const newer: TWaitingJob = { timestamp: nowMs - 1_000 };
+    const list = [...handedBack, waitingLonger, newer];
+    const workflowRuns = {
+      getJobCounts: vi.fn(async () => ({})),
+      getJobs: vi.fn(async (_types: "waiting"[], start: number, end: number) => list.slice(start, end + 1)),
+    };
+    observeJobsQueueStatus(() =>
+      allQueues((queueName) => (queueName === "workflow-runs" ? workflowRuns : queue()))
+    );
+
+    const observed = await collect();
+
+    expect(observed).toContainEqual([
+      "formbricks_jobs_queue_oldest_waiting_age_seconds",
+      902,
+      { queue: "workflow-runs" },
+    ]);
+    // Three pages reach the never-run job; no further page is read.
+    expect(workflowRuns.getJobs).toHaveBeenCalledTimes(3);
+  });
+
+  test("the read stops after its page cap even when every job has run", async () => {
+    const { observeJobsQueueStatus } = await loadMetrics();
+    const nowMs = NOW.getTime();
+    const ran: TWaitingJob = { timestamp: nowMs - 3_600_000, processedOn: nowMs - 2_000 };
+    const workflowRuns = {
+      getJobCounts: vi.fn(async () => ({})),
+      getJobs: vi.fn(async (_types: "waiting"[], start: number, end: number) =>
+        Array.from({ length: end - start + 1 }, () => ran)
+      ),
+    };
+    observeJobsQueueStatus(() =>
+      allQueues((queueName) => (queueName === "workflow-runs" ? workflowRuns : queue()))
+    );
+
+    await collect();
+
+    expect(workflowRuns.getJobs).toHaveBeenCalledTimes(10);
+  });
+
   test("an empty queue has an oldest waiting age of 0", async () => {
     const { observeJobsQueueStatus } = await loadMetrics();
     observeJobsQueueStatus(() => allQueues(() => queue()));
