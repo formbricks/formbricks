@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import type { TCalBookingsByQuestionId } from "@formbricks/types/cal-booking";
+import type { TContactAttributes } from "@formbricks/types/contact-attribute";
 import type { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type {
@@ -183,7 +184,7 @@ async function checkContact(
   tx: Prisma.TransactionClient,
   workspaceId: string,
   contactId: string
-): Promise<{ issue?: InvalidParam; contactAttributes?: Record<string, string> }> {
+): Promise<{ issue?: InvalidParam; contactAttributes?: TContactAttributes }> {
   const contact = await tx.contact.findFirst({
     where: { id: contactId, ...whereContactsOfWorkspace(workspaceId) },
     select: { id: true, attributes: { select: { value: true, attributeKey: { select: { key: true } } } } },
@@ -310,9 +311,9 @@ export async function collectReferenceIssues(
     tagIds?: string[];
     excludeResponseId?: string;
   }
-): Promise<{ issues: InvalidParam[]; contactAttributes: Record<string, string> | undefined }> {
+): Promise<{ issues: InvalidParam[]; contactAttributes: TContactAttributes | undefined }> {
   const issues: InvalidParam[] = [];
-  let contactAttributes: Record<string, string> | undefined;
+  let contactAttributes: TContactAttributes | undefined;
 
   if (contactId) {
     const result = await checkContact(tx, workspaceId, contactId);
@@ -518,7 +519,7 @@ export async function createScopedResponse(input: TV3CreateResponsePersist): Pro
       await evaluateResponseQuotas({
         surveyId: survey.id,
         responseId: created.id,
-        data: created.data as TResponseData,
+        data: created.data,
         variables: created.variables,
         language: language ?? "default",
         responseFinished: created.finished,
@@ -654,7 +655,7 @@ export async function updateScopedResponse({
       const quotaResult = await evaluateResponseQuotas({
         surveyId: survey.id,
         responseId: updated.id,
-        data: updated.data as TResponseData,
+        data: updated.data,
         variables: updated.variables,
         language: updated.language ?? "default",
         responseFinished: updated.finished,
