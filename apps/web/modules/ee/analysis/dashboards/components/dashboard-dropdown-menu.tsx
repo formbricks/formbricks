@@ -108,7 +108,7 @@ export const DashboardDropdownMenu = ({
       </DropdownMenu>
 
       <DeleteDialog
-        deleteWhat={t("common.dashboard")}
+        deleteWhat={t("common.mid_sentence.dashboard")}
         open={isDeleteDialogOpen}
         setOpen={setIsDeleteDialogOpen}
         onDelete={handleDeleteDashboard}

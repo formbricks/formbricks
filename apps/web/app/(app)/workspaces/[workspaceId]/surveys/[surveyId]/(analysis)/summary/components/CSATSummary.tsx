@@ -46,7 +46,7 @@ export const CSATSummary = ({ elementSummary, survey, setFilter }: CSATSummaryPr
             </div>
           </div>
 
-          <TooltipProvider delayDuration={150}>
+          <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="flex items-center gap-x-2 rounded-lg bg-slate-100 p-2">

@@ -95,11 +95,8 @@ export const DeleteWorkspaceRender = ({
             })}{" "}
             <strong>{t("workspace.general.this_action_cannot_be_undone")}</strong>
           </p>
-          <Button
-            disabled={isDeleteDisabled}
-            variant="destructive"
-            onClick={() => setIsDeleteDialogOpen(true)}>
-            {t("common.delete")}
+          <Button disabled={isDeleteDisabled} variant="secondary" onClick={() => setIsDeleteDialogOpen(true)}>
+            {t("common.delete_what", { deleteWhat: t("common.mid_sentence.workspace") })}
           </Button>
         </div>
       )}
@@ -115,7 +112,7 @@ export const DeleteWorkspaceRender = ({
       )}
 
       <DeleteDialog
-        deleteWhat={t("workspace.settings.domain.workspace")}
+        deleteWhat={t("common.mid_sentence.workspace")}
         open={isDeleteDialogOpen}
         setOpen={handleDeleteDialogOpenChange}
         onDelete={handleDeleteWorkspace}

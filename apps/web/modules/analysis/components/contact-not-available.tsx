@@ -13,7 +13,7 @@ export const ContactNotAvailable = ({ className }: { readonly className?: string
   const { t } = useTranslation();
 
   return (
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <button

@@ -789,6 +789,7 @@ export const ElementsView = ({
         title={deletionWarning.title}
         body={deletionWarning.body}
         buttonText={t("workspace.surveys.edit.delete_anyways")}
+        buttonVariant="destructive"
         onConfirm={() => {
           if (logicDeletionWarning.type === "element") {
             executeDeletion(logicDeletionWarning.elementIdx);

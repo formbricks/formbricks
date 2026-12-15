@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
+import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { brandKitEditorPath, brandKitsSettingsPath } from "../lib/routes";
 
 interface FreshBrandKitNoticeProps {
@@ -53,12 +54,10 @@ export const FreshBrandKitNotice = ({
       </DialogBody>
       <DialogFooter>
         <Button variant="secondary" asChild className="min-w-0">
-          <Link
-            href={brandKitEditorPath(organizationId, kit.id)}
-            title={t("workspace.settings.brand_kits.edit_kit", { name: kit.name })}>
-            <span className="truncate">
+          <Link href={brandKitEditorPath(organizationId, kit.id)}>
+            <TruncationTooltip className="truncate">
               {t("workspace.settings.brand_kits.edit_kit", { name: kit.name })}
-            </span>
+            </TruncationTooltip>
           </Link>
         </Button>
         <Button onClick={onContinue}>{t("common.continue")}</Button>

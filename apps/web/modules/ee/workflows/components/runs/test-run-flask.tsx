@@ -12,7 +12,7 @@ import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/component
 export const TestRunFlask = ({ className }: Readonly<{ className?: string }>) => {
   const { t } = useTranslation();
   return (
-    <TooltipProvider delayDuration={80}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <span className={className ?? "flex shrink-0 text-slate-500"}>

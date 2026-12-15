@@ -258,7 +258,7 @@ export const FollowUpItem = ({
       <ConfirmationModal
         open={deleteFollowUpModalOpen}
         setOpen={setDeleteFollowUpModalOpen}
-        buttonText={t("common.delete")}
+        buttonText={t("common.delete_what", { deleteWhat: t("common.mid_sentence.follow_up") })}
         onConfirm={async () => {
           setLocalSurvey((prev) => {
             return {

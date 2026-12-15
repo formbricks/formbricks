@@ -71,8 +71,8 @@ test.describe("Integrations", () => {
     });
 
     await test.step("disconnect Slack", async () => {
-      await page.getByRole("button", { name: "Delete Integration" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("button", { name: "Delete integration" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Delete integration", exact: true }).click();
 
       await expect.poll(stored).toBeNull();
     });
@@ -115,7 +115,7 @@ test.describe("Integrations", () => {
     );
     await dialog.getByRole("button", { name: "Settings" }).click();
 
-    const secretInput = dialog.getByLabel("Signing Secret");
+    const secretInput = dialog.getByLabel("Signing secret");
     await expect(secretInput).toHaveValue("••••••••••••••••••••••••");
 
     await dialog.getByRole("button", { name: "Show" }).click();

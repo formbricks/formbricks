@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 interface TOption {
   value: string;
@@ -116,29 +117,38 @@ export const OptionsSwitch = ({
         let stateClassName = "cursor-pointer hover:bg-slate-50";
         if (type.disabled) stateClassName = "cursor-not-allowed opacity-50";
         else if (isActive) stateClassName = "";
+        // An icon-only option names itself in the shared tooltip. The tooltip wraps every option, with
+        // content only while the label is hidden, so selecting an option never remounts its button.
         return (
-          <button
-            type="button"
-            key={type.value}
-            data-value={type.value}
-            // The selected option is otherwise conveyed only by the sliding highlight, which is a
-            // decorative div — nothing tells a screen reader which one is active.
-            aria-pressed={isActive}
-            // An icon-only option still has to say what it is, to the screen reader and on hover.
-            aria-label={showLabel ? undefined : type.label}
-            title={showLabel ? undefined : type.label}
-            onClick={(e) => {
-              e.preventDefault();
-              if (!type.disabled) handleOptionChange(type.value);
-            }}
-            // nowrap: these labels are short by design, and a two-word option breaking across lines
-            // ("Vertical / bars", "Area / Chart") makes the whole switch grow a second row.
-            className={`relative z-10 grow rounded-md p-2 text-center whitespace-nowrap transition-colors duration-200 ${stateClassName}`}>
-            <div className="flex items-center justify-center gap-x-2">
-              {showLabel && <span className="text-sm text-slate-900">{type.label}</span>}
-              {type.icon && <div className="size-4 text-slate-600 hover:text-slate-800">{type.icon}</div>}
-            </div>
-          </button>
+          <TooltipProvider key={type.value}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-value={type.value}
+                  // The selected option is otherwise conveyed only by the sliding highlight, which is a
+                  // decorative div — nothing tells a screen reader which one is active.
+                  aria-pressed={isActive}
+                  // An icon-only option still has to say what it is, to the screen reader and on hover.
+                  aria-label={showLabel ? undefined : type.label}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (!type.disabled) handleOptionChange(type.value);
+                  }}
+                  // nowrap: these labels are short by design, and a two-word option breaking across lines
+                  // ("Vertical / bars", "Area / Chart") makes the whole switch grow a second row.
+                  className={`relative z-10 grow rounded-md p-2 text-center whitespace-nowrap transition-colors duration-200 ${stateClassName}`}>
+                  <div className="flex items-center justify-center gap-x-2">
+                    {showLabel && <span className="text-sm text-slate-900">{type.label}</span>}
+                    {type.icon && (
+                      <div className="size-4 text-slate-600 hover:text-slate-800">{type.icon}</div>
+                    )}
+                  </div>
+                </button>
+              </TooltipTrigger>
+              {!showLabel && <TooltipContent>{type.label}</TooltipContent>}
+            </Tooltip>
+          </TooltipProvider>
         );
       })}
     </fieldset>
