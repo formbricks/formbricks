@@ -11,6 +11,7 @@ import type {
   TSurveyWelcomeCard,
 } from "@formbricks/types/surveys/types";
 import { md } from "@/lib/markdownIt";
+import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Editor } from "@/modules/ui/components/editor";
 
@@ -61,6 +62,8 @@ export function LocalizedEditor({
   const elements = useMemo(() => getElementsFromBlocks(localSurvey.blocks), [localSurvey.blocks]);
 
   const [, startTransition] = useTransition();
+  // The editor reads its text only when it mounts, so an undo or redo in the survey editor remounts it.
+  const historyRevision = useHistoryRevision();
 
   return (
     <div className="relative w-full">
@@ -77,7 +80,7 @@ export function LocalizedEditor({
           const text = value ? (value[selectedLanguageCode] ?? "") : "";
           return md.render(text);
         }}
-        key={`${elementId}-${id}-${selectedLanguageCode}`}
+        key={`${elementId}-${id}-${selectedLanguageCode}-${historyRevision}`}
         setFirstRender={setFirstRender}
         setText={(v: string) => {
           if (suppressUpdates?.()) {

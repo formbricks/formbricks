@@ -61,6 +61,27 @@ export const redoStep = <T>(
 };
 
 /**
+ * Rewrites every stored snapshot, for when the server replaces something older snapshots still hold
+ * (an id it deleted, a record it created), so an undo never brings the stale value back.
+ */
+export const mapHistory = <T>(
+  history: TEditorHistory<T>,
+  rewrite: (snapshot: T) => T
+): TEditorHistory<T> => ({
+  ...history,
+  past: history.past.map(rewrite),
+  future: history.future.map(rewrite),
+});
+
+/**
+ * Whether the key press happened in a dialog, popover or alert, which sit over the editor: an undo
+ * there would change the survey behind them, unseen.
+ */
+export const isInDialog = (target: EventTarget | null): boolean =>
+  target instanceof Element &&
+  target.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') !== null;
+
+/**
  * Keyboard undo belongs to the field being typed in (text inputs, selects, code and rich-text
  * editors), so the editor-level shortcut only applies when focus is elsewhere.
  */

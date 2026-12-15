@@ -8,7 +8,9 @@ import {
   HISTORY_LIMIT,
   type TEditorHistory,
   getHistoryShortcut,
+  isInDialog,
   isTypingTarget,
+  mapHistory,
   recordEdit,
   redoStep,
   startsNewStep,
@@ -118,6 +120,35 @@ describe("editor history", () => {
     expect(isTypingTarget(richText)).toBe(true);
     expect(isTypingTarget(plain)).toBe(false);
     expect(isTypingTarget(null)).toBe(false);
+  });
+});
+
+describe("mapHistory", () => {
+  test("rewrites every snapshot both ways and keeps the coalesce time", () => {
+    const history: TEditorHistory<TDoc> = { past: [doc("a")], future: [doc("c")], lastRecordedAt: 7 };
+    const next = mapHistory(history, (snapshot) => doc(snapshot.text.toUpperCase()));
+    expect(next).toEqual({ past: [doc("A")], future: [doc("C")], lastRecordedAt: 7 });
+  });
+});
+
+describe("isInDialog", () => {
+  test("a press inside a dialog, alert or modal is in one", () => {
+    for (const [name, value] of [
+      ["role", "dialog"],
+      ["role", "alertdialog"],
+      ["aria-modal", "true"],
+    ]) {
+      const layer = document.createElement("div");
+      layer.setAttribute(name, value);
+      const button = document.createElement("button");
+      layer.appendChild(button);
+      expect(isInDialog(button)).toBe(true);
+    }
+  });
+
+  test("a press on the page is not", () => {
+    expect(isInDialog(document.createElement("button"))).toBe(false);
+    expect(isInDialog(null)).toBe(false);
   });
 });
 

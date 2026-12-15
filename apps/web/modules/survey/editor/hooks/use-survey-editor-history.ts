@@ -6,12 +6,14 @@ import {
   EMPTY_HISTORY,
   type TEditorHistory,
   getHistoryShortcut,
+  isInDialog,
   recordEdit,
   redoStep,
   startsNewStep,
   undoStep,
 } from "@/lib/editor-history";
 import { isDeepEqualIgnoringUndefined } from "@/lib/utils/object";
+import { withAdoptedSegment } from "@/modules/survey/editor/lib/history-segment";
 
 type TUseSurveyEditorHistoryProps = {
   localSurvey: TSurvey | null;
@@ -27,13 +29,15 @@ type TUseSurveyEditorHistoryProps = {
  * check, the autosave and Save see it like any edit.
  *
  * Writes that are not the author's must not become steps: the first value is the baseline, and a
- * server answer goes through `setLocalSurveyFromServer`. A write that leaves the survey structurally
- * unchanged (a card's mount effect writing back what is there) is no step either. The history resets
- * when another survey loads.
+ * server answer goes through `setLocalSurveyFromServer`. When that answer replaces the segment (a
+ * private one created or deleted), the snapshots that held the old one take the server's, so no undo
+ * sends a segment that is gone. A write that leaves the survey structurally unchanged (a card's mount
+ * effect writing back what is there) is no step either. The history resets when another survey loads.
  *
- * `revision` changes on every undo and redo. Some editor fields keep their own copy of the text (the
- * rich-text editors read it only at mount), so the editor remounts its tab content on it to show what
- * the undo restored.
+ * The shortcuts are left alone inside dialogs and popovers, which cover the survey they would change.
+ *
+ * `revision` changes on every undo and redo. A few fields read the survey only when they mount (the
+ * rich-text editors, the styling form) and re-read it when it changes.
  */
 export const useSurveyEditorHistory = ({
   localSurvey,
@@ -43,8 +47,8 @@ export const useSurveyEditorHistory = ({
   const [history, setHistory] = useState<TEditorHistory<TSurvey>>(EMPTY_HISTORY);
   const [revision, setRevision] = useState(0);
   const previous = useRef<TSurvey | null>(null);
-  // Values written by an undo, a redo or the server: the effect below moves past them without a step.
-  const unrecorded = useRef(new WeakSet<TSurvey>());
+  // Values written by an undo or a redo, or by the server: the effect below moves past them without a step.
+  const unrecorded = useRef(new WeakMap<TSurvey, "history" | "server">());
 
   useEffect(() => {
     const last = previous.current;
@@ -55,7 +59,14 @@ export const useSurveyEditorHistory = ({
       setHistory(EMPTY_HISTORY);
       return;
     }
-    if (unrecorded.current.has(localSurvey)) return;
+    const source = unrecorded.current.get(localSurvey);
+    if (source === "server") {
+      const replaced = last.segment;
+      const adopted = localSurvey.segment;
+      setHistory((recorded) => withAdoptedSegment(recorded, replaced, adopted));
+      return;
+    }
+    if (source === "history") return;
     const now = Date.now();
     const current = localSurvey;
     setHistory((recorded) =>
@@ -71,22 +82,19 @@ export const useSurveyEditorHistory = ({
       setLocalSurvey((current) => {
         if (!current) return current;
         const next = typeof update === "function" ? update(current) : update;
-        if (next !== current) unrecorded.current.add(next);
+        if (next !== current) unrecorded.current.set(next, "server");
         return next;
       });
     },
     [setLocalSurvey]
   );
 
-  /** Drops every step, so nothing undoes past this point. */
-  const clearHistory = useCallback(() => setHistory(EMPTY_HISTORY), []);
-
   const apply = useCallback(
     (step: typeof undoStep<TSurvey>) => {
       if (!canEdit || !localSurvey) return;
       const result = step(history, localSurvey);
       if (!result) return;
-      unrecorded.current.add(result.value);
+      unrecorded.current.set(result.value, "history");
       setHistory(result.history);
       setLocalSurvey(result.value);
       setRevision((count) => count + 1);
@@ -99,6 +107,7 @@ export const useSurveyEditorHistory = ({
   useEffect(() => {
     if (!canEdit) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isInDialog(event.target)) return;
       const action = getHistoryShortcut(event);
       if (!action) return;
       event.preventDefault();
@@ -116,6 +125,5 @@ export const useSurveyEditorHistory = ({
     canRedo: canEdit && history.future.length > 0,
     revision,
     setLocalSurveyFromServer,
-    clearHistory,
   };
 };

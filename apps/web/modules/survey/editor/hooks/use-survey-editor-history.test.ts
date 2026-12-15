@@ -125,11 +125,37 @@ describe("useSurveyEditorHistory", () => {
     expect(editor.result.current.localSurvey?.name).toBe("Stored");
   });
 
-  test("clearing drops every step", () => {
-    const editor = renderEditor(makeSurvey({ name: "A" }));
+  test("undo after a server write to segment keeps the server segment", () => {
+    const deleted = { id: "private-segment", filters: [] } as unknown as TSurvey["segment"];
+    const editor = renderEditor(makeSurvey({ name: "A", type: "app", segment: deleted }));
+    // The author makes it a link survey; the autosave's answer says the server deleted the segment.
+    act(() => {
+      editor.result.current.setLocalSurvey((current) => (current ? { ...current, type: "link" } : current));
+    });
+    act(() => {
+      editor.result.current.history.setLocalSurveyFromServer((current) => ({ ...current, segment: null }));
+    });
+
+    act(() => editor.result.current.history.undo());
+    expect(editor.result.current.localSurvey?.type).toBe("app");
+    expect(editor.result.current.localSurvey?.segment).toBeNull();
+
+    act(() => editor.result.current.history.redo());
+    expect(editor.result.current.localSurvey?.segment).toBeNull();
+  });
+
+  test("a save keeps the history, with the segment it created in place of the temporary one", () => {
+    const temp = { id: "temp", filters: [] } as unknown as TSurvey["segment"];
+    const created = { id: "created-segment", filters: [] } as unknown as TSurvey["segment"];
+    const editor = renderEditor(makeSurvey({ name: "A", segment: temp }));
     rename(editor, "B");
-    act(() => editor.result.current.history.clearHistory());
-    expect(editor.result.current.history.canUndo).toBe(false);
+    act(() => {
+      editor.result.current.history.setLocalSurveyFromServer((current) => ({ ...current, segment: created }));
+    });
+
+    act(() => editor.result.current.history.undo());
+    expect(editor.result.current.localSurvey?.name).toBe("A");
+    expect(editor.result.current.localSurvey?.segment).toBe(created);
   });
 
   test("another survey loading starts an empty history", () => {
@@ -169,6 +195,31 @@ describe("useSurveyEditorHistory", () => {
     press({ key: "z", metaKey: true }, input);
     expect(editor.result.current.localSurvey?.name).toBe("B");
     input.remove();
+  });
+
+  test("Cmd+Z inside a dialog or popover leaves the survey alone", () => {
+    const editor = renderEditor(makeSurvey({ name: "A" }));
+    rename(editor, "B");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const button = document.createElement("button");
+    dialog.appendChild(button);
+    document.body.appendChild(dialog);
+
+    press({ key: "z", metaKey: true }, button);
+    expect(editor.result.current.localSurvey?.name).toBe("B");
+    dialog.remove();
+  });
+
+  test("a key press something else already handled is left alone", () => {
+    const editor = renderEditor(makeSurvey({ name: "A" }));
+    rename(editor, "B");
+    const handled = (event: Event) => event.preventDefault();
+    document.body.addEventListener("keydown", handled);
+
+    press({ key: "z", metaKey: true, cancelable: true });
+    expect(editor.result.current.localSurvey?.name).toBe("B");
+    document.body.removeEventListener("keydown", handled);
   });
 
   test("undo and redo bump the revision the editor remounts its fields on", () => {

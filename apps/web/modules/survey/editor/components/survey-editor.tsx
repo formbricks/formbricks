@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import {
   type Dispatch,
-  Fragment,
   type SetStateAction,
   memo,
   useCallback,
@@ -63,6 +62,7 @@ import { EditorIssuesProvider } from "@/modules/survey/editor/components/editor-
 import { ElementsView } from "@/modules/survey/editor/components/elements-view";
 import { EMBEDDED_DATA_CARD_ID } from "@/modules/survey/editor/components/embedded-data-card";
 import { FlowView } from "@/modules/survey/editor/components/flow-view";
+import { HistoryRevisionProvider } from "@/modules/survey/editor/components/history-revision-context";
 import { LoadingSkeleton } from "@/modules/survey/editor/components/loading-skeleton";
 import {
   OptionTextUnlocksProvider,
@@ -347,7 +347,6 @@ export const SurveyEditor = ({
   // ENG-7425. Undo and redo over `localSurvey`, off while a manual save or publish is in flight: its
   // answer replaces the working copy.
   const history = useSurveyEditorHistory({ localSurvey, setLocalSurvey, canEdit: !isSurveyWritePending });
-  const { clearHistory } = history;
   // ENG-7503. "Changes saved." shows when the save answers, but `survey` only follows once the refresh
   // that save starts has landed, so every reader of the stored survey takes the save's own answer until
   // then. The ref names the server survey when the answer lands, not when Save was clicked.
@@ -356,14 +355,9 @@ export const SurveyEditor = ({
   useEffect(() => {
     serverSurveyRef.current = survey;
   }, [survey]);
-  // A manual save replaces the working copy with the stored survey (minted ids, a created segment), so
-  // the history starts again from it: an older snapshot would send what the server already replaced.
   const handleManualSave = useCallback(
-    (savedSurvey: TSurvey) => {
-      setLastManualSave({ serverSurvey: serverSurveyRef.current, savedSurvey });
-      clearHistory();
-    },
-    [clearHistory]
+    (savedSurvey: TSurvey) => setLastManualSave({ serverSurvey: serverSurveyRef.current, savedSurvey }),
+    []
   );
   const persistedSurvey = getPersistedSurvey(survey, lastManualSave);
 
@@ -741,132 +735,128 @@ export const SurveyEditor = ({
             hasLanguageErrors={hasIncompleteTranslations}
           />
 
-          {/* Remounted on every undo and redo: some fields (the rich-text editors, the styling form) read
-              the survey only at mount, and would keep showing the text the undo took back. */}
-          <Fragment key={history.revision}>
-            {activeView === "elements" && (
-              <ElementsView
-                localSurvey={localSurvey}
-                setLocalSurvey={setLocalSurveyNonNull}
-                persistedSurvey={persistedSurvey}
-                activeElementId={activeElementId}
-                setActiveElementId={setActiveElementId}
-                workspace={localWorkspace}
-                invalidElements={invalidElements}
-                revealRequest={revealRequest}
-                isFormbricksCloud={isFormbricksCloud}
-                isCxMode={isCxMode}
-                locale={locale}
-                responseCount={responseCount}
-                isStorageConfigured={isStorageConfigured}
-                quotas={quotas}
-                isExternalUrlsAllowed={isExternalUrlsAllowed}
-                showLogicMovedNotice={showLogicMovedNotice}
-                onOpenFlow={() => setActiveView("flow")}
-              />
-            )}
+          {activeView === "elements" && (
+            <ElementsView
+              localSurvey={localSurvey}
+              setLocalSurvey={setLocalSurveyNonNull}
+              persistedSurvey={persistedSurvey}
+              activeElementId={activeElementId}
+              setActiveElementId={setActiveElementId}
+              workspace={localWorkspace}
+              invalidElements={invalidElements}
+              revealRequest={revealRequest}
+              isFormbricksCloud={isFormbricksCloud}
+              isCxMode={isCxMode}
+              locale={locale}
+              responseCount={responseCount}
+              isStorageConfigured={isStorageConfigured}
+              quotas={quotas}
+              isExternalUrlsAllowed={isExternalUrlsAllowed}
+              showLogicMovedNotice={showLogicMovedNotice}
+              onOpenFlow={() => setActiveView("flow")}
+            />
+          )}
 
-            {activeView === "flow" && (
-              <FlowView
-                localSurvey={localSurvey}
-                setLocalSurvey={setLocalSurveyNonNull}
-                invalidElements={invalidFlowIds}
-                expandedBlockIds={flowExpandedBlockIds}
-                ruleToOpen={flowRuleToOpen}
-                validationPass={validationPass}
-                handledPassRef={flowHandledPassRef}
-                onAddCalculatedField={openEmbeddedDataCard}
-                setExpandedBlockIds={setFlowExpandedBlockIds}
-              />
-            )}
+          {activeView === "flow" && (
+            <FlowView
+              localSurvey={localSurvey}
+              setLocalSurvey={setLocalSurveyNonNull}
+              invalidElements={invalidFlowIds}
+              expandedBlockIds={flowExpandedBlockIds}
+              ruleToOpen={flowRuleToOpen}
+              validationPass={validationPass}
+              handledPassRef={flowHandledPassRef}
+              onAddCalculatedField={openEmbeddedDataCard}
+              setExpandedBlockIds={setFlowExpandedBlockIds}
+            />
+          )}
 
-            {activeView === "styling" && (
-              <StylingView
-                colors={colors}
-                workspaceId={workspace.id}
-                localSurvey={localSurvey}
-                setLocalSurvey={setLocalSurveyNonNull}
-                workspace={editorWorkspace}
-                brandKits={pickerBrandKits}
-                selectedBrandKit={selectedBrandKit}
-                onBrandKitChange={handleBrandKitChange}
-                isBrandKitListFailed={brandKitsQuery.isError}
-                canEditBrandKits={canEditBrandKits}
-                styling={styling ?? null}
-                setStyling={setStyling}
-                localStylingChanges={localStylingChanges}
-                setLocalStylingChanges={setLocalStylingChanges}
-                isUnsplashConfigured={isUnsplashConfigured}
-                isCxMode={isCxMode}
-                isStorageConfigured={isStorageConfigured}
-                appearance={stylingAppearance}
-                setAppearance={setStylingAppearance}
-                customCssEditor={liveCustomCssEditor}
-                customCssValidation={surveyCustomCssValidation}
-                savedCustomCss={persistedSurvey.customCss ?? null}
-              />
-            )}
+          {activeView === "styling" && (
+            <StylingView
+              colors={colors}
+              workspaceId={workspace.id}
+              localSurvey={localSurvey}
+              setLocalSurvey={setLocalSurveyNonNull}
+              workspace={editorWorkspace}
+              brandKits={pickerBrandKits}
+              selectedBrandKit={selectedBrandKit}
+              onBrandKitChange={handleBrandKitChange}
+              isBrandKitListFailed={brandKitsQuery.isError}
+              canEditBrandKits={canEditBrandKits}
+              styling={styling ?? null}
+              setStyling={setStyling}
+              localStylingChanges={localStylingChanges}
+              setLocalStylingChanges={setLocalStylingChanges}
+              isUnsplashConfigured={isUnsplashConfigured}
+              isCxMode={isCxMode}
+              isStorageConfigured={isStorageConfigured}
+              appearance={stylingAppearance}
+              setAppearance={setStylingAppearance}
+              customCssEditor={liveCustomCssEditor}
+              customCssValidation={surveyCustomCssValidation}
+              savedCustomCss={persistedSurvey.customCss ?? null}
+            />
+          )}
 
-            {activeView === "language" && (
-              <LanguageView
-                localSurvey={localSurvey}
-                persistedSurvey={persistedSurvey}
-                responseCount={responseCount}
-                setLocalSurvey={setLocalSurveyNonNull}
-                workspaceLanguages={localWorkspaceLanguages}
-                canManageWorkspace={canManageWorkspace}
-                onWorkspaceLanguageCreated={handleWorkspaceLanguageCreated}
-                isWritePending={isSurveyWritePending}
-                locale={locale}
-                setHasIncompleteTranslations={setHasIncompleteTranslations}
-              />
-            )}
+          {activeView === "language" && (
+            <LanguageView
+              localSurvey={localSurvey}
+              persistedSurvey={persistedSurvey}
+              responseCount={responseCount}
+              setLocalSurvey={setLocalSurveyNonNull}
+              workspaceLanguages={localWorkspaceLanguages}
+              canManageWorkspace={canManageWorkspace}
+              onWorkspaceLanguageCreated={handleWorkspaceLanguageCreated}
+              isWritePending={isSurveyWritePending}
+              locale={locale}
+              setHasIncompleteTranslations={setHasIncompleteTranslations}
+            />
+          )}
 
-            {activeView === "settings" && (
-              <SettingsView
-                dataRetention={dataRetention}
-                localSurvey={localSurvey}
-                setLocalSurvey={setLocalSurveyNonNull}
-                actionClasses={actionClasses}
-                contactAttributeKeys={contactAttributeKeys}
-                segments={segments}
-                responseCount={responseCount}
-                finishedResponseCount={finishedResponseCount}
-                membershipRole={membershipRole}
-                isUserTargetingAllowed={isUserTargetingAllowed}
-                hasContactDirectory={hasContactDirectory}
-                otherDirectorySegmentId={otherDirectorySegmentId}
-                isSpamProtectionAllowed={isSpamProtectionAllowed}
-                workspacePermission={workspacePermission}
-                isQuotasAllowed={isQuotasAllowed}
-                quotas={quotas}
-                surveySchedulingConfig={surveySchedulingConfig}
-                locale={locale}
-                appSetupCompleted={localWorkspace.appSetupCompleted}
-                hasTriggerError={hasTriggerError}
-                linkedCreatives={linkedCreatives}
-                sharedSegmentEdit={sharedSegmentEdit}
-                setSharedSegmentEdit={setSharedSegmentEdit}
-              />
-            )}
+          {activeView === "settings" && (
+            <SettingsView
+              dataRetention={dataRetention}
+              localSurvey={localSurvey}
+              setLocalSurvey={setLocalSurveyNonNull}
+              actionClasses={actionClasses}
+              contactAttributeKeys={contactAttributeKeys}
+              segments={segments}
+              responseCount={responseCount}
+              finishedResponseCount={finishedResponseCount}
+              membershipRole={membershipRole}
+              isUserTargetingAllowed={isUserTargetingAllowed}
+              hasContactDirectory={hasContactDirectory}
+              otherDirectorySegmentId={otherDirectorySegmentId}
+              isSpamProtectionAllowed={isSpamProtectionAllowed}
+              workspacePermission={workspacePermission}
+              isQuotasAllowed={isQuotasAllowed}
+              quotas={quotas}
+              surveySchedulingConfig={surveySchedulingConfig}
+              locale={locale}
+              appSetupCompleted={localWorkspace.appSetupCompleted}
+              hasTriggerError={hasTriggerError}
+              linkedCreatives={linkedCreatives}
+              sharedSegmentEdit={sharedSegmentEdit}
+              setSharedSegmentEdit={setSharedSegmentEdit}
+            />
+          )}
 
-            {activeView === "followUps" && isFollowUpsTabVisible && (
-              <FollowUpsView
-                localSurvey={localSurvey}
-                setLocalSurvey={setLocalSurveyNonNull}
-                selectedLanguageCode={selectedLanguageCode}
-                mailFrom={mailFrom}
-                isSurveyFollowUpsAllowed={isSurveyFollowUpsAllowed}
-                isWorkflowsAllowed={isWorkflowsAllowed}
-                workspaceId={workspace.id}
-                userEmail={userEmail}
-                teamMemberDetails={teamMemberDetails}
-                locale={locale}
-                isRestricted={isOutboundBlocked(visibilityGate.enforced, { visibility })}
-                workspaceName={localWorkspace.name}
-              />
-            )}
-          </Fragment>
+          {activeView === "followUps" && isFollowUpsTabVisible && (
+            <FollowUpsView
+              localSurvey={localSurvey}
+              setLocalSurvey={setLocalSurveyNonNull}
+              selectedLanguageCode={selectedLanguageCode}
+              mailFrom={mailFrom}
+              isSurveyFollowUpsAllowed={isSurveyFollowUpsAllowed}
+              isWorkflowsAllowed={isWorkflowsAllowed}
+              workspaceId={workspace.id}
+              userEmail={userEmail}
+              teamMemberDetails={teamMemberDetails}
+              locale={locale}
+              isRestricted={isOutboundBlocked(visibilityGate.enforced, { visibility })}
+              workspaceName={localWorkspace.name}
+            />
+          )}
         </main>
 
         <CollapsiblePreviewPanel>
@@ -900,7 +890,9 @@ export const SurveyEditor = ({
   return (
     <FeatureUpsellProvider value={featureUpsell}>
       <EditorIssuesProvider value={issues}>
-        <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+        <OptionTextUnlocksProvider value={optionTextUnlocks}>
+          <HistoryRevisionProvider value={history.revision}>{editor}</HistoryRevisionProvider>
+        </OptionTextUnlocksProvider>
       </EditorIssuesProvider>
     </FeatureUpsellProvider>
   );

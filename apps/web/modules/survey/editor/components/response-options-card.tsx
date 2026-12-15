@@ -560,7 +560,7 @@ export const ResponseOptionsCard = ({
                       name="heading"
                       isInvalid={!!closedMessageIssue}
                       {...getFieldErrorAria("heading-error", closedMessageIssue?.message)}
-                      defaultValue={surveyClosedMessage.heading}
+                      value={surveyClosedMessage.heading}
                       onChange={(e) => handleClosedSurveyMessageChange({ heading: e.target.value })}
                     />
                     <FieldError
@@ -574,7 +574,7 @@ export const ResponseOptionsCard = ({
                       className="mt-2 bg-white"
                       id="subheading"
                       name="subheading"
-                      defaultValue={surveyClosedMessage.subheading}
+                      value={surveyClosedMessage.subheading}
                       onChange={(e) => handleClosedSurveyMessageChange({ subheading: e.target.value })}
                     />
                   </div>
