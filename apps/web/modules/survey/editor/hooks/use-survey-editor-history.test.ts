@@ -125,7 +125,7 @@ describe("useSurveyEditorHistory", () => {
     expect(editor.result.current.localSurvey?.name).toBe("Stored");
   });
 
-  test("undo after a server write to segment keeps the server segment", () => {
+  test("undo after the server deleted the segment restores the app survey on a temporary one", () => {
     const deleted = { id: "private-segment", filters: [] } as unknown as TSurvey["segment"];
     const editor = renderEditor(makeSurvey({ name: "A", type: "app", segment: deleted }));
     // The author makes it a link survey; the autosave's answer says the server deleted the segment.
@@ -138,7 +138,8 @@ describe("useSurveyEditorHistory", () => {
 
     act(() => editor.result.current.history.undo());
     expect(editor.result.current.localSurvey?.type).toBe("app");
-    expect(editor.result.current.localSurvey?.segment).toBeNull();
+    // Not the deleted id: the next save creates the private segment again.
+    expect(editor.result.current.localSurvey?.segment?.id).toBe("temp");
 
     act(() => editor.result.current.history.redo());
     expect(editor.result.current.localSurvey?.segment).toBeNull();
@@ -155,7 +156,7 @@ describe("useSurveyEditorHistory", () => {
 
     act(() => editor.result.current.history.undo());
     expect(editor.result.current.localSurvey?.name).toBe("A");
-    expect(editor.result.current.localSurvey?.segment).toBe(created);
+    expect(editor.result.current.localSurvey?.segment).toEqual(created);
   });
 
   test("another survey loading starts an empty history", () => {

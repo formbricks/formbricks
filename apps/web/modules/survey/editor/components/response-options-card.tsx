@@ -14,6 +14,7 @@ import {
   joinCreativeNames,
 } from "@/modules/ee/creatives/lib/survey-side";
 import { useEditorIssues } from "@/modules/survey/editor/components/editor-issues-context";
+import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import {
   type TSurveySchedulingConfig,
   getSurveySchedulingTimeLabel,
@@ -58,6 +59,20 @@ const useResponseOptionsIssues = () => {
     closedMessageIssue,
     hasFieldIssue: !!responseLimitIssue || !!closedMessageIssue,
   };
+};
+
+/**
+ * Runs `onRestore` while rendering, once per undo or redo in the survey editor, so state copied from the
+ * survey can take the restored values. Returns the undo/redo count.
+ */
+const useOnHistoryRestore = (onRestore: () => void): number => {
+  const historyRevision = useHistoryRevision();
+  const [syncedRevision, setSyncedRevision] = useState(historyRevision);
+  if (historyRevision !== syncedRevision) {
+    setSyncedRevision(historyRevision);
+    onRestore();
+  }
+  return historyRevision;
 };
 
 export const ResponseOptionsCard = ({
@@ -216,8 +231,22 @@ export const ResponseOptionsCard = ({
         subheading: localSurvey.surveyClosedMessage.subheading ?? surveyClosedMessage.subheading,
       });
       setSurveyClosedMessageToggle(true);
+    } else {
+      // Only an undo or redo takes a closed message away without the toggle.
+      setSurveyClosedMessageToggle(false);
     }
   }
+
+  // An undo or redo in the survey editor can change these settings under the toggles, which hold their
+  // own copies: they take the survey's values again, so the next click writes the opposite of what shows.
+  const historyRevision = useOnHistoryRestore(() => {
+    setVerifyEmailToggle(localSurvey.isVerifyEmailEnabled);
+    setRecaptchaToggle(localSurvey.recaptcha?.enabled ?? false);
+    setRecaptchaThreshold(localSurvey.recaptcha?.threshold ?? 0);
+    setCaptureIpToggle(localSurvey.isCaptureIpEnabled);
+    setAnonymizeResponsesToggle(localSurvey.isAnonymizeResponsesEnabled);
+    setVerifyProtectWithPinError(null);
+  });
 
   useEffect(() => {
     if (!publishOn || !closeOn) {
@@ -610,6 +639,8 @@ export const ResponseOptionsCard = ({
                     {t("workspace.surveys.edit.add_pin")}
                   </Label>
                   <Input
+                    // Remounts on an undo or redo, so the field shows the PIN restored.
+                    key={`pin-${historyRevision}`}
                     id="pin"
                     isInvalid={Boolean(verifyProtectWithPinError)}
                     className="bg-white"
