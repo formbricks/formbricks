@@ -67,6 +67,15 @@ Deliberate exceptions, each for its reason:
 - A switch or checkbox row (`advanced-option-toggle`) keeps its label and help beside the control.
 - A native `title` stays where it is the full text of a cut-off label (table cells, chips, select items) and
   on iframes.
+- The preview's Desktop/Phone switch stays under the preview: it changes only the preview, and no settings card
+  holds per-device values. Light/Dark sits in "Colors and text", the card it changes.
+- A workflow's Filter step and a quota's inclusion criteria lead with "If": they decide what happens next or what
+  counts, they don't search rows.
+- The bordered ⋯ row-menu triggers in field and feedback-source rows keep the survey list's look.
+- The response modal's previous and next buttons stay `outline`: they move between responses, they don't act on
+  one.
+- Workflow runs and steps keep their own badge map in `ee/workflows/lib/display.ts`: they are the result of a run
+  (Completed, Failed, Running, Skipped), not where an object stands, and need red for a failure.
 - Block, welcome and ending cards in the survey editor are the question list, not settings panels, and keep
   their own header.
 
