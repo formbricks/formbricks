@@ -27,24 +27,42 @@ fi
 
 mkdir -p "$APPS_WEB_DIR/dist"
 work_dir="$(mktemp -d "$APPS_WEB_DIR/dist/formbricks-openapi-v2.XXXXXX")"
-trap 'rm -rf "$work_dir"; rmdir "$APPS_WEB_DIR/dist" 2>/dev/null || true' 0
+lock_dir="$APPS_WEB_DIR/dist/formbricks-openapi-prisma.lock"
+lock_acquired=0
+cleanup() {
+  rm -rf "$work_dir"
+  if [ "$lock_acquired" -eq 1 ]; then
+    rm -rf "$lock_dir"
+  fi
+}
+trap cleanup 0
 trap 'exit 1' HUP INT TERM
 openapi_document="$work_dir/openapi-document.yml"
 generated="$work_dir/openapi.yml"
 
 DATABASE_ENUMS="$PROJECT_ROOT/packages/database/generated/prisma/enums.ts"
-needs_prisma_generate=0
-if [ ! -f "$DATABASE_ENUMS" ]; then
-  needs_prisma_generate=1
-elif [ -n "$(find "$PROJECT_ROOT/packages/database/schema" -type f -name '*.prisma' -newer "$DATABASE_ENUMS" -print)" ]; then
-  needs_prisma_generate=1
-fi
-if [ "$needs_prisma_generate" -eq 1 ]; then
-  echo "Generating Prisma enums used by the database zod schemas..."
-  (
-    cd "$PROJECT_ROOT/packages/database"
-    DATABASE_URL="${DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/formbricks}" pnpm generate
-  )
+enums_are_fresh() {
+  [ -f "$DATABASE_ENUMS" ] &&
+    [ -z "$(find "$PROJECT_ROOT/packages/database/schema" -type f -name '*.prisma' -newer "$DATABASE_ENUMS" -print)" ]
+}
+if ! enums_are_fresh; then
+  while ! mkdir "$lock_dir" 2>/dev/null; do
+    if [ -f "$lock_dir/pid" ] && ! kill -0 "$(cat "$lock_dir/pid")" 2>/dev/null; then
+      rm -rf "$lock_dir"
+      continue
+    fi
+    sleep 1
+  done
+  lock_acquired=1
+  echo "$$" > "$lock_dir/pid"
+  # Another run may have refreshed the enums while this one waited for the lock.
+  if ! enums_are_fresh; then
+    echo "Generating Prisma enums used by the database zod schemas..."
+    (
+      cd "$PROJECT_ROOT/packages/database"
+      DATABASE_URL="${DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/formbricks}" pnpm generate
+    )
+  fi
 fi
 
 build_dir="$work_dir/build"

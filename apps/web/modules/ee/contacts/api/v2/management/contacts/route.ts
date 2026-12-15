@@ -39,6 +39,17 @@ export const POST = async (request: NextRequest) =>
 
       const { workspaceId } = body;
 
+      if (!workspaceId) {
+        return handleApiError(
+          request,
+          {
+            type: "bad_request",
+            details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
+          },
+          auditLog
+        );
+      }
+
       if (
         !(await can(
           { type: "apiKey", id: authentication.apiKeyId },

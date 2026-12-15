@@ -945,6 +945,22 @@ describe("base request schemas (checked before the directory is known)", () => {
     ).toBe(true);
   });
 
+  test("accept environmentId as the workspaceId alias", () => {
+    const environmentId = "cld1234567890abcdef123456";
+    expect(
+      ZContactBulkUploadRequest.safeParse({
+        environmentId,
+        contacts: [{ attributes: [{ attributeKey: { key: "firstName", name: "First" }, value: "J" }] }],
+      }).success
+    ).toBe(true);
+    expect(
+      ZContactCreateRequest.safeParse({
+        environmentId,
+        attributes: { firstName: "John" },
+      }).success
+    ).toBe(true);
+  });
+
   test("still enforce the row limit and unique userIds", () => {
     expect(ZContactCSVRecords.safeParse(Array.from({ length: 10001 }, () => ({}))).success).toBe(false);
     expect(

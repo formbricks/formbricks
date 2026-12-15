@@ -52,6 +52,13 @@ export const createContact = async (
 ): Promise<Result<TContactResponse, ApiErrorResponseV2>> => {
   const { workspaceId, attributes } = contactData;
 
+  if (!workspaceId) {
+    return err({
+      type: "bad_request",
+      details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
+    });
+  }
+
   try {
     const result = await createDirectoryContact({
       directory,

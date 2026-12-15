@@ -297,7 +297,17 @@ const DUPLICATE_IDENTITY_VALUES_PARAM: Record<TContactDirectoryMatchingKey, stri
 
 const buildContactBulkUploadRequestSchema = (identityKey: TContactDirectoryMatchingKey | null) =>
   z.object({
-    workspaceId: z.cuid2(),
+    workspaceId: z
+      .cuid2()
+      .optional()
+      .describe(
+        "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
+      ),
+    environmentId: z.cuid2().optional().meta({
+      deprecated: true,
+      description:
+        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
+    }),
     contacts: z
       .array(ZContactBulkUploadContact)
       .max(250, {
@@ -399,7 +409,17 @@ const ZContactCreateAttributes = z.record(z.string(), z.string());
 
 /** The create route's body. The identity attribute is checked once the workspace's directory is known. */
 export const ZContactCreateRequest = z.object({
-  workspaceId: z.cuid2(),
+  workspaceId: z
+    .cuid2()
+    .optional()
+    .describe(
+      "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
+    ),
+  environmentId: z.cuid2().optional().meta({
+    deprecated: true,
+    description:
+      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
+  }),
   attributes: ZContactCreateAttributes,
 });
 

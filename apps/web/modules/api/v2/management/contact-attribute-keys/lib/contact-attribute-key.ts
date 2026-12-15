@@ -72,6 +72,13 @@ export const createContactAttributeKey = async (
 ): Promise<Result<TContactAttributeKey, ApiErrorResponseV2>> => {
   const { workspaceId, name, description, key, dataType } = contactAttributeKey;
 
+  if (!workspaceId) {
+    return err({
+      type: "bad_request",
+      details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
+    });
+  }
+
   if (isReservedFutureDefaultAttributeKey(key)) {
     return err({
       type: "bad_request",

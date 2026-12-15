@@ -42,6 +42,19 @@ describe("contact.ts", () => {
   });
 
   describe("createContact", () => {
+    test("rejects a missing workspaceId", async () => {
+      const result = await createContact({ attributes: { email: "john@example.com" } }, emailDirectory);
+
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "bad_request",
+          details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
+        },
+      });
+      expect(prisma.contact.findFirst).not.toHaveBeenCalled();
+    });
+
     test("checks for an existing contact across the whole directory", async () => {
       vi.mocked(prisma.contact.findFirst).mockResolvedValueOnce({ id: "from-other-workspace" } as Awaited<
         ReturnType<typeof prisma.contact.findFirst>

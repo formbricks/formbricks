@@ -1961,6 +1961,17 @@ paths:
               type: object
               properties:
                 workspaceId:
+                  description: The ID of the workspace. Provide either workspaceId or
+                    environmentId; workspaceId takes precedence when both are
+                    present.
+                  type: string
+                  format: cuid2
+                  pattern: ^[0-9a-z]+$
+                environmentId:
+                  deprecated: true
+                  description: Deprecated alias for workspaceId. Provide either workspaceId or
+                    environmentId; workspaceId takes precedence when both are
+                    present.
                   type: string
                   format: cuid2
                   pattern: ^[0-9a-z]+$
@@ -1993,7 +2004,6 @@ paths:
                     required:
                       - attributes
               required:
-                - workspaceId
                 - contacts
       responses:
         "200":
@@ -2085,6 +2095,17 @@ paths:
               type: object
               properties:
                 workspaceId:
+                  description: The ID of the workspace. Provide either workspaceId or
+                    environmentId; workspaceId takes precedence when both are
+                    present.
+                  type: string
+                  format: cuid2
+                  pattern: ^[0-9a-z]+$
+                environmentId:
+                  deprecated: true
+                  description: Deprecated alias for workspaceId. Provide either workspaceId or
+                    environmentId; workspaceId takes precedence when both are
+                    present.
                   type: string
                   format: cuid2
                   pattern: ^[0-9a-z]+$
@@ -2095,7 +2116,6 @@ paths:
                   additionalProperties:
                     type: string
               required:
-                - workspaceId
                 - attributes
       responses:
         "201":
@@ -3047,14 +3067,17 @@ paths:
                     pattern: ^[0-9a-z]+$
                   description: "The IDs of the surveys "
                 workspaceId:
+                  description: The ID of the Workspace. Provide either workspaceId or
+                    environmentId; workspaceId takes precedence when both are
+                    present.
                   type: string
                   format: cuid2
                   pattern: ^[0-9a-z]+$
-                  description: The ID of the Workspace. Takes precedence over environmentId when
-                    both are present.
                 environmentId:
                   deprecated: true
-                  description: Deprecated alias for workspaceId.
+                  description: Deprecated alias for workspaceId. Provide either workspaceId or
+                    environmentId; workspaceId takes precedence when both are
+                    present.
                   type: string
                   format: cuid2
                   pattern: ^[0-9a-z]+$
@@ -3064,7 +3087,6 @@ paths:
                 - source
                 - triggers
                 - surveyIds
-                - workspaceId
       responses:
         "201":
           description: Webhook created successfully.
@@ -3262,55 +3284,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                name:
-                  description: The name of the webhook
-                  type:
-                    - string
-                    - "null"
-                url:
-                  type: string
-                  format: uri
-                  description: The URL of the webhook
-                source:
-                  type: string
-                  enum:
-                    - user
-                    - zapier
-                    - make
-                    - n8n
-                    - activepieces
-                  description: The source of the webhook
-                workspaceId:
-                  type: string
-                  format: cuid2
-                  pattern: ^[0-9a-z]+$
-                  description: The ID of the workspace
-                triggers:
-                  minItems: 1
-                  type: array
-                  items:
-                    type: string
-                    enum:
-                      - responseFinished
-                      - responseCreated
-                      - responseUpdated
-                  description: The triggers of the webhook
-                surveyIds:
-                  type: array
-                  items:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                  description: "The IDs of the surveys "
-              required:
-                - name
-                - url
-                - source
-                - workspaceId
-                - triggers
-                - surveyIds
+              $ref: "#/components/schemas/webhookUpdate"
       responses:
         "200":
           description: Webhook updated successfully.
@@ -4817,11 +4791,12 @@ components:
             - string
             - "null"
         workspaceId:
+          description: The ID of the workspace this attribute belongs to. Provide either
+            workspaceId or environmentId; workspaceId takes precedence when both
+            are present.
           type: string
           format: cuid2
           pattern: ^[0-9a-z]+$
-          description: The ID of the workspace this attribute belongs to. Takes precedence
-            over environmentId when both are present.
         dataType:
           type: string
           enum:
@@ -4832,7 +4807,8 @@ components:
           description: The data type of the attribute (string, number, date)
         environmentId:
           deprecated: true
-          description: Deprecated alias for workspaceId.
+          description: Deprecated alias for workspaceId. Provide either workspaceId or
+            environmentId; workspaceId takes precedence when both are present.
           type: string
           format: cuid2
           pattern: ^[0-9a-z]+$
@@ -4840,7 +4816,6 @@ components:
         - key
         - name
         - description
-        - workspaceId
       description: Input data for creating or updating a contact attribute
     contactAttributeKeyId:
       type: string
@@ -4869,6 +4844,51 @@ components:
       type: string
       format: cuid2
       pattern: ^[0-9a-z]+$
+    webhookUpdate:
+      type: object
+      properties:
+        name:
+          description: The name of the webhook
+          type:
+            - string
+            - "null"
+        url:
+          type: string
+          format: uri
+          description: The URL of the webhook
+        source:
+          type: string
+          enum:
+            - user
+            - zapier
+            - make
+            - n8n
+            - activepieces
+          description: The source of the webhook
+        triggers:
+          minItems: 1
+          type: array
+          items:
+            type: string
+            enum:
+              - responseFinished
+              - responseCreated
+              - responseUpdated
+          description: The triggers of the webhook
+        surveyIds:
+          type: array
+          items:
+            type: string
+            format: cuid2
+            pattern: ^[0-9a-z]+$
+          description: "The IDs of the surveys "
+      required:
+        - name
+        - url
+        - source
+        - triggers
+        - surveyIds
+      description: A webhook to update.
     organizationId:
       type: string
       format: cuid2

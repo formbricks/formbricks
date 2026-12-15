@@ -113,6 +113,21 @@ describe("createContactAttributeKey", () => {
     updatedAt: new Date(),
   };
 
+  test("returns bad request when workspaceId is missing", async () => {
+    const { workspaceId: _, ...withoutWorkspaceId } = inputContactAttributeKey;
+
+    const result = await createContactAttributeKey(withoutWorkspaceId);
+
+    expect(result.ok).toBe(false);
+    expect(prisma.contactAttributeKey.create).not.toHaveBeenCalled();
+    if (!result.ok) {
+      expect(result.error).toStrictEqual({
+        type: "bad_request",
+        details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
+      });
+    }
+  });
+
   test("creates a contact attribute key and revalidates cache", async () => {
     vi.mocked(prisma.contactAttributeKey.create).mockResolvedValueOnce(
       createdContactAttributeKey as unknown as ContactAttributeKey

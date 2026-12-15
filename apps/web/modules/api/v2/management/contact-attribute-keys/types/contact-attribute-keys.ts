@@ -31,15 +31,26 @@ export const ZContactAttributeKeyInput = ZContactAttributeKey.pick({
 })
   .extend({
     dataType: ZContactAttributeKey.shape.dataType.optional(),
-    workspaceId: ZContactAttributeKey.shape.workspaceId.describe(
-      "The ID of the workspace this attribute belongs to. Takes precedence over environmentId when both are present."
-    ),
+    workspaceId: ZContactAttributeKey.shape.workspaceId
+      .optional()
+      .describe(
+        "The ID of the workspace this attribute belongs to. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
+      ),
     environmentId: z.cuid2().optional().meta({
       deprecated: true,
-      description: "Deprecated alias for workspaceId.",
+      description:
+        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
     }),
   })
   .superRefine((data, ctx) => {
+    if (!data.workspaceId && !data.environmentId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Either workspaceId or environmentId must be provided",
+        path: ["workspaceId"],
+      });
+    }
+
     // Enforce safe identifier format for key
     if (!isSafeIdentifier(data.key)) {
       ctx.addIssue({
@@ -75,11 +86,12 @@ export const ZContactAttributeKeyCreateInput = ZContactAttributeKey.pick({
     workspaceId: z
       .cuid2()
       .describe(
-        "The ID of the workspace this attribute belongs to. Takes precedence over environmentId when both are present."
+        "The ID of the workspace this attribute belongs to. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
       ),
     environmentId: z.cuid2().optional().meta({
       deprecated: true,
-      description: "Deprecated alias for workspaceId.",
+      description:
+        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
     }),
     dataType: ZContactAttributeKey.shape.dataType.optional(),
   })

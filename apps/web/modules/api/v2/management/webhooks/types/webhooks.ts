@@ -29,21 +29,34 @@ export const ZWebhookInput = ZWebhook.pick({
 
 export type TWebhookInput = z.infer<typeof ZWebhookInput>;
 
-// Route-level schema — workspaceId is required.
 export const ZWebhookCreateInput = ZWebhook.pick({
   name: true,
   url: true,
   source: true,
   triggers: true,
   surveyIds: true,
-}).extend({
-  workspaceId: z
-    .cuid2()
-    .describe("The ID of the Workspace. Takes precedence over environmentId when both are present."),
-  environmentId: z.cuid2().optional().meta({
-    deprecated: true,
-    description: "Deprecated alias for workspaceId.",
-  }),
-});
+})
+  .extend({
+    workspaceId: z
+      .cuid2()
+      .optional()
+      .describe(
+        "The ID of the Workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
+      ),
+    environmentId: z.cuid2().optional().meta({
+      deprecated: true,
+      description:
+        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
+    }),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.workspaceId && !data.environmentId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Either workspaceId or environmentId must be provided",
+        path: ["workspaceId"],
+      });
+    }
+  });
 
 export type TWebhookCreateInput = z.infer<typeof ZWebhookCreateInput>;
