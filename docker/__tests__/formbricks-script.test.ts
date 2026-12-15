@@ -1047,7 +1047,10 @@ describe("docker/formbricks.sh AuthZed setup", () => {
   };
 
   test.each([
-    { checkExitCode: 2, hint: /needs upgrade preparation before it can start/ },
+    {
+      checkExitCode: 2,
+      hint: /upgrade check blocked this update[\s\S]*SpiceDB that is not healthy must be fixed first/,
+    },
     { checkExitCode: 1, hint: /upgrade check could not finish \(exit code 1\)/ },
   ])(
     "tells the operator what to do when the upgrade check stops the update: %j",

@@ -426,9 +426,11 @@ start_formbricks_stack() {
 report_stopped_upgrade_check() {
   local check_status="$1"
   if [[ $check_status -eq 2 ]]; then
-    echo "❌ The upgrade check blocked this update: the new version needs upgrade preparation before it can start," >&2
-    echo "   for example because it changes the permission schema. The running containers were not changed." >&2
-    echo "   Back up, stop the app and run the preparation, then run the update again:" >&2
+    echo "❌ The upgrade check blocked this update. The running containers were not changed." >&2
+    echo "   Read the check's output above for the cause: SpiceDB that is not healthy must be fixed first, while a" >&2
+    echo "   changed permission schema or pending permission data needs upgrade preparation before the new version" >&2
+    echo "   can start. Resolve the cause, back up, stop the app and run the preparation if it needs one, then run" >&2
+    echo "   the update again:" >&2
   else
     echo "❌ The upgrade check could not finish (exit code $check_status), so the update stopped. The running containers were not changed." >&2
     echo "   Fix the cause shown above and run the update again. If preparation is needed, follow:" >&2
