@@ -42,7 +42,7 @@ export const enqueueSurveyDeletionCleanups = async (
       data: { erasureRequestedAt: new Date() },
     });
   }
-  const tenantIds = await readTenantIds(tx, organizationId);
+  const tenantIds = await readHubTenantIds(tx, organizationId);
   const scope = { organizationId, workspaceId, surveyId };
   const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
 
@@ -108,7 +108,7 @@ export const enqueueResponsesDeletionCleanups = async (
       data: { erasureRequestedAt: new Date() },
     });
   }
-  const tenantIds = await readTenantIds(tx, organizationId);
+  const tenantIds = await readHubTenantIds(tx, organizationId);
   const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
 
   const drainNow: DeletionCleanupCreateManyInput[] = [];
@@ -128,23 +128,31 @@ export type TSurveyResponsesHubCleanupInput = {
   workspaceId: string;
   surveyId: string;
   responseIds: readonly string[];
+  /** The organisation's feedback directories, read once by the caller before its scan loop. */
+  tenantIds: string[];
+  /** When the rows become due, one settle period after the delete. */
+  nextAttemptAt: Date;
 };
 
 /**
  * Queue the Hub cleanup for responses deleted from a survey that stays (a survey reset): one
- * `hubResponses` row per 100 ids, due after `CLEANUP_SETTLE_MS`. Call it inside the reset's transaction;
- * email audit and storage are handled by the reset itself.
+ * `hubResponses` row per 100 ids. Call it inside the reset's transaction with the tenants and due time
+ * read once for the reset, not per page; email audit and storage are handled by the reset itself.
  */
 export const enqueueSurveyResponsesHubCleanups = async (
   tx: Prisma.TransactionClient,
-  { organizationId, workspaceId, surveyId, responseIds }: TSurveyResponsesHubCleanupInput
+  {
+    organizationId,
+    workspaceId,
+    surveyId,
+    responseIds,
+    tenantIds,
+    nextAttemptAt,
+  }: TSurveyResponsesHubCleanupInput
 ): Promise<void> => {
-  if (responseIds.length === 0) return;
-  const tenantIds = await readTenantIds(tx, organizationId);
-  if (tenantIds.length === 0) return;
-  const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
+  if (responseIds.length === 0 || tenantIds.length === 0) return;
   await tx.deletionCleanup.createMany({
-    data: hubResponseRows({ organizationId, workspaceId, surveyId }, tenantIds, responseIds, settledAt),
+    data: hubResponseRows({ organizationId, workspaceId, surveyId }, tenantIds, responseIds, nextAttemptAt),
   });
 };
 
@@ -166,7 +174,7 @@ export const enqueueWorkspaceDeletionCleanups = async (
   { organizationId, workspaceId, surveyIds }: TWorkspaceDeletionCleanupInput
 ): Promise<void> => {
   if (surveyIds.length === 0) return;
-  const tenantIds = await readTenantIds(tx, organizationId);
+  const tenantIds = await readHubTenantIds(tx, organizationId);
   if (tenantIds.length === 0) return;
   const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
   await tx.deletionCleanup.createMany({
@@ -236,7 +244,7 @@ export const enqueueResponseOutcomeCleanups = async (
   { organizationId, workspaceId, changes }: TResponseOutcomeCleanupInput
 ): Promise<{ drainNowIds: string[] }> => {
   if (changes.length === 0) return { drainNowIds: [] };
-  const tenantIds = await readTenantIds(tx, organizationId);
+  const tenantIds = await readHubTenantIds(tx, organizationId);
   if (tenantIds.length === 0) return { drainNowIds: [] };
 
   await tx.deletionCleanup.deleteMany({
@@ -294,7 +302,10 @@ export const enqueueOrganizationDeletionCleanups = async (
 };
 
 /** Every feedback directory of the organisation: a Hub tenant that may hold the deleted data's records. */
-const readTenantIds = async (tx: Prisma.TransactionClient, organizationId: string): Promise<string[]> =>
+export const readHubTenantIds = async (
+  tx: Prisma.TransactionClient,
+  organizationId: string
+): Promise<string[]> =>
   (await tx.feedbackDirectory.findMany({ where: { organizationId }, select: { id: true } })).map(
     (directory) => directory.id
   );

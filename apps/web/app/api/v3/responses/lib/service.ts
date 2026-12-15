@@ -10,14 +10,16 @@ import { deleteDisplay } from "@/lib/display/service";
 import { inlineSurveyEmbeddedFields, selectSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
 import { type TResponseCountPrecision, countResponsesMatching } from "@/lib/response/capped-count";
 import { RESPONSE_COUNT_CAP, type TResponseCount } from "@/lib/response/count-cap";
-import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
+import {
+  deleteResponsesInTransaction,
+  enqueueDeletedResponseCleanups,
+} from "@/lib/response/delete-responses";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { collectResponseFileUrls, getSurveyUploadElementIds } from "@/modules/storage/utils";
 import type { TV3ResponsesFilter } from "./parse-v3-responses-list-query";
 
 /**
@@ -145,7 +147,7 @@ export type TDeletedResponse = Prisma.ResponseGetPayload<{ select: typeof delete
  * row both resolved, 3 times out of 3; with scalars only, exactly one raised `P2025` every time. That
  * is why the survey's element ids are fetched by their own query rather than joined in here.
  *
- * Storage and Hub cleanup are queued in the deletion transaction (`enqueueResponsesDeletionCleanups`)
+ * Storage and Hub cleanup are queued in the deletion transaction (`enqueueDeletedResponseCleanups`)
  * and the storage rows are drained **after** it commits. Inside it, a rollback would leave a live
  * response pointing at deleted objects; the Hub cleanup waits for the drain job's settle time, as for
  * the batch delete.
@@ -172,13 +174,6 @@ export async function deleteScopedResponse(
         select: deletedResponseSelect,
       });
 
-      // The survey outlives the response, so this reads correctly after the delete. Both shapes:
-      // `getSurveyUploadElementIds` documents the union as mandatory and v1/v2 pass both.
-      const survey = await tx.survey.findUnique({
-        where: { id: deletedRow.surveyId },
-        select: { blocks: true, questions: true, workspace: { select: { organizationId: true } } },
-      });
-
       if (deletedRow.displayId) {
         await deleteDisplay(deletedRow.displayId, tx);
       }
@@ -196,20 +191,11 @@ export async function deleteScopedResponse(
       // default. Exposing it as an opt-in flag later is additive; making it unconditional now would be
       // an irreversible default no caller can decline.
 
-      const fileUrls = collectResponseFileUrls(
-        deletedRow.data,
-        getSurveyUploadElementIds({ blocks: survey?.blocks, questions: survey?.questions }),
-        deletedRow.surveyId
-      );
-      const drainNowIds = survey
-        ? (
-            await enqueueResponsesDeletionCleanups(tx, {
-              organizationId: survey.workspace.organizationId,
-              workspaceId,
-              surveys: [{ surveyId: deletedRow.surveyId, responseIds: [responseId], fileUrls }],
-            })
-          ).drainNowIds
-        : [];
+      const { drainNowIds } = await enqueueDeletedResponseCleanups(tx, {
+        responseId,
+        surveyId: deletedRow.surveyId,
+        data: deletedRow.data,
+      });
 
       return { row: deletedRow, drainNowIds };
     });

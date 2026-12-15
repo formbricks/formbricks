@@ -16,15 +16,14 @@ import { TTag } from "@formbricks/types/tags";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
-import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { reduceQuotaLimits } from "@/modules/ee/quotas/lib/quotas";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
-import { collectResponseFileUrls, getSurveyUploadElementIds } from "@/modules/storage/utils";
 import { deleteDisplay } from "../display/service";
 import { validateInputs } from "../utils/validate";
 import { calBookingsForAnswers } from "./cal-bookings";
 import { validateCollectedChoiceIds } from "./choice-provenance";
+import { enqueueDeletedResponseCleanups } from "./delete-responses";
 import { withoutNotShownAnswers } from "./not-shown-answers";
 import { getResponseContact, responseSelection } from "./response-selection";
 import { calculateTtcTotal, normalizeResponseLanguage } from "./utils";
@@ -248,29 +247,13 @@ export const deleteResponse = async (
 
       await requestEmailAuditErasureRequired({ responseId }, tx);
 
-      const survey = await tx.survey.findUnique({
-        where: { id: response.surveyId },
-        select: {
-          blocks: true,
-          questions: true,
-          workspaceId: true,
-          workspace: { select: { organizationId: true } },
-        },
-      });
-      if (!survey) return { response, drainNowIds: [] };
-
-      const fileUrls = collectResponseFileUrls(
-        response.data,
-        getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions }),
-        response.surveyId
-      );
-      const { drainNowIds: queuedIds } = await enqueueResponsesDeletionCleanups(tx, {
-        organizationId: survey.workspace.organizationId,
-        workspaceId: survey.workspaceId,
-        surveys: [{ surveyId: response.surveyId, responseIds: [responseId], fileUrls }],
+      const cleanup = await enqueueDeletedResponseCleanups(tx, {
+        responseId,
+        surveyId: response.surveyId,
+        data: response.data,
       });
 
-      return { response, drainNowIds: queuedIds };
+      return { response, drainNowIds: cleanup.drainNowIds };
     });
 
     try {

@@ -280,13 +280,19 @@ describe("enqueueSurveyResponsesHubCleanups", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  test("queues one row per 100 ids, due after the settle", async () => {
+  test("queues one row per 100 ids, with the tenants and due time the caller read once", async () => {
     const tx = makeTx(["dir-a", "dir-b"]);
     const responseIds = Array.from({ length: 205 }, (_, index) => `r${index}`);
-
-    await enqueueSurveyResponsesHubCleanups(tx as never, { ...SCOPE, responseIds });
-
     const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
+
+    await enqueueSurveyResponsesHubCleanups(tx as never, {
+      ...SCOPE,
+      responseIds,
+      tenantIds: ["dir-a", "dir-b"],
+      nextAttemptAt: settledAt,
+    });
+
+    expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
     expect(tx.deletionCleanup.createMany).toHaveBeenCalledWith({
       data: [
         {
@@ -317,13 +323,23 @@ describe("enqueueSurveyResponsesHubCleanups", () => {
 
   test("queues nothing for no response ids or no feedback directory", async () => {
     const tx = makeTx(["dir-a"]);
+    const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
 
-    await enqueueSurveyResponsesHubCleanups(tx as never, { ...SCOPE, responseIds: [] });
-    expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
+    await enqueueSurveyResponsesHubCleanups(tx as never, {
+      ...SCOPE,
+      responseIds: [],
+      tenantIds: ["dir-a"],
+      nextAttemptAt: settledAt,
+    });
+    expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
 
-    const noTenants = makeTx([]);
-    await enqueueSurveyResponsesHubCleanups(noTenants as never, { ...SCOPE, responseIds: ["r1"] });
-    expect(noTenants.deletionCleanup.createMany).not.toHaveBeenCalled();
+    await enqueueSurveyResponsesHubCleanups(tx as never, {
+      ...SCOPE,
+      responseIds: ["r1"],
+      tenantIds: [],
+      nextAttemptAt: settledAt,
+    });
+    expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
   });
 });
 

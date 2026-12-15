@@ -91,7 +91,12 @@ const SCOPE = { workspaceId: "ws_1" };
  */
 const runTransaction = (
   result: unknown,
-  survey: unknown = { blocks: [], questions: [], workspace: { organizationId: "org_1" } }
+  survey: unknown = {
+    blocks: [],
+    questions: [],
+    workspaceId: "ws_1",
+    workspace: { organizationId: "org_1" },
+  }
 ) => {
   mockTxDelete.mockResolvedValue(result);
   mockTxSurvey.mockResolvedValue(survey);
@@ -211,6 +216,7 @@ describe("deleteScopedResponse", () => {
       select: {
         blocks: true,
         questions: true,
+        workspaceId: true,
         workspace: { select: { organizationId: true } },
       },
     });
@@ -277,6 +283,7 @@ describe("deleteScopedResponse", () => {
     mockTxSurvey.mockResolvedValue({
       blocks: [],
       questions: [],
+      workspaceId: "ws_1",
       workspace: { organizationId: "org_1" },
     });
     mockEnqueue.mockResolvedValue({ drainNowIds: ["cln-1"] });

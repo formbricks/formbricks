@@ -8,6 +8,7 @@ import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { ValidationError } from "@formbricks/types/errors";
 import { TResponse } from "@formbricks/types/responses";
 import { getDisplayForResponseValidation } from "@/lib/display/service";
+import { enqueueDeletedResponseCleanups } from "@/lib/response/delete-responses";
 import { normalizeResponseLanguage } from "@/lib/response/utils";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
@@ -15,14 +16,12 @@ import { deleteDisplay } from "@/modules/api/v2/management/responses/[responseId
 import { ZResponseUpdateSchema } from "@/modules/api/v2/management/responses/[responseId]/types/responses";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
-import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
-import { collectResponseFileUrls, getSurveyUploadElementIds } from "@/modules/storage/utils";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 
 export const getResponse = reactCache(async (responseId: string) => {
@@ -108,29 +107,13 @@ export const deleteResponse = async (responseId: string): Promise<Result<Respons
       const response = await tx.response.delete({ where: { id: responseId } });
       await requestEmailAuditErasureRequired({ responseId }, tx);
 
-      const survey = await tx.survey.findUnique({
-        where: { id: response.surveyId },
-        select: {
-          blocks: true,
-          questions: true,
-          workspaceId: true,
-          workspace: { select: { organizationId: true } },
-        },
-      });
-      if (!survey) return { response, drainNowIds: [] };
-
-      const fileUrls = collectResponseFileUrls(
-        response.data,
-        getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions }),
-        response.surveyId
-      );
-      const { drainNowIds: queuedIds } = await enqueueResponsesDeletionCleanups(tx, {
-        organizationId: survey.workspace.organizationId,
-        workspaceId: survey.workspaceId,
-        surveys: [{ surveyId: response.surveyId, responseIds: [responseId], fileUrls }],
+      const cleanup = await enqueueDeletedResponseCleanups(tx, {
+        responseId,
+        surveyId: response.surveyId,
+        data: response.data,
       });
 
-      return { response, drainNowIds: queuedIds };
+      return { response, drainNowIds: cleanup.drainNowIds };
     });
 
     if (deletedResponse.displayId) {

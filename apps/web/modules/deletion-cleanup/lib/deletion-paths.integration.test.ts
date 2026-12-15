@@ -55,6 +55,16 @@ const createOrganizationAndWorkspace = async () => {
 const createSurvey = async (workspaceId: string) =>
   prisma.survey.create({ data: { name: "Survey", workspaceId }, select: { id: true } }).then(({ id }) => id);
 
+/** Another organisation's feedback directory: a tenant no cleanup of the first organisation may name. */
+const createOtherOrganizationDirectory = async () => {
+  const organizationId = await createOrganization();
+  const directory = await prisma.feedbackDirectory.create({
+    data: { name: "Theirs", organizationId },
+    select: { id: true },
+  });
+  return directory.id;
+};
+
 const createResponse = async (surveyId: string, data: Record<string, unknown> = {}) =>
   prisma.response
     .create({ data: { surveyId, finished: true, data }, select: { id: true } })
@@ -76,6 +86,7 @@ describe("deleting a workspace (real Postgres)", () => {
         prisma.feedbackDirectory.create({ data: { name, organizationId }, select: { id: true } })
       )
     );
+    const otherDirectoryId = await createOtherOrganizationDirectory();
     const surveyIds = await Promise.all([createSurvey(workspaceId), createSurvey(workspaceId)]);
     const responses = await Promise.all(surveyIds.map((surveyId) => createResponse(surveyId)));
 
@@ -90,9 +101,10 @@ describe("deleting a workspace (real Postgres)", () => {
         kind: "hubSurvey",
         organizationId,
         workspaceId,
-        tenantIds: directories.map(({ id }) => id).sort(),
         attempts: 0,
       });
+      expect(row.tenantIds).toEqual(directories.map(({ id }) => id).sort());
+      expect(row.tenantIds).not.toContain(otherDirectoryId);
       expect(row.nextAttemptAt.getTime()).toBeGreaterThan(settledAfter());
     }
     expect(rows.map((row) => row.surveyId).sort()).toEqual([...surveyIds].sort());
@@ -144,8 +156,18 @@ describe("single response deletes (real Postgres)", () => {
       data: { name: "Main", organizationId },
       select: { id: true },
     });
+    const otherDirectoryId = await createOtherOrganizationDirectory();
     const surveyId = await createSurvey(workspaceId);
-    return { organizationId, workspaceId, directoryId: directory.id, surveyId };
+    const otherSurveyId = await createSurvey(workspaceId);
+    const otherResponseId = await createResponse(otherSurveyId);
+    return {
+      organizationId,
+      workspaceId,
+      directoryId: directory.id,
+      otherDirectoryId,
+      surveyId,
+      otherResponseId,
+    };
   };
 
   const expectHubCleanup = async ({
@@ -154,12 +176,16 @@ describe("single response deletes (real Postgres)", () => {
     workspaceId,
     organizationId,
     directoryId,
+    otherDirectoryId,
+    otherResponseId,
   }: {
     responseId: string;
     surveyId: string;
     workspaceId: string;
     organizationId: string;
     directoryId: string;
+    otherDirectoryId: string;
+    otherResponseId: string;
   }) => {
     const rows = (await cleanupRows()).filter((row) => row.kind === "hubResponses");
     expect(rows).toHaveLength(1);
@@ -167,11 +193,14 @@ describe("single response deletes (real Postgres)", () => {
       organizationId,
       workspaceId,
       surveyId,
-      tenantIds: [directoryId],
-      responseIds: [responseId],
       attempts: 0,
     });
+    expect(rows[0].tenantIds).toEqual([directoryId]);
+    expect(rows[0].tenantIds).not.toContain(otherDirectoryId);
+    expect(rows[0].responseIds).toEqual([responseId]);
+    expect(rows[0].responseIds).not.toContain(otherResponseId);
     expect(rows[0].nextAttemptAt.getTime()).toBeGreaterThan(settledAfter());
+    expect(await prisma.response.findUnique({ where: { id: otherResponseId } })).not.toBeNull();
   };
 
   test("v1/dashboard single delete queues the response's Hub cleanup", async () => {
@@ -224,9 +253,15 @@ describe("survey reset (real Postgres)", () => {
       data: { name: "Main", organizationId },
       select: { id: true },
     });
+    const otherDirectoryId = await createOtherOrganizationDirectory();
     const surveyId = await createSurvey(workspaceId);
+    const otherSurveyId = await createSurvey(workspaceId);
     await prisma.response.createMany({
-      data: Array.from({ length: responseCount }, () => ({ surveyId, data: {}, finished: true })),
+      data: [
+        ...Array.from({ length: responseCount }, () => ({ surveyId, data: {}, finished: true })),
+        { surveyId: otherSurveyId, data: {}, finished: true },
+        { surveyId: otherSurveyId, data: {}, finished: true },
+      ],
     });
     const responseIds = (await prisma.response.findMany({ where: { surveyId }, select: { id: true } })).map(
       ({ id }) => id
@@ -235,32 +270,45 @@ describe("survey reset (real Postgres)", () => {
       organizationId,
       workspaceId,
       directoryId: directory.id,
+      otherDirectoryId,
       surveyId,
+      otherSurveyId,
       responseIds,
     };
   };
 
   test("chunks the Hub cleanup rows at 100 response ids", async () => {
-    const { organizationId, workspaceId, directoryId, surveyId, responseIds } = await setup(205);
+    const {
+      organizationId,
+      workspaceId,
+      directoryId,
+      otherDirectoryId,
+      surveyId,
+      otherSurveyId,
+      responseIds,
+    } = await setup(205);
 
     const result = await deleteResponsesAndDisplaysForSurvey(surveyId);
 
     expect(result).toEqual({ deletedResponsesCount: 205, deletedDisplaysCount: 0 });
     expect(await prisma.response.count({ where: { surveyId } })).toBe(0);
-    const rows = (await cleanupRows()).filter(
-      (row) => row.kind === "hubResponses" && row.surveyId === surveyId
-    );
+    const allRows = await cleanupRows();
+    expect(allRows.every((row) => row.surveyId === surveyId)).toBe(true);
+    const rows = allRows.filter((row) => row.kind === "hubResponses");
+    expect(rows).toHaveLength(3);
     expect(rows.map((row) => row.responseIds.length).sort((a, b) => a - b)).toEqual([5, 100, 100]);
     expect(rows.flatMap((row) => row.responseIds).sort()).toEqual([...responseIds].sort());
     for (const row of rows) {
       expect(row).toMatchObject({
         organizationId,
         workspaceId,
-        tenantIds: [directoryId],
         attempts: 0,
       });
+      expect(row.tenantIds).toEqual([directoryId]);
+      expect(row.tenantIds).not.toContain(otherDirectoryId);
       expect(row.nextAttemptAt.getTime()).toBeGreaterThan(settledAfter());
     }
+    expect(await prisma.response.count({ where: { surveyId: otherSurveyId } })).toBe(2);
   });
 
   test("a failed transaction rolls the reset back and queues nothing", async () => {

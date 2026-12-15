@@ -3,7 +3,8 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError } from "@formbricks/types/errors";
 import { convertFloatTo2Decimal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/utils";
-import { enqueueSurveyResponsesHubCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
+import { CLEANUP_SETTLE_MS } from "@/modules/deletion-cleanup/lib/constants";
+import { enqueueSurveyResponsesHubCleanups, readHubTenantIds } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import {
   collectSurveyResponseFileUrls,
@@ -19,13 +20,50 @@ import {
 const SURVEY_RESET_TRANSACTION_TIMEOUT_MS = 120_000;
 
 /** Response ids read per page of the reset's Hub-cleanup scan; ordered by (createdAt, id) to use the survey index. */
-const RESET_RESPONSE_ID_PAGE_SIZE = 500;
+const RESET_RESPONSE_ID_PAGE_SIZE = 1000;
 
+type TLockedResetSurvey = { workspaceId: string; organizationId: string };
 type TResponseIdCursor = { createdAt: Date; id: string };
 
 const afterIdCursor = (cursor: TResponseIdCursor) => ({
   OR: [{ createdAt: { gt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { gt: cursor.id } }],
 });
+
+/** Scan the survey's response ids in keyset pages and queue their chunked Hub cleanup, if any directory exists. */
+const queueResetHubCleanups = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  lockedSurvey: TLockedResetSurvey
+): Promise<void> => {
+  const tenantIds = await readHubTenantIds(tx, lockedSurvey.organizationId);
+  if (tenantIds.length === 0) return;
+
+  const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
+  let cursor: TResponseIdCursor | undefined;
+  for (;;) {
+    const page = await tx.response.findMany({
+      where: { surveyId, ...(cursor ? afterIdCursor(cursor) : {}) },
+      select: { id: true, createdAt: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: RESET_RESPONSE_ID_PAGE_SIZE,
+    });
+    if (page.length === 0) break;
+
+    await enqueueSurveyResponsesHubCleanups(tx, {
+      organizationId: lockedSurvey.organizationId,
+      workspaceId: lockedSurvey.workspaceId,
+      surveyId,
+      responseIds: page.map(({ id }) => id),
+      tenantIds,
+      nextAttemptAt: settledAt,
+    });
+
+    if (page.length < RESET_RESPONSE_ID_PAGE_SIZE) break;
+    const lastRow = page.at(-1);
+    if (!lastRow) break;
+    cursor = { createdAt: lastRow.createdAt, id: lastRow.id };
+  }
+};
 
 export const deleteResponsesAndDisplaysForSurvey = async (
   surveyId: string
@@ -41,7 +79,7 @@ export const deleteResponsesAndDisplaysForSurvey = async (
         // Lock the survey so no response can be inserted (its foreign key takes a key-share lock on the
         // survey row) while the ids are scanned and deleted: the reset stays all-or-nothing over the
         // responses that existed when it started.
-        const [lockedSurvey] = await tx.$queryRaw<{ workspaceId: string; organizationId: string }[]>`
+        const [lockedSurvey] = await tx.$queryRaw<TLockedResetSurvey[]>`
           SELECT s."workspaceId", w."organizationId"
           FROM "Survey" s
           JOIN "Workspace" w ON w."id" = s."workspaceId"
@@ -49,30 +87,7 @@ export const deleteResponsesAndDisplaysForSurvey = async (
           FOR UPDATE OF s
         `;
 
-        if (lockedSurvey) {
-          let cursor: TResponseIdCursor | undefined;
-          for (;;) {
-            const page = await tx.response.findMany({
-              where: { surveyId, ...(cursor ? afterIdCursor(cursor) : {}) },
-              select: { id: true, createdAt: true },
-              orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-              take: RESET_RESPONSE_ID_PAGE_SIZE,
-            });
-            if (page.length === 0) break;
-
-            await enqueueSurveyResponsesHubCleanups(tx, {
-              organizationId: lockedSurvey.organizationId,
-              workspaceId: lockedSurvey.workspaceId,
-              surveyId,
-              responseIds: page.map(({ id }) => id),
-            });
-
-            if (page.length < RESET_RESPONSE_ID_PAGE_SIZE) break;
-            const lastRow = page.at(-1);
-            if (!lastRow) break;
-            cursor = { createdAt: lastRow.createdAt, id: lastRow.id };
-          }
-        }
+        if (lockedSurvey) await queueResetHubCleanups(tx, surveyId, lockedSurvey);
 
         await requestEmailAuditErasureRequired({ responsesOfSurveyId: surveyId }, tx);
         const deletedResponses = await tx.response.deleteMany({ where: { surveyId } });
