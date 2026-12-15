@@ -7,8 +7,7 @@ import { applyMigrations } from "./migration-runner";
 Promise.resolve()
   .then(() => applyMigrations(parseMigrationPhase(process.argv.slice(2))))
   .catch((error: unknown) => {
-    // A data migration error can quote row values, so only its name and frames are logged, plus the message
-    // of an error known to hold no secret, such as a TLS setting the migrations cannot honour.
+    // Only the error's name and frames, plus a message failureSummary knows to be safe (see there).
     logger.fatal(loggableError(error), failureSummary("Migration failed", error));
     process.exit(1);
   });

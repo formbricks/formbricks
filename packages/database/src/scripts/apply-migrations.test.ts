@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-// The migration entry point runs on import and logs a failure as loggableError does, which drops messages
-// because they can quote row values or the database URL (ENG-8218). A TLS setting the migrations cannot honour
-// is the exception: its message is the only thing that says what to fix.
-const { applyMigrations, fatal } = vi.hoisted(() => ({ applyMigrations: vi.fn(), fatal: vi.fn() }));
+// The migration entry point runs on import and logs a failure without its message, except for the errors
+// failureSummary lets through (see there for why) (ENG-8218).
+const { applyMigrations, fatal } = vi.hoisted(() => ({
+  applyMigrations: vi.fn(),
+  fatal: vi.fn<(fields: object, msg: string) => void>(),
+}));
 
 vi.mock("@formbricks/logger", () => ({ logger: { fatal } }));
 vi.mock("./migration-runner", () => ({ applyMigrations }));
@@ -25,7 +27,7 @@ const runEntryPoint = async (
   await import("./apply-migrations");
   await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
   expect(fatal).toHaveBeenCalledTimes(1);
-  const [fields, msg] = fatal.mock.calls[0] as [object, string];
+  const [fields, msg] = fatal.mock.calls[0];
   return { fields, msg };
 };
 

@@ -79,7 +79,7 @@ describe("migration runner TLS wiring", () => {
     expect(runPrismaCli).not.toHaveBeenCalled();
   });
 
-  test("logs why the TLS settings stopped a schema batch, but no other error's message", async () => {
+  test("logs why the TLS settings stopped a schema batch", async () => {
     const reason = 'Root certificate file "/ca.pem" from sslrootcert could not be read (EACCES).';
     queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);
     executeRaw.mockResolvedValue(0);
@@ -87,17 +87,24 @@ describe("migration runner TLS wiring", () => {
 
     await expect(applyMigrations()).rejects.toThrow(reason);
 
-    const [, tlsMessage] = vi.mocked(logger.error).mock.calls[0] as [object, string];
-    expect(tlsMessage).toMatch(/^Schema migration batch failed: .+: Root certificate file "\/ca\.pem"/);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "PrismaCliTlsConfigError" }),
+      expect.stringMatching(/^Schema migration batch failed: .+: Root certificate file "\/ca\.pem"/)
+    );
+  });
 
-    vi.mocked(logger.error).mockClear();
+  test("logs any other schema batch error without its message", async () => {
     queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);
+    executeRaw.mockResolvedValue(0);
     runPrismaCli.mockRejectedValueOnce(new Error("P3018 at row value secret-row"));
 
     await expect(applyMigrations()).rejects.toThrow("secret-row");
 
-    const [, otherMessage] = vi.mocked(logger.error).mock.calls[0] as [object, string];
-    expect(otherMessage).toMatch(/^Schema migration batch failed: /);
-    expect(otherMessage).not.toContain("secret-row");
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "Error" }),
+      expect.stringMatching(/^Schema migration batch failed: [^:]+$/)
+    );
   });
 });

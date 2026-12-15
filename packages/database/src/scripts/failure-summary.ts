@@ -5,8 +5,9 @@ import { PrismaCliTlsConfigError } from "../tls-url-guards";
  *
  * Migration failures are logged with loggableError, which drops every message: a data migration's error can
  * quote row values, and a driver's can quote the URL. A PrismaCliTlsConfigError is built from fixed text, TLS
- * parameter names, validated sslmode values and the sslrootcert path, never from the URL or its credentials,
- * and its message is the only place that names the TLS setting to fix.
+ * parameter names, validated sslmode values and the sslrootcert path the operator gave, so it never carries the
+ * URL's user, password, host or database; prisma-cli-tls.messages.test.ts holds every rejection to that. Its
+ * message is the only place that names the TLS setting to fix.
  */
 export const failureSummary = (summary: string, error: unknown): string =>
   error instanceof PrismaCliTlsConfigError ? `${summary}: ${error.message}` : summary;
