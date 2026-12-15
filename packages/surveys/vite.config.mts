@@ -10,6 +10,7 @@ import { defineConfig } from "vitest/config";
 import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
 import { copyCompiledAssetsPlugin } from "../vite-plugins/copy-compiled-assets";
 import { UMD_WITHOUT_AMD_OUTPUT } from "../vite-plugins/umd-without-amd";
+import { getPhotoAssets, heicDecoderFile } from "./photo-assets.vite";
 
 // Stubs the @formbricks/survey-ui/styles?inline import during vitest runs so that
 // tests do not require packages/survey-ui to be built first. The plugin only
@@ -85,7 +86,8 @@ const computeLocalesHash = (): string => computeDirHash(localesDir, (name) => na
  */
 const computeFontsHash = (): string => computeDirHash(fontsDir, (name) => name.endsWith(".woff2"));
 
-const config = ({ mode }) => {
+const config = async ({ mode }) => {
+  const photoAssets = await getPhotoAssets(__dirname);
   const env = loadEnv(mode, process.cwd(), "");
 
   // Shared configuration
@@ -102,8 +104,10 @@ const config = ({ mode }) => {
       "process.env.NODE_ENV": JSON.stringify(mode),
       __FB_LOCALES_HASH__: JSON.stringify(computeLocalesHash()),
       __FB_FONTS_HASH__: JSON.stringify(computeFontsHash()),
+      __FB_PHOTO_WORKER_FILE__: JSON.stringify(photoAssets.workerFile),
+      __FB_HEIC_DECODER_FILE__: JSON.stringify(heicDecoderFile),
     },
-    plugins: [preact(), tsconfigPaths()],
+    plugins: [preact(), tsconfigPaths(), photoAssets.plugin],
   };
 
   // Check if we're building the UMD bundle (separate build step)

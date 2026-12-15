@@ -2,6 +2,10 @@ import "server-only";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
+import {
+  defaultNewPhotoOptimization,
+  defaultPhotoOptimizationInput,
+} from "@formbricks/types/photo-optimization";
 import type { TSurvey as TInternalSurvey } from "@formbricks/types/surveys/types";
 import { brandKitNotUsableToProblem } from "@/app/api/v3/brand-kits/lib/problems";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
@@ -765,7 +769,7 @@ export async function createV3SurveyResponseFromRawInput({
   }
 
   return await createV3SurveyResponse({
-    body: parsedBody.data,
+    body: { ...parsedBody.data, blocks: defaultNewPhotoOptimization(parsedBody.data.blocks) },
     authentication,
     requestId,
     instance,
@@ -1748,7 +1752,7 @@ async function validateV3SurveyCreatePayload(
     : { ok: true as const, input: data };
 
   const preparation: TV3SurveyPrepareResult<TV3CreateSurveyBody> = resolved.ok
-    ? prepareV3SurveyCreateInput(resolved.input)
+    ? prepareV3SurveyCreateInput(defaultPhotoOptimizationInput(resolved.input))
     : { ok: false, validation: { valid: false, invalidParams: resolved.invalidParams } };
 
   return successResponse(

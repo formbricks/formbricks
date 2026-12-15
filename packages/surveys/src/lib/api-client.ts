@@ -129,6 +129,7 @@ export class ApiClient {
     },
     {
       allowedFileExtensions,
+      optimizedPhoto,
       surveyId,
       elementId,
       pinAuthToken,
@@ -145,6 +146,7 @@ export class ApiClient {
       fileName: file.name,
       fileType: file.type,
       allowedFileExtensions,
+      optimizedPhoto,
       surveyId,
       elementId,
       pinAuthToken,

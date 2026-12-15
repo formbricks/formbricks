@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { TFunction } from "i18next";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { TI18nString } from "@formbricks/types/i18n";
+import { preservePhotoOptimization } from "@formbricks/types/photo-optimization";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { collectDeclaredFieldNames } from "@formbricks/types/surveys/declared-field-guard";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
@@ -254,7 +255,7 @@ export const duplicateBlock = (survey: TSurvey, blockId: string): Result<TSurvey
   // Generate new element IDs to avoid conflicts
   // The copies drop their question code so each takes the next unused one; answer codes stay.
   duplicatedBlock.elements = duplicatedBlock.elements.map((element) => ({
-    ...withoutQuestionCode(element),
+    ...preservePhotoOptimization(withoutQuestionCode(element)),
     id: createId(),
     isDraft: true,
   }));
@@ -468,7 +469,9 @@ export const duplicateElementInBlock = (
   const elementToDuplicate = elements[elementIndex];
 
   // Deep clone the element to avoid any reference issues
-  const duplicatedElement: TSurveyElement = withoutQuestionCode(structuredClone(elementToDuplicate));
+  const duplicatedElement: TSurveyElement = preservePhotoOptimization(
+    withoutQuestionCode(structuredClone(elementToDuplicate))
+  );
   duplicatedElement.id = createId();
   duplicatedElement.isDraft = true;
 

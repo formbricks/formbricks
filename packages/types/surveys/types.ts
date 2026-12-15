@@ -711,6 +711,7 @@ export type TSurveyPictureSelectionQuestion = z.infer<typeof ZSurveyPictureSelec
  */
 export const ZSurveyFileUploadQuestion = ZSurveyCodedQuestionBase.extend({
   type: z.literal(TSurveyQuestionTypeEnum.FileUpload),
+  optimizePhotos: z.boolean().optional(),
   allowMultipleFiles: z.boolean(),
   maxSizeInMB: z.number().optional(),
   allowedFileExtensions: z.array(ZAllowedFileExtension).optional(),

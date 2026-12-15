@@ -1,3 +1,4 @@
+import { defaultNewPhotoOptimization } from "@formbricks/types/photo-optimization";
 /**
  * /api/v3/surveys - list and create block-based survey management resources.
  * Session cookie or x-api-key; scope by workspaceId only.
@@ -28,7 +29,7 @@ export const POST = withV3ApiWrapper({
   targetType: "survey",
   handler: async ({ authentication, auditLog, parsedInput, requestId, instance }) => {
     return await createV3SurveyResponse({
-      body: parsedInput.body,
+      body: { ...parsedInput.body, blocks: defaultNewPhotoOptimization(parsedInput.body.blocks) },
       authentication,
       requestId,
       instance,

@@ -5301,6 +5301,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "Once set, the default language for this survey can only be changed by disabling the multi-language option and deleting all translations.",
         "only_display_the_survey_to_a_subset_of_the_users": "Only display the survey to a subset of the users",
         "only_people_who_match_your_targeting_can_be_surveyed": "Only people who match your targeting can be surveyed.",
+        "optimize_photos": "Optimize photos",
+        "optimize_photos_description": "Resize photos before upload and save them as JPEG, or PNG with transparency. Only the optimized photo and capture time are stored. The size limit applies after optimization. Photos that cannot be processed require retry or reselection.",
         "option_hidden_toast": "Option hidden from all respondents",
         "option_idx": "Option {choiceIndex}",
         "option_order": "Option order",

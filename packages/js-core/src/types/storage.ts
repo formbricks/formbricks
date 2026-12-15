@@ -1,4 +1,5 @@
 export interface TUploadFileConfig {
+  optimizedPhoto?: boolean;
   allowedFileExtensions?: string[];
   surveyId?: string;
   elementId?: string;

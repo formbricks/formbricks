@@ -1724,6 +1724,9 @@ importers:
       '@formbricks/survey-ui':
         specifier: workspace:*
         version: link:../survey-ui
+      exifreader:
+        specifier: 4.58.0
+        version: 4.58.0
       get-nonce:
         specifier: 'catalog:'
         version: 1.0.1
@@ -1736,6 +1739,9 @@ importers:
       isomorphic-dompurify:
         specifier: 'catalog:'
         version: 3.9.0(@noble/hashes@2.3.0)
+      libheif-js:
+        specifier: 1.23.7
+        version: 1.23.7
       preact:
         specifier: 'catalog:'
         version: 10.29.1
@@ -8299,6 +8305,11 @@ packages:
     resolution: {integrity: sha512-70QWGkr4snxr0OXLRWsFLeRBIRPuQOvt4s8QYjmUlmlkyTZkRqS7EDVRZtzU3TiyDbXSzaOeF0XUKy8PchzukQ==}
     engines: {node: '>=18.0.0'}
 
+  exifreader@4.58.0:
+    resolution: {integrity: sha512-rV9gt++10ZXXj62yfW3+GCkG6HDtRho9UuCsjUgXVS3DazbRkoBW0r4dzkFpfzI9sRaotxM6T3Q6VRgr/4jO/w==}
+    hasBin: true
+
+
   expect-type@1.3.0:
     resolution: {integrity: sha512-knvyeauYhqjOYvQ66MznSMs83wmHrCycNEN6Ao+2AeYEfxUIkuiVxdEa1qlGEPK+We3n0THiDciYSsCcgW/DoA==}
     engines: {node: '>=12.0.0'}
@@ -9104,6 +9115,11 @@ packages:
   libheif-js@1.19.8:
     resolution: {integrity: sha512-vQJWusIxO7wavpON1dusciL8Go9jsIQ+EUrckauFYAiSTjcmLAsuJh3SszLpvkwPci3JcL41ek2n+LUZGFpPIQ==}
     engines: {node: '>=8.0.0'}
+
+  libheif-js@1.23.7:
+    resolution: {integrity: sha512-jX25Uc3WYfIG3w3FJAMOIsW+H1mbnjcTA9S0E+a272o4WKQNgUBXMhWpPFijvwzHU2D0nKVuNx0zJY4qYk0dwg==}
+    engines: {node: '>=8.0.0'}
+
 
   lightningcss-android-arm64@1.32.0:
     resolution: {integrity: sha512-YK7/ClTt4kAK0vo6w3X+Pnm0D2cf2vPHbhOXdoNti1Ga0al1P4TBZhwjATvjNwLEBCnKvjJc2jQgHXH0NEwlAg==}
@@ -19089,6 +19105,11 @@ snapshots:
 
   eventsource-parser@3.0.8: {}
 
+  exifreader@4.58.0:
+    optionalDependencies:
+      '@xmldom/xmldom': 0.9.12
+
+
   expect-type@1.3.0: {}
 
   exsolve@1.0.8: {}
@@ -19889,6 +19910,9 @@ snapshots:
       isomorphic.js: 0.2.5
 
   libheif-js@1.19.8: {}
+
+  libheif-js@1.23.7: {}
+
 
   lightningcss-android-arm64@1.32.0:
     optional: true

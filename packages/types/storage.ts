@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ZStorageUrl } from "./common";
+import { getPhotoOutputExtensions } from "./photo-optimization";
 import { ZSurveyInviteToken } from "./survey-invite";
 
 export const STORAGE_ERROR_CODES = {
@@ -145,6 +146,7 @@ export const ZDownloadFileRequest = z.object({
 export const ZDeleteFileRequest = ZDownloadFileRequest;
 
 export const ZUploadFileConfig = z.object({
+  optimizedPhoto: z.boolean().optional(),
   allowedFileExtensions: z.array(z.string()).optional(),
   surveyId: z.string().optional(),
   elementId: z.string().optional(),
@@ -189,6 +191,7 @@ const ZAllowedFileExtensionsInput = z
 
 export const ZUploadPrivateFileRequest = z
   .object({
+    optimizedPhoto: z.boolean().optional(),
     fileName: z.string().trim().min(1),
     fileType: z.string().trim().min(1),
     allowedFileExtensions: ZAllowedFileExtensionsInput,
@@ -215,7 +218,9 @@ export const ZUploadPrivateFileRequest = z
       data: {
         fileName: data.fileName,
         fileType: data.fileType,
-        allowedFileExtensions: data.allowedFileExtensions,
+        allowedFileExtensions: data.optimizedPhoto
+          ? [...getPhotoOutputExtensions(data.allowedFileExtensions)]
+          : data.allowedFileExtensions,
       },
       ctx,
     });

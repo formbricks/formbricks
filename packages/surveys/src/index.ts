@@ -17,6 +17,7 @@ import {
 } from "@/lib/custom-css";
 import { getI18nLanguage } from "@/lib/i18n-utils";
 import { setLocaleBaseUrl } from "@/lib/i18n.config";
+import { setPhotoAssetBaseUrl } from "@/lib/photo-optimization/client";
 import { getPreviewPortalContainer } from "@/lib/preview-boundary";
 import { setFontBaseUrl } from "@/lib/signature-font-url";
 import { addCustomThemeToDom, addStylesToDom, setStyleNonce } from "@/lib/styles";
@@ -72,6 +73,7 @@ export const renderSurvey = (hostProps: SurveyContainerProps) => {
   setLocaleBaseUrl(appUrl);
   // And the typed-signature font, fetched only if a respondent opens a Signature's Type tab.
   setFontBaseUrl(appUrl);
+  setPhotoAssetBaseUrl(appUrl);
 
   // Before the first render, so the survey never paints in the wrong appearance.
   setAppearance(renderProps.appearance);

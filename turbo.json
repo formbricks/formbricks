@@ -213,6 +213,7 @@
       "outputs": [
         "dist/**",
         "$TURBO_ROOT$/apps/web/public/js/surveys.*",
+        "$TURBO_ROOT$/apps/web/public/js/fb-photo-*",
         "$TURBO_ROOT$/apps/web/public/js/validation.*",
         "$TURBO_ROOT$/apps/web/public/js/locales/**",
         "$TURBO_ROOT$/apps/web/public/js/fonts/**"

@@ -1,3 +1,4 @@
+import { defaultPhotoOptimizationInput } from "@formbricks/types/photo-optimization";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import type { TV3SurveyDocument } from "./schemas";
 import { fillV3SurveyBlocks } from "./server-fill";
@@ -14,7 +15,9 @@ export function fillPatchedBlocks(
   if (!Array.isArray(input.blocks)) return { ok: true, input };
   const storedIds = new Set(current.blocks.flatMap((block) => block.elements.map((element) => element.id)));
   const filled = fillV3SurveyBlocks(input.blocks, { isNew: (id) => !storedIds.has(id) });
-  return filled.ok ? { ok: true, input: { ...input, blocks: filled.blocks } } : filled;
+  return filled.ok
+    ? { ok: true, input: defaultPhotoOptimizationInput({ ...input, blocks: filled.blocks }, current.blocks) }
+    : filled;
 }
 
 /**

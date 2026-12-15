@@ -383,6 +383,7 @@ export type TSurveyDateElement = z.infer<typeof ZSurveyDateElement>;
 // File Upload Element
 export const ZSurveyFileUploadElement = ZSurveyQuestionElementBase.extend({
   type: z.literal(TSurveyElementTypeEnum.FileUpload),
+  optimizePhotos: z.boolean().optional(),
   allowMultipleFiles: z.boolean(),
   maxSizeInMB: z.number().optional(),
   allowedFileExtensions: z.array(ZAllowedFileExtension).optional(),

@@ -289,6 +289,8 @@ export function ElementConditional({
         return (
           <FileUploadElement
             key={element.id}
+            registerSubmitContributor={registerSubmitContributor}
+            disabled={disabled}
             surveyId={surveyId}
             element={element}
             value={listOrEmpty}

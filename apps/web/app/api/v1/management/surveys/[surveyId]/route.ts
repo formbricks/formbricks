@@ -1,6 +1,7 @@
 import { logger } from "@formbricks/logger";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { defaultPhotoOptimizationInput } from "@formbricks/types/photo-optimization";
 import {
   ZStoredSurveyVariables,
   ZSurveyHiddenFields,
@@ -227,6 +228,7 @@ export const PUT = withV1ApiWrapper({
         surveyUpdate.questions = [];
       }
 
+      surveyUpdate = defaultPhotoOptimizationInput(surveyUpdate, result.survey.blocks);
       const merged = { ...result.survey, ...surveyUpdate };
       const inputValidation = ZSurveyUpdateInput.safeParse({
         ...merged,

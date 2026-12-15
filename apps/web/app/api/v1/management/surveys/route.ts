@@ -1,4 +1,5 @@
 import { logger } from "@formbricks/logger";
+import { defaultNewPhotoOptimization } from "@formbricks/types/photo-optimization";
 import { collectDeclaredFieldNames } from "@formbricks/types/surveys/declared-field-guard";
 import { ZSurveyCreateInputWithWorkspaceId } from "@formbricks/types/surveys/types";
 import { parseV1Pagination } from "@/app/api/v1/management/lib/pagination";
@@ -181,6 +182,8 @@ export const POST = withV1ApiWrapper({
         );
         surveyData.questions = [];
       }
+
+      if (surveyData.blocks) surveyData.blocks = defaultNewPhotoOptimization(surveyData.blocks);
 
       const featureCheckResult = await checkSurveyWritePermissions(surveyData, organization, {
         apiKeyId: authentication.apiKeyId,

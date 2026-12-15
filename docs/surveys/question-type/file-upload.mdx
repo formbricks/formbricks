@@ -44,6 +44,31 @@ Enable this option to allow respondents to upload multiple files at once.
 
 You can set a maximum file size limit, and an input box will appear to specify the size in MB.
 
+### Optimize Photos
+
+New file-upload questions enable **Optimize photos** by default. You can turn it off in the question's
+settings. Existing questions keep their previous behavior until you enable it. Copies and Formbricks
+imports preserve the source setting.
+
+With optimization enabled, JPEG, PNG, WebP and HEIC photos are resized on the respondent's device before
+upload. Opaque photos are saved as JPEG; photos with transparency are saved as PNG. Only the optimized
+photo is stored. Camera capture time is retained when available, including its original timezone offset
+and subsecond precision; GPS, device details and other source metadata are removed. Existing attachments
+are unchanged, and an original cannot be recovered from an optimized attachment.
+
+The question's size limit applies to the optimized file. Allowed file types govern the original selection:
+for example, a HEIC-only question produces JPEG or PNG attachments. Other files, such as PDFs, keep their
+original bytes and size checks.
+
+If a photo cannot be processed, that file stops and offers **Retry** or **Remove** so the respondent can
+choose another photo. Other successful files remain attached. A network retry reuses the optimized file.
+Pending and failed files are held in memory only and are lost on reload; this option does not provide
+offline storage or background sync.
+
+Embedded surveys need the Formbricks app origin allowed by `script-src` and `blob:` allowed by
+`worker-src` for local photo processing. A browser without the required worker/image APIs, or a host
+policy that blocks them, shows the same per-photo error. It does not upload the original instead.
+
 ### File Type Restrictions
 
 You can restrict the allowed file types. An input box will appear where you can specify the file formats, such as `.pdf`, `.jpg`, `.docx`, etc.

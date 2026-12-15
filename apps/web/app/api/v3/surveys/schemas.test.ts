@@ -69,6 +69,36 @@ describe("ZV3CreateSurveyImportDraftBody", () => {
 });
 
 describe("ZV3CreateSurveyBody", () => {
+  test("round-trips photo optimization without defaulting stored or imported definitions", () => {
+    const input = (extra: Record<string, unknown>) => ({
+      ...validCreateBody,
+      blocks: [
+        {
+          ...validCreateBody.blocks[0],
+          elements: [
+            {
+              id: "photo",
+              type: "fileUpload",
+              headline: { "en-US": "Photo" },
+              required: false,
+              allowMultipleFiles: true,
+              ...extra,
+            },
+          ],
+        },
+      ],
+    });
+    for (const optimizePhotos of [true, false]) {
+      expect(ZV3CreateSurveyBody.parse(input({ optimizePhotos })).blocks[0].elements[0]).toMatchObject({
+        optimizePhotos,
+      });
+      expect(
+        ZV3CreateSurveyImportDraftBody.parse(input({ optimizePhotos })).blocks[0].elements[0]
+      ).toMatchObject({ optimizePhotos });
+    }
+    expect(ZV3CreateSurveyBody.parse(input({})).blocks[0].elements[0]).not.toHaveProperty("optimizePhotos");
+    expect(ZV3CreateSurveyBody.safeParse(input({ optimizePhotos: "true" })).success).toBe(false);
+  });
   test("accepts a valid block-based create body and applies public defaults", () => {
     const parsed = ZV3CreateSurveyBody.parse(validCreateBody);
 

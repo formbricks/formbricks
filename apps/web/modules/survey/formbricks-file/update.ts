@@ -4,6 +4,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { preservePhotoOptimization } from "@formbricks/types/photo-optimization";
 import type { TSurvey, TSurveyStatus } from "@formbricks/types/surveys/types";
 import { getV3CustomCssPrincipal } from "@/app/api/v3/lib/custom-css-rate-limit";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
@@ -320,6 +321,12 @@ const toUpdatePatch = (draft: Record<string, unknown>, survey: TSurvey): Record<
       (key) => [key, draft[key]]
     )
   );
+  if (Array.isArray(patch.blocks)) {
+    patch.blocks = (patch.blocks as TSurvey["blocks"]).map((block) => ({
+      ...block,
+      elements: block.elements.map(preservePhotoOptimization),
+    }));
+  }
   if (!isPlainObject(draft.distribution)) return patch;
   return {
     ...patch,

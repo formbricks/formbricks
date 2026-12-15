@@ -497,7 +497,7 @@ class QsfAssembler {
       case "date":
         return { ...base, type: "date", format: planned.format ?? "M-d-y" };
       case "fileUpload":
-        return { ...base, type: "fileUpload", allowMultipleFiles: false };
+        return { ...base, type: "fileUpload", allowMultipleFiles: false, optimizePhotos: true };
       case "signature":
         // Qualtrics' Signature question lets the respondent sign or type, as ours does.
         return { ...base, type: "signature", allowTypedSignature: true };

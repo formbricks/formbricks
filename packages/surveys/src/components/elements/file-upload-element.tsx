@@ -1,18 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
-import { FileUpload, type UploadedFile } from "@formbricks/survey-ui";
+import { Button, FileUpload, type UploadedFile } from "@formbricks/survey-ui";
 import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
 import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
+import { type TUploadFileConfig } from "@formbricks/types/storage";
 import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/elements";
+import { type SubmitContributor } from "@/lib/block-submit";
 import { getLocalizedValue } from "@/lib/i18n";
+import { preparePhoto } from "@/lib/photo-optimization/client";
+import { PhotoOptimizationError } from "@/lib/photo-optimization/limits";
+import {
+  isOverQuestionSize,
+  shouldOptimizePhoto,
+  validateSourceSelection,
+} from "@/lib/photo-optimization/selection";
+import { FileUploadQueue, type UploadJob } from "@/lib/photo-optimization/upload-queue";
 import { getUpdatedTtc, useTtc } from "@/lib/ttc";
-import { isFileTypeAllowed } from "@/lib/utils";
 
 interface FileUploadElementProps {
   element: TSurveyFileUploadElement;
   value: string[];
   onChange: (responseData: TResponseData) => void;
-  onFileUpload: (file: any, config?: any) => Promise<string>;
+  onFileUpload: (
+    file: { name: string; type: string; base64: string },
+    config?: TUploadFileConfig
+  ) => Promise<string>;
   surveyId: string;
   languageCode: string;
   ttc: TResponseTtc;
@@ -20,9 +32,28 @@ interface FileUploadElementProps {
   autoFocusEnabled: boolean;
   currentElementId: string;
   errorMessage?: string;
+  registerSubmitContributor: (elementId: string, contributor: SubmitContributor | null) => void;
+  disabled?: boolean;
 }
 
 const FILE_LIMIT = 25;
+const toBase64 = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+const displayFileName = (url: string): string => {
+  let name = url.split("?")[0].split("/").pop() ?? "";
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    /* Keep a malformed legacy name visible. */
+  }
+  const marker = name.indexOf("--fid--");
+  return marker < 0 ? name : `${name.slice(0, marker)}.${name.split(".").pop() ?? ""}`;
+};
 
 export function FileUploadElement({
   element,
@@ -35,328 +66,137 @@ export function FileUploadElement({
   setTtc,
   currentElementId,
   errorMessage: centralizedErrorMessage,
+  registerSubmitContributor,
+  disabled = false,
 }: Readonly<FileUploadElementProps>) {
-  const [startTime, setStartTime] = useState(() => performance.now());
-  const [fileErrorMessage, setFileErrorMessage] = useState<string | undefined>(undefined);
-  const [isUploading, setIsUploading] = useState(false);
-  const isCurrent = element.id === currentElementId;
-  const isRequired = element.required;
-
-  useTtc(element.id, ttc, setTtc, startTime, setStartTime, isCurrent);
   const { t } = useTranslation();
+  const [startTime, setStartTime] = useState(() => performance.now());
+  const [fileErrorMessage, setFileErrorMessage] = useState<string>();
   const [fileNames, setFileNames] = useState<Record<string, string>>({});
-
-  // An upload calls `onChange` when it finishes, seconds after the render it started in. Reading
-  // the file list from here instead of that render's `value` keeps files added or removed since.
-  const latestValueRef = useRef(value);
-  useEffect(() => {
-    latestValueRef.current = value;
+  const [jobs, setJobs] = useState<UploadJob[]>([]);
+  const latestValueRef = useRef(value ?? []);
+  const callbacksRef = useRef({ element, surveyId, onChange, onFileUpload });
+  useLayoutEffect(() => {
+    callbacksRef.current = { element, surveyId, onChange, onFileUpload };
+  });
+  useLayoutEffect(() => {
+    latestValueRef.current = value ?? [];
   }, [value]);
-  // Files picked but still uploading. Overlapping uploads all land in the answer, so the file
-  // limit has to count these too, or two picks at 24 files would end at 26.
-  const uploadingFileCountRef = useRef(0);
+  useTtc(element.id, ttc, setTtc, startTime, setStartTime, element.id === currentElementId);
 
-  // Use centralized error message for required validation, file-specific errors for upload issues
-  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty message falls back too
-  const errorMessage = centralizedErrorMessage || fileErrorMessage;
-
-  // Convert string[] to UploadedFile[] for survey-ui component
-  const convertToUploadedFiles = (urls: string[]): UploadedFile[] => {
-    return urls.map((url) => {
-      // Check if we have the name stored locally
-      if (fileNames[url]) {
-        return {
-          name: fileNames[url],
-          url,
-        };
-      }
-
-      // Extract filename from URL path
-      const urlPath = url.split("?")[0]; // Remove query params
-      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty last path segment falls back too
-      let fileName = urlPath.split("/").pop() || "Unknown file";
-
-      try {
-        fileName = decodeURIComponent(fileName);
-      } catch (e) {
-        console.error(`Error decoding file name: ${String(e)}`);
-      }
-
-      // Clean up Formbricks storage pattern: name--fid--uuid.ext
-      if (fileName.includes("--fid--")) {
-        const parts = fileName.split("--fid--");
-        const extension = fileName.split(".").pop();
-        if (parts[0] && extension) {
-          fileName = `${parts[0]}.${extension}`;
-        }
-      }
-
-      return {
-        name: fileName,
-        url,
-      };
-    });
-  };
-
-  // Convert UploadedFile[] to string[] for the onChange callback
-  const convertToStringArray = (files: UploadedFile[]): string[] => {
-    return files.map((file) => file.url);
-  };
-
-  const handleChange = (files: UploadedFile[]) => {
-    // Clear file-specific errors when user uploads files (centralized errors are cleared by block-conditional)
-    setFileErrorMessage(undefined);
-
-    // Store names locally
-    const newFileNames: Record<string, string> = {};
-    files.forEach((f) => {
-      newFileNames[f.url] = f.name;
-    });
-    setFileNames((prev) => ({ ...prev, ...newFileNames }));
-
-    const urls = convertToStringArray(files);
-    latestValueRef.current = urls;
-    onChange({ [element.id]: urls });
-  };
-
-  /**
-   * Convert File to base64
-   */
-  const toBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-    });
-
-  /**
-   * Filter duplicate files
-   */
-  const filterDuplicateFiles = useCallback(
-    (files: File[]): { filteredFiles: File[]; duplicateFiles: File[] } => {
-      const existingFileNames = new Set(
-        (value || []).map((url) => {
-          const fileName = fileNames[url] || (url.split("/").pop() ?? "");
-          return fileName.toLowerCase();
-        })
-      );
-
-      const duplicateFiles = files.filter((file) => existingFileNames.has(file.name.toLowerCase()));
-
-      const filteredFiles = files.filter((file) => !existingFileNames.has(file.name.toLowerCase()));
-
-      if (duplicateFiles.length > 0) {
-        const duplicateNames = duplicateFiles.map((file) => file.name).join(", ");
-        setFileErrorMessage(t("errors.file_input.duplicate_files", { duplicateNames }));
-      }
-
-      return { filteredFiles, duplicateFiles };
-    },
-    [value, fileNames, t]
-  );
-
-  /**
-   * Validate file extension
-   */
-  const validateFileExtension = useCallback(
-    (file: File): boolean => isFileTypeAllowed(file.name, element.allowedFileExtensions),
-    [element.allowedFileExtensions]
-  );
-
-  /**
-   * Validate file size
-   */
-  const validateFileSize = useCallback(
-    async (file: File): Promise<boolean> => {
-      if (!element.maxSizeInMB) {
-        return true; // No size restriction
-      }
-
-      const fileSizeInMB = file.size / (1024 * 1024);
-      if (fileSizeInMB > element.maxSizeInMB) {
-        setFileErrorMessage(
-          t("errors.file_input.file_size_exceeded_alert", { maxSizeInMB: element.maxSizeInMB })
-        );
-        return false;
-      }
-
-      return true;
-    },
-    [element.maxSizeInMB, t]
-  );
-
-  /**
-   * Validate file limits
-   */
-  const validateFileLimits = useCallback(
-    (fileArray: File[]): boolean => {
-      if (!element.allowMultipleFiles && fileArray.length > 1) {
-        setFileErrorMessage(t("errors.file_input.only_one_file_can_be_uploaded_at_a_time"));
-        return false;
-      }
-
-      const fileCount = (latestValueRef.current?.length || 0) + uploadingFileCountRef.current;
-      if (element.allowMultipleFiles && fileCount + fileArray.length > FILE_LIMIT) {
-        setFileErrorMessage(t("errors.file_input.you_can_only_upload_a_maximum_of_files", { FILE_LIMIT }));
-        return false;
-      }
-
-      return true;
-    },
-    [element.allowMultipleFiles, t]
-  );
-
-  /**
-   * Validates and filters files by extension and size
-   */
-  const validateAndFilterFiles = useCallback(
-    async (files: File[]): Promise<{ filesToUpload: File[]; sizeRejectedFiles: string[] }> => {
-      const validFiles = files.filter((file) => validateFileExtension(file));
-      if (validFiles.length === 0) {
-        setFileErrorMessage(t("errors.file_input.no_valid_file_types_selected"));
-        return { filesToUpload: [], sizeRejectedFiles: [] };
-      }
-
-      const filesToUpload: File[] = [];
-      const sizeRejectedFiles: string[] = [];
-
-      for (const file of validFiles) {
-        const isValidSize = await validateFileSize(file);
-        if (isValidSize) {
-          filesToUpload.push(file);
-        } else {
-          sizeRejectedFiles.push(file.name);
-        }
-      }
-
-      if (sizeRejectedFiles.length > 0 && element.maxSizeInMB) {
-        const rejectedFileNames = sizeRejectedFiles.join(", ");
-        setFileErrorMessage(
-          t("errors.file_input.file_size_exceeded", {
-            fileNames: rejectedFileNames,
-            maxSizeInMB: element.maxSizeInMB,
-          })
-        );
-      }
-
-      return { filesToUpload, sizeRejectedFiles };
-    },
-    [validateFileExtension, validateFileSize, element.maxSizeInMB, t]
-  );
-
-  /**
-   * Uploads files and updates state
-   */
-  const uploadFiles = useCallback(
-    async (filesToUpload: File[]): Promise<void> => {
-      setIsUploading(true);
-      uploadingFileCountRef.current += filesToUpload.length;
-
-      try {
-        // Convert files to base64 and upload
-        const uploadPromises = filesToUpload.map(async (file) => {
-          const base64 = await toBase64(file);
-          const uploadedUrl = await onFileUpload(
+  const [queue] = useState(
+    () =>
+      new FileUploadQueue({
+        prepare: async (file, signal) => {
+          const question = callbacksRef.current.element;
+          const output = shouldOptimizePhoto(question, file.name)
+            ? await preparePhoto(file, question.maxSizeInMB, signal)
+            : file;
+          if (isOverQuestionSize(output, question.maxSizeInMB)) {
+            throw new PhotoOptimizationError("output_limit");
+          }
+          return output;
+        },
+        upload: async (file, originalName) => {
+          const callbacks = callbacksRef.current;
+          return callbacks.onFileUpload(
+            { name: file.name, type: file.type, base64: await toBase64(file) },
             {
-              name: file.name,
-              type: file.type,
-              base64,
-            },
-            {
-              allowedFileExtensions: element.allowedFileExtensions,
-              surveyId,
-              elementId: element.id,
+              allowedFileExtensions: callbacks.element.allowedFileExtensions,
+              surveyId: callbacks.surveyId,
+              elementId: callbacks.element.id,
+              optimizedPhoto: shouldOptimizePhoto(callbacks.element, originalName),
             }
           );
-          return { name: file.name, url: uploadedUrl };
-        });
-
-        const uploadedFiles = await Promise.all(uploadPromises);
-
-        // Store file names
-        const newFileNames: Record<string, string> = {};
-        uploadedFiles.forEach((f) => {
-          newFileNames[f.url] = f.name;
-        });
-        setFileNames((prev) => ({ ...prev, ...newFileNames }));
-
-        // Update value
-        const newUrls = uploadedFiles.map((f) => f.url);
-        const nextValue = element.allowMultipleFiles
-          ? [...(latestValueRef.current || []), ...newUrls]
-          : newUrls.slice(0, 1);
-        // Set before the parent re-renders, so an upload finishing right after this one sees it.
-        latestValueRef.current = nextValue;
-        onChange({ [element.id]: nextValue });
-
-        // Clear error on success
-        setFileErrorMessage(undefined);
-      } catch (err: any) {
-        // Handle upload errors
-        if (err?.name === FILE_UPLOAD_ERROR_NAMES.FILE_TOO_LARGE) {
-          setFileErrorMessage(err.message);
-        } else if (err?.name === FILE_UPLOAD_ERROR_NAMES.INVALID_FILE_NAME) {
-          setFileErrorMessage(t("errors.file_input.invalid_file_name"));
-        } else if (
-          err?.name === FILE_UPLOAD_ERROR_NAMES.STORAGE_NOT_CONFIGURED ||
-          err?.name === FILE_UPLOAD_ERROR_NAMES.STORAGE_UPLOAD_FAILED
-        ) {
-          setFileErrorMessage(t("errors.file_input.upload_service_unavailable"));
-        } else {
-          setFileErrorMessage(t("errors.file_input.upload_failed"));
-        }
-      } finally {
-        // On success the files are already in `latestValueRef`; on failure their slots free up.
-        // The indicator stays on while another overlapping upload is still running.
-        uploadingFileCountRef.current -= filesToUpload.length;
-        setIsUploading(uploadingFileCountRef.current > 0);
-      }
-    },
-    [element, surveyId, onChange, onFileUpload, t]
+        },
+        success: (url, name) => {
+          const callbacks = callbacksRef.current;
+          setFileNames((previous) => ({ ...previous, [url]: name }));
+          const urls = callbacks.element.allowMultipleFiles ? [...latestValueRef.current, url] : [url];
+          latestValueRef.current = urls;
+          callbacks.onChange({ [callbacks.element.id]: urls });
+        },
+        change: setJobs,
+      })
   );
+  useEffect(() => () => queue.dispose(), [queue]);
+  useEffect(() => {
+    registerSubmitContributor(element.id, {
+      hasAnswer: () => latestValueRef.current.length > 0,
+      capture: () => async () => {
+        if (!(await queue.settle())) return { ok: false };
+        return { ok: true, data: { [element.id]: [...latestValueRef.current] } };
+      },
+    });
+    return () => registerSubmitContributor(element.id, null);
+  }, [element.id, queue, registerSubmitContributor]);
 
-  /**
-   * Handle file selection and validation
-   */
-  const handleFileSelect = useCallback(
-    async (files: FileList): Promise<void> => {
-      // Clear previous errors
-      setFileErrorMessage(undefined);
-
-      const fileArray = Array.from(files);
-
-      // Validate file limits first
-      if (!validateFileLimits(fileArray)) {
-        return;
+  const handleFileSelect = (files: FileList): void => {
+    if (disabled) return;
+    setFileErrorMessage(undefined);
+    const selected = Array.from(files);
+    const max = element.allowMultipleFiles ? FILE_LIMIT : 1;
+    if (selected.length + latestValueRef.current.length + queue.size > max) {
+      setFileErrorMessage(
+        element.allowMultipleFiles
+          ? t("errors.file_input.you_can_only_upload_a_maximum_of_files", { FILE_LIMIT: max })
+          : t("errors.file_input.only_one_file_can_be_uploaded_at_a_time")
+      );
+      return;
+    }
+    const names = new Set(
+      [...latestValueRef.current.map((url) => fileNames[url] ?? displayFileName(url)), ...queue.names].map(
+        (name) => name.toLowerCase()
+      )
+    );
+    for (const file of selected) {
+      if (names.has(file.name.toLowerCase())) {
+        setFileErrorMessage(t("errors.file_input.duplicate_files", { duplicateNames: file.name }));
+        continue;
       }
-
-      // Filter duplicate files
-      const { filteredFiles } = filterDuplicateFiles(fileArray);
-      if (filteredFiles.length === 0) {
-        return; // All files were duplicates
+      const sourceError = validateSourceSelection(file, element);
+      if (sourceError) {
+        const messages = {
+          extension: t("errors.file_input.no_valid_file_types_selected"),
+          size: t("errors.file_input.file_size_exceeded", {
+            fileNames: file.name,
+            maxSizeInMB: element.maxSizeInMB,
+          }),
+          photo: t("errors.file_input.photo_optimization_failed"),
+        };
+        setFileErrorMessage(messages[sourceError]);
+        continue;
       }
-
-      // Validate and filter files by extension and size
-      const { filesToUpload } = await validateAndFilterFiles(filteredFiles);
-      if (filesToUpload.length === 0) {
-        return; // No valid files to upload
-      }
-
-      // Upload files
-      await uploadFiles(filesToUpload);
-    },
-    [validateFileLimits, filterDuplicateFiles, validateAndFilterFiles, uploadFiles]
-  );
-
-  const handleSubmit = (e: Event) => {
-    e.preventDefault();
-    // Validation is handled by centralized system, just update TTC
-
-    const updatedTtcObj = getUpdatedTtc(ttc, element.id, performance.now() - startTime);
-    setTtc(updatedTtcObj);
+      if (queue.add(file, shouldOptimizePhoto(element, file.name))) names.add(file.name.toLowerCase());
+      else setFileErrorMessage(t("errors.file_input.upload_queue_full"));
+    }
   };
-
+  const errorFor = (error: unknown): string => {
+    if (error instanceof PhotoOptimizationError) {
+      return error.code === "output_limit" && element.maxSizeInMB
+        ? t("errors.file_input.file_size_exceeded_alert", { maxSizeInMB: element.maxSizeInMB })
+        : t("errors.file_input.photo_optimization_failed");
+    }
+    if (error instanceof Error && error.name === FILE_UPLOAD_ERROR_NAMES.FILE_TOO_LARGE) return error.message;
+    if (error instanceof Error && error.name === FILE_UPLOAD_ERROR_NAMES.INVALID_FILE_NAME)
+      return t("errors.file_input.invalid_file_name");
+    if (
+      error instanceof Error &&
+      (error.name === FILE_UPLOAD_ERROR_NAMES.STORAGE_NOT_CONFIGURED ||
+        error.name === FILE_UPLOAD_ERROR_NAMES.STORAGE_UPLOAD_FAILED)
+    )
+      return t("errors.file_input.upload_service_unavailable");
+    return t("errors.file_input.upload_failed");
+  };
+  const handleChange = (files: UploadedFile[]) => {
+    setFileNames(Object.fromEntries(files.map((file) => [file.url, file.name])));
+    latestValueRef.current = files.map((file) => file.url);
+    onChange({ [element.id]: latestValueRef.current });
+  };
+  const handleSubmit = (event: Event) => {
+    event.preventDefault();
+    setTtc(getUpdatedTtc(ttc, element.id, performance.now() - startTime));
+  };
   return (
     <form key={element.id} onSubmit={handleSubmit} className="w-full">
       <FileUpload
@@ -364,21 +204,53 @@ export function FileUploadElement({
         inputId={element.id}
         headline={getLocalizedValue(element.headline, languageCode)}
         description={element.subheader ? getLocalizedValue(element.subheader, languageCode) : undefined}
-        value={value ? convertToUploadedFiles(value) : undefined}
+        value={(value ?? []).map((url) => ({ url, name: fileNames[url] ?? displayFileName(url) }))}
         onChange={handleChange}
         onFileSelect={handleFileSelect}
         allowMultiple={element.allowMultipleFiles}
         allowedFileExtensions={element.allowedFileExtensions}
-        required={isRequired}
+        required={element.required}
         requiredLabel={t("common.required")}
-        errorMessage={errorMessage}
-        isUploading={isUploading}
+        errorMessage={centralizedErrorMessage ?? fileErrorMessage}
+        isUploading={jobs.some((job) => job.state === "pending")}
+        disabled={disabled}
         imageUrl={element.imageUrl}
         imageAltText={getLocalizedValue(element.imageAltText, languageCode)}
         videoUrl={element.videoUrl}
         placeholderText={t("errors.file_input.placeholder_text")}
         uploadingText={t("errors.file_input.uploading")}
       />
+      {jobs
+        .filter((job) => job.state === "failed")
+        .map((job) => (
+          <div key={job.id} className="text-input-text mt-2 space-y-2 text-sm" role="alert">
+            <p>
+              {job.name}: {errorFor(job.error)}
+            </p>
+            <div className="flex gap-4">
+              <Button
+                type="button"
+                variant="link"
+                size="custom"
+                className="text-input-text p-0 underline"
+                disabled={disabled}
+                aria-label={t("errors.file_input.retry_named_upload", { fileName: job.name })}
+                onClick={() => queue.retry(job.id)}>
+                {t("errors.file_input.retry_upload")}
+              </Button>
+              <Button
+                type="button"
+                variant="link"
+                size="custom"
+                className="text-input-text p-0 underline"
+                disabled={disabled}
+                aria-label={t("errors.file_input.remove_named_upload", { fileName: job.name })}
+                onClick={() => queue.remove(job.id)}>
+                {t("errors.file_input.remove_failed_upload")}
+              </Button>
+            </div>
+          </div>
+        ))}
     </form>
   );
 }
