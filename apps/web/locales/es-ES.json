@@ -5885,6 +5885,10 @@
             "misordered_reference": "Esto hace referencia a una pregunta que va después",
             "missing_required_field": "Falta este campo",
             "missing_translation": "Falta una traducción",
+            "option_named": "Opción «{text}»",
+            "option_numbered": "Opción {position}",
+            "question_named": "Pregunta «{text}»",
+            "question_numbered": "Pregunta {position}",
             "read_only_field": "Una importación no puede modificar esto",
             "unsupported_field": "Este campo no forma parte de una encuesta"
           },
@@ -5922,6 +5926,7 @@
           "survey_active": "La encuesta se publicó después de esta revisión y las encuestas activas no se pueden sobrescribir. Guarda el archivo como una encuesta nueva.",
           "survey_changed_again": "La encuesta volvió a cambiar después de esta revisión. Vuelve a seleccionar el archivo para revisarlo con la última versión.",
           "survey_too_large": "La encuesta de este archivo es demasiado grande para importarla.",
+          "technical_details": "Detalles técnicos",
           "timed_out": "La importación tardó demasiado y se detuvo. Inténtalo de nuevo o divide la encuesta en otras más pequeñas.",
           "too_complex": "Este archivo es demasiado grande o complejo para importarlo. Divide la encuesta en otras más pequeñas e inténtalo de nuevo.",
           "too_large_for_ai": "Esta encuesta es demasiado grande para que Formbricks AI la importe de una sola vez. Impórtala con Claude o ChatGPT a través de MCP.",

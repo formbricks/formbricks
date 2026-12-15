@@ -5885,6 +5885,10 @@
             "misordered_reference": "Face trimitere la o întrebare care apare după aceasta",
             "missing_required_field": "Acest câmp lipsește",
             "missing_translation": "Lipsește o traducere",
+            "option_named": "Opțiunea „{text}”",
+            "option_numbered": "Opțiunea {position}",
+            "question_named": "Întrebarea „{text}”",
+            "question_numbered": "Întrebarea {position}",
             "read_only_field": "Acest element nu poate fi modificat printr-un import",
             "unsupported_field": "Acest câmp nu face parte dintr-un sondaj"
           },
@@ -5922,6 +5926,7 @@
           "survey_active": "Sondajul a devenit activ după această verificare, iar sondajele active nu pot fi suprascrise. Salvează fișierul ca sondaj nou.",
           "survey_changed_again": "Sondajul s-a modificat din nou după această verificare. Alege din nou fișierul pentru a-l verifica în raport cu cea mai recentă versiune.",
           "survey_too_large": "Sondajul din acest fișier este prea mare pentru a fi importat.",
+          "technical_details": "Detalii tehnice",
           "timed_out": "Importul a durat prea mult și a fost oprit. Încearcă din nou sau împarte sondajul în sondaje mai mici.",
           "too_complex": "Acest fișier este prea mare sau prea complex pentru a fi importat. Împarte sondajul în sondaje mai mici și încearcă din nou.",
           "too_large_for_ai": "Acest sondaj este prea mare pentru ca Formbricks AI să îl importe dintr-o singură dată. Importă-l în schimb cu Claude sau ChatGPT prin MCP.",

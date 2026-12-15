@@ -5885,6 +5885,10 @@
             "misordered_reference": "此处引用了排在它后面的问题",
             "missing_required_field": "缺少此字段",
             "missing_translation": "缺少翻译",
+            "option_named": "选项“{text}”",
+            "option_numbered": "选项 {position}",
+            "question_named": "问题“{text}”",
+            "question_numbered": "问题 {position}",
             "read_only_field": "此项无法通过导入进行更改",
             "unsupported_field": "此字段不属于问卷"
           },
@@ -5922,6 +5926,7 @@
           "survey_active": "在此次审核之后,该问卷已上线,而已上线的问卷无法被覆盖。请改为将文件另存为新问卷。",
           "survey_changed_again": "在此次审核之后,该问卷又发生了变化。请重新选择文件,以便对照最新版本进行审核。",
           "survey_too_large": "此文件中的问卷过大,无法导入。",
+          "technical_details": "技术详情",
           "timed_out": "导入耗时过长，已被中止。请重试，或将问卷拆分为多个较小的问卷。",
           "too_complex": "此文件过大或过于复杂，无法导入。请将问卷拆分为多个较小的问卷，然后重试。",
           "too_large_for_ai": "这份问卷太大,Formbricks AI 无法一次性导入。请改用 Claude 或 ChatGPT 通过 MCP 导入。",
