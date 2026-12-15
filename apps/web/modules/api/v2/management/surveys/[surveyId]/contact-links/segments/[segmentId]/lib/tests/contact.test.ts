@@ -97,6 +97,7 @@ describe("getContactsInSegment", () => {
     workspaceId: mockWorkspaceId,
     type: "link" as SurveyType,
     status: "inProgress" as SurveyStatus,
+    singleUse: null,
   };
 
   // Define filters as a TBaseFilters array with correct structure
@@ -268,6 +269,7 @@ describe("getContactsInSegment", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data).toEqual({
+        survey: { id: mockSurveyId, singleUse: null },
         data: [
           {
             contactId: "contact-1",
@@ -376,6 +378,7 @@ describe("getContactsInSegment", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data).toEqual({
+        survey: { id: mockSurveyId, singleUse: null },
         data: [
           {
             contactId: "contact-1",
@@ -414,6 +417,7 @@ describe("getContactsInSegment", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data).toEqual({
+        survey: { id: mockSurveyId, singleUse: null },
         data: [
           {
             contactId: "contact-1",
@@ -462,6 +466,7 @@ describe("getContactsInSegment", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data).toEqual({
+        survey: { id: mockSurveyId, singleUse: null },
         data: mockContacts.map((contact) => ({
           contactId: contact.id,
         })),
