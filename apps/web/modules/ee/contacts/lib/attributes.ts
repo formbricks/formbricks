@@ -7,6 +7,7 @@ import {
   TContactAttributesInput,
   ZContactAttributesInput,
   getContactIdentityAttributeLengthIssue,
+  isContactAttributeValueTooLong,
 } from "@formbricks/types/contact-attribute";
 import { ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
@@ -359,24 +360,28 @@ const assertNoNullByte = (key: string, value: unknown): void => {
   }
 };
 
+/** An identity (`email`, `userId`) over the length cap, refused before any write (ENG-1744). Answers 400. */
+export class ContactIdentityTooLongError extends ValidationError {}
+
 /**
- * Refuses an identity (`email`, `userId`) over `CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH` (ENG-1744): a long
- * incompressible one overflows the attribute index and fails the write, and a shortened one would merge
- * or split contacts. A custom value over the cap is truncated where it is stored instead. Called before
- * any write. The overlong value the contact already holds is dropped from `attributes` rather than
- * written again (where it would be truncated), so a form that sends every attribute back still saves a
- * contact whose identity predates the cap.
+ * Applies the value length cap (ENG-1744) before any write. An overlong `email` or `userId` is refused: a
+ * long incompressible one overflows the attribute index and fails the write, and a shortened one would
+ * merge or split contacts. An overlong custom value is truncated where it is stored. An overlong value
+ * the contact already holds is dropped from `attributes` rather than written again (and truncated), so a
+ * form or SDK that sends every attribute back leaves a value stored before the cap as it is.
  */
-const applyIdentityLengthCap = (
+const applyValueLengthCap = (
   attributes: Record<string, string | number>,
-  currentAttributes: TContactAttributes,
-  identities: Record<"email" | "userId", string | null>
+  currentAttributes: TContactAttributes
 ): void => {
-  for (const [key, value] of Object.entries(identities)) {
+  for (const [key, value] of Object.entries(attributes)) {
+    if (typeof value !== "string" || !isContactAttributeValueTooLong(value)) continue;
+    if (value === currentAttributes[key]) {
+      delete attributes[key];
+      continue;
+    }
     const issue = getContactIdentityAttributeLengthIssue(key, value);
-    if (!issue) continue;
-    if (value !== currentAttributes[key]) throw new ValidationError(issue);
-    delete attributes[key];
+    if (issue) throw new ContactIdentityTooLongError(issue);
   }
 };
 
@@ -556,7 +561,7 @@ export const updateAttributes = async (
     userIdValue ? hasUserIdAttribute(userIdValue, directoryId, contactId) : Promise.resolve(null),
   ]);
   if (!contactInDirectory) throw new ResourceNotFoundError("contact", contactId);
-  applyIdentityLengthCap(coercedAttributes, currentAttributes, { email: emailValue, userId: userIdValue });
+  applyValueLengthCap(coercedAttributes, currentAttributes);
 
   // Process email and userId existence early
   const emailExists = !!existingEmailAttribute;

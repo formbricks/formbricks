@@ -155,7 +155,7 @@ const handleDateType = (value: TRawValue): TAttributeStorageColumns => {
 export const capAttributeStorageColumns = (columns: TAttributeStorageColumns): TAttributeStorageColumns => {
   if (!isContactAttributeValueTooLong(columns.value)) return columns;
   logger.warn(
-    { valueLength: columns.value.length, maxLength: CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH },
+    { valueUtf16Length: columns.value.length, maxLength: CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH },
     "Truncated an overlong contact attribute value"
   );
   return { ...columns, value: truncateContactAttributeValue(columns.value) };

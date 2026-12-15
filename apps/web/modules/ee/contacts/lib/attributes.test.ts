@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
@@ -13,7 +14,7 @@ import {
   requireWorkspaceContactDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { formatAttributeMessage } from "./attribute-messages";
-import { updateAttributes } from "./attributes";
+import { ContactIdentityTooLongError, updateAttributes } from "./attributes";
 
 vi.mock("@/lib/constants", () => ({
   MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT: 2,
@@ -605,7 +606,7 @@ describe("updateAttributes", () => {
     test.each(["userId", "email"])("refuses a 501-character %s before any write", async (key) => {
       const update = updateAttributes(contactId, userId, workspaceId, { [key]: "x".repeat(501) }, true);
 
-      await expect(update).rejects.toThrow(ValidationError);
+      await expect(update).rejects.toThrow(ContactIdentityTooLongError);
       await expect(update).rejects.toThrow(`${key} must be at most 500 characters`);
       expect(prisma.$transaction).not.toHaveBeenCalled();
       expect(prisma.contactAttribute.upsert).not.toHaveBeenCalled();
@@ -631,6 +632,20 @@ describe("updateAttributes", () => {
       expect(writes).toEqual([expect.objectContaining({ value: "Jo" })]);
     });
 
+    test("leaves an overlong custom value the contact already holds, rather than rewriting it truncated", async () => {
+      const storedNote = "n".repeat(600);
+      vi.mocked(getContactAttributes).mockResolvedValue({ name: "Jane", customAttr: storedNote });
+
+      const result = await updateAttributes(contactId, userId, workspaceId, {
+        customAttr: storedNote,
+        name: "Jo",
+      });
+
+      expect(result.success).toBe(true);
+      const writes = vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update);
+      expect(writes).toEqual([expect.objectContaining({ value: "Jo" })]);
+    });
+
     test("keeps an email of 500 characters", async () => {
       const email = `${"e".repeat(488)}@example.com`;
       const result = await updateAttributes(contactId, userId, workspaceId, { email });
@@ -642,9 +657,7 @@ describe("updateAttributes", () => {
     });
 
     test("truncates an overlong custom value and writes the other attributes", async () => {
-      const incompressible = Array.from({ length: 9000 }, (_, index) =>
-        ((index * 31) % 16).toString(16)
-      ).join("");
+      const incompressible = randomBytes(4500).toString("hex");
       const result = await updateAttributes(contactId, userId, workspaceId, {
         customAttr: incompressible,
         name: "Jo",

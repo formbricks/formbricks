@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import {
   CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH,
@@ -46,7 +47,7 @@ describe("contact attribute value length (ENG-1744)", () => {
   });
 
   test("truncates a 9,000-character incompressible value", () => {
-    const hex = Array.from({ length: 9000 }, (_, index) => ((index * 7919) % 16).toString(16)).join("");
+    const hex = randomBytes(4500).toString("hex");
     expect(truncateContactAttributeValue(hex)).toBe(hex.slice(0, 500));
   });
 

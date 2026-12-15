@@ -36,7 +36,11 @@ export const CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH = 500;
  * The attributes that identify a contact. One over the cap is refused, never truncated: a shortened
  * identity would merge or split contacts.
  */
-export const CONTACT_IDENTITY_ATTRIBUTE_KEYS: ReadonlySet<string> = new Set(["userId", "email"]);
+export const CONTACT_IDENTITY_ATTRIBUTE_KEYS = ["userId", "email"] as const;
+export type TContactIdentityAttributeKey = (typeof CONTACT_IDENTITY_ATTRIBUTE_KEYS)[number];
+
+const isContactIdentityAttributeKey = (key: string): key is TContactIdentityAttributeKey =>
+  (CONTACT_IDENTITY_ATTRIBUTE_KEYS as readonly string[]).includes(key);
 
 /** Whether `value` has more than `CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH` code points. */
 export const isContactAttributeValueTooLong = (value: string): boolean => {
@@ -68,8 +72,6 @@ export const truncateContactAttributeValue = (value: string): string => {
  * an identity. Names the key and the limit, never the value.
  */
 export const getContactIdentityAttributeLengthIssue = (key: string, value: unknown): string | null =>
-  CONTACT_IDENTITY_ATTRIBUTE_KEYS.has(key) &&
-  typeof value === "string" &&
-  isContactAttributeValueTooLong(value)
+  isContactIdentityAttributeKey(key) && typeof value === "string" && isContactAttributeValueTooLong(value)
     ? `${key} must be at most ${String(CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH)} characters`
     : null;

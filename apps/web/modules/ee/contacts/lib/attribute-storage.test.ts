@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import {
@@ -484,9 +485,7 @@ describe("attribute-storage", () => {
 
 describe("attribute value length cap (ENG-1744)", () => {
   const EMOJI = "😀";
-  const incompressible = Array.from({ length: 9000 }, (_, index) => ((index * 7919) % 16).toString(16)).join(
-    ""
-  );
+  const incompressible = randomBytes(4500).toString("hex");
 
   beforeEach(() => {
     vi.mocked(logger.warn).mockClear();
