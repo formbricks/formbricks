@@ -10,6 +10,7 @@ readonly CHART_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 readonly COMMON_ARGS=(--set formbricks.webappUrl=https://qa.example.com)
 readonly GUIDANCE='Without SMTP the first administrator is stuck at "Please confirm your email address".'
 readonly DISABLED='Off: deployment.env.EMAIL_VERIFICATION_DISABLED is "1"'
+readonly PASSWORD_RESET='Without SMTP, set deployment.env.PASSWORD_RESET_DISABLED: "1" too.'
 
 temp_dir="$(mktemp -d)"
 trap 'rm -rf "${temp_dir}"' EXIT
@@ -42,6 +43,10 @@ expect_line() {
   fi
   if grep --fixed-strings "${unexpected}" <<<"${notes}" >/dev/null; then
     printf '%s\n' "Install notes must not say '${unexpected}': ${case_name}." >&2
+    exit 1
+  fi
+  if ! grep --fixed-strings "${PASSWORD_RESET}" <<<"${notes}" >/dev/null; then
+    printf '%s\n' "Install notes must explain password reset without SMTP: ${case_name}." >&2
     exit 1
   fi
   if grep --ignore-case "email verification is disabled" <<<"${notes}" >/dev/null; then
