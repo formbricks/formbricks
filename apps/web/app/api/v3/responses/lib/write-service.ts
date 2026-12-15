@@ -8,7 +8,6 @@ import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type {
   TResponse,
   TResponseData,
-  TResponseDataValue,
   TResponseMeta,
   TResponseOutcome,
   TResponseTtc,
@@ -184,7 +183,7 @@ async function checkContact(
   tx: Prisma.TransactionClient,
   workspaceId: string,
   contactId: string
-): Promise<{ issue?: InvalidParam; contactAttributes?: Prisma.JsonValue }> {
+): Promise<{ issue?: InvalidParam; contactAttributes?: Record<string, string> }> {
   const contact = await tx.contact.findFirst({
     where: { id: contactId, ...whereContactsOfWorkspace(workspaceId) },
     select: { id: true, attributes: { select: { value: true, attributeKey: { select: { key: true } } } } },
@@ -311,9 +310,9 @@ export async function collectReferenceIssues(
     tagIds?: string[];
     excludeResponseId?: string;
   }
-): Promise<{ issues: InvalidParam[]; contactAttributes: Prisma.JsonValue | undefined }> {
+): Promise<{ issues: InvalidParam[]; contactAttributes: Record<string, string> | undefined }> {
   const issues: InvalidParam[] = [];
-  let contactAttributes: Prisma.JsonValue | undefined;
+  let contactAttributes: Record<string, string> | undefined;
 
   if (contactId) {
     const result = await checkContact(tx, workspaceId, contactId);
@@ -520,7 +519,7 @@ export async function createScopedResponse(input: TV3CreateResponsePersist): Pro
         surveyId: survey.id,
         responseId: created.id,
         data: created.data as TResponseData,
-        variables: created.variables as Record<string, TResponseDataValue>,
+        variables: created.variables,
         language: language ?? "default",
         responseFinished: created.finished,
         // The row as persisted, so `reserved` quota operands resolve (ENG-1840).
@@ -656,7 +655,7 @@ export async function updateScopedResponse({
         surveyId: survey.id,
         responseId: updated.id,
         data: updated.data as TResponseData,
-        variables: updated.variables as Record<string, TResponseDataValue>,
+        variables: updated.variables,
         language: updated.language ?? "default",
         responseFinished: updated.finished,
         response: toQuotaEvaluationRow(updated),
