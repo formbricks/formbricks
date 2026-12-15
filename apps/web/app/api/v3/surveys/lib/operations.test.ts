@@ -2351,6 +2351,44 @@ describe("editV3SurveyBlocksResponse", () => {
     expect(vi.mocked(patchV3Survey).mock.calls[0][1]).toMatchObject({ unlockedOptionTexts });
   });
 
+  test("remaps a CTA buttonUrl rejection into the op that produced the block", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(
+      new V3SurveyReferenceValidationError([
+        {
+          name: "blocks.0.elements.0.buttonUrl",
+          reason: "tel: link must include a valid phone number",
+        },
+      ])
+    );
+    const replacement = {
+      id: "blk_a",
+      name: "A",
+      elements: [
+        {
+          id: "cta1",
+          type: "cta",
+          headline: { "en-US": "Call" },
+          required: false,
+          buttonExternal: true,
+          buttonUrl: "tel:call-us",
+          ctaButtonLabel: { "en-US": "Call" },
+        },
+      ],
+    };
+
+    const response = await call({ ops: [{ op: "update", id: "blk_a", block: replacement }] });
+
+    expect(response.status).toBe(422);
+    expect(await readJson(response)).toMatchObject({
+      invalid_params: [
+        {
+          name: "ops.0.block.elements.0.buttonUrl",
+          reason: "tel: link must include a valid phone number",
+        },
+      ],
+    });
+  });
+
   test("generates an id for an inserted block that omits one, like create does", async () => {
     // Every block id a caller has seen is server-generated, so omitting it on insert is the natural
     // assumption — and create already mints one. Requiring it here was an inconsistency.

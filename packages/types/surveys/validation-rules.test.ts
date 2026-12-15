@@ -139,7 +139,7 @@ describe("getSurveyCtaUrlIssues (ENG-2586)", () => {
     expect(getSurveyCtaUrlIssues(blocks)).toEqual([]);
   });
 
-  test("accepts recall values after the host, including nbsp fallbacks, and refuses a dynamic host", () => {
+  test("refuses recall tokens in CTA URLs, which the runtime never resolves", () => {
     const blocks = [
       {
         elements: [
@@ -148,16 +148,17 @@ describe("getSurveyCtaUrlIssues (ENG-2586)", () => {
             buttonExternal: true,
             buttonUrl: "https://example.com/?name=#recall:name/fallback:JohnnbspDoe#",
           },
+          { type: "cta", buttonExternal: true, buttonUrl: "mailto:#recall:email/fallback:hi@example.com#" },
           { type: "cta", buttonExternal: true, buttonUrl: "tel:#recall:phone/fallback:+15551234567#" },
           { type: "cta", buttonExternal: true, buttonUrl: "https://#recall:url/fallback:example.com#" },
         ],
       },
     ];
-    expect(getSurveyCtaUrlIssues(blocks)).toEqual([
-      {
-        path: ["blocks", 0, "elements", 2, "buttonUrl"],
-        message: "URL must be a valid web address, like https://example.com",
-      },
-    ]);
+    expect(getSurveyCtaUrlIssues(blocks)).toEqual(
+      [0, 1, 2, 3].map((index) => ({
+        path: ["blocks", 0, "elements", index, "buttonUrl"],
+        message: "URL must not contain a recall value",
+      }))
+    );
   });
 });

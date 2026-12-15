@@ -142,9 +142,7 @@ const getWebUrlIssue = (
     return isWebUrl(encodedUrl) ? null : INVALID_WEB_URL;
   }
 
-  // CTA links require a literal host: recall values may appear after it (path, query, fragment), where
-  // they do not change the destination's origin, but not in the host itself — matching the element
-  // schema and runtime gate, which cannot resolve them.
+  // CTA links require a literal host; `getSafeLinkUrlIssue` rejects recall tokens before reaching here.
   return isWebUrl(normalizedUrl) ? null : INVALID_WEB_URL;
 };
 
@@ -209,12 +207,14 @@ const isRecallRecipient = (recipient: string): boolean => {
   const markerIndex = body.indexOf(RECALL_FALLBACK_MARKER);
   if (markerIndex < 0) return false;
   const id = body.slice(0, markerIndex);
-  const fallback = body.slice(markerIndex + RECALL_FALLBACK_MARKER.length);
+  // The runtime expands `nbsp` to a space before using the fallback, so validate that same text: a
+  // spacer can never be part of a deliverable email address.
+  const fallback = body.slice(markerIndex + RECALL_FALLBACK_MARKER.length).replaceAll("nbsp", " ");
   return RECALL_ID_PATTERN.test(id) && !fallback.includes("#") && isEmailAddressShape(fallback);
 };
 
 const isMailtoRecipientValid = (recipient: string): boolean =>
-  isRecallRecipient(recipient) || isEmailAddressShape(recipient);
+  recipient.startsWith(RECALL_PREFIX) ? isRecallRecipient(recipient) : isEmailAddressShape(recipient);
 
 const areMailtoRecipientsValid = (recipients: string): boolean => {
   if (recipients.length === 0) return false;
@@ -232,13 +232,11 @@ const getMailtoIssue = (url: string): string | null => {
   return areMailtoRecipientsValid(recipients) ? null : "mailto: link must include a valid email address";
 };
 
-// RFC 3966 subscriber with optional parameters (`;ext=123`), without whitespace. A recall fallback is
-// resolved first, the way the survey does at runtime, so a hidden field can hold the number.
+// RFC 3966 subscriber with optional parameters (`;ext=123`), without whitespace.
 const TEL_URI_BODY = /^\+?[0-9](?:[0-9().-]*[0-9])?(?:;[a-z0-9-]+=[a-z0-9.+-]+)*$/i;
 
 const getTelIssue = (url: string): string | null => {
-  const resolvedUrl = resolveRecallFallbacks(url);
-  const number = resolvedUrl.slice("tel:".length);
+  const number = url.slice("tel:".length);
   return TEL_URI_BODY.test(number) ? null : "tel: link must include a valid phone number";
 };
 
@@ -247,9 +245,10 @@ const URL_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 
 type TSafeLinkValidator = (url: string) => string | null;
 
-// The one scheme allowlist for link targets: the render-time safety gate and the write-time format
-// check both read it. `http`/`https` for web links, plus `mailto` and `tel`, which are legitimate
-// link targets and cannot execute script.
+// The write-time scheme allowlist: `http`/`https` for web links, plus `mailto` and `tel`, which are
+// legitimate link targets and cannot execute script. The render-time gate in
+// `packages/survey-ui/src/lib/url.ts` mirrors the same four protocols; that package cannot import this
+// one, so keep the two lists in sync.
 const SAFE_LINK_VALIDATORS = new Map<string, TSafeLinkValidator>([
   ["http:", getWebUrlIssue],
   ["https:", getWebUrlIssue],
@@ -280,14 +279,14 @@ export const isSafeLinkUrl = (url: string): boolean => {
 /**
  * The issue with a stored link target, or null when it is properly formatted. The allowed schemes are
  * `http://`, `https://`, `mailto:` and `tel:` — the renderer's own allowlist (`isSafeLinkUrl`) — and each
- * has to be a real URL of that kind: a web link with a valid host (recall values may appear after it),
- * a mailto with a valid recipient, or a tel with a phone number. The scheme itself must be literal;
- * recall fallbacks are validated where the token can stand for a value (recipients and phone numbers).
+ * has to be a real URL of that kind: a web link with a valid host, a mailto with a valid recipient, or a
+ * tel with a phone number. CTA URLs must not carry recall tokens: the runtime resolves recall only in
+ * ending-card links and redirects, never in `buttonUrl`.
  */
 export const getSafeLinkUrlIssue = (url: string): string | null => {
   const trimmedUrl = url.trim();
   if (/\s/.test(trimmedUrl)) return "URL must not contain spaces";
-  if (trimmedUrl.startsWith(RECALL_PREFIX)) return "URL must not start with a recall value";
+  if (trimmedUrl.includes(RECALL_PREFIX)) return "URL must not contain a recall value";
 
   const scheme = URL_SCHEME.exec(trimmedUrl)?.[1]?.toLowerCase();
   const validate = scheme ? SAFE_LINK_VALIDATORS.get(`${scheme}:`) : undefined;
