@@ -5943,6 +5943,7 @@
           "attribute_key_created": "O atributo “{key}” é novo neste diretório de contatos e será criado.",
           "choice_dropped": "Uma opção foi deixada de fora porque não foi possível ler o ID dela.",
           "choice_label_renamed": "Os rótulos de opções repetidos foram numerados para que cada um seja distinto.",
+          "consent_label_from_headline": "Nenhum texto de caixa de seleção foi encontrado para esta pergunta de consentimento, então o texto da pergunta é usado como rótulo da caixa de seleção. Confira o rótulo antes de publicar.",
           "content_only": "Estilo, configurações, acompanhamentos e cotas não fazem parte do arquivo.",
           "custom_css_removed": "O CSS personalizado foi removido: o estilo não é importado.",
           "ending_added": "A mensagem final não está no arquivo, então um encerramento padrão foi adicionado.",

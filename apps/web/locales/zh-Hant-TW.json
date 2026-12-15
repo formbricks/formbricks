@@ -5943,6 +5943,7 @@
           "attribute_key_created": "屬性「{key}」在此聯絡人目錄中是新的，系統將會建立。",
           "choice_dropped": "有一個選項因無法讀取其 ID 而被略過。",
           "choice_label_renamed": "重複的選項標籤已加上編號,以便區分。",
+          "consent_label_from_headline": "找不到這道同意聲明題的核取方塊文字，因此已使用題目文字作為核取方塊標籤。發布前請檢查標籤文字。",
           "content_only": "樣式、設定、後續追蹤和配額不包含在檔案中。",
           "custom_css_removed": "自訂 CSS 已移除：不會匯入樣式。",
           "ending_added": "檔案中沒有結束訊息,所以我們新增了預設的結尾。",
