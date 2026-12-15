@@ -184,9 +184,14 @@ paths:
           content:
             application/json:
               example:
-                workspaceId: ws_01h2xce9q8p3w4x5y6z7a8b9c0
-                environmentId: env_01h2xce9q8p3w4x5y6z7a8b9c0
-                state: active
+                data:
+                  data:
+                    surveys: []
+                    actionClasses: []
+                    workspace:
+                      id: ws123
+                  expiresAt: 2026-01-01T01:00:00.000Z
+                  serverTime: 2026-01-01T00:00:00.000Z
               schema:
                 type: object
           description: OK
@@ -446,18 +451,34 @@ paths:
               schema:
                 type: object
                 properties:
-                  main_database:
-                    type: boolean
-                    examples:
-                      - true
-                    description: Main database connection status - true if database is reachable and
-                      running
-                  cache_database:
-                    type: boolean
-                    examples:
-                      - true
-                    description: Cache database connection status - true if cache database is
-                      reachable and running
+                  data:
+                    type: object
+                    properties:
+                      main_database:
+                        type: boolean
+                        examples:
+                          - true
+                        description: Main database connection status - true if database is reachable and
+                          running
+                      cache_database:
+                        type: boolean
+                        examples:
+                          - true
+                        description: Cache database connection status - true if cache database is
+                          reachable and running
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /roles:
     get:
@@ -503,68 +524,120 @@ paths:
               schema:
                 type: object
                 properties:
-                  organizationId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                  organizationAccess:
+                  data:
                     type: object
                     properties:
-                      accessControl:
+                      workspacePermissions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            permissions:
+                              type: string
+                              enum:
+                                - read
+                                - write
+                                - manage
+                              description: The permissions granted for the workspace
+                            workspaceId:
+                              type: string
+                              format: cuid2
+                              pattern: ^[0-9a-z]+$
+                              description: The ID of the workspace
+                            workspaceName:
+                              type: string
+                              description: The name of the workspace
+                          required:
+                            - permissions
+                            - workspaceId
+                            - workspaceName
+                          additionalProperties: false
+                      environmentPermissions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            environmentId:
+                              type: string
+                              description: The legacy environment ID of the workspace
+                            environmentType:
+                              type: string
+                              const: production
+                              description: The legacy environment type
+                            permissions:
+                              type: string
+                              enum:
+                                - read
+                                - write
+                                - manage
+                              description: The permissions granted for the workspace
+                            projectId:
+                              type: string
+                              description: The workspace ID, kept as projectId for legacy consumers
+                            projectName:
+                              type: string
+                              description: The workspace name, kept as projectName for legacy consumers
+                          required:
+                            - environmentId
+                            - environmentType
+                            - permissions
+                            - projectId
+                            - projectName
+                          additionalProperties: false
+                      organizationId:
+                        type: string
+                      organizationAccess:
                         type: object
                         properties:
-                          read:
-                            type: boolean
-                          write:
-                            type: boolean
+                          accessControl:
+                            type: object
+                            properties:
+                              read:
+                                type: boolean
+                              write:
+                                type: boolean
+                            required:
+                              - read
+                              - write
+                            additionalProperties: false
+                          contactDirectories:
+                            type: object
+                            properties:
+                              read:
+                                type: boolean
+                              write:
+                                type: boolean
+                            required:
+                              - read
+                              - write
+                            additionalProperties: false
+                          knowledgeGraphs:
+                            type: object
+                            properties:
+                              read:
+                                type: boolean
+                              write:
+                                type: boolean
+                            required:
+                              - read
+                              - write
+                            additionalProperties: false
                         required:
-                          - read
-                          - write
+                          - accessControl
                         additionalProperties: false
-                      contactDirectories:
-                        type: object
-                        properties:
-                          read:
-                            type: boolean
-                          write:
-                            type: boolean
-                        required:
-                          - read
-                          - write
-                        additionalProperties: false
-                      knowledgeGraphs:
-                        type: object
-                        properties:
-                          read:
-                            type: boolean
-                          write:
-                            type: boolean
-                        required:
-                          - read
-                          - write
-                        additionalProperties: false
-                    required:
-                      - accessControl
                     additionalProperties: false
-                  workspaces:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        permission:
-                          type: string
-                          enum:
-                            - read
-                            - write
-                            - manage
-                        workspaceId:
-                          type: string
-                          format: cuid2
-                          pattern: ^[0-9a-z]+$
-                      required:
-                        - permission
-                        - workspaceId
-                      additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /management/responses:
     get:
@@ -1014,163 +1087,179 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the response
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the response was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the response was last updated
-                    type: string
-                  finished:
-                    type: boolean
-                    example: true
-                    description: Whether the response is finished
-                  surveyId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the survey
-                  contactId:
-                    anyOf:
-                      - type: string
-                        format: cuid2
-                        pattern: ^[0-9a-z]+$
-                      - type: "null"
-                    description: The ID of the contact
-                  endingId:
-                    anyOf:
-                      - type: string
-                        format: cuid2
-                        pattern: ^[0-9a-z]+$
-                      - type: "null"
-                    description: The ID of the ending
                   data:
                     type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      anyOf:
-                        - type: string
-                        - type: number
-                        - type: array
-                          items:
-                            type: string
-                        - type: object
-                          propertyNames:
-                            type: string
-                          additionalProperties:
-                            type: string
-                    example:
-                      question1: answer1
-                      question2: 2
-                      question3:
-                        - answer3
-                        - answer4
-                      question4:
-                        subquestion1: answer5
-                    description: The data of the response
-                  variables:
-                    type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      type:
-                        - string
-                        - number
-                        - boolean
-                    example:
-                      variable1: answer1
-                      variable2: 2
-                    description: The variables of the response
-                  ttc:
-                    type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      type: number
-                    example:
-                      question1: 10
-                      question2: 20
-                    description: The TTC of the response
-                  meta:
-                    type: object
                     properties:
-                      source:
-                        example: https://example.com
-                        description: The source of the response
+                      id:
                         type: string
-                      url:
-                        example: https://example.com
-                        description: The URL of the response
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the response
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the response was created
                         type: string
-                      userAgent:
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the response was last updated
+                        type: string
+                      finished:
+                        type: boolean
+                        example: true
+                        description: Whether the response is finished
+                      surveyId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the survey
+                      contactId:
+                        anyOf:
+                          - type: string
+                            format: cuid2
+                            pattern: ^[0-9a-z]+$
+                          - type: "null"
+                        description: The ID of the contact
+                      endingId:
+                        anyOf:
+                          - type: string
+                            format: cuid2
+                            pattern: ^[0-9a-z]+$
+                          - type: "null"
+                        description: The ID of the ending
+                      data:
                         type: object
-                        properties:
-                          browser:
-                            type: string
-                          os:
-                            type: string
-                          device:
-                            type: string
-                        additionalProperties: false
-                      country:
-                        type: string
-                      action:
-                        type: string
-                    additionalProperties: false
-                    example:
-                      source: https://example.com
-                      url: https://example.com
-                      userAgent:
-                        browser: Chrome
-                        os: Windows
-                        device: Desktop
-                      country: US
-                      action: click
-                    description: The meta data of the response
-                  contactAttributes:
-                    anyOf:
-                      - type: object
                         propertyNames:
                           type: string
                         additionalProperties:
+                          anyOf:
+                            - type: string
+                            - type: number
+                            - type: array
+                              items:
+                                type: string
+                            - type: object
+                              propertyNames:
+                                type: string
+                              additionalProperties:
+                                type: string
+                        example:
+                          question1: answer1
+                          question2: 2
+                          question3:
+                            - answer3
+                            - answer4
+                          question4:
+                            subquestion1: answer5
+                        description: The data of the response
+                      variables:
+                        type: object
+                        propertyNames:
                           type: string
-                      - type: "null"
-                    example:
-                      attribute1: value1
-                      attribute2: value2
-                    description: The attributes of the contact
-                  singleUseId:
-                    description: The single use ID of the response
-                    type:
-                      - string
-                      - "null"
-                  language:
-                    example: en
-                    description: The language of the response
-                    type:
-                      - string
-                      - "null"
-                  displayId:
-                    description: The display ID of the response
-                    type:
-                      - string
-                      - "null"
-                  outcome:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - lowQuality
-                      - type: "null"
-                    example: null
-                    description: A reviewer's verdict on the response; null when none. A low quality
-                      response is not deleted
+                        additionalProperties:
+                          type:
+                            - string
+                            - number
+                            - boolean
+                        example:
+                          variable1: answer1
+                          variable2: 2
+                        description: The variables of the response
+                      ttc:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties:
+                          type: number
+                        example:
+                          question1: 10
+                          question2: 20
+                        description: The TTC of the response
+                      meta:
+                        type: object
+                        properties:
+                          source:
+                            example: https://example.com
+                            description: The source of the response
+                            type: string
+                          url:
+                            example: https://example.com
+                            description: The URL of the response
+                            type: string
+                          userAgent:
+                            type: object
+                            properties:
+                              browser:
+                                type: string
+                              os:
+                                type: string
+                              device:
+                                type: string
+                            additionalProperties: false
+                          country:
+                            type: string
+                          action:
+                            type: string
+                        additionalProperties: false
+                        example:
+                          source: https://example.com
+                          url: https://example.com
+                          userAgent:
+                            browser: Chrome
+                            os: Windows
+                            device: Desktop
+                          country: US
+                          action: click
+                        description: The meta data of the response
+                      contactAttributes:
+                        anyOf:
+                          - type: object
+                            propertyNames:
+                              type: string
+                            additionalProperties:
+                              type: string
+                          - type: "null"
+                        example:
+                          attribute1: value1
+                          attribute2: value2
+                        description: The attributes of the contact
+                      singleUseId:
+                        description: The single use ID of the response
+                        type:
+                          - string
+                          - "null"
+                      language:
+                        example: en
+                        description: The language of the response
+                        type:
+                          - string
+                          - "null"
+                      displayId:
+                        description: The display ID of the response
+                        type:
+                          - string
+                          - "null"
+                      outcome:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - lowQuality
+                          - type: "null"
+                        example: null
+                        description: A reviewer's verdict on the response; null when none. A low quality
+                          response is not deleted
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /management/responses/{id}:
     get:
@@ -1195,163 +1284,179 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the response
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the response was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the response was last updated
-                    type: string
-                  finished:
-                    type: boolean
-                    example: true
-                    description: Whether the response is finished
-                  surveyId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the survey
-                  contactId:
-                    anyOf:
-                      - type: string
-                        format: cuid2
-                        pattern: ^[0-9a-z]+$
-                      - type: "null"
-                    description: The ID of the contact
-                  endingId:
-                    anyOf:
-                      - type: string
-                        format: cuid2
-                        pattern: ^[0-9a-z]+$
-                      - type: "null"
-                    description: The ID of the ending
                   data:
                     type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      anyOf:
-                        - type: string
-                        - type: number
-                        - type: array
-                          items:
-                            type: string
-                        - type: object
-                          propertyNames:
-                            type: string
-                          additionalProperties:
-                            type: string
-                    example:
-                      question1: answer1
-                      question2: 2
-                      question3:
-                        - answer3
-                        - answer4
-                      question4:
-                        subquestion1: answer5
-                    description: The data of the response
-                  variables:
-                    type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      type:
-                        - string
-                        - number
-                        - boolean
-                    example:
-                      variable1: answer1
-                      variable2: 2
-                    description: The variables of the response
-                  ttc:
-                    type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      type: number
-                    example:
-                      question1: 10
-                      question2: 20
-                    description: The TTC of the response
-                  meta:
-                    type: object
                     properties:
-                      source:
-                        example: https://example.com
-                        description: The source of the response
+                      id:
                         type: string
-                      url:
-                        example: https://example.com
-                        description: The URL of the response
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the response
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the response was created
                         type: string
-                      userAgent:
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the response was last updated
+                        type: string
+                      finished:
+                        type: boolean
+                        example: true
+                        description: Whether the response is finished
+                      surveyId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the survey
+                      contactId:
+                        anyOf:
+                          - type: string
+                            format: cuid2
+                            pattern: ^[0-9a-z]+$
+                          - type: "null"
+                        description: The ID of the contact
+                      endingId:
+                        anyOf:
+                          - type: string
+                            format: cuid2
+                            pattern: ^[0-9a-z]+$
+                          - type: "null"
+                        description: The ID of the ending
+                      data:
                         type: object
-                        properties:
-                          browser:
-                            type: string
-                          os:
-                            type: string
-                          device:
-                            type: string
-                        additionalProperties: false
-                      country:
-                        type: string
-                      action:
-                        type: string
-                    additionalProperties: false
-                    example:
-                      source: https://example.com
-                      url: https://example.com
-                      userAgent:
-                        browser: Chrome
-                        os: Windows
-                        device: Desktop
-                      country: US
-                      action: click
-                    description: The meta data of the response
-                  contactAttributes:
-                    anyOf:
-                      - type: object
                         propertyNames:
                           type: string
                         additionalProperties:
+                          anyOf:
+                            - type: string
+                            - type: number
+                            - type: array
+                              items:
+                                type: string
+                            - type: object
+                              propertyNames:
+                                type: string
+                              additionalProperties:
+                                type: string
+                        example:
+                          question1: answer1
+                          question2: 2
+                          question3:
+                            - answer3
+                            - answer4
+                          question4:
+                            subquestion1: answer5
+                        description: The data of the response
+                      variables:
+                        type: object
+                        propertyNames:
                           type: string
-                      - type: "null"
-                    example:
-                      attribute1: value1
-                      attribute2: value2
-                    description: The attributes of the contact
-                  singleUseId:
-                    description: The single use ID of the response
-                    type:
-                      - string
-                      - "null"
-                  language:
-                    example: en
-                    description: The language of the response
-                    type:
-                      - string
-                      - "null"
-                  displayId:
-                    description: The display ID of the response
-                    type:
-                      - string
-                      - "null"
-                  outcome:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - lowQuality
-                      - type: "null"
-                    example: null
-                    description: A reviewer's verdict on the response; null when none. A low quality
-                      response is not deleted
+                        additionalProperties:
+                          type:
+                            - string
+                            - number
+                            - boolean
+                        example:
+                          variable1: answer1
+                          variable2: 2
+                        description: The variables of the response
+                      ttc:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties:
+                          type: number
+                        example:
+                          question1: 10
+                          question2: 20
+                        description: The TTC of the response
+                      meta:
+                        type: object
+                        properties:
+                          source:
+                            example: https://example.com
+                            description: The source of the response
+                            type: string
+                          url:
+                            example: https://example.com
+                            description: The URL of the response
+                            type: string
+                          userAgent:
+                            type: object
+                            properties:
+                              browser:
+                                type: string
+                              os:
+                                type: string
+                              device:
+                                type: string
+                            additionalProperties: false
+                          country:
+                            type: string
+                          action:
+                            type: string
+                        additionalProperties: false
+                        example:
+                          source: https://example.com
+                          url: https://example.com
+                          userAgent:
+                            browser: Chrome
+                            os: Windows
+                            device: Desktop
+                          country: US
+                          action: click
+                        description: The meta data of the response
+                      contactAttributes:
+                        anyOf:
+                          - type: object
+                            propertyNames:
+                              type: string
+                            additionalProperties:
+                              type: string
+                          - type: "null"
+                        example:
+                          attribute1: value1
+                          attribute2: value2
+                        description: The attributes of the contact
+                      singleUseId:
+                        description: The single use ID of the response
+                        type:
+                          - string
+                          - "null"
+                      language:
+                        example: en
+                        description: The language of the response
+                        type:
+                          - string
+                          - "null"
+                      displayId:
+                        description: The display ID of the response
+                        type:
+                          - string
+                          - "null"
+                      outcome:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - lowQuality
+                          - type: "null"
+                        example: null
+                        description: A reviewer's verdict on the response; null when none. A low quality
+                          response is not deleted
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     put:
       operationId: updateResponse
@@ -1429,163 +1534,179 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the response
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the response was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the response was last updated
-                    type: string
-                  finished:
-                    type: boolean
-                    example: true
-                    description: Whether the response is finished
-                  surveyId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the survey
-                  contactId:
-                    anyOf:
-                      - type: string
-                        format: cuid2
-                        pattern: ^[0-9a-z]+$
-                      - type: "null"
-                    description: The ID of the contact
-                  endingId:
-                    anyOf:
-                      - type: string
-                        format: cuid2
-                        pattern: ^[0-9a-z]+$
-                      - type: "null"
-                    description: The ID of the ending
                   data:
                     type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      anyOf:
-                        - type: string
-                        - type: number
-                        - type: array
-                          items:
-                            type: string
-                        - type: object
-                          propertyNames:
-                            type: string
-                          additionalProperties:
-                            type: string
-                    example:
-                      question1: answer1
-                      question2: 2
-                      question3:
-                        - answer3
-                        - answer4
-                      question4:
-                        subquestion1: answer5
-                    description: The data of the response
-                  variables:
-                    type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      type:
-                        - string
-                        - number
-                        - boolean
-                    example:
-                      variable1: answer1
-                      variable2: 2
-                    description: The variables of the response
-                  ttc:
-                    type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      type: number
-                    example:
-                      question1: 10
-                      question2: 20
-                    description: The TTC of the response
-                  meta:
-                    type: object
                     properties:
-                      source:
-                        example: https://example.com
-                        description: The source of the response
+                      id:
                         type: string
-                      url:
-                        example: https://example.com
-                        description: The URL of the response
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the response
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the response was created
                         type: string
-                      userAgent:
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the response was last updated
+                        type: string
+                      finished:
+                        type: boolean
+                        example: true
+                        description: Whether the response is finished
+                      surveyId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the survey
+                      contactId:
+                        anyOf:
+                          - type: string
+                            format: cuid2
+                            pattern: ^[0-9a-z]+$
+                          - type: "null"
+                        description: The ID of the contact
+                      endingId:
+                        anyOf:
+                          - type: string
+                            format: cuid2
+                            pattern: ^[0-9a-z]+$
+                          - type: "null"
+                        description: The ID of the ending
+                      data:
                         type: object
-                        properties:
-                          browser:
-                            type: string
-                          os:
-                            type: string
-                          device:
-                            type: string
-                        additionalProperties: false
-                      country:
-                        type: string
-                      action:
-                        type: string
-                    additionalProperties: false
-                    example:
-                      source: https://example.com
-                      url: https://example.com
-                      userAgent:
-                        browser: Chrome
-                        os: Windows
-                        device: Desktop
-                      country: US
-                      action: click
-                    description: The meta data of the response
-                  contactAttributes:
-                    anyOf:
-                      - type: object
                         propertyNames:
                           type: string
                         additionalProperties:
+                          anyOf:
+                            - type: string
+                            - type: number
+                            - type: array
+                              items:
+                                type: string
+                            - type: object
+                              propertyNames:
+                                type: string
+                              additionalProperties:
+                                type: string
+                        example:
+                          question1: answer1
+                          question2: 2
+                          question3:
+                            - answer3
+                            - answer4
+                          question4:
+                            subquestion1: answer5
+                        description: The data of the response
+                      variables:
+                        type: object
+                        propertyNames:
                           type: string
-                      - type: "null"
-                    example:
-                      attribute1: value1
-                      attribute2: value2
-                    description: The attributes of the contact
-                  singleUseId:
-                    description: The single use ID of the response
-                    type:
-                      - string
-                      - "null"
-                  language:
-                    example: en
-                    description: The language of the response
-                    type:
-                      - string
-                      - "null"
-                  displayId:
-                    description: The display ID of the response
-                    type:
-                      - string
-                      - "null"
-                  outcome:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - lowQuality
-                      - type: "null"
-                    example: null
-                    description: A reviewer's verdict on the response; null when none. A low quality
-                      response is not deleted
+                        additionalProperties:
+                          type:
+                            - string
+                            - number
+                            - boolean
+                        example:
+                          variable1: answer1
+                          variable2: 2
+                        description: The variables of the response
+                      ttc:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties:
+                          type: number
+                        example:
+                          question1: 10
+                          question2: 20
+                        description: The TTC of the response
+                      meta:
+                        type: object
+                        properties:
+                          source:
+                            example: https://example.com
+                            description: The source of the response
+                            type: string
+                          url:
+                            example: https://example.com
+                            description: The URL of the response
+                            type: string
+                          userAgent:
+                            type: object
+                            properties:
+                              browser:
+                                type: string
+                              os:
+                                type: string
+                              device:
+                                type: string
+                            additionalProperties: false
+                          country:
+                            type: string
+                          action:
+                            type: string
+                        additionalProperties: false
+                        example:
+                          source: https://example.com
+                          url: https://example.com
+                          userAgent:
+                            browser: Chrome
+                            os: Windows
+                            device: Desktop
+                          country: US
+                          action: click
+                        description: The meta data of the response
+                      contactAttributes:
+                        anyOf:
+                          - type: object
+                            propertyNames:
+                              type: string
+                            additionalProperties:
+                              type: string
+                          - type: "null"
+                        example:
+                          attribute1: value1
+                          attribute2: value2
+                        description: The attributes of the contact
+                      singleUseId:
+                        description: The single use ID of the response
+                        type:
+                          - string
+                          - "null"
+                      language:
+                        example: en
+                        description: The language of the response
+                        type:
+                          - string
+                          - "null"
+                      displayId:
+                        description: The display ID of the response
+                        type:
+                          - string
+                          - "null"
+                      outcome:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - lowQuality
+                          - type: "null"
+                        example: null
+                        description: A reviewer's verdict on the response; null when none. A low quality
+                          response is not deleted
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     delete:
       operationId: deleteResponse
@@ -1609,163 +1730,179 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the response
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the response was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the response was last updated
-                    type: string
-                  finished:
-                    type: boolean
-                    example: true
-                    description: Whether the response is finished
-                  surveyId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the survey
-                  contactId:
-                    anyOf:
-                      - type: string
-                        format: cuid2
-                        pattern: ^[0-9a-z]+$
-                      - type: "null"
-                    description: The ID of the contact
-                  endingId:
-                    anyOf:
-                      - type: string
-                        format: cuid2
-                        pattern: ^[0-9a-z]+$
-                      - type: "null"
-                    description: The ID of the ending
                   data:
                     type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      anyOf:
-                        - type: string
-                        - type: number
-                        - type: array
-                          items:
-                            type: string
-                        - type: object
-                          propertyNames:
-                            type: string
-                          additionalProperties:
-                            type: string
-                    example:
-                      question1: answer1
-                      question2: 2
-                      question3:
-                        - answer3
-                        - answer4
-                      question4:
-                        subquestion1: answer5
-                    description: The data of the response
-                  variables:
-                    type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      type:
-                        - string
-                        - number
-                        - boolean
-                    example:
-                      variable1: answer1
-                      variable2: 2
-                    description: The variables of the response
-                  ttc:
-                    type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      type: number
-                    example:
-                      question1: 10
-                      question2: 20
-                    description: The TTC of the response
-                  meta:
-                    type: object
                     properties:
-                      source:
-                        example: https://example.com
-                        description: The source of the response
+                      id:
                         type: string
-                      url:
-                        example: https://example.com
-                        description: The URL of the response
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the response
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the response was created
                         type: string
-                      userAgent:
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the response was last updated
+                        type: string
+                      finished:
+                        type: boolean
+                        example: true
+                        description: Whether the response is finished
+                      surveyId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the survey
+                      contactId:
+                        anyOf:
+                          - type: string
+                            format: cuid2
+                            pattern: ^[0-9a-z]+$
+                          - type: "null"
+                        description: The ID of the contact
+                      endingId:
+                        anyOf:
+                          - type: string
+                            format: cuid2
+                            pattern: ^[0-9a-z]+$
+                          - type: "null"
+                        description: The ID of the ending
+                      data:
                         type: object
-                        properties:
-                          browser:
-                            type: string
-                          os:
-                            type: string
-                          device:
-                            type: string
-                        additionalProperties: false
-                      country:
-                        type: string
-                      action:
-                        type: string
-                    additionalProperties: false
-                    example:
-                      source: https://example.com
-                      url: https://example.com
-                      userAgent:
-                        browser: Chrome
-                        os: Windows
-                        device: Desktop
-                      country: US
-                      action: click
-                    description: The meta data of the response
-                  contactAttributes:
-                    anyOf:
-                      - type: object
                         propertyNames:
                           type: string
                         additionalProperties:
+                          anyOf:
+                            - type: string
+                            - type: number
+                            - type: array
+                              items:
+                                type: string
+                            - type: object
+                              propertyNames:
+                                type: string
+                              additionalProperties:
+                                type: string
+                        example:
+                          question1: answer1
+                          question2: 2
+                          question3:
+                            - answer3
+                            - answer4
+                          question4:
+                            subquestion1: answer5
+                        description: The data of the response
+                      variables:
+                        type: object
+                        propertyNames:
                           type: string
-                      - type: "null"
-                    example:
-                      attribute1: value1
-                      attribute2: value2
-                    description: The attributes of the contact
-                  singleUseId:
-                    description: The single use ID of the response
-                    type:
-                      - string
-                      - "null"
-                  language:
-                    example: en
-                    description: The language of the response
-                    type:
-                      - string
-                      - "null"
-                  displayId:
-                    description: The display ID of the response
-                    type:
-                      - string
-                      - "null"
-                  outcome:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - lowQuality
-                      - type: "null"
-                    example: null
-                    description: A reviewer's verdict on the response; null when none. A low quality
-                      response is not deleted
+                        additionalProperties:
+                          type:
+                            - string
+                            - number
+                            - boolean
+                        example:
+                          variable1: answer1
+                          variable2: 2
+                        description: The variables of the response
+                      ttc:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties:
+                          type: number
+                        example:
+                          question1: 10
+                          question2: 20
+                        description: The TTC of the response
+                      meta:
+                        type: object
+                        properties:
+                          source:
+                            example: https://example.com
+                            description: The source of the response
+                            type: string
+                          url:
+                            example: https://example.com
+                            description: The URL of the response
+                            type: string
+                          userAgent:
+                            type: object
+                            properties:
+                              browser:
+                                type: string
+                              os:
+                                type: string
+                              device:
+                                type: string
+                            additionalProperties: false
+                          country:
+                            type: string
+                          action:
+                            type: string
+                        additionalProperties: false
+                        example:
+                          source: https://example.com
+                          url: https://example.com
+                          userAgent:
+                            browser: Chrome
+                            os: Windows
+                            device: Desktop
+                          country: US
+                          action: click
+                        description: The meta data of the response
+                      contactAttributes:
+                        anyOf:
+                          - type: object
+                            propertyNames:
+                              type: string
+                            additionalProperties:
+                              type: string
+                          - type: "null"
+                        example:
+                          attribute1: value1
+                          attribute2: value2
+                        description: The attributes of the contact
+                      singleUseId:
+                        description: The single use ID of the response
+                        type:
+                          - string
+                          - "null"
+                      language:
+                        example: en
+                        description: The language of the response
+                        type:
+                          - string
+                          - "null"
+                      displayId:
+                        description: The display ID of the response
+                        type:
+                          - string
+                          - "null"
+                      outcome:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - lowQuality
+                          - type: "null"
+                        example: null
+                        description: A reviewer's verdict on the response; null when none. A low quality
+                          response is not deleted
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /management/contacts/bulk:
     put:
@@ -1966,33 +2103,50 @@ paths:
           content:
             application/json:
               example:
-                id: ctc_01h2xce9q8p3w4x5y6z7a8b9c2
-                createdAt: 2023-01-01T12:00:00.000Z
-                workspaceId: cm01h2xce9q8p3w4x5y6z7a8b9c0
-                attributes:
-                  email: john.doe@example.com
-                  firstName: John
-                  lastName: Doe
-                  userId: h2xce9q8p3w4x5y6z7a8b9c1
+                data:
+                  id: cm01h2xce9q8p3w4x5y6z7a8b9c2
+                  createdAt: 2023-01-01T12:00:00.000Z
+                  workspaceId: cm01h2xce9q8p3w4x5y6z7a8b9c0
+                  attributes:
+                    email: john.doe@example.com
+                    firstName: John
+                    lastName: Doe
+                    userId: h2xce9q8p3w4x5y6z7a8b9c1
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                  createdAt:
-                    type: string
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                  attributes:
+                  data:
                     type: object
-                    propertyNames:
-                      type: string
-                    additionalProperties:
-                      type: string
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                      createdAt:
+                        type: string
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                      attributes:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties:
+                          type: string
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /management/contact-attribute-keys:
     get:
@@ -2159,59 +2313,75 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the contact attribute key
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the contact attribute key was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the contact attribute key was last updated
-                    type: string
-                  isUnique:
-                    type: boolean
-                    example: false
-                    description: Whether the attribute must have unique values across contacts
-                  key:
-                    type: string
-                    example: email
-                    description: The attribute identifier used in the system
-                  name:
-                    example: Email Address
-                    description: Display name for the attribute
-                    type:
-                      - string
-                      - "null"
-                  description:
-                    example: The user's email address
-                    description: Description of the attribute
-                    type:
-                      - string
-                      - "null"
-                  type:
-                    type: string
-                    enum:
-                      - default
-                      - custom
-                    example: custom
-                    description: Whether this is a default or custom attribute
-                  dataType:
-                    type: string
-                    enum:
-                      - string
-                      - number
-                      - date
-                    example: string
-                    description: The data type of the attribute (string, number, date)
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the workspace this attribute belongs to
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the contact attribute key
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the contact attribute key was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the contact attribute key was last updated
+                        type: string
+                      isUnique:
+                        type: boolean
+                        example: false
+                        description: Whether the attribute must have unique values across contacts
+                      key:
+                        type: string
+                        example: email
+                        description: The attribute identifier used in the system
+                      name:
+                        example: Email Address
+                        description: Display name for the attribute
+                        type:
+                          - string
+                          - "null"
+                      description:
+                        example: The user's email address
+                        description: Description of the attribute
+                        type:
+                          - string
+                          - "null"
+                      type:
+                        type: string
+                        enum:
+                          - default
+                          - custom
+                        example: custom
+                        description: Whether this is a default or custom attribute
+                      dataType:
+                        type: string
+                        enum:
+                          - string
+                          - number
+                          - date
+                        example: string
+                        description: The data type of the attribute (string, number, date)
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the workspace this attribute belongs to
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /management/contact-attribute-keys/{id}:
     get:
@@ -2236,59 +2406,75 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the contact attribute key
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the contact attribute key was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the contact attribute key was last updated
-                    type: string
-                  isUnique:
-                    type: boolean
-                    example: false
-                    description: Whether the attribute must have unique values across contacts
-                  key:
-                    type: string
-                    example: email
-                    description: The attribute identifier used in the system
-                  name:
-                    example: Email Address
-                    description: Display name for the attribute
-                    type:
-                      - string
-                      - "null"
-                  description:
-                    example: The user's email address
-                    description: Description of the attribute
-                    type:
-                      - string
-                      - "null"
-                  type:
-                    type: string
-                    enum:
-                      - default
-                      - custom
-                    example: custom
-                    description: Whether this is a default or custom attribute
-                  dataType:
-                    type: string
-                    enum:
-                      - string
-                      - number
-                      - date
-                    example: string
-                    description: The data type of the attribute (string, number, date)
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the workspace this attribute belongs to
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the contact attribute key
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the contact attribute key was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the contact attribute key was last updated
+                        type: string
+                      isUnique:
+                        type: boolean
+                        example: false
+                        description: Whether the attribute must have unique values across contacts
+                      key:
+                        type: string
+                        example: email
+                        description: The attribute identifier used in the system
+                      name:
+                        example: Email Address
+                        description: Display name for the attribute
+                        type:
+                          - string
+                          - "null"
+                      description:
+                        example: The user's email address
+                        description: Description of the attribute
+                        type:
+                          - string
+                          - "null"
+                      type:
+                        type: string
+                        enum:
+                          - default
+                          - custom
+                        example: custom
+                        description: Whether this is a default or custom attribute
+                      dataType:
+                        type: string
+                        enum:
+                          - string
+                          - number
+                          - date
+                        example: string
+                        description: The data type of the attribute (string, number, date)
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the workspace this attribute belongs to
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     put:
       operationId: updateContactAttributeKey
@@ -2319,59 +2505,75 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the contact attribute key
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the contact attribute key was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the contact attribute key was last updated
-                    type: string
-                  isUnique:
-                    type: boolean
-                    example: false
-                    description: Whether the attribute must have unique values across contacts
-                  key:
-                    type: string
-                    example: email
-                    description: The attribute identifier used in the system
-                  name:
-                    example: Email Address
-                    description: Display name for the attribute
-                    type:
-                      - string
-                      - "null"
-                  description:
-                    example: The user's email address
-                    description: Description of the attribute
-                    type:
-                      - string
-                      - "null"
-                  type:
-                    type: string
-                    enum:
-                      - default
-                      - custom
-                    example: custom
-                    description: Whether this is a default or custom attribute
-                  dataType:
-                    type: string
-                    enum:
-                      - string
-                      - number
-                      - date
-                    example: string
-                    description: The data type of the attribute (string, number, date)
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the workspace this attribute belongs to
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the contact attribute key
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the contact attribute key was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the contact attribute key was last updated
+                        type: string
+                      isUnique:
+                        type: boolean
+                        example: false
+                        description: Whether the attribute must have unique values across contacts
+                      key:
+                        type: string
+                        example: email
+                        description: The attribute identifier used in the system
+                      name:
+                        example: Email Address
+                        description: Display name for the attribute
+                        type:
+                          - string
+                          - "null"
+                      description:
+                        example: The user's email address
+                        description: Description of the attribute
+                        type:
+                          - string
+                          - "null"
+                      type:
+                        type: string
+                        enum:
+                          - default
+                          - custom
+                        example: custom
+                        description: Whether this is a default or custom attribute
+                      dataType:
+                        type: string
+                        enum:
+                          - string
+                          - number
+                          - date
+                        example: string
+                        description: The data type of the attribute (string, number, date)
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the workspace this attribute belongs to
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     delete:
       operationId: deleteContactAttributeKey
@@ -2395,59 +2597,75 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the contact attribute key
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the contact attribute key was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the contact attribute key was last updated
-                    type: string
-                  isUnique:
-                    type: boolean
-                    example: false
-                    description: Whether the attribute must have unique values across contacts
-                  key:
-                    type: string
-                    example: email
-                    description: The attribute identifier used in the system
-                  name:
-                    example: Email Address
-                    description: Display name for the attribute
-                    type:
-                      - string
-                      - "null"
-                  description:
-                    example: The user's email address
-                    description: Description of the attribute
-                    type:
-                      - string
-                      - "null"
-                  type:
-                    type: string
-                    enum:
-                      - default
-                      - custom
-                    example: custom
-                    description: Whether this is a default or custom attribute
-                  dataType:
-                    type: string
-                    enum:
-                      - string
-                      - number
-                      - date
-                    example: string
-                    description: The data type of the attribute (string, number, date)
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the workspace this attribute belongs to
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the contact attribute key
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the contact attribute key was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the contact attribute key was last updated
+                        type: string
+                      isUnique:
+                        type: boolean
+                        example: false
+                        description: Whether the attribute must have unique values across contacts
+                      key:
+                        type: string
+                        example: email
+                        description: The attribute identifier used in the system
+                      name:
+                        example: Email Address
+                        description: Display name for the attribute
+                        type:
+                          - string
+                          - "null"
+                      description:
+                        example: The user's email address
+                        description: Description of the attribute
+                        type:
+                          - string
+                          - "null"
+                      type:
+                        type: string
+                        enum:
+                          - default
+                          - custom
+                        example: custom
+                        description: Whether this is a default or custom attribute
+                      dataType:
+                        type: string
+                        enum:
+                          - string
+                          - number
+                          - date
+                        example: string
+                        description: The data type of the attribute (string, number, date)
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the workspace this attribute belongs to
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /management/surveys/{surveyId}/contact-links/contacts/{contactId}/:
     get:
@@ -2811,11 +3029,6 @@ paths:
                     - n8n
                     - activepieces
                   description: The source of the webhook
-                workspaceId:
-                  type: string
-                  format: cuid2
-                  pattern: ^[0-9a-z]+$
-                  description: The ID of the workspace
                 triggers:
                   minItems: 1
                   type: array
@@ -2833,13 +3046,25 @@ paths:
                     format: cuid2
                     pattern: ^[0-9a-z]+$
                   description: "The IDs of the surveys "
+                workspaceId:
+                  type: string
+                  format: cuid2
+                  pattern: ^[0-9a-z]+$
+                  description: The ID of the Workspace. Takes precedence over environmentId when
+                    both are present.
+                environmentId:
+                  deprecated: true
+                  description: Deprecated alias for workspaceId.
+                  type: string
+                  format: cuid2
+                  pattern: ^[0-9a-z]+$
               required:
                 - name
                 - url
                 - source
-                - workspaceId
                 - triggers
                 - surveyIds
+                - workspaceId
       responses:
         "201":
           description: Webhook created successfully.
@@ -2848,65 +3073,81 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the webhook
-                  name:
-                    description: The name of the webhook
-                    type:
-                      - string
-                      - "null"
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the webhook was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the webhook was last updated
-                    type: string
-                  url:
-                    type: string
-                    format: uri
-                    description: The URL of the webhook
-                  source:
-                    type: string
-                    enum:
-                      - user
-                      - zapier
-                      - make
-                      - n8n
-                      - activepieces
-                    description: The source of the webhook
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the workspace
-                  triggers:
-                    minItems: 1
-                    type: array
-                    items:
-                      type: string
-                      enum:
-                        - responseFinished
-                        - responseCreated
-                        - responseUpdated
-                    description: The triggers of the webhook
-                  surveyIds:
-                    type: array
-                    items:
-                      type: string
-                      format: cuid2
-                      pattern: ^[0-9a-z]+$
-                    description: "The IDs of the surveys "
-                  secret:
-                    description: The shared secret used to generate HMAC signatures for webhook
-                      requests
-                    type:
-                      - string
-                      - "null"
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the webhook
+                      name:
+                        description: The name of the webhook
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the webhook was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the webhook was last updated
+                        type: string
+                      url:
+                        type: string
+                        format: uri
+                        description: The URL of the webhook
+                      source:
+                        type: string
+                        enum:
+                          - user
+                          - zapier
+                          - make
+                          - n8n
+                          - activepieces
+                        description: The source of the webhook
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the workspace
+                      triggers:
+                        minItems: 1
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - responseFinished
+                            - responseCreated
+                            - responseUpdated
+                        description: The triggers of the webhook
+                      surveyIds:
+                        type: array
+                        items:
+                          type: string
+                          format: cuid2
+                          pattern: ^[0-9a-z]+$
+                        description: "The IDs of the surveys "
+                      secret:
+                        description: The shared secret used to generate HMAC signatures for webhook
+                          requests
+                        type:
+                          - string
+                          - "null"
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /management/webhooks/{id}:
     get:
@@ -2931,59 +3172,75 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the webhook
-                  name:
-                    description: The name of the webhook
-                    type:
-                      - string
-                      - "null"
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the webhook was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the webhook was last updated
-                    type: string
-                  url:
-                    type: string
-                    format: uri
-                    description: The URL of the webhook
-                  source:
-                    type: string
-                    enum:
-                      - user
-                      - zapier
-                      - make
-                      - n8n
-                      - activepieces
-                    description: The source of the webhook
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the workspace
-                  triggers:
-                    minItems: 1
-                    type: array
-                    items:
-                      type: string
-                      enum:
-                        - responseFinished
-                        - responseCreated
-                        - responseUpdated
-                    description: The triggers of the webhook
-                  surveyIds:
-                    type: array
-                    items:
-                      type: string
-                      format: cuid2
-                      pattern: ^[0-9a-z]+$
-                    description: "The IDs of the surveys "
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the webhook
+                      name:
+                        description: The name of the webhook
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the webhook was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the webhook was last updated
+                        type: string
+                      url:
+                        type: string
+                        format: uri
+                        description: The URL of the webhook
+                      source:
+                        type: string
+                        enum:
+                          - user
+                          - zapier
+                          - make
+                          - n8n
+                          - activepieces
+                        description: The source of the webhook
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the workspace
+                      triggers:
+                        minItems: 1
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - responseFinished
+                            - responseCreated
+                            - responseUpdated
+                        description: The triggers of the webhook
+                      surveyIds:
+                        type: array
+                        items:
+                          type: string
+                          format: cuid2
+                          pattern: ^[0-9a-z]+$
+                        description: "The IDs of the surveys "
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     put:
       operationId: updateWebhook
@@ -3062,59 +3319,75 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the webhook
-                  name:
-                    description: The name of the webhook
-                    type:
-                      - string
-                      - "null"
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the webhook was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the webhook was last updated
-                    type: string
-                  url:
-                    type: string
-                    format: uri
-                    description: The URL of the webhook
-                  source:
-                    type: string
-                    enum:
-                      - user
-                      - zapier
-                      - make
-                      - n8n
-                      - activepieces
-                    description: The source of the webhook
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the workspace
-                  triggers:
-                    minItems: 1
-                    type: array
-                    items:
-                      type: string
-                      enum:
-                        - responseFinished
-                        - responseCreated
-                        - responseUpdated
-                    description: The triggers of the webhook
-                  surveyIds:
-                    type: array
-                    items:
-                      type: string
-                      format: cuid2
-                      pattern: ^[0-9a-z]+$
-                    description: "The IDs of the surveys "
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the webhook
+                      name:
+                        description: The name of the webhook
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the webhook was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the webhook was last updated
+                        type: string
+                      url:
+                        type: string
+                        format: uri
+                        description: The URL of the webhook
+                      source:
+                        type: string
+                        enum:
+                          - user
+                          - zapier
+                          - make
+                          - n8n
+                          - activepieces
+                        description: The source of the webhook
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the workspace
+                      triggers:
+                        minItems: 1
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - responseFinished
+                            - responseCreated
+                            - responseUpdated
+                        description: The triggers of the webhook
+                      surveyIds:
+                        type: array
+                        items:
+                          type: string
+                          format: cuid2
+                          pattern: ^[0-9a-z]+$
+                        description: "The IDs of the surveys "
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     delete:
       operationId: deleteWebhook
@@ -3138,59 +3411,75 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the webhook
-                  name:
-                    description: The name of the webhook
-                    type:
-                      - string
-                      - "null"
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the webhook was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the webhook was last updated
-                    type: string
-                  url:
-                    type: string
-                    format: uri
-                    description: The URL of the webhook
-                  source:
-                    type: string
-                    enum:
-                      - user
-                      - zapier
-                      - make
-                      - n8n
-                      - activepieces
-                    description: The source of the webhook
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the workspace
-                  triggers:
-                    minItems: 1
-                    type: array
-                    items:
-                      type: string
-                      enum:
-                        - responseFinished
-                        - responseCreated
-                        - responseUpdated
-                    description: The triggers of the webhook
-                  surveyIds:
-                    type: array
-                    items:
-                      type: string
-                      format: cuid2
-                      pattern: ^[0-9a-z]+$
-                    description: "The IDs of the surveys "
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the webhook
+                      name:
+                        description: The name of the webhook
+                        type:
+                          - string
+                          - "null"
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the webhook was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the webhook was last updated
+                        type: string
+                      url:
+                        type: string
+                        format: uri
+                        description: The URL of the webhook
+                      source:
+                        type: string
+                        enum:
+                          - user
+                          - zapier
+                          - make
+                          - n8n
+                          - activepieces
+                        description: The source of the webhook
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the workspace
+                      triggers:
+                        minItems: 1
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - responseFinished
+                            - responseCreated
+                            - responseUpdated
+                        description: The triggers of the webhook
+                      surveyIds:
+                        type: array
+                        items:
+                          type: string
+                          format: cuid2
+                          pattern: ^[0-9a-z]+$
+                        description: "The IDs of the surveys "
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /organizations/{organizationId}/teams:
     get:
@@ -3348,28 +3637,44 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the team
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the team was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the team was last updated
-                    type: string
-                  name:
-                    type: string
-                    example: My team
-                    description: The name of the team
-                  organizationId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the organization
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the team
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the team was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the team was last updated
+                        type: string
+                      name:
+                        type: string
+                        example: My team
+                        description: The name of the team
+                      organizationId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the organization
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /organizations/{organizationId}/teams/{id}:
     get:
@@ -3401,28 +3706,44 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the team
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the team was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the team was last updated
-                    type: string
-                  name:
-                    type: string
-                    example: My team
-                    description: The name of the team
-                  organizationId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the organization
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the team
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the team was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the team was last updated
+                        type: string
+                      name:
+                        type: string
+                        example: My team
+                        description: The name of the team
+                      organizationId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the organization
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     put:
       operationId: updateTeam
@@ -3467,28 +3788,44 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the team
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the team was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the team was last updated
-                    type: string
-                  name:
-                    type: string
-                    example: My team
-                    description: The name of the team
-                  organizationId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the organization
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the team
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the team was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the team was last updated
+                        type: string
+                      name:
+                        type: string
+                        example: My team
+                        description: The name of the team
+                      organizationId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the organization
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     delete:
       operationId: deleteTeam
@@ -3519,28 +3856,44 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the team
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the team was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the team was last updated
-                    type: string
-                  name:
-                    type: string
-                    example: My team
-                    description: The name of the team
-                  organizationId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the organization
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the team
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the team was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the team was last updated
+                        type: string
+                      name:
+                        type: string
+                        example: My team
+                        description: The name of the team
+                      organizationId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the organization
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /organizations/{organizationId}/workspace-teams:
     get:
@@ -3698,7 +4051,8 @@ paths:
     post:
       operationId: createWorkspaceTeam
       summary: Create a Workspace team
-      description: Creates a Workspace team in the database.
+      description: Creates a Workspace team in the database. Provide either
+        workspaceId or projectId.
       tags:
         - Organizations API - Workspace Teams
       parameters:
@@ -3751,42 +4105,59 @@ paths:
               schema:
                 type: object
                 properties:
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the Workspace team was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the Workspace team was last updated
-                    type: string
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the Workspace
-                  projectId:
-                    deprecated: true
-                    description: Deprecated alias for workspaceId.
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                  teamId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the team
-                  permission:
-                    type: string
-                    enum:
-                      - read
-                      - readWrite
-                      - manage
-                    description: Level of access granted to the Workspace
+                  data:
+                    type: object
+                    properties:
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the Workspace team was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the Workspace team was last updated
+                        type: string
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the Workspace
+                      projectId:
+                        deprecated: true
+                        description: Deprecated alias for workspaceId.
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                      teamId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the team
+                      permission:
+                        type: string
+                        enum:
+                          - read
+                          - readWrite
+                          - manage
+                        description: Level of access granted to the Workspace
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     put:
       operationId: updateWorkspaceTeam
       summary: Update a Workspace team
-      description: Updates a Workspace team in the database.
+      description: Updates a Workspace team in the database. Provide either
+        workspaceId or projectId.
       tags:
         - Organizations API - Workspace Teams
       parameters:
@@ -3839,42 +4210,59 @@ paths:
               schema:
                 type: object
                 properties:
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the Workspace team was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the Workspace team was last updated
-                    type: string
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the Workspace
-                  projectId:
-                    deprecated: true
-                    description: Deprecated alias for workspaceId.
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                  teamId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the team
-                  permission:
-                    type: string
-                    enum:
-                      - read
-                      - readWrite
-                      - manage
-                    description: Level of access granted to the Workspace
+                  data:
+                    type: object
+                    properties:
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the Workspace team was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the Workspace team was last updated
+                        type: string
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the Workspace
+                      projectId:
+                        deprecated: true
+                        description: Deprecated alias for workspaceId.
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                      teamId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the team
+                      permission:
+                        type: string
+                        enum:
+                          - read
+                          - readWrite
+                          - manage
+                        description: Level of access granted to the Workspace
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     delete:
       operationId: deleteWorkspaceTeam
       summary: Delete a Workspace team
-      description: Deletes a Workspace team from the database.
+      description: Deletes a Workspace team from the database. Provide either
+        workspaceId or projectId in the query.
       tags:
         - Organizations API - Workspace Teams
       parameters:
@@ -3920,37 +4308,53 @@ paths:
               schema:
                 type: object
                 properties:
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the Workspace team was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the Workspace team was last updated
-                    type: string
-                  workspaceId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the Workspace
-                  projectId:
-                    deprecated: true
-                    description: Deprecated alias for workspaceId.
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                  teamId:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the team
-                  permission:
-                    type: string
-                    enum:
-                      - read
-                      - readWrite
-                      - manage
-                    description: Level of access granted to the Workspace
+                  data:
+                    type: object
+                    properties:
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the Workspace team was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the Workspace team was last updated
+                        type: string
+                      workspaceId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the Workspace
+                      projectId:
+                        deprecated: true
+                        description: Deprecated alias for workspaceId.
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                      teamId:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the team
+                      permission:
+                        type: string
+                        enum:
+                          - read
+                          - readWrite
+                          - manage
+                        description: Level of access granted to the Workspace
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
   /organizations/{organizationId}/users:
     get:
@@ -4179,57 +4583,73 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the user
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the user was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the user was last updated
-                    type: string
-                  lastLoginAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the user last logged in
-                    type: string
-                  isActive:
-                    type: boolean
-                    example: true
-                    description: Whether the user is active
-                  name:
-                    type: string
-                    minLength: 1
-                    pattern: ^[\p{L}\p{M} ',.&()\d-]+$
-                    example: John Doe
-                    description: The name of the user
-                  email:
-                    type: string
-                    maxLength: 255
-                    format: email
-                    pattern: ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
-                    example: example@example.com
-                    description: The email of the user
-                  role:
-                    type: string
-                    enum:
-                      - owner
-                      - manager
-                      - member
-                      - dashboard_viewer
-                    example: member
-                    description: The role of the user in the organization
-                  teams:
-                    example:
-                      - team1
-                      - team2
-                    description: The list of teams the user is a member of
-                    type: array
-                    items:
-                      type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the user
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the user was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the user was last updated
+                        type: string
+                      lastLoginAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the user last logged in
+                        type: string
+                      isActive:
+                        type: boolean
+                        example: true
+                        description: Whether the user is active
+                      name:
+                        type: string
+                        minLength: 1
+                        pattern: ^[\p{L}\p{M} ',.&()\d-]+$
+                        example: John Doe
+                        description: The name of the user
+                      email:
+                        type: string
+                        maxLength: 255
+                        format: email
+                        pattern: ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+                        example: example@example.com
+                        description: The email of the user
+                      role:
+                        type: string
+                        enum:
+                          - owner
+                          - manager
+                          - member
+                          - dashboard_viewer
+                        example: member
+                        description: The role of the user in the organization
+                      teams:
+                        example:
+                          - team1
+                          - team2
+                        description: The list of teams the user is a member of
+                        type: array
+                        items:
+                          type: string
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
     patch:
       operationId: updateUser
@@ -4303,57 +4723,73 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                    format: cuid2
-                    pattern: ^[0-9a-z]+$
-                    description: The ID of the user
-                  createdAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the user was created
-                    type: string
-                  updatedAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the user was last updated
-                    type: string
-                  lastLoginAt:
-                    example: 2021-01-01T00:00:00.000Z
-                    description: The date and time the user last logged in
-                    type: string
-                  isActive:
-                    type: boolean
-                    example: true
-                    description: Whether the user is active
-                  name:
-                    type: string
-                    minLength: 1
-                    pattern: ^[\p{L}\p{M} ',.&()\d-]+$
-                    example: John Doe
-                    description: The name of the user
-                  email:
-                    type: string
-                    maxLength: 255
-                    format: email
-                    pattern: ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
-                    example: example@example.com
-                    description: The email of the user
-                  role:
-                    type: string
-                    enum:
-                      - owner
-                      - manager
-                      - member
-                      - dashboard_viewer
-                    example: member
-                    description: The role of the user in the organization
-                  teams:
-                    example:
-                      - team1
-                      - team2
-                    description: The list of teams the user is a member of
-                    type: array
-                    items:
-                      type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: cuid2
+                        pattern: ^[0-9a-z]+$
+                        description: The ID of the user
+                      createdAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the user was created
+                        type: string
+                      updatedAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the user was last updated
+                        type: string
+                      lastLoginAt:
+                        example: 2021-01-01T00:00:00.000Z
+                        description: The date and time the user last logged in
+                        type: string
+                      isActive:
+                        type: boolean
+                        example: true
+                        description: Whether the user is active
+                      name:
+                        type: string
+                        minLength: 1
+                        pattern: ^[\p{L}\p{M} ',.&()\d-]+$
+                        example: John Doe
+                        description: The name of the user
+                      email:
+                        type: string
+                        maxLength: 255
+                        format: email
+                        pattern: ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+                        example: example@example.com
+                        description: The email of the user
+                      role:
+                        type: string
+                        enum:
+                          - owner
+                          - manager
+                          - member
+                          - dashboard_viewer
+                        example: member
+                        description: The role of the user in the organization
+                      teams:
+                        example:
+                          - team1
+                          - team2
+                        description: The list of teams the user is a member of
+                        type: array
+                        items:
+                          type: string
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+                    additionalProperties: false
+                required:
+                  - data
                 additionalProperties: false
 components:
   schemas:
@@ -4384,7 +4820,8 @@ components:
           type: string
           format: cuid2
           pattern: ^[0-9a-z]+$
-          description: The ID of the workspace this attribute belongs to
+          description: The ID of the workspace this attribute belongs to. Takes precedence
+            over environmentId when both are present.
         dataType:
           type: string
           enum:
@@ -4393,6 +4830,12 @@ components:
             - date
           example: string
           description: The data type of the attribute (string, number, date)
+        environmentId:
+          deprecated: true
+          description: Deprecated alias for workspaceId.
+          type: string
+          format: cuid2
+          pattern: ^[0-9a-z]+$
       required:
         - key
         - name
@@ -4979,10 +5422,65 @@ components:
     me:
       type: object
       properties:
+        workspacePermissions:
+          type: array
+          items:
+            type: object
+            properties:
+              permissions:
+                type: string
+                enum:
+                  - read
+                  - write
+                  - manage
+                description: The permissions granted for the workspace
+              workspaceId:
+                type: string
+                format: cuid2
+                pattern: ^[0-9a-z]+$
+                description: The ID of the workspace
+              workspaceName:
+                type: string
+                description: The name of the workspace
+            required:
+              - permissions
+              - workspaceId
+              - workspaceName
+            additionalProperties: false
+        environmentPermissions:
+          type: array
+          items:
+            type: object
+            properties:
+              environmentId:
+                type: string
+                description: The legacy environment ID of the workspace
+              environmentType:
+                type: string
+                const: production
+                description: The legacy environment type
+              permissions:
+                type: string
+                enum:
+                  - read
+                  - write
+                  - manage
+                description: The permissions granted for the workspace
+              projectId:
+                type: string
+                description: The workspace ID, kept as projectId for legacy consumers
+              projectName:
+                type: string
+                description: The workspace name, kept as projectName for legacy consumers
+            required:
+              - environmentId
+              - environmentType
+              - permissions
+              - projectId
+              - projectName
+            additionalProperties: false
         organizationId:
           type: string
-          format: cuid2
-          pattern: ^[0-9a-z]+$
         organizationAccess:
           type: object
           properties:
@@ -5022,29 +5520,11 @@ components:
           required:
             - accessControl
           additionalProperties: false
-        workspaces:
-          type: array
-          items:
-            type: object
-            properties:
-              permission:
-                type: string
-                enum:
-                  - read
-                  - write
-                  - manage
-              workspaceId:
-                type: string
-                format: cuid2
-                pattern: ^[0-9a-z]+$
-            required:
-              - permission
-              - workspaceId
-            additionalProperties: false
       required:
+        - workspacePermissions
+        - environmentPermissions
         - organizationId
         - organizationAccess
-        - workspaces
       additionalProperties: false
     response:
       type: object

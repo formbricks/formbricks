@@ -173,9 +173,11 @@ const v1ClientEndpoints = {
           content: {
             "application/json": {
               example: {
-                workspaceId: "ws_01h2xce9q8p3w4x5y6z7a8b9c0",
-                environmentId: "env_01h2xce9q8p3w4x5y6z7a8b9c0",
-                state: "active",
+                data: {
+                  data: { surveys: [], actionClasses: [], workspace: { id: "ws123" } },
+                  expiresAt: "2026-01-01T01:00:00.000Z",
+                  serverTime: "2026-01-01T00:00:00.000Z",
+                },
               },
               schema: { type: "object" },
             },

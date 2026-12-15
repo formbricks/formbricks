@@ -5,7 +5,7 @@ import {
   ZContactAttributeKeyIdSchema,
   ZContactAttributeKeyUpdateSchema,
 } from "@/modules/api/v2/management/contact-attribute-keys/[contactAttributeKeyId]/types/contact-attribute-keys";
-import { makePartialSchema } from "@/modules/api/v2/types/openapi-response";
+import { makePartialSchema, responseSchema } from "@/modules/api/v2/types/openapi-response";
 
 export const getContactAttributeKeyEndpoint: ZodOpenApiOperationObject = {
   operationId: "getContactAttributeKey",
@@ -22,7 +22,7 @@ export const getContactAttributeKeyEndpoint: ZodOpenApiOperationObject = {
       description: "Contact attribute key retrieved successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZContactAttributeKey),
+          schema: responseSchema(makePartialSchema(ZContactAttributeKey)),
         },
       },
     },
@@ -53,7 +53,7 @@ export const updateContactAttributeKeyEndpoint: ZodOpenApiOperationObject = {
       description: "Contact attribute key updated successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZContactAttributeKey),
+          schema: responseSchema(makePartialSchema(ZContactAttributeKey)),
         },
       },
     },
@@ -75,7 +75,7 @@ export const deleteContactAttributeKeyEndpoint: ZodOpenApiOperationObject = {
       description: "Contact attribute key deleted successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZContactAttributeKey),
+          schema: responseSchema(makePartialSchema(ZContactAttributeKey)),
         },
       },
     },

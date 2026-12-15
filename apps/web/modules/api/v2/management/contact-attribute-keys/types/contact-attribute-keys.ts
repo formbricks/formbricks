@@ -31,6 +31,13 @@ export const ZContactAttributeKeyInput = ZContactAttributeKey.pick({
 })
   .extend({
     dataType: ZContactAttributeKey.shape.dataType.optional(),
+    workspaceId: ZContactAttributeKey.shape.workspaceId.describe(
+      "The ID of the workspace this attribute belongs to. Takes precedence over environmentId when both are present."
+    ),
+    environmentId: z.cuid2().optional().meta({
+      deprecated: true,
+      description: "Deprecated alias for workspaceId.",
+    }),
   })
   .superRefine((data, ctx) => {
     // Enforce safe identifier format for key
@@ -65,7 +72,15 @@ export const ZContactAttributeKeyCreateInput = ZContactAttributeKey.pick({
   description: true,
 })
   .extend({
-    workspaceId: z.cuid2(),
+    workspaceId: z
+      .cuid2()
+      .describe(
+        "The ID of the workspace this attribute belongs to. Takes precedence over environmentId when both are present."
+      ),
+    environmentId: z.cuid2().optional().meta({
+      deprecated: true,
+      description: "Deprecated alias for workspaceId.",
+    }),
     dataType: ZContactAttributeKey.shape.dataType.optional(),
   })
   .superRefine((data, ctx) => {

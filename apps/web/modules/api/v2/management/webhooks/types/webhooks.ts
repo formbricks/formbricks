@@ -37,7 +37,13 @@ export const ZWebhookCreateInput = ZWebhook.pick({
   triggers: true,
   surveyIds: true,
 }).extend({
-  workspaceId: z.cuid2(),
+  workspaceId: z
+    .cuid2()
+    .describe("The ID of the Workspace. Takes precedence over environmentId when both are present."),
+  environmentId: z.cuid2().optional().meta({
+    deprecated: true,
+    description: "Deprecated alias for workspaceId.",
+  }),
 });
 
 export type TWebhookCreateInput = z.infer<typeof ZWebhookCreateInput>;

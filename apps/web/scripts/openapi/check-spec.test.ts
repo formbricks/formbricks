@@ -82,11 +82,16 @@ describe("v2 OpenAPI spec checker", () => {
     }
   });
 
-  test("lint runs the v2 spec check", () => {
+  test("lint runs the v2 spec check in check mode", () => {
     const rootPackage = JSON.parse(readFileSync(resolve(scriptDir, "../../../../package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    const webPackage = JSON.parse(readFileSync(resolve(scriptDir, "../../package.json"), "utf8")) as {
       scripts: Record<string, string>;
     };
 
     expect(rootPackage.scripts.lint).toContain("pnpm api:v2:check");
+    expect(rootPackage.scripts["api:v2:check"]).toBe("./apps/web/scripts/openapi/generate.sh --check");
+    expect(webPackage.scripts["generate-api-specs"]).toBe("./scripts/openapi/generate.sh");
   });
 });

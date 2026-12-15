@@ -25,14 +25,21 @@ if [ "$check" -eq 2 ]; then
   exit 2
 fi
 
-work_dir="$(mktemp -d "${TMPDIR:-/tmp}/formbricks-openapi-v2.XXXXXX")"
-trap 'rm -rf "$work_dir"' 0
+mkdir -p "$APPS_WEB_DIR/dist"
+work_dir="$(mktemp -d "$APPS_WEB_DIR/dist/formbricks-openapi-v2.XXXXXX")"
+trap 'rm -rf "$work_dir"; rmdir "$APPS_WEB_DIR/dist" 2>/dev/null || true' 0
 trap 'exit 1' HUP INT TERM
 openapi_document="$work_dir/openapi-document.yml"
 generated="$work_dir/openapi.yml"
 
 DATABASE_ENUMS="$PROJECT_ROOT/packages/database/generated/prisma/enums.ts"
+needs_prisma_generate=0
 if [ ! -f "$DATABASE_ENUMS" ]; then
+  needs_prisma_generate=1
+elif [ -n "$(find "$PROJECT_ROOT/packages/database/schema" -type f -name '*.prisma' -newer "$DATABASE_ENUMS" -print)" ]; then
+  needs_prisma_generate=1
+fi
+if [ "$needs_prisma_generate" -eq 1 ]; then
   echo "Generating Prisma enums used by the database zod schemas..."
   (
     cd "$PROJECT_ROOT/packages/database"
@@ -40,16 +47,17 @@ if [ ! -f "$DATABASE_ENUMS" ]; then
   )
 fi
 
+build_dir="$work_dir/build"
 echo "Building OpenAPI document generator..."
 (
   cd "$APPS_WEB_DIR"
-  pnpm exec vite build --config scripts/openapi/vite.config.ts
+  pnpm exec vite build --config scripts/openapi/vite.config.ts --outDir "$build_dir" --emptyOutDir
 )
 
 echo "Generating OpenAPI YAML..."
 (
   cd "$APPS_WEB_DIR"
-  pnpm exec node dist/openapi/openapi-document.mjs
+  pnpm exec node "$build_dir/openapi-document.mjs"
 ) > "$openapi_document"
 
 # The client API paths live outside the zod-openapi document and are merged in here.

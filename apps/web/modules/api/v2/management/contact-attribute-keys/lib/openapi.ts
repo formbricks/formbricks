@@ -9,7 +9,11 @@ import {
   ZContactAttributeKeyInput,
   ZGetContactAttributeKeysFilter,
 } from "@/modules/api/v2/management/contact-attribute-keys/types/contact-attribute-keys";
-import { makePartialSchema, responseWithMetaSchema } from "@/modules/api/v2/types/openapi-response";
+import {
+  makePartialSchema,
+  responseSchema,
+  responseWithMetaSchema,
+} from "@/modules/api/v2/types/openapi-response";
 
 export const getContactAttributeKeysEndpoint: ZodOpenApiOperationObject = {
   operationId: "getContactAttributeKeys",
@@ -50,7 +54,7 @@ export const createContactAttributeKeyEndpoint: ZodOpenApiOperationObject = {
       description: "Contact attribute key created successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZContactAttributeKey),
+          schema: responseSchema(makePartialSchema(ZContactAttributeKey)),
         },
       },
     },
