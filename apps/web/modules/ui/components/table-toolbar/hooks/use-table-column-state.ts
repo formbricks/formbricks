@@ -7,7 +7,7 @@ import { reconcileColumnOrder, reconcileColumnVisibility } from "../lib/column-s
 const readJson = (key: string): unknown => {
   try {
     const raw = globalThis.window.localStorage.getItem(key);
-    return raw === null ? null : (JSON.parse(raw) as unknown);
+    return raw === null ? null : JSON.parse(raw);
   } catch {
     return null;
   }

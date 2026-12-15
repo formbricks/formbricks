@@ -38,7 +38,7 @@ function parseLine(line: string): unknown {
   if (trimmed.length === 0) return null;
 
   try {
-    return JSON.parse(trimmed) as unknown;
+    return JSON.parse(trimmed);
   } catch {
     return null;
   }
