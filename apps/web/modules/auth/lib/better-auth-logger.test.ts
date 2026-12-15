@@ -1,3 +1,4 @@
+import { BetterAuthError } from "@better-auth/core/error";
 import * as Sentry from "@sentry/nextjs";
 import { APIError } from "better-auth/api";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -84,7 +85,10 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     log("error", "Failed to create user", apiError);
 
     expect(Sentry.captureException).not.toHaveBeenCalled();
-    expect(contextLoggerMock.error).toHaveBeenCalledWith({ errorType: "Error" }, "Failed to create user");
+    expect(contextLoggerMock.error).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "APIError" }),
+      "Failed to create user"
+    );
   });
 
   test("captures an APIError answered as a 500, tagged with its code (an unreadable 2FA setup)", () => {
@@ -142,7 +146,7 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     expect(contextLoggerMock.warn).toHaveBeenCalledWith("account isn't linked");
   });
 
-  test("preserves only an allowlisted warn-level error summary in application logs", () => {
+  test("logs only the name, frames and Prisma code of a warn-level cause", () => {
     const dbError = Object.assign(new Error("Connection for admin@example.com included token-secret"), {
       code: "P1001",
       databaseUrl: "postgres://user:password-secret@db.example.com/formbricks",
@@ -154,8 +158,10 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     expect(Sentry.captureException).not.toHaveBeenCalled();
     // Exactly one line: an extra raw-error log would pass the checks below (Error.message isn't enumerable).
     expect(contextLoggerMock.warn).toHaveBeenCalledOnce();
+    // The fixture's stack doesn't start with the real header, so no line is trusted as a frame: only the
+    // name and the Prisma code survive.
     expect(contextLoggerMock.warn).toHaveBeenCalledWith(
-      { errorType: "Error", errorCode: "P1001" },
+      { errName: "Error", errorCode: "P1001" },
       "OAuth resource seed for [redacted]@example.com failed"
     );
     expect(JSON.stringify(contextLoggerMock.warn.mock.calls)).not.toMatch(
@@ -165,9 +171,9 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
 
   /**
    * ENG-2779: self-hosters have no Sentry, so the application log is their only copy of an auth fault.
-   * The error branch carries the same allowlisted summary the warn branch does, never the raw Error.
+   * The error branch carries the same summary the warn branch does, never the raw Error.
    */
-  test("preserves only an allowlisted error-level error summary in application logs", () => {
+  test("logs only the name, frames and Prisma code of an error-level cause", () => {
     const dbError = Object.assign(new Error("Connection for admin@example.com included token-secret"), {
       code: "P1001",
       databaseUrl: "postgres://user:password-secret@db.example.com/formbricks",
@@ -178,7 +184,7 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
 
     expect(contextLoggerMock.error).toHaveBeenCalledOnce();
     expect(contextLoggerMock.error).toHaveBeenCalledWith(
-      { errorType: "Error", errorCode: "P1001" },
+      { errName: "Error", errorCode: "P1001" },
       "Better auth was unable to query [redacted]@example.com's account"
     );
     expect(JSON.stringify(contextLoggerMock.error.mock.calls)).not.toMatch(
@@ -186,14 +192,77 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     );
   });
 
-  test("keeps the error type of a recognised fault and reduces any other to Error", () => {
+  /**
+   * ENG-7465: the faults that reach these branches are Better Auth's own classes (`BetterAuthError`,
+   * `StateError`, `APIError`), so each level has to carry the cause's real name and the frames that say
+   * where it was thrown — never the message, which can hold an upstream provider's credentials.
+   */
+  test.each(["error", "warn"] as const)(
+    "a %s-level log carries the cause's name and frames, never its message",
+    (level) => {
+      const cause = new TypeError("token exchange failed for client_secret=provider-secret");
+
+      log(level, "Better Auth fault", cause);
+
+      const levelLogger = contextLoggerMock[level];
+      expect(levelLogger).toHaveBeenCalledOnce();
+      const [context, label] = levelLogger.mock.calls[0];
+      expect(label).toBe("Better Auth fault");
+      expect(context).toEqual({ errName: "TypeError", errStack: expect.any(String) });
+      const { errStack } = context as { errStack: string };
+      // Every line is a frame, and they point at this file — the location a self-hoster needs.
+      expect(errStack.split("\n").every((line) => /^\s+at /.test(line))).toBe(true);
+      expect(errStack).toContain("better-auth-logger.test.ts");
+      expect(JSON.stringify(levelLogger.mock.calls)).not.toContain("provider-secret");
+    }
+  );
+
+  /**
+   * Better Auth's own `BetterAuthError` sets `stack = ""`, so it has no frames of its own. Where it
+   * wraps an underlying fault, that fault's name and frames are the throw site a self-hoster needs.
+   */
+  test.each(["error", "warn"] as const)(
+    "a %s-level BetterAuthError logs its class and its wrapped cause's frames, never a message",
+    (level) => {
+      const inner = new TypeError("adapter failed for client_secret=inner-secret");
+      const cause = new BetterAuthError("token exchange failed for client_secret=provider-secret", {
+        cause: inner,
+      });
+
+      log(level, "Better Auth fault", cause);
+
+      const levelLogger = contextLoggerMock[level];
+      expect(levelLogger).toHaveBeenCalledOnce();
+      const [context] = levelLogger.mock.calls[0];
+      expect(context).toEqual({
+        errName: "BetterAuthError",
+        causeErrName: "TypeError",
+        causeErrStack: expect.stringContaining("better-auth-logger.test.ts"),
+      });
+      const serialized = JSON.stringify(levelLogger.mock.calls);
+      expect(serialized).not.toContain("provider-secret");
+      expect(serialized).not.toContain("inner-secret");
+    }
+  );
+
+  test("a BetterAuthError without a wrapped cause logs its class alone", () => {
+    log("error", "Better Auth fault", new BetterAuthError("no cause for admin@example.com"));
+
+    expect(contextLoggerMock.error).toHaveBeenCalledWith({ errName: "BetterAuthError" }, "Better Auth fault");
+  });
+
+  test("keeps each fault's own name, including Better Auth's classes", () => {
     log("error", "TypeError", new TypeError("Cannot read properties of null (reading 'id')"));
     log("error", "Failed to create user", new APIError("UNPROCESSABLE_ENTITY", { message: "nope" }));
 
-    expect(contextLoggerMock.error).toHaveBeenNthCalledWith(1, { errorType: "TypeError" }, "TypeError");
+    expect(contextLoggerMock.error).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ errName: "TypeError" }),
+      "TypeError"
+    );
     expect(contextLoggerMock.error).toHaveBeenNthCalledWith(
       2,
-      { errorType: "Error" },
+      expect.objectContaining({ errName: "APIError" }),
       "Failed to create user"
     );
   });
@@ -203,7 +272,11 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
 
     log("error", deadlock as unknown as string);
 
-    expect(contextLoggerMock.error).toHaveBeenCalledWith({ errorType: "Error" }, "Better Auth error");
+    expect(contextLoggerMock.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Better Auth error"
+    );
+    expect(JSON.stringify(contextLoggerMock.error.mock.calls)).not.toContain("admin@example.com");
   });
 
   // With an Error that an error-level entry would capture, so neither level can capture on it.

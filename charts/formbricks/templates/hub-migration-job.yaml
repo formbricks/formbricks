@@ -24,7 +24,7 @@ metadata:
 spec:
   ttlSecondsAfterFinished: {{ .Values.hub.migration.ttlSecondsAfterFinished | default 300 }}
   backoffLimit: {{ .Values.hub.migration.backoffLimit | default 3 }}
-  activeDeadlineSeconds: {{ .Values.hub.migration.activeDeadlineSeconds | default 900 }}
+  activeDeadlineSeconds: {{ .Values.hub.migration.activeDeadlineSeconds | default 3600 }}
   template:
     metadata:
       labels:

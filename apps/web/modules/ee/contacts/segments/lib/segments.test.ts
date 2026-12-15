@@ -588,6 +588,21 @@ describe("Segment Service Tests", () => {
       });
     });
 
+    test("reads through a transaction it is given (ENG-7797)", async () => {
+      const tx = { survey: { findMany: vi.fn().mockResolvedValue([{ id: "survey_known" }]) } };
+
+      await expect(
+        getExistingWorkspaceSurveyIds(
+          "ws_tx",
+          ["survey_known"],
+          ALL_SEGMENT_SURVEY_REFS,
+          tx as unknown as Prisma.TransactionClient
+        )
+      ).resolves.toEqual(new Set(["survey_known"]));
+      expect(tx.survey.findMany).toHaveBeenCalledOnce();
+      expect(prisma.survey.findMany).not.toHaveBeenCalled();
+    });
+
     test("short-circuits to an empty set without querying when no ids are given", async () => {
       const result = await getExistingWorkspaceSurveyIds("ws_1", [], ALL_SEGMENT_SURVEY_REFS);
 
@@ -1881,6 +1896,29 @@ describe("Segment Service Tests", () => {
         },
         select: { id: true },
       });
+    });
+
+    // ENG-7797: a write's re-check under its locks reads through its transaction, never the global client.
+    test("reads the directory and the surveys through a transaction it is given", async () => {
+      const tx = {
+        workspace: { findUnique: vi.fn().mockResolvedValue({ contactDirectory: { id: directoryId } }) },
+        survey: { findMany: vi.fn().mockResolvedValue([{ id: "s-other" }]) },
+      };
+
+      await expect(
+        getOtherWorkspaceSurveyIds(workspaceId, ["s-other"], tx as unknown as Prisma.TransactionClient)
+      ).resolves.toEqual(["s-other"]);
+      expect(tx.workspace.findUnique).toHaveBeenCalledWith({
+        where: { id: workspaceId },
+        select: { contactDirectory: { select: { id: true } } },
+      });
+      expect(tx.survey.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ workspace: { contactDirectoryId: directoryId } }),
+        })
+      );
+      expect(getWorkspaceContactDirectory).not.toHaveBeenCalled();
+      expect(prisma.survey.findMany).not.toHaveBeenCalled();
     });
 
     test("asks nothing for no ids or a workspace with no directory", async () => {

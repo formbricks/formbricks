@@ -154,6 +154,8 @@ const ISSUE_MESSAGES: Record<
   },
   text_not_split: (issue, t) =>
     t("workspace.surveys.import.issues.text_not_split", { cell: param(issue, "cell") }),
+  consent_label_from_headline: (_issue, t) =>
+    t("workspace.surveys.import.issues.consent_label_from_headline"),
   lines_unread: (issue, t) => t("workspace.surveys.import.issues.lines_unread", { count: count(issue) }),
   file_encoding: (issue, t) =>
     t("workspace.surveys.import.issues.file_encoding", {

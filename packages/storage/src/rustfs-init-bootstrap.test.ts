@@ -301,6 +301,6 @@ describe("docker/formbricks.sh RustFS bootstrap", () => {
           RUSTFS_POLICY_NAME: "formbricks-app-policy",
         },
       })
-    ).toThrow();
+    ).toThrow(`Command failed: ${generatedScriptPath}`);
   });
 });

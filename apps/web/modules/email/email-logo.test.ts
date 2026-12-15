@@ -181,8 +181,7 @@ describe.each(teamSenders)("%s logo (ENG-7916)", (_name, organizationId, send) =
 describe("sendResponseFinishedEmail logo (ENG-7964)", () => {
   const sendWith = (logo: TTeamEmailLogo) =>
     sendResponseFinishedEmail(
-      "ada@example.com",
-      "en-US",
+      { email: "ada@example.com", locale: "en-US" },
       "workspace",
       { id: "org", logo },
       survey,

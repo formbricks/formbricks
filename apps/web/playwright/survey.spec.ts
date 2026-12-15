@@ -8,6 +8,7 @@ import { getTextContent } from "@formbricks/types/surveys/validation";
 import { surveys } from "@/playwright/utils/mock";
 import { test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
+import { clickUntilVisible } from "./utils/click-until";
 import * as helper from "./utils/helper";
 import { createSurvey, createSurveyFromScratch, createSurveyWithLogic } from "./utils/helper";
 import { buildKitchenSinkQuestions, i18nValue } from "./utils/kitchen-sink";
@@ -85,8 +86,10 @@ test.describe("Survey authoring", () => {
         ["Eng", "English", 0],
         ["German", "German", 1],
       ] as const) {
-        await page.getByRole("button", { name: "Edit languages" }).click();
-        await page.getByRole("button", { name: "Add language" }).click();
+        // The page paints "Edit languages" before it hydrates, and a first click that lands earlier is dropped.
+        const addLanguage = page.getByRole("button", { name: "Add language" });
+        await clickUntilVisible(page.getByRole("button", { name: "Edit languages" }), addLanguage);
+        await addLanguage.click();
         await page.getByRole("button", { name: "Select" }).click();
         await page.getByRole("textbox", { name: "Search items" }).fill(search);
         await page.getByText(name, { exact: true }).nth(match).click();
@@ -1156,7 +1159,6 @@ test.describe("Renaming an option on a live survey (ADR 0069)", () => {
 
     await test.step("the option's text is locked until the editor confirms the unlock", async () => {
       await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/edit`);
-      await page.getByText(headline).first().click();
       await expect(firstOption).toBeDisabled();
 
       await page.getByTestId("published-lock-optionText").first().click();

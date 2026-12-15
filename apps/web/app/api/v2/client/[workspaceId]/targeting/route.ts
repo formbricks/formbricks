@@ -1,12 +1,15 @@
+import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { SDK_PAYLOAD_CACHE_CONTROL } from "@/app/api/v1/client/[workspaceId]/environment/lib/cached-state";
+import {
+  SDK_PAYLOAD_CACHE_CONTROL,
+  readClientPayload,
+} from "@/app/api/v1/client/[workspaceId]/environment/lib/cached-state";
 import { readSdkClient } from "@/app/api/v1/client/[workspaceId]/environment/lib/sdk-client";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { getTargetingList } from "./lib/targeting-list";
 
 export { OPTIONS } from "@/app/api/v1/client/[workspaceId]/environment/route";
@@ -25,14 +28,16 @@ export const GET = withV1ApiWrapper({
         return { response: responses.badRequestResponse("Invalid ID format", undefined, true) };
       }
 
-      // Accepts an environment id too, like every client route.
-      const resolved = await resolveClientApiIds(idParam);
-      if (!resolved) {
+      // Accepts an environment id too, like every client route. A warm request skips the workspace
+      // lookup (ENG-3703).
+      const found = await readClientPayload(idParam, createCacheKey.workspace.targeting, getTargetingList);
+      if (!found) {
         return { response: responses.notFoundResponse("Workspace", idParam) };
       }
-      const { workspaceId } = resolved;
-
-      const { data } = await getTargetingList(workspaceId);
+      const {
+        workspaceId,
+        payload: { data },
+      } = found;
 
       // Samples traffic once a minute per URL behind the CDN, like the environment route's line.
       const sdkClient = readSdkClient(new URL(req.url).searchParams);

@@ -3,12 +3,15 @@ name: E2E Tests
 on:
   workflow_call:
     secrets:
+      DEVELOPMENT_LICENSE_KEY:
+        required: false
       ENTERPRISE_LICENSE_KEY:
-        required: true
+        required: false
       # A restricted key for the Stripe sandbox staging uses (never a live key). billing.spec.ts reads the
-      # price catalog and opens Checkout Sessions with it; it never completes a payment.
+      # price catalog and opens Checkout Sessions with it; it never completes a payment. Optional because
+      # forks and Dependabot PRs do not receive it. Other runs fail if it is empty.
       E2E_STRIPE_SECRET_KEY:
-        required: true
+        required: false
       # A secret added here must also be named in pr.yml's e2e-test job: the caller does not
       # `inherit`, so an unnamed optional secret arrives empty and a required one fails the call.
   workflow_dispatch:
@@ -40,6 +43,10 @@ jobs:
     # Still half the previous 60, which let a stalled `playwright install` sit on the
     # merge queue for the better part of an hour.
     timeout-minutes: 30
+    # Forks and Dependabot PRs lack the Stripe sandbox secret. Forks also lack a license.
+    env:
+      E2E_IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
+      E2E_IS_DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     services:
       postgres:
         image: pgvector/pgvector@sha256:9ae02a756ba16a2d69dd78058e25915e36e189bb36ddf01ceae86390d7ed786a
@@ -65,13 +72,14 @@ jobs:
       # which run on ubuntu-24.04, are still audited. Enabling StepSecurity's third-party runner support
       # for the organization would close the gap.
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
           # This is a literal block, so every line below is an endpoint — no comments inside it.
           # Docker Hub serves every container image used by this workflow.
           allowed-endpoints: |
             ee.formbricks.com:443
+            staging.ee.formbricks.com:443
             api.stripe.com:443
             registry-1.docker.io:443
             docker.io:443
@@ -92,7 +100,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js (version from .nvmrc)
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
           cache: "pnpm"
@@ -106,8 +114,11 @@ jobs:
         shell: bash
 
       - name: Fill ENTERPRISE_LICENSE_KEY and E2E_TESTING in .env
+        env:
+          DEVELOPMENT_LICENSE_KEY: ${{ secrets.DEVELOPMENT_LICENSE_KEY }}
+          ENTERPRISE_LICENSE_KEY: ${{ secrets.ENTERPRISE_LICENSE_KEY }}
         run: |
-          sed -i "s/ENTERPRISE_LICENSE_KEY=.*/ENTERPRISE_LICENSE_KEY=${{ secrets.ENTERPRISE_LICENSE_KEY }}/" .env
+          bash "$RUNNER_TEMP/formbricks-ci/configure-ci-license.sh"
           sed -i "s|REDIS_URL=.*|REDIS_URL=redis://localhost:6379|" .env
           sed -i "s|AUTHZED_CONSISTENCY=.*|AUTHZED_CONSISTENCY=fully_consistent|" .env
           echo "" >> .env
@@ -402,13 +413,13 @@ jobs:
         shell: bash
 
       - name: Check for Enterprise License
+        if: env.E2E_IS_FORK != 'true'
         run: |
           LICENSE_KEY=$(grep '^ENTERPRISE_LICENSE_KEY=' .env | cut -d'=' -f2-)
           if [ -z "$LICENSE_KEY" ]; then
             echo "::error::ENTERPRISE_LICENSE_KEY in .env is empty. Please check your secret configuration."
             exit 1
           fi
-          echo "License key length: ${#LICENSE_KEY}"
 
       - name: Disable rate limiting for E2E tests
         run: |
@@ -418,7 +429,7 @@ jobs:
 
       - name: Run App
         run: |
-          echo "Starting app with enterprise license..."
+          echo "Starting app..."
           NODE_ENV=test pnpm start --filter=@formbricks/web | tee app.log 2>&1 &
           sleep 10  # Optional: gives some buffer for the app to start
           for attempt in {1..10}; do
@@ -441,6 +452,7 @@ jobs:
       # override what is already set. POSTHOG_KEY is emptied so the billing A/B flags always resolve to
       # control (`a-b_billing_plan-comparison-table`, `a-b_billing_shorten-trial-days`).
       - name: Run Cloud App
+        if: env.E2E_IS_FORK != 'true' && env.E2E_IS_DEPENDABOT != 'true'
         env:
           STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
         run: |
@@ -511,7 +523,17 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
           PLAYWRIGHT_CLOUD_BASE_URL: http://localhost:3001
         run: |
-          pnpm test:e2e
+          # Forks have neither license nor Stripe secrets. Use seeded users
+          # for password reset and public surveys. Open signup needs multi-org.
+          if [ "${E2E_IS_FORK}" = "true" ]; then
+            pnpm test:e2e --project=chromium password-reset.spec.ts link-survey-responses.spec.ts
+          elif [ "${E2E_IS_DEPENDABOT}" = "true" ]; then
+            # No Stripe secret on Dependabot PRs: skip the cloud-only billing project, which the
+            # merge queue runs with the secret before the change lands.
+            pnpm test:e2e --project=chromium --project=chromium-timing --project=firefox-csp
+          else
+            pnpm test:e2e
+          fi
 
       - name: Verify AuthZed CI outbox worker
         if: always() && steps.authzed-worker-start.outcome == 'success'
