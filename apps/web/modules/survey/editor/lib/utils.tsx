@@ -702,15 +702,23 @@ const getBooleanValueProps = (
  *
  * They differ solely in how the list is built, so the shared shape lives here rather than being
  * written out three times: no free-text input, no Embedded Data, every option static.
+ *
+ * A Hidden option (ENG-7035) stays in the list, at its place and under its own label, so a condition
+ * saved before it was hidden still shows its value; a "Hidden" badge says no respondent can pick it.
+ * Only `meta.type` is copied onto the stored operand, so the badge never reaches the condition.
  */
 const toStaticChoiceProps = (
   t: TFunction,
-  choices: { label: string; value: string | number; imgSrc?: string }[]
+  choices: { label: string; value: string | number; imgSrc?: string; hidden?: boolean }[]
 ): TConditionValueProps => ({
   show: true,
   showInput: false,
   options: toOperandGroups(t, {
-    choices: choices.map((choice) => ({ ...choice, meta: { type: "static" } })),
+    choices: choices.map(({ hidden, ...choice }): TComboboxOption => {
+      const meta: Record<string, string> = { type: "static" };
+      if (hidden) meta.badge = t("common.hidden");
+      return { ...choice, meta };
+    }),
   }),
 });
 
@@ -787,6 +795,7 @@ const getElementMatchValueProps = (
           .map((choice) => ({
             label: getLocalizedValue(choice.label, "default"),
             value: choice.id,
+            hidden: choice.hidden,
           }))
       );
     }
@@ -798,6 +807,7 @@ const getElementMatchValueProps = (
           imgSrc: choice.imageUrl,
           label: `${t("common.picture")} ${idx + 1}`,
           value: choice.id,
+          hidden: choice.hidden,
         }))
       );
 
@@ -850,6 +860,7 @@ const getElementMatchValueProps = (
         selectedElement.columns.map((column, colIdx) => ({
           label: getLocalizedValue(column.label, "default"),
           value: colIdx.toString(),
+          hidden: column.hidden,
         }))
       );
 
