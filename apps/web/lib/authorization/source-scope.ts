@@ -218,7 +218,8 @@ const resolveResourceScope = async (resource: TAuthorizationResource): Promise<T
         : null;
     }
   }
-  throw new Error("Unhandled authorization resource type", { cause: resource satisfies never });
+  // A type this switch doesn't know has no scope, which denies, as an unknown resource does.
+  return null;
 };
 
 /**

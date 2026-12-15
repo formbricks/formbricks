@@ -89,7 +89,7 @@ const rowCondition = (filter: TV3ContactAttributeFilter): ContactAttributeWhereI
     case "isNotSet":
       return setCondition(filter);
   }
-  throw new Error("Unhandled date filter operator", { cause: filter satisfies never });
+  throw new Error("Unhandled attribute filter operator", { cause: filter satisfies never });
 };
 
 /**

@@ -102,7 +102,9 @@ describe("buildAttributeFilterCondition — date", () => {
 describe("buildAttributeFilterCondition — outside the parsed shape", () => {
   // The query parser never produces these; the builder refuses them rather than filtering on nothing.
   test("throws on a date operator it does not know", () => {
-    expect(() => buildAttributeFilterCondition(date("contains"))).toThrow("Unhandled date filter operator");
+    expect(() => buildAttributeFilterCondition(date("contains"))).toThrow(
+      "Unhandled attribute filter operator"
+    );
   });
 
   test("throws on a data type it does not know", () => {
