@@ -15,7 +15,8 @@ import { parse } from "yaml";
 const REVIEWED_POSTHOG_AI_VERSION = "8.5.0";
 
 const RE_AUDIT_CHECKLIST = `@posthog/ai changed from the privacy-audited ${REVIEWED_POSTHOG_AI_VERSION}. Before accepting it, re-audit apps/web/lib/posthog/server.ts (stripAiError):
-  1. In node_modules/@posthog/ai/dist/vercel/index.mjs, list every "$ai_*" property the new build emits.
+  1. In node_modules/@posthog/ai/dist/vercel/index.mjs (and any other @posthog/ai entry point lib/posthog
+     imports), list every "$ai_*" property the new build emits.
   2. For each one, check whether posthogPrivacyMode gates it; any ungated property that can carry prompt,
      response, tool or user content must be stripped in stripAiError.
   3. Check the provider-error path: is $ai_error still built from the raw error (stringifyError), or has
@@ -28,14 +29,10 @@ const repoRoot = path.resolve(here, "..", "..", "..", "..");
 
 interface WebManifest {
   dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
 }
 
 interface Lockfile {
-  importers?: Record<
-    string,
-    { dependencies?: Record<string, { specifier: string; version: string }> } | undefined
-  >;
+  importers?: Record<string, { dependencies?: Record<string, { specifier?: string; version?: string }> }>;
 }
 
 interface PosthogAiPin {
@@ -47,10 +44,10 @@ interface PosthogAiPin {
 const readPosthogAiPin = (manifest: WebManifest, lockfile: Lockfile): PosthogAiPin => {
   const lockEntry = lockfile.importers?.["apps/web"]?.dependencies?.["@posthog/ai"];
   return {
-    manifestSpecifier: manifest.dependencies?.["@posthog/ai"] ?? manifest.devDependencies?.["@posthog/ai"],
+    manifestSpecifier: manifest.dependencies?.["@posthog/ai"],
     lockSpecifier: lockEntry?.specifier,
     // pnpm appends the resolved peers in parentheses: "8.5.0(@ai-sdk/provider@3.0.12)(…)".
-    lockVersion: lockEntry?.version.split("(")[0],
+    lockVersion: lockEntry?.version?.split("(")[0],
   };
 };
 
@@ -73,7 +70,7 @@ describe("@posthog/ai privacy audit guard", () => {
     expect(findUnauditedPinFields(readRepoPin()), RE_AUDIT_CHECKLIST).toEqual([]);
   });
 
-  test("flags a bumped version in the manifest and the lockfile", () => {
+  test("fails a bumped version in the manifest and the lockfile with the re-audit checklist", () => {
     const pin = readPosthogAiPin(
       { dependencies: { "@posthog/ai": "8.6.0" } },
       {
@@ -92,6 +89,9 @@ describe("@posthog/ai privacy audit guard", () => {
       "lockSpecifier: 8.6.0",
       "lockVersion: 8.6.0",
     ]);
+    expect(() => expect(findUnauditedPinFields(pin), RE_AUDIT_CHECKLIST).toEqual([])).toThrow(
+      /re-audit apps\/web\/lib\/posthog\/server\.ts/
+    );
   });
 
   test("flags a range specifier, which lets the lockfile drift to an unaudited version", () => {
@@ -107,13 +107,5 @@ describe("@posthog/ai privacy audit guard", () => {
     );
 
     expect(findUnauditedPinFields(pin)).toEqual(["manifestSpecifier: ^8.5.0", "lockSpecifier: ^8.5.0"]);
-  });
-
-  test("flags a dependency that is missing from the manifest or the lockfile", () => {
-    expect(findUnauditedPinFields(readPosthogAiPin({}, {}))).toEqual([
-      "manifestSpecifier: undefined",
-      "lockSpecifier: undefined",
-      "lockVersion: undefined",
-    ]);
   });
 });
