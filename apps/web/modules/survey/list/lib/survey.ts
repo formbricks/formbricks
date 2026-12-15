@@ -451,8 +451,18 @@ const buildCopiedSegment = async (
   surveyId: string,
   { isSameWorkspace, sourceWorkspaceId, targetWorkspaceId, targetDirectoryId }: TCopyTarget
 ): Promise<Prisma.SurveyCreateInput["segment"]> => {
-  // ENG-7539: the surveys the source's segment can name, of which none may be Restricted in the copy.
-  const restrictedScope = { workspaceIds: [sourceWorkspaceId], directoryId: segment.directoryId ?? null };
+  // ENG-7539: the copy may name no Restricted survey of the source's scope nor of the target's: a stored
+  // filter can name a survey outside the source's scope, written there by an earlier cross-directory copy.
+  const assertCopyNamesNoRestrictedSurvey = async () => {
+    await assertNoAddedRestrictedSurveyReferences(segment.filters, [], {
+      workspaceIds: [sourceWorkspaceId],
+      directoryId: segment.directoryId ?? null,
+    });
+    await assertNoAddedRestrictedSurveyReferences(segment.filters, [], {
+      workspaceIds: [targetWorkspaceId],
+      directoryId: targetDirectoryId,
+    });
+  };
   const owner = { workspace: { connect: { id: targetWorkspaceId } } };
   const directory = targetDirectoryId ? { directory: { connect: { id: targetDirectoryId } } } : {};
   if (segment.isPrivate) {
@@ -461,7 +471,7 @@ const buildCopiedSegment = async (
     await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
     // ENG-7539: every reference of the copy's tree is new, so it may name no Restricted survey, the source
     // survey itself included: the copy is another survey, and its filters are copied as they are.
-    await assertNoAddedRestrictedSurveyReferences(segment.filters, [], restrictedScope);
+    await assertCopyNamesNoRestrictedSurvey();
     return {
       create: { title: surveyId, isPrivate: true, filters: segment.filters, ...owner, ...directory },
     };
@@ -475,7 +485,7 @@ const buildCopiedSegment = async (
   // segment the source workspace never had.
   await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
   // ENG-7539: nor may it name a Restricted survey.
-  await assertNoAddedRestrictedSurveyReferences(segment.filters, [], restrictedScope);
+  await assertCopyNamesNoRestrictedSurvey();
   // ENG-7561: the copy's title is the source's, written before this check covered the whole organization. In
   // the target it can be another survey's id, which that survey's save would take as its own private
   // segment, so it is renamed like a title the target already holds.

@@ -417,6 +417,48 @@ async function writeSegmentUpdate(
 }
 
 /**
+ * `GET /api/internal/segments/{segmentId}?workspaceId=`: a segment the workspace can use, as the edit modal
+ * opens it (ENG-7539): read when it opens, so it never edits a stale title or tree, and with its filters
+ * redacted for the caller, a rule that hides surveys saying how many (`serializeSegmentForViewer`). A private
+ * segment of a survey the caller can't see answers the uniform 403, the same as one that doesn't exist
+ * (ENG-7556).
+ */
+export async function getSegmentOperation({
+  segmentId,
+  workspaceId,
+  ...context
+}: TRequestContext & { segmentId: string; workspaceId: string }): Promise<Response> {
+  const { requestId } = context;
+  const organizationId = await getOrganizationIdFromWorkspaceId(workspaceId);
+
+  const access = await requireSegmentAccess(context, {
+    workspaceId,
+    organizationId,
+    action: "workspace.read",
+  });
+  if (access instanceof Response) return access;
+  const { userId } = access;
+
+  try {
+    const [segment, actor] = await Promise.all([
+      getSegmentInWorkspace(segmentId, workspaceId),
+      resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
+    ]);
+    if (await isPrivateSegmentOfHiddenSurvey(segment, actor)) {
+      throw new ResourceNotFoundError("segment", segmentId);
+    }
+    return successResponse(
+      await serializeSegmentForViewer(segment, { userId, organizationId, workspaceId }),
+      {
+        requestId,
+      }
+    );
+  } catch (error) {
+    return refusalOrThrow(error, context);
+  }
+}
+
+/**
  * `PATCH /api/internal/segments/{segmentId}?workspaceId=`: change a segment the workspace can use, or connect
  * surveys to it. A survey the edit connects must be in the caller's workspace (ENG-1920). Every survey of the
  * caller's workspace the segment is, or becomes, connected to, or reaches through a segment that nests it,

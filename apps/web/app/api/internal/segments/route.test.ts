@@ -22,7 +22,7 @@ import {
   lockedSegmentRuleChangedMessage,
 } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { POST as copySegment } from "./[segmentId]/copies/route";
-import { DELETE, PATCH } from "./[segmentId]/route";
+import { DELETE, GET, PATCH } from "./[segmentId]/route";
 import { POST } from "./route";
 import {
   SEGMENT_DESCRIPTION_MAX_LENGTH,
@@ -1157,6 +1157,52 @@ describe("segment filter input limits", () => {
       expect(response.status).toBe(400);
       expect(await invalidParams(response)).toEqual([`${LEAF_PATH}.root.segmentId`]);
     });
+  });
+});
+
+describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
+  const read = (query = IN_WORKSPACE) =>
+    GET(new NextRequest(`${BASE}/segments/${SEGMENT_ID}${query}`), segmentProps());
+
+  test("answers the segment as the edit modal opens it, read now and redacted for the caller", async () => {
+    const lockedRule = [{ ...FILTERS[0], resource: { ...FILTERS[0].resource, value: "locked" } }];
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ title: "Renamed since the page loaded" }));
+    mocks.redactSegmentsForViewer.mockImplementation(async (segments: Record<string, unknown>[]) =>
+      segments.map((segment) => ({ ...segment, filters: lockedRule }))
+    );
+
+    const response = await read();
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual(
+      serialized({ title: "Renamed since the page loaded", filters: lockedRule })
+    );
+    expect(mocks.getSegmentInWorkspace).toHaveBeenCalledWith(SEGMENT_ID, WORKSPACE_ID);
+    expect(mocks.redactSegmentsForViewer).toHaveBeenCalledWith(expect.any(Array), {
+      workspaceId: WORKSPACE_ID,
+      visibleSurveyWhere: visibleWhere,
+    });
+    expect(checkedActions()).toContainEqual(["workspace.read", { type: "workspace", id: WORKSPACE_ID }]);
+  });
+
+  test("answers the uniform 403 for a private segment of a survey the caller can't see (ENG-7556)", async () => {
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ isPrivate: true }));
+    mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValue(true);
+
+    const response = await read();
+
+    expect(response.status).toBe(403);
+    expect(mocks.redactSegmentsForViewer).not.toHaveBeenCalled();
+  });
+
+  test("answers the uniform 403 for a segment the workspace can't use", async () => {
+    mocks.getSegmentInWorkspace.mockRejectedValue(new ResourceNotFoundError("segment", SEGMENT_ID));
+
+    expect((await read()).status).toBe(403);
+  });
+
+  test("answers 400 without the workspace it is read from", async () => {
+    expect((await read("")).status).toBe(400);
   });
 });
 

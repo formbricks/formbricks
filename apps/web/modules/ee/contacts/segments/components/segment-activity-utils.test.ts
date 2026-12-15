@@ -5,7 +5,6 @@ import {
   buildSegmentActivitySummary,
   buildSegmentActivitySummaryFromSegments,
   doesSegmentReferenceSegment,
-  findSegmentToEdit,
   getReferencingSegments,
 } from "./segment-activity-utils";
 
@@ -336,40 +335,5 @@ describe("segment activity utils", () => {
       activeSurveys: ["Indirect Private Survey"],
       inactiveSurveys: [],
     });
-  });
-});
-
-describe("findSegmentToEdit (ENG-7539)", () => {
-  const lockedRule = [
-    {
-      id: "filter_1",
-      connector: null,
-      resource: {
-        id: "resource_1",
-        root: { type: "surveyInteraction" },
-        qualifier: { operator: "haveSeen" },
-        value: {
-          surveyScope: "specific",
-          surveyIds: [],
-          within: { amount: 30, unit: "days" },
-          hiddenSurveyCount: 2,
-        },
-      },
-    },
-  ] as unknown as TBaseFilters;
-
-  test("opens the page's own read of the segment, which says how many surveys a rule hides", () => {
-    const pageSegment = createSegmentWithSurveyNames({ id: "segment_1", filters: lockedRule });
-    const other = createSegmentWithSurveyNames({ id: "segment_2" });
-
-    const found = findSegmentToEdit("segment_1", [other, pageSegment]);
-
-    expect(found).toBe(pageSegment);
-    const [{ resource }] = found!.filters;
-    expect(!Array.isArray(resource) && resource.value).toMatchObject({ hiddenSurveyCount: 2 });
-  });
-
-  test("is null for a segment the page's set doesn't hold yet", () => {
-    expect(findSegmentToEdit("segment_3", [createSegmentWithSurveyNames({ id: "segment_1" })])).toBeNull();
   });
 });
