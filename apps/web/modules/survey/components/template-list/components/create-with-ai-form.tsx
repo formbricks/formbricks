@@ -256,8 +256,7 @@ export const CreateWithAIForm = ({
   };
 
   const footer = buildFooter();
-  // mt-auto pins the footer to the bottom of the fixed frame, so it does not drift up in the
-  // shorter idle state.
+  // mt-auto keeps the footer at the bottom when the form is taller than its content.
   const footerContent = renderFooter ? (
     <div className="mt-auto">{renderFooter(footer)}</div>
   ) : (
