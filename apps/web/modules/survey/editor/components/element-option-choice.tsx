@@ -17,7 +17,6 @@ import { cn } from "@/lib/cn";
 import { createI18nString } from "@/lib/i18n/utils";
 import { ElementFormInput } from "@/modules/survey/components/element-form-input";
 import { CopyIdButton } from "@/modules/survey/editor/components/copy-id-button";
-import { LockedActionTooltip } from "@/modules/survey/editor/components/locked-action-tooltip";
 import {
   HiddenOptionBadge,
   OptionHideButton,
@@ -228,8 +227,7 @@ export const ElementOptionChoice = ({
         )}
         {/* A carried option comes and goes with its source, so it has no delete. */}
         {!isCarried && (normalChoice.length > 1 || isSpecialChoice) && (
-          <LockedActionTooltip
-            isLocked={isDeleteLocked}
+          <TooltipRenderer
             tooltipContent={
               isDeleteLocked
                 ? t("workspace.surveys.edit.lock_explanation_option_delete")
@@ -246,7 +244,7 @@ export const ElementOptionChoice = ({
               }}>
               <TrashIcon />
             </Button>
-          </LockedActionTooltip>
+          </TooltipRenderer>
         )}
         {/* Its badge takes the delete's place; keep the row in line with the others. */}
         {isCarried && <span aria-hidden="true" className="size-9 shrink-0" />}

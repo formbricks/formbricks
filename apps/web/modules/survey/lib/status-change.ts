@@ -11,10 +11,13 @@ import type { TStatusBadgeStatus } from "@/modules/ui/components/survey-status-i
  * The status a survey's badge names, the same in the list, the summary and a contact's responses. An
  * archived survey reads Archived whatever its status; a paused survey with a publish date reads Scheduled.
  */
+/** A date as the survey reaches the client: a Date on the server, an ISO string once serialized. */
+type TSurveyDateField = Date | string | null;
+
 export const getSurveyBadgeStatus = (survey: {
   status: TSurveyStatus;
-  publishOn?: Date | string | null;
-  archivedAt?: Date | string | null;
+  publishOn?: TSurveyDateField;
+  archivedAt?: TSurveyDateField;
 }): TStatusBadgeStatus => {
   if (survey.archivedAt) return "archived";
   switch (survey.status) {

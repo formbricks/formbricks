@@ -220,9 +220,11 @@ export function CreateChartWithAIDialog({
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {helperPrompts.map((helperPrompt) => (
-                      <TooltipRenderer tooltipContent={helperPrompt.prompt} triggerClass="flex min-w-0">
+                      <TooltipRenderer
+                        key={helperPrompt.label}
+                        tooltipContent={helperPrompt.prompt}
+                        triggerClass="flex min-w-0">
                         <Button
-                          key={helperPrompt.label}
                           type="button"
                           variant="secondary"
                           size="sm"
