@@ -484,11 +484,12 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 
 ```yaml
 # Set the below to automatically assign every new SSO user to one organization, without requiring
-# an invite. Insert an existing organization id, or a valid CUID2 to have it created on the first
-# sign-up. AUTH_SSO_DEFAULT_ORGANIZATION_ROLE (owner, manager, member, billing) sets the role and
-# defaults to manager; the sign-up that creates the organization is always owner. Only the
-# instance's first user (the setup administrator) can create a missing organization, and without a
-# multi-organization license only while the instance has no organization.
+# an invite. Insert an existing organization id, or a valid CUID2 to have it created.
+# AUTH_SSO_DEFAULT_ORGANIZATION_ROLE (owner, manager, member, billing) sets the role and defaults to
+# manager; the sign-up that creates the organization is always owner. Only the instance's
+# first-organization owner (the bootstrap administrator, else the earliest user) can create a missing
+# organization, and without a multi-organization license only while the instance has no
+# organization; any other user signs up without an organization.
 # AUTH_SSO_DEFAULT_ORGANIZATION_ID:
 # AUTH_SSO_DEFAULT_ORGANIZATION_ROLE:
 ```

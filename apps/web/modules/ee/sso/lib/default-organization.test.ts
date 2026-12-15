@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
-import { getIsEligibleFirstOrganizationOwner } from "@/lib/instance/service";
+import { getHasNoOrganizations, getIsEligibleFirstOrganizationOwner } from "@/lib/instance/service";
 import { createOrganization, createOrganizationIfNoneExists } from "@/lib/organization/service";
 import { ensureCloudStripeSetupForOrganization } from "@/modules/ee/billing/lib/organization-billing";
 import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -13,7 +13,10 @@ vi.mock("@/lib/organization/service", () => ({
   createOrganization: vi.fn(),
   createOrganizationIfNoneExists: vi.fn(),
 }));
-vi.mock("@/lib/instance/service", () => ({ getIsEligibleFirstOrganizationOwner: vi.fn() }));
+vi.mock("@/lib/instance/service", () => ({
+  getHasNoOrganizations: vi.fn(),
+  getIsEligibleFirstOrganizationOwner: vi.fn(),
+}));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsMultiOrgEnabled: vi.fn() }));
 vi.mock("@/modules/ee/billing/lib/organization-billing", () => ({
   ensureCloudStripeSetupForOrganization: vi.fn(),
@@ -50,6 +53,7 @@ beforeEach(() => {
   constantsOverrides.IS_FORMBRICKS_CLOUD = false;
   vi.mocked(createOrganization).mockReset();
   vi.mocked(createOrganizationIfNoneExists).mockReset();
+  vi.mocked(getHasNoOrganizations).mockResolvedValue(true);
   vi.mocked(getIsEligibleFirstOrganizationOwner).mockResolvedValue(true);
   vi.mocked(getIsMultiOrgEnabled).mockResolvedValue(false);
   vi.mocked(createWorkspace).mockResolvedValue({ id: "ws-1" } as never);
@@ -187,6 +191,15 @@ describe("ensureDefaultOrganization — a sign-up that may not create the organi
   });
 
   test("a single-organization instance that already has another organization gets no second one", async () => {
+    vi.mocked(getHasNoOrganizations).mockResolvedValue(false);
+
+    expect(await ensureDefaultOrganization(ADA)).toBeNull();
+    expect(createOrganizationIfNoneExists).not.toHaveBeenCalled();
+    expect(createOrganization).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalled();
+  });
+
+  test("nor when another organization is created between the check and the locked insert", async () => {
     vi.mocked(createOrganizationIfNoneExists).mockResolvedValue(null);
 
     expect(await ensureDefaultOrganization(ADA)).toBeNull();
