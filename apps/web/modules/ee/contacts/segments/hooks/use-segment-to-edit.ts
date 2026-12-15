@@ -20,8 +20,10 @@ export const useSegmentToEdit = (workspaceId: string, row: TSegmentWithSurveyRef
     // Never opened from a cached read: a later rename or rule change must reach the modal.
     gcTime: 0,
   });
+  // Only data read since this segment was opened: `gcTime: 0` removes an earlier read on a timer, so a
+  // quick reopen could otherwise show it while the new read is on its way.
   const segment: TSegmentWithSurveyRefs | null =
-    row && query.data?.id === row.id ? { ...row, ...query.data } : null;
+    row && query.isFetchedAfterMount && query.data?.id === row.id ? { ...row, ...query.data } : null;
   // Only a failed first read is an error: a background refetch that fails after the modal opened keeps the
   // draft open rather than discarding unsaved edits.
   return { segment, error: query.isError && query.data === undefined ? query.error : null };

@@ -5,6 +5,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TBaseFilters, TSegmentWithSurveyRefs } from "@formbricks/types/segment";
 import { createQueryWrapper, jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { contactQueryKeys } from "../../lib/query-keys";
 import { useSegmentToEdit } from "./use-segment-to-edit";
 
 const SEGMENT_ID = "clsegment1111111111111111";
@@ -85,6 +86,24 @@ describe("useSegmentToEdit (ENG-7539)", () => {
       updatedAt: new Date("2026-10-02T10:00:00.000Z"),
       activeSurveys: row.activeSurveys,
     });
+  });
+
+  test("never opens an earlier read still in the cache while the new one is on its way", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    vi.mocked(global.fetch).mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+    const { queryClient, wrapper } = createQueryWrapper();
+    queryClient.setQueryData(contactQueryKeys.segmentDetail(WORKSPACE_ID, SEGMENT_ID), {
+      ...resource,
+      title: "Old title",
+      createdAt: new Date(ISO),
+      updatedAt: new Date(ISO),
+    });
+
+    const { result } = renderHook(() => useSegmentToEdit(WORKSPACE_ID, row), { wrapper });
+
+    expect(result.current.segment).toBeNull();
+    await act(async () => answer(json({ data: resource })));
+    await waitFor(() => expect(result.current.segment).toMatchObject({ title: "Renamed" }));
   });
 
   test("opens nothing for a segment that can't be read, and says why", async () => {
