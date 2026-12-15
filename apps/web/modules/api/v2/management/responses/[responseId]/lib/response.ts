@@ -3,23 +3,26 @@ import { z } from "zod";
 import { prisma } from "@formbricks/database";
 import { Prisma, Response } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
+import { logger } from "@formbricks/logger";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { ValidationError } from "@formbricks/types/errors";
 import { TResponse } from "@formbricks/types/responses";
 import { getDisplayForResponseValidation } from "@/lib/display/service";
 import { normalizeResponseLanguage } from "@/lib/response/utils";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { deleteDisplay } from "@/modules/api/v2/management/responses/[responseId]/lib/display";
-import { getSurveyQuestions } from "@/modules/api/v2/management/responses/[responseId]/lib/survey";
-import { findAndDeleteUploadedFilesInResponse } from "@/modules/api/v2/management/responses/[responseId]/lib/utils";
 import { ZResponseUpdateSchema } from "@/modules/api/v2/management/responses/[responseId]/types/responses";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
+import { collectResponseFileUrls, getSurveyUploadElementIds } from "@/modules/storage/utils";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 
 export const getResponse = reactCache(async (responseId: string) => {
@@ -101,10 +104,33 @@ export const getResponseForPipeline = async (
 
 export const deleteResponse = async (responseId: string): Promise<Result<Response, ApiErrorResponseV2>> => {
   try {
-    const deletedResponse = await prisma.$transaction(async (tx) => {
+    const { response: deletedResponse, drainNowIds } = await prisma.$transaction(async (tx) => {
       const response = await tx.response.delete({ where: { id: responseId } });
       await requestEmailAuditErasureRequired({ responseId }, tx);
-      return response;
+
+      const survey = await tx.survey.findUnique({
+        where: { id: response.surveyId },
+        select: {
+          blocks: true,
+          questions: true,
+          workspaceId: true,
+          workspace: { select: { organizationId: true } },
+        },
+      });
+      if (!survey) return { response, drainNowIds: [] };
+
+      const fileUrls = collectResponseFileUrls(
+        response.data,
+        getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions }),
+        response.surveyId
+      );
+      const { drainNowIds: queuedIds } = await enqueueResponsesDeletionCleanups(tx, {
+        organizationId: survey.workspace.organizationId,
+        workspaceId: survey.workspaceId,
+        surveys: [{ surveyId: response.surveyId, responseIds: [responseId], fileUrls }],
+      });
+
+      return { response, drainNowIds: queuedIds };
     });
 
     if (deletedResponse.displayId) {
@@ -113,18 +139,15 @@ export const deleteResponse = async (responseId: string): Promise<Result<Respons
         return deleteDisplayResult;
       }
     }
-    const surveyQuestionsResult = await getSurveyQuestions(deletedResponse.surveyId);
 
-    if (!surveyQuestionsResult.ok) {
-      return { ok: false, error: surveyQuestionsResult.error as ApiErrorResponseV2 };
+    try {
+      await drainDeletionCleanups({ ids: drainNowIds });
+    } catch (error) {
+      logger.error(
+        { err: loggableError(error), responseId },
+        "Deferred deleted response file cleanup to the drain job"
+      );
     }
-
-    await findAndDeleteUploadedFilesInResponse(
-      deletedResponse.data,
-      surveyQuestionsResult.data,
-      deletedResponse.surveyId,
-      surveyQuestionsResult.data.workspaceId
-    );
 
     return ok(deletedResponse);
   } catch (error) {

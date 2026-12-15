@@ -7,6 +7,7 @@ import {
   deleteWorkspace,
   deleteWorkspaceFilesBestEffort,
   deleteWorkspaceIfNotLast,
+  enqueueWorkspaceDeletionCleanups,
   invalidateWorkspaceStates,
   prisma,
   reconcileFeedbackDirectoryRelationships,
@@ -109,6 +110,26 @@ describe("workspace lib", () => {
       );
     });
 
+    test("queues Hub cleanup for every survey of the workspace in the deletion transaction", async () => {
+      vi.mocked(prisma.survey.findMany).mockResolvedValueOnce([
+        { id: "survey-1" },
+        { id: "survey-2" },
+      ] as never);
+      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
+
+      await deleteWorkspace("p1");
+
+      expect(prisma.survey.findMany).toHaveBeenCalledWith({
+        where: { workspaceId: "p1" },
+        select: { id: true },
+      });
+      expect(enqueueWorkspaceDeletionCleanups).toHaveBeenCalledWith(prisma, {
+        organizationId: "org1",
+        workspaceId: "p1",
+        surveyIds: ["survey-1", "survey-2"],
+      });
+    });
+
     test("throws DatabaseError on Prisma error", async () => {
       const err = new Prisma.PrismaClientKnownRequestError("Test Prisma Error", {
         code: "P2001",
@@ -129,6 +150,7 @@ describe("workspace lib", () => {
       vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await expect(deleteWorkspaceIfNotLast("p1", "org1")).resolves.toEqual(baseWorkspace);
+      expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 60_000 });
     });
 
     test("does not delete the last workspace", async () => {

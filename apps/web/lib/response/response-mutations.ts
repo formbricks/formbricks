@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
+import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { type TIngestFlag, mergeIngestFlags } from "@formbricks/types/embedded-data-ingest";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -11,16 +12,16 @@ import {
   TResponse,
   ZClientResponseUpdateInput,
 } from "@formbricks/types/responses";
-import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { reduceQuotaLimits } from "@/modules/ee/quotas/lib/quotas";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { collectResponseFileUrls, getSurveyUploadElementIds } from "@/modules/storage/utils";
 import { deleteDisplay } from "../display/service";
-import { getSurvey } from "../survey/service";
 import { validateInputs } from "../utils/validate";
 import { calBookingsForAnswers } from "./cal-bookings";
 import { validateCollectedChoiceIds } from "./choice-provenance";
@@ -200,19 +201,13 @@ export const updateResponse = async (
   }
 };
 
-const findAndDeleteUploadedFilesInResponse = async (response: TResponse, survey: TSurvey): Promise<void> => {
-  const fileUrls = collectResponseFileUrls(response.data, getSurveyUploadElementIds(survey), survey.id);
-
-  await deleteResponseFileUrls(fileUrls, survey.workspaceId);
-};
-
 export const deleteResponse = async (
   responseId: string,
   decrementQuotas: boolean = false
 ): Promise<TResponse> => {
   validateInputs([responseId, ZId]);
   try {
-    const txResponse = await prisma.$transaction(async (tx) => {
+    const { response: txResponse, drainNowIds } = await prisma.$transaction(async (tx) => {
       const responsePrisma = await tx.response.delete({
         where: {
           id: responseId,
@@ -253,13 +248,38 @@ export const deleteResponse = async (
 
       await requestEmailAuditErasureRequired({ responseId }, tx);
 
-      return response;
+      const survey = await tx.survey.findUnique({
+        where: { id: response.surveyId },
+        select: {
+          blocks: true,
+          questions: true,
+          workspaceId: true,
+          workspace: { select: { organizationId: true } },
+        },
+      });
+      if (!survey) return { response, drainNowIds: [] };
+
+      const fileUrls = collectResponseFileUrls(
+        response.data,
+        getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions }),
+        response.surveyId
+      );
+      const { drainNowIds: queuedIds } = await enqueueResponsesDeletionCleanups(tx, {
+        organizationId: survey.workspace.organizationId,
+        workspaceId: survey.workspaceId,
+        surveys: [{ surveyId: response.surveyId, responseIds: [responseId], fileUrls }],
+      });
+
+      return { response, drainNowIds: queuedIds };
     });
 
-    const survey = await getSurvey(txResponse.surveyId);
-
-    if (survey) {
-      await findAndDeleteUploadedFilesInResponse(txResponse, survey);
+    try {
+      await drainDeletionCleanups({ ids: drainNowIds });
+    } catch (error) {
+      logger.error(
+        { err: loggableError(error), responseId },
+        "Deferred deleted response file cleanup to the drain job"
+      );
     }
 
     return txResponse;

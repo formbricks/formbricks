@@ -13,10 +13,10 @@ import { RESPONSE_COUNT_CAP, type TResponseCount } from "@/lib/response/count-ca
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
 import { collectResponseFileUrls, getSurveyUploadElementIds } from "@/modules/storage/utils";
 import type { TV3ResponsesFilter } from "./parse-v3-responses-list-query";
 
@@ -145,18 +145,19 @@ export type TDeletedResponse = Prisma.ResponseGetPayload<{ select: typeof delete
  * row both resolved, 3 times out of 3; with scalars only, exactly one raised `P2025` every time. That
  * is why the survey's element ids are fetched by their own query rather than joined in here.
  *
- * Storage deletion happens **after** the transaction commits. Inside it, a rollback would leave a live
- * response pointing at deleted objects; both existing delete paths order it this way for that reason.
+ * Storage and Hub cleanup are queued in the deletion transaction (`enqueueResponsesDeletionCleanups`)
+ * and the storage rows are drained **after** it commits. Inside it, a rollback would leave a live
+ * response pointing at deleted objects; the Hub cleanup waits for the drain job's settle time, as for
+ * the batch delete.
  *
  * Fires nothing to webhooks: there is no `responseDeleted` trigger anywhere in the repo, and none of the
- * three existing delete implementations dispatches one. The Hub cascade is ENG-2855's, after the Hub
- * release; this just does not make it harder to add.
+ * three existing delete implementations dispatches one.
  */
 export async function deleteScopedResponse(
   responseId: string,
   { workspaceId }: TWorkspaceScope
 ): Promise<TDeletedResponse> {
-  let deleted: { row: TDeletedResponse; fileUrls: string[] };
+  let deleted: { row: TDeletedResponse; drainNowIds: string[] };
 
   try {
     deleted = await prisma.$transaction(async (tx) => {
@@ -175,7 +176,7 @@ export async function deleteScopedResponse(
       // `getSurveyUploadElementIds` documents the union as mandatory and v1/v2 pass both.
       const survey = await tx.survey.findUnique({
         where: { id: deletedRow.surveyId },
-        select: { blocks: true, questions: true },
+        select: { blocks: true, questions: true, workspace: { select: { organizationId: true } } },
       });
 
       if (deletedRow.displayId) {
@@ -195,38 +196,39 @@ export async function deleteScopedResponse(
       // default. Exposing it as an opt-in flag later is additive; making it unconditional now would be
       // an irreversible default no caller can decline.
 
-      // Read inside the transaction, deleted outside it.
-      return {
-        row: deletedRow,
-        fileUrls: collectResponseFileUrls(
-          deletedRow.data,
-          getSurveyUploadElementIds({ blocks: survey?.blocks, questions: survey?.questions }),
-          deletedRow.surveyId
-        ),
-      };
+      const fileUrls = collectResponseFileUrls(
+        deletedRow.data,
+        getSurveyUploadElementIds({ blocks: survey?.blocks, questions: survey?.questions }),
+        deletedRow.surveyId
+      );
+      const drainNowIds = survey
+        ? (
+            await enqueueResponsesDeletionCleanups(tx, {
+              organizationId: survey.workspace.organizationId,
+              workspaceId,
+              surveys: [{ surveyId: deletedRow.surveyId, responseIds: [responseId], fileUrls }],
+            })
+          ).drainNowIds
+        : [];
+
+      return { row: deletedRow, drainNowIds };
     });
   } catch (error) {
     rethrowScopedPrismaError(error);
   }
 
-  const { row, fileUrls } = deleted;
+  const { row, drainNowIds } = deleted;
 
-  // Skipped rather than called with an empty list: nothing to do, and it keeps the storage call out of
-  // the common path. `workspaceId` is never `undefined` here — it came from the scope the caller was
-  // already authorized against — which matters because a falsy second argument makes
-  // `deleteResponseFileUrls` delete nothing and only emit a `logger.error`, failing silently.
-  if (fileUrls.length > 0) {
-    try {
-      await deleteResponseFileUrls(fileUrls, workspaceId);
-    } catch (error) {
-      // The row is already gone and the caller's request succeeded; orphaned objects are a
-      // storage-cleanup problem, not a reason to report a failed delete. Logged loudly so it is not
-      // invisible.
-      logger.error(
-        { err: error, responseId, workspaceId, fileCount: fileUrls.length },
-        "V3 response file cleanup failed"
-      );
-    }
+  try {
+    await drainDeletionCleanups({ ids: drainNowIds });
+  } catch (error) {
+    // The row is already gone and the caller's request succeeded; orphaned objects are a
+    // storage-cleanup problem, not a reason to report a failed delete. Logged loudly so it is not
+    // invisible.
+    logger.error(
+      { err: loggableError(error), responseId, workspaceId },
+      "Deferred v3 response cleanup to the drain job"
+    );
   }
 
   return row;

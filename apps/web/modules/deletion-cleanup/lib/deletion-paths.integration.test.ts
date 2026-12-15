@@ -1,0 +1,275 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import { deleteResponsesAndDisplaysForSurvey } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/survey";
+import { deleteScopedResponse } from "@/app/api/v3/responses/lib/service";
+import { resetDb } from "@/integration/reset-db";
+import { deleteResponse as deleteV1Response } from "@/lib/response/response-mutations";
+import { deleteResponse as deleteV2Response } from "@/modules/api/v2/management/responses/[responseId]/lib/response";
+import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
+import { deleteWorkspace } from "@/modules/workspaces/settings/lib/workspace";
+import { CLEANUP_SETTLE_MS } from "./constants";
+import { enqueueWorkspaceDeletionCleanups } from "./enqueue";
+
+// Post-commit side effects outside the database.
+vi.mock("@/lib/authzed/projection-boundary", () => ({ runPostCommitProjection: vi.fn() }));
+vi.mock("@/lib/cache/invalidate-workspace-states", () => ({ invalidateWorkspaceStates: vi.fn() }));
+vi.mock("@/modules/storage/service", () => ({
+  deleteFile: vi.fn(),
+  deleteSurveyUploadFolder: vi.fn().mockResolvedValue(true),
+  deleteWorkspaceFilesBestEffort: vi.fn(),
+}));
+vi.mock("@/modules/storage/lib/delete-response-files", () => ({
+  deleteResponseFileUrls: vi.fn().mockResolvedValue({ failed: [] }),
+}));
+vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({
+  deleteBrandKitFilesBestEffort: vi.fn(),
+  retainKitReferencedFiles: vi.fn(async () => new Set()),
+}));
+
+// Keep the real erasure write, but let a test fail one call to prove the transaction rolls back.
+vi.mock("@/modules/email/lib/email-audit-maintenance", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/email/lib/email-audit-maintenance")>();
+  return { ...actual, requestEmailAuditErasureRequired: vi.fn(actual.requestEmailAuditErasureRequired) };
+});
+
+// Real enqueue, wrapped so a test can make a later statement fail after it queued its rows.
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/deletion-cleanup/lib/enqueue")>();
+  return { ...actual, enqueueWorkspaceDeletionCleanups: vi.fn(actual.enqueueWorkspaceDeletionCleanups) };
+});
+
+const settledAfter = () => Date.now() + CLEANUP_SETTLE_MS - 60_000;
+
+const createOrganization = async () =>
+  prisma.organization.create({ data: { name: "Acme" }, select: { id: true } }).then(({ id }) => id);
+
+const createOrganizationAndWorkspace = async () => {
+  const organizationId = await createOrganization();
+  const workspace = await prisma.workspace.create({
+    data: { name: "Europe", organizationId },
+    select: { id: true },
+  });
+  return { organizationId, workspaceId: workspace.id };
+};
+
+const createSurvey = async (workspaceId: string) =>
+  prisma.survey.create({ data: { name: "Survey", workspaceId }, select: { id: true } }).then(({ id }) => id);
+
+const createResponse = async (surveyId: string, data: Record<string, unknown> = {}) =>
+  prisma.response
+    .create({ data: { surveyId, finished: true, data }, select: { id: true } })
+    .then(({ id }) => id);
+
+const cleanupRows = () =>
+  prisma.deletionCleanup.findMany({ orderBy: [{ kind: "asc" }, { surveyId: "asc" }, { id: "asc" }] });
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  await resetDb();
+});
+
+describe("deleting a workspace (real Postgres)", () => {
+  test("queues one hubSurvey cleanup per survey for every feedback directory of its organisation", async () => {
+    const { organizationId, workspaceId } = await createOrganizationAndWorkspace();
+    const directories = await Promise.all(
+      ["Main", "Old"].map((name) =>
+        prisma.feedbackDirectory.create({ data: { name, organizationId }, select: { id: true } })
+      )
+    );
+    const surveyIds = await Promise.all([createSurvey(workspaceId), createSurvey(workspaceId)]);
+    const responses = await Promise.all(surveyIds.map((surveyId) => createResponse(surveyId)));
+
+    await deleteWorkspace(workspaceId);
+
+    expect(await prisma.survey.count({ where: { id: { in: surveyIds } } })).toBe(0);
+    expect(await prisma.response.count({ where: { id: { in: responses } } })).toBe(0);
+    const rows = await cleanupRows();
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        kind: "hubSurvey",
+        organizationId,
+        workspaceId,
+        tenantIds: directories.map(({ id }) => id).sort(),
+        attempts: 0,
+      });
+      expect(row.nextAttemptAt.getTime()).toBeGreaterThan(settledAfter());
+    }
+    expect(rows.map((row) => row.surveyId).sort()).toEqual([...surveyIds].sort());
+  });
+
+  test("queues nothing for a workspace without surveys", async () => {
+    const { organizationId, workspaceId } = await createOrganizationAndWorkspace();
+    await prisma.feedbackDirectory.create({ data: { name: "Main", organizationId } });
+
+    await deleteWorkspace(workspaceId);
+
+    expect(await cleanupRows()).toEqual([]);
+  });
+
+  test("queues nothing when the organisation has no feedback directory", async () => {
+    const { workspaceId } = await createOrganizationAndWorkspace();
+    const surveyId = await createSurvey(workspaceId);
+
+    await deleteWorkspace(workspaceId);
+
+    expect(await prisma.survey.findUnique({ where: { id: surveyId } })).toBeNull();
+    expect(await cleanupRows()).toEqual([]);
+  });
+
+  test("queues nothing when the delete transaction rolls back after queueing", async () => {
+    const { organizationId, workspaceId } = await createOrganizationAndWorkspace();
+    await prisma.feedbackDirectory.create({ data: { name: "Main", organizationId } });
+    const surveyId = await createSurvey(workspaceId);
+    vi.mocked(enqueueWorkspaceDeletionCleanups).mockImplementationOnce(async (tx, input) => {
+      const actual = await vi.importActual<typeof import("@/modules/deletion-cleanup/lib/enqueue")>(
+        "@/modules/deletion-cleanup/lib/enqueue"
+      );
+      await actual.enqueueWorkspaceDeletionCleanups(tx, input);
+      throw new Error("a later statement failed");
+    });
+
+    await expect(deleteWorkspace(workspaceId)).rejects.toThrow("a later statement failed");
+
+    expect(await prisma.workspace.findUnique({ where: { id: workspaceId } })).not.toBeNull();
+    expect(await prisma.survey.findUnique({ where: { id: surveyId } })).not.toBeNull();
+    expect(await cleanupRows()).toEqual([]);
+  });
+});
+
+describe("single response deletes (real Postgres)", () => {
+  const setup = async () => {
+    const { organizationId, workspaceId } = await createOrganizationAndWorkspace();
+    const directory = await prisma.feedbackDirectory.create({
+      data: { name: "Main", organizationId },
+      select: { id: true },
+    });
+    const surveyId = await createSurvey(workspaceId);
+    return { organizationId, workspaceId, directoryId: directory.id, surveyId };
+  };
+
+  const expectHubCleanup = async ({
+    responseId,
+    surveyId,
+    workspaceId,
+    organizationId,
+    directoryId,
+  }: {
+    responseId: string;
+    surveyId: string;
+    workspaceId: string;
+    organizationId: string;
+    directoryId: string;
+  }) => {
+    const rows = (await cleanupRows()).filter((row) => row.kind === "hubResponses");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      organizationId,
+      workspaceId,
+      surveyId,
+      tenantIds: [directoryId],
+      responseIds: [responseId],
+      attempts: 0,
+    });
+    expect(rows[0].nextAttemptAt.getTime()).toBeGreaterThan(settledAfter());
+  };
+
+  test("v1/dashboard single delete queues the response's Hub cleanup", async () => {
+    const scope = await setup();
+    const responseId = await createResponse(scope.surveyId);
+
+    await deleteV1Response(responseId);
+
+    expect(await prisma.response.findUnique({ where: { id: responseId } })).toBeNull();
+    await expectHubCleanup({ responseId, ...scope });
+  });
+
+  test("v2 management single delete queues the response's Hub cleanup", async () => {
+    const scope = await setup();
+    const responseId = await createResponse(scope.surveyId);
+
+    const result = await deleteV2Response(responseId);
+
+    expect(result.ok).toBe(true);
+    expect(await prisma.response.findUnique({ where: { id: responseId } })).toBeNull();
+    await expectHubCleanup({ responseId, ...scope });
+  });
+
+  test("v3 single delete queues the response's Hub cleanup", async () => {
+    const scope = await setup();
+    const responseId = await createResponse(scope.surveyId);
+
+    await deleteScopedResponse(responseId, { workspaceId: scope.workspaceId });
+
+    expect(await prisma.response.findUnique({ where: { id: responseId } })).toBeNull();
+    await expectHubCleanup({ responseId, ...scope });
+  });
+
+  test("a failed email erasure rolls the delete back and queues nothing", async () => {
+    const scope = await setup();
+    const responseId = await createResponse(scope.surveyId);
+    vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit unavailable"));
+
+    await expect(deleteV1Response(responseId)).rejects.toThrow("audit unavailable");
+
+    expect(await prisma.response.findUnique({ where: { id: responseId } })).not.toBeNull();
+    expect(await cleanupRows()).toEqual([]);
+  });
+});
+
+describe("survey reset (real Postgres)", () => {
+  const setup = async (responseCount: number) => {
+    const { organizationId, workspaceId } = await createOrganizationAndWorkspace();
+    const directory = await prisma.feedbackDirectory.create({
+      data: { name: "Main", organizationId },
+      select: { id: true },
+    });
+    const surveyId = await createSurvey(workspaceId);
+    await prisma.response.createMany({
+      data: Array.from({ length: responseCount }, () => ({ surveyId, data: {}, finished: true })),
+    });
+    const responseIds = (await prisma.response.findMany({ where: { surveyId }, select: { id: true } })).map(
+      ({ id }) => id
+    );
+    return {
+      organizationId,
+      workspaceId,
+      directoryId: directory.id,
+      surveyId,
+      responseIds,
+    };
+  };
+
+  test("chunks the Hub cleanup rows at 100 response ids", async () => {
+    const { organizationId, workspaceId, directoryId, surveyId, responseIds } = await setup(205);
+
+    const result = await deleteResponsesAndDisplaysForSurvey(surveyId);
+
+    expect(result).toEqual({ deletedResponsesCount: 205, deletedDisplaysCount: 0 });
+    expect(await prisma.response.count({ where: { surveyId } })).toBe(0);
+    const rows = (await cleanupRows()).filter(
+      (row) => row.kind === "hubResponses" && row.surveyId === surveyId
+    );
+    expect(rows.map((row) => row.responseIds.length).sort((a, b) => a - b)).toEqual([5, 100, 100]);
+    expect(rows.flatMap((row) => row.responseIds).sort()).toEqual([...responseIds].sort());
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        organizationId,
+        workspaceId,
+        tenantIds: [directoryId],
+        attempts: 0,
+      });
+      expect(row.nextAttemptAt.getTime()).toBeGreaterThan(settledAfter());
+    }
+  });
+
+  test("a failed transaction rolls the reset back and queues nothing", async () => {
+    const { surveyId } = await setup(2);
+    vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit unavailable"));
+
+    await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).rejects.toThrow("audit unavailable");
+
+    expect(await prisma.response.count({ where: { surveyId } })).toBe(2);
+    expect(await cleanupRows()).toEqual([]);
+  });
+});

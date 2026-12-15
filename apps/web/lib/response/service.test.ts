@@ -6,8 +6,8 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { TCalBooking } from "@formbricks/types/cal-booking";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TClientResponseUpdateInput } from "@formbricks/types/responses";
-import { TSurvey } from "@formbricks/types/surveys/types";
-import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { getOrganization } from "../organization/service";
 import { getSurvey } from "../survey/service";
@@ -99,8 +99,12 @@ vi.mock("../organization/service", () => ({
   getOrganization: vi.fn(),
 }));
 
-vi.mock("@/modules/storage/lib/delete-response-files", () => ({
-  deleteResponseFileUrls: vi.fn(),
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
+  enqueueResponsesDeletionCleanups: vi.fn(),
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
+  drainDeletionCleanups: vi.fn().mockResolvedValue({ done: 0, again: 0, failed: 0 }),
 }));
 
 vi.mock("@/modules/storage/lib/replaced-signature-files", () => ({
@@ -692,30 +696,73 @@ describe("updateResponse", () => {
 describe("deleteResponse", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(enqueueResponsesDeletionCleanups).mockResolvedValue({ drainNowIds: ["cln-1"] });
   });
 
   // The survey's only upload element was deleted, so no current element id matches the answer it left.
   // Its key is filed under the response's own survey, which is what makes the file this response's to
   // delete; matching on current element ids alone orphaned it in storage for good.
-  test("deletes an upload left by a removed element of the response's own survey", async () => {
+  test("queues file and Hub cleanup in the transaction and drains the files after commit", async () => {
     const ownFile = "/storage/workspace-123/private/surveys/survey-123/elements/removed-upload/a.png";
     const deletedRow = {
       ...createMockCurrentResponse({ displayId: null, data: { "removed-upload": [ownFile] } }),
       quotaLinks: [],
     };
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
-      callback({ response: { delete: vi.fn().mockResolvedValue(deletedRow) } } as never)
-    );
-    vi.mocked(getSurvey).mockResolvedValueOnce({
-      id: "survey-123",
-      workspaceId: "workspace-123",
-      blocks: [],
-      questions: [],
-    } as unknown as TSurvey);
+    const tx = {
+      response: { delete: vi.fn().mockResolvedValue(deletedRow) },
+      survey: {
+        findUnique: vi.fn().mockResolvedValue({
+          blocks: [],
+          questions: [],
+          workspaceId: "workspace-123",
+          workspace: { organizationId: "org-123" },
+        }),
+      },
+    };
+    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
 
     await deleteResponse(mockResponseId);
 
-    expect(deleteResponseFileUrls).toHaveBeenCalledWith([ownFile], "workspace-123");
+    expect(tx.survey.findUnique).toHaveBeenCalledWith({
+      where: { id: "survey-123" },
+      select: {
+        blocks: true,
+        questions: true,
+        workspaceId: true,
+        workspace: { select: { organizationId: true } },
+      },
+    });
+    expect(enqueueResponsesDeletionCleanups).toHaveBeenCalledWith(tx, {
+      organizationId: "org-123",
+      workspaceId: "workspace-123",
+      surveys: [{ surveyId: "survey-123", responseIds: [mockResponseId], fileUrls: [ownFile] }],
+    });
+    expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["cln-1"] });
+  });
+
+  test("rolls back the delete when cleanup cannot be queued, and drains nothing", async () => {
+    const deletedRow = {
+      ...createMockCurrentResponse({ displayId: null, data: {} }),
+      quotaLinks: [],
+    };
+    vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
+      callback({
+        response: { delete: vi.fn().mockResolvedValue(deletedRow) },
+        survey: {
+          findUnique: vi.fn().mockResolvedValue({
+            blocks: [],
+            questions: [],
+            workspaceId: "workspace-123",
+            workspace: { organizationId: "org-123" },
+          }),
+        },
+      } as never)
+    );
+    vi.mocked(enqueueResponsesDeletionCleanups).mockRejectedValueOnce(new Error("queue unavailable"));
+
+    await expect(deleteResponse(mockResponseId)).rejects.toThrow("queue unavailable");
+
+    expect(drainDeletionCleanups).not.toHaveBeenCalled();
   });
 });
 

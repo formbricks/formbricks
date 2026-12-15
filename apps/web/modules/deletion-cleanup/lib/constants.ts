@@ -40,6 +40,12 @@ export const DELETION_CLEANUP_HUB_CALL_BUDGET = 5000;
 /** Hub records listed, then deleted, per page. */
 export const HUB_CLEANUP_PAGE_SIZE = 100;
 
+/**
+ * A Hub listing accepts at most 100 `submission_id` filter values (`FeedbackRecordsSubmissionId.maxItems`),
+ * so a `hubResponses` cleanup row carries at most this many response ids.
+ */
+export const HUB_RESPONSE_IDS_PER_CLEANUP = 100;
+
 /** Hub deletes in flight at once. */
 export const HUB_CLEANUP_CONCURRENCY = 8;
 

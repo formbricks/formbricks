@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError } from "@formbricks/types/errors";
 import { convertFloatTo2Decimal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/utils";
+import { enqueueSurveyResponsesHubCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import {
   collectSurveyResponseFileUrls,
@@ -17,6 +18,15 @@ import {
  */
 const SURVEY_RESET_TRANSACTION_TIMEOUT_MS = 120_000;
 
+/** Response ids read per page of the reset's Hub-cleanup scan; ordered by (createdAt, id) to use the survey index. */
+const RESET_RESPONSE_ID_PAGE_SIZE = 500;
+
+type TResponseIdCursor = { createdAt: Date; id: string };
+
+const afterIdCursor = (cursor: TResponseIdCursor) => ({
+  OR: [{ createdAt: { gt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { gt: cursor.id } }],
+});
+
 export const deleteResponsesAndDisplaysForSurvey = async (
   surveyId: string
 ): Promise<{ deletedResponsesCount: number; deletedDisplaysCount: number }> => {
@@ -28,6 +38,42 @@ export const deleteResponsesAndDisplaysForSurvey = async (
 
     const [deletedResponsesCount, deletedDisplaysCount] = await prisma.$transaction(
       async (tx) => {
+        // Lock the survey so no response can be inserted (its foreign key takes a key-share lock on the
+        // survey row) while the ids are scanned and deleted: the reset stays all-or-nothing over the
+        // responses that existed when it started.
+        const [lockedSurvey] = await tx.$queryRaw<{ workspaceId: string; organizationId: string }[]>`
+          SELECT s."workspaceId", w."organizationId"
+          FROM "Survey" s
+          JOIN "Workspace" w ON w."id" = s."workspaceId"
+          WHERE s."id" = ${surveyId}
+          FOR UPDATE OF s
+        `;
+
+        if (lockedSurvey) {
+          let cursor: TResponseIdCursor | undefined;
+          for (;;) {
+            const page = await tx.response.findMany({
+              where: { surveyId, ...(cursor ? afterIdCursor(cursor) : {}) },
+              select: { id: true, createdAt: true },
+              orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+              take: RESET_RESPONSE_ID_PAGE_SIZE,
+            });
+            if (page.length === 0) break;
+
+            await enqueueSurveyResponsesHubCleanups(tx, {
+              organizationId: lockedSurvey.organizationId,
+              workspaceId: lockedSurvey.workspaceId,
+              surveyId,
+              responseIds: page.map(({ id }) => id),
+            });
+
+            if (page.length < RESET_RESPONSE_ID_PAGE_SIZE) break;
+            const lastRow = page.at(-1);
+            if (!lastRow) break;
+            cursor = { createdAt: lastRow.createdAt, id: lastRow.id };
+          }
+        }
+
         await requestEmailAuditErasureRequired({ responsesOfSurveyId: surveyId }, tx);
         const deletedResponses = await tx.response.deleteMany({ where: { surveyId } });
         const deletedDisplays = await tx.display.deleteMany({ where: { surveyId } });

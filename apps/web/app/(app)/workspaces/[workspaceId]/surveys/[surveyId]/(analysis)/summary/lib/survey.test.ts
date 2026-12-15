@@ -21,11 +21,16 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
 import { TSurvey } from "@formbricks/types/surveys/types";
+import { enqueueSurveyResponsesHubCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { deleteResponsesAndDisplaysForSurvey, getQuotasSummary } from "./survey";
 
 vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   requestEmailAuditErasureRequired: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
+  enqueueSurveyResponsesHubCleanups: vi.fn().mockResolvedValue(undefined),
 }));
 
 /**
@@ -49,6 +54,8 @@ const mockResponsePages = (...pages: ScannedResponse[][]) => {
 
 beforeEach(() => {
   vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
+  vi.mocked(enqueueSurveyResponsesHubCleanups).mockResolvedValue(undefined);
+  vi.mocked(prisma.$queryRaw).mockResolvedValue([] as never);
   // Default: a survey with no file-upload element and no responses to scan.
   mockSurvey(surveyWithoutFileUpload);
   mockResponsePages();
@@ -85,6 +92,73 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
       expect(vi.mocked(requestEmailAuditErasureRequired).mock.invocationCallOrder[0]).toBeLessThan(
         vi.mocked(prisma.response.deleteMany).mock.invocationCallOrder[0]
       );
+    });
+
+    test("queues Hub cleanup for every scanned response id inside the deletion transaction", async () => {
+      vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([{ workspaceId, organizationId: "org-reset" }] as never);
+      vi.mocked(prisma.response.deleteMany).mockResolvedValue({ count: 501 });
+      vi.mocked(prisma.display.deleteMany).mockResolvedValue({ count: 0 });
+      const idPages = [
+        Array.from({ length: 500 }, (_, index) => ({
+          id: `response-${index}`,
+          createdAt: scanTimestamp(index),
+        })),
+        [{ id: "response-500", createdAt: scanTimestamp(500) }],
+      ];
+      let idScanCalls = 0;
+      vi.mocked(prisma.response.findMany).mockImplementation((query) => {
+        const select = (query as { select?: { data?: boolean } }).select;
+        if (select?.data) return Promise.resolve([]) as never;
+        return Promise.resolve(idPages[idScanCalls++] ?? []) as never;
+      });
+
+      await deleteResponsesAndDisplaysForSurvey(surveyId);
+
+      const lockQuery = vi.mocked(prisma.$queryRaw).mock.calls[0][0] as unknown as string[];
+      expect(lockQuery.join("?")).toContain("FOR UPDATE OF s");
+      expect(enqueueSurveyResponsesHubCleanups).toHaveBeenCalledTimes(2);
+      expect(enqueueSurveyResponsesHubCleanups).toHaveBeenNthCalledWith(1, prisma, {
+        organizationId: "org-reset",
+        workspaceId,
+        surveyId,
+        responseIds: idPages[0].map(({ id }) => id),
+      });
+      expect(enqueueSurveyResponsesHubCleanups).toHaveBeenNthCalledWith(2, prisma, {
+        organizationId: "org-reset",
+        workspaceId,
+        surveyId,
+        responseIds: ["response-500"],
+      });
+      expect(vi.mocked(enqueueSurveyResponsesHubCleanups).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(prisma.response.deleteMany).mock.invocationCallOrder[0]
+      );
+      expect(vi.mocked(prisma.response.findMany).mock.calls[2][0]).toMatchObject({
+        where: {
+          surveyId,
+          OR: [
+            { createdAt: { gt: scanTimestamp(499) } },
+            { createdAt: scanTimestamp(499), id: { gt: "response-499" } },
+          ],
+        },
+      });
+    });
+
+    test("rolls back the reset when queueing the Hub cleanup fails", async () => {
+      vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([{ workspaceId, organizationId: "org-reset" }] as never);
+      vi.mocked(prisma.response.findMany).mockImplementation((query) => {
+        const select = (query as { select?: { data?: boolean } }).select;
+        return select?.data
+          ? (Promise.resolve([]) as never)
+          : (Promise.resolve([{ id: "response-1", createdAt: scanTimestamp(0) }]) as never);
+      });
+      vi.mocked(enqueueSurveyResponsesHubCleanups).mockRejectedValueOnce(new Error("queue down"));
+
+      await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).rejects.toThrow("queue down");
+
+      expect(prisma.response.deleteMany).not.toHaveBeenCalled();
+      expect(deleteResponseFileUrls).not.toHaveBeenCalled();
     });
 
     test("runs the reset on its own execution budget rather than the client default (ENG-3285)", async () => {

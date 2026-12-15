@@ -461,6 +461,9 @@ describe("Tests for deleteResponse service", () => {
     response: {
       delete: ReturnType<typeof vi.fn>;
     };
+    survey: {
+      findUnique: ReturnType<typeof vi.fn>;
+    };
   };
 
   let mockTx: MockTx;
@@ -470,6 +473,9 @@ describe("Tests for deleteResponse service", () => {
     mockTx = {
       response: {
         delete: vi.fn(),
+      },
+      survey: {
+        findUnique: vi.fn().mockResolvedValue(null),
       },
     };
     (prisma.$transaction as unknown as ReturnType<typeof vi.fn>) = vi.fn(

@@ -27,6 +27,7 @@ import {
   retainKitReferencedFiles,
 } from "@/modules/brand-kits/lib/kit-storage";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
+import { enqueueWorkspaceDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   organizationBrandingSelect,
   withOrganizationBranding,
@@ -369,6 +370,9 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
     where: { workspaceId },
     select: { brandKitId: true },
   });
+  const surveyIds = (await db.survey.findMany({ where: { workspaceId }, select: { id: true } })).map(
+    ({ id }) => id
+  );
   const workspace = await db.workspace.delete({
     where: {
       id: workspaceId,
@@ -376,6 +380,11 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
     // legacyEnvironmentId rides along on the deleted row so storage cleanup has the legacy prefix
     // after the row is gone. It is not part of selectWorkspace because no other caller needs it.
     select: { ...selectWorkspace, legacyEnvironmentId: true },
+  });
+  await enqueueWorkspaceDeletionCleanups(db, {
+    organizationId: workspace.organizationId,
+    workspaceId,
+    surveyIds,
   });
   const deletedBrandKitIds = await deleteOrphanedBrandKits(
     db,
@@ -477,10 +486,11 @@ export const deleteWorkspaceIfNotLast = async (
   organizationId: string
 ): Promise<TWorkspace> => {
   try {
-    const deletion = await prisma.$transaction(async (tx) => {
-      // Lock every workspace in a stable order. Concurrent deletion requests for the organization
-      // then serialize, so the second request sees the first deletion before evaluating the guard.
-      const workspaces = await tx.$queryRaw<Array<{ id: string }>>`
+    const deletion = await prisma.$transaction(
+      async (tx) => {
+        // Lock every workspace in a stable order. Concurrent deletion requests for the organization
+        // then serialize, so the second request sees the first deletion before evaluating the guard.
+        const workspaces = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id"
         FROM "Workspace"
         WHERE "organizationId" = ${organizationId}
@@ -488,16 +498,18 @@ export const deleteWorkspaceIfNotLast = async (
         FOR UPDATE
       `;
 
-      if (!workspaces.some((workspace) => workspace.id === workspaceId)) {
-        throw new ResourceNotFoundError("workspace", workspaceId);
-      }
+        if (!workspaces.some((workspace) => workspace.id === workspaceId)) {
+          throw new ResourceNotFoundError("workspace", workspaceId);
+        }
 
-      if (workspaces.length <= 1) {
-        throw new OperationNotAllowedError("You can't delete the last workspace.");
-      }
+        if (workspaces.length <= 1) {
+          throw new OperationNotAllowedError("You can't delete the last workspace.");
+        }
 
-      return deleteWorkspaceRecord(tx, workspaceId);
-    });
+        return deleteWorkspaceRecord(tx, workspaceId);
+      },
+      { timeout: 60_000 }
+    );
 
     return await completeWorkspaceDeletion(workspaceId, deletion);
   } catch (error) {

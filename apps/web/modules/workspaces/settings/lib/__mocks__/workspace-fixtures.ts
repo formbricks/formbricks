@@ -18,6 +18,7 @@ export const { reconcileFeedbackDirectoryRelationships } = await import("@/lib/a
 export const { reconcileTeamWorkspaceRelationships } = await import("@/lib/authzed/team-workspace");
 export const { deleteBrandKitFilesBestEffort } = await import("@/modules/brand-kits/lib/kit-storage");
 export const { BRAND_KIT_ORGANIZATION_LIMIT } = await import("@/modules/brand-kits/types");
+export const { enqueueWorkspaceDeletionCleanups } = await import("@/modules/deletion-cleanup/lib/enqueue");
 export const { requestEmailAuditErasureRequired } =
   await import("@/modules/email/lib/email-audit-maintenance");
 export const { deleteWorkspaceFilesBestEffort } = await import("@/modules/storage/service");
@@ -113,6 +114,9 @@ vi.mock("@formbricks/database", () => ({
       create: vi.fn(),
       findMany: vi.fn(),
     },
+    survey: {
+      findMany: vi.fn(),
+    },
   },
 }));
 
@@ -169,6 +173,10 @@ vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   requestEmailAuditErasureRequired: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
+  enqueueWorkspaceDeletionCleanups: vi.fn().mockResolvedValue(undefined),
+}));
+
 // Existing cases exercise everything but the cap; it has its own describe below (ENG-3921).
 const NEW_ORGANIZATION = { workspaceLimit: null };
 
@@ -183,7 +191,9 @@ beforeEach(() => {
   // the same prisma mock so assertions stay on `prisma.*` and a rollback surfaces as a throw.
   vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
   vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
+  vi.mocked(enqueueWorkspaceDeletionCleanups).mockResolvedValue(undefined);
   vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.survey.findMany).mockResolvedValue([]);
   vi.mocked(prisma.brandKitWorkspace.findMany).mockResolvedValue([]);
   // The organization row createWorkspace locks first: it has an Organization default kit.
   vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "org1", defaultBrandKitId: ORGANIZATION_KIT_ID }]);

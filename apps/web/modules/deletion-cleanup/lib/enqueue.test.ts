@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { CLEANUP_SETTLE_MS, STORAGE_CLEANUP_CHUNK_SIZE } from "./constants";
+import { CLEANUP_SETTLE_MS, HUB_RESPONSE_IDS_PER_CLEANUP, STORAGE_CLEANUP_CHUNK_SIZE } from "./constants";
 import {
   enqueueOrganizationDeletionCleanups,
   enqueueResponseFilesDeletionCleanup,
   enqueueResponseOutcomeCleanups,
   enqueueResponsesDeletionCleanups,
   enqueueSurveyDeletionCleanups,
+  enqueueSurveyResponsesHubCleanups,
+  enqueueWorkspaceDeletionCleanups,
 } from "./enqueue";
 
 vi.mock("server-only", () => ({}));
@@ -214,6 +216,31 @@ describe("enqueueResponsesDeletionCleanups", () => {
     ]);
   });
 
+  test("chunks each survey's response ids at the Hub's 100-value filter limit", async () => {
+    const tx = makeTx(["dir-a"]);
+    const responseIds = Array.from(
+      { length: HUB_RESPONSE_IDS_PER_CLEANUP * 2 + 1 },
+      (_, index) => `r${index}`
+    );
+
+    await enqueueResponsesDeletionCleanups(tx as never, {
+      ...WORKSPACE,
+      surveys: [deleted("clsrv", responseIds)],
+    });
+
+    expect(tx.deletionCleanup.createMany.mock.calls[0][0].data).toEqual([
+      expect.objectContaining({
+        kind: "hubResponses",
+        responseIds: responseIds.slice(0, 100),
+      }),
+      expect.objectContaining({
+        kind: "hubResponses",
+        responseIds: responseIds.slice(100, 200),
+      }),
+      expect.objectContaining({ kind: "hubResponses", responseIds: responseIds.slice(200) }),
+    ]);
+  });
+
   test("without file storage, queues the responses' Hub cleanup but none for their files", async () => {
     storage.configured = false;
     try {
@@ -241,6 +268,114 @@ describe("enqueueResponsesDeletionCleanups", () => {
     ).resolves.toEqual({ drainNowIds: [] });
     expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
     expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("enqueueSurveyResponsesHubCleanups", () => {
+  const SCOPE = { organizationId: "clorg", workspaceId: "clwsp", surveyId: "clsrv" };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test("queues one row per 100 ids, due after the settle", async () => {
+    const tx = makeTx(["dir-a", "dir-b"]);
+    const responseIds = Array.from({ length: 205 }, (_, index) => `r${index}`);
+
+    await enqueueSurveyResponsesHubCleanups(tx as never, { ...SCOPE, responseIds });
+
+    const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
+    expect(tx.deletionCleanup.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          ...SCOPE,
+          kind: "hubResponses",
+          tenantIds: ["dir-a", "dir-b"],
+          responseIds: responseIds.slice(0, 100),
+          nextAttemptAt: settledAt,
+        },
+        {
+          ...SCOPE,
+          kind: "hubResponses",
+          tenantIds: ["dir-a", "dir-b"],
+          responseIds: responseIds.slice(100, 200),
+          nextAttemptAt: settledAt,
+        },
+        {
+          ...SCOPE,
+          kind: "hubResponses",
+          tenantIds: ["dir-a", "dir-b"],
+          responseIds: responseIds.slice(200),
+          nextAttemptAt: settledAt,
+        },
+      ],
+    });
+    expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  test("queues nothing for no response ids or no feedback directory", async () => {
+    const tx = makeTx(["dir-a"]);
+
+    await enqueueSurveyResponsesHubCleanups(tx as never, { ...SCOPE, responseIds: [] });
+    expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
+
+    const noTenants = makeTx([]);
+    await enqueueSurveyResponsesHubCleanups(noTenants as never, { ...SCOPE, responseIds: ["r1"] });
+    expect(noTenants.deletionCleanup.createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("enqueueWorkspaceDeletionCleanups", () => {
+  const SCOPE = { organizationId: "clorg", workspaceId: "clwsp" };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test("queues one hubSurvey row per survey, due after the settle", async () => {
+    const tx = makeTx(["dir-a", "dir-b"]);
+
+    await enqueueWorkspaceDeletionCleanups(tx as never, { ...SCOPE, surveyIds: ["s1", "s2"] });
+
+    expect(tx.feedbackDirectory.findMany).toHaveBeenCalledWith({
+      where: { organizationId: "clorg" },
+      select: { id: true },
+    });
+    const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
+    expect(tx.deletionCleanup.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          ...SCOPE,
+          surveyId: "s1",
+          kind: "hubSurvey",
+          tenantIds: ["dir-a", "dir-b"],
+          nextAttemptAt: settledAt,
+        },
+        {
+          ...SCOPE,
+          surveyId: "s2",
+          kind: "hubSurvey",
+          tenantIds: ["dir-a", "dir-b"],
+          nextAttemptAt: settledAt,
+        },
+      ],
+    });
+    expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  test("queues nothing for a workspace without surveys or an organisation without feedback directories", async () => {
+    const tx = makeTx(["dir-a"]);
+
+    await enqueueWorkspaceDeletionCleanups(tx as never, { ...SCOPE, surveyIds: [] });
+    expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
+
+    const noTenants = makeTx([]);
+    await enqueueWorkspaceDeletionCleanups(noTenants as never, { ...SCOPE, surveyIds: ["s1"] });
+    expect(noTenants.deletionCleanup.createMany).not.toHaveBeenCalled();
   });
 });
 
