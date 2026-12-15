@@ -564,11 +564,13 @@ const handleFollowUpsSafely = async ({
 const followUpsOutcome = (
   result: Awaited<ReturnType<typeof sendFollowUpsForResponse>>
 ): TPipelineSinkResult => {
-  if (!result.ok)
+  // No SMTP means no provider call, so even an error entry (say, a missing recipient) is not a delivery failure.
+  if (!IS_SMTP_CONFIGURED) return "skipped";
+  if (!result.ok) {
     return result.error.code === FollowUpSendError.FOLLOW_UP_NOT_ALLOWED ? "skipped" : "failure";
+  }
   if (result.data.some((followUp) => followUp.status === "error")) return "failure";
-  if (!IS_SMTP_CONFIGURED || !result.data.some((followUp) => followUp.status === "success")) return "skipped";
-  return "success";
+  return result.data.some((followUp) => followUp.status === "success") ? "success" : "skipped";
 };
 
 const sendNotificationEmailsSafely = async ({

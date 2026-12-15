@@ -1174,6 +1174,18 @@ describe("processResponsePipelineJob", () => {
       expect(sinkOutcomes.get("follow_ups")).toBe("skipped");
       expect(sinkOutcomes.get("notification_emails")).toBe("skipped");
     });
+
+    test("counts a follow-up error entry as skipped without SMTP, since no provider was called", async () => {
+      smtp.configured = false;
+      mockSendFollowUpsForResponse.mockResolvedValue({
+        ok: true,
+        data: [{ followUpId: "a", status: "error", error: "no recipient" }],
+      });
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("skipped");
+    });
   });
 
   test("retries the job when the email logo lookup hits database pool exhaustion", async () => {

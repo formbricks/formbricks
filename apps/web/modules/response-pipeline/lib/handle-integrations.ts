@@ -162,6 +162,25 @@ type TIntegrationWriter = {
   ) => Promise<Result<void>>;
 };
 
+/**
+ * Writes each of this survey's mappings in turn. A destination that rejects the write fails the
+ * integration, but the remaining destinations are still attempted.
+ */
+const writeEachMapping = async <T>(
+  mappings: T[],
+  write: (mapping: T) => Promise<void>
+): Promise<Result<void>> => {
+  let firstError: Error | undefined;
+  for (const mapping of mappings) {
+    try {
+      await write(mapping);
+    } catch (err) {
+      firstError ??= err instanceof Error ? err : new Error(String(err));
+    }
+  }
+  return firstError ? { ok: false, error: firstError } : { ok: true, data: undefined };
+};
+
 /** Every integration the pipeline writes to; n8n has no pipeline write. */
 const INTEGRATION_WRITERS: Partial<Record<TIntegrationType, TIntegrationWriter>> = {
   googleSheets: {
@@ -227,34 +246,20 @@ const handleAirtableIntegration = async (
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   displayTimeZone: string
-): Promise<Result<void>> => {
-  try {
-    if (integration.config.data.length > 0) {
-      for (const element of integration.config.data) {
-        if (element.surveyId === data.surveyId) {
-          const values = await processDataForIntegration(
-            "airtable",
-            data,
-            survey,
-            toIntegrationFieldSelection(element),
-            displayTimeZone
-          );
-          await airtableWriteData(integration.config.key, element, values.responses, values.elements);
-        }
-      }
+): Promise<Result<void>> =>
+  writeEachMapping(
+    integration.config.data.filter((element) => element.surveyId === data.surveyId),
+    async (element) => {
+      const values = await processDataForIntegration(
+        "airtable",
+        data,
+        survey,
+        toIntegrationFieldSelection(element),
+        displayTimeZone
+      );
+      await airtableWriteData(integration.config.key, element, values.responses, values.elements);
     }
-
-    return {
-      ok: true,
-      data: undefined,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err : new Error(String(err)),
-    };
-  }
-};
+  );
 
 const handleGoogleSheetsIntegration = async (
   integration: TIntegrationGoogleSheets,
@@ -453,28 +458,14 @@ const handleNotionIntegration = async (
   integration: TIntegrationNotion,
   data: TIntegrationPipelineData,
   surveyData: TPipelineIntegrationSurvey
-): Promise<Result<void>> => {
-  try {
-    if (integration.config.data.length > 0) {
-      for (const element of integration.config.data) {
-        if (element.surveyId === data.surveyId) {
-          const properties = buildNotionPayloadProperties(element.mapping, data, surveyData);
-          await writeNotionData(element.databaseId, properties, integration.config);
-        }
-      }
+): Promise<Result<void>> =>
+  writeEachMapping(
+    integration.config.data.filter((element) => element.surveyId === data.surveyId),
+    async (element) => {
+      const properties = buildNotionPayloadProperties(element.mapping, data, surveyData);
+      await writeNotionData(element.databaseId, properties, integration.config);
     }
-
-    return {
-      ok: true,
-      data: undefined,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err : new Error(String(err)),
-    };
-  }
-};
+  );
 
 const buildNotionPayloadProperties = (
   mapping: TIntegrationNotionConfigData["mapping"],

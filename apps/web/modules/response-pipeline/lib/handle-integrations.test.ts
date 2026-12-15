@@ -368,6 +368,27 @@ describe("handleIntegrations", () => {
     expect(settled).toBe(true);
   });
 
+  // A destination that rejects the write fails the integration without starving the survey's other destinations.
+  test.each([
+    ["airtable", () => mockAirtableIntegration, () => vi.mocked(airtableWriteData)],
+    ["notion", () => mockNotionIntegration, () => vi.mocked(writeNotionData)],
+  ] as const)(
+    "writes the other %s destinations after one rejects",
+    async (_type, getIntegration, getWrite) => {
+      const integration = getIntegration();
+      const twoDestinations = {
+        ...integration,
+        config: { ...integration.config, data: [integration.config.data[0], integration.config.data[0]] },
+      } as typeof integration;
+      getWrite().mockRejectedValueOnce(new Error("rejected")).mockResolvedValueOnce(undefined);
+
+      await handleIntegrations([twoDestinations], mockPipelineInput, mockSurvey);
+
+      expect(getWrite()).toHaveBeenCalledTimes(2);
+      expect(logger.error).toHaveBeenCalledTimes(1);
+    }
+  );
+
   // ENG-3765: an integration set up only for other surveys is not a delivery, so it is not measured either.
   test("skips an integration with no mapping for this survey", async () => {
     const otherSurveyOnly: TIntegrationAirtable = {
