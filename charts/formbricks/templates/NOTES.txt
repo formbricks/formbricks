@@ -141,9 +141,9 @@ Email verification:
      env:
        EMAIL_VERIFICATION_DISABLED: "1"
    ```
-
-   Password reset also sends email over SMTP. Without SMTP, set PASSWORD_RESET_DISABLED: "1" there too.
 {{- end }}
+
+   Password reset also sends email over SMTP. Without SMTP, set deployment.env.PASSWORD_RESET_DISABLED: "1" too.
 
 ---
 
