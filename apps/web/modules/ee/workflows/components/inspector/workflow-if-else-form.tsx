@@ -166,6 +166,7 @@ const ConditionStepForm = <TNode extends TConditionStepNode>({
       );
     },
     leftOperandPlaceholder: t("workspace.workflows.variable_picker_search"),
+    leftOperandSearchPlaceholder: t("workspace.workflows.variable_picker_search"),
   };
 
   const callbacks: TConditionsEditorCallbacks = {

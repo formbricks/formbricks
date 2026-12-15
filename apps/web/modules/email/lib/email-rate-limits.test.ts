@@ -99,7 +99,7 @@ describe("emailRateLimits", () => {
     }
     const otherNamespaces = new Set(
       Object.values(rateLimitConfigs).flatMap((group) =>
-        Object.values(group).map((config) => config.namespace)
+        Object.values<{ namespace: string }>(group).map((config) => config.namespace)
       )
     );
 

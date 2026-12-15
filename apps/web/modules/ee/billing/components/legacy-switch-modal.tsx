@@ -127,7 +127,6 @@ export const LegacySwitchModal = ({
         )
       }
       buttonText={t("workspace.settings.billing.legacy_switch_confirm")}
-      buttonVariant="destructive"
       cancelButtonText={t("common.cancel")}
       onConfirm={onConfirm}
     />

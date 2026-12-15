@@ -188,7 +188,7 @@ describe("revokeUserSessionsExcept", () => {
     failConnect();
     const results = await settled;
 
-    expect(results.map((result) => result.status === "rejected" && result.reason)).toEqual([
+    expect(results.map((result): unknown => result.status === "rejected" && result.reason)).toEqual([
       sharedError,
       sharedError,
     ]);

@@ -362,7 +362,7 @@ export const AddIntegrationModal = ({
             ) : (
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => {
                   setOpen(false);
                   resetForm();
@@ -372,7 +372,7 @@ export const AddIntegrationModal = ({
             )}
             <Button type="submit" loading={isLinkingSheet}>
               {selectedIntegration
-                ? t("common.update")
+                ? t("common.save")
                 : t("workspace.integrations.google_sheets.link_google_sheet")}
             </Button>
           </DialogFooter>

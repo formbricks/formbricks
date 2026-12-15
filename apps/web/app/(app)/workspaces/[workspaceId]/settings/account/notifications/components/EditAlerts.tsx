@@ -59,7 +59,7 @@ const getAlertColumns = ({
     // `inline-flex`, not `flex`: the column is centred with `align`, which only moves inline-level
     // content. A block-level trigger would ignore it.
     header: (
-      <TooltipProvider delayDuration={50}>
+      <TooltipProvider>
         <Tooltip>
           <TooltipTrigger className="inline-flex cursor-default items-center gap-x-2">
             <span>{t("workspace.settings.notifications.every_response")}</span>

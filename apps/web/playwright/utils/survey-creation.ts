@@ -47,7 +47,7 @@ export const waitForSurveyEditor = async (
   // A just-created survey the editor refuses renders the 404 page, which would otherwise surface as
   // a bare "Settings not found" timeout. Name it, so the failure points at authorization, not timing.
   const editorReady = page.getByRole("button", {
-    name: options.mode === "cx" ? "Save & Close" : "Settings",
+    name: options.mode === "cx" ? "Save & close" : "Settings",
     exact: true,
   });
   const notFound = page.getByRole("heading", { name: "Page not found" });
@@ -84,10 +84,10 @@ export const createSurveyFromScratch = async (page: Page, options: { mode?: "cx"
     }
     surveyId = await createResponse;
   } else {
-    // The survey list paints "New Survey" before it hydrates, and a click that lands first opens no menu.
+    // The survey list paints "New survey" before it hydrates, and a click that lands first opens no menu.
     // Click it until the menu shows, then pick "Start from scratch" once: that is the click that creates.
     const startFromScratchItem = page.getByRole("menuitem", { name: "Start from scratch" });
-    await clickUntilVisible(page.getByRole("button", { name: "New Survey" }), startFromScratchItem);
+    await clickUntilVisible(page.getByRole("button", { name: "New survey" }), startFromScratchItem);
     [surveyId] = await Promise.all([waitForSurveyCreateResponse(page), startFromScratchItem.click()]);
   }
 

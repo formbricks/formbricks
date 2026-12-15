@@ -11,12 +11,6 @@ import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/component
 
 export type TPublishedLockKind = "code" | "type" | "optionText" | "optionDelete";
 
-/**
- * How long every explanation of the published lock waits before it opens, so it does not flash up while
- * the pointer merely passes over a locked control.
- */
-export const LOCK_TOOLTIP_DELAY_MS = 500;
-
 interface PublishedLockNoticeProps {
   kind: TPublishedLockKind;
   className?: string;
@@ -71,7 +65,7 @@ export const PublishedLockNotice = ({ kind, className, onUnlock }: Readonly<Publ
   );
 
   const explained = (trigger: ReactNode) => (
-    <TooltipProvider delayDuration={LOCK_TOOLTIP_DELAY_MS}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>{trigger}</TooltipTrigger>
         <InfoTooltipContent>

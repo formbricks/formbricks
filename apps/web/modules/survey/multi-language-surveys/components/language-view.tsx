@@ -142,14 +142,13 @@ export const LanguageView = ({
                   onValueChange={(code) => {
                     setConfirmationModalInfo({
                       open: true,
-                      title:
-                        t("workspace.surveys.edit.confirm_default_language") +
-                        ": " +
-                        getLanguageLabel(code, locale),
+                      title: t("workspace.surveys.edit.set_default_language_question", {
+                        language: getLanguageLabel(code, locale),
+                      }),
                       body: t(
                         "workspace.surveys.edit.once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations"
                       ),
-                      buttonText: t("common.confirm"),
+                      buttonText: t("workspace.surveys.edit.set_default_language"),
                       buttonVariant: "default",
                       onConfirm: () => handleDefaultLanguageChange(code),
                     });

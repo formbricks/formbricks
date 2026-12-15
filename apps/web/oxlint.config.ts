@@ -96,6 +96,29 @@ const SHARED_UI_COMPONENTS = {
   dialog: "`Dialog` (@/modules/ui/components/dialog)",
 };
 
+/*
+ * The lines of docs/agents/ui-components.md "Rules" that one file can show (formbricks/ui-rules): dialog
+ * footer buttons, destructive only on a dialog's confirm, tooltips on icon-only buttons, toast actions.
+ * The shared components, which draw these on purpose, and stories and tests are outside it. A file that
+ * departs from a rule for a reason the guide names goes into UI_RULE_EXCEPTIONS with that reason.
+ */
+const UI_RULE_EXCEPTIONS: string[] = [];
+
+const uiRules = () => [
+  {
+    files: ["app/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}"],
+    excludeFiles: [
+      "modules/ui/**",
+      "modules/email/**",
+      "app/api/**",
+      "**/stories.tsx",
+      ...TEST_FILES,
+      ...UI_RULE_EXCEPTIONS,
+    ],
+    rules: { "formbricks/ui-rules": "error" as const },
+  },
+];
+
 const sharedUiControl = () => {
   const severity = stagedSeverity();
   if (severity === "off") return [];
@@ -233,9 +256,9 @@ export default defineConfig(
               "typescript/no-unsafe-assignment": "off",
               // 1,446, nearly all in tests.
               "typescript/no-unsafe-member-access": "off",
-              // 394 when counted, nearly all in tests. The overrides below enforce it in source files
-              // (ENG-7873) and in tests outside modules/ and app/api/ (ENG-7875); modules/ tests are
-              // ENG-7874, app/api/ tests ENG-8012.
+              // 394 when counted, nearly all in tests. Source files (ENG-7873), tests under modules/
+              // (ENG-7874) and tests outside modules/ and app/api/ (ENG-7875) enforce it in the overrides
+              // below; modules/ee/ tests are ENG-8011, app/api/ tests ENG-8012.
               "typescript/no-unsafe-return": "off",
               // 226.
               "typescript/no-unsafe-argument": "off",
@@ -254,15 +277,22 @@ export default defineConfig(
           },
           {
             // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
-            // Tests are the next override. `integration/` is test support outside tsconfig.json, so its
-            // imports resolve to `any` here.
+            // Tests are enforced separately as each group reaches zero. `integration/` is test support outside
+            // tsconfig.json, so its imports resolve to `any` here.
             files: ["**/*.{ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
             rules: { "typescript/no-unsafe-return": "error" },
           },
           {
-            // The same rule for tests outside `modules/` (ENG-7875). `modules/` is ENG-7874, `app/api/`
-            // is ENG-8012, and `integration/` waits on ENG-7923 for the reason above.
+            // Tests under modules/ are at zero too (ENG-7874). modules/ee/** still has a backlog
+            // (ENG-8011).
+            files: TEST_FILES.map((glob) => `modules/${glob}`),
+            excludeFiles: ["modules/ee/**"],
+            rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // The same rule for tests outside `modules/` (ENG-7875). `app/api/` is ENG-8012, and
+            // `integration/` waits on ENG-7923 for the reason above.
             files: TEST_FILES,
             excludeFiles: ["modules/**", "app/api/**", "integration/**", "**/playwright/**"],
             rules: { "typescript/no-unsafe-return": "error" },
@@ -308,6 +338,7 @@ export default defineConfig(
             },
           },
           ...sharedUiControl(),
+          ...uiRules(),
           {
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: PROCESS_ENV_EXEMPT_FILES,

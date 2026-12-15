@@ -81,6 +81,7 @@ export const BrandKitDeleteDialog = ({
       open
       setOpen={(open) => !open && onClose()}
       deleteWhat={kit.name}
+      buttonLabel={t("common.delete_what", { deleteWhat: t("common.mid_sentence.brand_kit") })}
       text={
         inUse
           ? t("workspace.settings.brand_kits.delete_in_use_text", { name: kit.name })

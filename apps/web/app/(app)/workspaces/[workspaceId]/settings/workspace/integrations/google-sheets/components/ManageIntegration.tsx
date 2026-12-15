@@ -172,7 +172,7 @@ export const ManageIntegration = ({
       <DeleteDialog
         open={isDeleteIntegrationModalOpen}
         setOpen={setIsDeleteIntegrationModalOpen}
-        deleteWhat={t("workspace.integrations.google_sheets.google_connection")}
+        deleteWhat={t("common.mid_sentence.integration")}
         onDelete={handleDeleteIntegration}
         text={t("workspace.integrations.google_sheets.google_connection_deletion_description")}
         isDeleting={isDeleting}

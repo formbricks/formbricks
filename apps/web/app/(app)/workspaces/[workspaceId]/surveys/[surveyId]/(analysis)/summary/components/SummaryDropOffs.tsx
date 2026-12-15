@@ -28,7 +28,7 @@ export const SummaryDropOffs = ({ dropOff, survey }: SummaryDropOffsProps) => {
         <div className="grid min-h-10 grid-cols-6 items-center rounded-t-xl border-b border-slate-200 bg-slate-100 text-sm font-semibold text-slate-600">
           <div className="col-span-3 px-4 md:px-6">{t("common.questions")}</div>
           <div className="flex justify-end px-4 md:px-6">
-            <TooltipProvider delayDuration={50}>
+            <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger>
                   <TimerIcon className="size-5" />

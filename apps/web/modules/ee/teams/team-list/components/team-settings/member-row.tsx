@@ -123,7 +123,8 @@ export function MemberRow(props: Readonly<MemberRowProps>) {
         <Button
           size="icon"
           type="button"
-          variant="destructive"
+          variant="ghost"
+          aria-label={t("common.remove_from_team")}
           className="shrink-0"
           disabled={!isOwnerOrManager && (!isTeamAdminMember || member.userId === currentUserId)}
           onClick={() => onRemoveMember(index)}>
