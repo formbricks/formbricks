@@ -1,24 +1,66 @@
-#!/bin/bash
+#!/bin/sh
 
-# Script to generate OpenAPI documentation
-# This builds the TypeScript file first to avoid module resolution issues
+# Regenerates docs/api-v2-reference/openapi.yml from the API v2 zod-openapi schemas.
+# Pass --check to fail when the committed spec is stale without writing it.
 
-set -e  # Exit on any error
+set -eu
 
 # Get script directory and compute project root
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+PROJECT_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/../../../.." && pwd)"
 APPS_WEB_DIR="$PROJECT_ROOT/apps/web"
+SPEC_FILE="$PROJECT_ROOT/docs/api-v2-reference/openapi.yml"
+
+check=0
+if [ "$#" -gt 1 ]; then
+  check=2
+elif [ "$#" -eq 1 ]; then
+  case "$1" in
+    --check) check=1 ;;
+    *) check=2 ;;
+  esac
+fi
+if [ "$check" -eq 2 ]; then
+  echo "Usage: $0 [--check]" >&2
+  exit 2
+fi
+
+work_dir="$(mktemp -d "${TMPDIR:-/tmp}/formbricks-openapi-v2.XXXXXX")"
+trap 'rm -rf "$work_dir"' 0
+trap 'exit 1' HUP INT TERM
+generated="$work_dir/openapi.yml"
+
+DATABASE_ENUMS="$PROJECT_ROOT/packages/database/generated/prisma/enums.ts"
+if [ ! -f "$DATABASE_ENUMS" ]; then
+  echo "Generating Prisma enums used by the database zod schemas..."
+  (
+    cd "$PROJECT_ROOT/packages/database"
+    DATABASE_URL="${DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/formbricks}" pnpm generate
+  )
+fi
 
 echo "Building OpenAPI document generator..."
-
-# Build using the permanent vite config (from apps/web directory)
-cd "$APPS_WEB_DIR"
-vite build --config scripts/openapi/vite.config.ts
+(
+  cd "$APPS_WEB_DIR"
+  pnpm exec vite build --config scripts/openapi/vite.config.ts
+)
 
 echo "Generating OpenAPI YAML..."
+(
+  cd "$APPS_WEB_DIR"
+  pnpm exec node dist/openapi/openapi-document.mjs
+) > "$generated"
 
-# Run the built file and output to YAML
-dotenv -e "$PROJECT_ROOT/.env" -- node dist/openapi-document.js > "$PROJECT_ROOT/docs/api-v2-reference/openapi.yml"
+# The client API paths live outside the zod-openapi document and are merged in here.
+(
+  cd "$APPS_WEB_DIR"
+  pnpm exec tsx scripts/openapi/merge-client-endpoints.ts "$generated"
+)
 
-echo "OpenAPI documentation generated successfully at docs/api-v2-reference/openapi.yml" 
+if [ "$check" -eq 1 ]; then
+  pnpm exec node "$APPS_WEB_DIR/scripts/openapi/check-spec.mjs" "$SPEC_FILE" "$generated"
+else
+  # Write only after generation succeeds so a failure cannot truncate the committed spec.
+  cat "$generated" > "$SPEC_FILE"
+  echo "OpenAPI documentation generated successfully at docs/api-v2-reference/openapi.yml"
+fi

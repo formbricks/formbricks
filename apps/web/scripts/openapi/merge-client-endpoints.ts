@@ -1,21 +1,22 @@
-import * as fs from "fs";
+import * as fs from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as yaml from "yaml";
-import { logger } from "@formbricks/logger";
 
 // Define the v1 (now v2) client endpoints to be merged
 const v1ClientEndpoints = {
-  "/client/{environmentId}/responses/{responseId}": {
+  "/client/{workspaceId}/responses/{responseId}": {
     put: {
       security: [],
       description:
-        "Update an existing response for example when you want to mark a response as finished or you want to change an existing response's value.",
+        "Update an existing response for example when you want to mark a response as finished or you want to change an existing response's value. Note - Environments are deprecated. Use Workspace/workspaceId terminology.",
       parameters: [
         {
           in: "path",
-          name: "environmentId",
+          name: "workspaceId",
           required: true,
           schema: { type: "string" },
-          description: "The ID of the environment.",
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
         },
         {
           in: "path",
@@ -71,11 +72,20 @@ const v1ClientEndpoints = {
       ],
     },
   },
-  "/client/{environmentId}/responses": {
+  "/client/{workspaceId}/responses": {
     post: {
       security: [],
       description:
-        "Create a response for a survey and its fields with the user's responses. The userId & meta here is optional",
+        "Create a response for a survey and its fields with the user's responses. The userId & meta here is optional. Note - Environments are deprecated. Use Workspace/workspaceId terminology.",
+      parameters: [
+        {
+          in: "path",
+          name: "workspaceId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
+        },
+      ],
       requestBody: {
         content: {
           "application/json": {
@@ -104,11 +114,20 @@ const v1ClientEndpoints = {
       ],
     },
   },
-  "/client/{environmentId}/displays": {
+  "/client/{workspaceId}/displays": {
     post: {
       security: [],
       description:
-        "Create a new display for a valid survey ID. If a userId is passed, the display is linked to the user.",
+        "Create a new display for a valid survey ID. If a userId is passed, the display is linked to the user. Note - Environments are deprecated. Use Workspace/workspaceId terminology.",
+      parameters: [
+        {
+          in: "path",
+          name: "workspaceId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
+        },
+      ],
       requestBody: {
         content: {
           "application/json": {
@@ -137,33 +156,37 @@ const v1ClientEndpoints = {
       ],
     },
   },
-  "/client/{environmentId}/environment": {
+  "/client/{workspaceId}/environment": {
     get: {
       security: [],
       description:
-        "Retrieves the environment state to be used in Formbricks SDKs. **Cache Behavior**: This endpoint uses server-side caching with a **5-minute TTL (Time To Live)**. Any changes to surveys, action classes, workspace settings, or other environment data will take up to 5 minutes to reflect in the API response. This caching is implemented to improve performance for high-frequency SDK requests.",
+        "Retrieves the Workspace state to be used in Formbricks SDKs. Note - Environments are deprecated. Use Workspace/workspaceId terminology. **Cache Behavior**: This endpoint uses server-side caching with a **5-minute TTL (Time To Live)**. Any changes to surveys, action classes, Workspace settings, or other Workspace data will take up to 5 minutes to reflect in the API response. This caching is implemented to improve performance for high-frequency SDK requests.",
       parameters: [
         {
           in: "path",
-          name: "environmentId",
+          name: "workspaceId",
           required: true,
           schema: { type: "string" },
-          description: "The ID of the environment.",
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
         },
       ],
       responses: {
         "200": {
           content: {
             "application/json": {
-              example: { environmentId: "env123", state: "active" },
+              example: {
+                workspaceId: "ws_01h2xce9q8p3w4x5y6z7a8b9c0",
+                environmentId: "env_01h2xce9q8p3w4x5y6z7a8b9c0",
+                state: "active",
+              },
               schema: { type: "object" },
             },
           },
           description: "OK",
         },
       },
-      summary: "Get Environment State",
-      tags: ["Client API - Environment"],
+      summary: "Get Workspace State",
+      tags: ["Client API - Workspace"],
       servers: [
         {
           url: "https://app.formbricks.com/api/v2",
@@ -259,11 +282,20 @@ const v1ClientEndpoints = {
       ],
     },
   },
-  "/client/{environmentId}/user": {
+  "/client/{workspaceId}/user": {
     post: {
       security: [],
       description:
-        "Endpoint for creating or identifying a user within the specified environment. If the user already exists, this will identify them and potentially update user attributes. If they don't exist, it will create a new user.",
+        "Endpoint for creating or identifying a user within the specified Workspace. If the user already exists, this will identify them and potentially update user attributes. If they don't exist, it will create a new user. Note - Environments are deprecated. Use Workspace/workspaceId terminology.",
+      parameters: [
+        {
+          in: "path",
+          name: "workspaceId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
+        },
+      ],
       requestBody: {
         content: {
           "application/json": {
@@ -292,22 +324,22 @@ const v1ClientEndpoints = {
       ],
     },
   },
-  "/client/{environmentId}/storage": {
+  "/client/{workspaceId}/storage": {
     post: {
       security: [],
       summary: "Upload Private File",
       description:
-        "API endpoint for uploading private files. Uploaded files are kept private so that only users with access to the specified environment can retrieve them. The endpoint validates the survey ID, file name, and file type from the request body, and returns a signed URL for S3 uploads along with a local upload URL.",
+        "API endpoint for uploading private files. Uploaded files are kept private so that only users with access to the specified Workspace can retrieve them. The endpoint validates the survey ID, file name, and file type from the request body, and returns a signed URL for S3 uploads along with a local upload URL. Note - Environments are deprecated. Use Workspace/workspaceId terminology.",
       tags: ["Client API - File Upload"],
       parameters: [
         {
           in: "path",
-          name: "environmentId",
+          name: "workspaceId",
           required: true,
           schema: {
             type: "string",
           },
-          description: "The ID of the environment.",
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
         },
       ],
       requestBody: {
@@ -329,12 +361,18 @@ const v1ClientEndpoints = {
                   type: "string",
                   description: "The MIME type of the file.",
                 },
+                elementId: {
+                  type: "string",
+                  description:
+                    "The ID of the File upload or Signature element the file is for. The request is refused when the survey has no such upload element. A Signature element accepts only a PNG named `signature.png`, up to 1 MB.",
+                },
               },
-              required: ["surveyId", "fileName", "fileType"],
+              required: ["surveyId", "fileName", "fileType", "elementId"],
               example: {
                 surveyId: "cm7pr0x2y004o192zmit8cjvb",
                 fileName: "example.jpg",
                 fileType: "image/jpeg",
+                elementId: "upload_element_1",
               },
             },
           },
@@ -438,8 +476,12 @@ const v1ClientEndpoints = {
   },
 };
 
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const openapiFilePath = resolve(
+  process.argv[2] ?? resolve(scriptDir, "../../../../docs/api-v2-reference/openapi.yml")
+);
+
 // Read the generated openapi.yml file
-const openapiFilePath = "../../docs/api-v2-reference/openapi.yml";
 const openapiContent = fs.readFileSync(openapiFilePath, "utf8");
 
 // Parse the YAML content
@@ -457,8 +499,8 @@ const updatedOpenapiContent = yaml.stringify(openapiDoc);
 // Write the updated content back to the openapi.yml file
 try {
   fs.writeFileSync(openapiFilePath, updatedOpenapiContent);
-  logger.info("Merged v1 client endpoints into the generated v2 documentation.");
+  console.log("Merged v1 client endpoints into the generated v2 documentation.");
 } catch (error) {
-  logger.error(error, "Error writing to OpenAPI file");
+  console.error(error instanceof Error ? error.message : "Error writing to OpenAPI file");
   process.exit(1);
 }

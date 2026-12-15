@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ZUserEmail, ZUserName } from "../../types/user";
-import { OrganizationRole, User } from "../src/prisma";
+import type { User } from "../src/prisma";
+import { OrganizationRole } from "./enums";
 
 const ZNoBillingOrganizationRoles = z.enum(
   Object.values(OrganizationRole).filter((role) => role !== OrganizationRole.billing) as [

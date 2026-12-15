@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ContactAttributeDataType, type ContactAttributeKey, ContactAttributeType } from "../src/prisma";
+import type { ContactAttributeKey } from "../src/prisma";
+import { ContactAttributeDataType, ContactAttributeType } from "./enums";
 
 export const ZContactAttributeKey = z.object({
   id: z.cuid2().describe("The ID of the contact attribute key"),
