@@ -199,7 +199,7 @@ export const SurveyMenuBar = ({
   selectedLanguageCode,
   isCxMode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   visibilityGate,
   effectiveVisibility,
   isVisibilityRefreshing,

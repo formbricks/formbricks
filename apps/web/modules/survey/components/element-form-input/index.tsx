@@ -92,7 +92,7 @@ export const ElementFormInput = ({
   className,
   locale,
   onKeyDown,
-  isStorageConfigured = true,
+  isStorageConfigured,
   focusOnMount,
   firstRender: externalFirstRender,
   setFirstRender: externalSetFirstRender,

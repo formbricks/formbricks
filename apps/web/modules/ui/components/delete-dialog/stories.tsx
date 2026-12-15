@@ -165,7 +165,7 @@ export default meta;
 type Story = StoryObj<StoryProps>;
 
 // Create a render function for interactive dialogs
-const RenderDeleteDialog = (args: StoryProps) => {
+const RenderDeleteDialog = (args: Partial<StoryProps>) => {
   const [isOpen, setIsOpen] = useState(false);
 
   // Extract component props
@@ -186,7 +186,7 @@ const RenderDeleteDialog = (args: StoryProps) => {
     hasChildren = false,
     numberOfListItems = 3,
     childrenContent = "Additional content",
-  } = args as StoryOptions;
+  } = args as Partial<StoryOptions>;
 
   // Generate children content based on story options
   const children = hasChildren ? (

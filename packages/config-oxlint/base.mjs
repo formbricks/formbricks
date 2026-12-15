@@ -82,7 +82,6 @@ const categoryRulesOff = {
     "vitest/require-mock-type-parameters": "off", // 6,910
     "vitest/no-conditional-expect": "off", // 1,051
     "typescript/no-unsafe-enum-assignment": "off", // 86
-    "typescript/no-useless-default-assignment": "off", // 80
     // Removing a conversion or a `=== true` trusts the static type at runtime boundaries, so each
     // site needs a look rather than the autofix (40, 27, 22).
     "typescript/no-unnecessary-type-conversion": "off",
