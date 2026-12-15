@@ -175,8 +175,9 @@ describe("workspace custom CSS resource", () => {
     const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch(
       (e: unknown) => e
     );
-    expect(error).toBeInstanceOf(CustomCssApiError);
-    expect(error).toMatchObject({ cssErrors: [syntaxError], detail: "Rejected" });
+    if (!(error instanceof CustomCssApiError)) throw new Error("expected a CustomCssApiError");
+    expect(error.cssErrors).toEqual([syntaxError]);
+    expect(error.detail).toBe("Rejected");
   });
 
   test("PATCH rejection without CSS errors is a plain V3ApiError", async () => {
@@ -188,8 +189,8 @@ describe("workspace custom CSS resource", () => {
     const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch(
       (e: unknown) => e
     );
-    expect(error).toBeInstanceOf(V3ApiError);
+    if (!(error instanceof V3ApiError)) throw new Error("expected a V3ApiError");
     expect(error).not.toBeInstanceOf(CustomCssApiError);
-    expect(error).toMatchObject({ code: "custom_css_plan_required" });
+    expect(error.code).toBe("custom_css_plan_required");
   });
 });

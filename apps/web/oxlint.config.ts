@@ -233,8 +233,9 @@ export default defineConfig(
               "typescript/no-unsafe-assignment": "off",
               // 1,446, nearly all in tests.
               "typescript/no-unsafe-member-access": "off",
-              // 394 when counted, nearly all in tests; source files enforce it in the override below
-              // (ENG-7873), tests are ENG-7874 and ENG-7875.
+              // 394 when counted, nearly all in tests. Source files (ENG-7873) and tests under modules/
+              // (ENG-7874) enforce it in the overrides below; the other tests are ENG-7875, ENG-8011
+              // and ENG-8012.
               "typescript/no-unsafe-return": "off",
               // 226.
               "typescript/no-unsafe-argument": "off",
@@ -253,7 +254,7 @@ export default defineConfig(
           },
           {
             // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
-            // Tests still have a backlog (ENG-7874, ENG-7875). `integration/` is test support outside
+            // Tests are enforced separately as each group reaches zero. `integration/` is test support outside
             // tsconfig.json, so its imports resolve to `any` here.
             files: ["**/*.{ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],

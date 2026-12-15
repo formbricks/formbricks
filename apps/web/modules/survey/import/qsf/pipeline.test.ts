@@ -272,7 +272,7 @@ describe("runQsfImport on recorded plans", () => {
     "%s becomes a draft the create accepts, with its report",
     async (fixture) => {
       answerFrom(fixture);
-      const onProgress = vi.fn();
+      const onProgress = vi.fn<TRunQsfImportParams["onProgress"]>();
 
       const result = await run(fixture, { onProgress });
 
@@ -291,7 +291,7 @@ describe("runQsfImport on recorded plans", () => {
           .map((issue) => `${issue.code}${issue.params?.cause ? `:${String(issue.params.cause)}` : ""}`)
           .sort()
       ).toEqual(codes);
-      expect(onProgress.mock.calls.map(([stage]): unknown => stage)).toEqual(["ai", "assembling"]);
+      expect(onProgress.mock.calls.map(([stage]) => stage)).toEqual(["ai", "assembling"]);
       expect(result.usage?.inputTokens).toBeGreaterThan(0);
       expect(result.usage?.outputTokens).toBeGreaterThan(0);
     },

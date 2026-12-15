@@ -197,14 +197,14 @@ describe("runDocumentImport, on files shaped like the ones it was built for", ()
   );
 
   test("reports its stages, the source, and the tokens its calls used", async () => {
-    const onProgress = vi.fn();
+    const onProgress = vi.fn<TRunDocumentImportParams["onProgress"]>();
     const result = await run(
       prepareFixture("library-short.xlsx"),
       recordedDocumentGenerate(loadRecordedDocumentPlan("library-short.xlsx")),
       { onProgress }
     );
 
-    expect(onProgress.mock.calls.map(([stage]): unknown => stage)).toEqual(["ai", "assembling"]);
+    expect(onProgress.mock.calls.map(([stage]) => stage)).toEqual(["ai", "assembling"]);
     expect(result.report.source).toEqual({ kind: "xlsx", fileName: "library-short.xlsx" });
     // A document points at nothing outside itself, so the dialog creates it through the draft create, not
     // the Formbricks file's.
@@ -1022,7 +1022,7 @@ describe("runDocumentImport: cancellation and time", () => {
 
   test("a Stop while the model plans ends the import before anything is assembled", async () => {
     const controller = new AbortController();
-    const onProgress = vi.fn();
+    const onProgress = vi.fn<TRunDocumentImportParams["onProgress"]>();
     const generate = recordedDocumentGenerate(plan(), () => {
       controller.abort(new Error("Stopped"));
       return undefined;
@@ -1031,7 +1031,7 @@ describe("runDocumentImport: cancellation and time", () => {
     await expect(run(prepared(), generate, { signal: controller.signal, onProgress })).rejects.toThrow(
       "Stopped"
     );
-    expect(onProgress.mock.calls.map(([stage]): unknown => stage)).toEqual(["ai"]);
+    expect(onProgress.mock.calls.map(([stage]) => stage)).toEqual(["ai"]);
   });
 
   test("an import with no time left to plan anything took too long", async () => {
