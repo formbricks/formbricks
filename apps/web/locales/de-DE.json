@@ -5885,6 +5885,10 @@
             "misordered_reference": "Das verweist auf eine Frage, die erst danach kommt",
             "missing_required_field": "Dieses Feld fehlt",
             "missing_translation": "Eine Übersetzung fehlt",
+            "option_named": "Option „{text}“",
+            "option_numbered": "Option {position}",
+            "question_named": "Frage „{text}“",
+            "question_numbered": "Frage {position}",
             "read_only_field": "Das kann durch einen Import nicht geändert werden",
             "unsupported_field": "Dieses Feld gehört nicht zu einer Umfrage"
           },
@@ -5922,6 +5926,7 @@
           "survey_active": "Die Umfrage ist nach dieser Prüfung live gegangen, und aktive Umfragen können nicht überschrieben werden. Speichere die Datei stattdessen als neue Umfrage.",
           "survey_changed_again": "Die Umfrage wurde nach dieser Prüfung erneut geändert. Wähle die Datei noch einmal aus, um sie mit der neuesten Version abzugleichen.",
           "survey_too_large": "Die Umfrage in dieser Datei ist zu groß für den Import.",
+          "technical_details": "Technische Details",
           "timed_out": "Der Import hat zu lange gedauert und wurde abgebrochen. Versuche es erneut oder teile die Umfrage in kleinere Umfragen auf.",
           "too_complex": "Diese Datei ist zu groß oder zu komplex für den Import. Teile die Umfrage in kleinere Umfragen auf und versuche es erneut.",
           "too_large_for_ai": "Diese Umfrage ist zu umfangreich, als dass Formbricks AI sie in einem Durchgang importieren könnte. Importiere sie stattdessen über MCP mit Claude oder ChatGPT.",

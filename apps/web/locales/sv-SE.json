@@ -5885,6 +5885,10 @@
             "misordered_reference": "Det här hänvisar till en fråga som kommer efter",
             "missing_required_field": "Det här fältet saknas",
             "missing_translation": "En översättning saknas",
+            "option_named": "Alternativ ”{text}”",
+            "option_numbered": "Alternativ {position}",
+            "question_named": "Fråga ”{text}”",
+            "question_numbered": "Fråga {position}",
             "read_only_field": "Det här kan inte ändras via en import",
             "unsupported_field": "Det här fältet är inte en del av en enkät"
           },
@@ -5922,6 +5926,7 @@
           "survey_active": "Enkäten blev aktiv efter den här granskningen, och aktiva enkäter kan inte skrivas över. Spara filen som en ny enkät i stället.",
           "survey_changed_again": "Enkäten ändrades igen efter den här granskningen. Välj filen igen för att granska den mot den senaste versionen.",
           "survey_too_large": "Enkäten i den här filen är för stor för att importeras.",
+          "technical_details": "Teknisk information",
           "timed_out": "Importen tog för lång tid och avbröts. Försök igen eller dela upp enkäten i mindre delar.",
           "too_complex": "Den här filen är för stor eller för komplex för att importeras. Dela upp enkäten i mindre delar och försök igen.",
           "too_large_for_ai": "Den här enkäten är för stor för att Formbricks AI ska kunna importera den på en gång. Importera den med Claude eller ChatGPT via MCP i stället.",

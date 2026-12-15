@@ -5885,6 +5885,10 @@
             "misordered_reference": "Bu, kendisinden sonra gelen bir soruya atıfta bulunuyor",
             "missing_required_field": "Bu alan eksik",
             "missing_translation": "Bir çeviri eksik",
+            "option_named": "“{text}” seçeneği",
+            "option_numbered": "Seçenek {position}",
+            "question_named": "“{text}” sorusu",
+            "question_numbered": "Soru {position}",
             "read_only_field": "Bu, içe aktarma ile değiştirilemez",
             "unsupported_field": "Bu alan bir anketin parçası değil"
           },
@@ -5922,6 +5926,7 @@
           "survey_active": "Anket bu incelemeden sonra yayına girdi ve etkin anketlerin üzerine yazılamaz. Bunun yerine dosyayı yeni bir anket olarak kaydet.",
           "survey_changed_again": "Anket bu incelemeden sonra yeniden değişti. En güncel sürümle karşılaştırarak incelemek için dosyayı tekrar seç.",
           "survey_too_large": "Bu dosyadaki anket içe aktarılamayacak kadar büyük.",
+          "technical_details": "Teknik ayrıntılar",
           "timed_out": "İçe aktarma çok uzun sürdüğü için durduruldu. Tekrar dene ya da anketi daha küçük anketlere böl.",
           "too_complex": "Bu dosya içe aktarılamayacak kadar büyük veya karmaşık. Anketi daha küçük anketlere bölüp tekrar dene.",
           "too_large_for_ai": "Bu anket, Formbricks AI'ın tek seferde içe aktarması için çok büyük. Bunun yerine MCP üzerinden Claude ya da ChatGPT ile içe aktar.",

@@ -13,6 +13,7 @@ import {
 import type { TFormbricksFileReferences } from "@/modules/survey/formbricks-file/envelope";
 import type { TSurveyImportPayload } from "@/modules/survey/import/core/draft";
 import { getExcelExportFileKind } from "@/modules/survey/import/lib/excel-export-file";
+import { readSurveyOfFile } from "@/modules/survey/import/lib/field-problem-target";
 import { getSurveyImportRequestErrorCode } from "@/modules/survey/import/lib/import-errors";
 import {
   type TSurveyImportFileError,
@@ -150,6 +151,8 @@ export const useImportSurvey = ({ workspaceId, isAIAvailable, onSuccess }: UseIm
   const [fileError, setFileError] = useState<TSurveyImportFileError | null>(null);
   /** What a refusal of the upload said about each field of the file, for a file the dialog can say that of. */
   const [invalidParams, setInvalidParams] = useState<TV3InvalidParam[] | null>(null);
+  /** The refused file's survey, read again in the browser, so the dialog can name questions by text. */
+  const [refusedFileSurvey, setRefusedFileSurvey] = useState<unknown>(null);
   /** The stream's latest progress stage, and the `Retry-After` its last refusal carried. */
   const [stage, setStage] = useState<TSurveyImportStage | null>(null);
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
@@ -210,6 +213,7 @@ export const useImportSurvey = ({ workspaceId, isAIAvailable, onSuccess }: UseIm
       setStage(null);
       setRetryAfterSeconds(null);
       setInvalidParams(null);
+      setRefusedFileSurvey(null);
       forgetReview();
 
       try {
@@ -256,7 +260,14 @@ export const useImportSurvey = ({ workspaceId, isAIAvailable, onSuccess }: UseIm
 
         setRetryAfterSeconds(error.retryAfterSeconds);
         const code = getSurveyImportRequestErrorCode(error);
-        if (FIELD_REFUSAL_CODES.has(code)) setInvalidParams(error.invalid_params ?? null);
+        if (FIELD_REFUSAL_CODES.has(code)) {
+          // Read before the error is shown, so the list never renders with paths and then changes.
+          const fileSurvey = error.invalid_params?.length ? await readSurveyOfFile(input.file) : null;
+          // Stopped, or another file chosen, while the file was read: this refusal is no longer shown.
+          if (handlers.signal.aborted) return;
+          setInvalidParams(error.invalid_params ?? null);
+          setRefusedFileSurvey(fileSurvey);
+        }
         handlers.onEvent({ type: "error", code });
       }
     },
@@ -326,6 +337,7 @@ export const useImportSurvey = ({ workspaceId, isAIAvailable, onSuccess }: UseIm
   const clearFileProblems = () => {
     setFileError(null);
     setInvalidParams(null);
+    setRefusedFileSurvey(null);
   };
 
   /**
@@ -389,6 +401,11 @@ export const useImportSurvey = ({ workspaceId, isAIAvailable, onSuccess }: UseIm
     errorCode,
     /** The fields a refused Formbricks file got wrong, from the server's `invalid_params`. */
     invalidParams: errorCode ? invalidParams : null,
+    /**
+     * The survey the refused fields' paths point into (ENG-7067): the refused file's, or on a Match the
+     * reviewed draft an Update would send. `null` when there is neither.
+     */
+    problemSurvey: (errorCode ? refusedFileSurvey : null) ?? draft.payload ?? null,
     retryAfterSeconds,
     /** Set when the route said AI is off after the page loaded, so the dialog shows the shared alert. */
     aiUnavailableReason: getAIUnavailableReasonForErrorCode(draft.state.errorCode ?? undefined),

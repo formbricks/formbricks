@@ -428,13 +428,39 @@ describe("useImportSurvey", () => {
     );
     const { result } = renderImport();
 
-    await act(async () => result.current.selectFile(formbricksFile()));
+    const fileSurvey = { blocks: [{ elements: [{ id: "q1", type: "openText" }] }] };
+    const refused = new File([JSON.stringify({ formbricks: {}, survey: fileSurvey })], "survey.json");
+    await act(async () => result.current.selectFile(refused));
 
     await waitFor(() => expect(result.current.errorCode).toBe("formbricks_file_invalid"));
     expect(result.current.invalidParams).toEqual(invalidParams);
+    // The file's own survey, so the dialog can name the refused question by its text (ENG-7067).
+    expect(result.current.problemSurvey).toEqual(fileSurvey);
 
     act(() => result.current.pickAnotherFile());
     expect(result.current.invalidParams).toBeNull();
+    expect(result.current.problemSurvey).toBeNull();
+  });
+
+  test("names no survey for a refused file that is not JSON", async () => {
+    streamWith(
+      [],
+      new SurveyImportRequestError(
+        new V3ApiError({
+          status: 422,
+          detail: "The Formbricks file is not valid.",
+          code: "formbricks_file_invalid",
+          invalid_params: [{ name: "file.survey", reason: "Required" }],
+        }),
+        null
+      )
+    );
+    const { result } = renderImport();
+
+    await act(async () => result.current.selectFile(new File(["{not json"], "survey.json")));
+
+    await waitFor(() => expect(result.current.errorCode).toBe("formbricks_file_invalid"));
+    expect(result.current.problemSurvey).toBeNull();
   });
 
   test("picking another file goes back to the drop zone", async () => {
@@ -601,6 +627,8 @@ describe("useImportSurvey on a Match", () => {
     expect(result.current.choice).toBe("create");
     expect(result.current.conflict).toBe("refused");
     expect(result.current.match?.updateRefusal).toEqual(updateRefusal);
+    // The reviewed draft the Update would send, whose paths the refusal names.
+    expect(result.current.problemSurvey).toEqual(payload);
 
     act(() => result.current.handleOpenInEditor());
 
