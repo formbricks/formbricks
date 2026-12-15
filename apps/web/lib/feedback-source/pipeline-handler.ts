@@ -138,12 +138,13 @@ const logFailedRecords = (feedbackSourceId: string, failures: TReconcileFailure[
   }
 };
 
+/** Sends one source's records to Hub; false when any record did not land (logged here). */
 const processFeedbackSource = async (
   feedbackSource: TFeedbackSourceWithMappings,
   response: TResponse,
   survey: TFeedbackRecordSurvey,
   workspaceId: string
-): Promise<void> => {
+): Promise<boolean> => {
   const feedbackRecords = transformResponseToFeedbackRecords(
     response,
     survey,
@@ -152,7 +153,7 @@ const processFeedbackSource = async (
   );
 
   if (feedbackRecords.length === 0) {
-    return;
+    return true;
   }
 
   // Reconciling rather than blind-creating: a response already ingested as a partial (historical
@@ -200,6 +201,8 @@ const processFeedbackSource = async (
   if (successes > 0) {
     await updateFeedbackSource(feedbackSource.id, workspaceId, { lastSyncAt: new Date() });
   }
+
+  return failures.length === 0;
 };
 
 /**
@@ -211,23 +214,28 @@ const processFeedbackSource = async (
  * @param response - The survey response
  * @param survey - The survey
  * @param workspaceId - The workspace ID (access-control context; the Hub tenant is feedbackSource.feedbackDirectoryId)
+ * @returns `skipped` when the survey feeds no source, `failure` when a record did not reach Hub (logged here)
  */
 export const handleFeedbackSourcePipeline = async (
   response: TResponse,
   survey: TFeedbackRecordSurvey,
   workspaceId: string
-): Promise<void> => {
+): Promise<"success" | "failure" | "skipped"> => {
   try {
     const feedbackSources = await getFeedbackSourcesBySurveyId(survey.id);
 
     if (feedbackSources.length === 0) {
-      return;
+      return "skipped";
     }
 
+    let outcome: "success" | "failure" = "success";
     for (const feedbackSource of feedbackSources) {
       try {
-        await processFeedbackSource(feedbackSource, response, survey, workspaceId);
+        if (!(await processFeedbackSource(feedbackSource, response, survey, workspaceId))) {
+          outcome = "failure";
+        }
       } catch (error) {
+        outcome = "failure";
         logger.error(
           {
             feedbackSourceId: feedbackSource.id,
@@ -239,6 +247,7 @@ export const handleFeedbackSourcePipeline = async (
         );
       }
     }
+    return outcome;
   } catch (error) {
     logger.error(
       {
@@ -248,5 +257,6 @@ export const handleFeedbackSourcePipeline = async (
       },
       "FeedbackSource pipeline: Failed to handle feedbackSources"
     );
+    return "failure";
   }
 };

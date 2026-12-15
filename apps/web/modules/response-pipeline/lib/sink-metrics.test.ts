@@ -23,10 +23,20 @@ describe("measurePipelineSink", () => {
     await measurePipelineSink(
       "follow_ups",
       async () => ({ ok: false }),
-      (result) => !result.ok
+      (result) => (result.ok ? "success" : "failure")
     );
 
     expect(record).toHaveBeenCalledWith(expect.any(Number), { sink: "follow_ups", outcome: "failure" });
+  });
+
+  test("records no sample for a sink that had nothing to send", async () => {
+    await measurePipelineSink(
+      "meter_event",
+      async () => "skipped" as const,
+      (result) => result
+    );
+
+    expect(record).not.toHaveBeenCalled();
   });
 
   test("records a throw as a failure and rethrows it", async () => {

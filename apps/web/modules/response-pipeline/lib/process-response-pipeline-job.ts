@@ -518,6 +518,9 @@ const handleFollowUpsSafely = async ({
       return;
     }
 
+    // A plan without follow-ups is not a delivery failure.
+    const failed = (result: Awaited<ReturnType<typeof sendFollowUpsForResponse>>) =>
+      !result.ok && result.error.code !== FollowUpSendError.FOLLOW_UP_NOT_ALLOWED;
     const followUpsResult = await measurePipelineSink(
       "follow_ups",
       () =>
@@ -527,9 +530,9 @@ const handleFollowUpsSafely = async ({
           organizationId,
           locale: data.locale,
         }),
-      (result) => !result.ok && result.error.code !== FollowUpSendError.FOLLOW_UP_NOT_ALLOWED
+      (result) => (failed(result) ? "failure" : "success")
     );
-    if (!followUpsResult.ok && followUpsResult.error.code !== FollowUpSendError.FOLLOW_UP_NOT_ALLOWED) {
+    if (!followUpsResult.ok && failed(followUpsResult)) {
       logger.error(
         {
           ...logContext,
@@ -599,28 +602,33 @@ const sendNotificationEmailsSafely = async ({
     return;
   }
 
-  await measurePipelineSink("notification_emails", () =>
-    Promise.all(
-      usersWithNotifications.map(async (user) => {
-        try {
-          await sendResponseFinishedEmail(
-            user.email,
-            user.locale,
-            workspaceId,
-            organization,
-            survey,
-            data.response,
-            responseCount
-          );
-        } catch (error) {
-          logger.error(
-            // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
-            { ...logContext, err: loggableError(error) },
-            "Response pipeline notification email failed"
-          );
-        }
-      })
-    )
+  await measurePipelineSink(
+    "notification_emails",
+    () =>
+      Promise.all(
+        usersWithNotifications.map(async (user) => {
+          try {
+            await sendResponseFinishedEmail(
+              user.email,
+              user.locale,
+              workspaceId,
+              organization,
+              survey,
+              data.response,
+              responseCount
+            );
+            return true;
+          } catch (error) {
+            logger.error(
+              // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
+              { ...logContext, err: loggableError(error) },
+              "Response pipeline notification email failed"
+            );
+            return false;
+          }
+        })
+      ),
+    (sent) => (sent.every(Boolean) ? "success" : "failure")
   );
 };
 
@@ -762,7 +770,7 @@ const runOutboundResponseFinishedEffects = async ({
       logger.error(
         {
           ...logContext,
-          err: error,
+          err: loggableError(error),
         },
         "Response pipeline integration handling failed"
       );
@@ -776,15 +784,17 @@ const runOutboundResponseFinishedEffects = async ({
       // Failing to read it publishes nothing rather than risking a Low quality response's records; a restore,
       // or the historical import, brings them back.
       if (!(await isLowQuality(data.response.id))) {
-        await measurePipelineSink("feedback_source", () =>
-          handleFeedbackSourcePipeline(data.response, survey, workspaceId)
+        await measurePipelineSink(
+          "feedback_source",
+          () => handleFeedbackSourcePipeline(data.response, survey, workspaceId),
+          (outcome) => outcome
         );
       }
     } catch (error) {
       logger.error(
         {
           ...logContext,
-          err: error,
+          err: loggableError(error),
         },
         "Response pipeline feedbackSource handling failed"
       );
@@ -857,6 +867,18 @@ const runResponseFinishedSideEffects = async ({
         })
       : Promise.resolve(null);
 
+  // The alert emails need the response count, so they wait for it without holding the outbound sinks.
+  const sendNotificationEmailsOnceCounted = async () =>
+    sendNotificationEmailsSafely({
+      data,
+      logContext,
+      organizationId,
+      responseCount: await responseCountPromise,
+      survey,
+      usersWithNotifications,
+      workspaceId,
+    });
+
   await settleAllThenRethrow([
     runOutboundResponseFinishedEffects({
       data,
@@ -868,16 +890,7 @@ const runResponseFinishedSideEffects = async ({
       survey,
       workspaceId,
     }),
-    (async () =>
-      sendNotificationEmailsSafely({
-        data,
-        logContext,
-        organizationId,
-        responseCount: await responseCountPromise,
-        survey,
-        usersWithNotifications,
-        workspaceId,
-      }))(),
+    sendNotificationEmailsOnceCounted(),
   ]);
 
   await handleSurveyAutoCompleteSafely({
@@ -929,18 +942,21 @@ const runResponseCreatedSideEffects = async ({
 }) => {
   const recordMeterEvent = async () => {
     try {
-      await measurePipelineSink("meter_event", () =>
-        recordResponseCreatedMeterEvent({
-          stripeCustomerId,
-          responseId: data.response.id,
-          createdAt: data.response.createdAt,
-        })
+      await measurePipelineSink(
+        "meter_event",
+        () =>
+          recordResponseCreatedMeterEvent({
+            stripeCustomerId,
+            responseId: data.response.id,
+            createdAt: data.response.createdAt,
+          }),
+        (outcome) => outcome
       );
     } catch (error) {
       logger.error(
         {
           ...logContext,
-          err: error,
+          err: loggableError(error),
         },
         "Response pipeline meter event failed"
       );
@@ -962,7 +978,7 @@ const runResponseCreatedSideEffects = async ({
       logger.error(
         {
           ...logContext,
-          err: error,
+          err: loggableError(error),
         },
         "Response pipeline PostHog capture failed"
       );
@@ -976,7 +992,7 @@ const runResponseCreatedSideEffects = async ({
       logger.error(
         {
           ...logContext,
-          err: error,
+          err: loggableError(error),
         },
         "Response pipeline telemetry dispatch failed"
       );

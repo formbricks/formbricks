@@ -109,10 +109,10 @@ const noConfigError = {
  * Runs the pipeline to completion with fake timers, so the retry backoff costs no wall-clock time.
  * `runAllTimersAsync` keeps flushing until no timer is left, which covers every backoff step.
  */
-const runPipeline = async (): Promise<void> => {
+const runPipeline = async () => {
   const run = handleFeedbackSourcePipeline(mockResponse, mockSurvey, "env-1");
   await vi.runAllTimersAsync();
-  await run;
+  return await run;
 };
 
 describe("handleFeedbackSourcePipeline", () => {
@@ -131,7 +131,7 @@ describe("handleFeedbackSourcePipeline", () => {
   test("returns early when no feedbackSources for survey", async () => {
     vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([]);
 
-    await runPipeline();
+    await expect(runPipeline()).resolves.toBe("skipped");
 
     expect(transformResponseToFeedbackRecords).not.toHaveBeenCalled();
     expect(mockCreateFeedbackRecordsBatch).not.toHaveBeenCalled();
@@ -179,7 +179,7 @@ describe("handleFeedbackSourcePipeline", () => {
       results: [{ data: { id: "hub-1", ...oneFeedbackRecord[0] }, error: null }],
     });
 
-    await runPipeline();
+    await expect(runPipeline()).resolves.toBe("success");
 
     expect(mockCreateFeedbackRecordsBatch).toHaveBeenCalledWith(oneFeedbackRecord);
     expect(updateFeedbackSource).toHaveBeenCalledWith("conn-1", "env-1", {
@@ -198,7 +198,8 @@ describe("handleFeedbackSourcePipeline", () => {
       ],
     });
 
-    await runPipeline();
+    // ENG-3765: the pipeline's sink metric reads this, so a refused record is a failure, not a success.
+    await expect(runPipeline()).resolves.toBe("failure");
 
     expect(updateFeedbackSource).not.toHaveBeenCalled();
   });

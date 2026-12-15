@@ -20,6 +20,7 @@ import { writeDataToSlack } from "@/lib/slack/service";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
 import { getFormattedDateTimeString } from "@/lib/utils/datetime";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { truncateText } from "@/lib/utils/strings";
 import { resolveStorageUrlAuto } from "@/modules/storage/utils";
@@ -150,50 +151,49 @@ const processDataForIntegration = async (
   };
 };
 
-/** The pipeline sink each integration records its duration under; n8n has no pipeline write. */
-const INTEGRATION_SINKS = {
-  googleSheets: "google_sheets",
-  slack: "slack",
-  airtable: "airtable",
-  notion: "notion",
-} as const satisfies Partial<Record<TIntegrationType, TPipelineSink>>;
+type TIntegrationWriter = {
+  sink: TPipelineSink;
+  errorMessage: string;
+  write: (
+    integration: TIntegration,
+    data: TIntegrationPipelineData,
+    survey: TPipelineIntegrationSurvey,
+    displayTimeZone: string
+  ) => Promise<Result<void>>;
+};
 
-const INTEGRATION_ERROR_MESSAGES = {
-  googleSheets: "Error in google sheets integration",
-  slack: "Error in slack integration",
-  airtable: "Error in airtable integration",
-  notion: "Error in notion integration",
-} as const satisfies Record<keyof typeof INTEGRATION_SINKS, string>;
-
-const writeToIntegration = (
-  integration: TIntegration,
-  data: TIntegrationPipelineData,
-  survey: TPipelineIntegrationSurvey,
-  displayTimeZone: string
-): Promise<Result<void>> => {
-  switch (integration.type) {
-    case "googleSheets":
-      return handleGoogleSheetsIntegration(
-        integration as TIntegrationGoogleSheets,
-        data,
-        survey,
-        displayTimeZone
-      );
-    case "slack":
-      return handleSlackIntegration(integration as TIntegrationSlack, data, survey, displayTimeZone);
-    case "airtable":
-      return handleAirtableIntegration(integration as TIntegrationAirtable, data, survey, displayTimeZone);
-    case "notion":
-      return handleNotionIntegration(integration as TIntegrationNotion, data, survey);
-    default:
-      return Promise.resolve({ ok: true, data: undefined });
-  }
+/** Every integration the pipeline writes to; n8n has no pipeline write. */
+const INTEGRATION_WRITERS: Partial<Record<TIntegrationType, TIntegrationWriter>> = {
+  googleSheets: {
+    sink: "google_sheets",
+    errorMessage: "Error in google sheets integration",
+    write: (integration, data, survey, displayTimeZone) =>
+      handleGoogleSheetsIntegration(integration as TIntegrationGoogleSheets, data, survey, displayTimeZone),
+  },
+  slack: {
+    sink: "slack",
+    errorMessage: "Error in slack integration",
+    write: (integration, data, survey, displayTimeZone) =>
+      handleSlackIntegration(integration as TIntegrationSlack, data, survey, displayTimeZone),
+  },
+  airtable: {
+    sink: "airtable",
+    errorMessage: "Error in airtable integration",
+    write: (integration, data, survey, displayTimeZone) =>
+      handleAirtableIntegration(integration as TIntegrationAirtable, data, survey, displayTimeZone),
+  },
+  notion: {
+    sink: "notion",
+    errorMessage: "Error in notion integration",
+    write: (integration, data, survey) =>
+      handleNotionIntegration(integration as TIntegrationNotion, data, survey),
+  },
 };
 
 /**
  * Writes the response to every configured integration at once (ENG-3765). Each one is a separate
  * provider with its own deadline, so a slow Airtable no longer holds Slack, Sheets and Notion behind it.
- * A failure, returned or thrown, is logged and stops only its own integration.
+ * A failure, returned or thrown, is logged and stops only its own integration; this never rejects.
  */
 export const handleIntegrations = async (
   integrations: TIntegration[],
@@ -201,21 +201,21 @@ export const handleIntegrations = async (
   survey: TPipelineIntegrationSurvey,
   displayTimeZone: string = "UTC"
 ) => {
-  await Promise.allSettled(
+  await Promise.all(
     integrations.map(async (integration) => {
-      if (!(integration.type in INTEGRATION_SINKS)) return;
-      const type = integration.type as keyof typeof INTEGRATION_SINKS;
+      const writer = INTEGRATION_WRITERS[integration.type];
+      if (!writer) return;
       try {
         const result = await measurePipelineSink(
-          INTEGRATION_SINKS[type],
-          () => writeToIntegration(integration, data, survey, displayTimeZone),
-          (written) => !written.ok
+          writer.sink,
+          () => writer.write(integration, data, survey, displayTimeZone),
+          (written) => (written.ok ? "success" : "failure")
         );
         if (!result.ok) {
-          logger.error(result.error, INTEGRATION_ERROR_MESSAGES[type]);
+          logger.error(result.error, writer.errorMessage);
         }
       } catch (error) {
-        logger.error(error, INTEGRATION_ERROR_MESSAGES[type]);
+        logger.error({ err: loggableError(error) }, writer.errorMessage);
       }
     })
   );

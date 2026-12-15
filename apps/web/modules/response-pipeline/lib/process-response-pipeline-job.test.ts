@@ -324,7 +324,7 @@ describe("processResponsePipelineJob", () => {
 
       expect(mockHandleFeedbackSourcePipeline).not.toHaveBeenCalled();
       expect(mockLoggerError).toHaveBeenCalledWith(
-        expect.objectContaining({ err: expect.any(Error) }),
+        expect.objectContaining({ err: expect.objectContaining({ errName: "Error" }) }),
         "Response pipeline feedbackSource handling failed"
       );
     });
@@ -1011,6 +1011,39 @@ describe("processResponsePipelineJob", () => {
     expect(mockEnqueueResponseCompletedWorkflowRuns).toHaveBeenCalledOnce();
   });
 
+  // ENG-3765: the sinks run side by side, so the retry waits until the others have finished; otherwise the
+  // retried attempt could write to an integration while the failed one still is.
+  test("rethrows a sink's pool exhaustion only after the other sinks have settled", async () => {
+    let releaseIntegrations: (() => void) | undefined;
+    mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "airtable" }]);
+    mockHandleIntegrations.mockReturnValue(
+      new Promise<void>((resolve) => {
+        releaseIntegrations = resolve;
+      })
+    );
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    emailLogo.get.mockRejectedValue(
+      new Error("Timed out fetching a new connection from the connection pool")
+    );
+
+    let rejected = false;
+    const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext).catch(
+      (error: unknown) => {
+        rejected = true;
+        return error;
+      }
+    );
+
+    await vi.waitFor(() => expect(emailLogo.get).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(rejected).toBe(false);
+
+    releaseIntegrations?.();
+    const error = await job;
+    expect(rejected).toBe(true);
+    expect(error).toMatchObject({ message: "Timed out fetching a new connection from the connection pool" });
+  });
+
   test("retries the job when the email logo lookup hits database pool exhaustion", async () => {
     mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
     emailLogo.get.mockRejectedValue(
@@ -1272,7 +1305,7 @@ describe("processResponsePipelineJob", () => {
 
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
-        err: integrationError,
+        err: expect.objectContaining({ errName: "Error" }),
         event: "responseFinished",
         jobId: "job_123",
       }),
@@ -1352,7 +1385,7 @@ describe("processResponsePipelineJob", () => {
 
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
-        err: telemetryError,
+        err: expect.objectContaining({ errName: "Error" }),
         event: "responseCreated",
         jobId: "job_123",
       }),
