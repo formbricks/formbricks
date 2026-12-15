@@ -22,17 +22,25 @@ const compressedPng = (...lengths: number[]): ArrayBuffer => {
   return new Uint8Array(Buffer.concat([png.subarray(0, 33), ...chunks, png.subarray(33)])).buffer;
 };
 
-test("both metadata passes cap inflated PNG text at the feature's metadata budget", async () => {
+test("metadata at the exact decompression budget remains readable", async () => {
   const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   await readPhotoMetadata(compressedPng(PHOTO_LIMITS.metadataBytes));
   expect(warning).not.toHaveBeenCalled();
-  for (const lengths of [
-    [PHOTO_LIMITS.metadataBytes + 1],
-    [PHOTO_LIMITS.metadataBytes / 2, PHOTO_LIMITS.metadataBytes / 2 + 1],
-  ]) {
-    warning.mockClear();
-    await readPhotoMetadata(compressedPng(...lengths));
-    expect(warning).toHaveBeenCalledTimes(2);
-    for (const [message] of warning.mock.calls) expect(message).toContain(String(PHOTO_LIMITS.metadataBytes));
-  }
+});
+
+test.each([
+  [PHOTO_LIMITS.metadataBytes + 1],
+  [PHOTO_LIMITS.metadataBytes / 2, PHOTO_LIMITS.metadataBytes / 2 + 1],
+])("metadata exceeding the aggregate decompression budget is refused: %j", async (...lengths) => {
+  await expect(readPhotoMetadata(compressedPng(...lengths))).rejects.toThrow("source_limit");
+});
+
+test("a refused read cannot poison a concurrent or later photo's budget", async () => {
+  const results = await Promise.allSettled([
+    readPhotoMetadata(compressedPng(PHOTO_LIMITS.metadataBytes + 1)),
+    readPhotoMetadata(compressedPng(PHOTO_LIMITS.metadataBytes)),
+  ]);
+  expect(results[0]).toMatchObject({ status: "rejected", reason: { code: "source_limit" } });
+  expect(results[1].status).toBe("fulfilled");
+  await expect(readPhotoMetadata(compressedPng(PHOTO_LIMITS.metadataBytes))).resolves.toBeDefined();
 });

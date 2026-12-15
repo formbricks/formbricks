@@ -3,17 +3,10 @@ import { heic, jpeg, png, webp } from "exifreader/formats";
 import { DateTimeOriginal, OffsetTimeOriginal, Orientation, SubSecTimeOriginal } from "exifreader/tags/exif";
 import { PHOTO_LIMITS, PhotoOptimizationError } from "./limits";
 import { checkMetadataBounds } from "./metadata-bounds";
+import { createMetadataDecompressor } from "./metadata-decompression";
 
 export type CaptureTime = { date: string; offset?: string; subsecond?: string };
-const reader = createReader({
-  formats: [jpeg, png, webp, heic],
-  decompress: { maxDecompressedSize: PHOTO_LIMITS.metadataBytes },
-  tags: [DateTimeOriginal, OffsetTimeOriginal, Orientation, SubSecTimeOriginal],
-});
-const headerReader = createReader({
-  formats: [jpeg, png, webp, heic],
-  decompress: { maxDecompressedSize: PHOTO_LIMITS.metadataBytes },
-});
+const formats = [jpeg, png, webp, heic];
 
 const tagText = (tag: { value: unknown } | undefined): string | undefined => {
   if (!tag) return undefined;
@@ -43,9 +36,18 @@ export type PhotoMetadata = { time?: CaptureTime; exifOrientation?: number; heif
 
 /** Inspect bounds before reading values; never turn raw camera time into a host-timezone Date. */
 export const readPhotoMetadata = async (buffer: ArrayBuffer): Promise<PhotoMetadata> => {
+  const budget = createMetadataDecompressor();
+  const headerReader = createReader({ formats, decompress: budget.options });
   const header = await headerReader.load(buffer, { expanded: true, includeOffsets: true, computed: false });
+  budget.assertWithinBudget();
   checkMetadataBounds(buffer, header.metadataRange?.blocks ?? []);
+  const reader = createReader({
+    formats,
+    decompress: budget.options,
+    tags: [DateTimeOriginal, OffsetTimeOriginal, Orientation, SubSecTimeOriginal],
+  });
   const result = await reader.load(buffer, { expanded: true, computed: false });
+  budget.assertWithinBudget();
   return {
     time: captureTimeFromTags(result.exif),
     exifOrientation: result.exif?.Orientation?.value,

@@ -155,9 +155,20 @@ test("HEIC validates the brand span and never treats its minor-version bytes as 
   const end = new DataView(unknown.buffer).getUint32(0);
   for (let at = 8; at < end; at += 4) unknown.set(text(at === 12 ? "heic" : "avif"), at);
   expect(() => inspectPhoto(unknown)).toThrow("unsupported");
-  for (const length of [8, original.length + 1, PHOTO_LIMITS.heicBrandBytes + 1]) {
+  for (const length of [8, original.length + 1]) {
     const bytes = original.slice();
     new DataView(bytes.buffer).setUint32(0, length);
     expect(() => inspectPhoto(bytes)).toThrow("invalid");
   }
+});
+
+test("HEIC brand size accepts a complete boundary envelope and refuses a complete oversized one", () => {
+  const envelope = (length: number) => {
+    const bytes = new Uint8Array(length);
+    new DataView(bytes.buffer).setUint32(0, length);
+    bytes.set(text("ftypheic"), 4);
+    return bytes;
+  };
+  expect(inspectPhoto(envelope(PHOTO_LIMITS.heicBrandBytes))).toBe("heic");
+  expect(() => inspectPhoto(envelope(PHOTO_LIMITS.heicBrandBytes + 4))).toThrow("invalid");
 });

@@ -147,7 +147,8 @@ export const ZDeleteFileRequest = ZDownloadFileRequest;
 
 /** In-memory retry capability; replaced only after signing and never persisted in an answer. */
 export type TFileUploadRetryState = { token?: string };
-export const ZUploadRetryToken = z.string().min(1).max(4096);
+export const MAX_UPLOAD_RETRY_TOKEN_LENGTH = 4096;
+export const ZUploadRetryToken = z.string().min(1).max(MAX_UPLOAD_RETRY_TOKEN_LENGTH);
 
 export const ZUploadFileConfig = z.object({
   optimizedPhoto: z.boolean().optional(),
