@@ -27,6 +27,9 @@ const flagged: Record<string, string> = {
   "src/not-hidden.tsx": component('<svg aria-hidden="false"><path d="M0 0h24v24H0z" /></svg>'),
   "src/not-hidden-expression.tsx": component('<svg aria-hidden={false}><path d="M0 0h24v24H0z" /></svg>'),
   "src/empty-label.tsx": component('<svg aria-label=""><path d="M0 0h24v24H0z" /></svg>'),
+  "src/blank-label.tsx": component('<svg aria-label=" "><path d="M0 0h24v24H0z" /></svg>'),
+  "src/valueless-label.tsx": component('<svg aria-label><path d="M0 0h24v24H0z" /></svg>'),
+  "src/empty-title.tsx": component('<svg><title></title><path d="M0 0h24v24H0z" /></svg>'),
   // A `<title>` names the `<svg>` only as its own child.
   "src/nested-title.tsx": component("<svg><g><title>Logo</title></g></svg>"),
 };

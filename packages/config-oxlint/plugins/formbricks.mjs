@@ -1608,13 +1608,19 @@ const svgAccessibleName = {
       const literal = literalOf(attribute.value);
       return !(literal?.type === "Literal" && (literal.value === false || literal.value === "false"));
     };
+    // A valueless or empty attribute names nothing, and neither does an empty <title>.
     const isNamedBy = (node, name) => {
       const attribute = attributeOf(node, name);
-      return Boolean(attribute) && literalOf(attribute.value)?.value !== "";
+      if (!attribute?.value) return false;
+      const literal = literalOf(attribute.value)?.value;
+      return typeof literal !== "string" || literal.trim() !== "";
     };
     const hasTitleChild = (element) =>
       element.children.some(
-        (child) => child.type === "JSXElement" && child.openingElement.name.name === "title"
+        (child) =>
+          child.type === "JSXElement" &&
+          child.openingElement.name.name === "title" &&
+          child.children.length > 0
       );
     return {
       JSXElement(node) {

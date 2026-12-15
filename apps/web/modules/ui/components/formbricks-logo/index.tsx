@@ -5,6 +5,8 @@ interface FormbricksLogoProps {
 export const FormbricksLogo = ({ className }: FormbricksLogoProps) => {
   return (
     <svg
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an inline svg cannot be an <img>
+      role="img"
       aria-label="Formbricks"
       width="220"
       height="220"
