@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
-import { getAuthzedClient } from "@/lib/authzed/client";
+import { type TAuthzedClient, getAuthzedClient } from "@/lib/authzed/client";
 import { AUTHZED_ERROR_CODES, AuthzedError } from "@/lib/authzed/errors";
 import { getMcpGrantForActor } from "./context";
 import { AUTHORIZATION_PERMISSION_MAP, type TAuthorizationAction } from "./contract";
@@ -23,7 +23,7 @@ vi.mock("./context", async (importOriginal) => ({
   getMcpGrantForActor: vi.fn(() => null),
 }));
 
-const checkPermission = vi.fn();
+const checkPermission = vi.fn<TAuthzedClient["checkPermission"]>();
 
 beforeEach(() => {
   vi.clearAllMocks();

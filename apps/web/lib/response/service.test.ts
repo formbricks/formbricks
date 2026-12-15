@@ -47,9 +47,9 @@ vi.mock("./utils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./utils")>();
   return {
     ...actual,
-    calculateTtcTotal: vi.fn((ttc) => ({
+    calculateTtcTotal: vi.fn((ttc: Record<string, number>) => ({
       ...ttc,
-      _total: Object.values(ttc as Record<string, number>).reduce((a, b) => a + b, 0),
+      _total: Object.values(ttc).reduce((a, b) => a + b, 0),
     })),
     extractSurveyDetails: vi.fn(() => ({
       metaDataFields: [],

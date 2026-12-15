@@ -1,9 +1,10 @@
 import { vi } from "vitest";
+import type { TAuthzedClient } from "../client";
 import type { TAuthzedRelationshipUpdate } from "../client";
 
 export const clientMocks = {
-  deleteRelationships: vi.fn(),
-  writeRelationships: vi.fn(),
+  deleteRelationships: vi.fn<TAuthzedClient["deleteRelationships"]>(),
+  writeRelationships: vi.fn<TAuthzedClient["writeRelationships"]>(),
 };
 
 vi.mock("@formbricks/database", () => ({

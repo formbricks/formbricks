@@ -6,16 +6,19 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 
 vi.mock("server-only", () => ({}));
 
-const mockCreateFeedbackRecordsBatch = vi.fn();
+const mockCreateFeedbackRecordsBatch = vi.fn<typeof import("@/modules/hub").createFeedbackRecordsBatch>();
 // reconcile.ts reaches for these two on the 409 path. Without them in the mock the whole path
 // throws "not a function" the moment a conflict appears, which is exactly the case ENG-2058 adds.
-const mockListFeedbackRecords = vi.fn();
-const mockUpdateFeedbackRecord = vi.fn();
+const mockListFeedbackRecords = vi.fn<typeof import("@/modules/hub").listFeedbackRecords>();
+const mockUpdateFeedbackRecord = vi.fn<typeof import("@/modules/hub").updateFeedbackRecord>();
 
 vi.mock("@/modules/hub", () => ({
-  createFeedbackRecordsBatch: (...args: unknown[]) => mockCreateFeedbackRecordsBatch(...args),
-  listFeedbackRecords: (...args: unknown[]) => mockListFeedbackRecords(...args),
-  updateFeedbackRecord: (...args: unknown[]) => mockUpdateFeedbackRecord(...args),
+  createFeedbackRecordsBatch: (...args: Parameters<typeof mockCreateFeedbackRecordsBatch>) =>
+    mockCreateFeedbackRecordsBatch(...args),
+  listFeedbackRecords: (...args: Parameters<typeof mockListFeedbackRecords>) =>
+    mockListFeedbackRecords(...args),
+  updateFeedbackRecord: (...args: Parameters<typeof mockUpdateFeedbackRecord>) =>
+    mockUpdateFeedbackRecord(...args),
 }));
 
 vi.mock("@formbricks/logger", () => ({

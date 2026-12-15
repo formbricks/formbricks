@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { type TAuthzedRelationship, type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
+import {
+  type TAuthzedClient,
+  type TAuthzedRelationship,
+  type TAuthzedRelationshipUpdate,
+  getAuthzedClient,
+} from "./client";
 import { isAuthzedEnabled } from "./config";
 import {
   dashboardPageRelationshipsOnDashboardFilter,
@@ -17,9 +22,9 @@ import {
 import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
 
 const clientMocks = {
-  deleteRelationships: vi.fn(),
-  readRelationships: vi.fn(),
-  writeRelationships: vi.fn(),
+  deleteRelationships: vi.fn<TAuthzedClient["deleteRelationships"]>(),
+  readRelationships: vi.fn<TAuthzedClient["readRelationships"]>(),
+  writeRelationships: vi.fn<TAuthzedClient["writeRelationships"]>(),
 };
 
 vi.mock("@formbricks/logger", () => ({ logger: { debug: vi.fn(), warn: vi.fn() } }));

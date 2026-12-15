@@ -80,7 +80,11 @@ vi.mock("@/modules/core/rate-limit/rate-limit-configs", () => ({
   },
 }));
 
-function createMockRequest({ method = "GET", url = "https://api.test/endpoint", headers = new Map() } = {}) {
+function createMockRequest({
+  method = "GET",
+  url = "https://api.test/endpoint",
+  headers = new Map<string, string>(),
+} = {}) {
   const parsedUrl = url.startsWith("/") ? new URL(url, "http://localhost:3000") : new URL(url);
 
   return {

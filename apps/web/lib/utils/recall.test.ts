@@ -35,7 +35,7 @@ vi.mock("@/lib/i18n/utils", () => ({
 }));
 
 vi.mock("@/lib/pollyfills/structuredClone", () => ({
-  structuredClone: vi.fn((obj) => JSON.parse(JSON.stringify(obj))),
+  structuredClone: vi.fn(<T>(obj: T): T => JSON.parse(JSON.stringify(obj)) as T),
 }));
 
 vi.mock("@/lib/utils/date-display", () => ({

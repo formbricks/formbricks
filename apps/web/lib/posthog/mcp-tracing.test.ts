@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { instrumentMcpServerWithTracing } from "./mcp-tracing";
 
 const mocks = vi.hoisted(() => ({
-  instrument: vi.fn(),
+  instrument: vi.fn<typeof import("@posthog/mcp").instrument>(),
   loggerWarn: vi.fn(),
 }));
 

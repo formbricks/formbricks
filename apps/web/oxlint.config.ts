@@ -260,6 +260,13 @@ export default defineConfig(
             rules: { "typescript/no-unsafe-return": "error" },
           },
           {
+            // The same rule for tests outside `modules/` (ENG-7875). `modules/` is ENG-7874, `app/api/`
+            // is ENG-8012, and `integration/` waits on ENG-7923 for the reason above.
+            files: TEST_FILES,
+            excludeFiles: ["modules/**", "app/api/**", "integration/**", "**/playwright/**"],
+            rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
             // Tests still have a backlog (ENG-7869), so they keep the "off" set for apps/web above. The
             // Playwright specs are in ignorePatterns above anyway.
