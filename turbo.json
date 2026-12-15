@@ -10,7 +10,6 @@
     "turbo.json"
   ],
   "globalEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"],
-  "globalPassThroughEnv": ["SEED_API_KEY"],
   "tasks": {
     "//#lint:code": {
       "cache": false,
@@ -31,7 +30,7 @@
       "outputs": []
     },
     "@formbricks/ai#build": {
-      "dependsOn": ["@formbricks/logger#build", "^build"],
+      "dependsOn": ["@formbricks/logger#build"],
       "outputs": ["dist/**"]
     },
     "@formbricks/ai#test": {
@@ -111,7 +110,7 @@
       "dependsOn": ["@formbricks/i18n-utils#build"]
     },
     "@formbricks/jobs#build": {
-      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build", "^build"],
+      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/types/**/*.ts",
@@ -147,11 +146,6 @@
         "$TURBO_ROOT$/apps/web/public/js/formbricks-debug.*"
       ]
     },
-    "@formbricks/js-core#build:dev": {
-      "cache": false,
-      "dependsOn": ["^build:dev"],
-      "outputs": []
-    },
     "@formbricks/js-core#go": {
       "cache": false,
       "dependsOn": ["@formbricks/database#db:setup"],
@@ -181,7 +175,7 @@
       "dependsOn": ["^typecheck", "@formbricks/i18n-utils#build"]
     },
     "@formbricks/storage#build": {
-      "dependsOn": ["@formbricks/logger#build", "^build"],
+      "dependsOn": ["@formbricks/logger#build"],
       "outputs": ["dist/**"]
     },
     "@formbricks/storage#go": {
@@ -224,7 +218,6 @@
       ]
     },
     "@formbricks/surveys#build:dev": {
-      "cache": false,
       "dependsOn": ["^build:dev", "@formbricks/i18n-utils#build", "@formbricks/survey-ui#build:dev"],
       "outputs": ["dist/**"]
     },
@@ -306,9 +299,7 @@
         "@formbricks/ai#build",
         "@formbricks/api-v3-schemas#typecheck",
         "@formbricks/cache#build",
-        "@formbricks/creatives#typecheck",
         "@formbricks/database#build",
-        "@formbricks/email#typecheck",
         "@formbricks/jobs#build",
         "@formbricks/logger#build",
         "@formbricks/storage#build",
@@ -325,7 +316,6 @@
       ]
     },
     "@formbricks/web-shell#build:dev": {
-      "cache": false,
       "dependsOn": ["^build:dev", "@formbricks/sdk-core#build"],
       "outputs": ["dist/**"]
     },
@@ -341,7 +331,6 @@
       "dependsOn": ["^typecheck", "@formbricks/sdk-core#build"]
     },
     "@formbricks/workflows#build": {
-      "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
     "@formbricks/workflows#test": {
@@ -382,7 +371,6 @@
         "NEXT_PHASE",
         "NEXT_RUNTIME",
         "OTEL_EXPORTER_OTLP_ENDPOINT",
-        "OTEL_EXPORTER_OTLP_HEADERS",
         "OTEL_EXPORTER_OTLP_PROTOCOL",
         "OTEL_LOGS_ENABLED",
         "OTEL_RESOURCE_ATTRIBUTES",
@@ -432,7 +420,8 @@
     "db:seed": {
       "cache": false,
       "env": ["ALLOW_SEED", "DATABASE_URL"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["SEED_API_KEY"]
     },
     "db:setup": {
       "cache": false,

@@ -68,6 +68,22 @@ describe("web build env stays in sync with next.config.mjs", () => {
   const sharedBuildEnv = sharedBuildTask.env ?? [];
   const sharedPassThroughEnv = sharedBuildTask.passThroughEnv ?? [];
 
+  // Credential-bearing vars the shared build task must not hand to every package build: database,
+  // Redis and SAML URLs, storage keys, encryption key, AuthZed's system key and token, and the OTLP
+  // exporter headers (which can carry an authorization token). Web's full runtime env keeps them for
+  // its build; @formbricks/database#build and #generate declare DATABASE_URL in their own env.
+  const SHARED_BUILD_CREDENTIALS = [
+    "AUTHZED_SYSTEM_KEY",
+    "AUTHZED_TOKEN",
+    "DATABASE_URL",
+    "ENCRYPTION_KEY",
+    "OTEL_EXPORTER_OTLP_HEADERS",
+    "REDIS_URL",
+    "S3_ACCESS_KEY",
+    "S3_SECRET_KEY",
+    "SAML_DATABASE_URL",
+  ];
+
   test("every process.env read in next.config.mjs is hashed by the web build task", () => {
     const reads = getProcessEnvReads(nextConfigSource);
     expect(reads.length).toBeGreaterThan(0);
@@ -136,7 +152,6 @@ describe("web build env stays in sync with next.config.mjs", () => {
       "NEXT_PHASE",
       "NEXT_RUNTIME",
       "OTEL_EXPORTER_OTLP_ENDPOINT",
-      "OTEL_EXPORTER_OTLP_HEADERS",
       "OTEL_EXPORTER_OTLP_PROTOCOL",
       "OTEL_LOGS_ENABLED",
       "OTEL_RESOURCE_ATTRIBUTES",
@@ -155,5 +170,30 @@ describe("web build env stays in sync with next.config.mjs", () => {
       "VERSION",
       "npm_package_version",
     ]);
+  });
+
+  test("credential-bearing vars stay off the shared build task and on the tasks that need them", () => {
+    const leaked = SHARED_BUILD_CREDENTIALS.filter((name) => sharedPassThroughEnv.includes(name));
+    expect(
+      leaked,
+      `The shared build task hands credential-bearing var(s) to every package build: ${leaked.join(", ")}. ` +
+        "Declare them only on the tasks that need them (ENG-2322)."
+    ).toEqual([]);
+
+    for (const name of SHARED_BUILD_CREDENTIALS) {
+      expect(
+        webPassThroughEnv,
+        `@formbricks/web#build must keep passing through ${name} — strict env mode strips it from ` +
+          "the web build otherwise (apps/web/turbo.json tasks.build.passThroughEnv)."
+      ).toContain(name);
+    }
+
+    for (const taskName of ["@formbricks/database#build", "@formbricks/database#generate"]) {
+      expect(
+        rootTasks[taskName]?.env,
+        `${taskName} must declare DATABASE_URL in its env — strict env mode strips it from the ` +
+          "Prisma client build/generation otherwise."
+      ).toContain("DATABASE_URL");
+    }
   });
 });

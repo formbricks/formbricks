@@ -48,11 +48,13 @@ interface TurboTask {
   dependsOn?: string[];
   persistent?: boolean;
   env?: string[];
+  passThroughEnv?: string[];
   inputs?: string[];
 }
 
 interface TurboJson {
   globalDependencies?: string[];
+  globalPassThroughEnv?: string[];
   tasks: Record<string, TurboTask>;
 }
 
@@ -142,6 +144,19 @@ describe("turbo.json task caching policy", () => {
     const dbSeed = turboJson.tasks["db:seed"];
     expect(dbSeed?.env, "db:seed must declare an env array").toBeDefined();
     expect(dbSeed.env).toContain("DATABASE_URL");
+  });
+
+  test("SEED_API_KEY is scoped to db:seed rather than globalPassThroughEnv", () => {
+    // A per-run secret (seeded API key) belongs only on the one task that reads it. In global
+    // passThroughEnv it was handed to every package build under strict env mode (ENG-2322).
+    expect(
+      turboJson.globalPassThroughEnv ?? [],
+      "SEED_API_KEY must not be a global passThroughEnv var — declare it on db:seed only"
+    ).not.toContain("SEED_API_KEY");
+    expect(
+      turboJson.tasks["db:seed"]?.passThroughEnv,
+      "db:seed must pass SEED_API_KEY through so strict env mode keeps the opt-in seed key working"
+    ).toContain("SEED_API_KEY");
   });
 
   test("root files that shape build outputs are declared as globalDependencies", () => {
