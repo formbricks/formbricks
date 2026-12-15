@@ -368,6 +368,38 @@ describe("POST /api/internal/feedback-records/batch-delete", () => {
     });
   });
 
+  test("bounds concurrent dataset Hub calls to four at a time", async () => {
+    mocks.getDatasets.mockResolvedValue(
+      Array.from({ length: 6 }, (_, index) => ({
+        id: `cldata${(index + 100).toString().padStart(3, "0")}`,
+        name: `Dataset ${index}`,
+      }))
+    );
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let released = false;
+    const waiters: (() => void)[] = [];
+    mocks.batchDeleteFeedbackRecords.mockImplementation(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      if (!released) await new Promise<void>((resolve) => waiters.push(resolve));
+      inFlight -= 1;
+      return { data: { deletedCount: 0, deletedIds: [], notDeletedIds: [RECORD_ID] }, error: null };
+    });
+
+    const responsePromise = batchDelete({ ids: [RECORD_ID] });
+    await vi.waitFor(() => expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledTimes(4));
+    expect(maxInFlight).toBe(4);
+
+    released = true;
+    waiters.forEach((resolve) => resolve());
+    const response = await responsePromise;
+
+    expect(response.status).toBe(200);
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledTimes(6);
+    expect(maxInFlight).toBe(4);
+  });
+
   test("returns every id as not deleted when the workspace has no assigned dataset", async () => {
     mocks.getDatasets.mockResolvedValue([]);
 

@@ -10,6 +10,7 @@ import {
   problemUnauthorized,
   successResponse,
 } from "@/app/api/v3/lib/response";
+import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import {
   assertFeedbackDirectoryAssignmentAccess,
   assertRecordBelongsToWorkspace,
@@ -31,6 +32,9 @@ import type { HubError } from "@/modules/hub/utils";
  * record is visible from a workspace only when its dataset is assigned there, which is also the
  * cross-organization boundary — a dataset belongs to exactly one organization.
  */
+
+/** At most this many dataset Hub calls are in flight for one batch request. */
+const BATCH_DELETE_DATASET_CONCURRENCY = 4;
 
 /** The session's user, or the 401 a session-only route answers without one. */
 const requireSessionUser = ({
@@ -160,10 +164,9 @@ export async function batchDeleteFeedbackRecordsOperation({
   if (auditLog) auditLog.organizationId = organizationId;
 
   const directories = await getAuthorizedWorkspaceFeedbackDirectories(userId, workspaceId);
-  const results =
-    directories.length > 0
-      ? await Promise.all(directories.map((directory) => batchDeleteFeedbackRecords(directory.id, ids)))
-      : [];
+  const results = await mapWithConcurrency(directories, BATCH_DELETE_DATASET_CONCURRENCY, (directory) =>
+    batchDeleteFeedbackRecords(directory.id, ids)
+  );
 
   const deletedSet = new Set<string>();
   let failedError: HubError | null = null;

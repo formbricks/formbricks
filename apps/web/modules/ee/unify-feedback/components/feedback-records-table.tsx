@@ -195,7 +195,11 @@ export const FeedbackRecordsTable = ({
     if (selectedIds.length === 0 || !canDeleteRecords) return;
     setIsDeleting(true);
     try {
-      const { deletedIds, failedIds } = await deleteFeedbackRecordsInBatches(workspaceId, selectedIds);
+      const {
+        deletedIds,
+        failedIds,
+        error: deleteError,
+      } = await deleteFeedbackRecordsInBatches(workspaceId, selectedIds);
 
       if (deletedIds.length > 0) {
         setRowSelection((prev) => {
@@ -211,7 +215,9 @@ export const FeedbackRecordsTable = ({
           t("workspace.unify.feedback_records_deleted_successfully", { count: deletedIds.length })
         );
       } else if (deletedIds.length === 0) {
-        toast.error(t("workspace.unify.failed_to_delete_feedback_records"));
+        toast.error(
+          getV3ApiErrorMessage(deleteError, t("workspace.unify.failed_to_delete_feedback_records"))
+        );
       } else {
         toast.error(
           t("workspace.unify.feedback_records_partially_deleted", {
