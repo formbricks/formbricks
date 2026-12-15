@@ -36,9 +36,10 @@ interface TOpenShow {
 }
 const openShows = new Map<string, TOpenShow>();
 /**
- * Shows the shell ended with `survey.closed`, most recent last. `survey.finished` is a callback, not an
- * end: the renderer reports a finished response once it has been sent, which can be after the respondent
- * (or the ending card) closed the survey. A late `finished` for one of these still counts, once.
+ * Shows the shell ended with `survey.closed`, most recent last. The callbacks are not ends: the renderer
+ * reports what the server saved once the save returns, which can be after the respondent (or the ending
+ * card) closed the survey. A late callback for one of these still counts (ENG-8211), and a late
+ * `finished` only once. Forgotten when the user leaves, so it can't write into the next user's state.
  */
 const closedShows = new Map<string, TOpenShow>();
 const MAX_CLOSED_SHOWS = 10;
@@ -266,6 +267,30 @@ const scheduleSurvey = (
     emitFormbricksEvent(FORMBRICKS_EVENTS.surveyShown, { surveyId: survey.id });
     emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "shown" });
 
+    // Both `responseCreated` and `finished` record the response, since after a close a shell may forward
+    // only `finished` (Android). Once per show, so getting both stores it once.
+    let isResponseRecorded = false;
+    const recordResponse = (): void => {
+      if (isResponseRecorded) return;
+      isResponseRecorded = true;
+      const responses = config.get().user.data.responses;
+      const newPersonState: TUserState = {
+        ...config.get().user,
+        data: {
+          ...config.get().user.data,
+          responses: [...responses, survey.id],
+        },
+      };
+
+      const filteredSurveys = filterSurveys(getActiveState(config.get()), newPersonState);
+
+      config.update({
+        ...config.get(),
+        user: newPersonState,
+        filteredSurveys,
+      });
+    };
+
     showSurvey(props, {
       surveyId: survey.id,
       onDisplayCreated: () => {
@@ -295,22 +320,7 @@ const scheduleSurvey = (
         refreshSegmentsAfterInteraction(previousConfig.user.data.userId, survey, "onDisplay");
       },
       onResponseCreated: (responseId?: string) => {
-        const responses = config.get().user.data.responses;
-        const newPersonState: TUserState = {
-          ...config.get().user,
-          data: {
-            ...config.get().user.data,
-            responses: [...responses, survey.id],
-          },
-        };
-
-        const filteredSurveys = filterSurveys(getActiveState(config.get()), newPersonState);
-
-        config.update({
-          ...config.get(),
-          user: newPersonState,
-          filteredSurveys,
-        });
+        recordResponse();
 
         // A created response flips "have started responding to X" segments.
         refreshSegmentsAfterInteraction(config.get().user.data.userId, survey, "onResponse");
@@ -324,6 +334,8 @@ const scheduleSurvey = (
         });
       },
       onFinished: (responseId?: string) => {
+        recordResponse();
+
         // Survey completion flips "have completed X" (and clears "have not completed X") segments.
         refreshSegmentsAfterInteraction(config.get().user.data.userId, survey, "onFinished");
 
@@ -415,8 +427,8 @@ const showSurvey = (props: TSurveyProps, show: TOpenShow): void => {
 };
 
 /**
- * `survey.displayCreated`, `survey.responseCreated` and `survey.finished` for an open show, and a late
- * `survey.finished` for a show that just closed.
+ * `survey.displayCreated`, `survey.responseCreated` and `survey.finished` for an open show, or a late one
+ * for a show that just closed.
  */
 export const receiveSurveyCallback = (message: {
   type: "survey.displayCreated" | "survey.responseCreated" | "survey.finished";
@@ -424,18 +436,13 @@ export const receiveSurveyCallback = (message: {
   responseId?: unknown;
 }): void => {
   const responseId = typeof message.responseId === "string" ? message.responseId : undefined;
-  const show = openShows.get(message.id);
-  if (!show) {
-    const closedShow = message.type === "survey.finished" ? closedShows.get(message.id) : undefined;
-    if (!closedShow) return;
-    closedShows.delete(message.id);
-    closedShow.onFinished(responseId);
-    return;
-  }
+  const show = openShows.get(message.id) ?? closedShows.get(message.id);
+  if (!show) return;
   if (message.type === "survey.displayCreated") show.onDisplayCreated();
   else if (message.type === "survey.responseCreated") show.onResponseCreated(responseId);
   else if (!show.isFinished) {
     show.isFinished = true;
+    closedShows.delete(message.id);
     show.onFinished(responseId);
   }
 };
@@ -468,6 +475,11 @@ export const receiveSurveyEnd = (message: {
     );
   }
   closeSurvey(show.surveyId);
+};
+
+/** Logout or a user switch: a late callback for a closed show must not count for the next user. */
+export const forgetClosedShows = (): void => {
+  closedShows.clear();
 };
 
 /** Tells the shell to take every open survey off the screen. */

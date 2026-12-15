@@ -8,7 +8,7 @@ import { isFirstServer, noteFirstOrigin } from "@/lib/common/setup-origin";
 import { type TSetupTarget, setupFromSavedState, stopRecovery } from "@/lib/common/setup-refresh";
 import { getIsSetup, setIsSetup } from "@/lib/common/status";
 import { filterSurveys, isNowExpired } from "@/lib/common/utils";
-import { closeSurvey } from "@/lib/survey/widget";
+import { closeSurvey, forgetClosedShows } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID, addUserStateExpiryCheckListener } from "@/lib/user/state";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
@@ -329,7 +329,11 @@ const runSetup = async (
     if (!refreshed.ok) return refreshed;
   } else {
     // A forced clean start can find a survey on screen; it belongs to the state thrown away.
-    if (wasSetUp) closeSurvey();
+    // A late callback for a show it closed earlier belongs there too.
+    if (wasSetUp) {
+      forgetClosedShows();
+      closeSurvey();
+    }
     await setupFromScratch(target, configInput, usersToCarry(existingConfig, changed, target));
   }
 
@@ -355,6 +359,7 @@ export const tearDown = (): void => {
     filteredSurveys,
   });
 
+  forgetClosedShows();
   closeSurvey();
 };
 

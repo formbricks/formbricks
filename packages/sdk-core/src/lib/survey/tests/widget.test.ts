@@ -357,6 +357,137 @@ describe("lifecycle events for the host app", () => {
   });
 });
 
+// ENG-8211: the renderer reports what the server saved once the save returns, which can be after the
+// respondent closed the survey. The server has it, so SDK Core counts it too.
+describe("a callback that arrives after survey.closed", () => {
+  // "Show until responded": the survey shows on every trigger until the visitor has responded.
+  const setUpUntilResponded = () => setUp([makeSurvey({ displayOption: "displayMultiple" })]);
+  const savedUserData = (harness: THarness) =>
+    (harness.lastSaved() as { user: { data: { responses: string[]; displays: { surveyId: string }[] } } })
+      .user.data;
+
+  const showThenClose = async (harness: THarness): Promise<string> => {
+    await track(harness);
+    const id = harness.showIdOf("survey-1");
+    harness.receive({ type: "survey.closed", id });
+    await harness.settle();
+    return id;
+  };
+
+  test("a late survey.responseCreated counts the survey as answered, so it doesn't show again", async () => {
+    const harness = await setUpUntilResponded();
+    const id = await showThenClose(harness);
+
+    harness.receive({ type: "survey.responseCreated", id, responseId: "response-1" });
+    await harness.settle();
+    await track(harness);
+
+    expect(savedUserData(harness).responses).toEqual(["survey-1"]);
+    expect(harness.events("formbricks_response_submitted")).toEqual([
+      { surveyId: "survey-1", responseId: "response-1", finished: false },
+    ]);
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+  });
+
+  // Android forwards only a late `finished` once the show ended, never a late `responseCreated`.
+  test("a late survey.finished alone counts the survey as answered", async () => {
+    const harness = await setUpUntilResponded();
+    const id = await showThenClose(harness);
+
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    await harness.settle();
+    await track(harness);
+
+    expect(savedUserData(harness).responses).toEqual(["survey-1"]);
+    expect(harness.events("formbricks_response_submitted")).toEqual([
+      { surveyId: "survey-1", responseId: "response-1", finished: true },
+    ]);
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+  });
+
+  test("a late survey.responseCreated and survey.finished record the response once", async () => {
+    const harness = await setUpUntilResponded();
+    const id = await showThenClose(harness);
+
+    harness.receive({ type: "survey.responseCreated", id, responseId: "response-1" });
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    await harness.settle();
+
+    expect(savedUserData(harness).responses).toEqual(["survey-1"]);
+    expect(harness.events("formbricks_response_submitted")).toEqual([
+      { surveyId: "survey-1", responseId: "response-1", finished: false },
+      { surveyId: "survey-1", responseId: "response-1", finished: true },
+    ]);
+  });
+
+  test("a late survey.displayCreated counts the display", async () => {
+    const harness = await setUpUntilResponded();
+    const id = await showThenClose(harness);
+
+    harness.receive({ type: "survey.displayCreated", id });
+    await harness.settle();
+
+    expect(savedUserData(harness).displays.map(({ surveyId }) => surveyId)).toEqual(["survey-1"]);
+  });
+
+  test("a late callback for the last show leaves the next show alone", async () => {
+    const harness = await setUpUntilResponded();
+    const firstId = await showThenClose(harness);
+    await track(harness);
+    const secondId = harness.showIdOf("survey-1");
+
+    harness.receive({ type: "survey.responseCreated", id: firstId, responseId: "response-1" });
+    harness.receive({ type: "survey.finished", id: firstId, responseId: "response-1" });
+    await harness.settle();
+
+    // The second show is still open: it holds the guard and hasn't closed.
+    await track(harness);
+    expect(harness.shownSurveyIds()).toEqual(["survey-1", "survey-1"]);
+    expect(harness.events("formbricks_survey_closed")).toEqual([{ surveyId: "survey-1" }]);
+
+    harness.receive({ type: "survey.finished", id: secondId, responseId: "response-2" });
+    harness.receive({ type: "survey.closed", id: secondId });
+    await harness.settle();
+
+    expect(harness.events("formbricks_response_submitted")).toEqual([
+      { surveyId: "survey-1", responseId: "response-1", finished: false },
+      { surveyId: "survey-1", responseId: "response-1", finished: true },
+      { surveyId: "survey-1", responseId: "response-2", finished: true },
+    ]);
+    expect(harness.events("formbricks_survey_closed")).toEqual([
+      { surveyId: "survey-1" },
+      { surveyId: "survey-1" },
+    ]);
+  });
+
+  test("after a logout, a late callback writes nothing into the next user's state", async () => {
+    const harness = await setUpUntilResponded();
+    const id = await showThenClose(harness);
+
+    await harness.run("logout");
+    harness.receive({ type: "survey.responseCreated", id, responseId: "response-1" });
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    await harness.settle();
+
+    expect(savedUserData(harness).responses).toEqual([]);
+    expect(harness.events("formbricks_response_submitted")).toEqual([]);
+  });
+
+  test("after a forced setup for another workspace, a late callback writes nothing into its state", async () => {
+    const harness = await setUpUntilResponded();
+    const id = await showThenClose(harness);
+
+    await harness.run("setup", { workspaceId: "workspace-2", appUrl: APP_URL, force: true });
+    harness.receive({ type: "survey.displayCreated", id });
+    harness.receive({ type: "survey.responseCreated", id, responseId: "response-1" });
+    await harness.settle();
+
+    expect(savedUserData(harness).responses).toEqual([]);
+    expect(savedUserData(harness).displays).toEqual([]);
+    expect(harness.events("formbricks_response_submitted")).toEqual([]);
+  });
+});
+
 describe("the segment refresh after an interaction", () => {
   const INTERACTIONS = [
     ["survey.displayCreated", "onDisplay"],
