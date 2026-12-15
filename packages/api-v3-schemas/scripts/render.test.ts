@@ -63,7 +63,7 @@ describe("renderZodModule resolvers", () => {
  * than tsx: every cold start of the child reloads hey-api, and under the packages job's CPU contention
  * each one costs several seconds (ENG-7840).
  */
-test("no config or module in the working directory is ever executed", () => {
+test("no config or module in the working directory is ever executed, and an rc file is refused", () => {
   const directory = mkdtempSync(join(tmpdir(), "api-v3-schemas-render-"));
   try {
     writeFileSync(join(directory, "openapi-ts.config.mjs"), 'throw new Error("stray config executed");\n');
@@ -82,9 +82,9 @@ const results = { render: out.includes("zA") ? "ok" : "missing" };
 writeFileSync(".openapi-tsrc", "parser.filters.schemas.exclude=A\\n");
 try {
   await renderZodModule(document, "// h");
-  results.besideRcFile = "rendered";
+  results.besideRcFile = "no error thrown";
 } catch (error) {
-  results.besideRcFile = error.message;
+  results.besideRcFile = error instanceof Error ? error.message : String(error);
 }
 process.stdout.write(JSON.stringify(results));\n`
     );
