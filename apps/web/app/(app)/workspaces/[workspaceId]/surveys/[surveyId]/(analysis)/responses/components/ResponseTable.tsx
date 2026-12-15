@@ -2,6 +2,7 @@
 
 import { arrayMove } from "@dnd-kit/sortable";
 import { type Row, VisibilityState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurveyQuota } from "@formbricks/types/quota";
@@ -91,6 +92,7 @@ export const ResponseTable = ({
   onResponseClosed,
 }: Readonly<ResponseTableProps>) => {
   const { t } = useTranslation();
+  const router = useRouter();
   const { refreshAnalysisData } = useResponseFilter();
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState({});
@@ -197,14 +199,14 @@ export const ResponseTable = ({
       ids: responseIds,
       decrementQuotas,
     });
-    // Awaited, so the dialog stays open until the list shows what the server holds.
-    if (result.isShort) {
-      await refreshAnalysisData();
-      // The bar only reports confirmed ids to `updateResponseList`, so with none it would skip the
-      // survey-total refresh (example responses, the edit warning). Run it here, removing nothing.
-      if (result.deleted.length === 0) updateResponseList([]);
-    }
-    return result;
+    if (!result.isShort) return result;
+    // Awaited, so the dialog stays open until the list shows what the server holds. The reload replaces
+    // the rows and refetches the match count, so the bar gets no ids to pass to `updateResponseList`,
+    // which would count a second time. Only the server-rendered survey total (example responses, the
+    // edit warning) is left to refresh.
+    await refreshAnalysisData();
+    router.refresh();
+    return { ...result, deleted: [] };
   };
 
   // The selected-rows Download opens the Export modal scoped to the selection.
