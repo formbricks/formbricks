@@ -1,3 +1,4 @@
+import type { TFileUploadRetryState } from "@formbricks/types/storage";
 import { PHOTO_LIMITS } from "./limits";
 
 export type UploadJob = { id: number; name: string; state: "pending" | "failed"; error?: unknown };
@@ -7,6 +8,7 @@ type RetainedJob = UploadJob & {
   bytes: number;
   bounded: boolean;
   uploadAbort?: AbortController;
+  retry: TFileUploadRetryState;
 };
 let retainedBytes = 0;
 
@@ -20,7 +22,12 @@ export class FileUploadQueue {
   constructor(
     private readonly callbacks: {
       prepare(file: File, signal: AbortSignal): Promise<File>;
-      upload(file: File, originalName: string, signal: AbortSignal): Promise<string>;
+      upload(
+        file: File,
+        originalName: string,
+        signal: AbortSignal,
+        retry: TFileUploadRetryState
+      ): Promise<string>;
       success(url: string, name: string): void;
       change(jobs: UploadJob[]): void;
     }
@@ -52,6 +59,7 @@ export class FileUploadQueue {
       bytes: bounded ? file.size : 0,
       bounded,
       state: "pending",
+      retry: {},
     };
     retainedBytes += job.bytes;
     this.jobs.set(job.id, job);
@@ -114,7 +122,7 @@ export class FileUploadQueue {
         void Promise.resolve()
           .then(() => {
             if (controller.signal.aborted) throw controller.signal.reason;
-            return this.callbacks.upload(file, job.name, controller.signal);
+            return this.callbacks.upload(file, job.name, controller.signal, job.retry);
           })
           .then(
             (url) => {

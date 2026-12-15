@@ -8,7 +8,7 @@ import type {
   TResponseUpdate,
 } from "./responses";
 import type { TVisitSnapshot } from "./show-conditions";
-import type { TUploadFileConfig } from "./storage";
+import type { TFileUploadRetryState, TUploadFileConfig } from "./storage";
 import type { TSurveyStyling } from "./surveys/types";
 import type { TWorkspaceStyling } from "./workspace";
 
@@ -16,7 +16,8 @@ import type { TWorkspaceStyling } from "./workspace";
 export type TFileUploadHandler = (
   file: TJsFileUploadParams["file"],
   config?: TUploadFileConfig,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  retry?: TFileUploadRetryState
 ) => Promise<string>;
 
 /**

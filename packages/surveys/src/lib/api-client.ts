@@ -5,12 +5,24 @@ import { TSurveyQuotaAction } from "@formbricks/types/quota";
 import { TClientResponseInput, TClientResponseUpdateInput } from "@formbricks/types/responses";
 import {
   STORAGE_CONFIGURATION_ERROR_CODES,
+  type TFileUploadRetryState,
   type TStorageApiErrorDetails,
   type TUploadFileAccess,
   type TUploadFileConfig,
   type TUploadFileResponse,
 } from "@formbricks/types/storage";
 import { makeRequest } from "@/lib/utils";
+
+const getUploadRetryFields = (retry?: TFileUploadRetryState) =>
+  retry ? { retryUpload: true, uploadToken: retry.token } : {};
+
+/** Keep the write capability before storage can commit and lose its acknowledgement. */
+const retainUploadRetryToken = (data: TUploadFileResponse["data"], retry?: TFileUploadRetryState): void => {
+  if (!retry) return;
+  if (typeof data.uploadToken !== "string" || !data.uploadToken)
+    throw new Error("Upload retry capability missing");
+  retry.token = data.uploadToken;
+};
 
 type TResponseCreateResponseQuotaFull = {
   quotaFull: true;
@@ -137,13 +149,15 @@ export class ApiClient {
       singleUseId,
       url,
     }: (TUploadFileConfig & TUploadFileAccess) | undefined = {},
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    retry?: TFileUploadRetryState
   ): Promise<string> {
     if (!file.name || !file.type || !file.base64) {
       throw new Error(`Invalid file object`);
     }
 
     const payload = {
+      ...getUploadRetryFields(retry),
       fileName: file.name,
       fileType: file.type,
       allowedFileExtensions,
@@ -190,6 +204,7 @@ export class ApiClient {
     const json = (await response.json()) as TUploadFileResponse;
 
     const { data } = json;
+    retainUploadRetryToken(data, retry);
 
     const { signedUrl, fileUrl, presignedFields } = data as {
       signedUrl: string;

@@ -145,6 +145,10 @@ export const ZDownloadFileRequest = z.object({
 
 export const ZDeleteFileRequest = ZDownloadFileRequest;
 
+/** In-memory retry capability; replaced only after signing and never persisted in an answer. */
+export type TFileUploadRetryState = { token?: string };
+export const ZUploadRetryToken = z.string().min(1).max(4096);
+
 export const ZUploadFileConfig = z.object({
   optimizedPhoto: z.boolean().optional(),
   allowedFileExtensions: z.array(z.string()).optional(),
@@ -191,6 +195,8 @@ const ZAllowedFileExtensionsInput = z
 
 export const ZUploadPrivateFileRequest = z
   .object({
+    retryUpload: z.boolean().optional(),
+    uploadToken: ZUploadRetryToken.optional(),
     optimizedPhoto: z.boolean().optional(),
     fileName: z.string().trim().min(1),
     fileType: z.string().trim().min(1),
@@ -214,6 +220,9 @@ export const ZUploadPrivateFileRequest = z
     inviteToken: ZSurveyInviteToken.nullish(),
   })
   .superRefine((data, ctx) => {
+    if (data.uploadToken !== undefined && data.retryUpload !== true) {
+      ctx.addIssue({ code: "custom", path: ["retryUpload"], message: "A retry token requires retryUpload" });
+    }
     refineFileUploadInput({
       data: {
         fileName: data.fileName,
@@ -230,6 +239,7 @@ export type TUploadPrivateFileRequest = z.infer<typeof ZUploadPrivateFileRequest
 
 export const ZUploadFileResponse = z.object({
   data: z.object({
+    uploadToken: ZUploadRetryToken.optional(),
     signedUrl: z.string(),
     fileUrl: ZStorageUrl,
     signingData: z

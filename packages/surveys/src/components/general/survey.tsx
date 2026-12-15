@@ -368,7 +368,7 @@ export function Survey({
     return localSurvey.showLanguageSwitch && enabledLanguages.length > 1 && offset <= 0;
   };
 
-  const onFileUpload: TFileUploadHandler = async (file, params, signal) => {
+  const onFileUpload: TFileUploadHandler = async (file, params, signal, retry) => {
     if (isPreviewMode) {
       // return mock url since an url is required for the preview
       return `https://example.com/${file.name}`;
@@ -391,7 +391,8 @@ export function Survey({
         singleUseId: surveyState?.singleUseId,
         url: getWebSurveyMeta().url,
       },
-      signal
+      signal,
+      retry
     );
 
     return response;

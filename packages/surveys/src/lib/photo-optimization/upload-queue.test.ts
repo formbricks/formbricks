@@ -9,8 +9,9 @@ describe("file upload retries", () => {
     vi.useFakeTimers();
     let finish!: (url: string) => void;
     let signal: AbortSignal | undefined;
-    const upload = vi.fn((_file: File, _name: string, abort?: AbortSignal) => {
+    const upload = vi.fn((_file: File, _name: string, abort?: AbortSignal, retry?: { token?: string }) => {
       signal = abort;
+      if (retry) retry.token = "server-issued-token";
       return new Promise<string>((resolve) => {
         finish = resolve;
       });
@@ -29,6 +30,9 @@ describe("file upload retries", () => {
       queue.retry(0);
       expect(await queue.settle()).toBe(true);
       expect(prepare).toHaveBeenCalledOnce();
+      const firstState = upload.mock.calls[0][3];
+      expect(firstState).toEqual({ token: "server-issued-token" });
+      expect(upload.mock.calls[1][3]).toBe(firstState);
       finish("late-url");
       await vi.advanceTimersByTimeAsync(0);
       expect(success).toHaveBeenCalledExactlyOnceWith("retry-url", "stalled.jpg");

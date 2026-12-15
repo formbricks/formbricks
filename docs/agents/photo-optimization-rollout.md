@@ -12,7 +12,10 @@ levels, 64 metadata ranges, 32 bytes per capture-time tag, one active processing
 per file, 25 active/waiting processing files across questions, 25 retained upload jobs per question,
 and 256 MiB of retained photo bytes across questions. Each signing/storage upload attempt has a five-minute
 deadline; cancellation aborts both network stages, releases submission, and retains prepared bytes for retry.
-Both metadata-reader passes cap decompressed metadata at 1 MiB.
+Both metadata-reader passes cap decompressed metadata at 1 MiB. A server-issued retry capability,
+bound to the workspace, question, file and output namespace, renews the same object key for up to 24 hours;
+its expiry never extends. Retrying an unknown storage outcome cannot create a second object. Expired or
+invalid capabilities fail closed; reselect the file to start a new job. Retry state is memory-only.
 Network uploads may overlap. Failed preparation retains its source for retry; failed network uploads
 retain prepared bytes only. Success, removal and unmount release retained bytes. Non-photo uploads
 keep their existing limits. Encoding makes one attempt; a larger sanitized image is accepted within
@@ -36,7 +39,7 @@ the final cap, never replaced with the source.
 
 ## Deployment order
 
-Publish compatible backend validation for the optional field, optimized namespace and historical
+Publish compatible backend validation for the optional fields and retry capabilities, optimized namespace and historical
 response URLs before serving default-on editor/runtime clients. Publish every content-hashed worker
 and decoder asset, verify CDN/self-hosted responses and Turbo cache restoration, then expose the clients.
 Use a backend-first release or an atomic traffic cutover after all compatible pods and assets are ready;

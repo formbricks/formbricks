@@ -94,7 +94,7 @@ export function FileUploadElement({
           }
           return output;
         },
-        upload: async (file, originalName, signal) => {
+        upload: async (file, originalName, signal, retry) => {
           const callbacks = callbacksRef.current;
           return callbacks.onFileUpload(
             { name: file.name, type: file.type, base64: await toBase64(file) },
@@ -104,7 +104,8 @@ export function FileUploadElement({
               elementId: callbacks.element.id,
               optimizedPhoto: shouldOptimizePhoto(callbacks.element, originalName),
             },
-            signal
+            signal,
+            retry
           );
         },
         success: (url, name) => {

@@ -279,11 +279,11 @@ const getSurveyWith = (overrides: Record<string, unknown>) => ({
   ...overrides,
 });
 
-const postUpload = async () => {
+const postUpload = async (extra: Record<string, unknown> = {}) => {
   const req = new Request(`https://api.test/api/v1/client/${workspaceId}/storage`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(uploadBody),
+    body: JSON.stringify({ ...uploadBody, ...extra }),
   });
 
   return (POST as unknown as (params: unknown) => Promise<{ response: Response }>)({
@@ -348,10 +348,11 @@ describe("POST /api/v1/client/[workspaceId]/storage — survey lifecycle gates (
     await expectRefusedBeforeSigning(await postUpload());
   });
 
-  test("still issues an upload URL for an open survey, scoped to its element", async () => {
+  test("still issues an upload URL for an open survey, scoped to its element and retry identity", async () => {
     const survey = getSurveyWith({});
 
-    const result = await postUpload();
+    const token = "server-issued-retry-token";
+    const result = await postUpload({ retryUpload: true, uploadToken: token });
 
     expect(result.response.status).toBe(200);
     await expect(result.response.json()).resolves.toEqual({
@@ -372,7 +373,8 @@ describe("POST /api/v1/client/[workspaceId]/storage — survey lifecycle gates (
       workspaceId,
       "private",
       MAX_FILE_UPLOAD_SIZES.standard,
-      ["surveys", surveyId, "elements", elementId]
+      ["surveys", surveyId, "elements", elementId],
+      { token }
     );
   });
 });

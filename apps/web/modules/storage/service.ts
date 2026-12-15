@@ -10,7 +10,12 @@ import {
   getSignedUploadUrl,
 } from "@formbricks/storage";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
-import { type TAccessType, getMimeTypeForFileName } from "@formbricks/types/storage";
+import {
+  type TAccessType,
+  type TFileUploadRetryState,
+  getMimeTypeForFileName,
+} from "@formbricks/types/storage";
+import { getUploadIdentity } from "./upload-identity";
 import { decodeStorageUrlFileName, sanitizeFileName } from "./utils";
 
 const SAFE_FILE_PATH_SEGMENT = /^[A-Za-z0-9_-]+$/;
@@ -52,10 +57,12 @@ export const getSignedUrlForUpload = async (
   workspaceId: string,
   accessType: TAccessType,
   maxFileUploadSize: number = 1024 * 1024 * 10, // 10MB
-  filePathSegments: string[] = []
+  filePathSegments: string[] = [],
+  retry?: TFileUploadRetryState
 ): Promise<
   Result<
     {
+      uploadToken?: string;
       signedUrl: string;
       presignedFields: Record<string, string>;
       fileUrl: string;
@@ -82,8 +89,10 @@ export const getSignedUrlForUpload = async (
     const fileNameWithoutExtension = safeFileName.split(".").slice(0, -1).join(".");
     const fileExtension = safeFileName.split(".").pop();
 
-    const updatedFileName = `${fileNameWithoutExtension}--fid--${randomUUID()}.${fileExtension}`;
     const filePath = [workspaceId, accessType, ...filePathSegments].join("/");
+    const identity = retry ? getUploadIdentity(filePath, safeFileName, retry.token) : undefined;
+    if (identity === null) return err({ code: StorageErrorCode.InvalidInput });
+    const updatedFileName = `${fileNameWithoutExtension}--fid--${identity?.fileId ?? randomUUID()}.${fileExtension}`;
 
     const signedUrlResult = await getSignedUploadUrl(
       updatedFileName,
@@ -98,6 +107,7 @@ export const getSignedUrlForUpload = async (
 
     // Return relative path - can be resolved to absolute URL at runtime when needed
     return ok({
+      ...(identity && { uploadToken: identity.token }),
       signedUrl: signedUrlResult.data.signedUrl,
       presignedFields: signedUrlResult.data.presignedFields,
       fileUrl: `/storage/${workspaceId}/${accessType}/${[

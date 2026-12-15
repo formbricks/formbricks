@@ -16,6 +16,7 @@ import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { getSignedUrlForUpload } from "@/modules/storage/service";
 import { getSurveyUploadElementMaxFileSize } from "@/modules/storage/survey-upload-elements";
+import { getUploadRetryContext } from "@/modules/storage/upload-identity";
 import { getErrorResponseFromStorageError, validateSurveyAllowsUpload } from "@/modules/storage/utils";
 import { checkSurveyInviteCreate } from "@/modules/survey-invites/lib/client-responses";
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
@@ -263,7 +264,8 @@ export const POST = withV1ApiWrapper({
       workspaceId,
       "private",
       maxFileUploadSize,
-      getUploadPath(surveyId, elementId, optimizedPhoto)
+      getUploadPath(surveyId, elementId, optimizedPhoto),
+      getUploadRetryContext(parsedInputResult.data)
     );
 
     if (!signedUrlResponse.ok) {

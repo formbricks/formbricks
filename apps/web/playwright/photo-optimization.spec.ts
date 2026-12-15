@@ -86,16 +86,30 @@ test.describe("Photo optimization @storage-smoke", () => {
     page.on("worker", () => {
       processingWorkers++;
     });
-    const requests: { fileName: string; optimizedPhoto?: boolean }[] = [];
+    const requests: {
+      fileName: string;
+      optimizedPhoto?: boolean;
+      retryUpload?: boolean;
+      uploadToken?: string;
+    }[] = [];
+    const signedUrls: string[] = [];
+    let lostAcknowledgement = false;
     await page.route("**/api/v1/client/*/storage", async (route) => {
       requests.push(route.request().postDataJSON() as (typeof requests)[number]);
+      const response = await route.fetch();
+      const body = (await response.json()) as { data: { signedUrl: string; fileUrl: string } };
+      signedUrls.push(body.data.fileUrl);
       if (requests.length === 1) {
-        await route.fulfill({
-          status: 503,
-          contentType: "application/json",
-          body: JSON.stringify({ message: "Temporary outage" }),
+        await page.route(body.data.signedUrl, async (upload) => {
+          if (upload.request().method() !== "POST" || lostAcknowledgement) return upload.continue();
+          lostAcknowledgement = true;
+          const accepted = await upload.fetch();
+          expect(accepted.ok()).toBe(true);
+          // The object is committed, but the respondent never receives its acknowledgement.
+          await upload.abort("timedout");
         });
-      } else await route.continue();
+      }
+      await route.fulfill({ response });
     });
     await page.goto(`/s/${survey.id}`);
     await page
@@ -115,8 +129,12 @@ test.describe("Photo optimization @storage-smoke", () => {
     await expect(page.getByRole("button", { name: "Delete tiny.heic", exact: true })).toBeVisible();
     expect(processingWorkers).toBe(1);
     expect(requests).toHaveLength(2);
+    expect(lostAcknowledgement).toBe(true);
+    expect(signedUrls).toEqual([payload.data.fileUrl, payload.data.fileUrl]);
     for (const request of requests)
-      expect(request).toMatchObject({ fileName: "tiny.jpg", optimizedPhoto: true });
+      expect(request).toMatchObject({ fileName: "tiny.jpg", optimizedPhoto: true, retryUpload: true });
+    expect(requests[0].uploadToken).toBeUndefined();
+    expect(requests[1].uploadToken).toEqual(expect.any(String));
     expect(payload.data.fileUrl).toContain(`/elements/${elementId}/optimized-v1/`);
     const policy = JSON.parse(Buffer.from(payload.data.presignedFields.Policy, "base64").toString()) as {
       conditions: unknown[];
