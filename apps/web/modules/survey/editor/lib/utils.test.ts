@@ -752,6 +752,19 @@ describe("getMatchValueProps for an element operand", () => {
     ]);
   });
 
+  test("unhiding the choice drops the badge and leaves the option as it was", () => {
+    const unhidden = withElements();
+    const retired = unhidden.blocks[0].elements.find((element) => element.id === "q_retired");
+    if (retired?.type !== TSurveyElementTypeEnum.MultipleChoiceMulti) throw new Error("fixture changed");
+    retired.choices[1].hidden = false;
+
+    const props = getMatchValueProps(condition({ type: "element", value: "q_retired" }), unhidden, t);
+    expect(groupNamed(props.options, "common.choices")?.options).toEqual([
+      { label: "Alpha", value: "r1", meta: { type: "static" } },
+      { label: "Beta", value: "r2", meta: { type: "static" } },
+    ]);
+  });
+
   test("a Hidden picture choice and a Hidden matrix column are marked the same way", () => {
     // Hidden applies to every item a respondent picks from (ZOptionVisibility), so the other two
     // static value lists mark it too.

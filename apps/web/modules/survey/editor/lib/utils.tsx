@@ -690,14 +690,6 @@ const getBooleanValueProps = (
 });
 
 /**
- * The right-hand side for a condition whose left operand is a survey element.
- *
- * Its own function because it is a six-way dispatch on the element's type, and leaving it inline
- * put `getMatchValueProps` at twice the cognitive complexity the repo allows. Everything it needs
- * from the caller arrives in `ctx` — the element list is already narrowed to the blocks in scope
- * and to elements other than the one being compared.
- */
-/**
  * The three branches below that offer only a fixed list of choices, and nothing else.
  *
  * They differ solely in how the list is built, so the shared shape lives here rather than being
@@ -722,6 +714,14 @@ const toStaticChoiceProps = (
   }),
 });
 
+/**
+ * The right-hand side for a condition whose left operand is a survey element.
+ *
+ * Its own function because it is a six-way dispatch on the element's type, and leaving it inline
+ * put `getMatchValueProps` at twice the cognitive complexity the repo allows. Everything it needs
+ * from the caller arrives in `ctx` — the element list is already narrowed to the blocks in scope
+ * and to elements other than the one being compared.
+ */
 const getElementMatchValueProps = (
   condition: TSingleCondition,
   localSurvey: TSurvey,
