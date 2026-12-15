@@ -36,7 +36,7 @@ export const inspectHeicBoxes = (bytes: Uint8Array): void => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let count = 0;
   const walk = (start: number, end: number, depth: number): void => {
-    if (depth > 8) throw new PhotoOptimizationError("source_limit");
+    if (depth > PHOTO_LIMITS.containerDepth) throw new PhotoOptimizationError("source_limit");
     if (start > end) throw new PhotoOptimizationError("invalid");
     let offset = start;
     while (offset < end) {

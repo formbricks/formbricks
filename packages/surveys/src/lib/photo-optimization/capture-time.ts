@@ -1,7 +1,7 @@
 import { createReader } from "exifreader/core";
 import { heic, jpeg, png, webp } from "exifreader/formats";
 import { DateTimeOriginal, OffsetTimeOriginal, Orientation, SubSecTimeOriginal } from "exifreader/tags/exif";
-import { PhotoOptimizationError } from "./limits";
+import { PHOTO_LIMITS, PhotoOptimizationError } from "./limits";
 import { checkMetadataBounds } from "./metadata-bounds";
 
 export type CaptureTime = { date: string; offset?: string; subsecond?: string };
@@ -14,7 +14,8 @@ const headerReader = createReader({ formats: [jpeg, png, webp, heic] });
 const tagText = (tag: { value: unknown } | undefined): string | undefined => {
   if (!tag) return undefined;
   const value = Array.isArray(tag.value) ? tag.value[0] : tag.value;
-  if (typeof value !== "string" || value.length > 32) throw new PhotoOptimizationError("invalid");
+  if (typeof value !== "string" || value.length > PHOTO_LIMITS.captureTagBytes)
+    throw new PhotoOptimizationError("invalid");
   return value.replace(/\0$/, "");
 };
 

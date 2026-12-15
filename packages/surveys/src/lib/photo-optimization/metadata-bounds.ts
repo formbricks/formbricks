@@ -9,7 +9,7 @@ const checkCaptureTag = (
   end: number
 ): void => {
   const length = view.getUint32(entry + 4, little);
-  if (length < 1 || length > 32 || view.getUint16(entry + 2, little) !== 2)
+  if (length < 1 || length > PHOTO_LIMITS.captureTagBytes || view.getUint16(entry + 2, little) !== 2)
     throw new PhotoOptimizationError("invalid");
   const position = length <= 4 ? entry + 8 : origin + view.getUint32(entry + 8, little);
   if (position < origin + 8 || position + length > end) throw new PhotoOptimizationError("invalid");
@@ -30,10 +30,11 @@ const checkOrientationTag = (view: DataView, entry: number, little: boolean): vo
 const checkTiff = (bytes: Uint8Array, start: number, end: number): void => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let origin = start;
-  for (; origin + 8 <= Math.min(end, start + 64); origin++) {
+  const scanEnd = Math.min(end, start + PHOTO_LIMITS.tiffHeaderScanBytes);
+  for (; origin + 8 <= scanEnd; origin++) {
     if (view.getUint32(origin) === 0x49492a00 || view.getUint32(origin) === 0x4d4d002a) break;
   }
-  if (origin + 8 > Math.min(end, start + 64)) throw new PhotoOptimizationError("invalid");
+  if (origin + 8 > scanEnd) throw new PhotoOptimizationError("invalid");
   const little = bytes[origin] === 0x49;
   const seen = new Set<number>();
   let entries = 0;
@@ -43,7 +44,7 @@ const checkTiff = (bytes: Uint8Array, start: number, end: number): void => {
     seen.add(relative);
     const count = view.getUint16(offset, little);
     entries += count;
-    if (entries > PHOTO_LIMITS.containerEntries || seen.size > 2)
+    if (entries > PHOTO_LIMITS.containerEntries || seen.size > PHOTO_LIMITS.captureIfds)
       throw new PhotoOptimizationError("source_limit");
     if (offset + 2 + count * 12 + 4 > end) throw new PhotoOptimizationError("invalid");
     for (let index = 0; index < count; index++) {
@@ -65,7 +66,7 @@ const checkTiff = (bytes: Uint8Array, start: number, end: number): void => {
 
 export const checkMetadataBounds = (buffer: ArrayBuffer, blocks: MetadataBlock[]): void => {
   if (
-    blocks.length > 64 ||
+    blocks.length > PHOTO_LIMITS.metadataBlocks ||
     blocks.reduce((sum, block) => sum + block.end - block.start, 0) > PHOTO_LIMITS.metadataBytes
   )
     throw new PhotoOptimizationError("source_limit");

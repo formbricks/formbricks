@@ -113,7 +113,7 @@ const inspectWebp = (bytes: Uint8Array): void => {
 const inspectHeic = (bytes: Uint8Array): void => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const end = view.getUint32(0);
-  if (end < 16 || end > Math.min(bytes.length, 4096)) invalid();
+  if (end < 16 || end > Math.min(bytes.length, PHOTO_LIMITS.heicBrandBytes)) invalid();
   let heic = false;
   for (let offset = 8; offset + 4 <= end; offset += 4) {
     if (offset === 12) continue; // ftyp minor version, not a compatible brand.

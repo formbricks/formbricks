@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ZUploadPrivateFileRequest } from "@formbricks/types/storage";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
-import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { TSurveyElementTypeEnum, type TSurveyFileUploadElement } from "@formbricks/types/surveys/elements";
 import { getUploadElementMaxFileSize } from "./survey-upload-elements";
 import {
   collectResponseFileUrls,
@@ -11,7 +11,7 @@ import {
   validateSurveyAllowsUpload,
 } from "./utils";
 
-const element = {
+const element: TSurveyFileUploadElement = {
   id: "photo",
   code: "photo",
   type: TSurveyElementTypeEnum.FileUpload,
