@@ -28,10 +28,11 @@ export const ZUser = z.object({
     .describe("The date and time the user was last updated"),
   lastLoginAt: z.coerce
     .date()
+    .nullable()
     .meta({
       example: "2021-01-01T00:00:00.000Z",
     })
-    .describe("The date and time the user last logged in"),
+    .describe("The date and time the user last logged in, or null if the user has not logged in"),
   isActive: z
     .boolean()
     .meta({

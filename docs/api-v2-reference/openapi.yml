@@ -1480,52 +1480,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                finished:
-                  type: boolean
-                endingId:
-                  type:
-                    - string
-                    - "null"
-                data:
-                  type: object
-                  propertyNames:
-                    type: string
-                  additionalProperties:
-                    anyOf:
-                      - type: string
-                      - type: number
-                      - maxItems: 1000
-                        type: array
-                        items:
-                          type: string
-                      - type: object
-                        propertyNames:
-                          type: string
-                        additionalProperties:
-                          type: string
-                variables:
-                  type: object
-                  propertyNames:
-                    type: string
-                  additionalProperties:
-                    type:
-                      - string
-                      - number
-                      - boolean
-                ttc:
-                  type: object
-                  propertyNames:
-                    type: string
-                  additionalProperties:
-                    type: number
-                language:
-                  type: string
-                pinAuthToken:
-                  type:
-                    - string
-                    - "null"
+              $ref: "#/components/schemas/responseUpdate"
       responses:
         "200":
           description: Response updated successfully.
@@ -2041,23 +1996,29 @@ paths:
                         type: string
                       message:
                         type: string
-                      skippedContacts:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            index:
-                              type: number
-                            userId:
-                              type: string
-                          required:
-                            - index
-                            - userId
-                          additionalProperties: false
+                      meta:
+                        type: object
+                        properties:
+                          skippedContacts:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                index:
+                                  type: number
+                                userId:
+                                  type: string
+                              required:
+                                - index
+                                - userId
+                              additionalProperties: false
+                        required:
+                          - skippedContacts
+                        additionalProperties: false
                     required:
                       - status
                       - message
-                      - skippedContacts
+                      - meta
                     additionalProperties: false
                 required:
                   - data
@@ -4440,8 +4401,11 @@ paths:
                           type: string
                         lastLoginAt:
                           example: 2021-01-01T00:00:00.000Z
-                          description: The date and time the user last logged in
-                          type: string
+                          description: The date and time the user last logged in, or null if the user has
+                            not logged in
+                          type:
+                            - string
+                            - "null"
                         isActive:
                           type: boolean
                           example: true
@@ -4575,8 +4539,11 @@ paths:
                         type: string
                       lastLoginAt:
                         example: 2021-01-01T00:00:00.000Z
-                        description: The date and time the user last logged in
-                        type: string
+                        description: The date and time the user last logged in, or null if the user has
+                          not logged in
+                        type:
+                          - string
+                          - "null"
                       isActive:
                         type: boolean
                         example: true
@@ -4715,8 +4682,11 @@ paths:
                         type: string
                       lastLoginAt:
                         example: 2021-01-01T00:00:00.000Z
-                        description: The date and time the user last logged in
-                        type: string
+                        description: The date and time the user last logged in, or null if the user has
+                          not logged in
+                        type:
+                          - string
+                          - "null"
                       isActive:
                         type: boolean
                         example: true
@@ -4771,6 +4741,160 @@ components:
       type: string
       format: cuid2
       pattern: ^[0-9a-z]+$
+    responseUpdate:
+      type: object
+      properties:
+        createdAt:
+          example: 2021-01-01T00:00:00.000Z
+          description: The date and time the response was created
+          type: string
+        updatedAt:
+          example: 2021-01-01T00:00:00.000Z
+          description: The date and time the response was last updated
+          type: string
+        finished:
+          type: boolean
+          example: true
+          description: Whether the response is finished
+        contactId:
+          anyOf:
+            - type: string
+              format: cuid2
+              pattern: ^[0-9a-z]+$
+            - type: "null"
+          description: The ID of the contact
+        endingId:
+          anyOf:
+            - type: string
+              format: cuid2
+              pattern: ^[0-9a-z]+$
+            - type: "null"
+          description: The ID of the ending
+        data:
+          type: object
+          propertyNames:
+            type: string
+          additionalProperties:
+            anyOf:
+              - type: string
+              - type: number
+              - type: array
+                items:
+                  type: string
+              - type: object
+                propertyNames:
+                  type: string
+                additionalProperties:
+                  type: string
+          example:
+            question1: answer1
+            question2: 2
+            question3:
+              - answer3
+              - answer4
+            question4:
+              subquestion1: answer5
+          description: The data of the response
+        variables:
+          type: object
+          propertyNames:
+            type: string
+          additionalProperties:
+            type:
+              - string
+              - number
+              - boolean
+          example:
+            variable1: answer1
+            variable2: 2
+          description: The variables of the response
+        ttc:
+          type: object
+          propertyNames:
+            type: string
+          additionalProperties:
+            type: number
+          example:
+            question1: 10
+            question2: 20
+          description: The TTC of the response
+        meta:
+          type: object
+          properties:
+            source:
+              example: https://example.com
+              description: The source of the response
+              type: string
+            url:
+              example: https://example.com
+              description: The URL of the response
+              type: string
+            userAgent:
+              type: object
+              properties:
+                browser:
+                  type: string
+                os:
+                  type: string
+                device:
+                  type: string
+            country:
+              type: string
+            action:
+              type: string
+          example:
+            source: https://example.com
+            url: https://example.com
+            userAgent:
+              browser: Chrome
+              os: Windows
+              device: Desktop
+            country: US
+            action: click
+          description: The meta data of the response
+        contactAttributes:
+          anyOf:
+            - type: object
+              propertyNames:
+                type: string
+              additionalProperties:
+                type: string
+            - type: "null"
+          example:
+            attribute1: value1
+            attribute2: value2
+          description: The attributes of the contact
+        singleUseId:
+          description: The single use ID of the response
+          type:
+            - string
+            - "null"
+        language:
+          example: en
+          description: The language of the response
+          type:
+            - string
+            - "null"
+        displayId:
+          description: The display ID of the response
+          type:
+            - string
+            - "null"
+      required:
+        - createdAt
+        - updatedAt
+        - finished
+        - contactId
+        - endingId
+        - data
+        - variables
+        - ttc
+        - meta
+        - contactAttributes
+        - singleUseId
+        - language
+        - displayId
+      description: A response to update.
     contactAttributeKeyInput:
       type: object
       properties:
@@ -13109,8 +13233,11 @@ components:
           type: string
         lastLoginAt:
           example: 2021-01-01T00:00:00.000Z
-          description: The date and time the user last logged in
-          type: string
+          description: The date and time the user last logged in, or null if the user has
+            not logged in
+          type:
+            - string
+            - "null"
         isActive:
           type: boolean
           example: true

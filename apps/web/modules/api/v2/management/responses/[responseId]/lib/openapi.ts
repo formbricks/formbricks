@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { ZodOpenApiOperationObject } from "zod-openapi";
 import { ZResponse } from "@formbricks/database/zod/responses";
-import { ZResponseUpdateInput } from "@formbricks/types/responses";
-import { ZResponseIdSchema } from "@/modules/api/v2/management/responses/[responseId]/types/responses";
+import {
+  ZResponseIdSchema,
+  ZResponseUpdateSchema,
+} from "@/modules/api/v2/management/responses/[responseId]/types/responses";
 import { makePartialSchema, responseSchema } from "@/modules/api/v2/types/openapi-response";
 
 export const getResponseEndpoint: ZodOpenApiOperationObject = {
@@ -65,7 +67,7 @@ export const updateResponseEndpoint: ZodOpenApiOperationObject = {
     description: "The response fields to update",
     content: {
       "application/json": {
-        schema: ZResponseUpdateInput,
+        schema: ZResponseUpdateSchema,
       },
     },
   },
