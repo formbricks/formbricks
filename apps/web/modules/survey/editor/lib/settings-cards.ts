@@ -170,11 +170,14 @@ export type TPlacementSummary =
   | { kind: "workspaceDefault" }
   | { kind: "own"; placement: TPlacement; overlay: TOverlay };
 
-/** The workspace's placement until the survey has one of its own. */
+/**
+ * The workspace's placement until the survey sets any of it (placement, overlay or click-outside close)
+ * itself; then the placement and overlay it shows with, its own and the workspace's together.
+ */
 export const getPlacementSummary = (
   overwrites: TSurveyWorkspaceOverwrites | null | undefined,
   resolved: { placement: TPlacement; overlay: TOverlay }
 ): TPlacementSummary =>
-  overwrites?.placement == null
+  overwrites?.placement == null && overwrites?.overlay == null && overwrites?.clickOutsideClose == null
     ? { kind: "workspaceDefault" }
     : { kind: "own", placement: resolved.placement, overlay: resolved.overlay };

@@ -58,7 +58,10 @@ import type { TRevealRequest } from "@/modules/survey/editor/components/block-ca
 import { CollapsiblePreviewPanel } from "@/modules/survey/editor/components/collapsible-preview-panel";
 import { EditorErrorBadge } from "@/modules/survey/editor/components/editor-error-badge";
 import { EditorIssueBar } from "@/modules/survey/editor/components/editor-issue-bar";
-import { EditorIssuesProvider } from "@/modules/survey/editor/components/editor-issues-context";
+import {
+  EditorIssuesProvider,
+  EditorValidationPassProvider,
+} from "@/modules/survey/editor/components/editor-issues-context";
 import { ElementsView } from "@/modules/survey/editor/components/elements-view";
 import { EMBEDDED_DATA_CARD_ID } from "@/modules/survey/editor/components/embedded-data-card";
 import { FlowView } from "@/modules/survey/editor/components/flow-view";
@@ -883,7 +886,9 @@ export const SurveyEditor = ({
   return (
     <FeatureUpsellProvider value={featureUpsell}>
       <EditorIssuesProvider value={issues}>
-        <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+        <EditorValidationPassProvider value={validationPass}>
+          <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+        </EditorValidationPassProvider>
       </EditorIssuesProvider>
     </FeatureUpsellProvider>
   );

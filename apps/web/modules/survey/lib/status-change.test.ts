@@ -42,8 +42,11 @@ describe("getSurveyStatusActions", () => {
     ]);
   });
 
-  test("offers only Reopen on a closed survey", () => {
-    expect(getSurveyStatusActions("completed")).toEqual([{ action: "reopen", to: "inProgress" }]);
+  test("offers Reopen first on a closed survey, with Pause behind it so pausing takes one save", () => {
+    expect(getSurveyStatusActions("completed")).toEqual([
+      { action: "reopen", to: "inProgress" },
+      { action: "pause", to: "paused" },
+    ]);
   });
 
   test("offers nothing on a draft, which is published from the editor", () => {
@@ -68,6 +71,7 @@ describe("getSurveyStatusToast", () => {
     ["inProgress", "completed", null, "workspace.surveys.status_toast_closed"],
     ["paused", "completed", null, "workspace.surveys.status_toast_closed"],
     ["paused", "paused", new Date("2026-12-20"), "workspace.surveys.status_toast_scheduled"],
+    ["completed", "paused", null, "workspace.surveys.status_toast_paused"],
   ] as const)("from %s to %s (publish date %s) says %s", (from, status, publishOn, key) => {
     expect(getSurveyStatusToast(from, { status, publishOn }, t)).toBe(key);
   });

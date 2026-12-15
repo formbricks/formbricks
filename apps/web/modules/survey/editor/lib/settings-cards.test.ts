@@ -230,4 +230,17 @@ describe("getPlacementSummary", () => {
       overlay: "dark",
     });
   });
+
+  test("not the workspace default once the survey sets its own overlay or click-outside close", () => {
+    expect(getPlacementSummary({ placement: null, overlay: "dark" }, resolved)).toEqual({
+      kind: "own",
+      placement: "bottomLeft",
+      overlay: "dark",
+    });
+    expect(getPlacementSummary({ clickOutsideClose: false }, resolved)).toEqual({
+      kind: "own",
+      placement: "bottomLeft",
+      overlay: "dark",
+    });
+  });
 });

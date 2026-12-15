@@ -53,7 +53,8 @@ const item = (action: TSurveyStatusAction): TSurveyStatusActionItem => ({
 
 /**
  * The changes offered from a status, the button's first: Active is paused (or closed), Paused is resumed
- * (or closed), Closed is reopened. A draft is published from the editor, so it has none.
+ * (or closed), Closed is reopened (or paused, in one save, without going live in between). A draft is
+ * published from the editor, so it has none.
  */
 export const getSurveyStatusActions = (status: TSurveyStatus): TSurveyStatusActionItem[] => {
   switch (status) {
@@ -62,7 +63,7 @@ export const getSurveyStatusActions = (status: TSurveyStatus): TSurveyStatusActi
     case "paused":
       return [item("resume"), item("close")];
     case "completed":
-      return [item("reopen")];
+      return [item("reopen"), item("pause")];
     case "draft":
       return [];
   }

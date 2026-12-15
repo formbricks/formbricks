@@ -106,3 +106,14 @@ export const PreviewModeSwitches = ({
     </div>
   );
 };
+
+// Collapsing from full screen would leave the full-screen frame over an empty column.
+export const getCollapseButton = (onCollapse: (() => void) | undefined, exitFullScreen: () => void) =>
+  onCollapse ? (
+    <PreviewCollapseButton
+      onCollapse={() => {
+        exitFullScreen();
+        onCollapse();
+      }}
+    />
+  ) : null;

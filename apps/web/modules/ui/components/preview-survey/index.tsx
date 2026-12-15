@@ -1,15 +1,13 @@
 "use client";
 
-import { MotionConfig, motion } from "framer-motion";
-import { ExpandIcon, GlobeIcon, ShrinkIcon } from "lucide-react";
+import { MotionConfig } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { resolveOverlayAppearance } from "@formbricks/types/overlay";
 import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import type { TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
-import { TSurvey, TSurveyLanguage, TSurveyStyling } from "@formbricks/types/surveys/types";
+import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
@@ -22,48 +20,28 @@ import {
 } from "@/modules/brand-kits/lib/logo-placement";
 import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
-import { findReservedFieldUse } from "@/modules/survey/lib/field-use";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { isRTLLanguage } from "@/modules/survey/link/lib/utils";
-import { Button } from "@/modules/ui/components/button";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/modules/ui/components/dropdown-menu";
 import { MediaBackground } from "@/modules/ui/components/media-background";
 import { ResetProgressButton } from "@/modules/ui/components/reset-progress-button";
 import { SurveyInline } from "@/modules/ui/components/survey";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { Modal } from "./components/modal";
-import { PreviewCollapseButton, PreviewModeSwitches, PreviewWindowBar } from "./components/preview-frame";
+import { FullScreenFrame, FullScreenToggle, LanguageSelector } from "./components/preview-controls";
+import { PreviewModeSwitches, PreviewWindowBar, getCollapseButton } from "./components/preview-frame";
 import { StartScreenOutBanner } from "./components/start-screen-out-banner";
-import {
-  type TTestValuesOpenRequest,
-  TestValuesControl,
-  TestValuesStrip,
-} from "./components/test-values-control";
+import { TestValuesControl, TestValuesStrip } from "./components/test-values-control";
+import { usePreviewLanguage } from "./hooks/use-preview-language";
+import { usePreviewTestValues } from "./hooks/use-preview-test-values";
 import { PREVIEW_BOUNDARY_CLASS_NAME, previewBoundaryProps } from "./lib/containment";
 import { INITIAL_FOLLOW_STATE, followActiveElement } from "./lib/follow-active-element";
-import { findStartScreenOut, getScreenOutFieldKey } from "./lib/start-screen-out";
-import {
-  PAGE_URL_TEST_VALUE_KEY,
-  getPreviewStartKey,
-  getTestValueEntries,
-  getTestValueFields,
-  restartsPreviewOnFinish,
-  withPageUrlField,
-} from "./lib/test-values";
+import { restartsPreviewOnFinish } from "./lib/test-values";
 import {
   type TPreviewType,
-  getFullScreenPreviewStyles,
   getModalBackground,
-  getPreviewPageUrl,
+  getPreviewBlockId,
   mirrorPlacementForDir,
-  resolvePreviewLanguageCode,
   resolvePreviewType,
 } from "./lib/utils";
 
@@ -97,17 +75,6 @@ interface PreviewSurveyProps {
   onCollapse?: () => void;
 }
 
-// Collapsing from full screen would leave the full-screen frame over an empty column.
-const getCollapseButton = (onCollapse: (() => void) | undefined, exitFullScreen: () => void) =>
-  onCollapse ? (
-    <PreviewCollapseButton
-      onCollapse={() => {
-        exitFullScreen();
-        onCollapse();
-      }}
-    />
-  ) : null;
-
 let surveyNameTemp: string;
 let setBlockId = (_: string) => {};
 
@@ -140,87 +107,22 @@ export const PreviewSurvey = ({
 
   const [previewMode, setPreviewMode] = useState("desktop");
 
-  // "Test values" (ENG-6932): URL parameters and hidden fields for the preview, empty by default. The
-  // rules before the first question run when the survey loads, so the preview is keyed by the values
-  // and those rules, and starts over whenever they change.
-  const [testValues, setTestValues] = useState<Record<string, string>>({});
-  const testValueFields = useMemo(
-    () =>
-      withPageUrlField(
-        getTestValueFields(survey),
-        findReservedFieldUse(survey, PAGE_URL_TEST_VALUE_KEY) !== null
-      ),
-    [survey]
-  );
-  // What the preview runs with: each value as its field's link would carry it (ENG-6953).
-  const testValueEntries = useMemo(
-    () => getTestValueEntries(testValues, testValueFields),
-    [testValues, testValueFields]
-  );
-  // The page address is not a hidden field: the renderer reads it as the page it runs on.
-  const pageUrlField = testValueFields.find((field) => field.isPageUrl);
-  const previewPageUrl = getPreviewPageUrl(Boolean(pageUrlField), testValues[PAGE_URL_TEST_VALUE_KEY]);
-  const hiddenFieldsRecord = useMemo(
-    () =>
-      Object.fromEntries(
-        testValueEntries.filter(([key]) => !(pageUrlField && key === PAGE_URL_TEST_VALUE_KEY))
-      ),
-    [testValueEntries, pageUrlField]
-  );
-  // The strip's Clear (ENG-6969 T13 ②): no values means a new start key, so the preview restarts.
-  const clearTestValues = () => setTestValues({});
-  // Bumped to start the preview over with a new start key: when an app survey without endings
-  // finishes (see `onFinished`), and on every Apply of the Test values (see `applyTestValues`).
-  const [previewRun, setPreviewRun] = useState(0);
-  const previewStartKey = useMemo(
-    () =>
-      getPreviewStartKey(
-        previewPageUrl
-          ? { ...hiddenFieldsRecord, [PAGE_URL_TEST_VALUE_KEY]: previewPageUrl }
-          : hiddenFieldsRecord,
-        survey.startLogic ?? [],
-        previewRun
-      ),
-    [hiddenFieldsRecord, previewPageUrl, survey.startLogic, previewRun]
-  );
-  // "Set test values" on the banner opens the Test values panel on the field its rule reads.
-  const [testValuesOpenRequest, setTestValuesOpenRequest] = useState<TTestValuesOpenRequest>();
-  // Whether the preview left where it started to show a question the author picked (see the follow
-  // effect below): the banner then no longer describes what the preview shows. A new start resets it.
-  const [hasFollowedQuestion, setHasFollowedQuestion] = useState(false);
-  const [followResetKey, setFollowResetKey] = useState(previewStartKey);
-  if (followResetKey !== previewStartKey) {
-    setFollowResetKey(previewStartKey);
-    setHasFollowedQuestion(false);
-  }
-  // Why the preview opened on an ending (ENG-6969 T13 ①): the rule before the first question that
-  // screened it out with these test values, worked out here as the renderer decides it. Endings
-  // reached later, by a block's rule, aren't explained: they depend on the answers typed in the preview.
-  const startScreenOut = useMemo(
-    () =>
-      findStartScreenOut({
-        survey: jsSurvey,
-        hiddenFieldsRecord,
-        languageCode,
-        // The renderer runs in the editor's page, so a reserved `url` reads the editor's address,
-        // unless Test values give one.
-        meta: { url: previewPageUrl ?? (typeof window === "undefined" ? undefined : window.location.href) },
-      }),
-    [jsSurvey, hiddenFieldsRecord, languageCode, previewPageUrl]
-  );
-  const startScreenOutSummary =
-    startScreenOut && describeStartRule ? describeStartRule(startScreenOut.rule, survey) : undefined;
-  const openTestValuesForScreenOut =
-    startScreenOut && testValueFields.length > 0
-      ? () =>
-          setTestValuesOpenRequest((current) => ({
-            id: (current?.id ?? 0) + 1,
-            fieldKey: getScreenOutFieldKey(
-              startScreenOut.rule,
-              testValueFields.map(({ key }) => key)
-            ),
-          }))
-      : undefined;
+  const {
+    testValues,
+    setTestValues,
+    testValueFields,
+    testValueEntries,
+    previewPageUrl,
+    hiddenFieldsRecord,
+    clearTestValues,
+    setPreviewRun,
+    previewStartKey,
+    testValuesOpenRequest,
+    hasFollowedQuestion,
+    setHasFollowedQuestion,
+    startScreenOutSummary,
+    openTestValuesForScreenOut,
+  } = usePreviewTestValues({ survey, jsSurvey, languageCode, describeStartRule });
   const renderScreenOutBanner = (className?: string) =>
     startScreenOutSummary && !hasFollowedQuestion ? (
       <StartScreenOutBanner
@@ -230,64 +132,18 @@ export const PreviewSurvey = ({
       />
     ) : null;
   const ContentRef = useRef<HTMLDivElement | null>(null);
-  const enabledLanguages = useMemo(() => survey.languages.filter((l) => l.enabled), [survey.languages]);
-  const showLanguageSelector = setLanguageCode && enabledLanguages.length > 1;
   const { workspaceOverwrites } = survey || {};
 
   const { placement: surveyPlacement } = workspaceOverwrites || {};
   const { clickOutsideClose: surveyClickOutsideClose } = workspaceOverwrites || {};
 
-  // Placement mirrors with the previewed language, exactly as the shipped widget does — see
-  // `mirrorPlacementForDir`.
-  //
-  // The input is the language the RENDERED SURVEY is actually on, not the `languageCode` prop. The
-  // previewed survey carries its own language switch (`getShowLanguageSwitch` in survey.tsx gates only
-  // on `showLanguageSwitch` and the enabled-language count, so it is present in preview mode too), and
-  // an author who uses it changes the survey's direction without touching this prop. Keying the mirror
-  // on the prop alone left an LTR survey sitting in the RTL corner on exactly that path — the
-  // contradiction between preview and shipped widget this is here to remove.
-  //
-  // Tracked in local state rather than reported up through `setLanguageCode`: that state is the
-  // editor's *editing* language and also drives the question pane (`survey-editor.tsx`), so a language
-  // switch inside the preview must not retarget what the author is typing into.
-  //
-  // The same state is what every previewed survey (modal and link) renders in and what the chrome's
-  // language selector marks as current, so the selector shows the language on screen, not the one
-  // being edited.
-  const [activeLanguageCode, setActiveLanguageCode] = useState(languageCode);
-
-  // Covers the prop changes the chrome does NOT make: the editor resets its editing language to
-  // "default" when the selected one stops being enabled (`survey-editor.tsx`). The chrome's own
-  // clicks are handled by `handleChromeLanguageChange` below rather than here.
-  useEffect(() => {
-    setActiveLanguageCode(languageCode);
-  }, [languageCode]);
-
-  // That reset only fires when the EDITING language is the one disabled, so the preview reads the
-  // active language through `resolvePreviewLanguageCode`: a language picked with the in-survey switch
-  // and disabled since falls back to "default", and a frame toggle never remounts the survey in it.
-  const previewLanguageCode = resolvePreviewLanguageCode(activeLanguageCode, enabledLanguages);
-
-  // Sets BOTH, because picking the language the prop already holds is a same-value setState: React
-  // bails and the effect above never re-runs. That is exactly the "put it back after an in-survey
-  // switch" click — both switches spell the default language `"default"` — so keying the reset on the
-  // prop alone left the question pane on the editing language and the preview on the other one.
-  const handleChromeLanguageChange = useCallback(
-    (code: string) => {
-      setLanguageCode?.(code);
-      setActiveLanguageCode(code);
-    },
-    [setLanguageCode]
-  );
-
-  // Every preview, modal and link alike, is rendered behind a `previewMode === …` gate, so switching
-  // between the phone and browser frames unmounts one and mounts the other — and a fresh RenderSurvey
-  // seeds its language from whatever `languageCode` prop it is handed. Handing it the prop would reset
-  // the survey to the editing language, dropping the author's in-survey choice on every frame toggle.
-  // For the modal it was worse: `placement` still reflected the language the author had switched to,
-  // sliding an Arabic card across the viewport to the LTR corner before the remounted survey reported
-  // its own language back and moved it again. Seeding from the active language keeps content and
-  // corner in step by construction, and carries the in-survey choice across the frame toggle.
+  const {
+    enabledLanguages,
+    showLanguageSelector,
+    previewLanguageCode,
+    setActiveLanguageCode,
+    handleChromeLanguageChange,
+  } = usePreviewLanguage({ languages: survey.languages, languageCode, setLanguageCode });
 
   const placement = mirrorPlacementForDir(
     surveyPlacement || workspace.placement,
@@ -325,33 +181,11 @@ export const PreviewSurvey = ({
 
   const updateElementId = useCallback(
     (newElementId: string) => {
-      if (
-        !newElementId ||
-        newElementId === "hidden" ||
-        newElementId === "multiLanguage" ||
-        newElementId.includes("fb-variables-")
-      )
-        return;
-      if (newElementId === "start" && !survey.welcomeCard.enabled) return;
-
-      if (newElementId === "start") {
-        setBlockId("start");
-        return;
-      }
-
-      // Convert elementId to blockId and set it directly
-      const block = survey.blocks.find((b) => b.elements.some((e) => e.id === newElementId));
-      if (block) {
-        setBlockId(block.id);
-        return;
-      }
-
-      // check the endings
-      const ending = survey.endings.find((e) => e.id === newElementId);
-      if (ending) {
-        setBlockId(ending.id);
-        return;
-      }
+      const blockId = getPreviewBlockId(
+        { welcomeCardEnabled: survey.welcomeCard.enabled, blocks: survey.blocks, endings: survey.endings },
+        newElementId
+      );
+      if (blockId) setBlockId(blockId);
     },
     [survey.welcomeCard.enabled, survey.blocks, survey.endings]
   );
@@ -367,7 +201,7 @@ export const PreviewSurvey = ({
       updateElementId(elementId);
       setHasFollowedQuestion(true);
     }
-  }, [elementId, updateElementId]);
+  }, [elementId, updateElementId, setHasFollowedQuestion]);
 
   // "Restart with these values" always restarts (ENG-7029): values equal to the current ones leave the
   // start key as it was, so the run is bumped too. Both updates land in one render: one remount. The
@@ -646,39 +480,15 @@ export const PreviewSurvey = ({
     </div>
   );
 
-  const fullScreenPreviewStyles = getFullScreenPreviewStyles(isFullScreenPreview);
-
   return (
     <MotionConfig reducedMotion="user">
       <div
         className="flex h-full w-full flex-col items-center justify-items-center p-2 py-4"
         id="survey-preview">
-        <motion.div
-          className={cn(
-            "z-50 flex h-full w-fit items-center justify-center",
-            isFullScreenPreview && "h-full w-full bg-zinc-500/50 backdrop-blur-md"
-          )}
-          style={fullScreenPreviewStyles.backdrop}
-          transition={{
-            ease: "easeInOut",
-            delay: 1.5,
-          }}
-        />
-        <motion.div
-          layout
-          style={fullScreenPreviewStyles.frame}
-          transition={{
-            duration: 0.8,
-            ease: "easeInOut",
-            type: "spring",
-          }}
-          className={cn(
-            "relative z-50 flex h-[95%] w-full items-center justify-center overflow-hidden rounded-lg border border-slate-300",
-            isFullScreenPreview && "absolute z-50 h-[95%] w-[95%]"
-          )}>
+        <FullScreenFrame isFullScreen={isFullScreenPreview}>
           {previewMode === "mobile" && renderMobilePreview()}
           {previewMode === "desktop" && renderDesktopPreview()}
-        </motion.div>
+        </FullScreenFrame>
 
         {isCardless && previewType !== "modal" && !styling.isLogoHidden && (
           <CardlessPreviewLogo
@@ -697,69 +507,6 @@ export const PreviewSurvey = ({
         />
       </div>
     </MotionConfig>
-  );
-};
-
-// The full-screen toggle in the window bar; it took over the green dot's job and label.
-const FullScreenToggle = ({
-  isFullScreen,
-  onToggle,
-}: Readonly<{ isFullScreen: boolean; onToggle: () => void }>) => {
-  const { t } = useTranslation();
-  const label = isFullScreen
-    ? t("workspace.surveys.edit.shrink_preview")
-    : t("workspace.surveys.edit.expand_preview");
-  return (
-    <TooltipRenderer tooltipContent={label} triggerClass="flex">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="mr-1 size-[22px] rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
-        aria-label={label}
-        onClick={onToggle}>
-        {isFullScreen ? <ShrinkIcon /> : <ExpandIcon />}
-      </Button>
-    </TooltipRenderer>
-  );
-};
-
-const LanguageSelector = ({
-  languages,
-  languageCode,
-  setLanguageCode,
-  locale,
-}: {
-  readonly languages: TSurveyLanguage[];
-  readonly languageCode: string;
-  readonly setLanguageCode: (code: string) => void;
-  readonly locale?: TUserLocale;
-}) => {
-  const { t } = useTranslation();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="mr-1 flex size-[22px] cursor-pointer items-center justify-center rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
-          aria-label="Change preview language">
-          <GlobeIcon className="h-full w-full" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {languages.map((surveyLang) => {
-          const code = surveyLang.default ? "default" : surveyLang.language.code;
-          return (
-            <DropdownMenuItem
-              key={surveyLang.language.code}
-              className={cn("text-xs", languageCode === code && "font-semibold")}
-              onSelect={() => setLanguageCode(code)}>
-              {getLanguageLabel(surveyLang.language.code, locale ?? "en")}
-              {surveyLang.default && ` (${t("common.default")})`}
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 };
 

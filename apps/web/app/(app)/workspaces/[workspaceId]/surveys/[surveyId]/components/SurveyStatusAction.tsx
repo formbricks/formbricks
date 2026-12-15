@@ -20,7 +20,8 @@ import { StatusActionButton } from "@/modules/ui/components/survey-status-indica
 
 /**
  * The summary's status control: a button that names the change ("Pause survey", "Resume survey",
- * "Reopen survey"), with "Close survey" behind its arrow. The status itself is the badge beside the title.
+ * "Reopen survey"), with "Close survey" (or, on a closed survey, "Pause survey") behind its arrow. The
+ * status itself is the badge beside the title.
  */
 export const SurveyStatusAction = () => {
   const { survey, replaceSurvey } = useSurvey();

@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleCheckIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StatusActionButton } from "@/modules/ui/components/survey-status-indicator";
 import type { TCreativeDisplayStatus, TCreativeStatus } from "../../lib/display-status";
@@ -11,6 +11,9 @@ import {
   getRowStatusActions,
   isWaitingForStart,
 } from "../../lib/summary";
+
+// The longest delay a browser timer holds (about 24.8 days); a start further ahead re-arms on firing.
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 interface CreativeStatusActionProps {
   creative: {
@@ -40,8 +43,15 @@ export const CreativeStatusAction = ({
   onChange,
 }: Readonly<CreativeStatusActionProps>) => {
   const { t } = useTranslation();
-  // Read once on mount, so the label holds still across renders.
-  const [now] = useState(() => new Date());
+  // Read on mount and again when the start comes, so the label holds still across renders and flips on time.
+  const [now, setNow] = useState(() => new Date());
+  const startAt = creative.schedule.startAt;
+  useEffect(() => {
+    if (!isWaitingForStart({ startAt }, now) || !startAt) return;
+    const delay = Math.min(Math.max(new Date(startAt).getTime() - Date.now(), 0), MAX_TIMER_DELAY_MS);
+    const timer = setTimeout(() => setNow(new Date()), delay);
+    return () => clearTimeout(timer);
+  }, [startAt, now]);
   const turnOnLabel = isWaitingForStart(creative.schedule, now)
     ? t("workspace.creatives.summary.status_action_schedule")
     : undefined;
