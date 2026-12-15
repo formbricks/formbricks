@@ -213,8 +213,12 @@ const isRecallRecipient = (recipient: string): boolean => {
   return RECALL_ID_PATTERN.test(id) && !fallback.includes("#") && isEmailAddressShape(fallback);
 };
 
-const isMailtoRecipientValid = (recipient: string): boolean =>
-  recipient.startsWith(RECALL_PREFIX) ? isRecallRecipient(recipient) : isEmailAddressShape(recipient);
+const isMailtoRecipientValid = (rawRecipient: string, decodedRecipient: string): boolean => {
+  // A recall placeholder is only a placeholder when written literally, matching the runtime's
+  // `#recall:` regex; a percent-encoded token would be sent as a literal address instead.
+  if (rawRecipient.startsWith(RECALL_PREFIX)) return isRecallRecipient(rawRecipient);
+  return !decodedRecipient.startsWith(RECALL_PREFIX) && isEmailAddressShape(decodedRecipient);
+};
 
 const areMailtoRecipientsValid = (recipients: string): boolean => {
   if (recipients.length === 0) return false;
@@ -224,7 +228,12 @@ const areMailtoRecipientsValid = (recipients: string): boolean => {
   } catch {
     return false;
   }
-  return decoded.split(",").every(isMailtoRecipientValid);
+  const rawRecipients = recipients.split(",");
+  const decodedRecipients = decoded.split(",");
+  if (rawRecipients.length !== decodedRecipients.length) return false;
+  return decodedRecipients.every((recipient, index) =>
+    isMailtoRecipientValid(rawRecipients[index], recipient)
+  );
 };
 
 const getMailtoIssue = (url: string): string | null => {
@@ -242,6 +251,14 @@ const getTelIssue = (url: string): string | null => {
 
 const SAFE_LINK_SCHEME_ERROR = "URL must start with http://, https://, mailto: or tel:";
 const URL_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+
+const decodeUrlIfPossible = (url: string): string => {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+};
 
 type TSafeLinkValidator = (url: string) => string | null;
 
@@ -286,7 +303,9 @@ export const isSafeLinkUrl = (url: string): boolean => {
 export const getSafeLinkUrlIssue = (url: string): string | null => {
   const trimmedUrl = url.trim();
   if (/\s/.test(trimmedUrl)) return "URL must not contain spaces";
-  if (trimmedUrl.includes(RECALL_PREFIX)) return "URL must not contain a recall value";
+  if (trimmedUrl.includes(RECALL_PREFIX) || decodeUrlIfPossible(trimmedUrl).includes(RECALL_PREFIX)) {
+    return "URL must not contain a recall value";
+  }
 
   const scheme = URL_SCHEME.exec(trimmedUrl)?.[1]?.toLowerCase();
   const validate = scheme ? SAFE_LINK_VALIDATORS.get(`${scheme}:`) : undefined;

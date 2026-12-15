@@ -101,6 +101,7 @@ describe("ZEndingCardButtonLink", () => {
       "mailto:#recall:em ail/fallback:x#",
       "mailto:#recall:email/fallback:not-an-email#",
       "mailto:#recall:email/fallback:johnnbspsmith@example.com#",
+      "mailto:%23recall:email/fallback:hi@example.com%23",
       "mailto:#recall:email/fallback:#",
       "mailto:a@b@example.com",
     ]) {
@@ -165,6 +166,7 @@ describe("getZSafeUrl", () => {
     ["https://example.com/?user=#recall:uid/fallback:anonymous#", "URL must not contain a recall value"],
     ["https://#recall:url123/fallback:example.com#", "URL must not contain a recall value"],
     ["mailto:#recall:email/fallback:hi@example.com#", "URL must not contain a recall value"],
+    ["mailto:%23recall:email/fallback:hi@example.com%23", "URL must not contain a recall value"],
     ["tel:#recall:phone/fallback:+15551234567#", "URL must not contain a recall value"],
     ["https://exa mple.com", "URL must not contain spaces"],
     ["https://example.com/a b", "URL must not contain spaces"],
