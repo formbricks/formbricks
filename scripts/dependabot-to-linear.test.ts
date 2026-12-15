@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
+  LINEAR_TODO_STATE_ID,
+  backportChildFor,
+  backportDescription,
   backportLabelFor,
+  backportTitleFor,
   closeResolvedAlert,
-  holdComment,
   isInVulnerableRange,
   loadReleaseLine,
   lockfileVersions,
@@ -238,18 +241,62 @@ describe("releaseLineHold", () => {
   });
 });
 
-describe("hold marker", () => {
-  test("names the backport label after the branch", () => {
+describe("backport sub-ticket", () => {
+  test("names the backport label and title after the branch", () => {
     expect(backportLabelFor("release/6.2")).toBe("backport-6.2");
+    expect(backportTitleFor("release/6.2", "cross-spawn")).toBe("Backport to release/6.2: cross-spawn");
   });
 
-  test("the comment names the branch, the versions, the range and the upstream severity", () => {
+  test("the description names the parent, the branch, the versions, the range and the upstream severity", () => {
     const hold = releaseLineHold(alert(), releaseLine);
-    const body = holdComment(alert(), hold);
-    expect(body.startsWith("Fixed on main, still open on release/6.2 (latest release 6.2.7).")).toBe(true);
-    expect(body).toContain("`cross-spawn` `7.0.6`");
+    const body = backportDescription(alert(), hold, {
+      identifier: "ENG-1005",
+      url: "https://linear.app/formbricks/issue/ENG-1005",
+    });
+    expect(body).toContain(
+      "[ENG-1005](https://linear.app/formbricks/issue/ENG-1005): the Dependabot alert is fixed on `main`"
+    );
+    expect(body).toContain("`release/6.2` (latest release 6.2.7)");
+    expect(body).toContain("`cross-spawn`");
+    expect(body).toContain("`7.0.6`");
     expect(body).toContain("`>= 7.0.0, < 7.1.0` (patched in 7.1.0)");
-    expect(body).toContain("**critical**");
+    expect(body).toContain("**Upstream severity:** critical");
+    expect(body).toContain("hygiene backport");
+  });
+
+  const child = (overrides: Record<string, unknown> = {}) => ({
+    id: "child-id",
+    identifier: "ENG-2000",
+    title: "Backport to release/6.2: cross-spawn",
+    state: { id: "s", name: "Todo", type: "unstarted" },
+    labels: { nodes: [] as { name: string }[] },
+    ...overrides,
+  });
+
+  test("finds a backport child by label or title, preferring an open one", () => {
+    const closed = child({
+      id: "closed",
+      state: { id: "c", name: "Done", type: "completed" },
+      labels: { nodes: [{ name: "backport-6.2" }] },
+    });
+    const open = child({
+      id: "open",
+      title: "Renamed in triage",
+      labels: { nodes: [{ name: "backport-6.2" }] },
+    });
+    expect(backportChildFor({ children: { nodes: [closed, open] } }, "release/6.2")?.id).toBe("open");
+    expect(backportChildFor({ children: { nodes: [closed] } }, "release/6.2")?.id).toBe("closed");
+    expect(backportChildFor({ children: { nodes: [child()] } }, "release/6.2")?.id).toBe("child-id");
+  });
+
+  test("does not take another line's child, including release/6.10 for release/6.1", () => {
+    const other = child({
+      title: "Backport to release/6.10: cross-spawn",
+      labels: { nodes: [{ name: "backport-6.10" }] },
+    });
+    expect(backportChildFor({ children: { nodes: [other] } }, "release/6.1")).toBeNull();
+    expect(backportChildFor({ children: { nodes: [] } }, "release/6.2")).toBeNull();
+    expect(backportChildFor({}, "release/6.2")).toBeNull();
   });
 });
 
@@ -311,15 +358,15 @@ describe("with the network stubbed", () => {
   // Routes Linear GraphQL calls by operation name and records the mutations.
   const stubLinear = (
     issue: unknown,
-    { labels = [{ id: "label-id", team: null }], failComment = false } = {}
+    { labels = [{ id: "label-id", team: null }], failCreate = false } = {}
   ) => {
     const mutations: { query: string; variables: Record<string, unknown> }[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init: RequestInit) => {
         const { query, variables } = JSON.parse(init.body as string);
-        if (query.includes("query ExistingIssue")) return json({ data: { issues: { nodes: [issue] } } });
-        if (query.includes("query HoldMarks")) return json({ data: { issue } });
+        if (query.includes("query ExistingIssue"))
+          return json({ data: { issues: { nodes: issue ? [issue] : [] } } });
         if (query.includes("query Label")) return json({ data: { issueLabels: { nodes: labels } } });
         if (query.includes("query TeamStates")) {
           return json({
@@ -327,11 +374,19 @@ describe("with the network stubbed", () => {
           });
         }
         mutations.push({ query, variables });
-        if (failComment && query.includes("commentCreate")) return json({ errors: [{ message: "boom" }] });
+        if (failCreate && query.includes("mutation CreateIssue")) {
+          return json({ errors: [{ message: "boom" }] });
+        }
+        if (query.includes("mutation CreateIssue")) {
+          return json({
+            data: {
+              issueCreate: { success: true, issue: { identifier: "ENG-2000", url: "https://linear.app/b" } },
+            },
+          });
+        }
         return json({
           data: {
             issueUpdate: { success: true, issue: { identifier: "ENG-1", url: "https://linear.app/x" } },
-            commentCreate: { success: true },
           },
         });
       })
@@ -339,64 +394,109 @@ describe("with the network stubbed", () => {
     return mutations;
   };
 
-  const marker = "Fixed on main, still open on release/6.2 (latest release 6.2.7).";
-  const openIssue = (labels: string[] = [], comments: string[] = []) => ({
-    id: "issue-id",
-    state: { id: "s", name: "In Review", type: "started" },
-    labels: { nodes: labels.map((name) => ({ name })) },
-    comments: { nodes: comments.map((body) => ({ body })) },
+  const child = (overrides: Record<string, unknown> = {}) => ({
+    id: "child-id",
+    identifier: "ENG-2000",
+    title: "Backport to release/6.2: cross-spawn",
+    state: { id: "s", name: "Todo", type: "unstarted" },
+    labels: { nodes: [{ name: "backport-6.2" }] },
+    ...overrides,
   });
+  const openIssue = (children: unknown[] = []) => ({
+    id: "issue-id",
+    identifier: "ENG-1005",
+    url: "https://linear.app/formbricks/issue/ENG-1005",
+    state: { id: "s", name: "In Review", type: "started" },
+    children: { nodes: children },
+  });
+  const mutationNames = (mutations: { query: string }[]) =>
+    mutations.map((m) => m.query.match(/mutation (\w+)/)?.[1]);
   const run = (line: typeof releaseLine | null = releaseLine, input = alert()) =>
     closeResolvedAlert("key", input, "[Dependabot #1005]", { id: null }, line);
 
-  test("a held alert gets the backport label, then one comment, and stays open", async () => {
+  test("a held alert gets one backport sub-ticket in Todo under the ticket", async () => {
     const mutations = stubLinear(openIssue());
 
     await expect(run()).resolves.toBe("held");
 
-    expect(mutations.map((m) => m.query.match(/mutation (\w+)/)?.[1])).toEqual(["HoldLabel", "HoldComment"]);
-    expect(mutations[0].variables).toEqual({ id: "issue-id", labelId: "label-id" });
-    expect(mutations[1].variables.body).toContain(marker);
+    expect(mutationNames(mutations)).toEqual(["CreateIssue"]);
+    const input = mutations[0].variables.input as Record<string, unknown>;
+    expect(input).toMatchObject({
+      title: "Backport to release/6.2: cross-spawn",
+      parentId: "issue-id",
+      stateId: LINEAR_TODO_STATE_ID,
+      labelIds: ["label-id"],
+      priority: 1,
+    });
+    expect(String(input.description)).toContain(
+      "[ENG-1005](https://linear.app/formbricks/issue/ENG-1005): the Dependabot alert is fixed on `main`"
+    );
+    expect(String(input.description)).toContain("`cross-spawn`");
+    expect(String(input.description)).toContain("`7.0.6`");
+    expect(String(input.description)).toContain("`>= 7.0.0, < 7.1.0` (patched in 7.1.0)");
   });
 
-  test("a ticket already labelled and commented is held without another write", async () => {
-    const mutations = stubLinear(openIssue(["vulnerability", "backport-6.2"], [`${marker}\n\nrest`]));
+  test("a backport sub-ticket already there is held without a write", async () => {
+    const mutations = stubLinear(openIssue([child()]));
 
     await expect(run()).resolves.toBe("held");
     expect(mutations).toHaveLength(0);
   });
 
-  test("a label set by triage does not suppress the comment", async () => {
-    const mutations = stubLinear(openIssue(["backport-6.2"]));
+  test("a backport sub-ticket is found by its title when the label is missing", async () => {
+    const mutations = stubLinear(openIssue([child({ labels: { nodes: [] } })]));
 
     await expect(run()).resolves.toBe("held");
-    expect(mutations.map((m) => m.query.match(/mutation (\w+)/)?.[1])).toEqual(["HoldComment"]);
+    expect(mutations).toHaveLength(0);
   });
 
-  test("a failed comment is retried by the next run without labelling twice", async () => {
-    stubLinear(openIssue(), { failComment: true });
-    await expect(run()).rejects.toThrow("Linear API error");
+  test("a closed backport sub-ticket is not reopened and no second one is created", async () => {
+    const mutations = stubLinear(openIssue([child({ state: { id: "c", name: "Done", type: "completed" } })]));
 
-    const retry = stubLinear(openIssue(["backport-6.2"]));
     await expect(run()).resolves.toBe("held");
-    expect(retry.map((m) => m.query.match(/mutation (\w+)/)?.[1])).toEqual(["HoldComment"]);
+    expect(mutations).toHaveLength(0);
   });
 
-  test("with no usable backport label the ticket is still held and commented", async () => {
+  test("with no usable backport label the sub-ticket is still created and found next run", async () => {
     const mutations = stubLinear(openIssue(), {
       labels: [{ id: "x", team: { id: "another-team" } }] as never,
     });
 
     await expect(run()).resolves.toBe("held");
-    expect(mutations.map((m) => m.query.match(/mutation (\w+)/)?.[1])).toEqual(["HoldComment"]);
+    expect(mutationNames(mutations)).toEqual(["CreateIssue"]);
+    expect(mutations[0].variables.input).toMatchObject({ labelIds: [] });
+
+    const retry = stubLinear(openIssue([child({ labels: { nodes: [] } })]));
+    await expect(run()).resolves.toBe("held");
+    expect(retry).toHaveLength(0);
   });
 
-  test("the ticket closes once the release branch is clean", async () => {
-    const mutations = stubLinear(openIssue(["backport-6.2"], [marker]));
+  test("a failed sub-ticket creation is retried by the next run", async () => {
+    stubLinear(openIssue(), { failCreate: true });
+    await expect(run()).rejects.toThrow("Linear API error");
+
+    const retry = stubLinear(openIssue());
+    await expect(run()).resolves.toBe("held");
+    expect(mutationNames(retry)).toEqual(["CreateIssue"]);
+  });
+
+  test("a clean branch closes the open backport sub-ticket, then the parent", async () => {
+    const mutations = stubLinear(openIssue([child()]));
     const patched = { ...releaseLine, lockfile: lockfile.replaceAll("7.0.6", "7.1.2") };
 
     await expect(run(patched)).resolves.toBe("closed");
-    expect(mutations[0].variables).toMatchObject({ id: "issue-id", stateId: "done-id" });
+    expect(mutationNames(mutations)).toEqual(["SetIssueState", "SetIssueState"]);
+    expect(mutations[0].variables).toEqual({ id: "child-id", stateId: "done-id" });
+    expect(mutations[1].variables).toEqual({ id: "issue-id", stateId: "done-id" });
+  });
+
+  test("a clean branch with the sub-ticket already closed closes only the parent", async () => {
+    const mutations = stubLinear(openIssue([child({ state: { id: "c", name: "Done", type: "completed" } })]));
+    const patched = { ...releaseLine, lockfile: lockfile.replaceAll("7.0.6", "7.1.2") };
+
+    await expect(run(patched)).resolves.toBe("closed");
+    expect(mutationNames(mutations)).toEqual(["SetIssueState"]);
+    expect(mutations[0].variables).toEqual({ id: "issue-id", stateId: "done-id" });
   });
 
   test.each([
@@ -434,7 +534,7 @@ describe("with the network stubbed", () => {
     expect(counts).toEqual({ closed: 1, held: 1, failed: 0 });
   });
 
-  test("a ticket someone already closed is left alone", async () => {
+  test("a ticket someone already closed is left alone and gets no backport", async () => {
     const mutations = stubLinear({ ...openIssue(), state: { id: "c", name: "Canceled", type: "canceled" } });
 
     await expect(run()).resolves.toBeNull();
