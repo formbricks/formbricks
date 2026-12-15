@@ -66,6 +66,7 @@ export const mockProcessWorkflowRunReconcileJob = vi.fn();
 export const mockProcessWorkflowRunRetentionJob = vi.fn();
 export const mockProcessWorkflowScheduleTickJob = vi.fn();
 export const mockProcessTwoFactorSessionRevocationJob = vi.fn();
+export const mockProcessFeedbackSourceImportJob = vi.fn();
 
 export const mockProcessWorkflowsUsageSnapshotJob = vi.fn();
 
@@ -92,6 +93,7 @@ export const mockProcessEmailAuditMaintenanceJob = vi.fn();
 vi.mock("@formbricks/jobs", () => ({
   ONE_SHOT_JOB_NAMES: {
     attachmentExport: "attachment-export.process",
+    feedbackSourceImport: "feedback-source-import.process",
     responsePipeline: "response-pipeline.process",
     webhookDelivery: "webhook-delivery.process",
     workflowRun: "workflow-run.process",
@@ -269,6 +271,11 @@ vi.mock("@/modules/ee/workflows/lib/retention/process-workflow-run-retention-job
 vi.mock("@/modules/ee/workflows/lib/schedule/process-workflow-schedule-tick-job", () => ({
   processWorkflowScheduleTickJob: mockProcessWorkflowScheduleTickJob,
 }));
+// The real module pulls in the Hub client and the survey and response services.
+vi.mock("@/lib/feedback-source/import-job", () => ({
+  processFeedbackSourceImportJob: mockProcessFeedbackSourceImportJob,
+}));
+
 vi.mock("@/modules/auth/lib/two-factor-session-revocation-job", () => ({
   processTwoFactorSessionRevocationJob: mockProcessTwoFactorSessionRevocationJob,
 }));

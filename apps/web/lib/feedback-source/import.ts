@@ -70,28 +70,36 @@ const processBatch = async (
   return { successes, failures, skipped: unmappedSkipped };
 };
 
-export const importHistoricalResponses = async (
-  feedbackSource: TFeedbackSourceWithMappings,
-  survey: TSurvey
-): Promise<TImportResult> => {
+export type TImportPage = {
+  result: TImportResult;
+  /** Where the next page starts, or `null` when this page was the last. */
+  next: TResponseCursor | null;
+};
+
+const assertFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMappings): void => {
   if (feedbackSource.type !== "formbricks_survey") {
     throw new InvalidInputError("Historical import is only supported for Formbricks feedbackSources");
   }
+};
 
-  let successes = 0;
-  let failures = 0;
-  let skipped = 0;
-  // Where the next page starts: after the last response read, in the `createdAt desc, id desc` order
-  // `getResponses` sorts by. An offset counted rows instead, so a response deleted mid-import moved
-  // the next page past one that was never read, and one created mid-import pushed a read one back
-  // into the next page.
-  //
-  // The cursor is also the import's snapshot boundary. It reads each response at or behind the
-  // cursor exactly once. A response that sorts ahead of it (one created after the first page was
-  // read) is never read: the live pipeline sends it when it finishes. A response backdated behind
-  // the cursor mid-import is read, and if the pipeline sends it as well, reconcile turns the second
-  // write into a PATCH that `snapshotAt` stops from reverting a newer value.
-  let cursor: TResponseCursor | undefined;
+/**
+ * Imports one page of a survey's past responses into the source, starting after `cursor` (from the newest
+ * response without one). The request import and the background import job (ENG-7975) both page through
+ * this, so the two can't drift: same mappings, same Low quality filter, same `snapshotAt` guard, same
+ * reconcile on conflict.
+ *
+ * The cursor is also the import's snapshot boundary. It reads each response at or behind the cursor
+ * exactly once. A response that sorts ahead of it (one created after the first page was read) is never
+ * read: the live pipeline sends it when it finishes. A response backdated behind the cursor mid-import is
+ * read, and if the pipeline sends it as well, reconcile turns the second write into a PATCH that
+ * `snapshotAt` stops from reverting a newer value.
+ */
+export const importHistoricalResponsePage = async (
+  feedbackSource: TFeedbackSourceWithMappings,
+  survey: TSurvey,
+  cursor?: TResponseCursor
+): Promise<TImportPage> => {
+  assertFormbricksSurveySource(feedbackSource);
 
   // Match the live ingestion path, which only runs on responseFinished. Without this the two
   // disagreed: the historical import pulled partials that the pipeline would never have sent.
@@ -99,34 +107,54 @@ export const importHistoricalResponses = async (
   const filterCriteria =
     feedbackSource.importMode === "completedOnly" ? ({ finished: true } as const) : undefined;
 
+  // Taken before the read so it can never be later than the data it describes: a guard that
+  // wrongly thinks our copy is fresh would revert a newer write, which is the failure being
+  // prevented. Erring the other way only skips a redundant PATCH.
+  const snapshotAt = new Date();
+  // Keyset paging, in the `createdAt desc, id desc` order `getResponses` sorts by. An offset counted
+  // rows instead, so a response deleted mid-import moved the next page past one that was never read,
+  // and one created mid-import pushed a read one back into the next page.
+  const responses = await getResponses(survey.id, IMPORT_BATCH_SIZE, 0, filterCriteria, cursor);
+  const last = responses.at(-1);
+  if (!last) return { result: { successes: 0, failures: 0, skipped: 0 }, next: null };
+
+  // Low quality responses have no Feedback Records (ENG-4026). Filtered here, after the page is read, rather
+  // than in the query: the filter criteria can only select an outcome, not exclude one. Paging still runs
+  // over the whole page, so a page of nothing but Low quality responses does not end the import.
+  const publishable = responses.filter((response) => response.outcome !== "lowQuality");
+  const result = await processBatch(
+    publishable,
+    survey,
+    feedbackSource.formbricksMappings,
+    feedbackSource.feedbackDirectoryId,
+    snapshotAt
+  );
+
+  // From the whole page, Low quality responses included, so the next page starts where this one ended.
+  const next = responses.length < IMPORT_BATCH_SIZE ? null : { id: last.id, createdAt: last.createdAt };
+  return { result, next };
+};
+
+/** Imports every past response of the survey into the source, page by page, inside the caller. */
+export const importHistoricalResponses = async (
+  feedbackSource: TFeedbackSourceWithMappings,
+  survey: TSurvey
+): Promise<TImportResult> => {
+  assertFormbricksSurveySource(feedbackSource);
+
+  const totals: TImportResult = { successes: 0, failures: 0, skipped: 0 };
+  let cursor: TResponseCursor | undefined;
   while (true) {
-    // Taken before the read so it can never be later than the data it describes: a guard that
-    // wrongly thinks our copy is fresh would revert a newer write, which is the failure being
-    // prevented. Erring the other way only skips a redundant PATCH.
-    const snapshotAt = new Date();
-    const responses = await getResponses(survey.id, IMPORT_BATCH_SIZE, 0, filterCriteria, cursor);
-    const last = responses.at(-1);
-    if (!last) break;
-
-    // Low quality responses have no Feedback Records (ENG-4026). Filtered here, after the page is read, rather
-    // than in the query: the filter criteria can only select an outcome, not exclude one. Paging still runs
-    // over the whole page, so a page of nothing but Low quality responses does not end the import.
-    const publishable = responses.filter((response) => response.outcome !== "lowQuality");
-    const batch = await processBatch(
-      publishable,
-      survey,
-      feedbackSource.formbricksMappings,
-      feedbackSource.feedbackDirectoryId,
-      snapshotAt
-    );
-    successes += batch.successes;
-    failures += batch.failures;
-    skipped += batch.skipped;
-
-    if (responses.length < IMPORT_BATCH_SIZE) break;
-    // From the whole page, Low quality responses included, so the next page starts where this one ended.
-    cursor = { id: last.id, createdAt: last.createdAt };
+    const page = await importHistoricalResponsePage(feedbackSource, survey, cursor);
+    addImportResult(totals, page.result);
+    if (!page.next) return totals;
+    cursor = page.next;
   }
+};
 
-  return { successes, failures, skipped };
+/** Adds one page's counts to running totals, in place. */
+export const addImportResult = (totals: TImportResult, page: TImportResult): void => {
+  totals.successes += page.successes;
+  totals.failures += page.failures;
+  totals.skipped += page.skipped;
 };
