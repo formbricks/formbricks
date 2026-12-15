@@ -296,6 +296,7 @@ describe("POST /api/internal/feedback-records/batch-delete", () => {
     await expect(response.json()).resolves.toEqual({
       data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [SECOND_RECORD_ID] },
     });
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledTimes(1);
     expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledWith(DATASET_ID, [RECORD_ID, SECOND_RECORD_ID]);
     expect(mocks.applyRateLimit).toHaveBeenCalledWith(
       rateLimitConfigs.actions.feedbackRecordDeletion,
@@ -402,6 +403,38 @@ describe("POST /api/internal/feedback-records/batch-delete", () => {
     });
   });
 
+  test("maps the failure when every dataset fails", async () => {
+    mocks.getDatasets.mockResolvedValue([
+      { id: DATASET_ID, name: "Support" },
+      { id: OTHER_DATASET_ID, name: "Sales" },
+    ]);
+    mocks.batchDeleteFeedbackRecords.mockResolvedValue({
+      data: null,
+      error: { status: 500, message: "boom", detail: "boom" },
+    });
+
+    const response = await batchDelete({ ids: [RECORD_ID] });
+
+    expect(response.status).toBe(502);
+    expect((await response.json()).detail).toBe("The feedback records could not be deleted.");
+  });
+
+  test("normalizes uppercase ids before calling the Hub", async () => {
+    const upperId = RECORD_ID.toUpperCase();
+    mocks.batchDeleteFeedbackRecords.mockResolvedValue({
+      data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [] },
+      error: null,
+    });
+
+    const response = await batchDelete({ ids: [upperId] });
+
+    expect(response.status).toBe(200);
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledWith(DATASET_ID, [RECORD_ID]);
+    await expect(response.json()).resolves.toEqual({
+      data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [] },
+    });
+  });
+
   test.each([
     ["an empty ids array", { ids: [] }],
     ["more than 100 ids", { ids: batchIds(101) }],
@@ -466,6 +499,15 @@ describe("POST /api/internal/feedback-records/batch-delete", () => {
     const response = await batchDelete({ ids: [RECORD_ID] }, { headers: { "sec-fetch-site": "cross-site" } });
 
     expect(response.status).toBe(403);
+    expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+  });
+
+  test("refuses an unauthenticated caller", async () => {
+    mocks.getSession.mockResolvedValue(null);
+
+    const response = await batchDelete({ ids: [RECORD_ID] });
+
+    expect(response.status).toBe(401);
     expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
   });
 

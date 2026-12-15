@@ -9,11 +9,21 @@ export const ZFeedbackRecordParams = z.object({ recordId: ZFeedbackRecordId }).s
 /** A record is reached through a workspace: one its dataset is assigned to. */
 export const ZFeedbackRecordWorkspaceQuery = z.object({ workspaceId: ZId }).strict();
 
+const NIL_FEEDBACK_RECORD_ID = "00000000-0000-0000-0000-000000000000";
+
+const ZBatchDeleteFeedbackRecordId = z
+  .string()
+  .transform((id) => id.toLowerCase())
+  .pipe(ZFeedbackRecordId)
+  .refine((id) => id !== NIL_FEEDBACK_RECORD_ID, {
+    message: "Feedback record ids must not be the nil UUID",
+  });
+
 /** Up to `FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS` unique feedback record ids to delete in one request. */
 export const ZFeedbackRecordBatchDeleteBody = z
   .object({
     ids: z
-      .array(ZFeedbackRecordId)
+      .array(ZBatchDeleteFeedbackRecordId)
       .min(1)
       .max(FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS)
       .refine((ids) => new Set(ids).size === ids.length, {
