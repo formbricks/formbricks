@@ -91,9 +91,6 @@ const categoryRulesOff = {
     "typescript/require-array-sort-compare": "off",
     "typescript/no-unnecessary-type-parameters": "off", // 29
     "jsx-a11y/control-has-associated-label": "off", // 25
-    "react/exhaustive-effect-dependencies": "off", // 20
-    // Changing a memo's dependencies changes when it recomputes (3).
-    "react/memo-dependencies": "off",
   },
 };
 

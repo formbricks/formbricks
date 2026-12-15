@@ -46,7 +46,12 @@ export const EditorErrorBadge = ({ items, errorCount, open, onOpenChange }: Edit
     if (!open) openedByHover.current = true;
     onOpenChange(true);
   };
-  useEffect(() => cancelClose, []);
+  useEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    []
+  );
 
   const label = t("workspace.surveys.edit.issue_error_count", { count: errorCount });
 

@@ -197,6 +197,7 @@ export const MultipleChoiceElementForm = ({
     if (lastChoiceRef.current) {
       lastChoiceRef.current?.focus();
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- an added or removed choice is the trigger to focus the last one
   }, [element.choices?.length]);
 
   // This effect will run once on initial render, setting focus to the element input.

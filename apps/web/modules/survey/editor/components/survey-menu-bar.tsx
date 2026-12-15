@@ -303,6 +303,7 @@ export const SurveyMenuBar = ({
     if (isSuccessfullySavedRef.current) {
       isSuccessfullySavedRef.current = false;
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new survey prop is the trigger that clears the flag
   }, [survey]);
 
   // An autosave sets the flag above without producing the `survey` prop that clears it, so a later

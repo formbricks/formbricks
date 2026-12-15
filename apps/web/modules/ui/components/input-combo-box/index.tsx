@@ -340,6 +340,7 @@ function SelectedChips({ options }: Readonly<{ options: TComboboxOption[] }>) {
     });
     observer.observe(box);
     return () => observer.disconnect();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- new labels render new chips, which the observer must measure again
   }, [labelsKey]);
 
   const shown = options.slice(0, Math.max(1, visibleCount));

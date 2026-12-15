@@ -71,6 +71,7 @@ export const WorkflowBuilderPage = ({
       triggerSurvey ? isRestrictedSurveyPick(surveyVisibilityEnabled, triggerSurvey) : false
     );
   }, [
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- keyed on the definition like the effect above
     definition,
     triggerSurvey,
     surveyVisibilityEnabled,

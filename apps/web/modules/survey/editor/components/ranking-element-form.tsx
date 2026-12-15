@@ -152,6 +152,7 @@ export const RankingElementForm = ({
     if (lastChoiceRef.current) {
       lastChoiceRef.current?.focus();
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- an added or removed choice is the trigger to focus the last one
   }, [element.choices?.length]);
 
   const [parent] = useAutoAnimate();

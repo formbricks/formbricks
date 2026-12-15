@@ -57,6 +57,9 @@ export const useLockedDashboardFilters = ({
     async (next: TLockedDashboardFilter[], success: string, undo?: TToastAction) => {
       setIsSaving(true);
       beginWrite();
+      // Returned after `finally`: the dependency lint does not see a call in a `finally` that follows a
+      // `return`, and would then ask to drop `endWrite`.
+      let isSaved = false;
       try {
         // The dashboard as last read or written, so a write right after another (an undo) is not stale.
         const current =
@@ -72,20 +75,22 @@ export const useLockedDashboardFilters = ({
         await queryClient.invalidateQueries({ queryKey: chartKeys.allData() });
         if (undo) actionToast.success(success, { duration: 6000, action: undo });
         else toast.success(success);
-        return true;
+        isSaved = true;
       } catch (error) {
         if (isStaleDashboardError(error)) {
           // Someone changed the dashboard meanwhile: read it again so the next try starts from theirs.
           await queryClient.invalidateQueries({ queryKey: dashboardKeys.detail(dashboard.id) });
           toast.error(t("workspace.analysis.dashboards.locked_filters_stale"));
-          return false;
+        } else {
+          toast.error(
+            getChartApiErrorMessage(error, t("workspace.analysis.dashboards.locked_filters_failed"))
+          );
         }
-        toast.error(getChartApiErrorMessage(error, t("workspace.analysis.dashboards.locked_filters_failed")));
-        return false;
       } finally {
         endWrite();
         setIsSaving(false);
       }
+      return isSaved;
     },
     [beginWrite, dashboard, endWrite, queryClient, t]
   );

@@ -116,7 +116,8 @@ export const useDraftCreation = <
   const queueSnapshot = useCallback(
     (snapshot: TSurveyGenerationDraftSnapshot) => {
       pendingSnapshotRef.current = snapshot;
-      frameRef.current ??= globalThis.requestAnimationFrame(flushSnapshot);
+      // Not `??=`: the dependency lint does not see `flushSnapshot` on its right-hand side.
+      if (frameRef.current === null) frameRef.current = globalThis.requestAnimationFrame(flushSnapshot);
     },
     [flushSnapshot]
   );
