@@ -237,6 +237,12 @@ healthy. They are exported with the others, through the Prometheus exporter and 
 these names. No attribute carries an organization, workspace, workflow, run or job ID: every attribute value comes
 from a fixed set.
 
+<Note>
+  Workflows are an Enterprise feature. The `formbricks_workflow_*` metrics report runs only while your
+  [license](/self-hosting/advanced/license) includes Workflows. The queue and worker metrics below don't
+  depend on a license.
+</Note>
+
 The queue and worker metrics come only from processes that run background jobs. Every such process reports the
 queue metrics, which describe the shared queues, so aggregate them with `max`.
 
@@ -248,7 +254,7 @@ The `queue` attribute is one of `background-jobs`, `authzed-projection`, `authze
 | --- | --- | --- | --- |
 | `formbricks_workflow_runs_finished_total` | Counter | `status` (`completed`, `failed`, `canceled`), `trigger_type` (`response.completed`, `webhook`, `schedule`, or `unknown`), `run_kind` (`live`, `test`) | Workflow runs that ended. Each run is counted once, by whatever ended it: the runner, the cap per organization, or a repair job. A run that is retried is counted only when its last attempt ends. Schedule firings that were skipped are not runs and are not counted. |
 | `formbricks_workflow_run_duration_seconds` | Histogram | `status`, `trigger_type` | Time from a run's first start to its end. A run that ended before it started (it waited too long, or was never picked up) has no duration. Query the `_bucket`, `_sum` and `_count` series. |
-| `formbricks_workflow_step_failures_total` | Counter | `step_type`, `retryable` (`true`, `false`) | Steps of live runs that failed; Test runs are not counted. `retryable="true"` means a later attempt of the run may run the step again; it is `false` on the run's last attempt and for a failure no attempt can fix. A "Don't wait" HTTP request that fails in its own delivery job, after the run went on, is not counted. |
+| `formbricks_workflow_step_failures_total` | Counter | `step_type`, `retryable` (`true`, `false`) | Steps of live runs that failed; Test runs are not counted. `retryable="true"` means a later attempt of the run may run the step again; it is `false` on the run's last attempt and for a failure no attempt can fix. A "Don't wait" HTTP request is not counted when it fails in its own delivery job after the run went on, nor when its delivery job cannot be queued. |
 | `formbricks_jobs_queue_jobs` | Gauge | `queue`, `state` (`waiting`, `active`, `delayed`, `failed`, `paused`) | Jobs in each queue and state, read from Redis at every collection. |
 | `formbricks_jobs_queue_oldest_waiting_age_seconds` | Gauge | `queue` | How long the oldest waiting job of the queue has waited. `0` when nothing waits. It pages through the wait list from the next job to run until it reaches a job that has never run, reading at most 500 jobs, so only 500 or more handed-back or stall-recovered jobs can hide an older one. A job that already ran (put back to wait, handed over by a stopping server, retried, or recovered from a stall) counts from when it last became active, so the age can also include that last run's time and any delay before the job waited again (a retry's backoff, or a put-back behind the cap). |
 | `formbricks_jobs_queue_status_last_read_timestamp_seconds` | Gauge | none | Unix time of the last successful read of the queue status. When Redis can't be read, the queue gauges keep their last values and this timestamp stops advancing. |

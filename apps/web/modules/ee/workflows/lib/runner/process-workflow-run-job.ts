@@ -206,7 +206,7 @@ interface StepFailureMetrics {
 /**
  * Counts a step this attempt ran that failed, in a real run. A handed-off step's outcome belongs to its
  * job and never fails the run, as in `walkRun`, so it is not counted here. `retryable`: a later attempt
- * will run the step again, so the failure is neither final for the step nor on the last attempt.
+ * may run the step again, so the failure is neither final for the step nor on the last attempt.
  */
 const recordStepFailure = (
   step: StepRunInput,
