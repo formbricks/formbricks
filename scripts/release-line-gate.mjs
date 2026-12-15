@@ -104,7 +104,9 @@ export function gatedAlert(alert) {
     .filter((v) => v.package?.name === pkg && v.package?.ecosystem === "npm")
     .map((v) => ({
       range: v.vulnerable_version_range,
-      patched: v.first_patched_version?.identifier ?? defaultPatched,
+      patched:
+        v.first_patched_version?.identifier ??
+        (v.vulnerable_version_range === vuln.vulnerable_version_range ? defaultPatched : "none"),
     }));
   if (!ranges.some((v) => v.range === vuln.vulnerable_version_range)) {
     ranges.push({ range: vuln.vulnerable_version_range, patched: defaultPatched });

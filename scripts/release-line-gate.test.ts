@@ -311,6 +311,33 @@ describe("backport sub-ticket", () => {
     expect(body).not.toContain("8.0.2");
   });
 
+  test("an advisory range without its own patched version shows none, not main's patched version", () => {
+    const other = alert({
+      security_vulnerability: {
+        severity: "high",
+        vulnerable_version_range: ">= 8.0.0, < 8.0.2",
+        first_patched_version: { identifier: "8.0.2" },
+      },
+      security_advisory: {
+        vulnerabilities: [
+          {
+            package: { name: "cross-spawn", ecosystem: "npm" },
+            vulnerable_version_range: ">= 8.0.0, < 8.0.2",
+            first_patched_version: { identifier: "8.0.2" },
+          },
+          {
+            package: { name: "cross-spawn", ecosystem: "npm" },
+            vulnerable_version_range: ">= 7.0.0, < 8.0.0",
+          },
+        ],
+      },
+    });
+    const hold = releaseLineHold(other, releaseLine);
+    const body = backportDescription(other, hold, { identifier: "ENG-1005", url: "u" });
+    expect(body).toContain("`>= 7.0.0, < 8.0.0` (patched in none)");
+    expect(body).not.toContain("8.0.2");
+  });
+
   test("the description lists every matching range when more than one applies", () => {
     const multi = alert({
       security_advisory: {
