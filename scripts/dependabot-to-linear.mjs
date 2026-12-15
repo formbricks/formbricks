@@ -130,29 +130,45 @@ async function linearRequest(apiKey, query, variables) {
   return json.data;
 }
 
-// Returns the matching issue (id, workflow state and sub-issues) for a
-// `[Dependabot #N]` prefix, or null. Used by both passes: the create pass skips
-// when non-null, the reconcile pass inspects the state and backport sub-issues
-// before closing.
+// Returns the matching issue (id, workflow state) for a `[Dependabot #N]` prefix, or null. Used by
+// both passes: the create pass skips when non-null, the reconcile pass inspects the state before
+// closing. Sub-issues are read separately (loadChildren), only for a ticket the gate has to touch.
 async function findIssue(apiKey, titlePrefix) {
   const data = await linearRequest(
     apiKey,
     `query ExistingIssue($teamId: ID!, $prefix: String!) {
       issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
-        nodes {
-          id
-          identifier
-          url
-          state { id name type }
-          children(first: 100) {
-            nodes { id identifier title state { id name type } labels { nodes { name } } }
-          }
-        }
+        nodes { id identifier url state { id name type } }
       }
     }`,
     { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
   );
   return data.issues.nodes[0] ?? null;
+}
+
+// Sub-issues of a Dependabot ticket, read only when the gate has to create or close a backport
+// sub-ticket: most resolved alerts belong to tickets already closed, and never get here. Paginated;
+// `first: 50` and `labels(first: 20)` keep the query well under Linear's 10,000-point complexity cap.
+async function loadChildren(apiKey, issueId) {
+  const children = [];
+  let after = null;
+  do {
+    const data = await linearRequest(
+      apiKey,
+      `query BackportChildren($id: String!, $after: String) {
+        issue(id: $id) {
+          children(first: 50, after: $after) {
+            nodes { id identifier title state { id name type } labels(first: 20) { nodes { name } } }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+      }`,
+      { id: issueId, after }
+    );
+    children.push(...data.issue.children.nodes);
+    after = data.issue.children.pageInfo.hasNextPage ? data.issue.children.pageInfo.endCursor : null;
+  } while (after);
+  return children;
 }
 
 // Resolve the team's target "done" state dynamically rather than hardcoding an
@@ -415,10 +431,10 @@ function backportDescription(alert, hold, parent) {
 
 // The sub-issue that backports this line under the Dependabot ticket: an open one first, matched by its
 // `backport-X.Y` label or its title, so a re-run after a partial failure never creates a second one.
-function backportChildFor(existing, branch) {
+function backportChildFor(children, branch) {
   const label = backportLabelFor(branch);
   const prefix = `Backport to ${branch}:`;
-  const matching = (existing.children?.nodes ?? []).filter(
+  const matching = (children ?? []).filter(
     (child) => child.labels?.nodes?.some((node) => node.name === label) || child.title?.startsWith(prefix)
   );
   return matching.find((child) => !isClosedState(child.state)) ?? matching[0] ?? null;
@@ -524,7 +540,7 @@ async function createBackportTicket(linearKey, existing, alert, hold, titlePrefi
 // Holds a ticket open for the release line: create its backport sub-ticket when missing. An existing one
 // is left alone, open or closed: a ticket a person closed is never reopened, and one backport is enough.
 async function holdForBackport(linearKey, existing, alert, hold, titlePrefix) {
-  const child = backportChildFor(existing, hold.branch);
+  const child = backportChildFor(await loadChildren(linearKey, existing.id), hold.branch);
   const where = `${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch}`;
   if (!child) {
     await createBackportTicket(linearKey, existing, alert, hold, titlePrefix);
@@ -540,7 +556,7 @@ async function holdForBackport(linearKey, existing, alert, hold, titlePrefix) {
 // Closes the open backport sub-ticket for a branch whose lockfile is clean now, when its PR did not close
 // it through `Fixes`.
 async function closeBackportIfOpen(linearKey, existing, branch, doneState) {
-  const child = backportChildFor(existing, branch);
+  const child = backportChildFor(await loadChildren(linearKey, existing.id), branch);
   if (!child || isClosedState(child.state)) return;
   if (DRY_RUN) {
     console.log(`would close backport ${child.identifier ?? child.title} (${branch} is clean)`);

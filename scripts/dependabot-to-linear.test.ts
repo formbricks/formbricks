@@ -284,9 +284,9 @@ describe("backport sub-ticket", () => {
       title: "Renamed in triage",
       labels: { nodes: [{ name: "backport-6.2" }] },
     });
-    expect(backportChildFor({ children: { nodes: [closed, open] } }, "release/6.2")?.id).toBe("open");
-    expect(backportChildFor({ children: { nodes: [closed] } }, "release/6.2")?.id).toBe("closed");
-    expect(backportChildFor({ children: { nodes: [child()] } }, "release/6.2")?.id).toBe("child-id");
+    expect(backportChildFor([closed, open], "release/6.2")?.id).toBe("open");
+    expect(backportChildFor([closed], "release/6.2")?.id).toBe("closed");
+    expect(backportChildFor([child()], "release/6.2")?.id).toBe("child-id");
   });
 
   test("does not take another line's child, including release/6.10 for release/6.1", () => {
@@ -294,9 +294,9 @@ describe("backport sub-ticket", () => {
       title: "Backport to release/6.10: cross-spawn",
       labels: { nodes: [{ name: "backport-6.10" }] },
     });
-    expect(backportChildFor({ children: { nodes: [other] } }, "release/6.1")).toBeNull();
-    expect(backportChildFor({ children: { nodes: [] } }, "release/6.2")).toBeNull();
-    expect(backportChildFor({}, "release/6.2")).toBeNull();
+    expect(backportChildFor([other], "release/6.1")).toBeNull();
+    expect(backportChildFor([], "release/6.2")).toBeNull();
+    expect(backportChildFor(undefined, "release/6.2")).toBeNull();
   });
 });
 
@@ -367,6 +367,14 @@ describe("with the network stubbed", () => {
         const { query, variables } = JSON.parse(init.body as string);
         if (query.includes("query ExistingIssue"))
           return json({ data: { issues: { nodes: issue ? [issue] : [] } } });
+        if (query.includes("query BackportChildren")) {
+          const nodes = (issue as { children?: { nodes?: unknown[] } } | null)?.children?.nodes ?? [];
+          return json({
+            data: {
+              issue: { children: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } },
+            },
+          });
+        }
         if (query.includes("query Label")) return json({ data: { issueLabels: { nodes: labels } } });
         if (query.includes("query TeamStates")) {
           return json({
