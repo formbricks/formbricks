@@ -18,8 +18,6 @@ import {
   swapDefaultLanguage,
 } from "../lib/utils";
 
-const DEFAULT_CHANGE_TOOLTIP_DELAY_MS = 500;
-
 export interface TConfirmationModalInfo {
   title: string;
   open: boolean;
@@ -112,7 +110,6 @@ export const useDefaultLanguageChange = ({
   const renderDefaultChangeItem = (label: string, onSelect: () => void) => (
     <InfoTooltipRenderer
       shouldRender={isDefaultChangeLocked}
-      delayDuration={DEFAULT_CHANGE_TOOLTIP_DELAY_MS}
       triggerClass="block"
       tooltipContent={t("workspace.surveys.edit.change_default_locked")}>
       <DropdownMenuItem disabled={isDefaultChangeLocked} onClick={onSelect}>

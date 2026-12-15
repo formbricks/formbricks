@@ -86,7 +86,7 @@ test.describe("First run", () => {
         await loginPage.goto("/auth/login");
         await loginPage.waitForLoadState("load");
         await loginPage.clock.pauseAt(Date.now() + 60_000);
-        await clickUntilVisible(loginPage.getByRole("button", { name: "Log in with Email" }), emailField);
+        await clickUntilVisible(loginPage.getByRole("button", { name: "Log in with email" }), emailField);
 
         await emailField.fill(email);
         await passwordField.click();
@@ -107,7 +107,7 @@ test.describe("First run", () => {
     });
 
     const surveyId = await test.step("create the first survey from scratch and publish it", async () => {
-      // `cx` is the onboarding editor: "Save & Close" publishes and returns to the summary.
+      // `cx` is the onboarding editor: "Save & close" publishes and returns to the summary.
       await createSurveyFromScratch(page, { mode: "cx" });
       await activateSurvey(page, { via: "saveAndClose" });
       await page.waitForURL(SUMMARY_URL);

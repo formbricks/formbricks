@@ -87,6 +87,11 @@ export const CustomHtmlTab = ({ workspaceCustomScripts, isReadOnly }: Readonly<C
           {/* Mode Toggle */}
           <div className="space-y-2">
             <FormLabel>{t("workspace.surveys.share.custom_html.script_mode")}</FormLabel>
+            <p className="text-xs text-slate-500">
+              {scriptsMode === "add"
+                ? t("workspace.surveys.share.custom_html.add_mode_description")
+                : t("workspace.surveys.share.custom_html.replace_mode_description")}
+            </p>
             <TabToggle
               id="custom-scripts-mode"
               options={[
@@ -97,11 +102,6 @@ export const CustomHtmlTab = ({ workspaceCustomScripts, isReadOnly }: Readonly<C
               onChange={(value) => setValue("customHeadScriptsMode", value, { shouldDirty: true })}
               disabled={isReadOnly}
             />
-            <p className="text-sm text-slate-500">
-              {scriptsMode === "add"
-                ? t("workspace.surveys.share.custom_html.add_mode_description")
-                : t("workspace.surveys.share.custom_html.replace_mode_description")}
-            </p>
           </div>
 
           {/* Workspace Scripts Preview */}

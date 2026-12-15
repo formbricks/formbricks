@@ -57,7 +57,7 @@ const ShowIfSettingsSection = ({ title, help, info, errors = [], children }: Sec
       <Label>{title}</Label>
       {info && <InfoTooltip label={info.label}>{info.content}</InfoTooltip>}
     </div>
-    <p className="text-sm text-slate-500">{help}</p>
+    <p className="text-xs text-slate-500">{help}</p>
     <div className="mt-2 flex min-w-0">{children}</div>
     {errors.map((message) => (
       <FieldError key={message} message={message} />

@@ -60,7 +60,7 @@ test.describe("User actions settings", () => {
 
     await test.step("create a page view action limited to matching URLs", async () => {
       await startNewAction(page, pageView.name, "Opened the pricing page");
-      await page.getByText("Page View", { exact: true }).click();
+      await page.getByText("Page view", { exact: true }).click();
       await page.getByText("Limit to specific pages").click();
       await page.locator("[name='noCodeConfig.urlFilters.0.rule']").selectOption({ label: "Contains" });
       await page.locator("[name='noCodeConfig.urlFilters.0.value']").fill(pageView.urlContains);
@@ -107,8 +107,8 @@ test.describe("User actions settings", () => {
       await openActionSettings(page, pageView.name);
       await page.locator("#deleteActionModalTrigger").click();
       await page
-        .getByRole("dialog", { name: "Delete Action" })
-        .getByRole("button", { name: "Delete", exact: true })
+        .getByRole("dialog", { name: "Delete action?" })
+        .getByRole("button", { name: "Delete action", exact: true })
         .click();
       await expect(actionTitle(page, pageView.name)).toHaveCount(0, { timeout: 15000 });
 

@@ -136,7 +136,6 @@ export const WebhookSecretUrlSection = ({
         title={t("workspace.workflows.webhook_regenerate_title")}
         body={t("workspace.workflows.webhook_regenerate_body")}
         buttonText={t("workspace.workflows.webhook_regenerate")}
-        buttonVariant="destructive"
         buttonLoading={regenerate.isPending}
         onConfirm={() =>
           regenerate.mutate(undefined, {

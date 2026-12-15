@@ -332,6 +332,7 @@ const PayloadJsonEditor = ({
   const reason = editor.parsed && !editor.parsed.ok ? editor.parsed.reason : null;
   return (
     <div className="ph-no-capture">
+      <p className="mb-1.5 text-xs text-slate-500">{t("workspace.workflows.webhook_payload_json_hint")}</p>
       <JsonEditor
         id="workflow-webhook-payload"
         label={t("workspace.workflows.webhook_expected_payload")}
@@ -340,7 +341,6 @@ const PayloadJsonEditor = ({
         allowEmpty
         placeholder='{ "customer": { "email": "jane@example.com" } }'
       />
-      <p className="mt-1.5 text-xs text-slate-500">{t("workspace.workflows.webhook_payload_json_hint")}</p>
       {reason && reason !== "invalid_json" ? (
         <WorkflowFieldError id="workflow-webhook-payload-error">
           {pasteErrorMessage(reason)}
@@ -628,7 +628,6 @@ const PayloadActions = ({
         title={t("workspace.workflows.webhook_payload_reset_title")}
         body={t("workspace.workflows.webhook_payload_reset_body")}
         buttonText={t("workspace.workflows.webhook_payload_reset")}
-        buttonVariant="destructive"
         buttonLoading={editor.isResetting}
         isButtonDisabled={editor.isPending}
         onConfirm={() => {

@@ -154,7 +154,7 @@ export const ActionSettingsTab = ({
               {isReadOnly || hideDelete ? null : (
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="secondary"
                   onClick={() => setOpenDeleteDialog(true)}
                   id="deleteActionModalTrigger">
                   <TrashIcon />
@@ -184,7 +184,7 @@ export const ActionSettingsTab = ({
         open={openDeleteDialog}
         setOpen={setOpenDeleteDialog}
         isDeleting={isDeletingAction}
-        deleteWhat={t("common.action")}
+        deleteWhat={t("common.mid_sentence.action")}
         text={t("workspace.actions.delete_action_text")}
         onDelete={handleDeleteAction}
       />

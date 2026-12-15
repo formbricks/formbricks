@@ -296,7 +296,7 @@ export const WorkflowHttpRequestForm = ({
                 />
                 {renderHeaderValue(header, index, kind)}
                 {/* What the lock does, in the Flow editor's dark tooltip. */}
-                <TooltipProvider delayDuration={80}>
+                <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button

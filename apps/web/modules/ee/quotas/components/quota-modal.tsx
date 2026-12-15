@@ -428,7 +428,7 @@ export const QuotaModal = ({
               <div className="flex w-full justify-between gap-2">
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="secondary"
                   onClick={() => {
                     if (quota) {
                       setQuotaToDelete(quota);
@@ -440,7 +440,7 @@ export const QuotaModal = ({
                   {t("common.delete")}
                 </Button>
                 <div className="flex gap-2">
-                  <Button type="button" variant="outline" onClick={handleClose} disabled={isSubmitting}>
+                  <Button type="button" variant="secondary" onClick={handleClose} disabled={isSubmitting}>
                     {t("common.cancel")}
                   </Button>
                   <Button type="submit" loading={isSubmitting} disabled={isSubmitting || !isDirty}>

@@ -34,6 +34,7 @@ import { ArchiveSurveyRetentionWarning } from "@/modules/ee/data-retention/compo
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { useExportSurvey } from "@/modules/survey/export/hooks/use-export-survey";
 import type { TSurveyExportFormat } from "@/modules/survey/export/lib/formats";
+import { getSurveyStatusToast } from "@/modules/survey/lib/status-change";
 import { CopySurveyModal } from "@/modules/survey/list/components/copy-survey-modal";
 import { RenameSurveyModal } from "@/modules/survey/list/components/rename-survey-modal";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
@@ -151,8 +152,12 @@ export const SurveyDropDownMenu = ({
   const handleStatusChange = async (status: TSurveyStatus) => {
     const toastId = toast.loading(t("workspace.surveys.status_updating"));
     try {
+      const from = survey.status;
       await updateSurveyStatus(survey.id, status);
-      toast.success(t("workspace.surveys.status_updated_successfully"), { id: toastId });
+      // The list's update answers with nothing, so the publish date is the one the row had.
+      const publishOn = status === "paused" ? survey.publishOn : null;
+      const message = getSurveyStatusToast(from, { status, publishOn }, t);
+      toast.success(message ?? t("workspace.surveys.status_updated_successfully"), { id: toastId });
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("workspace.surveys.error_updating_status")), {
         id: toastId,
@@ -504,7 +509,7 @@ export const SurveyDropDownMenu = ({
 
       {canManageSurvey && (
         <DeleteDialog
-          deleteWhat={t("common.survey")}
+          deleteWhat={t("common.mid_sentence.survey")}
           open={isDeleteDialogOpen}
           setOpen={setDeleteDialogOpen}
           onDelete={() => handleDeleteSurvey(survey.id)}
@@ -540,7 +545,6 @@ export const SurveyDropDownMenu = ({
             </div>
           }
           buttonText={isInProgress ? t("workspace.surveys.stop_and_archive") : t("common.archive")}
-          buttonVariant={isInProgress ? "destructive" : "default"}
           buttonLoading={isArchiving}
           onConfirm={handleArchiveSurvey}
           hideCloseButton={isInProgress}

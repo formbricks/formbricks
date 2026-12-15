@@ -553,9 +553,7 @@ export const ElementFormInput = ({
             </div>
 
             {id === "headline" && !isWelcomeCard && (
-              <TooltipRenderer
-                tooltipContent={t("workspace.surveys.edit.add_photo_or_video")}
-                delayDuration={100}>
+              <TooltipRenderer tooltipContent={t("workspace.surveys.edit.add_photo_or_video")}>
                 <Button
                   variant="secondary"
                   size="icon"

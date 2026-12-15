@@ -94,6 +94,7 @@ export const CustomScriptsForm: React.FC<CustomScriptsFormProps> = ({ workspace,
 
           <Button
             type="submit"
+            variant="secondary"
             size="sm"
             className="w-fit"
             loading={isSubmitting}

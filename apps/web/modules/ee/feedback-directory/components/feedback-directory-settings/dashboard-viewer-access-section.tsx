@@ -210,7 +210,7 @@ export const DashboardViewerAccessSection = ({
         <Label id={`${sectionId}-title`}>
           {t("workspace.settings.feedback_directories.dashboard_viewer_access")}
         </Label>
-        <Muted className="block text-slate-500">
+        <Muted className="block text-xs text-slate-500">
           {t("workspace.settings.feedback_directories.dashboard_viewer_access_description")}
         </Muted>
         {current?.conditions.length === 0 && (

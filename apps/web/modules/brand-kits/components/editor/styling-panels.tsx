@@ -31,6 +31,7 @@ import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { BackgroundStylingCard } from "@/modules/ui/components/background-styling-card";
 import { Button } from "@/modules/ui/components/button";
 import { CardStylingSettings } from "@/modules/ui/components/card-styling-settings";
+import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import {
   DarkContrastWarnings,
   StylingAppearanceProvider,
@@ -59,7 +60,7 @@ import { KitContrastWarning } from "./kit-contrast-warning";
 import { KitImagesField, type KitImagesFieldProps } from "./kit-images-field";
 import { KitLogoField } from "./kit-logo-field";
 import { KitLogoPlacementField } from "./kit-logo-placement-field";
-import { StylePanel, Swatch } from "./style-panel";
+import { Swatch } from "./style-panel";
 import { SurveyLogoField } from "./survey-logo-field";
 import { CONTRAST_SETTLE_MS, useContrastMessages } from "./use-contrast-messages";
 
@@ -249,27 +250,49 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
           {t("workspace.settings.brand_kits.editor.contrast_issues", { count: contrastWarnings.length })}
         </span>
       );
-    return inheritedPanels?.has("colorsAndText") ? fromKit : undefined;
+    if (inheritedPanels?.has("colorsAndText")) return fromKit;
+    // Never empty: the colors a survey is mostly drawn in.
+    return (
+      <>
+        <Swatch color={styling.brandColor?.light ?? COLOR_DEFAULTS.brandColor} />
+        <Swatch color={styling.elementHeadlineColor?.light ?? COLOR_DEFAULTS.elementHeadlineColor} />
+        <Swatch color={styling.inputBgColor?.light ?? COLOR_DEFAULTS.inputBgColor} />
+      </>
+    );
+  };
+
+  // Never empty: whether there is a logo, and in a survey whether it is hidden or the survey's own.
+  const getLogoSummary = (): ReactNode => {
+    if (props.mode === "kit")
+      return props.logo?.url
+        ? t("workspace.settings.brand_kits.editor.summary_logo_set")
+        : t("workspace.settings.brand_kits.editor.summary_no_logo");
+    if (styling.isLogoHidden) return t("workspace.settings.brand_kits.editor.summary_logo_hidden");
+    return summaryOf(
+      "logoAndImages",
+      styling.logo?.url ? t("workspace.settings.brand_kits.editor.summary_own_logo") : fromKit
+    );
   };
 
   return (
     <ColorFieldAttentionProvider messages={fieldMessages} focusKey={focusKey} onFocused={clearFocusKey}>
       {showLogoAndBackground && (
-        <StylePanel
+        <EditorPanel
           title={t("workspace.settings.brand_kits.editor.logo_and_images")}
           icon={ImageIcon}
-          summary={summaryOf("logoAndImages", undefined)}
+          summary={getLogoSummary()}
           {...panel("logoAndImages")}>
           <div className="space-y-4">
             <LogoPanelFields {...props} />
           </div>
-        </StylePanel>
+        </EditorPanel>
       )}
 
-      <StylePanel
+      <EditorPanel
         title={t("workspace.settings.brand_kits.editor.colors_and_text")}
         icon={PaletteIcon}
         summary={getColorsSummary()}
+        attention={contrastWarnings.length > 0 ? "warning" : undefined}
         {...panel("colorsAndText")}>
         <KitContrastWarning
           warnings={contrastWarnings}
@@ -319,9 +342,9 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
             />
           )}
         </StylingAppearanceProvider>
-      </StylePanel>
+      </EditorPanel>
 
-      <StylePanel
+      <EditorPanel
         title={t("workspace.settings.brand_kits.editor.card")}
         icon={SquareIcon}
         summary={summaryOf(
@@ -344,10 +367,10 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
             form={form}
           />
         </StylingAppearanceProvider>
-      </StylePanel>
+      </EditorPanel>
 
       {showLogoAndBackground && (
-        <StylePanel
+        <EditorPanel
           title={t("workspace.settings.brand_kits.editor.background")}
           icon={PaintBucketIcon}
           summary={summaryOf(
@@ -376,16 +399,16 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
               imageUpload={props.mode === "kit" ? props.backgroundUpload : undefined}
             />
           )}
-        </StylePanel>
+        </EditorPanel>
       )}
 
-      <StylePanel
+      <EditorPanel
         title={t("workspace.settings.brand_kits.editor.custom_css")}
         icon={CodeIcon}
         summary={getCssSummary(props, t, fromKit)}
         {...panel("customCss")}>
         <CustomCssPanelFields {...props} />
-      </StylePanel>
+      </EditorPanel>
 
       <AlertDialog
         open={confirmSuggestColorsOpen}

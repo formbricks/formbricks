@@ -387,10 +387,10 @@ export const LibraryFieldModal = ({
                   {isEdit ? (
                     <div className="flex flex-col gap-2">
                       <Label>{t("common.key")}</Label>
-                      <code className="text-sm font-medium text-slate-800">{field.key}</code>
                       <p className="text-xs text-slate-500">
                         {t("workspace.embedded_data.key_cannot_be_changed")}
                       </p>
+                      <code className="text-sm font-medium text-slate-800">{field.key}</code>
                     </div>
                   ) : (
                     <FormField
@@ -399,10 +399,10 @@ export const LibraryFieldModal = ({
                       render={({ field: keyField }) => (
                         <FormItem>
                           <FormLabel>{t("common.key")}</FormLabel>
+                          <FormDescription>{t("workspace.embedded_data.key_hint")}</FormDescription>
                           <FormControl>
                             <Input {...keyField} isInvalid={Boolean(form.formState.errors.key)} />
                           </FormControl>
-                          <FormDescription>{t("workspace.embedded_data.key_hint")}</FormDescription>
                           <FormError />
                         </FormItem>
                       )}
@@ -426,10 +426,10 @@ export const LibraryFieldModal = ({
                   {isEdit ? (
                     <div className="flex flex-col gap-2">
                       <Label>{t("workspace.embedded_data.value_source")}</Label>
-                      <FieldSourceIndicator source={field.source} />
                       <p className="text-xs text-slate-500">
                         {t("workspace.embedded_data.source_cannot_be_changed")}
                       </p>
+                      <FieldSourceIndicator source={field.source} />
                     </div>
                   ) : (
                     <FormField

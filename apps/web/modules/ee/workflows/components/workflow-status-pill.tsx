@@ -1,18 +1,14 @@
 "use client";
 
-import { useTranslation } from "react-i18next";
 import type { TWorkflowStatus } from "@formbricks/workflows";
-import { Badge } from "@/modules/ui/components/badge";
-import { getWorkflowStatusBadge } from "../lib/display";
+import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 
 interface WorkflowStatusPillProps {
   status: TWorkflowStatus;
-  size?: "tiny" | "normal" | "large";
+  size?: "tiny" | "normal";
 }
 
-export const WorkflowStatusPill = ({ status, size = "tiny" }: Readonly<WorkflowStatusPillProps>) => {
-  const { t } = useTranslation();
-  const badge = getWorkflowStatusBadge(status, t);
-
-  return <Badge text={badge.label} type={badge.type} size={size} />;
-};
+/** The status badge workflows share with surveys, creatives and responses. */
+export const WorkflowStatusPill = ({ status, size = "tiny" }: Readonly<WorkflowStatusPillProps>) => (
+  <StatusBadge kind="workflow" status={status} size={size} />
+);

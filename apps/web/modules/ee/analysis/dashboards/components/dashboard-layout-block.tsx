@@ -128,7 +128,7 @@ function ConfirmRemoveBlock({ onRemove }: Readonly<{ onRemove: () => void }>) {
         title={t("workspace.analysis.dashboards.remove_block_title")}
         body={t("workspace.analysis.dashboards.remove_block_confirmation")}
         buttonText={t("common.remove")}
-        cancelButtonText={t("common.cancel")}
+        buttonVariant="destructive"
         onConfirm={() => {
           setOpen(false);
           onRemove();

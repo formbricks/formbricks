@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { LOCK_TOOLTIP_DELAY_MS } from "@/modules/survey/editor/components/published-lock-notice";
 import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
@@ -19,9 +18,7 @@ interface LockedActionTooltipProps {
  */
 export const LockedActionTooltip = ({ tooltipContent, isLocked, children }: LockedActionTooltipProps) =>
   isLocked ? (
-    <InfoTooltipRenderer tooltipContent={tooltipContent} delayDuration={LOCK_TOOLTIP_DELAY_MS}>
-      {children}
-    </InfoTooltipRenderer>
+    <InfoTooltipRenderer tooltipContent={tooltipContent}>{children}</InfoTooltipRenderer>
   ) : (
     <TooltipRenderer tooltipContent={tooltipContent}>{children}</TooltipRenderer>
   );

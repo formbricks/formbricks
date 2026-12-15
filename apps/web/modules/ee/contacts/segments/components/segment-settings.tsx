@@ -227,7 +227,7 @@ export function SegmentSettings({
                     setIsDeleteSegmentModalOpen(true);
                   }}
                   type="button"
-                  variant="destructive">
+                  variant="secondary">
                   {t("common.delete")}
                   <Trash2 />
                 </Button>

@@ -6,7 +6,6 @@ import {
   getRowStatusActions,
   getStatusChangeOutcome,
   getSummaryStatusControl,
-  isWaitingForStart,
   toDailyChartRows,
 } from "./summary";
 
@@ -172,17 +171,6 @@ describe("getRowStatusActions", () => {
         archivedAt: "2026-10-01T00:00:00.000Z",
       })
     ).toEqual([]);
-  });
-});
-
-describe("isWaitingForStart", () => {
-  test("is true while the start is still ahead, so turning it on only schedules it", () => {
-    expect(isWaitingForStart({ startAt: "2026-10-17T02:00:00.000Z" }, NOW)).toBe(true);
-  });
-
-  test("is false once the start has passed, or with no start", () => {
-    expect(isWaitingForStart({ startAt: "2026-10-16T02:00:00.000Z" }, NOW)).toBe(false);
-    expect(isWaitingForStart({ startAt: null }, NOW)).toBe(false);
   });
 });
 

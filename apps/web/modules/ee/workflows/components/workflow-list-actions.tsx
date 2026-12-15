@@ -197,7 +197,7 @@ export const WorkflowListActions = ({
       <ConfirmationModal
         open={isArchiveDialogOpen}
         setOpen={setIsArchiveDialogOpen}
-        title={t("workspace.workflows.archive_workflow")}
+        title={t("workspace.workflows.archive_confirm_title")}
         description={t("workspace.workflows.archive_workflow_description")}
         body={t("workspace.workflows.archive_workflow_confirmation", { name: workflowName })}
         buttonText={t("common.archive")}
@@ -209,6 +209,7 @@ export const WorkflowListActions = ({
         open={isDeleteDialogOpen}
         setOpen={setIsDeleteDialogOpen}
         deleteWhat={workflowName}
+        buttonLabel={t("common.delete_what", { deleteWhat: t("common.mid_sentence.workflow") })}
         onDelete={handleDelete}
         isDeleting={deleteWorkflowMutation.isPending}
         text={t("workspace.workflows.delete_workflow_confirmation", { name: workflowName })}

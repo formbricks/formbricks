@@ -1,7 +1,6 @@
 "use client";
 
-import * as Collapsible from "@radix-ui/react-collapsible";
-import { AlertCircle, CheckIcon, ChevronDownIcon, ChevronUpIcon, PencilIcon } from "lucide-react";
+import { AlertCircle, ChevronDownIcon, ChevronUpIcon, PencilIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
@@ -26,6 +25,8 @@ import {
   resetSurveySegment,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/api-client";
+import { useSettingsCardIssues } from "@/modules/survey/editor/hooks/use-settings-card";
+import { getTargetingSummary } from "@/modules/survey/editor/lib/settings-cards";
 import {
   type TSharedSegmentEdit,
   keepSharedSegmentEditFor,
@@ -34,6 +35,7 @@ import {
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
+import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { LoadSegmentModal } from "@/modules/ui/components/load-segment-modal";
 import { SaveAsNewSegmentModal } from "@/modules/ui/components/save-as-new-segment-modal";
 import { SegmentTitle } from "@/modules/ui/components/segment-title";
@@ -62,10 +64,16 @@ interface TargetingCardProps {
 
 /**
  * The card's open state, adjusted during render from the first one: a segment with filters expands
- * it, and a link survey, which cannot target, collapses it.
+ * it, a link survey, which cannot target, collapses it, and a refused publish over its filters expands it.
  */
-const useTargetingCardOpen = (segment: TSegment | null, surveyType: TSurvey["type"]) => {
+const useTargetingCardOpen = (segment: TSegment | null, surveyType: TSurvey["type"], hasIssue: boolean) => {
   const [open, setOpen] = useState(false);
+
+  const [hadIssue, setHadIssue] = useState(false);
+  if (hasIssue !== hadIssue) {
+    setHadIssue(hasIssue);
+    if (hasIssue) setOpen(true);
+  }
 
   const [seenSegment, setSeenSegment] = useState<TSegment | null | undefined>(undefined);
   if (segment !== seenSegment) {
@@ -138,7 +146,8 @@ export function TargetingCard({
     }
   };
 
-  const [open, setOpen] = useTargetingCardOpen(segment, localSurvey.type);
+  const hasIssue = useSettingsCardIssues("audience").length > 0;
+  const [open, setOpen] = useTargetingCardOpen(segment, localSurvey.type, hasIssue);
 
   const handleAddFilterInGroup = (filter: TBaseFilter) => {
     const updatedSegment = structuredClone(segment);
@@ -380,137 +389,133 @@ export function TargetingCard({
     </div>
   );
 
+  const isOtherDirectorySegment = segment.id === otherDirectorySegmentId && segment.filters.length > 0;
+  const getSummary = () => {
+    const summary = getTargetingSummary(segment);
+    if (summary.kind === "segment") return summary.title;
+    if (summary.kind === "filters")
+      return t("workspace.surveys.edit.card_summary.filters", { count: summary.count });
+    return t("workspace.surveys.edit.card_summary.everyone");
+  };
+  let attention: "error" | "warning" | undefined;
+  if (hasIssue) attention = "error";
+  else if (isOtherDirectorySegment) attention = "warning";
+
   return (
-    <Collapsible.Root
-      className="w-full overflow-hidden rounded-lg border border-slate-300 bg-white"
+    <EditorPanel
+      title={t("workspace.segments.target_audience")}
+      icon={UsersIcon}
+      open={open}
       onOpenChange={setOpen}
-      open={open}>
-      <Collapsible.CollapsibleTrigger
-        asChild
-        className="h-full w-full cursor-pointer rounded-lg hover:bg-slate-50">
-        <button type="button" className="inline-flex px-4 py-4 text-left">
-          <div className="flex items-center pr-5 pl-2">
-            <CheckIcon
-              className="size-7 rounded-full border border-green-300 bg-green-100 p-1.5 text-green-600"
-              strokeWidth={3}
+      summary={getSummary()}
+      attention={attention}
+      description={t("workspace.segments.pre_segment_users")}>
+      <div className="flex flex-col gap-5">
+        {isOtherDirectorySegment && (
+          <Alert variant="warning" alertRole="status">
+            <AlertDescription>
+              {t("workspace.segments.segment_from_another_contact_directory")}
+            </AlertDescription>
+          </Alert>
+        )}
+        <TargetingIndicator segment={segment} />
+
+        <div className="filter-scrollbar flex flex-col gap-4 overflow-auto rounded-lg border border-slate-300 bg-slate-50 p-4">
+          {Boolean(segment) && (
+            <LoadSegmentModal
+              currentSegment={segment}
+              onSegmentLoad={handleLoadNewSegment}
+              open={loadSegmentModalOpen}
+              segments={segments}
+              setIsSegmentEditorOpen={setIsSegmentEditorOpen}
+              setOpen={setLoadSegmentModalOpen}
+              setSegment={setSegment}
+              surveyId={localSurvey.id}
             />
-          </div>
-          <div>
-            <p className="font-semibold text-slate-800">{t("workspace.segments.target_audience")}</p>
-            <p className="mt-1 text-sm text-slate-500">{t("workspace.segments.pre_segment_users")}</p>
-          </div>
-        </button>
-      </Collapsible.CollapsibleTrigger>
-      <Collapsible.CollapsibleContent className="min-w-full overflow-auto">
-        <hr className="text-slate-600" />
-
-        <div className="flex flex-col gap-5 p-6">
-          {segment.id === otherDirectorySegmentId && segment.filters.length > 0 && (
-            <Alert variant="warning" alertRole="status">
-              <AlertDescription>
-                {t("workspace.segments.segment_from_another_contact_directory")}
-              </AlertDescription>
-            </Alert>
           )}
-          <TargetingIndicator segment={segment} />
 
-          <div className="filter-scrollbar flex flex-col gap-4 overflow-auto rounded-lg border border-slate-300 bg-slate-50 p-4">
-            {Boolean(segment) && (
-              <LoadSegmentModal
-                currentSegment={segment}
-                onSegmentLoad={handleLoadNewSegment}
-                open={loadSegmentModalOpen}
-                segments={segments}
-                setIsSegmentEditorOpen={setIsSegmentEditorOpen}
-                setOpen={setLoadSegmentModalOpen}
-                setSegment={setSegment}
-                surveyId={localSurvey.id}
-              />
-            )}
+          {isSegmentEditorOpen ? renderSegmentEditor() : renderSegmentSummary()}
+        </div>
 
-            {isSegmentEditorOpen ? renderSegmentEditor() : renderSegmentSummary()}
-          </div>
+        <div className="flex gap-3">
+          <Button
+            onClick={() => {
+              setLoadSegmentModalOpen(true);
+            }}
+            size="sm"
+            variant="secondary">
+            {t("workspace.segments.load_segment")}
+          </Button>
 
-          <div className="flex gap-3">
+          {!segment?.isPrivate && Boolean(segment?.filters.length) && (
             <Button
               onClick={() => {
-                setLoadSegmentModalOpen(true);
+                setResetAllFiltersModalOpen(true);
               }}
               size="sm"
               variant="secondary">
-              {t("workspace.segments.load_segment")}
+              {t("workspace.segments.reset_all_filters")}
             </Button>
+          )}
 
-            {!segment?.isPrivate && Boolean(segment?.filters.length) && (
-              <Button
-                onClick={() => {
-                  setResetAllFiltersModalOpen(true);
-                }}
-                size="sm"
-                variant="secondary">
-                {t("workspace.segments.reset_all_filters")}
-              </Button>
-            )}
-
-            {isSegmentEditorOpen && Boolean(segment?.filters.length) ? (
-              <Button
-                className="flex items-center gap-2"
-                onClick={() => {
-                  setSaveAsNewSegmentModalOpen(true);
-                }}
-                size="sm"
-                variant="secondary">
-                {t("workspace.segments.save_as_new_segment")}
-              </Button>
-            ) : null}
-
-            <AlertDialog
-              confirmBtnLabel={t("workspace.segments.remove_all_filters")}
-              declineBtnLabel={t("common.cancel")}
-              headerText={t("common.are_you_sure")}
-              mainText={t("workspace.segments.this_action_resets_all_filters_in_this_survey")}
-              onConfirm={async () => {
-                const resetSegment = await handleResetAllFilters();
-                if (resetSegment) {
-                  toast.success(t("workspace.segments.filters_reset_successfully"));
-
-                  setSegment(resetSegment);
-                  setResetAllFiltersModalOpen(false);
-
-                  router.refresh();
-                }
+          {isSegmentEditorOpen && Boolean(segment?.filters.length) ? (
+            <Button
+              className="flex items-center gap-2"
+              onClick={() => {
+                setSaveAsNewSegmentModalOpen(true);
               }}
-              onDecline={() => {
+              size="sm"
+              variant="secondary">
+              {t("workspace.segments.save_as_new_segment")}
+            </Button>
+          ) : null}
+
+          <AlertDialog
+            confirmBtnLabel={t("workspace.segments.remove_all_filters")}
+            declineBtnLabel={t("common.cancel")}
+            headerText={t("workspace.segments.remove_all_filters_question")}
+            mainText={t("workspace.segments.this_action_resets_all_filters_in_this_survey")}
+            onConfirm={async () => {
+              const resetSegment = await handleResetAllFilters();
+              if (resetSegment) {
+                toast.success(t("workspace.segments.filters_reset_successfully"));
+
+                setSegment(resetSegment);
                 setResetAllFiltersModalOpen(false);
-              }}
-              open={resetAllFiltersModalOpen}
-              setOpen={setResetAllFiltersModalOpen}
-            />
-          </div>
-        </div>
 
-        <div>
-          <Alert className="flex items-center rounded-none bg-slate-50" alertRole="status">
-            <AlertDescription className="ml-2">
-              <span className="mr-1 text-slate-600">
-                <Trans
-                  i18nKey="workspace.segments.user_targeting_only_available_when_identifying_users"
-                  components={{
-                    docsLink: (
-                      <Link
-                        href="https://formbricks.com/docs/app-surveys/user-identification"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline"
-                      />
-                    ),
-                  }}
-                />
-              </span>
-            </AlertDescription>
-          </Alert>
+                router.refresh();
+              }
+            }}
+            onDecline={() => {
+              setResetAllFiltersModalOpen(false);
+            }}
+            open={resetAllFiltersModalOpen}
+            setOpen={setResetAllFiltersModalOpen}
+          />
         </div>
-      </Collapsible.CollapsibleContent>
-    </Collapsible.Root>
+      </div>
+
+      <div className="-mx-5 -mb-5 overflow-hidden rounded-b-xl">
+        <Alert className="flex items-center rounded-none bg-slate-50" alertRole="status">
+          <AlertDescription className="ml-2">
+            <span className="mr-1 text-slate-600">
+              <Trans
+                i18nKey="workspace.segments.user_targeting_only_available_when_identifying_users"
+                components={{
+                  docsLink: (
+                    <Link
+                      href="https://formbricks.com/docs/app-surveys/user-identification"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                    />
+                  ),
+                }}
+              />
+            </span>
+          </AlertDescription>
+        </Alert>
+      </div>
+    </EditorPanel>
   );
 }

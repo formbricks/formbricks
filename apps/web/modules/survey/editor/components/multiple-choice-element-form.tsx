@@ -23,10 +23,7 @@ import { BulkEditOptionsModal } from "@/modules/survey/editor/components/bulk-ed
 import { CarryForwardSelect } from "@/modules/survey/editor/components/carry-forward-select";
 import { ElementOptionChoice } from "@/modules/survey/editor/components/element-option-choice";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
-import {
-  LOCK_TOOLTIP_DELAY_MS,
-  PublishedLockNotice,
-} from "@/modules/survey/editor/components/published-lock-notice";
+import { PublishedLockNotice } from "@/modules/survey/editor/components/published-lock-notice";
 import { getCarriedOptionIds, getCarryForwardSource } from "@/modules/survey/editor/lib/carry-forward";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import {
@@ -364,7 +361,6 @@ export const MultipleChoiceElementForm = ({
               })}
               <InfoTooltipRenderer
                 shouldRender={lock.isTypeLocked}
-                delayDuration={LOCK_TOOLTIP_DELAY_MS}
                 tooltipContent={t("workspace.surveys.edit.bulk_edit_locked")}>
                 <Button
                   size="sm"

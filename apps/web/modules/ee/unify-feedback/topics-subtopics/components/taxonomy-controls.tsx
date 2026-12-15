@@ -146,7 +146,7 @@ export const TaxonomyControls = ({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {knowledgeGraph && (
-          <InfoTooltipRenderer delayDuration={0} tooltipContent={knowledgeGraphLabel}>
+          <InfoTooltipRenderer tooltipContent={knowledgeGraphLabel}>
             {canManageDatasets ? (
               <Button variant="secondary" size="icon" asChild>
                 <Link href={knowledgeGraph.href} aria-label={knowledgeGraphLabel}>
@@ -161,7 +161,7 @@ export const TaxonomyControls = ({
             )}
           </InfoTooltipRenderer>
         )}
-        <InfoTooltipRenderer delayDuration={0} tooltipContent={datasetLabel}>
+        <InfoTooltipRenderer tooltipContent={datasetLabel}>
           {canManageDatasets ? (
             <Button variant="secondary" size="icon" asChild>
               <Link href={datasetSettingsHref} aria-label={datasetLabel}>

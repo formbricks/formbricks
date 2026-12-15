@@ -1,19 +1,15 @@
 "use client";
 
-import {
-  ArchiveIcon,
-  CalendarClockIcon,
-  CheckIcon,
-  type LucideIcon,
-  PauseIcon,
-  PencilIcon,
-} from "lucide-react";
+import { CalendarClockIcon, CheckIcon, type LucideIcon, PauseIcon, PencilIcon } from "lucide-react";
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import { cn } from "@/lib/cn";
-import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
+import { Badge } from "@/modules/ui/components/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { type TStatusBadgeSubject, getStatusBadge } from "./lib/status-badge";
+
+export { type TStatusBadgeSubject, getStatusBadge } from "./lib/status-badge";
+export { StatusActionButton, type StatusActionButtonItem } from "./status-action-button";
 
 interface SurveyStatusIndicatorProps {
   readonly status: TSurvey["status"];
@@ -92,9 +88,7 @@ const renderTooltipContent = ({
     case "paused":
       return (
         <>
-          <span className="text-slate-800">
-            {isScheduled ? t("common.survey_scheduled") : t("common.survey_paused")}
-          </span>
+          <span>{isScheduled ? t("common.survey_scheduled") : t("common.survey_paused")}</span>
           <PausedIndicator isScheduled={isScheduled ?? false} />
         </>
       );
@@ -135,63 +129,18 @@ export const SurveyStatusIndicator = ({
   return <span>{renderStatusIndicator({ status, isScheduled, tooltip })}</span>;
 };
 
-const getSurveyStatusLabel = (
-  status: TSurvey["status"],
-  isScheduled: boolean,
-  t: ReturnType<typeof useTranslation>["t"]
-): string | undefined => {
-  switch (status) {
-    case "inProgress":
-      return t("common.in_progress");
-    case "completed":
-      return t("common.closed");
-    case "draft":
-      return t("common.draft");
-    case "paused":
-      return isScheduled ? t("common.scheduled") : t("common.paused");
-    default:
-      return undefined;
-  }
+type TStatusBadgeProps = TStatusBadgeSubject & {
+  /** `tiny` in a table row, `normal` beside a page title. */
+  readonly size?: "tiny" | "normal";
+  readonly className?: string;
 };
 
-interface SurveyStatusPillProps {
-  status: TSurvey["status"];
-  isArchived?: boolean;
-  isScheduled?: boolean;
-  /** Replaces the status word, for lists that name a status differently (creatives say "Active"). */
-  label?: string;
-}
-
-/** The status pill of the surveys list, shared by every list whose rows have a survey-like status. */
-export const SurveyStatusPill = ({
-  status,
-  isArchived = false,
-  isScheduled = false,
-  label,
-}: Readonly<SurveyStatusPillProps>) => {
+/**
+ * Where a survey, creative, workflow or response stands, as a Badge with the same word and colour on every
+ * screen (`getStatusBadge`). Where the status can change, a button beside it names the change.
+ */
+export const StatusBadge = ({ size = "tiny", className, ...subject }: TStatusBadgeProps) => {
   const { t } = useTranslation();
-  const statusLabel =
-    label ?? (isArchived ? t("common.archived") : getSurveyStatusLabel(status, isScheduled, t));
-  return (
-    <div
-      className={cn(
-        "col-span-1 flex w-fit max-w-full items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm text-slate-800",
-        isArchived && "bg-slate-100",
-        !isArchived && status === "inProgress" && "bg-emerald-50",
-        !isArchived && status === "completed" && "bg-slate-200",
-        !isArchived && status === "draft" && "bg-slate-100",
-        !isArchived && status === "paused" && "bg-slate-100"
-      )}>
-      <div className="shrink-0">
-        {isArchived ? (
-          <div className="rounded-full bg-slate-300 p-1">
-            <ArchiveIcon className="size-3 text-slate-600" />
-          </div>
-        ) : (
-          <SurveyStatusIndicator status={status} isScheduled={isScheduled} />
-        )}
-      </div>
-      <TruncationTooltip className="min-w-0 truncate">{statusLabel}</TruncationTooltip>
-    </div>
-  );
+  const badge = getStatusBadge(subject, t);
+  return <Badge text={badge.label} type={badge.type} size={size} className={className} />;
 };

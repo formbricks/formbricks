@@ -240,7 +240,6 @@ export const RetentionExemptionsView = ({
                 : null
             }
             buttonText={t("workspace.settings.data_retention.revoke")}
-            buttonVariant="destructive"
             buttonLoading={revokeExemption.isPending}
             onConfirm={confirmRevoke}
           />

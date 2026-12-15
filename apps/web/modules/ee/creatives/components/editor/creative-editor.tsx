@@ -22,6 +22,7 @@ import type { TBrandKitLook } from "@/modules/brand-kits/lib/kit-look";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import { toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
 import { workspaceSettingsPath } from "@/modules/settings/lib/routes";
+import { actionToast } from "@/modules/ui/components/action-toast";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { useBeforeUnloadPrompt } from "@/modules/ui/hooks/use-before-unload-prompt";
@@ -62,11 +63,11 @@ import {
 import { keepSaveFromGoingLive, toSurveyStates } from "../../lib/save-status";
 import { CREATIVE_CSS_SCOPE, getCreativeStyle } from "../../lib/style";
 import { type TCreativeDevice, toStyleSource, withTheme } from "../../lib/styling-form";
-import { getSummaryStatusControl, isWaitingForStart } from "../../lib/summary";
+import { getSummaryStatusControl } from "../../lib/summary";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
 import { LastOpenerConfirmationModal } from "../last-opener-confirmation-modal";
-import { CreativeStatusDropdown } from "../summary/creative-status-dropdown";
+import { CreativeStatusAction } from "../summary/creative-status-action";
 import { ContentTab } from "./content-tab";
 import { CreativePreview } from "./creative-preview";
 import type { TCreativeCustomCssConfig } from "./custom-css-panel";
@@ -240,20 +241,11 @@ export const CreativeEditor = ({
   // Someone else saved it (or its status changed) since this editor loaded it: the save would overwrite
   // what they did, so the server refused it. Reloading shows theirs; the edits here are lost.
   const toastChangedSinceOpened = () =>
-    toast.error(
-      () => (
-        <span className="flex items-center gap-3">
-          <span>{t("workspace.creatives.editor.changed_since_opened")}</span>
-          <button
-            type="button"
-            className="shrink-0 text-sm font-medium text-slate-900 underline hover:text-slate-700"
-            onClick={() => globalThis.location.reload()}>
-            {t("common.reload_page")}
-          </button>
-        </span>
-      ),
-      { id: "creative-changed-since-opened", duration: Infinity }
-    );
+    actionToast.error(t("workspace.creatives.editor.changed_since_opened"), {
+      id: "creative-changed-since-opened",
+      duration: Infinity,
+      action: { label: t("common.reload_page"), onClick: () => globalThis.location.reload() },
+    });
 
   const onSaveError = (error: Error) => {
     if (error instanceof V3ApiError && error.status === 409 && error.code === "conflict") {
@@ -275,23 +267,13 @@ export const CreativeEditor = ({
 
   // The save paused it rather than take it live; going live is the author's own step.
   const toastKeptPaused = () =>
-    toast.success(
-      (item) => (
-        <span className="flex items-center gap-3">
-          <span>{t("workspace.creatives.editor.toast_saved_kept_paused")}</span>
-          <button
-            type="button"
-            className="shrink-0 text-sm font-medium text-slate-900 underline hover:text-slate-700"
-            onClick={() => {
-              toast.dismiss(item.id);
-              statusChange.changeStatus("inProgress");
-            }}>
-            {t("workspace.creatives.status_action_resume")}
-          </button>
-        </span>
-      ),
-      { duration: 10000 }
-    );
+    actionToast.success(t("workspace.creatives.editor.toast_saved_kept_paused"), {
+      duration: 10000,
+      action: {
+        label: t("workspace.creatives.status_action_resume"),
+        onClick: () => statusChange.changeStatus("inProgress"),
+      },
+    });
 
   const onSaved = (intent: TCreativeSaveIntent, saved: TCreativeResource, keptPaused: boolean) => {
     if (keptPaused) {
@@ -394,30 +376,28 @@ export const CreativeEditor = ({
           />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {statusControl.kind === "select" ? (
-            <CreativeStatusDropdown
-              value={statusControl.value}
-              options={statusControl.options}
-              state={displayState}
-              // oxlint-disable-next-line react/purity -- the label reflects the clock as of this render, on purpose
-              isWaitingForStart={isWaitingForStart(creative.schedule, new Date())}
+          <CreativeStatusPill state={displayState} size="normal" />
+          {statusControl.kind === "select" && (
+            <CreativeStatusAction
+              creative={creative}
               disabled={isBusy}
+              loading={statusChange.isPending}
+              size="sm"
               onChange={statusChange.changeStatus}
-              className="w-36"
             />
-          ) : (
-            <CreativeStatusPill state={displayState} />
           )}
           {isDraft ? (
             <>
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => void submit("save")}
                 disabled={!canSave || isBusy}
                 loading={pendingIntent === "save"}>
                 {t("common.save")}
               </Button>
               <Button
+                size="sm"
                 onClick={() => void submit("publish")}
                 disabled={!canSave || isBusy}
                 loading={pendingIntent === "publish"}>
@@ -426,7 +406,11 @@ export const CreativeEditor = ({
               </Button>
             </>
           ) : (
-            <Button onClick={() => void submit("save")} disabled={!canSave || isBusy} loading={isSaving}>
+            <Button
+              size="sm"
+              onClick={() => void submit("save")}
+              disabled={!canSave || isBusy}
+              loading={isSaving}>
               {t("common.save")}
             </Button>
           )}

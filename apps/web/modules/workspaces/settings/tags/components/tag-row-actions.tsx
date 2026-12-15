@@ -63,10 +63,9 @@ export const TagRowActions = ({
         <MergeTagsCombobox tags={mergeableTags} onSelect={handleMergeTags} />
       )}
       <Button
-        variant="destructive"
+        variant="secondary"
         size="sm"
         loading={deleteTag.isPending}
-        className="font-medium text-slate-50 focus:border-transparent focus:ring-0 focus:shadow-transparent focus:ring-transparent focus:outline-transparent"
         onClick={() => setOpenDeleteTagDialog(true)}>
         {t("common.delete")}
       </Button>
@@ -74,6 +73,7 @@ export const TagRowActions = ({
         open={openDeleteTagDialog}
         setOpen={setOpenDeleteTagDialog}
         deleteWhat={tagName}
+        buttonLabel={t("common.delete_what", { deleteWhat: t("common.mid_sentence.tag") })}
         text={t("workspace.tags.delete_tag_confirmation")}
         onDelete={confirmDeleteTag}
         isDeleting={deleteTag.isPending}

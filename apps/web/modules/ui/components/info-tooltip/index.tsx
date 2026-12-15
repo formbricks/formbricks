@@ -1,6 +1,5 @@
 "use client";
 
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { InfoIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
@@ -24,8 +23,8 @@ interface InfoTooltipContentProps {
 }
 
 /**
- * The one look of every explanation on the Flow tab (ENG-6969 T12): dark, at most 300px wide, with an
- * arrow pointing at what it explains.
+ * The one look of every tooltip (ENG-6969 T12, D4), on the side and alignment an explanation needs. The
+ * look itself lives in `TooltipContent`.
  */
 export const InfoTooltipContent = ({
   children,
@@ -38,15 +37,8 @@ export const InfoTooltipContent = ({
     side={side}
     align={align}
     collisionBoundary={collisionBoundary ?? undefined}
-    collisionPadding={8}
-    // The arrow sits outside the box: the default overflow-hidden would clip it. A long unbroken value
-    // (a pasted URL or token) wraps inside the box instead of running past it.
-    className={cn(
-      "max-w-[300px] overflow-visible border-slate-900 bg-slate-900 px-2.5 py-1.5 text-xs leading-relaxed [overflow-wrap:anywhere] text-white",
-      className
-    )}>
+    className={className}>
     {children}
-    <TooltipPrimitive.Arrow className="fill-slate-900" width={10} height={5} />
   </TooltipContent>
 );
 
@@ -64,7 +56,7 @@ interface InfoTooltipProps extends Omit<InfoTooltipContentProps, "children"> {
  * reachable by keyboard; it never submits or toggles what it sits in.
  */
 export const InfoTooltip = ({ children, label, className, ...contentProps }: InfoTooltipProps) => (
-  <TooltipProvider delayDuration={80}>
+  <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
         <button
@@ -85,25 +77,23 @@ export const InfoTooltip = ({ children, label, className, ...contentProps }: Inf
 );
 
 /**
- * The info tooltip around any control (an icon button, an indicator), with the same props as the light
- * `TooltipRenderer`, so a control can move to the Flow editor's dark look by swapping the import.
+ * The tooltip around any control (an icon button, an indicator). The same as `TooltipRenderer`, kept so
+ * existing imports keep working.
  */
 export const InfoTooltipRenderer = ({
   children,
   tooltipContent,
   triggerClass,
   shouldRender = true,
-  delayDuration = 80,
 }: Readonly<{
   children: ReactNode;
   tooltipContent: ReactNode;
   triggerClass?: string;
   shouldRender?: boolean;
-  delayDuration?: number;
 }>) => {
   if (!shouldRender) return <>{children}</>;
   return (
-    <TooltipProvider delayDuration={delayDuration}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <span className={triggerClass}>{children}</span>
@@ -138,7 +128,7 @@ export const TruncationTooltip = ({
   const [open, setOpen] = useState(false);
   const [ownText, setOwnText] = useState("");
   return (
-    <TooltipProvider delayDuration={300}>
+    <TooltipProvider>
       <Tooltip
         open={open}
         onOpenChange={(next) => {

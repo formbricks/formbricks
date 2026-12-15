@@ -171,7 +171,7 @@ const ErrorBlockedTooltip = ({
   readonly message: string;
   readonly children: ReactNode;
 }) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip open={blocked ? undefined : false}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <InfoTooltipContent side="bottom" align="end">

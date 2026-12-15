@@ -16,6 +16,7 @@ import {
   getEmailBodyProblem,
   workflowProblemFields,
 } from "@/modules/ee/workflows/state/editor";
+import { getStatusBadge } from "@/modules/ui/components/survey-status-indicator/lib/status-badge";
 
 /** The colours a status badge, and the status dot that restates it, come in. */
 export type TBadgeType = "warning" | "success" | "error" | "gray";
@@ -30,19 +31,9 @@ interface TStatusBadge {
   tick?: "single" | "double" | "skip";
 }
 
-export const getWorkflowStatusBadge = (status: TWorkflowStatus, t: TFunction): TStatusBadge => {
-  switch (status) {
-    case "enabled":
-      return { label: t("common.enabled"), type: "success" };
-    case "disabled":
-      return { label: t("common.disabled"), type: "gray" };
-    case "archived":
-      return { label: t("common.archived"), type: "gray" };
-    case "draft":
-    default:
-      return { label: t("common.draft"), type: "gray" };
-  }
-};
+/** A workflow's own status, from the status badge map surveys, creatives and responses share. */
+export const getWorkflowStatusBadge = (status: TWorkflowStatus, t: TFunction): TStatusBadge =>
+  getStatusBadge({ kind: "workflow", status }, t);
 
 export const getWorkflowRunStatusBadge = (status: TWorkflowRunStatus, t: TFunction): TStatusBadge => {
   switch (status) {

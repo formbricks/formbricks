@@ -152,10 +152,7 @@ export const TopicRowMenu = ({
   const { t } = useTranslation();
   if (lockedReason)
     return (
-      <InfoTooltipRenderer
-        delayDuration={0}
-        tooltipContent={lockedReason}
-        triggerClass="ml-1.5 inline-flex shrink-0">
+      <InfoTooltipRenderer tooltipContent={lockedReason} triggerClass="ml-1.5 inline-flex shrink-0">
         {/* The span takes the hover: a disabled button gets no pointer events of its own. */}
         <Button
           variant="outline"

@@ -31,6 +31,7 @@ import {
 } from "@/modules/ui/components/select";
 import { StylingAppearanceProvider } from "@/modules/ui/components/styling-appearance";
 import { Switch } from "@/modules/ui/components/switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { type TCreativeContrastWarning, getCreativeContrastWarning } from "../../lib/contrast";
 import type { TCreativeColorKey } from "../../lib/creative";
 import { CUSTOM_STYLE_PANELS } from "../../lib/editor-panels";
@@ -481,16 +482,17 @@ const PositionPanel = ({
         </span>
         <div className="flex items-center gap-1">
           {device === "phone" && hasOwnPhonePlacement && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8 text-slate-500"
-              onClick={() => onChange(withPosition(styling, { ...styling.position, phone: null }))}
-              aria-label={resetLabel}
-              title={resetLabel}>
-              <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-            </Button>
+            <TooltipRenderer tooltipContent={resetLabel} triggerClass="flex">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 text-slate-500"
+                onClick={() => onChange(withPosition(styling, { ...styling.position, phone: null }))}
+                aria-label={resetLabel}>
+                <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+              </Button>
+            </TooltipRenderer>
           )}
           <DeviceSwitch device={device} onChange={onDeviceChange} />
         </div>

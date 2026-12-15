@@ -37,6 +37,7 @@ import {
 import { MediaBackground } from "@/modules/ui/components/media-background";
 import { ResetProgressButton } from "@/modules/ui/components/reset-progress-button";
 import { SurveyInline } from "@/modules/ui/components/survey";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { Modal } from "./components/modal";
 import { PreviewCollapseButton, PreviewModeSwitches, PreviewWindowBar } from "./components/preview-frame";
 import { StartScreenOutBanner } from "./components/start-screen-out-banner";
@@ -709,15 +710,16 @@ const FullScreenToggle = ({
     ? t("workspace.surveys.edit.shrink_preview")
     : t("workspace.surveys.edit.expand_preview");
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="mr-1 size-[22px] rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
-      aria-label={label}
-      title={label}
-      onClick={onToggle}>
-      {isFullScreen ? <ShrinkIcon /> : <ExpandIcon />}
-    </Button>
+    <TooltipRenderer tooltipContent={label} triggerClass="flex">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="mr-1 size-[22px] rounded-md bg-white p-1 text-slate-500 hover:text-slate-700"
+        aria-label={label}
+        onClick={onToggle}>
+        {isFullScreen ? <ShrinkIcon /> : <ExpandIcon />}
+      </Button>
+    </TooltipRenderer>
   );
 };
 

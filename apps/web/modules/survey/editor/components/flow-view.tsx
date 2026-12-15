@@ -163,7 +163,7 @@ const BLOCK_RULE_KINDS: readonly TNewRuleKind[] = ["jump", "setValue", "preselec
 const ReadOnlyHint = ({ children }: { readonly children: ReactElement }) => {
   const { t } = useTranslation();
   return (
-    <TooltipProvider delayDuration={80}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>{children}</TooltipTrigger>
         <InfoTooltipContent>{t("workspace.surveys.edit.flow.read_only_hint")}</InfoTooltipContent>

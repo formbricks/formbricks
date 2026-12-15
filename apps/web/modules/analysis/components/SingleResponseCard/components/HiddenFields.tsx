@@ -52,7 +52,7 @@ export const HiddenFields = ({ hiddenFields, responseData }: Readonly<HiddenFiel
             <div className="flex gap-x-2 text-sm text-slate-500">
               <p>{fieldData.label}</p>
               <div className="flex items-center gap-x-2 rounded-full bg-slate-100 px-2">
-                <TooltipProvider delayDuration={50}>
+                <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <EyeOffIcon className="size-4" />

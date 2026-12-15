@@ -16,7 +16,7 @@ import type { TSurveyListItem } from "@/modules/survey/list/types/survey-overvie
 import { getRestrictedAuthor } from "@/modules/survey/visibility/lib/collaborate";
 import type { TSurveyVisibilityUiGate } from "@/modules/survey/visibility/lib/state";
 import type { TSurveyVisibilityBlocker } from "@/modules/survey/visibility/types";
-import { SurveyStatusPill } from "@/modules/ui/components/survey-status-indicator";
+import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { ListTable } from "@/modules/ui/components/table-toolbar";
 import type { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import type { TColumnLabel } from "@/modules/ui/components/table-toolbar/lib/column-settings";
@@ -143,7 +143,8 @@ const getSurveyColumns = ({
     cell: ({ row }) => {
       const state = rowStates.get(row.original.id);
       return (
-        <SurveyStatusPill
+        <StatusBadge
+          kind="survey"
           status={row.original.status}
           isArchived={state?.isArchived ?? false}
           isScheduled={state?.isScheduled ?? false}

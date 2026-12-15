@@ -60,7 +60,6 @@ export const TopicTreePanel = ({
           </h2>
           {canWrite && onEdit && (
             <InfoTooltipRenderer
-              delayDuration={0}
               shouldRender={Boolean(lockedReason)}
               tooltipContent={lockedReason}
               triggerClass="inline-flex">

@@ -23,12 +23,12 @@ import { useCreativeStatusChange } from "../../hooks/use-creative-status-change"
 import { useCreativeStats } from "../../hooks/use-creative-summary";
 import type { TCreativeResource } from "../../lib/editor-form";
 import { getCreativeEditPath } from "../../lib/paths";
-import { getSummaryStatusControl, isWaitingForStart } from "../../lib/summary";
+import { getSummaryStatusControl } from "../../lib/summary";
 import { getUiLocale } from "../../lib/ui-locale";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
 import { CreativeSummaryStatsSkeleton } from "../skeletons";
-import { CreativeStatusDropdown } from "./creative-status-dropdown";
+import { CreativeStatusAction } from "./creative-status-action";
 import { CreativeSummaryStats } from "./creative-summary-stats";
 import { StatsRangeFilter } from "./stats-range-filter";
 
@@ -126,22 +126,17 @@ export const CreativeSummary = ({
             <span className="min-w-0 truncate">
               {creative.name || t("workspace.creatives.untitled_creative")}
             </span>
+            <CreativeStatusPill state={state} size="normal" />
           </span>
         }
         cta={
           <div className="flex shrink-0 items-center gap-x-1.5">
-            {statusControl.kind === "select" ? (
-              <CreativeStatusDropdown
-                value={statusControl.value}
-                options={statusControl.options}
-                state={state}
-                // oxlint-disable-next-line react/purity -- the label reflects the clock as of this render, on purpose
-                isWaitingForStart={isWaitingForStart(creative.schedule, new Date())}
-                disabled={statusChange.isPending}
+            {statusControl.kind === "select" && (
+              <CreativeStatusAction
+                creative={creative}
+                loading={statusChange.isPending}
                 onChange={statusChange.changeStatus}
               />
-            ) : (
-              <CreativeStatusPill state={state} />
             )}
             <IconBar
               actions={[

@@ -2,7 +2,7 @@
 
 import { createId } from "@paralleldrive/cuid2";
 import { useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import {
@@ -12,6 +12,7 @@ import {
   replaceDashboard,
 } from "@/modules/ee/analysis/lib/api-client";
 import { chartKeys, dashboardKeys } from "@/modules/ee/analysis/lib/query";
+import { type TToastAction, actionToast } from "@/modules/ui/components/action-toast";
 import type { TLockedFilters } from "@/modules/ui/components/table-toolbar";
 import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
 import {
@@ -53,7 +54,7 @@ export const useLockedDashboardFilters = ({
   const [isSaving, setIsSaving] = useState(false);
 
   const save = useCallback(
-    async (next: TLockedDashboardFilter[], success: string | ((toastId: string) => ReactElement)) => {
+    async (next: TLockedDashboardFilter[], success: string, undo?: TToastAction) => {
       setIsSaving(true);
       beginWrite();
       try {
@@ -69,8 +70,8 @@ export const useLockedDashboardFilters = ({
         });
         queryClient.setQueryData(dashboardKeys.detail(dashboard.id), saved);
         await queryClient.invalidateQueries({ queryKey: chartKeys.allData() });
-        if (typeof success === "string") toast.success(success);
-        else toast.success((instance) => success(instance.id), { duration: 6000 });
+        if (undo) actionToast.success(success, { duration: 6000, action: undo });
+        else toast.success(success);
         return true;
       } catch (error) {
         if (isStaleDashboardError(error)) {
@@ -120,20 +121,10 @@ export const useLockedDashboardFilters = ({
    */
   const unlockAllFilters = useCallback(async () => {
     const previous = dashboard.filters;
-    await save([], (toastId) => (
-      <div className="flex items-center gap-3">
-        <span>{t("workspace.analysis.dashboards.filters_unlocked")}</span>
-        <button
-          type="button"
-          className="text-sm font-medium text-black underline hover:text-slate-700"
-          onClick={() => {
-            toast.dismiss(toastId);
-            void save(previous, t("workspace.analysis.dashboards.filters_locked"));
-          }}>
-          {t("common.undo")}
-        </button>
-      </div>
-    ));
+    await save([], t("workspace.analysis.dashboards.filters_unlocked"), {
+      label: t("common.undo"),
+      onClick: () => void save(previous, t("workspace.analysis.dashboards.filters_locked")),
+    });
   }, [dashboard.filters, save, t]);
 
   // The toolbar shows only the locked filters it can name; each keeps its place in the saved list.

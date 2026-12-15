@@ -116,7 +116,7 @@ const SUMMARY_STATUSES: readonly TSummaryStatus[] = ["inProgress", "paused", "co
 
 /**
  * How the summary and editor headers show the status. Writers switch a published creative between
- * Active, Paused and Closed, like a survey's status dropdown; a draft is published with the editor's
+ * Active, Paused and Closed, like a survey's status button; a draft is published with the editor's
  * Publish (which checks it first), an archived creative can't change, and read-only members only see
  * where it stands.
  */
@@ -127,10 +127,6 @@ export const getSummaryStatusControl = (
   if (isReadOnly || creative.archivedAt !== null || creative.status === "draft") return { kind: "pill" };
   return { kind: "select", value: creative.status, options: SUMMARY_STATUSES };
 };
-
-/** Whether turning the creative on would only schedule it: its start is still ahead. */
-export const isWaitingForStart = (schedule: { startAt: string | null }, now: Date): boolean =>
-  schedule.startAt !== null && new Date(schedule.startAt).getTime() > now.getTime();
 
 export type TRowStatusAction =
   | { action: "publish" }

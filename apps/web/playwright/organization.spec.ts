@@ -95,7 +95,7 @@ test.describe("Invite organization members", () => {
       const csv = ["Full Name,Email Address,Organization Role,Teams", ...rows].join("\n");
 
       await openInviteDialog();
-      await inviteDialog.getByText("Bulk Invite", { exact: true }).click();
+      await inviteDialog.getByText("Bulk invite", { exact: true }).click();
       await page.locator('input[type="file"][accept=".csv"]').setInputFiles({
         name: "viewers.csv",
         mimeType: "text/csv",
@@ -165,9 +165,10 @@ test.describe("Create, update and delete team", async () => {
 
     await page.locator("#deleteTeamButton").click();
 
-    await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+    const deleteTeamDialog = page.getByRole("dialog", { name: "Delete team?" });
+    await expect(deleteTeamDialog.getByRole("button", { name: "Delete team", exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await deleteTeamDialog.getByRole("button", { name: "Delete team", exact: true }).click();
 
     await expect(page.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
 
@@ -223,8 +224,8 @@ test.describe("Organization general settings", () => {
 
     await test.step("rename the organization", async () => {
       // The first input on a freshly loaded page: a fill that lands before hydration never reaches the
-      // form, which keeps Update disabled, so refill until the form has it.
-      const update = page.getByRole("button", { name: "Update" });
+      // form, which keeps Save disabled, so refill until the form has it.
+      const update = page.getByRole("button", { name: "Save", exact: true });
       await expect(async () => {
         await page.getByPlaceholder("e.g. Acme Inc.").fill(`Renamed Org ${run}`);
         await expect(update).toBeEnabled({ timeout: 2_000 });
@@ -236,23 +237,26 @@ test.describe("Organization general settings", () => {
     });
 
     await test.step("set the display time zone", async () => {
-      await page.getByRole("combobox", { name: "Display Time Zone" }).click();
+      await page.getByRole("combobox", { name: "Display time zone" }).click();
       await page.getByPlaceholder("Search", { exact: true }).fill("Lisbon");
       await page.getByRole("option", { name: "Europe/Lisbon" }).click();
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
 
       await expect(page.getByText("Display time zone updated successfully")).toBeVisible();
       await expect.poll(async () => (await storedOrganization())?.displayTimeZone).toBe("Europe/Lisbon");
 
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.getByPlaceholder("e.g. Acme Inc.")).toHaveValue(`Renamed Org ${run}`);
-      await expect(page.getByRole("combobox", { name: "Display Time Zone" })).toContainText("Europe/Lisbon");
+      await expect(page.getByRole("combobox", { name: "Display time zone" })).toContainText("Europe/Lisbon");
     });
 
     await test.step("delete the organization", async () => {
-      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("button", { name: "Delete organization", exact: true }).click();
       await page.locator("#deleteOrganizationConfirmation").fill(`Renamed Org ${run}`);
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Delete organization", exact: true })
+        .click();
 
       await expect(page.getByText("Organization deleted successfully")).toBeVisible();
       await page.waitForURL(new RegExp(`/workspaces/${otherOrganization.workspaces[0].id}/`));

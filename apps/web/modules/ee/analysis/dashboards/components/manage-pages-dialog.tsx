@@ -35,6 +35,7 @@ import {
 import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { PageNameInput } from "./page-name-input";
 
 interface ManagePagesDialogProps {
@@ -114,13 +115,15 @@ function PageRow({
             onCancel={() => setIsRenaming(false)}
           />
         ) : (
-          <button
-            type="button"
-            title={t("common.rename")}
-            className="mt-1.5 max-w-full truncate rounded px-1 text-left text-sm font-medium text-slate-800 hover:bg-slate-100"
-            onClick={() => setIsRenaming(true)}>
-            {page.name}
-          </button>
+          <TooltipRenderer tooltipContent={t("common.rename")} triggerClass="flex max-w-full">
+            <Button
+              type="button"
+              variant="ghost"
+              className="mt-1.5 block h-auto max-w-full truncate rounded px-1 py-0 text-left text-sm font-medium text-slate-800 hover:bg-slate-100"
+              onClick={() => setIsRenaming(true)}>
+              {page.name}
+            </Button>
+          </TooltipRenderer>
         )}
       </td>
       <td className="py-2 pr-2 align-top">

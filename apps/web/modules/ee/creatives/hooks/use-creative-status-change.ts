@@ -3,7 +3,13 @@
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import { type TStatusChangeOutcome, type TSummaryStatus, getStatusChangeOutcome } from "../lib/summary";
+import type { TCreativeStatus } from "../lib/display-status";
+import {
+  type TStatusChangeOutcome,
+  type TSummaryDisplayStatus,
+  type TSummaryStatus,
+  getStatusChangeOutcome,
+} from "../lib/summary";
 import { useUpdateCreative } from "./use-creative-editor";
 import { useCreativeStatusReasonText } from "./use-creative-status-reason-text";
 
@@ -28,13 +34,21 @@ export const useCreativeStatusChange = (creativeId: string) => {
     actionMissing: reasons.actionMissing,
   };
 
-  const changeStatus = (status: TSummaryStatus) =>
+  // Turning it back on repeats the verb that did it, when the caller knows what it was.
+  const getSuccessMessage = (message: TSummaryDisplayStatus, from: TCreativeStatus | undefined) => {
+    if (message === "active" && from === "paused") return t("workspace.creatives.summary.toast_resumed");
+    if (message === "active" && from === "completed") return t("workspace.creatives.summary.toast_reopened");
+    return outcomeMessages[message];
+  };
+
+  /** `from` is the author's status before the change, for the toast's verb. */
+  const changeStatus = (status: TSummaryStatus, from?: TCreativeStatus) =>
     update.mutate(
       { status },
       {
         onSuccess: (updated) => {
           const outcome = getStatusChangeOutcome(status, updated);
-          if (outcome.kind === "success") toast.success(outcomeMessages[outcome.message]);
+          if (outcome.kind === "success") toast.success(getSuccessMessage(outcome.message, from));
           else toast(outcomeMessages[outcome.message], { duration: 6000 });
         },
         onError: (error) =>
