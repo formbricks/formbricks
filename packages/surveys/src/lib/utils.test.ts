@@ -23,10 +23,7 @@ import {
 
 // Mock crypto.getRandomValues for deterministic shuffle tests
 const mockGetRandomValues = vi.fn();
-vi.stubGlobal("crypto", {
-  ...(global.crypto || {}),
-  getRandomValues: mockGetRandomValues,
-});
+vi.spyOn(globalThis.crypto, "getRandomValues").mockImplementation(mockGetRandomValues);
 
 describe("getMimeType", () => {
   Object.entries(mimeTypes).forEach(([extension, expectedMimeType]) => {
