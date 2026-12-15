@@ -24,7 +24,7 @@ export type TDeletedResponseCleanupTarget = {
 export const enqueueDeletedResponseCleanups = async (
   tx: Prisma.TransactionClient,
   { responseId, surveyId, data }: TDeletedResponseCleanupTarget
-): Promise<{ drainNowIds: string[] }> => {
+): Promise<{ drainNowIds: string[]; surveyExists: boolean }> => {
   const survey = await tx.survey.findUnique({
     where: { id: surveyId },
     select: {
@@ -34,18 +34,19 @@ export const enqueueDeletedResponseCleanups = async (
       workspace: { select: { organizationId: true } },
     },
   });
-  if (!survey) return { drainNowIds: [] };
+  if (!survey) return { drainNowIds: [], surveyExists: false };
 
   const fileUrls = collectResponseFileUrls(
     data,
     getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions }),
     surveyId
   );
-  return enqueueResponsesDeletionCleanups(tx, {
+  const { drainNowIds } = await enqueueResponsesDeletionCleanups(tx, {
     organizationId: survey.workspace.organizationId,
     workspaceId: survey.workspaceId,
     surveys: [{ surveyId, responseIds: [responseId], fileUrls }],
   });
+  return { drainNowIds, surveyExists: true };
 };
 
 /** One survey's share of a delete: what the deletion cleanup queue needs per survey. */

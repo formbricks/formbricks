@@ -103,7 +103,11 @@ export const getResponseForPipeline = async (
 
 export const deleteResponse = async (responseId: string): Promise<Result<Response, ApiErrorResponseV2>> => {
   try {
-    const { response: deletedResponse, drainNowIds } = await prisma.$transaction(async (tx) => {
+    const {
+      response: deletedResponse,
+      drainNowIds,
+      surveyExists,
+    } = await prisma.$transaction(async (tx) => {
       const response = await tx.response.delete({ where: { id: responseId } });
       await requestEmailAuditErasureRequired({ responseId }, tx);
 
@@ -113,7 +117,11 @@ export const deleteResponse = async (responseId: string): Promise<Result<Respons
         data: response.data,
       });
 
-      return { response, drainNowIds: cleanup.drainNowIds };
+      return {
+        response,
+        drainNowIds: cleanup.drainNowIds,
+        surveyExists: cleanup.surveyExists,
+      };
     });
 
     if (deletedResponse.displayId) {
@@ -121,6 +129,10 @@ export const deleteResponse = async (responseId: string): Promise<Result<Respons
       if (!deleteDisplayResult.ok) {
         return deleteDisplayResult;
       }
+    }
+
+    if (!surveyExists) {
+      return err({ type: "not_found", details: [{ field: "survey", issue: "not found" }] });
     }
 
     try {

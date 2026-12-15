@@ -391,16 +391,22 @@ describe("Response Lib", () => {
       }
     });
 
-    test("deletes the response without queueing cleanup when the survey row is gone", async () => {
+    test("keeps the not_found error when the survey row is gone, without queueing cleanup", async () => {
       vi.mocked(prisma.response.delete).mockResolvedValue(response);
       vi.mocked(prisma.survey.findUnique).mockResolvedValue(null);
       vi.mocked(deleteDisplay).mockResolvedValue(ok(true));
 
       const result = await deleteResponse(responseId);
 
-      expect(result.ok).toBe(true);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toEqual({
+          type: "not_found",
+          details: [{ field: "survey", issue: "not found" }],
+        });
+      }
       expect(enqueueResponsesDeletionCleanups).not.toHaveBeenCalled();
-      expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: [] });
+      expect(drainDeletionCleanups).not.toHaveBeenCalled();
     });
 
     test("catch exceptions and return an internal_server_error", async () => {
