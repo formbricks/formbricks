@@ -1,6 +1,23 @@
+import type { NextRequest } from "next/server";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { responses } from "@/app/lib/api/response";
+import { ENVOY_RATE_LIMITING_ENABLED } from "@/lib/constants";
+import {
+  type TEnvoyRateLimitAuthType,
+  isRouteRateLimitedByEnvoy,
+} from "@/modules/core/rate-limit/envoy-rate-limit-coverage";
+
+export const isRequestRateLimitedByEnvoy = (
+  request: NextRequest,
+  authType: TEnvoyRateLimitAuthType
+): boolean =>
+  ENVOY_RATE_LIMITING_ENABLED &&
+  isRouteRateLimitedByEnvoy({
+    pathname: request.nextUrl.pathname,
+    method: request.method,
+    authType,
+  });
 
 const rateLimitMessage = "Maximum number of requests reached. Please try again later.";
 const unexpectedErrorMessage = "Something went wrong. Please try again.";
