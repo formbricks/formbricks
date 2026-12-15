@@ -5956,6 +5956,10 @@
             "misordered_reference": "これより後にある質問を参照しています",
             "missing_required_field": "このフィールドがありません",
             "missing_translation": "翻訳がありません",
+            "option_named": "選択肢「{text}」",
+            "option_numbered": "選択肢 {position}",
+            "question_named": "質問「{text}」",
+            "question_numbered": "質問 {position}",
             "read_only_field": "インポートでは変更できません",
             "unsupported_field": "このフィールドはアンケートに含まれていません"
           },
@@ -5993,6 +5997,7 @@
           "survey_active": "このレビューの後でアンケートが公開されました。公開中のアンケートは上書きできません。代わりに、ファイルを新しいアンケートとして保存してください。",
           "survey_changed_again": "このレビューの後でアンケートが再び変更されました。最新バージョンと照らし合わせて確認するには、ファイルをもう一度選んでください。",
           "survey_too_large": "このファイルのアンケートは大きすぎてインポートできません。",
+          "technical_details": "技術的な詳細",
           "timed_out": "インポートに時間がかかりすぎたため、中止されました。もう一度お試しいただくか、アンケートを小さく分割してください。",
           "too_complex": "このファイルは大きすぎるか複雑すぎてインポートできません。アンケートを小さく分割して、もう一度お試しください。",
           "too_large_for_ai": "このアンケートはサイズが大きすぎるため、Formbricks AIでは一度にインポートできません。代わりに、MCP経由でClaudeやChatGPTを使ってインポートしてください。",

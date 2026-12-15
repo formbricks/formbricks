@@ -5956,6 +5956,10 @@
             "misordered_reference": "This refers to a question that comes after it",
             "missing_required_field": "This field is missing",
             "missing_translation": "A translation is missing",
+            "option_named": "Option “{text}”",
+            "option_numbered": "Option {position}",
+            "question_named": "Question “{text}”",
+            "question_numbered": "Question {position}",
             "read_only_field": "This can’t be changed by an import",
             "unsupported_field": "This field isn’t part of a survey"
           },
@@ -5993,6 +5997,7 @@
           "survey_active": "The survey went live after this review, and active surveys can’t be overwritten. Save the file as a new survey instead.",
           "survey_changed_again": "The survey changed again after this review. Pick the file again to review it against the latest version.",
           "survey_too_large": "The survey in this file is too large to import.",
+          "technical_details": "Technical details",
           "timed_out": "The import took too long and was stopped. Try again, or split the survey into smaller ones.",
           "too_complex": "This file is too large or too complex to import. Split the survey into smaller ones and try again.",
           "too_large_for_ai": "This survey is too large for Formbricks AI to import in one go. Import it with Claude or ChatGPT through MCP instead.",

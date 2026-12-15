@@ -5956,6 +5956,10 @@
             "misordered_reference": "Dit verwijst naar een vraag die er pas na komt",
             "missing_required_field": "Dit veld ontbreekt",
             "missing_translation": "Er ontbreekt een vertaling",
+            "option_named": "Optie ‘{text}’",
+            "option_numbered": "Optie {position}",
+            "question_named": "Vraag ‘{text}’",
+            "question_numbered": "Vraag {position}",
             "read_only_field": "Dit kan niet worden gewijzigd door een import",
             "unsupported_field": "Dit veld maakt geen deel uit van een enquête"
           },
@@ -5993,6 +5997,7 @@
           "survey_active": "De enquête is live gegaan na deze controle en actieve enquêtes kunnen niet worden overschreven. Sla het bestand in plaats daarvan op als nieuwe enquête.",
           "survey_changed_again": "De enquête is na deze controle opnieuw gewijzigd. Kies het bestand opnieuw om het te controleren aan de hand van de nieuwste versie.",
           "survey_too_large": "De enquête in dit bestand is te groot om te importeren.",
+          "technical_details": "Technische details",
           "timed_out": "De import duurde te lang en is gestopt. Probeer het opnieuw of splits de enquête op in kleinere enquêtes.",
           "too_complex": "Dit bestand is te groot of te complex om te importeren. Splits de enquête op in kleinere enquêtes en probeer het opnieuw.",
           "too_large_for_ai": "Deze enquête is te groot om in één keer met Formbricks AI te importeren. Importeer hem in plaats daarvan met Claude of ChatGPT via MCP.",

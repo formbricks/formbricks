@@ -5956,6 +5956,10 @@
             "misordered_reference": "Isto refere-se a uma pergunta que vem depois",
             "missing_required_field": "Falta este campo",
             "missing_translation": "Falta uma tradução",
+            "option_named": "Opção «{text}»",
+            "option_numbered": "Opção {position}",
+            "question_named": "Pergunta «{text}»",
+            "question_numbered": "Pergunta {position}",
             "read_only_field": "Isto não pode ser alterado por uma importação",
             "unsupported_field": "Este campo não faz parte de um inquérito"
           },
@@ -5993,6 +5997,7 @@
           "survey_active": "O inquérito ficou ativo após esta revisão e os inquéritos ativos não podem ser substituídos. Guarda antes o ficheiro como um novo inquérito.",
           "survey_changed_again": "O inquérito voltou a ser alterado após esta revisão. Seleciona novamente o ficheiro para o reveres com base na versão mais recente.",
           "survey_too_large": "O inquérito deste ficheiro é demasiado grande para ser importado.",
+          "technical_details": "Detalhes técnicos",
           "timed_out": "A importação demorou demasiado tempo e foi interrompida. Tenta novamente ou divide o inquérito em inquéritos mais pequenos.",
           "too_complex": "Este ficheiro é demasiado grande ou complexo para ser importado. Divide o inquérito em inquéritos mais pequenos e tenta novamente.",
           "too_large_for_ai": "Este inquérito é demasiado grande para o Formbricks AI o importar de uma só vez. Importa-o antes com o Claude ou o ChatGPT através do MCP.",

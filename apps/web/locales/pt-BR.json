@@ -5956,6 +5956,10 @@
             "misordered_reference": "Isso se refere a uma pergunta que vem depois dele",
             "missing_required_field": "Este campo está faltando",
             "missing_translation": "Falta uma tradução",
+            "option_named": "Opção “{text}”",
+            "option_numbered": "Opção {position}",
+            "question_named": "Pergunta “{text}”",
+            "question_numbered": "Pergunta {position}",
             "read_only_field": "Isso não pode ser alterado por uma importação",
             "unsupported_field": "Este campo não faz parte de uma pesquisa"
           },
@@ -5993,6 +5997,7 @@
           "survey_active": "A pesquisa entrou no ar depois desta revisão, e pesquisas ativas não podem ser sobrescritas. Salve o arquivo como uma nova pesquisa.",
           "survey_changed_again": "A pesquisa mudou novamente depois desta revisão. Selecione o arquivo de novo para revisá-lo com base na versão mais recente.",
           "survey_too_large": "A pesquisa neste arquivo é grande demais para ser importada.",
+          "technical_details": "Detalhes técnicos",
           "timed_out": "A importação demorou demais e foi interrompida. Tente novamente ou divida a pesquisa em pesquisas menores.",
           "too_complex": "Este arquivo é grande ou complexo demais para ser importado. Divida a pesquisa em pesquisas menores e tente novamente.",
           "too_large_for_ai": "Esta pesquisa é grande demais para a Formbricks AI importar de uma só vez. Importe-a com o Claude ou o ChatGPT por meio do MCP.",

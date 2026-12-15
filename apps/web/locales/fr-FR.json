@@ -5956,6 +5956,10 @@
             "misordered_reference": "Cela fait référence à une question qui vient après",
             "missing_required_field": "Ce champ est manquant",
             "missing_translation": "Il manque une traduction",
+            "option_named": "Option « {text} »",
+            "option_numbered": "Option {position}",
+            "question_named": "Question « {text} »",
+            "question_numbered": "Question {position}",
             "read_only_field": "Un import ne peut pas modifier cet élément",
             "unsupported_field": "Ce champ ne fait pas partie d’une enquête"
           },
@@ -5993,6 +5997,7 @@
           "survey_active": "L’enquête a été mise en ligne après cette vérification, et les enquêtes actives ne peuvent pas être écrasées. Enregistre plutôt le fichier en tant que nouvelle enquête.",
           "survey_changed_again": "L’enquête a de nouveau été modifiée après cette vérification. Sélectionne à nouveau le fichier pour le comparer à la dernière version.",
           "survey_too_large": "L’enquête de ce fichier est trop volumineuse pour être importée.",
+          "technical_details": "Détails techniques",
           "timed_out": "L'importation a pris trop de temps et a été interrompue. Réessayez ou divisez l'enquête en plusieurs enquêtes plus petites.",
           "too_complex": "Ce fichier est trop volumineux ou trop complexe pour être importé. Divisez l'enquête en plusieurs enquêtes plus petites, puis réessayez.",
           "too_large_for_ai": "Cette enquête est trop volumineuse pour que Formbricks AI l'importe en une seule fois. Importe-la plutôt avec Claude ou ChatGPT via MCP.",
