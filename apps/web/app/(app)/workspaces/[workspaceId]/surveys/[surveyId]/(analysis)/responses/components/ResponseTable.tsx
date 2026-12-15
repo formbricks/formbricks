@@ -197,7 +197,8 @@ export const ResponseTable = ({
       ids: responseIds,
       decrementQuotas,
     });
-    if (result.isShort) void refreshAnalysisData();
+    // Awaited, so the dialog stays open until the list shows what the server holds.
+    if (result.isShort) await refreshAnalysisData();
     return result;
   };
 

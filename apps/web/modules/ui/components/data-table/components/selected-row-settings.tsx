@@ -12,7 +12,7 @@ import { Button } from "@/modules/ui/components/button";
 import { DecrementQuotasCheckbox } from "@/modules/ui/components/decrement-quotas-checkbox";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
-import { deleteInChunks } from "../lib/delete-in-chunks";
+import { DELETE_CONCURRENCY, deleteInChunks } from "../lib/delete-in-chunks";
 
 const Separator = () => <div>|</div>;
 
@@ -20,7 +20,7 @@ const Separator = () => <div>|</div>;
 type TDeleteProps =
   | {
       /** Deletes one row; the bar calls it per selected row, a few at a time. */
-      readonly deleteAction: (id: string, params?: Record<string, boolean>) => Promise<void>;
+      readonly deleteAction: (id: string) => Promise<void>;
       readonly deleteRowsAction?: undefined;
     }
   | {
@@ -53,21 +53,27 @@ type SelectedRowSettingsProps<T> = TDeleteProps & {
   readonly deleteWarning?: string;
 };
 
-/** Deletions in flight at once: enough to be quick, few enough to stay inside the write budget. */
-const DELETE_CHUNK_SIZE = 5;
+/** Deletes the rows the way the caller asked: one call for the whole selection, or one per row. */
+const deleteRows = (
+  props: TDeleteProps,
+  rowIds: string[],
+  params: { decrementQuotas: boolean }
+): Promise<{ deleted: string[]; error?: unknown }> =>
+  props.deleteRowsAction
+    ? props.deleteRowsAction(rowIds, params)
+    : deleteInChunks(rowIds, props.deleteAction, DELETE_CONCURRENCY);
 
-export const SelectedRowSettings = <T,>({
-  table,
-  updateRowList,
-  type,
-  deleteAction,
-  deleteRowsAction,
-  downloadRowsAction,
-  isQuotasAllowed,
-  renderExtraActions,
-  deleteDisabledReason,
-  deleteWarning,
-}: SelectedRowSettingsProps<T>) => {
+export const SelectedRowSettings = <T,>(props: SelectedRowSettingsProps<T>) => {
+  const {
+    table,
+    updateRowList,
+    type,
+    downloadRowsAction,
+    isQuotasAllowed,
+    renderExtraActions,
+    deleteDisabledReason,
+    deleteWarning,
+  } = props;
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const { t } = useTranslation();
@@ -102,14 +108,7 @@ export const SelectedRowSettings = <T,>({
     const rowsToBeDeleted = table.getFilteredSelectedRowModel().rows.map((row) => row.id);
     try {
       setIsDeleting(true);
-      const { deleted, error } = deleteRowsAction
-        ? await deleteRowsAction(rowsToBeDeleted, { decrementQuotas })
-        : await deleteInChunks(
-            rowsToBeDeleted,
-            (rowId) =>
-              type === "response" ? deleteAction?.(rowId, { decrementQuotas }) : deleteAction?.(rowId),
-            DELETE_CHUNK_SIZE
-          );
+      const { deleted, error } = await deleteRows(props, rowsToBeDeleted, { decrementQuotas });
       // The rows already gone leave the table even when a later one failed.
       if (deleted.length > 0) updateRowList(deleted);
       if (error === undefined) {

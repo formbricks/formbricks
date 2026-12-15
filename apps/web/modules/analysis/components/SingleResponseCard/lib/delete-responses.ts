@@ -1,9 +1,6 @@
 import { chunkIds } from "@/modules/analysis/response-outcome/lib/outcome";
-import { deleteInChunks } from "@/modules/ui/components/data-table/lib/delete-in-chunks";
+import { DELETE_CONCURRENCY, deleteInChunks } from "@/modules/ui/components/data-table/lib/delete-in-chunks";
 import { RESPONSES_BATCH_DELETE_SIZE, batchDeleteResponses, deleteResponse } from "./api-client";
-
-/** Per-response deletes in flight at once: enough to be quick, few enough to stay inside the write budget. */
-const SINGLE_DELETE_CONCURRENCY = 5;
 
 export type TDeleteResponsesResult = {
   /** The ids known to be deleted, safe to take off the table. */
@@ -52,7 +49,7 @@ export const deleteResponses = async ({
   const result = await deleteInChunks(
     ids,
     (id) => deleteResponse(id, { decrementQuotas: true }),
-    SINGLE_DELETE_CONCURRENCY
+    DELETE_CONCURRENCY
   );
   return { ...result, isShort: false };
 };
