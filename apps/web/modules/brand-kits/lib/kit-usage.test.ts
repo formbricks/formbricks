@@ -15,8 +15,16 @@ import {
   setOrganizationDefaultBrandKit,
   writeAvailability,
 } from "./kit-usage";
+import { countBrandKitWorkflowsByWorkspace, moveWorkflowSteps, readWorkflowUsage } from "./workflow-usage";
 
 vi.mock("server-only", () => ({}));
+
+// The JSONB workflow queries run against real PostgreSQL in workflow-usage.integration.test.ts.
+vi.mock("./workflow-usage", () => ({
+  readWorkflowUsage: vi.fn(async () => ({ workflows: [], workflowCount: 0 })),
+  countBrandKitWorkflowsByWorkspace: vi.fn(async () => new Map()),
+  moveWorkflowSteps: vi.fn(async () => ({ workflowIds: [], workspaceIds: [] })),
+}));
 
 const tx = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
@@ -125,20 +133,37 @@ describe("readUsage", () => {
     usageTx.workspace.findMany.mockResolvedValue([{ id: WS_B, name: "Workspace B" }]);
   });
 
-  test("lists the kit's first surveys with their workspace, how many there are, and its Workspace defaults", async () => {
-    expect(await readUsage(asTx, KIT_ID, true)).toEqual({
+  test("lists the kit's first surveys and workflows with their workspace, how many there are, and its Workspace defaults", async () => {
+    const workflow = { id: "w1", name: "Thanks", workspaceId: WS_B, workspaceName: "Workspace B" };
+    vi.mocked(readWorkflowUsage).mockResolvedValueOnce({ workflows: [workflow], workflowCount: 3 });
+
+    expect(
+      await readUsage(asTx, { organizationId: ORG_ID, brandKitId: KIT_ID, isOrganizationDefault: true })
+    ).toEqual({
       surveys: [{ id: "s1", name: "Survey", workspaceId: WS_A, workspaceName: "Workspace A" }],
       surveyCount: 25,
+      workflows: [workflow],
+      workflowCount: 3,
       workspaces: [{ id: WS_B, name: "Workspace B" }],
       isOrganizationDefault: true,
     });
   });
 
   test("only in the given workspaces", async () => {
-    await readUsage(asTx, KIT_ID, false, [WS_A]);
+    await readUsage(asTx, {
+      organizationId: ORG_ID,
+      brandKitId: KIT_ID,
+      isOrganizationDefault: false,
+      workspaceIds: [WS_A],
+    });
 
     expect(usageTx.survey.count).toHaveBeenCalledWith({
       where: { brandKitId: KIT_ID, workspaceId: { in: [WS_A] } },
+    });
+    expect(readWorkflowUsage).toHaveBeenCalledWith(asTx, {
+      organizationId: ORG_ID,
+      brandKitId: KIT_ID,
+      workspaceIds: [WS_A],
     });
     expect(usageTx.workspace.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { defaultBrandKitId: KIT_ID, id: { in: [WS_A] } } })
@@ -192,6 +217,27 @@ describe("writeAvailability", () => {
       data: [{ brandKitId: KIT_ID, workspaceId: WS_A }],
       skipDuplicates: true,
     });
+    // What doesn't count as use there (archived workflows, older versions) moves to the default kit.
+    expect(moveWorkflowSteps).toHaveBeenCalledWith(asTx, {
+      organizationId: ORG_ID,
+      brandKitId: KIT_ID,
+      toBrandKitId: null,
+      workspaceIds: [WS_B],
+    });
+  });
+
+  test("narrowing is refused while a workflow in a workspace it leaves uses the kit, and nothing moves", async () => {
+    usageTx.brandKitWorkspace.findMany.mockResolvedValue([{ workspaceId: WS_B }]);
+    vi.mocked(readWorkflowUsage).mockResolvedValueOnce({
+      workflows: [{ id: "w1", name: "Thanks", workspaceId: WS_B, workspaceName: "B" }],
+      workflowCount: 1,
+    });
+
+    await expect(write("workspaces", [WS_A])).rejects.toMatchObject({
+      usage: { workflowCount: 1, surveyCount: 0 },
+    });
+    expect(moveWorkflowSteps).not.toHaveBeenCalled();
+    expect(usageTx.brandKitWorkspace.deleteMany).not.toHaveBeenCalled();
   });
 
   test("narrowing from all workspaces is refused while a workspace it leaves still uses the kit", async () => {
@@ -237,11 +283,12 @@ describe("getBrandKitWorkspaces", () => {
     await expect(getBrandKitWorkspaces(ORG_ID, KIT_ID)).rejects.toBeInstanceOf(BrandKitNotFoundError);
   });
 
-  test("lists every workspace, whether the kit is available there, its default kit and surveys using the kit", async () => {
+  test("lists every workspace, whether the kit is available there, its default kit and surveys and workflows using the kit", async () => {
     vi.mocked(prisma.brandKit.findFirst).mockResolvedValue({
       availability: "workspaces",
       workspaces: [{ workspaceId: WS_B }],
     } as never);
+    vi.mocked(countBrandKitWorkflowsByWorkspace).mockResolvedValueOnce(new Map([[WS_B, 4]]));
 
     expect(await getBrandKitWorkspaces(ORG_ID, KIT_ID)).toEqual([
       {
@@ -250,8 +297,9 @@ describe("getBrandKitWorkspaces", () => {
         isAvailable: false,
         defaultBrandKit: { id: KIT_ID, name: "Kit" },
         surveyCount: 2,
+        workflowCount: 0,
       },
-      { id: WS_B, name: "B", isAvailable: true, defaultBrandKit: null, surveyCount: 0 },
+      { id: WS_B, name: "B", isAvailable: true, defaultBrandKit: null, surveyCount: 0, workflowCount: 4 },
     ]);
   });
 

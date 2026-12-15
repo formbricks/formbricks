@@ -94,3 +94,35 @@ export const createExcelExportLabels = (translations: readonly TFunction[]): TEx
     },
   };
 };
+
+// Types a row cannot make: a picture selection needs images, a booking needs a Cal.com account.
+export const UNADDABLE_TYPES = new Set<TSurveyElementTypeEnum>([
+  TSurveyElementTypeEnum.PictureSelection,
+  TSurveyElementTypeEnum.Cal,
+]);
+
+const SCALE_TYPES = new Set<TSurveyElementTypeEnum>([
+  TSurveyElementTypeEnum.Rating,
+  TSurveyElementTypeEnum.NPS,
+  TSurveyElementTypeEnum.CSAT,
+  TSurveyElementTypeEnum.CES,
+]);
+
+// Which element types carry each field a row may add.
+export const PROPERTY_TYPES: Record<
+  TExcelExportAddableProperty,
+  ReadonlySet<TSurveyElementTypeEnum> | "all"
+> = {
+  subheader: "all",
+  placeholder: new Set([TSurveyElementTypeEnum.OpenText]),
+  label: new Set([TSurveyElementTypeEnum.Consent]),
+  lowerLabel: SCALE_TYPES,
+  upperLabel: SCALE_TYPES,
+  ctaButtonLabel: new Set([TSurveyElementTypeEnum.CTA]),
+};
+
+export const CHOICE_TYPES = new Set<TSurveyElementTypeEnum>([
+  TSurveyElementTypeEnum.MultipleChoiceSingle,
+  TSurveyElementTypeEnum.MultipleChoiceMulti,
+  TSurveyElementTypeEnum.Ranking,
+]);

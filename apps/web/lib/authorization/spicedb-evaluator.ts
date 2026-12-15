@@ -19,9 +19,10 @@ import {
   type TAuthorizationResourceType,
 } from "./contract";
 import type { AuthorizationEvaluator } from "./evaluator";
+import { checkMcpKnowledgeGraphPermission, isMcpKnowledgeGraphCheck } from "./mcp-knowledge-graph";
 import { isMcpReachMissingFromSchema, toMcpGrantSubject } from "./mcp-reach";
 import { getSpicedbObjectType } from "./object-type";
-import { isPermissionMissingFromSchema } from "./schema-drift";
+import { isKnowledgeGraphDefinitionMissingFromSchema, isPermissionMissingFromSchema } from "./schema-drift";
 import {
   type TPendingPrivateSurveyPolicy,
   type TResolvedAuthorizationScope,
@@ -262,6 +263,9 @@ export const checkSpicedbPermissionAtScope = async <TAction extends TAuthorizati
 
   const mcpGrant = getMcpGrantForActor(actor);
   try {
+    if (isMcpKnowledgeGraphCheck(actor, resource)) {
+      return await checkMcpKnowledgeGraphPermission(actor, action, resource);
+    }
     if (checks.length > 1) return await checkAnyOf(actor, checks, mcpGrant);
     return mcpGrant
       ? await checkWithinMcpGrant(actor, check, mcpGrant)
@@ -276,7 +280,12 @@ export const checkSpicedbPermissionAtScope = async <TAction extends TAuthorizati
     // The previous release's schema lacks `mcp_reach`: the grant reaches nothing until it is applied,
     // exactly as the list lookups treat it.
     const reachMissing = mcpGrant !== null && isMcpReachMissingFromSchema(error);
-    if (!reachMissing && !isPermissionMissingFromSchema(error, check.permission)) throw error;
+    const graphMissing = isKnowledgeGraphDefinitionMissingFromSchema(
+      error,
+      getSpicedbObjectType(check.resource.type)
+    );
+    if (!reachMissing && !graphMissing && !isPermissionMissingFromSchema(error, check.permission))
+      throw error;
     if (reachMissing) recordMcpReachDenied();
     logger.warn(
       {
@@ -370,7 +379,7 @@ export const spicedbEvaluator: AuthorizationEvaluator = {
     if (scope) return checkSpicedbPermissionAtScope(actor, action, resource, scope);
     // Nothing to check against (an id that doesn't exist): under a grant it must read like an id outside
     // the grant, or the difference would tell a client what exists beyond it.
-    if (getMcpGrantForActor(actor)) recordMcpReachDenied();
+    if (getMcpGrantForActor(actor) || isMcpKnowledgeGraphCheck(actor, resource)) recordMcpReachDenied();
     return false;
   },
 };

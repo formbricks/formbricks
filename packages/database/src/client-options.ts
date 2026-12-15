@@ -19,9 +19,13 @@ import { DEFAULT_POOL_ACQUIRE_TIMEOUT_MS, MAX_TIMER_MS, createPrismaPgAdapter } 
  * `Response.calBookings` (the details a Cal.com element reported) is omitted for the opposite reason: it is
  * a public field, but only the webhook body and `/api/v3/responses` carry it, so the v1 and v2 payloads
  * stay exactly what they were. Those two readers select it explicitly.
+ *
+ * `Response.inviteId` (the survey invite whose link created the response, ADR 0094) is kept out of every
+ * response payload until the reads that publish it are built (ADR 0079): v1 and v2 reads return every
+ * column of a response, so without this they would grow a field on the day the column exists.
  */
 export const PRISMA_GLOBAL_OMIT = {
-  response: { ingestFlags: true, notShown: true, calBookings: true },
+  response: { ingestFlags: true, notShown: true, calBookings: true, inviteId: true },
 } as const;
 
 /**

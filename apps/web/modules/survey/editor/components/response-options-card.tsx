@@ -29,6 +29,7 @@ import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-err
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import { Slider } from "@/modules/ui/components/slider";
+import { FeatureUpsellInline } from "@/modules/upsell/components/feature-upsell-context";
 
 interface ResponseOptionsCardProps {
   localSurvey: TSurvey;
@@ -531,6 +532,13 @@ export const ResponseOptionsCard = ({
                 </Alert>
               </div>
             </AdvancedOptionToggle>
+          )}
+          {!isSpamProtectionAllowed && (
+            <FeatureUpsellInline
+              feature="spam-protection"
+              title={t("workspace.surveys.edit.enable_spam_protection")}
+              description={t("workspace.surveys.edit.spam_protection_upsell_description")}
+            />
           )}
 
           {localSurvey.type === "link" && (

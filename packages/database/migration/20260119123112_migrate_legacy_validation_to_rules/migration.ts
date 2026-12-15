@@ -58,16 +58,15 @@ export const migrateLegacyValidationToRules: MigrationScript = {
 
     for (const survey of surveysNeedingMigration) {
       // Deep clone blocks to avoid mutating original
-      const blocksCopy = JSON.parse(JSON.stringify(survey.blocks)) as SurveyRecord["blocks"];
+      const blocksCopy = structuredClone(survey.blocks);
 
       // Migrate blocks - if this fails, the entire transaction will roll back
       try {
         migrateSurveyBlocks(blocksCopy);
       } catch (error) {
         logger.error(error, `Failed to migrate survey ${survey.id}`);
-        throw new Error(
-          `Migration failed for survey ${survey.id}: ${error instanceof Error ? error.message : String(error)}`
-        );
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(`Migration failed for survey ${survey.id}: ${reason}`, { cause: error });
       }
 
       updates.push({
@@ -122,9 +121,10 @@ export const migrateLegacyValidationToRules: MigrationScript = {
           logger.info(`Progress: ${updatedCount.toString()}/${updates.length.toString()} surveys updated`);
         } catch (error) {
           logger.error(error, `Failed to update survey batch starting at index ${i.toString()}`);
-          throw new Error(
-            `Database batch update failed at index ${i.toString()}: ${error instanceof Error ? error.message : String(error)}`
-          );
+          const reason = error instanceof Error ? error.message : String(error);
+          throw new Error(`Database batch update failed at index ${i.toString()}: ${reason}`, {
+            cause: error,
+          });
         }
       }
 

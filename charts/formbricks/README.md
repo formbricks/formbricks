@@ -1,6 +1,6 @@
 # formbricks
 
-![Version: 6.0.0](https://img.shields.io/badge/Version-6.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.0.0](https://img.shields.io/badge/AppVersion-6.0.0-informational?style=flat-square)
+![Version: 6.2.7](https://img.shields.io/badge/Version-6.2.7-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.2.7](https://img.shields.io/badge/AppVersion-6.2.7-informational?style=flat-square)
 
 A Helm chart for Formbricks with PostgreSQL, Valkey
 
@@ -375,7 +375,7 @@ Cube is part of the baseline Formbricks v5 stack and is deployed by this chart b
 ### Cube container security context
 
 `cube.containerSecurityContext` defaults to a read-only root filesystem, `runAsNonRoot`, `runAsUser: 1000`, no
-privilege escalation, and all capabilities dropped. Without Cube Store (the chart's in-memory cache and queue
+privilege escalation, all capabilities dropped, and the `RuntimeDefault` seccomp profile. Without Cube Store (the chart's in-memory cache and queue
 driver), Cube writes nothing to its own filesystem, so the chart mounts no writable volumes. This holds for the
 bundled image and for upstream `cubejs/cube` releases.
 
@@ -931,6 +931,57 @@ Upgrading from a chart that did not render the web container context:
   Keep the migration Job enabled so startup migrations are skipped, or set
   `deployment.containerSecurityContext.readOnlyRootFilesystem: false` for startup migrations on an older image.
 
+## Pod Security Standards
+
+The `restricted` Pod Security Standard requires a seccomp profile on every Pod. The chart defaults to
+`RuntimeDefault`, the container runtime's default seccomp filter, at two levels:
+
+- `deployment.securityContext.seccompProfile` sets it at the Pod level for the web Deployment, the migration Job
+  and the AuthZed initialization Job, so it also covers their init containers (`wait-for-database`) and any
+  sidecars you add. The migration Job takes no container-level context, so the Pod level is the one place that
+  reaches both of its containers.
+- `cube.containerSecurityContext.seccompProfile` sets it on the Cube container, next to Cube's other container
+  defaults.
+
+The Formbricks image runs under Docker's default seccomp profile in every Docker Compose install, and
+`RuntimeDefault` in containerd and CRI-O is derived from the same profile. To use a custom profile, set the type to
+`Localhost` and set `localhostProfile`; to switch the filter off, set the type to `Unconfined`; to leave seccomp to
+the cluster (for example a kubelet `--seccomp-default`), set `seccompProfile` to `null`:
+
+```yaml
+deployment:
+  securityContext:
+    seccompProfile:
+      type: Localhost
+      localhostProfile: profiles/formbricks.json
+```
+
+Upgrading from a chart without these defaults: the web Pod, the migration and AuthZed initialization Jobs and
+Cube start with the seccomp filter on. Your `deployment.securityContext` values are merged over the default, so
+setting other fields keeps the profile. A custom image or sidecar that needs a syscall the runtime's default
+profile blocks fails with `EPERM`; set a `Localhost` profile that allows it, or `Unconfined`.
+
+With default values, these workloads meet `restricted`:
+
+- the web Deployment
+- the AuthZed initialization Job
+- Cube
+- the bundled PostgreSQL, the SpiceDB operator and the SpiceDB database bootstrap Job
+- taxonomy, when enabled
+- the online upgrade Job, when `upgrade.mode` selects it
+
+These don't, and need a namespace exemption or a less strict level:
+
+- the migration Job: it keeps a writable root and the image's default user, and sets no container-level controls
+  (see [Migration Job compatibility rollback](#migration-job-compatibility-rollback)).
+- Hub API and its init containers, Hub worker and the Hub migration Job: their security contexts are fixed in
+  the templates and set no seccomp profile and no `allowPrivilegeEscalation: false`. Hub API and Hub worker also
+  keep their capabilities.
+- the opt-in Hub embedding backfill Job.
+- the bundled Valkey (`redis.master.podSecurityContext` and `containerSecurityContext` default to `{}`).
+- the SpiceDB cluster Pods the operator creates, the self-hosted embeddings workloads, and the bundled vLLM and
+  Envoy Gateway subcharts: their security settings come from the operator or the upstream charts.
+
 ## Values
 
 | Key                                                                | Type   | Default                                                                     | Description                                               |
@@ -1009,7 +1060,7 @@ Upgrading from a chart that did not render the web container context:
 | deployment.resources.requests.cpu                                  | string | `"1"`                                                                       |                                                           |
 | deployment.resources.requests.memory                               | string | `"1Gi"`                                                                     |                                                           |
 | deployment.revisionHistoryLimit                                    | int    | `2`                                                                         |                                                           |
-| deployment.securityContext                                         | object | `{}`                                                                        |                                                           |
+| deployment.securityContext.seccompProfile.type                     | string | `"RuntimeDefault"`                                                          | Pod seccomp profile for the web Pod and the migration and AuthZed initialization Jobs. |
 | deployment.strategy.type                                           | string | `"RollingUpdate"`                                                           |                                                           |
 | deployment.terminationGracePeriodSeconds                           | int    | `30`                                                                        | Time allowed for graceful Pod shutdown; must exceed any preStop drain. |
 | deployment.tolerations                                             | list   | `[]`                                                                        |                                                           |
@@ -1108,7 +1159,7 @@ Upgrading from a chart that did not render the web container context:
 | hub.image.pullPolicy                                               | string | `"IfNotPresent"`                                                            |                                                           |
 | hub.image.repository                                               | string | `"ghcr.io/formbricks/hub"`                                                  |                                                           |
 | hub.image.tag                                                      | string | `"0.14.3"`                                                                  | Fallback when digest is empty.                            |
-| hub.migration.activeDeadlineSeconds                                | int    | `900`                                                                       |                                                           |
+| hub.migration.activeDeadlineSeconds                                | int    | `3600`                                                                      | All attempts together; Helm's `--timeout` also applies.   |
 | hub.migration.backoffLimit                                         | int    | `3`                                                                         |                                                           |
 | hub.migration.ttlSecondsAfterFinished                              | int    | `300`                                                                       |                                                           |
 | hub.migration.waitForFormbricksMigration.enabled                   | bool   | `true`                                                                      |                                                           |
@@ -1219,7 +1270,7 @@ Upgrading from a chart that did not render the web container context:
 | redis.enabled                                                      | bool   | `true`                                                                      |                                                           |
 | redis.externalRedisUrl                                             | string | `""`                                                                        |                                                           |
 | redis.fullnameOverride                                             | string | `"formbricks-redis"`                                                        |                                                           |
-| redis.image.digest                                                 | string | `"sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8"` |                                                           |
+| redis.image.digest                                                 | string | `"sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91"` |                                                           |
 | redis.image.pullPolicy                                             | string | `"IfNotPresent"`                                                            |                                                           |
 | redis.image.repository                                             | string | `"valkey/valkey"`                                                           |                                                           |
 | redis.image.tag                                                    | string | `""`                                                                        |                                                           |

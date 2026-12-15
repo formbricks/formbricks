@@ -1,0 +1,55 @@
+post:
+  operationId: revokeSurveyInviteV3
+  summary: Revoke a survey invite
+  description: >-
+    Ends an invite: its link stops working at once, also for a respondent halfway through, whose next
+    save is refused. Works on a created, opened, started or expired invite; a completed invite answers
+    **409** `invalid_invite_state`. Revoking is final and keeps the external reference taken. A repeat
+    returns the same invite and changes nothing. Takes no body. Needs write on the workspace and on the
+    survey.
+  tags:
+    - V3 Survey Invites
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - $ref: ../components/parameters/SurveyInviteIdPath.yml
+  responses:
+    "200":
+      description: Survey invite revoked
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SurveyInvite.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      $ref: ../components/responses/V3InvalidInviteState.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

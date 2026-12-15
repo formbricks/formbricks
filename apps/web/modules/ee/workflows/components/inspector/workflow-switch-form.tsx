@@ -15,6 +15,7 @@ import {
   isTypedValue,
 } from "@/modules/ee/workflows/lib/choice-conditions";
 import {
+  getBooleanValueOptions,
   getTypeHintLookup,
   isListOperator,
   isPresenceOperator,
@@ -90,6 +91,7 @@ export const WorkflowSwitchForm = ({ node, isEditable, onChange }: Readonly<Work
   const survey = useBoundTriggerSurvey();
   // A choice question's cases pick its choices, stored by id (DC11), as the survey flow editor does.
   const choiceQuestion = getChoiceQuestion(left.path, survey);
+  const isBooleanLeft = typeHintOf(left.path) === "boolean";
   const operatorOptionsFor = (operator: string) =>
     getVariableOperatorOptions({ path: left.path, operator, survey, typeHint: typeHintOf(left.path), t });
 
@@ -254,11 +256,14 @@ export const WorkflowSwitchForm = ({ node, isEditable, onChange }: Readonly<Work
                     <InputCombobox
                       id={`switch-${node.id}-case-${switchCase.id}-value`}
                       aria-label={valueLabel}
-                      withInput
+                      // A yes/no Variable picks True or False instead of typing "true".
+                      withInput={!isBooleanLeft}
                       clearable
                       showSearch={false}
                       inputProps={{ placeholder: t("workspace.surveys.edit.select_or_type_value") }}
-                      groupedOptions={variableOptions}
+                      groupedOptions={
+                        isBooleanLeft ? getBooleanValueOptions(t, variableOptions) : variableOptions
+                      }
                       value={right?.value ?? ""}
                       disabled={!isEditable}
                       onChangeValue={(value, option) =>

@@ -11,7 +11,7 @@ import {
   SmartphoneIcon,
   SunIcon,
 } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { CREATIVE_ROOT_CLASS, type TCreativeStyle } from "@formbricks/creatives";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
@@ -21,6 +21,7 @@ import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
 import { NumberStepper } from "@/modules/ui/components/number-stepper";
+import { OverridableField } from "@/modules/ui/components/overridable-field";
 import {
   Select,
   SelectContent,
@@ -80,50 +81,6 @@ const toFontChoice = (pageFont: boolean | null | undefined): TFontChoice => {
 };
 
 const isFontChoice = (value: string): value is TFontChoice => value in FONT_CHOICE_VALUES;
-
-/** A field whose value can be handed back to the workspace look, or on phone to the desktop value. */
-const OverridableField = ({
-  label,
-  htmlFor,
-  hint,
-  resetLabel,
-  onReset,
-  children,
-}: Readonly<{
-  label: string;
-  htmlFor?: string;
-  /** Shown while the field follows the workspace or the desktop value. */
-  hint: string;
-  resetLabel: string;
-  /** Present while the field is set here. */
-  onReset?: () => void;
-  children: ReactNode;
-}>) => (
-  <div className="space-y-1.5">
-    <div className="flex min-h-5 items-center justify-between gap-2">
-      <label htmlFor={htmlFor} className="text-sm font-medium text-slate-700">
-        {label}
-      </label>
-      {onReset ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-5 text-slate-500"
-          onClick={onReset}
-          aria-label={resetLabel}
-          title={resetLabel}>
-          <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-        </Button>
-      ) : (
-        <span className="truncate text-xs text-slate-400" title={hint}>
-          {hint}
-        </span>
-      )}
-    </div>
-    {children}
-  </div>
-);
 
 const DeviceSwitch = ({
   device,

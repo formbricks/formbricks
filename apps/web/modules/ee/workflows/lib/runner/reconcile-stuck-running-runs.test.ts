@@ -7,11 +7,12 @@ import {
   reconcileStuckRunningWorkflowRuns,
 } from "./reconcile-stuck-running-runs";
 
-const { runFindMany, runUpdateMany, logUpdateMany, logFindMany } = vi.hoisted(() => ({
+const { runFindMany, runUpdateMany, logUpdateMany, logFindMany, queryRaw } = vi.hoisted(() => ({
   runFindMany: vi.fn(),
   runUpdateMany: vi.fn(),
   logUpdateMany: vi.fn(),
   logFindMany: vi.fn(),
+  queryRaw: vi.fn(),
 }));
 const { warn, error } = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn() }));
 const prismaMock = vi.hoisted(() => {
@@ -19,10 +20,12 @@ const prismaMock = vi.hoisted(() => {
     workflowRun: { findMany: typeof runFindMany; updateMany: typeof runUpdateMany };
     workflowRunLog: { updateMany: typeof logUpdateMany; findMany: typeof logFindMany };
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown>;
+    $queryRaw: typeof queryRaw;
   } = {
     workflowRun: { findMany: runFindMany, updateMany: runUpdateMany },
     workflowRunLog: { updateMany: logUpdateMany, findMany: logFindMany },
     $transaction: async (fn) => fn(prisma),
+    $queryRaw: queryRaw,
   };
   return prisma;
 });
@@ -31,70 +34,48 @@ vi.mock("@formbricks/database", () => ({ prisma: prismaMock }));
 vi.mock("@formbricks/logger", () => ({ logger: { warn, error } }));
 
 const NOW = new Date("2026-07-01T12:00:00.000Z");
-// Stale threshold is 1h (see reconcile-constants). 2h since the last executor write → abandoned.
-const stale = new Date(NOW.getTime() - 2 * 60 * 60 * 1000);
 
-const runRow = (id: string, updatedAt: Date) => ({
+// Which runs and rows each sweep picks, and what it leaves on them, is proven against Postgres in
+// reconcile-runs.integration.test.ts. These cover what a database can't easily stage: one run or row
+// failing to write in the middle of a batch.
+
+const runRow = (id: string, logs: { id: string; stepType: string; output: object }[] = []) => ({
   id,
   workflowId: `wf_${id}`,
   workspaceId: `ws_${id}`,
-  startedAt: new Date(updatedAt.getTime() - 60 * 1000),
-  updatedAt,
+  startedAt: new Date(NOW.getTime() - 10 * 60 * 1000),
+  updatedAt: new Date(NOW.getTime() - 9 * 60 * 1000),
   triggerType: "response.completed",
   attempt: 3,
+  logs,
 });
 
-const reconcile = () => reconcileStuckRunningWorkflowRuns({ now: NOW });
+const reconcile = () => reconcileStuckRunningWorkflowRuns({ now: NOW, timeLimitMs: 5 * 60 * 1000 });
 
 beforeEach(() => {
   vi.clearAllMocks();
   runUpdateMany.mockResolvedValue({ count: 1 }); // claimed the run for failure
-  logUpdateMany.mockResolvedValue({ count: 2 }); // two orphaned steps skipped
+  logUpdateMany.mockResolvedValue({ count: 1 });
 });
 
 describe("reconcileStuckRunningWorkflowRuns", () => {
-  test("scopes the scan to running, non-dry-run runs stale past the threshold, oldest first and bounded", async () => {
-    runFindMany.mockResolvedValue([]);
-
-    await reconcile();
-
-    const args = runFindMany.mock.calls[0][0];
-    expect(args.where).toMatchObject({ status: "running", isDryRun: false });
-    expect(args.where.updatedAt.lt).toEqual(new Date(NOW.getTime() - 60 * 60 * 1000));
-    expect(args.orderBy).toEqual({ updatedAt: "asc" });
-    expect(args.take).toBe(250);
-  });
-
-  test("recovers a stale run: marks it failed (status-guarded) and skips its orphaned running steps", async () => {
-    runFindMany.mockResolvedValue([runRow("run1", stale)]);
+  test("reports a run it failed as interrupted, or by the time limit, like the runner does", async () => {
+    runFindMany.mockResolvedValue([
+      runRow("cut", [{ id: "log1", stepType: "send_email", output: {} }]),
+      runRow("late"),
+    ]);
 
     const result = await reconcile();
 
-    expect(runUpdateMany).toHaveBeenCalledWith({
-      where: { id: "run1", workspaceId: "ws_run1", status: "running" },
-      data: expect.objectContaining({ status: "failed", lastErrorAt: NOW, finishedAt: NOW }),
-    });
-    expect(logUpdateMany).toHaveBeenCalledWith({
-      where: { runId: "run1", status: "running" },
-      data: expect.objectContaining({ status: "skipped", finishedAt: NOW }),
-    });
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ scanned: 1, recovered: 1, stepsSkipped: 2 });
-    // This reconciler is a writer of a terminal `failed`, so the run reaches `workflow_run_failed`
-    // as well as the snapshot's `runs_24h_failed`; without it the two disagree by exactly the
-    // infrastructure failures.
-    expect(mockCaptureWorkflowRunFailed).toHaveBeenCalledWith({
-      runId: "run1",
-      workflowId: "wf_run1",
-      workspaceId: "ws_run1",
-      triggerType: "response.completed",
-      errorKind: "abandoned_mid_execution",
-      attempt: 3,
-    });
+    expect(result).toEqual({ scanned: 2, recovered: 2, stepsSkipped: 1 });
+    expect(mockCaptureWorkflowRunFailed.mock.calls.map(([facts]) => [facts.runId, facts.errorKind])).toEqual([
+      ["cut", "interrupted"],
+      ["late", "time_limit"],
+    ]);
   });
 
   test("leaves a run that lost the status-guard race untouched (owner finalized it concurrently)", async () => {
-    runFindMany.mockResolvedValue([runRow("run1", stale)]);
+    runFindMany.mockResolvedValue([runRow("run1", [{ id: "log1", stepType: "send_email", output: {} }])]);
     runUpdateMany.mockResolvedValue({ count: 0 }); // run no longer `running`
 
     const result = await reconcile();
@@ -106,38 +87,17 @@ describe("reconcileStuckRunningWorkflowRuns", () => {
     expect(result).toEqual({ scanned: 1, recovered: 0, stepsSkipped: 0 });
   });
 
-  test("recovers a run that crashed before its first step was claimed (no running steps to skip)", async () => {
-    runFindMany.mockResolvedValue([runRow("run1", stale)]);
-    logUpdateMany.mockResolvedValue({ count: 0 });
-
-    const result = await reconcile();
-
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ scanned: 1, recovered: 1, stepsSkipped: 0 });
-  });
-
   test("isolates a per-run recovery failure and continues the sweep", async () => {
-    runFindMany.mockResolvedValue([runRow("bad", stale), runRow("good", stale)]);
+    runFindMany.mockResolvedValue([
+      runRow("bad", [{ id: "log1", stepType: "send_email", output: {} }]),
+      runRow("good", [{ id: "log2", stepType: "send_email", output: {} }]),
+    ]);
     runUpdateMany.mockRejectedValueOnce(new Error("db down")).mockResolvedValue({ count: 1 });
-    logUpdateMany.mockResolvedValue({ count: 1 });
 
     const result = await reconcile();
 
     expect(error).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ scanned: 2, recovered: 1, stepsSkipped: 1 });
-  });
-
-  test("still counts the run as recovered when the step-skip write fails after a won claim", async () => {
-    // The documented cosmetic gap: run already marked failed, step flip dies. The failed run is
-    // unreachable (terminal-status guard), so the sweep just logs and moves on — no retry, no warn.
-    runFindMany.mockResolvedValue([runRow("run1", stale)]);
-    logUpdateMany.mockRejectedValueOnce(new Error("db down"));
-
-    const result = await reconcile();
-
-    expect(error).toHaveBeenCalledTimes(1);
-    expect(warn).not.toHaveBeenCalled();
-    expect(result).toEqual({ scanned: 1, recovered: 1, stepsSkipped: 0 });
   });
 
   test("does nothing when there are no stuck running runs", async () => {
@@ -156,45 +116,12 @@ describe("failStuckSendingHttpRequests", () => {
     id,
     runId: `run_${id}`,
     stepId: "call",
+    hasSlot: true,
     output: { mode: "dont_wait", delivery: "sending", request: { method: "POST", url: "https://x.example" } },
   });
 
-  test("finds Don't wait HTTP requests still sending after an hour, oldest first and bounded", async () => {
-    logFindMany.mockResolvedValue([]);
-
-    await failStuckSendingHttpRequests({ now: NOW });
-
-    const args = logFindMany.mock.calls[0][0];
-    expect(args.where).toMatchObject({
-      status: "running",
-      stepType: "http_request",
-      output: { path: ["delivery"], equals: "sending" },
-    });
-    expect(args.where.startedAt.lt).toEqual(new Date(NOW.getTime() - 60 * 60 * 1000));
-    expect(args.orderBy).toEqual({ startedAt: "asc" });
-    expect(args.take).toBe(250);
-  });
-
-  test("marks each one failed, keeping what it recorded and guarded on still running", async () => {
-    logFindMany.mockResolvedValue([sendingRow("log1")]);
-    logUpdateMany.mockResolvedValue({ count: 1 });
-
-    const result = await failStuckSendingHttpRequests({ now: NOW });
-
-    expect(logUpdateMany).toHaveBeenCalledWith({
-      where: { id: "log1", status: "running" },
-      data: {
-        status: "failed",
-        error: expect.stringMatching(/hour/),
-        finishedAt: NOW,
-        output: { ...sendingRow("log1").output, delivery: "failed" },
-      },
-    });
-    expect(result).toEqual({ scanned: 1, failed: 1 });
-  });
-
   test("logs a database error by name and code, never its message, and goes on with the batch", async () => {
-    logFindMany.mockResolvedValue([sendingRow("log1"), sendingRow("log2")]);
+    queryRaw.mockResolvedValue([sendingRow("log1"), sendingRow("log2")]);
     // A Prisma message can quote the values it tried to write, here the step's recorded request.
     const dbError = new Prisma.PrismaClientKnownRequestError("value too long: https://x.example/secret", {
       code: "P2000",
@@ -217,7 +144,7 @@ describe("failStuckSendingHttpRequests", () => {
   });
 
   test("lets an unexpected error through instead of swallowing it", async () => {
-    logFindMany.mockResolvedValue([sendingRow("log1")]);
+    queryRaw.mockResolvedValue([sendingRow("log1")]);
     logUpdateMany.mockRejectedValueOnce(new TypeError("boom"));
 
     await expect(failStuckSendingHttpRequests({ now: NOW })).rejects.toThrow("boom");

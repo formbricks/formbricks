@@ -55,7 +55,7 @@ There is no browser health or administration page. Use the release-matched opera
 | `AUTHZED_CONSISTENCY`        | Authorization read consistency                                        | `fully_consistent`                                  |
 | `AUTHZED_DATABASE_PASSWORD`  | Password for bundled Docker's dedicated `spicedb` PostgreSQL role     | No default in bundled mode                          |
 | `SPICEDB_DATASTORE_CONN_URI` | Full PostgreSQL URI for external Docker SpiceDB migration and runtime | Required with the external Compose override         |
-| `SPICEDB_IMAGE_REF`          | Reviewed override used by both Docker migration and server services   | `authzed/spicedb:v1.56.2`                           |
+| `SPICEDB_IMAGE_REF`          | Reviewed override used by both Docker migration and server services   | `authzed/spicedb:v1.57.1`                           |
 
 `AUTHZED_ENABLED` and `AUTHZED_INSECURE` accept `true`, `false`, `1`, and `0`. The endpoint must contain an
 explicit port and no scheme, path, query, credentials, or whitespace. Examples include `spicedb:50051`,
@@ -233,6 +233,16 @@ kubectl exec -n formbricks deployment/formbricks -- formbricks-authzed upgrade c
 
 Replace the namespace and deployment name if you override them. These commands execute inside the existing
 application pod and do not require exposing PostgreSQL or SpiceDB.
+
+When the pre-upgrade check blocks, its hook Job fails on its first attempt and stays in the namespace until the
+next upgrade replaces it, so you can read the reason:
+
+```bash
+kubectl logs -n formbricks job/formbricks-authzed-initialize
+```
+
+Helm 3 and Helm 4.1.1 or later fail the upgrade as soon as a hook Job fails. Helm 4.0.x and 4.1.0 wait for
+the full `--timeout` instead, so upgrade Helm before you upgrade Formbricks.
 
 ## Upgrade an existing installation to v6
 

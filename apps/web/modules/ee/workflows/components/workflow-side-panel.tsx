@@ -4,6 +4,7 @@ import { PanelLeftCloseIcon, PanelLeftOpenIcon, PanelRightCloseIcon, PanelRightO
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import type { TBadgeType } from "@/modules/ee/workflows/lib/display";
 import { Button } from "@/modules/ui/components/button";
 
 type TPanelSide = "left" | "right";
@@ -47,7 +48,8 @@ export const WorkflowPanelPill = ({
   /** Without one, the status dot leads the label. */
   icon?: ReactNode;
   label: string;
-  status?: "success" | "error" | "gray";
+  /** The colour of the status badge it restates (a run's or a step's), so dot and badge agree. */
+  status?: TBadgeType;
   onExpand: () => void;
 }>) => {
   const { t } = useTranslation();
@@ -77,13 +79,14 @@ export const WorkflowPanelPill = ({
   );
 };
 
-const PillStatusDot = ({ status }: Readonly<{ status: "success" | "error" | "gray" }>) => (
+const PillStatusDot = ({ status }: Readonly<{ status: TBadgeType }>) => (
   <span
     aria-hidden="true"
     className={cn(
       "size-2 shrink-0 rounded-full",
       status === "success" && "bg-emerald-500",
       status === "error" && "bg-red-500",
+      status === "warning" && "bg-amber-400",
       status === "gray" && "bg-slate-300"
     )}
   />

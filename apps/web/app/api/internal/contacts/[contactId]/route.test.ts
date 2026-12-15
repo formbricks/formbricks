@@ -43,7 +43,7 @@ vi.mock("@/modules/ee/contacts/lib/contacts", async () => {
     ContactInSharedDirectoryError: class extends Refusal {
       constructor() {
         super(
-          "This contact is in a contact directory that other workspaces use, or has responses in another workspace, so it can't be deleted."
+          "This contact is in a contact directory that other workspaces use, or has responses or survey invites in another workspace, so it can't be deleted."
         );
       }
     },

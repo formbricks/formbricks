@@ -90,6 +90,8 @@ export const ALLOW_WORKFLOW_PLAIN_HTTP = isSelfHostedSwitchOn(env.DANGEROUSLY_AL
 export const WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT = env.WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT;
 export const WORKFLOW_WEBHOOK_ORG_CALLS_PER_MINUTE = env.WORKFLOW_WEBHOOK_ORG_CALLS_PER_MINUTE;
 export const EMAIL_RATE_LIMIT_MULTIPLIER = env.EMAIL_RATE_LIMIT_MULTIPLIER;
+// ENG-7865: live app surveys the client environment endpoint sends per workspace (older SDKs only).
+export const SDK_SURVEY_LIMIT = env.SDK_SURVEY_LIMIT;
 
 export const SLACK_CLIENT_SECRET = env.SLACK_CLIENT_SECRET;
 export const SLACK_CLIENT_ID = env.SLACK_CLIENT_ID;
@@ -284,8 +286,6 @@ export const DEBUG = env.DEBUG === "1";
 
 // Enterprise License constant
 export const ENTERPRISE_LICENSE_KEY = env.ENTERPRISE_LICENSE_KEY;
-
-export { ENTERPRISE_LICENSE_REQUEST_FORM_URL } from "@/modules/ee/license-check/lib/lite-license";
 
 export const REDIS_URL = env.REDIS_URL;
 export const RATE_LIMITING_DISABLED = env.RATE_LIMITING_DISABLED === "1";

@@ -1,0 +1,73 @@
+type: object
+description: >-
+  The kit's style for respondent emails (workflow Send email, follow-ups, the link-survey verification
+  email). Every field is named. `null` follows the kit's survey style, resolved each time an email is
+  built, except `footer` (no footer text) and `font` (the reader's system font).
+additionalProperties: false
+required:
+  - logo
+  - brand
+  - brandText
+  - cardBackground
+  - cardText
+  - canvasBackground
+  - canvasText
+  - footer
+  - font
+properties:
+  logo:
+    anyOf:
+      - $ref: ./BrandKitEmailLogo.yml
+      - type: "null"
+  brand:
+    $ref: ./BrandKitEmailColor.yml
+    description: The button and links.
+  brandText:
+    $ref: ./BrandKitEmailColor.yml
+    description: Text on the button.
+  cardBackground:
+    $ref: ./BrandKitEmailColor.yml
+  cardText:
+    $ref: ./BrandKitEmailColor.yml
+  canvasBackground:
+    $ref: ./BrandKitEmailColor.yml
+  canvasText:
+    $ref: ./BrandKitEmailColor.yml
+    description: Text around the card, such as the footer and the legal lines.
+  footer:
+    type:
+      - string
+      - "null"
+    maxLength: 10000
+    description: >-
+      Footer text as sanitized HTML: bold, italic, links to web addresses and line breaks only. `null`
+      for none.
+  font:
+    type:
+      - string
+      - "null"
+    enum:
+      - arial
+      - helvetica
+      - verdana
+      - tahoma
+      - trebuchet
+      - georgia
+      - times
+      - courier
+      - null
+    description: >-
+      An email-safe font, by key. It doesn't follow the survey style (survey fonts are web fonts mail
+      clients don't load): `null` is the reader's system font.
+example:
+  logo:
+    type: custom
+    url: https://cdn.example.com/aeg-email-logo.png
+  brand: "#cc0000"
+  brandText: null
+  cardBackground: null
+  cardText: null
+  canvasBackground: null
+  canvasText: null
+  footer: '<p><b>AEG</b> · <a href="https://aeg.example.com">aeg.example.com</a></p>'
+  font: georgia

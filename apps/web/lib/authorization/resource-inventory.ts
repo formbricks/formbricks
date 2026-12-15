@@ -78,6 +78,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   // `manage_access`, copied onto the membership on acceptance, deleted with the invite.
   InviteAttributeValue: "parent_derived_or_data_integrity",
   Language: "parent_derived_or_data_integrity",
+  KnowledgeGraph: "direct_authorization_resource",
+  KnowledgeGraphRevision: "parent_derived_or_data_integrity",
   // Member attributes (ENG-7468): keys and values are organization settings, read behind
   // `organization.manage` / `read_access` and written behind `manage_access`
   // (`app/api/v3/lib/organization-access.ts`); values are deleted with their membership.
@@ -114,10 +116,15 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   SurveyAttributeFilter: "parent_derived_or_data_integrity",
   SurveyEmbeddedData: "parent_derived_or_data_integrity",
   SurveyFollowUp: "parent_derived_or_data_integrity",
+  // Survey invites have no SpiceDB definition of their own: every read and write is authorized through
+  // the survey they belong to (`read` to list and read, `write` to create, change, revoke and delete).
+  SurveyInvite: "parent_derived_or_data_integrity",
   SurveyLanguage: "parent_derived_or_data_integrity",
   SurveyQuota: "parent_derived_or_data_integrity",
   SurveyTrigger: "parent_derived_or_data_integrity",
   Tag: "workspace_inherited_resource",
+  TaxonomyContextDelivery: "parent_derived_or_data_integrity",
+  TaxonomyContextDeliveryCursor: "authentication_or_application",
   TagsOnResponses: "parent_derived_or_data_integrity",
   Team: "direct_authorization_resource",
   TeamDashboard: "relationship_or_grant_source",
@@ -130,6 +137,7 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   WorkflowRun: "parent_derived_or_data_integrity",
   WorkflowRunLog: "parent_derived_or_data_integrity",
   WorkflowSample: "parent_derived_or_data_integrity",
+  WorkflowSchedule: "parent_derived_or_data_integrity",
   WorkflowSecret: "parent_derived_or_data_integrity",
   WorkflowVersion: "parent_derived_or_data_integrity",
   Workspace: "direct_authorization_resource",
@@ -170,6 +178,7 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   file: "workspace_inherited_resource",
   integration: "workspace_inherited_resource",
   invite: "authentication_or_application",
+  knowledgeGraph: "direct_authorization_resource",
   language: "parent_derived_or_data_integrity",
   mcpGrant: "relationship_or_grant_source",
   memberAttributeKey: "parent_derived_or_data_integrity",
@@ -183,7 +192,10 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   retentionRun: "parent_derived_or_data_integrity",
   segment: "workspace_inherited_resource",
   survey: "direct_authorization_resource",
+  // Authorized through the invite's survey, like its Prisma model above.
+  surveyInvite: "parent_derived_or_data_integrity",
   tag: "workspace_inherited_resource",
+  taxonomyTopic: "parent_derived_or_data_integrity",
   team: "direct_authorization_resource",
   twoFactorAuth: "authentication_or_application",
   user: "authentication_or_application",

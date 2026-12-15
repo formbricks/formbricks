@@ -26,6 +26,7 @@ import { Button } from "@/modules/ui/components/button";
 import { FileInput } from "@/modules/ui/components/file-input";
 import { Label } from "@/modules/ui/components/label";
 import { Switch } from "@/modules/ui/components/switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface PictureSelectionFormProps {
   readonly localSurvey: TSurvey;
@@ -117,19 +118,29 @@ export const PictureSelectionForm = ({
           />
         )}
         {isHidden && <HiddenOptionBadge className="absolute top-3 left-11 bg-white" />}
-        <button
-          type="button"
-          aria-label={t("workspace.surveys.edit.copy_option_id")}
-          title={`${t("workspace.surveys.edit.copy_option_id")}: ${choice.id}`}
-          data-testid="copy-option-id"
-          data-option-id={choice.id}
-          className="absolute right-2 bottom-2 flex cursor-pointer items-center rounded-md bg-slate-100 p-1 text-slate-700 opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100"
-          onClick={(e) => {
-            e.preventDefault();
-            void copyId(choice.id);
-          }}>
-          <CopyIcon className="size-3.5" />
-        </button>
+        <TooltipRenderer
+          triggerClass="absolute right-2 bottom-2"
+          tooltipContent={
+            <span className="flex flex-col">
+              <span>{t("workspace.surveys.edit.copy_option_id")}</span>
+              <span className="font-mono text-xs text-slate-500">{choice.id}</span>
+            </span>
+          }>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("workspace.surveys.edit.copy_option_id")}
+            data-testid="copy-option-id"
+            data-option-id={choice.id}
+            className="flex h-auto w-auto cursor-pointer items-center rounded-md bg-slate-100 p-1 text-slate-700 opacity-60 transition-opacity hover:opacity-100 not-disabled:not-aria-disabled:hover:bg-slate-100 focus-visible:opacity-100 [&_svg]:size-3.5"
+            onClick={(e) => {
+              e.preventDefault();
+              void copyId(choice.id);
+            }}>
+            <CopyIcon className="size-3.5" />
+          </Button>
+        </TooltipRenderer>
         <ImageAltTextButton
           label={label}
           hasAltText={Boolean(choice.imageAltText?.default?.trim())}

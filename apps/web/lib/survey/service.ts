@@ -25,6 +25,7 @@ import {
   ZSegmentSurveyIds,
   getSegmentFilterTreeBoundsViolation,
 } from "@formbricks/types/segment";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
   type TDeclaredFieldSource,
   describeDeclaredFieldNameErrors,
@@ -72,6 +73,7 @@ import {
   SurveyWriteAfterCommitError,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
@@ -84,6 +86,7 @@ import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
+import { holdSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
 import {
   assertAddedSegmentSurveyFiltersVisible,
   assertNoAddedPrivateSegmentReferences,
@@ -92,7 +95,9 @@ import {
   checkReferencedSegmentsForRecursion,
   getAddedSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
+import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { isSurveyIdTitleHeldByOtherSegment } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   assertNoLinkedCreatives,
@@ -479,6 +484,46 @@ export const getSurveys = reactCache(
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         logger.error(error, "Error getting surveys");
+        throw new DatabaseError(error.message);
+      }
+      throw error;
+    }
+  }
+);
+
+/**
+ * ENG-7961: the surveys a known set of ids references (e.g. a contact's activity), with the same workspace,
+ * archive and visibility filters as `getSurveys`, so the caller never loads the workspace's whole list.
+ */
+export const getSurveysByIds = reactCache(
+  async (
+    workspaceId: string,
+    surveyIds: string[],
+    /** ENG-3282: the caller's survey-visibility clause; see `lib/survey/visibility/predicate.ts`. */
+    visibleSurveyWhere: Prisma.SurveyWhereInput
+  ): Promise<TSurvey[]> => {
+    validateInputs([workspaceId, ZId], [surveyIds, ZId.array()]);
+
+    if (surveyIds.length === 0) return [];
+
+    try {
+      const surveysPrisma = await prisma.survey.findMany({
+        where: {
+          id: { in: surveyIds },
+          workspaceId,
+          archivedAt: null,
+          ...andVisibleSurveys(visibleSurveyWhere),
+        },
+        select: selectSurvey,
+        orderBy: {
+          updatedAt: "desc",
+        },
+      });
+
+      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey<TSurvey>(surveyPrisma));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        logger.error(loggableError(error), "Error getting surveys by ids");
         throw new DatabaseError(error.message);
       }
       throw error;
@@ -910,7 +955,7 @@ const assertDateFormatsAreEditable = async (
   updatedSurvey: TSurvey
 ): Promise<void> => {
   const sendsDateQuestion = (updatedSurvey.blocks ?? []).some((block) =>
-    block.elements.some((element) => element.type === "date")
+    block.elements.some((element) => element.type === TSurveyElementTypeEnum.Date)
   );
   if (!sendsDateQuestion) return;
 
@@ -1138,25 +1183,42 @@ const planAppSurveySegmentCreation = async (
   const workspaceId = currentSurvey.workspaceId;
   const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
   return afterSurveyRow(async (client) => {
-    await client.survey.update({
-      where: {
-        id: surveyId,
-      },
-      data: {
-        segment: {
-          connectOrCreate: {
-            where: privateSegmentKey(workspaceId, directoryId, surveyId),
-            create: {
-              title: surveyId,
-              isPrivate: true,
-              filters: [],
-              workspaceId,
-              directoryId,
+    // ENG-7561: only this survey's own private segment is its targeting. Another segment holding the title
+    // (a shared one, or a private one other surveys use) is refused before the write, so the survey is
+    // never linked to a segment someone else controls; the `where` below repeats the rule for the write.
+    if (await isSurveyIdTitleHeldByOtherSegment(client, { surveyId, workspaceId, directoryId })) {
+      throw new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE);
+    }
+    try {
+      await client.survey.update({
+        where: {
+          id: surveyId,
+        },
+        data: {
+          segment: {
+            connectOrCreate: {
+              where: {
+                ...privateSegmentKey(workspaceId, directoryId, surveyId),
+                isPrivate: true,
+                surveys: { every: { id: surveyId } },
+              },
+              create: {
+                title: surveyId,
+                isPrivate: true,
+                filters: [],
+                workspaceId,
+                directoryId,
+              },
             },
           },
         },
-      },
-    });
+      });
+    } catch (error) {
+      // Saves of this survey queue on its row, so a clash after the read is another writer taking the
+      // title meanwhile (a segment create or a copy): answered as a concurrent change; a retry gets the refusal (422).
+      if (isUniqueConstraintError(error)) throw new SurveySegmentChangedError();
+      throw error;
+    }
   });
 };
 
@@ -1331,8 +1393,7 @@ const writeSurveyRow = async (
       select: { id: true },
     });
   } catch (error) {
-    const matchedNoRow =
-      error instanceof Prisma.PrismaClientKnownRequestError && error.code === PrismaErrorType.RecordNotFound;
+    const matchedNoRow = isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound);
     if (skipValidation && matchedNoRow) {
       throw new OperationNotAllowedError("Only draft surveys can be updated without validation");
     }
@@ -1593,11 +1654,12 @@ export const updateSurveyInternal = async (
       workspaceId: updatedSurvey.workspaceId,
     });
   } catch (error) {
-    logger.error(error, "Error updating survey");
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      logger.error({ ...loggableError(error), prismaCode: error.code }, "Error updating survey");
       throw new DatabaseError(error.message);
     }
 
+    logger.error(loggableError(error), "Error updating survey");
     throw error;
   }
 };
@@ -1814,6 +1876,22 @@ const planAppSurveySegmentWrite = async (
     return {
       phase: "beforeSurveyRow",
       run: async (client) => {
+        if (!isDeepStrictEqual(segment.filters, storedFilters ?? [])) {
+          // The segment's own directory, read in the save's transaction: the keys its filters name live there.
+          const stored = await client.segment.findUnique({
+            where: { id: segmentId },
+            select: { directoryId: true },
+          });
+          // ENG-7746: hold the keys the filters name, so a key delete waits for the save and then refuses; a
+          // key the save adds that is gone refuses it (stored, it would target nobody).
+          if (stored?.directoryId) {
+            await holdSegmentFilterAttributeKeys(client, {
+              directoryId: stored.directoryId,
+              filters: segment.filters,
+              segmentId,
+            });
+          }
+        }
         let written: { count: number };
         try {
           // Only the filters: the title names the survey (`connectOrCreate` finds the segment by it), and a
@@ -1832,6 +1910,9 @@ const planAppSurveySegmentWrite = async (
           });
         } catch (error) {
           logger.error(loggableError(error), "Error updating survey");
+          // The message of a failed segment write can quote the segment filters, and `reportApiError`
+          // reports every cause's message, so the raw error stays off the thrown one.
+          // oxlint-disable-next-line eslint/preserve-caught-error -- see the comment above
           throw new Error("Error updating survey");
         }
         if (written.count === 0) {
@@ -2057,6 +2138,7 @@ const createPrivateSegmentForSurvey = async (
     filters,
   }: { surveyId: string; workspaceId: string; directoryId: string | null; filters: TBaseFilters }
 ): Promise<void> => {
+  if (directoryId) await holdSegmentFilterAttributeKeys(tx, { directoryId, filters });
   const newSegment = await tx.segment.create({
     data: {
       title: surveyId,
@@ -2325,7 +2407,7 @@ export const createSurvey = async (
       ...(survey.segment && {
         segment: {
           ...survey.segment,
-          surveys: survey.segment.surveys.map((survey) => survey.id),
+          surveys: survey.segment.surveys.map((segmentSurvey) => segmentSurvey.id),
         },
       }),
     };

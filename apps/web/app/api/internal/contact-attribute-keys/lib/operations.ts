@@ -7,6 +7,7 @@ import { getV3SessionUserId, requireSessionWorkspaceAccess } from "@/app/api/v3/
 import { applyRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   noContentResponse,
+  problemConflict,
   problemForbidden,
   problemUnprocessableContent,
   successResponse,
@@ -14,6 +15,7 @@ import {
 import { capturePostHogEvent } from "@/lib/posthog";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
+  ContactAttributeKeyInUseError,
   createContactAttributeKey,
   deleteContactAttributeKey,
   getContactAttributeKeyById,
@@ -75,9 +77,16 @@ type TExistingKey = NonNullable<Awaited<ReturnType<typeof getContactAttributeKey
 
 /**
  * The service's refusals on a key: a default key, which can't be changed (403 with the reason, as the
- * caller was authorized), and a key deleted meanwhile (the uniform 403).
+ * caller was authorized), a key deleted meanwhile (the uniform 403), and (ENG-7746) a key segment filters
+ * use, which can't be deleted (409 `contact_attribute_key_in_use`, the page toasting the reason).
  */
 const mapKeyWriteError = (error: unknown, { requestId, instance }: TRequestContext): Response => {
+  if (error instanceof ContactAttributeKeyInUseError) {
+    return problemConflict(requestId, error.message, instance, {
+      code: "contact_attribute_key_in_use",
+      details: { ...error.use },
+    });
+  }
   if (error instanceof OperationNotAllowedError) return problemForbidden(requestId, error.message, instance);
   if (error instanceof ResourceNotFoundError) return problemForbidden(requestId, undefined, instance);
   throw error;

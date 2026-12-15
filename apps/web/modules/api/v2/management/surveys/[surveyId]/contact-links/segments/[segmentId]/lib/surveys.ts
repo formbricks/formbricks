@@ -11,6 +11,7 @@ export const getSurvey = reactCache(async (surveyId: string) => {
         workspaceId: true,
         type: true,
         status: true,
+        singleUse: true,
       },
     });
 

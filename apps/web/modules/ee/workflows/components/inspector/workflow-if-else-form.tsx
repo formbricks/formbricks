@@ -24,6 +24,7 @@ import {
   canAddCondition,
   createConditionLike,
   duplicateConditionInGroup,
+  getBooleanValueOptions,
   getTypeHintLookup,
   isListOperator,
   isPresenceOperator,
@@ -124,6 +125,14 @@ const ConditionStepForm = <TNode extends TConditionStepNode>({
           show: !isPresenceOperator(condition.operator),
           showInput: isTypedValue(condition.rightOperand),
           options: getChoiceValueOptions(question, condition.operator, t),
+        };
+      }
+      // A yes/no Variable picks True or False instead of typing "true".
+      if (typeHintOf(condition.leftOperand.value) === "boolean") {
+        return {
+          show: !isPresenceOperator(condition.operator),
+          showInput: false,
+          options: getBooleanValueOptions(t, leftOptions),
         };
       }
       return {

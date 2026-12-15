@@ -8,7 +8,12 @@ import type { TOrganizationBranding } from "@/modules/ee/whitelabel/remove-brand
  * leave the CSS out so it never reaches the browser; Custom CSS is read through
  * `getWorkspaceCustomCssRecord` instead (ENG-2949). Its branding is the organization's.
  */
-export type TWorkspaceWithoutCustomCss = Workspace & {
+// Knowledge Graph identity is read through its own authorized settings/context operation. Existing
+// presentation objects (including survey authoring) do not gain that unrelated required property.
+export type TWorkspaceWithoutCustomCss = Omit<
+  Workspace,
+  "customCss" | "customCssPrevious" | "knowledgeGraphId"
+> & {
   styling: TWorkspaceStyling;
   logo: TLogo | null;
 } & TOrganizationBranding;

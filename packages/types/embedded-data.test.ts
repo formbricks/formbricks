@@ -5,7 +5,7 @@ import {
   getEmbeddedDataRowIssues,
   isLocalEmbeddedData,
 } from "./embedded-data";
-import { RESERVED_FIELD_NAMES } from "./reserved-field-names";
+import { RESERVED_FIELD_NAMES, isWorkflowResponseValueName } from "./reserved-field-names";
 import { RESERVED_DECLARED_FIELD_NAMES } from "./surveys/validation";
 
 const localField = {
@@ -262,5 +262,13 @@ describe("ZSurveyEmbeddedData", () => {
     // The ceiling is `isLegacyIdCharset`, which the survey load path already enforces on hidden
     // field ids — so no survey that still loads can hold a name this rejects.
     expect(ZSurveyEmbeddedData.safeParse({ ...link, storageKey }).success).toBe(false);
+  });
+});
+
+describe("isWorkflowResponseValueName", () => {
+  test("names the two values workflows read from every response, in any case, and no catalog field", () => {
+    expect(isWorkflowResponseValueName("contactId")).toBe(true);
+    expect(isWorkflowResponseValueName("RESPONSELINK")).toBe(true);
+    expect(isWorkflowResponseValueName("country")).toBe(false);
   });
 });

@@ -2,12 +2,14 @@ import {
   type TWorkflowHttpHeader,
   type TWorkflowHttpMethod,
   type TWorkflowHttpRequestActionConfig,
+  type TWorkflowInsertBudget,
   type TWorkflowRunContext,
   WORKFLOW_HTTP_METHODS_WITH_BODY,
   WORKFLOW_HTTP_RUN_LIMITS,
   WORKFLOW_SECRET_MASK,
   WorkflowTemplateError,
   buildWorkflowQueryString,
+  createWorkflowPayloadBudget,
   renderWorkflowHeaderValue,
   renderWorkflowJsonBody,
   renderWorkflowUrlPath,
@@ -74,7 +76,8 @@ export type TWorkflowSecretResolver = (header: TWorkflowHttpHeader) => string | 
 const renderHeaders = (
   configHeaders: TWorkflowHttpRequestActionConfig["headers"],
   context: TWorkflowRunContext,
-  resolveSecret: TWorkflowSecretResolver
+  resolveSecret: TWorkflowSecretResolver,
+  budget: TWorkflowInsertBudget
 ):
   | { headers: Record<string, string>; recordedHeaders: TWorkflowHttpRequestRecord["headers"] }
   | { error: string; secretRefused?: true } => {
@@ -89,7 +92,13 @@ const renderHeaders = (
       recordedHeaders.push({ name: header.name, value: WORKFLOW_SECRET_MASK });
       continue;
     }
-    const value = renderWorkflowHeaderValue(header.value ?? "", context);
+    let value: string;
+    try {
+      value = renderWorkflowHeaderValue(header.value ?? "", context, budget);
+    } catch (error) {
+      if (error instanceof WorkflowTemplateError) return { error: error.message };
+      throw error;
+    }
     headers[header.name] = value;
     recordedHeaders.push({ name: header.name, value });
   }
@@ -99,12 +108,13 @@ const renderHeaders = (
 /** The rendered JSON body, `undefined` when the method sends none, or why the template can't render. */
 const renderBody = (
   config: TWorkflowHttpRequestActionConfig,
-  context: TWorkflowRunContext
+  context: TWorkflowRunContext,
+  budget: TWorkflowInsertBudget
 ): string | undefined | { error: string } => {
   const hasBody = typeof config.body === "string" && config.body.trim() !== "";
   if (!hasBody || !WORKFLOW_HTTP_METHODS_WITH_BODY.has(config.method)) return undefined;
   try {
-    return renderWorkflowJsonBody(config.body as string, context);
+    return renderWorkflowJsonBody(config.body as string, context, budget);
   } catch (error) {
     if (error instanceof WorkflowTemplateError) return { error: error.message };
     throw error;
@@ -120,28 +130,31 @@ const renderBody = (
  * build their call here, so the record's URL is the one sent.
  * `resolveSecret` gives a secret header's plaintext; a secret it can't resolve, or refuses for this
  * host, fails the build, so a request never goes out without a header its author configured.
+ * The URL, query, headers and body share one budget of filled-in characters
+ * (`WORKFLOW_RENDER_LIMITS.maxInsertedPayloadLength`, ENG-7940): past it the build fails, naming it.
  */
 export const buildWorkflowHttpCall = (
   config: TWorkflowHttpRequestActionConfig,
   context: TWorkflowRunContext,
   resolveSecret: TWorkflowSecretResolver
 ): TBuiltWorkflowHttpCall => {
+  const budget = createWorkflowPayloadBudget();
   let url: string;
   try {
     url = appendQuery(
-      renderWorkflowUrlPath(config.url, context),
-      buildWorkflowQueryString(config.queryParameters, context)
+      renderWorkflowUrlPath(config.url, context, budget),
+      buildWorkflowQueryString(config.queryParameters, context, budget)
     );
   } catch (error) {
     if (error instanceof WorkflowTemplateError) return { ok: false, error: error.message };
     return { ok: false, error: "The HTTP request needs an absolute http(s) URL" };
   }
 
-  const rendered = renderHeaders(config.headers, context, resolveSecret);
+  const rendered = renderHeaders(config.headers, context, resolveSecret, budget);
   if ("error" in rendered) return { ok: false, ...rendered };
   const { headers, recordedHeaders } = rendered;
 
-  const renderedBody = renderBody(config, context);
+  const renderedBody = renderBody(config, context, budget);
   if (typeof renderedBody === "object") return { ok: false, error: renderedBody.error };
   const body = renderedBody;
   if (body !== undefined) {

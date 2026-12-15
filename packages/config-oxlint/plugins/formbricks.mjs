@@ -18,6 +18,9 @@
  * `formbricks/no-loose-schema` (ENG-7127), `formbricks/no-request-regexp` (ENG-7109) and
  * `formbricks/no-tsx-unit-test` enforce CODING_STANDARDS.md's Security and Testing rules (ENG-7450); each
  * is documented above its own code.
+ *
+ * `formbricks/shared-ui-control` reports a raw HTML control where a shared component exists. The config
+ * names the elements and the component that replaces each.
  */
 
 const restrictedSyntax = {
@@ -491,10 +494,10 @@ const sameLabels = (a, b) => {
 
 // A function scope's `branchDepth` counts the conditional constructs (if, loop, switch, try, `? :`, `&&`)
 // the walk is inside; a scope's `depth` is that count where the scope opened.
-const newScope = (isFunction, depth = 0) => ({
+const newScope = (isFunctionScope, depth = 0) => ({
   vars: new Map(),
   fns: new Map(),
-  isFunction,
+  isFunction: isFunctionScope,
   depth,
   branchDepth: 0,
 });
@@ -1187,7 +1190,7 @@ const isRequestRead = (node) => {
 
 // `value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")`: a global character class holding every
 // metacharacter, each match prefixed with a backslash, so the result matches only itself.
-const REGEXP_METACHARACTERS = [...String.raw`\^$.*+?()[]{}|`];
+const REGEXP_METACHARACTERS = Array.from(String.raw`\^$.*+?()[]{}|`);
 const ESCAPE_CLASS = /[\dA-Za-z]/;
 // The literal characters a character class body matches, or null when it holds a range (`a-z`), an
 // escape class (`\d`) or an unescaped `]` (which closes the class: `[a]|[^b]` is two classes).
@@ -1425,14 +1428,14 @@ const loggableError = {
     };
     // `.stack` starts with the message, so it leaks the same text.
     const LEAKING_PROPERTIES = new Set(["message", "stack"]);
-    const WRAPPERS = new Set([
+    const CAST_WRAPPERS = new Set([
       "TSAsExpression",
       "TSNonNullExpression",
       "TSSatisfiesExpression",
       "TSTypeAssertion",
       "ParenthesizedExpression",
     ]);
-    const unwrap = (node) => (WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
+    const unwrap = (node) => (CAST_WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
     const isSerialising = (call) => {
       const { callee } = call;
       if (callee.type === "Identifier" && callee.name === "String") return call.arguments.some(carriesCaught);
@@ -1537,6 +1540,52 @@ const loggableError = {
   },
 };
 
+/*
+ * A feature screen built from raw `<button>` or `<input>` looks and behaves a little differently from every
+ * other screen, and the next one copies it. The options map each raw element to the shared component that
+ * replaces it. A config that turns the rule on for staged lines only exempts a file through its
+ * `excludeFiles`: a disable comment would be reported as unused where the rule is off.
+ */
+const sharedUiControl = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "Use the shared UI component instead of a raw HTML control." },
+    schema: [
+      {
+        type: "object",
+        properties: {
+          components: { type: "object", additionalProperties: { type: "string" } },
+          guide: { type: "string" },
+        },
+        required: ["components"],
+        additionalProperties: false,
+      },
+    ],
+  },
+  create(context) {
+    const { components, guide } = context.options[0] ?? { components: {} };
+    // `type="hidden"` and `type={"hidden"}`.
+    const literalOf = (value) => (value?.type === "JSXExpressionContainer" ? value.expression : value);
+    // The last `type` attribute or spread decides: a spread after `type="hidden"` can override it.
+    const isHiddenInput = (node) => {
+      const decisive = node.attributes.findLast(
+        (attribute) => attribute.type === "JSXSpreadAttribute" || attribute.name.name === "type"
+      );
+      return decisive?.type === "JSXAttribute" && literalOf(decisive.value)?.value === "hidden";
+    };
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier" || !Object.hasOwn(components, node.name.name)) return;
+        const element = node.name.name;
+        // A hidden input carries a value and draws nothing.
+        if (element === "input" && isHiddenInput(node)) return;
+        const message = `Use ${components[element]} instead of a raw <${element}>.`;
+        context.report({ node, message: guide ? `${message} ${guide}` : message });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "formbricks" },
   rules: {
@@ -1547,5 +1596,6 @@ export default {
     "no-tsx-unit-test": noTsxUnitTest,
     "prefer-read-only-props": preferReadOnlyProps,
     "restricted-syntax": restrictedSyntax,
+    "shared-ui-control": sharedUiControl,
   },
 };

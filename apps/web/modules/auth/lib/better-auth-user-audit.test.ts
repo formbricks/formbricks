@@ -83,9 +83,15 @@ describe("auditVerificationSessionWithheld (ENG-2562)", () => {
 
   // The caller runs inside a verification request that has already flipped `emailVerified`, so a throw
   // out of the audit would 500 a link that verified the user.
-  test("never throws when the audit queue fails", async () => {
-    vi.mocked(queueAuditEventBackground).mockRejectedValueOnce(new Error("redis down"));
+  test("never throws when the audit queue fails, and logs the error's name and frames but not its message", async () => {
+    vi.mocked(queueAuditEventBackground).mockRejectedValueOnce(new Error("redis down at user@example.com"));
 
     await expect(auditVerificationSessionWithheld("user-1", "absent")).resolves.toBeUndefined();
+    expect(contextLoggerMock.error).toHaveBeenCalledOnce();
+    expect(contextLoggerMock.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.stringMatching(/^\s+at /) },
+      "Failed to queue withheld-verification-session audit event"
+    );
+    expect(JSON.stringify(contextLoggerMock.error.mock.calls)).not.toContain("user@example.com");
   });
 });

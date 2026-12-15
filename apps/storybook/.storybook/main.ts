@@ -2,6 +2,7 @@ import type { StorybookConfig } from "@storybook/react-vite";
 import { createRequire } from "module";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
+import type { Alias, AliasOptions } from "vite";
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -14,6 +15,9 @@ const __dirname = dirname(__filename);
 function getAbsolutePath(value: string): string {
   return dirname(require.resolve(join(value, "package.json")));
 }
+
+// `Array.isArray` narrows to a mutable array, so it leaves the readonly array form in the object branch.
+const isAliasList = (alias: AliasOptions | undefined): alias is readonly Alias[] => Array.isArray(alias);
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.mdx", "../../../packages/survey-ui/src/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
@@ -30,25 +34,27 @@ const config: StorybookConfig = {
     name: getAbsolutePath("@storybook/react-vite"),
     options: {},
   },
-  viteFinal(config) {
+  viteFinal(viteConfig) {
     const surveyUiPath = resolve(__dirname, "../../../packages/survey-ui/src");
     const rootPath = resolve(__dirname, "../../../");
 
     // Configure server to allow files from outside the storybook directory
-    config.server ??= {};
-    config.server.fs = {
-      ...config.server.fs,
-      allow: [...(config.server.fs?.allow ?? []), rootPath],
+    viteConfig.server ??= {};
+    viteConfig.server.fs = {
+      ...viteConfig.server.fs,
+      allow: [...(viteConfig.server.fs?.allow ?? []), rootPath],
     };
 
     // Configure simple alias resolution
-    config.resolve ??= {};
-    config.resolve.alias = {
-      ...config.resolve.alias,
-      "@": surveyUiPath,
-    };
+    // Vite takes aliases as an object or as an array of `{ find, replacement }`; spreading the array
+    // form into an object would key its entries by index and lose them.
+    viteConfig.resolve ??= {};
+    const { alias } = viteConfig.resolve;
+    viteConfig.resolve.alias = isAliasList(alias)
+      ? [...alias, { find: "@", replacement: surveyUiPath }]
+      : { ...alias, "@": surveyUiPath };
 
-    return config;
+    return viteConfig;
   },
 };
 export default config;

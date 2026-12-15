@@ -61,7 +61,8 @@ const getTeamColumns = ({
 }: Readonly<{
   t: TFunction;
   isOwnerOrManager: boolean;
-  onManage: (teamId: string) => void;
+  // An async row action that reports its own errors; it lands on the button's `onClick`.
+  onManage: (teamId: string) => Promise<void>;
 }>): ColumnDef<TTeamRow>[] => [
   {
     id: "name",
@@ -94,9 +95,7 @@ const getTeamColumns = ({
       <div className="flex w-full justify-end">
         <ManageTeamButton
           disabled={isManageDisabled(row.original, isOwnerOrManager)}
-          onClick={() => {
-            onManage(row.original.team.id);
-          }}
+          onClick={() => onManage(row.original.team.id)}
         />
       </div>
     ),

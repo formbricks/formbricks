@@ -3,7 +3,7 @@ import type { RedisClientType } from "redis";
 import { ErrorCode, getCacheService } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 
-type CacheResult<T, E = { code: string }> = { ok: true; data: T } | { ok: false; error: E };
+type CacheResult<T, E = { code: ErrorCode }> = { ok: true; data: T } | { ok: false; error: E };
 
 type CacheService = {
   get<T>(key: string): Promise<CacheResult<T | null>>;

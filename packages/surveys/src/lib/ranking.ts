@@ -6,51 +6,7 @@ interface TRankingOption {
   label: string;
 }
 
-interface TRankingSelection {
-  /** Ranked option ids, in rank order */
-  selectedIds: string[];
-  /** Free text typed into the "Other" option; "" while it is ranked but empty */
-  otherValue: string;
-}
-
-/**
- * Maps a stored ranking value to the option ids the ranking component works with.
- *
- * A ranking value is the localized labels in rank order. When "Other" is ranked, its slot holds the
- * respondent's own text instead of a label — the same convention as multiple choice — so an entry
- * that matches no other option resolves to "Other". Ids are accepted too, for values stored before
- * labels were used. Without an "Other" option, unmatched entries are dropped.
- */
-export const rankingValueToSelection = (
-  value: string[],
-  options: TRankingOption[],
-  otherOptionId?: string
-): TRankingSelection => {
-  const regularOptions = options.filter((option) => option.id !== otherOptionId);
-  const otherId = options.some((option) => option.id === otherOptionId) ? otherOptionId : undefined;
-  const selectedIds: string[] = [];
-  let otherValue = "";
-
-  for (const entry of value) {
-    const match =
-      regularOptions.find((option) => option.id === entry && !selectedIds.includes(option.id)) ??
-      regularOptions.find((option) => option.label === entry && !selectedIds.includes(option.id));
-
-    if (match) {
-      selectedIds.push(match.id);
-    } else if (otherId !== undefined && !selectedIds.includes(otherId)) {
-      selectedIds.push(otherId);
-      otherValue = entry;
-    }
-  }
-
-  return { selectedIds, otherValue };
-};
-
-/**
- * Inverse of `rankingValueToSelection`: turns ranked option ids back into the stored value, with the
- * "Other" slot holding `otherValue`.
- */
+/** Turns ranked option IDs into stored labels, with the Other slot holding typed text. */
 export const selectionToRankingValue = (
   selectedIds: string[],
   options: TRankingOption[],

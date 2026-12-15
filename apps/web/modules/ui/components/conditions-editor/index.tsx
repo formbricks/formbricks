@@ -264,7 +264,7 @@ function DefaultConditionsEditor({
   };
 
   return (
-    <div ref={parent} className="@container flex flex-col gap-y-4">
+    <div className="@container flex flex-col gap-y-4">
       {/* Dropdown for changing the connector */}
       {conditions.conditions.length > 1 && !isConnectorLocked && (
         <div className="flex items-center gap-x-2 text-sm">
@@ -287,7 +287,8 @@ function DefaultConditionsEditor({
         </div>
       )}
 
-      <div className="flex flex-col gap-y-2">
+      {/* auto-animate animates its element's direct children: the rows, so adding one slides it in. */}
+      <div ref={parent} className="flex flex-col gap-y-2">
         {conditions?.conditions.map((condition, index) => renderCondition(condition, index, conditions))}
       </div>
     </div>

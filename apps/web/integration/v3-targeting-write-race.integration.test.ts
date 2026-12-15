@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { patchV3Survey } from "@/app/api/v3/surveys/patch";
+import { patchV3Survey } from "@/app/api/v3/surveys/patch-entry";
 import { V3SurveyTargetingChangedError } from "@/app/api/v3/surveys/targeting";
 import { resetDb } from "@/integration/reset-db";
 import { selectSurvey } from "@/lib/survey/service";

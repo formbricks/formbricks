@@ -37,7 +37,8 @@ const fetchPages = async (config: TIntegrationNotionConfig) =>
       }),
       signal,
     });
-    return (await res.json()).results;
+    const body: { results: TIntegrationNotionDatabase[] } = await res.json();
+    return body.results;
   });
 
 export const getNotionDatabases = async (workspaceId: string): Promise<TIntegrationNotionDatabase[]> => {

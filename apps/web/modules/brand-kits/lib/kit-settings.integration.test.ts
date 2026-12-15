@@ -6,6 +6,7 @@ import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import {
   BrandKitAvailabilityInUseError,
   BrandKitLimitReachedError,
+  BrandKitNotFoundError,
   BrandKitWorkspaceNotFoundError,
 } from "./kit-errors";
 import {
@@ -63,6 +64,7 @@ describe("brand kit settings", () => {
         isAvailable: false,
         defaultBrandKit: { id: await kitOf(austria.id), name: "Austria" },
         surveyCount: 0,
+        workflowCount: 0,
       },
       {
         id: germany.id,
@@ -70,6 +72,7 @@ describe("brand kit settings", () => {
         isAvailable: true,
         defaultBrandKit: { id: await kitOf(germany.id), name: "Germany" },
         surveyCount: 0,
+        workflowCount: 0,
       },
     ]);
 
@@ -98,6 +101,8 @@ describe("brand kit settings", () => {
     expect((refused as BrandKitAvailabilityInUseError).usage).toEqual({
       surveys: [{ id: expect.any(String), name: "CSAT", workspaceId: austria.id, workspaceName: "Austria" }],
       surveyCount: 1,
+      workflows: [],
+      workflowCount: 0,
       workspaces: [{ id: sweden.id, name: "Sweden" }],
       isOrganizationDefault: false,
     });
@@ -143,6 +148,7 @@ describe("brand kit settings", () => {
         isAvailable: true,
         defaultBrandKit: { id: aeg, name: "Germany" },
         surveyCount: 2,
+        workflowCount: 0,
       },
     ]);
   });
@@ -214,7 +220,9 @@ describe("brand kit settings", () => {
     const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
     const elsewhere = await newWorkspace(other, "Elsewhere");
 
-    await expect(setOrganizationDefaultBrandKit(organizationId, await kitOf(elsewhere.id))).rejects.toThrow();
+    await expect(setOrganizationDefaultBrandKit(organizationId, await kitOf(elsewhere.id))).rejects.toThrow(
+      BrandKitNotFoundError
+    );
     expect(
       (await prisma.organization.findUniqueOrThrow({ where: { id: organizationId } })).defaultBrandKitId
     ).toBeNull();

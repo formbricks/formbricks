@@ -6,7 +6,6 @@ import {
   type TWorkflowIdInput,
   type TWorkflowRunIdInput,
   type TWorkflowTestProblem,
-  type TWorkflowWarning,
   ZCreateWorkflowInput,
   ZDuplicateWorkflowInput,
   ZWorkflowListItem,
@@ -52,6 +51,7 @@ import type {
   WorkflowAnalyticsOperation,
   WorkflowApiContext,
 } from "./context";
+import { checkWorkflowCreateInviteSteps } from "./create-invite-checks";
 import { parseListWorkflowRunsQuery, parseListWorkflowsQuery } from "./parse-list-query";
 import { isEmptyWorkflowPatch, parseWorkflowPatchBody } from "./patch-echo";
 import {
@@ -61,7 +61,6 @@ import {
   toWorkflowRunResource,
 } from "./serializers";
 import { loadAndAuthorize, readJsonBody, recordAuditSafely, toAuditSnapshot } from "./shared";
-import { checkWorkflowSurveyLinks } from "./survey-link-checks";
 import { type TestRunHandlers, createTestRunHandlers } from "./test-run.handlers";
 import { type WebhookHandlers, createWebhookHandlers } from "./webhook.handlers";
 
@@ -214,9 +213,6 @@ const DISALLOWED_RECIPIENT_DETAIL = "A send_email recipient cannot access this w
 /** Per-recipient explanation, shared so enable's `invalid_params` and test's `problems` never diverge. */
 const disallowedRecipientMessage = (email: string): string =>
   `Recipient ${email} cannot access this workspace. A send_email action may only address someone with access to this workspace or a respondent field.`;
-
-/** Short 422 `detail` for a survey link that can't be built, so UI surfacing only `detail` names the cause. */
-const SURVEY_LINK_DETAIL = "A send_email survey link does not point to a link survey in this workspace.";
 
 const buildDisallowedRecipientParams = (disallowedEmails: string[]): WorkflowInvalidParam[] =>
   disallowedEmails.map((email) => ({
@@ -538,7 +534,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
         input.definition?.trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK && !loaded.webhookTokenHash;
       const updated = await service.updateWorkflow(scope, {
         ...input,
-        ...(secrets ? { definition: secrets.definition } : {}),
+        ...(secrets ? { definition: secrets.definition, storedDefinition: loaded.definition } : {}),
         ...(guard ? { expectedUpdatedAt: guard } : {}),
         issueWebhookToken,
       });
@@ -727,13 +723,14 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
         }
       }
 
-      // Survey links (ENG-7180): a linked survey must be a link survey in this workspace; Embedded
-      // Data keys it doesn't accept only warn, since the link simply leaves them off.
-      const surveyLinks = await checkWorkflowSurveyLinks(executable.data, loaded.workspaceId, ctx);
-      if (surveyLinks.problems.length > 0) {
+      // Create invite steps (ENG-7792): their surveys take invites, their fields and questions exist,
+      // a picked date is ahead, and a contact has its licence. The first problem's text is the detail
+      // the editor shows; every problem names its step and setting for API and MCP callers.
+      const inviteProblems = await checkWorkflowCreateInviteSteps(executable.data, loaded.workspaceId, ctx);
+      if (inviteProblems.length > 0) {
         throw new WorkflowNotExecutableError(
-          surveyLinks.problems.map((problem) => ({ name: problem.field, reason: problem.message })),
-          SURVEY_LINK_DETAIL
+          inviteProblems.map((problem) => ({ name: problem.field, reason: problem.message })),
+          inviteProblems[0].message
         );
       }
 
@@ -741,7 +738,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
 
       const updated = await service.enableWorkflow(
         { workflowId: params.workflowId, workspaceId: loaded.workspaceId },
-        { definition: executable.data, publishedBy: ctx.userId }
+        { definition: executable.data, publishedBy: ctx.userId, expectedUpdatedAt: loaded.updatedAt }
       );
       await deleteUnreferencedSecretsSafely(ctx, updated, executable.data);
 
@@ -756,11 +753,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
         toAnalyticsDetail("enabled", updated, { previousStatus: loaded.status })
       );
 
-      return dataResponse(
-        validateOutput(ZWorkflowResource, toWorkflowResource(updated)),
-        ctx.requestId,
-        surveyLinks.warnings.length > 0 ? { warnings: surveyLinks.warnings } : undefined
-      );
+      return dataResponse(validateOutput(ZWorkflowResource, toWorkflowResource(updated)), ctx.requestId);
     } catch (error) {
       return toProblemResponse(error, ctx);
     }
@@ -821,7 +814,6 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
       }
 
       const problems: TWorkflowTestProblem[] = [];
-      const warnings: TWorkflowWarning[] = [];
 
       // safeParse + collect every issue, rather than throwing on the first (as enable does).
       const executable = ZWorkflowEnableDefinition.safeParse(loaded.definition);
@@ -844,16 +836,13 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
           problems.push(problem);
         }
 
-        const surveyLinks = await checkWorkflowSurveyLinks(executable.data, loaded.workspaceId, ctx);
-        problems.push(...surveyLinks.problems);
-        warnings.push(...surveyLinks.warnings);
+        problems.push(...(await checkWorkflowCreateInviteSteps(executable.data, loaded.workspaceId, ctx)));
       }
 
       const result = validateOutput(ZWorkflowTestResult, {
         workflowId: params.workflowId,
         ok: problems.length === 0,
         problems,
-        warnings,
       });
 
       await recordAnalyticsSafely(ctx, toAnalyticsDetail("tested", loaded, { testOk: result.ok }));

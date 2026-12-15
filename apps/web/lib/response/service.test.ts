@@ -123,7 +123,8 @@ const mockResponseId = "response-123";
  * `as any` casts here were hiding, and it is why this is spelled as the selection plus the four
  * scalars it deliberately leaves out: `contactId`, `ingestFlags` and `calBookings`, which only
  * `updateResponse`'s pre-read selects (keeping them off every response the module returns), and
- * `notShown` (ENG-6936), read only by the app's results. Together those are all eighteen columns,
+ * `notShown` (ENG-6936), read only by the app's results, and `inviteId` (ENG-7789), which no response
+ * read publishes yet. Together those are all nineteen columns,
  * and `responseSelection` carries the `contact` and `tags` relations the code under test reads.
  *
  * Worth the indirection because it makes the fixture track the schema: add a column to the model and
@@ -135,6 +136,7 @@ type MockCurrentResponse = Prisma.ResponseGetPayload<{
     ingestFlags: true;
     calBookings: true;
     notShown: true;
+    inviteId: true;
   };
 }>;
 
@@ -160,6 +162,7 @@ const createMockCurrentResponse = (overrides: Partial<MockCurrentResponse> = {})
   ingestFlags: null,
   calBookings: null,
   notShown: null,
+  inviteId: null,
   ...overrides,
 });
 

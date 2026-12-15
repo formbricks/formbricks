@@ -1,12 +1,8 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
+import { prisma } from "@formbricks/database";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
-import {
-  type TBaseFilters,
-  type TSegment,
-  type TSegmentUpdateInput,
-  ZSegmentFilters,
-} from "@formbricks/types/segment";
+import { type TBaseFilters, type TSegment, type TSegmentUpdateInput } from "@formbricks/types/segment";
 import { forbidOnRefusal, refusalResponse } from "@/app/api/internal/lib/refusal";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { type TWorkspaceAction, requireWorkspaceActionAccess } from "@/app/api/internal/lib/workspace-access";
@@ -27,6 +23,7 @@ import {
   getOrganizationIdFromWorkspaceId,
   getWorkspaceIdFromSurveyId,
 } from "@/lib/utils/helper";
+import { retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getDistinctAttributeValues } from "@/modules/ee/contacts/lib/contact-attributes";
 import {
@@ -40,25 +37,27 @@ import {
   checkAdvancedTargetingPermission,
 } from "@/modules/ee/contacts/segments/lib/access";
 import {
-  assertAddedSegmentSurveyFiltersVisible,
-  assertAddedSurveyInteractionSurveyIds,
-  assertNewSegmentSurveyInteractionSurveyIds,
   assertNoAddedPrivateSegmentReferences,
   assertSegmentSurveyFiltersVisible,
   checkForRecursiveSegmentFilter,
   isPrivateSegmentOfHiddenSurvey,
-  restoreHiddenSegmentSurveyIds,
+  lockSegmentForFilterEdit,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import {
   SEGMENT_TITLE_TAKEN_ERROR_MESSAGE,
   SegmentSurveysChangedError,
 } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import {
+  TARGETS_UNWRITABLE_SURVEYS_MESSAGE,
+  assertNewSegmentFilters,
+  hasUnwritableTargetedSurveys,
+  prepareEditedSegmentFilters,
+} from "@/modules/ee/contacts/segments/lib/segment-write-rules";
+import {
   type TSegmentWithDirectory,
   cloneSegment,
   createSegment,
   deleteSegment,
-  getExistingWorkspaceSurveyIds,
   getOtherWorkspaceSurveyIds,
   getPrivateSegmentFilters,
   getSegmentInWorkspace,
@@ -92,14 +91,6 @@ import {
  */
 
 const SAME_WORKSPACE_MESSAGE = "Survey and segment are not in the same workspace";
-
-/** ENG-7269: a segment edit refused for a survey it targets that the caller can't edit, which it never names. */
-const TARGETS_UNWRITABLE_SURVEYS_MESSAGE =
-  "This segment targets surveys you can't edit, so you can't change it. Copy it to change your own survey's targeting.";
-
-/** The message the server actions refused an invalid filter tree with: its first custom issue. */
-const invalidFiltersMessage = (issues: { code: string; message: string }[]) =>
-  issues.find((issue) => issue.code === "custom")?.message || "Invalid filters";
 
 /** A service's refusal as its 403 or 422 (see `refusalResponse`); any other error is rethrown. */
 export const SEGMENT_TITLE_TAKEN = "A segment with this title already exists in this contact directory.";
@@ -201,32 +192,18 @@ const requireSurveyWrite = async (
 
 /**
  * ENG-7269: `survey.write` on every survey of the caller's workspace a segment write targets, the ones it is
- * already connected to included — its stored filters are their targeting. A survey of another workspace on
- * the directory is left out: a writer in any workspace of the directory may edit a shared segment
- * (decision 24). One batched, visibility-scoped lookup; a survey the caller cannot see, one that is gone, or
- * a legacy link to a workspace outside the directory answers 403 with a reason that names no survey.
- * Given `workspace.write`, which the caller already passed, the visibility predicate admits exactly the
- * surveys `survey.write` allows (`write_v2` in `authzed/schema.zed`: workspace-visible, owned, or an admin's),
- * and fewer while a survey's visibility is pending, so it fails closed. A new grant on `write_v2` must be
- * mirrored in `buildVisibleSurveyWhere`, or this check would refuse it. The refusal names no survey.
+ * already connected to included — its stored filters are their targeting (`hasUnwritableTargetedSurveys`,
+ * the rule the v3 segment writes share). The refusal names no survey.
  */
 const requireTargetSurveyWrite = async (
   surveyIds: ReadonlyArray<string>,
   workspaceId: string,
   visibleSurveyWhere: Awaited<ReturnType<typeof getUserVisibleSurveyWhere>>,
   { requestId, instance }: TRequestContext
-): Promise<Response | null> => {
-  if (surveyIds.length === 0) return null;
-
-  const otherWorkspaceSurveyIds = new Set(await getOtherWorkspaceSurveyIds(workspaceId, [...surveyIds]));
-  const checked = surveyIds.filter((surveyId) => !otherWorkspaceSurveyIds.has(surveyId));
-  if (checked.length === 0) return null;
-
-  const writable = await getExistingWorkspaceSurveyIds(workspaceId, checked, visibleSurveyWhere);
-  return writable.size < checked.length
+): Promise<Response | null> =>
+  (await hasUnwritableTargetedSurveys(surveyIds, { workspaceScope: workspaceId, visibleSurveyWhere }))
     ? problemForbidden(requestId, TARGETS_UNWRITABLE_SURVEYS_MESSAGE, instance)
     : null;
-};
 
 /**
  * ENG-7756: the stored tree a private create is checked and written against, or `undefined` when there is
@@ -282,25 +259,23 @@ export async function createSegmentOperation({
     const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
 
     // As for an edit, a survey id copied from a segment the workspace reaches may name another workspace's
-    // survey on the directory ("Save as new segment"); every other id must be the caller's to see.
-    await assertNewSegmentSurveyInteractionSurveyIds(
-      body.filters,
-      workspaceId,
-      await getUserVisibleSurveyWhere(userId, organizationId)
-    );
-    // ENG-6870: and the surveys nested segment filters read.
-    await assertSegmentSurveyFiltersVisible(
-      body.filters,
-      workspaceId,
-      await resolveSurveyActorContext({ type: "user", id: userId }, organizationId)
-    );
-
+    // survey on the directory ("Save as new segment"); every other id must be the caller's to see; the
+    // surveys nested segment filters read must be visible (ENG-6870); no private segment is nested.
     // ENG-7756: a private create upserts the survey's existing private segment, so only the references it
     // adds are checked against that stored tree; a shared create is a new row. The same tree conditions the
     // private upsert while it is still stored, so a write that removed a reference meanwhile is a conflict.
-    const storedFilters = await privateCreateBaseline(body, workspaceId, directoryId);
-
-    await assertNoAddedPrivateSegmentReferences(body.filters, storedFilters ?? [], workspaceId, directoryId);
+    const [visibleSurveyWhere, actor, storedFilters] = await Promise.all([
+      getUserVisibleSurveyWhere(userId, organizationId),
+      resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
+      privateCreateBaseline(body, workspaceId, directoryId),
+    ]);
+    await assertNewSegmentFilters(body.filters, {
+      workspaceScope: workspaceId,
+      actor,
+      visibleSurveyWhere,
+      directoryId,
+      storedFilters,
+    });
 
     segment = await createSegment(
       { ...body, surveyId: body.surveyId ?? "" },
@@ -327,6 +302,29 @@ export async function createSegmentOperation({
   );
 
   return successResponse(serializeSegment(segment), { requestId, status: 201 });
+}
+
+/**
+ * ENG-7746: a filter change re-checks recursion under the locks a v3 edit takes, so an app edit and a v3
+ * edit that would nest each other never both commit (the caller's check read before any lock).
+ */
+async function writeSegmentUpdate(
+  segment: { id: string; workspaceId: string; directoryId: string | null },
+  data: TSegmentUpdateInput,
+  guards: Parameters<typeof updateSegment>[2]
+): Promise<TSegment> {
+  const { id: segmentId, workspaceId, directoryId } = segment;
+  const { filters } = data;
+  if (!filters) return updateSegment(segmentId, data, guards);
+  return retryOnDeadlock(
+    () =>
+      prisma.$transaction(async (tx) => {
+        await lockSegmentForFilterEdit(tx, { segmentId, scopeId: directoryId ?? workspaceId, filters });
+        await checkForRecursiveSegmentFilter(filters, segmentId, workspaceId, tx);
+        return updateSegment(segmentId, data, guards, tx);
+      }),
+    { operation: "updateSegment", segmentId }
+  );
 }
 
 /**
@@ -416,9 +414,9 @@ export async function updateSegmentOperation({
       changesFilters && sentFilters
         ? {
             ...rest,
-            filters: await prepareEditedFilters(sentFilters, oldObject, {
+            filters: await prepareEditedSegmentFilters(sentFilters, oldObject, {
               segmentId,
-              workspaceId,
+              workspaceScope: workspaceId,
               directoryId: oldObject.directoryId,
               actor,
               visibleSurveyWhere,
@@ -439,10 +437,15 @@ export async function updateSegmentOperation({
     // A filter change, or any write that (re)connects surveys, was checked against `oldObject.filters`:
     // the write lands only while they are still stored. A survey sent again from the read can have been
     // disconnected, and the filters changed, since; reconnecting it then would skip the visibility check.
-    updated = await updateSegment(segmentId, data, {
+    const guards = {
       connectedSurveyIds,
       ...(Boolean(data.filters || body.surveys?.length) && { expectedFilters: oldObject.filters }),
-    });
+    };
+    updated = await writeSegmentUpdate(
+      { id: segmentId, workspaceId, directoryId: oldObject.directoryId },
+      data,
+      guards
+    );
   } catch (error) {
     return updateRefusalOrThrow(error, context);
   }
@@ -456,53 +459,6 @@ export async function updateSegmentOperation({
   return successResponse(serializeSegment(await scopeSegmentToWorkspace(updated, workspaceId)), {
     requestId,
   });
-}
-
-/**
- * The filter tree an edit stores. Only the ids the caller added must be surveys of their workspace they can
- * see; the stored ones stay (a shared segment can name another workspace's survey), and the stored ones they
- * could not see are put back afterwards, since the editor never held them. The merged tree is what gets
- * stored, so it is the one held to the bounds and checked for recursion.
- */
-async function prepareEditedFilters(
-  filters: NonNullable<TSegmentUpdateBody["filters"]>,
-  oldObject: TSegmentWithDirectory,
-  {
-    segmentId,
-    workspaceId,
-    directoryId,
-    actor,
-    visibleSurveyWhere,
-  }: {
-    segmentId: string;
-    workspaceId: string;
-    directoryId: string | null;
-    actor: Awaited<ReturnType<typeof resolveSurveyActorContext>>;
-    visibleSurveyWhere: Awaited<ReturnType<typeof getUserVisibleSurveyWhere>>;
-  }
-): Promise<TSegment["filters"]> {
-  await assertAddedSurveyInteractionSurveyIds(filters, oldObject.filters, workspaceId, visibleSurveyWhere);
-  // ENG-6870: and the surveys nested segment filters read, where the edit adds them.
-  await assertAddedSegmentSurveyFiltersVisible(filters, oldObject.filters, workspaceId, actor, segmentId);
-  const merged =
-    Object.keys(visibleSurveyWhere).length > 0
-      ? await restoreHiddenSegmentSurveyIds(filters, oldObject.filters, workspaceId, visibleSurveyWhere)
-      : filters;
-
-  const parsedFilters = ZSegmentFilters.safeParse(merged);
-  if (!parsedFilters.success) {
-    throw new InvalidInputError(invalidFiltersMessage(parsedFilters.error.issues));
-  }
-  await checkForRecursiveSegmentFilter(parsedFilters.data, segmentId, workspaceId);
-  // ENG-7756: the segment's own directory, which an update never changes, so the guard stays true however
-  // the workspace's own directory moves before the write.
-  await assertNoAddedPrivateSegmentReferences(
-    parsedFilters.data,
-    oldObject.filters,
-    workspaceId,
-    directoryId
-  );
-  return parsedFilters.data;
 }
 
 /**

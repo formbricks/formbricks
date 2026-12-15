@@ -1,0 +1,63 @@
+type: object
+additionalProperties: false
+description: >-
+  A contact directory: the shared set of contacts, attribute keys and segments that every workspace
+  linked to it uses (ADR 0096). The resource describes the directory itself and never carries its
+  contacts, only how many it holds.
+required:
+  - id
+  - organizationId
+  - name
+  - matchingKey
+  - isArchived
+  - workspaces
+  - contactCount
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    type: string
+    format: cuid2
+  organizationId:
+    type: string
+    format: cuid2
+  name:
+    type: string
+    minLength: 1
+    description: Unique within the organization, ignoring case.
+  matchingKey:
+    type: string
+    enum:
+      - email
+      - userId
+    description: >-
+      The attribute a contact is matched on when contacts are added or imported. Set when the directory
+      is created and never changes.
+  isArchived:
+    type: boolean
+    description: An archived directory has no linked workspaces.
+  workspaces:
+    type: array
+    description: The workspaces linked to the directory, by name.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+  contactCount:
+    type: integer
+    minimum: 0
+    description: How many contacts the directory holds.
+  createdAt:
+    type: string
+    format: date-time
+  updatedAt:
+    type: string
+    format: date-time

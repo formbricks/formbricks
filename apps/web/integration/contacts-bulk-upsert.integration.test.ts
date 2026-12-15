@@ -4,8 +4,10 @@ import {
   createWorkspaceOnContactDirectory,
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { upsertBulkContacts } from "@/modules/ee/contacts/api/v2/management/contacts/bulk/lib/contact";
+import { upsertDirectoryContactsBulk } from "@/modules/ee/contacts/lib/directory-contact-bulk-upsert";
 import type { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact";
 
 /**
@@ -276,5 +278,50 @@ describe("upsertBulkContacts (real Postgres)", () => {
     expect(await attributeValue(other.id, "email")).toBe("other@example.com");
     expect(await attributeValue(other.id, "plan")).toBeUndefined();
     expect(await attributeValue(holder.id, "plan")).toBe("free");
+  });
+
+  test("a matched contact's audit `from` is the value an update committed while the batch waited", async () => {
+    const { workspaceId, directory } = await seedWorkspace("Audit");
+    const seeded = await seedContact(
+      directory.id,
+      workspaceId,
+      { email: "audit@example.com", plan: "old" },
+      new Date("2024-01-01")
+    );
+    let bulk!: ReturnType<typeof upsertDirectoryContactsBulk>;
+
+    // A single-contact update: it holds the contact's row while it changes the plan.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "Contact" WHERE "id" = ${seeded.id} FOR NO KEY UPDATE`;
+        await tx.contactAttribute.updateMany({
+          where: { contactId: seeded.id, attributeKey: { key: "plan" } },
+          data: { value: "mid" },
+        });
+        bulk = upsertDirectoryContactsBulk({
+          directory,
+          workspaceId,
+          rows: [
+            {
+              attributes: [
+                { attributeKey: { key: "email" }, value: "audit@example.com" },
+                { attributeKey: { key: "plan" }, value: "new" },
+              ],
+            },
+          ],
+        });
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    const result = await bulk;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // Read before the contact's row lock, `from` would be "old": the value the update had replaced.
+    expect(result.audit.updated).toEqual([
+      { contactId: seeded.id, changes: [{ key: "plan", from: "mid", to: "new" }] },
+    ]);
+    expect(await attributeValue(seeded.id, "plan")).toBe("new");
   });
 });

@@ -11,6 +11,7 @@ import type { OnlineState } from "./coordinator";
 import type { SchemaHistoryRow } from "./history";
 import { backfillOnlineSurveys, verifyOnlineProjection } from "./projection";
 import { type OnlinePlatform, runOnlineCommand } from "./runtime";
+import { pathOf } from "./test-utils";
 
 const { childProcess, updateState } = vi.hoisted(() => ({
   updateState: vi.fn<(args: { data: Partial<OnlineState> }) => Promise<unknown>>(),
@@ -25,6 +26,7 @@ const { childProcess, updateState } = vi.hoisted(() => ({
 }));
 vi.mock("node:child_process", () => ({ execFile: childProcess }));
 vi.mock("node:fs/promises", () => ({ readFile: vi.fn() }));
+
 vi.mock("@formbricks/jobs", () => ({ openJobsUpgradeQueue: vi.fn() }));
 vi.mock("@formbricks/database", () => ({ prisma: { onlineUpgradeState: { update: updateState } } }));
 vi.mock("@formbricks/database/upgrade-session", () => ({
@@ -128,7 +130,7 @@ beforeEach(() => {
   };
   vi.mocked(openUpgradeSession).mockResolvedValue(session);
   vi.mocked(readFile).mockImplementation((file) => {
-    const name = new URL(String(file)).pathname.split("/").pop();
+    const name = new URL(pathOf(file)).pathname.split("/").pop();
     if (name === "target-migrations.json") return Promise.resolve(JSON.stringify(migrations));
     if (name === "source-migrations.json")
       return Promise.resolve(
@@ -200,9 +202,10 @@ beforeEach(() => {
       events.push("consumers-verified");
       return Promise.resolve();
     }),
-    releaseAccess: vi.fn(async (assertLock) => {
+    releaseAccess: vi.fn(async (assertLock: () => Promise<void>) => {
       await assertLock();
-      expect(state?.phase).toBe("complete");
+      // Throws rather than asserts: this runs inside the code under test, outside any test block.
+      if (state?.phase !== "complete") throw new Error(`access released in phase ${state?.phase}`);
       events.push("access-released");
     }),
     cleanup: vi.fn().mockImplementation(() => {
@@ -361,7 +364,7 @@ test("prepared handoff pauses jobs, verifies retirement, resumes and closes the 
   };
   vi.mocked(openJobsUpgradeQueue).mockResolvedValue(queue);
   platform.handoff = vi.fn().mockResolvedValue(undefined);
-  platform.retireSourceConsumers = vi.fn(async (assertDrained) => {
+  platform.retireSourceConsumers = vi.fn(async (assertDrained: () => Promise<void>) => {
     expect(paused).toBe(true);
     await assertDrained();
   });

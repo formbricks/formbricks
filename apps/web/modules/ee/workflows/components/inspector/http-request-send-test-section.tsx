@@ -4,7 +4,11 @@ import type { TFunction } from "i18next";
 import { SendIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type TWorkflowHttpRequestActionNode, type TWorkflowTestRequestResult } from "@formbricks/workflows";
+import {
+  type TWorkflowHttpRequestActionNode,
+  type TWorkflowTestRequestResult,
+  WORKFLOW_HTTP_RUN_LIMITS,
+} from "@formbricks/workflows";
 import { cn } from "@/lib/cn";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useSendTestRequest } from "@/modules/ee/workflows/hooks/use-send-test-request";
@@ -96,7 +100,11 @@ export const SendTestRequestSection = ({
           {describeBlocker(blocker, t)}
         </span>
       ) : null}
-      <p className="text-xs text-slate-500">{t("workspace.workflows.http_request_send_test_help")}</p>
+      <p className="text-xs text-slate-500">
+        {t("workspace.workflows.http_request_send_test_help", {
+          seconds: WORKFLOW_HTTP_RUN_LIMITS.testRequestTimeoutMs / 1000,
+        })}
+      </p>
       {error ? (
         <Alert variant="error">
           <AlertDescription>{error}</AlertDescription>

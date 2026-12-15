@@ -78,6 +78,8 @@ interface RecallItemSelectProps {
   setShowRecallItemSelect: (show: boolean) => void;
   recallItems: TSurveyRecallItem[];
   selectedLanguageCode: string;
+  /** Groups the caller adds after the survey's, such as a workflow email's earlier steps. */
+  extraGroups?: readonly { label: string; options: TSurveyRecallItem[] }[];
 }
 
 export const RecallItemSelect = ({
@@ -87,6 +89,7 @@ export const RecallItemSelect = ({
   setShowRecallItemSelect,
   recallItems,
   selectedLanguageCode,
+  extraGroups,
 }: Readonly<RecallItemSelectProps>) => {
   const [searchValue, setSearchValue] = useState("");
   const { t } = useTranslation();
@@ -226,6 +229,12 @@ export const RecallItemSelect = ({
       { label: t("common.questions"), options: surveyElementRecallItems },
       { label: t("common.embedded_data"), options: embeddedDataRecallItems },
       { label: t("common.auto_captured"), options: reservedRecallItems },
+      ...(extraGroups ?? []).map((group) => ({
+        label: group.label,
+        options: group.options
+          .filter((option) => !recallItemIds.includes(option.id))
+          .map((option): TRecallOption => ({ ...option, icon: null })),
+      })),
     ]
       .map((group) => ({ label: group.label, options: group.options.filter(matches) }))
       .filter((group) => group.options.length > 0);
@@ -241,7 +250,15 @@ export const RecallItemSelect = ({
         index: firstIndexOfGroup[groupIdx] + optionIdx,
       })),
     }));
-  }, [surveyElementRecallItems, embeddedDataRecallItems, reservedRecallItems, searchValue, t]);
+  }, [
+    surveyElementRecallItems,
+    embeddedDataRecallItems,
+    reservedRecallItems,
+    extraGroups,
+    recallItemIds,
+    searchValue,
+    t,
+  ]);
 
   const visibleCount = useMemo(
     () => filteredGroups.reduce((count, group) => count + group.options.length, 0),

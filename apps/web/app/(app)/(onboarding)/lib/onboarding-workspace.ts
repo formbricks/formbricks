@@ -5,7 +5,7 @@ import { TWorkspace } from "@formbricks/types/workspace";
 import { can } from "@/lib/authorization";
 import { getOrganization, updateOrganization } from "@/lib/organization/service";
 import { getUserWorkspaces, getWorkspaces } from "@/lib/workspace/service";
-import { getIsAISmartToolsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 
 export const selectOldestWorkspace = (workspaces: TWorkspace[]): TWorkspace | undefined => {
   if (workspaces.length === 0) {
@@ -37,7 +37,7 @@ const ensureOrganizationAISmartTools = async (
     throw new ResourceNotFoundError("Organization", organizationId);
   }
 
-  const isEntitled = await getIsAISmartToolsEnabled(organizationId);
+  const isEntitled = await isFeatureOn(organizationId, "ai-smart-tools");
 
   if (isEntitled && !organization.isAISmartToolsEnabled) {
     organization = await updateOrganization(organizationId, { isAISmartToolsEnabled: true });

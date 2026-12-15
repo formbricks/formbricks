@@ -169,6 +169,9 @@ describe("serializeV3SurveyResource", () => {
       triggers: [{ actionClass: { id: "claa1234567890123456789012", name: "Checkout" } }],
       segment: {
         id: "seg_1",
+        // The survey's own private segment: its targeting is its filters.
+        isPrivate: true,
+        surveys: [baseSurvey.id],
         filters: [
           {
             id: "f1",
@@ -211,6 +214,19 @@ describe("serializeV3SurveyResource", () => {
           },
         },
       ],
+    });
+  });
+
+  test("names the saved segment of a survey targeted with one, not its filters (ENG-7746)", () => {
+    const appSurvey = {
+      ...baseSurvey,
+      type: "app",
+      triggers: [],
+      segment: { id: "clsgshared0000000000000001", isPrivate: false, surveys: [baseSurvey.id], filters: [] },
+    } as unknown as TSurvey;
+
+    expect(serializeV3SurveyResource(appSurvey, TEST_VISIBILITY).targeting).toEqual({
+      segmentId: "clsgshared0000000000000001",
     });
   });
 

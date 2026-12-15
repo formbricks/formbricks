@@ -1,0 +1,28 @@
+type: object
+description: >
+  The rows to make, and one setting for the whole call. The call is all or nothing: every row is
+  checked before any is written, and one bad row refuses the call with **422** naming each bad row by
+  its position (at most 50 are named), and makes no invite.
+
+
+  **Limits.** At most **1,000** rows (**422** over it; 100 over MCP). The body is at most **8 MB**
+  (**413** over it), and that limit binds first: 1,000 rows with 16 KB of Embedded Data each are about
+  16 MB, so send rows that large in smaller batches.
+required:
+  - invites
+additionalProperties: false
+properties:
+  invites:
+    type: array
+    minItems: 1
+    items:
+      $ref: ./CreateSurveyInviteRow.yml
+  onContactNotFound:
+    type: string
+    enum:
+      - reject
+      - createWithoutContact
+    default: reject
+    description: >-
+      What a row whose `contact` matches nobody does, also when the workspace has no contact directory:
+      `reject` fails the row (**422**), `createWithoutContact` makes the invite with `contactId: null`.

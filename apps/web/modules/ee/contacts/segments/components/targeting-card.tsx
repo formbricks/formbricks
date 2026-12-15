@@ -164,7 +164,9 @@ export function TargetingCard({
       router.refresh();
       return result;
     } catch (error) {
-      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
+      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")), {
+        cause: error,
+      });
     }
   };
 
@@ -224,7 +226,7 @@ export function TargetingCard({
           <SegmentEditor
             contactAttributeKeys={contactAttributeKeys}
             group={segment.filters}
-            key={segment.filters.toString()}
+            key={segment.filters.length}
             segment={segment}
             segments={segments}
             setSegment={setSegment}
@@ -317,7 +319,7 @@ export function TargetingCard({
           <SegmentEditor
             contactAttributeKeys={contactAttributeKeys}
             group={segment.filters}
-            key={segment.filters.toString()}
+            key={segment.filters.length}
             segment={segment}
             segments={segments}
             setSegment={setSegment}
@@ -468,11 +470,11 @@ export function TargetingCard({
               headerText={t("common.are_you_sure")}
               mainText={t("workspace.segments.this_action_resets_all_filters_in_this_survey")}
               onConfirm={async () => {
-                const segment = await handleResetAllFilters();
-                if (segment) {
+                const resetSegment = await handleResetAllFilters();
+                if (resetSegment) {
                   toast.success(t("workspace.segments.filters_reset_successfully"));
 
-                  setSegment(segment);
+                  setSegment(resetSegment);
                   setResetAllFiltersModalOpen(false);
 
                   router.refresh();

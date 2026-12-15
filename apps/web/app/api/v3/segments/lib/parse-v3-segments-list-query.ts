@@ -4,8 +4,8 @@ import { type TSortCursor, decodeSortCursor } from "@/app/api/v3/lib/sort-cursor
 import { zPostgresText } from "@/lib/utils/postgres-text";
 
 /**
- * Query parsing for `GET /api/v3/segments`. The cursor is decoded here, bound to the sort order and to
- * a fingerprint of the workspace and search, so a changed sort or search mid-walk is a 400 naming
+ * Query parsing for `GET /api/v3/contact-directories/{contactDirectoryId}/segments`. The cursor is
+ * decoded here, bound to the sort order and to a fingerprint of the directory and search, so a changed sort or search mid-walk is a 400 naming
  * `cursor` rather than a silently wrong page.
  */
 
@@ -17,7 +17,6 @@ export const V3_SEGMENT_SORTS = ["title", "-updatedAt", "-createdAt"] as const;
 export type TV3SegmentSort = (typeof V3_SEGMENT_SORTS)[number];
 
 const SUPPORTED_QUERY_PARAMS = [
-  "workspaceId",
   "limit",
   "cursor",
   "includeTotalCount",
@@ -29,7 +28,6 @@ const SUPPORTED_QUERY_PARAM_SET = new Set<string>(SUPPORTED_QUERY_PARAMS);
 export type TV3InvalidParam = { name: string; reason: string };
 
 export type TV3SegmentsListQuery = {
-  workspaceId: string;
   limit: number;
   cursor: TSortCursor | null;
   includeTotalCount: boolean;
@@ -39,7 +37,6 @@ export type TV3SegmentsListQuery = {
 };
 
 const ZQuery = z.object({
-  workspaceId: z.cuid2(),
   limit: z.coerce.number().int().min(1).max(V3_SEGMENTS_MAX_LIMIT).default(V3_SEGMENTS_DEFAULT_LIMIT),
   cursor: z.string().min(1).optional(),
   includeTotalCount: z
@@ -53,11 +50,18 @@ const ZQuery = z.object({
   sortBy: z.enum(V3_SEGMENT_SORTS).default("-updatedAt"),
 });
 
-export const computeV3SegmentsFingerprint = (workspaceId: string, search: string | undefined): string =>
-  computeFilterFingerprint({ workspaceId, search });
+export const computeV3SegmentsFingerprint = (
+  contactDirectoryId: string,
+  search: string | undefined
+): string => computeFilterFingerprint({ contactDirectoryId, search });
 
+/**
+ * `contactDirectoryId` is the path's, already validated: it is only bound into the cursor here, never
+ * trusted. Authorization reads the directory afresh.
+ */
 export function parseV3SegmentsListQuery(
-  searchParams: URLSearchParams
+  searchParams: URLSearchParams,
+  contactDirectoryId: string
 ): ({ ok: true } & TV3SegmentsListQuery) | { ok: false; invalid_params: TV3InvalidParam[] } {
   const keys = [...new Set(searchParams.keys())];
   const unsupported = keys.filter((key) => !SUPPORTED_QUERY_PARAM_SET.has(key));
@@ -80,7 +84,6 @@ export function parseV3SegmentsListQuery(
   }
 
   const parsed = ZQuery.safeParse({
-    workspaceId: searchParams.get("workspaceId") ?? undefined,
     limit: searchParams.get("limit") ?? undefined,
     cursor: searchParams.get("cursor")?.trim() || undefined,
     includeTotalCount: searchParams.get("includeTotalCount")?.trim() || undefined,
@@ -99,7 +102,7 @@ export function parseV3SegmentsListQuery(
   }
 
   const q = parsed.data;
-  const fingerprint = computeV3SegmentsFingerprint(q.workspaceId, q.search);
+  const fingerprint = computeV3SegmentsFingerprint(contactDirectoryId, q.search);
   let cursor: TSortCursor | null = null;
 
   if (q.cursor) {
@@ -121,7 +124,6 @@ export function parseV3SegmentsListQuery(
 
   return {
     ok: true,
-    workspaceId: q.workspaceId,
     limit: q.limit,
     cursor,
     includeTotalCount: q.includeTotalCount,

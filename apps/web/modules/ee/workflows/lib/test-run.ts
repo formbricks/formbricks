@@ -59,7 +59,8 @@ export type TTestRunBlocker = "no_trigger" | "archived";
 
 /**
  * What stops a Test run before it is sent: the server refuses both, so the editor says so at once.
- * Every trigger type can be test-run (a Webhook with a payload, a Response completed with a response).
+ * Every trigger type can be test-run (a Webhook with a payload, a Response completed with a response, a
+ * Schedule with its next scheduled time).
  */
 export const getTestRunBlocker = ({
   triggerType,
@@ -69,9 +70,7 @@ export const getTestRunBlocker = ({
   status: TWorkflowStatus;
 }): TTestRunBlocker | null => {
   if (status === "archived") return "archived";
-  if (triggerType !== WORKFLOW_TRIGGERS.WEBHOOK && triggerType !== WORKFLOW_TRIGGERS.RESPONSE_COMPLETED) {
-    return "no_trigger";
-  }
+  if (!triggerType || !Object.values(WORKFLOW_TRIGGERS).includes(triggerType)) return "no_trigger";
   return null;
 };
 

@@ -46,7 +46,7 @@ vi.mock("server-only", () => ({}));
 const USER_ID = "cluser1111111111111111111";
 const ORG_ID = "clorg11111111111111111111";
 
-const shown = { linkSurveyBranding: true, inAppSurveyBranding: true };
+const shown = { linkSurveyBranding: true, inAppSurveyBranding: true, emailBranding: true };
 
 const patch = (body: unknown, { id = ORG_ID, headers = SAME_ORIGIN_REQUEST_HEADERS } = {}) =>
   PATCH(
@@ -89,6 +89,7 @@ describe("PATCH /api/internal/organizations/{organizationId}/branding", () => {
       organizationId: ORG_ID,
       linkSurveyBranding: false,
       inAppSurveyBranding: true,
+      emailBranding: true,
     });
     expect(checkedActions()).toEqual([["organization.manage", { type: "organization", id: ORG_ID }]]);
     expect(operationLimits()).toEqual([[rateLimitConfigs.actions.stateMutation.namespace, ORG_ID]]);
@@ -102,19 +103,33 @@ describe("PATCH /api/internal/organizations/{organizationId}/branding", () => {
         organizationId: ORG_ID,
         targetId: ORG_ID,
         oldObject: shown,
-        newObject: { linkSurveyBranding: false, inAppSurveyBranding: true },
+        newObject: { linkSurveyBranding: false, inAppSurveyBranding: true, emailBranding: true },
       })
     );
   });
 
+  test("lets an owner or manager hide the Formbricks line in respondent emails (ENG-7912)", async () => {
+    const response = await patch({ emailBranding: false });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual({
+      organizationId: ORG_ID,
+      linkSurveyBranding: true,
+      inAppSurveyBranding: true,
+      emailBranding: false,
+    });
+    expect(mocks.updateOrganizationBranding).toHaveBeenCalledWith(ORG_ID, { emailBranding: false });
+  });
+
   test("records removing the branding in PostHog, once per badge turned off", async () => {
-    await patch({ linkSurveyBranding: false, inAppSurveyBranding: false });
+    await patch({ linkSurveyBranding: false, inAppSurveyBranding: false, emailBranding: false });
 
     expect(
       mocks.capturePostHogEvent.mock.calls.map(([, event, props]) => [event, props.branding_type])
     ).toEqual([
       ["remove_branding_enabled", "link"],
       ["remove_branding_enabled", "in_app"],
+      ["remove_branding_enabled", "email"],
     ]);
     expect(mocks.capturePostHogEvent).toHaveBeenCalledWith(
       USER_ID,
@@ -155,6 +170,7 @@ describe("PATCH /api/internal/organizations/{organizationId}/branding", () => {
       { linkSurveyBranding: true },
       "You are not allowed to remove link survey branding",
     ],
+    ["email branding", { emailBranding: false }, "You are not allowed to remove email branding"],
   ])("refuses %s without the licence, after authorizing the caller", async (_label, body, detail) => {
     mocks.getRemoveBrandingPermission.mockResolvedValue(false);
 

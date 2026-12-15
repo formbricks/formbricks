@@ -139,6 +139,7 @@ describe("POST /api/internal/surveys/{surveyId}/responses/queries", () => {
     expect(mocks.getResponses).toHaveBeenCalledWith(SURVEY_ID, 25, 50, revivedFilterCriteria, undefined, {
       withNotShown: true,
       withContactAvailability: true,
+      withInviteId: true,
     });
   });
 
@@ -148,6 +149,7 @@ describe("POST /api/internal/surveys/{surveyId}/responses/queries", () => {
     expect(mocks.getResponses).toHaveBeenCalledWith(SURVEY_ID, undefined, undefined, undefined, undefined, {
       withNotShown: true,
       withContactAvailability: true,
+      withInviteId: true,
     });
   });
 

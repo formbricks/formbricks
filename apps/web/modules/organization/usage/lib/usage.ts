@@ -41,13 +41,14 @@ const getResponseCountsByWorkspace = async (organizationId: string, range: TUsag
   return rows.map((row) => ({ id: row.id, name: row.name, responseCount: Number(row.responseCount) }));
 };
 
-// Dry runs are excluded, as the metered usage and the telemetry exclude them.
+// Dry runs and skipped firings are excluded, as the metered usage and the telemetry exclude them.
 const getWorkflowRunCountsByWorkspace = async (organizationId: string, { from, to }: TUsageRangeBounds) => {
   const rows = await prisma.workflowRun.groupBy({
     by: ["workspaceId"],
     where: {
       workspace: { organizationId },
       isDryRun: false,
+      status: { not: "skipped" },
       ...(from || to ? { createdAt: { ...(from && { gte: from }), ...(to && { lte: to }) } } : {}),
     },
     _count: { _all: true },

@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TCustomCssStored, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurvey, TSurveyCreateInput } from "@formbricks/types/surveys/types";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { type TV3SurveyWriteReport, toV3CustomCssError } from "@/app/api/v3/lib/custom-css";
@@ -114,7 +115,7 @@ function hasExternalUrlReferences(
     return Boolean(ending.url);
   });
   const hasExternalCtaButton = getElementsFromBlocks(input.blocks).some(
-    (element) => element.type === "cta" && element.buttonExternal
+    (element) => element.type === TSurveyElementTypeEnum.CTA && element.buttonExternal
   );
 
   return (

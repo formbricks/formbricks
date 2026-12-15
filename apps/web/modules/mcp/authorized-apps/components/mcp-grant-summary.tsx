@@ -28,18 +28,20 @@ export const McpGrantSummary = ({
     <div className="space-y-1.5">
       {access && <p className="text-sm font-medium text-slate-700">{getMcpGrantAccessSummary(access, t)}</p>}
       <ul className="flex flex-wrap gap-1.5">
-        {getMcpGrantSummaryChips(permissions, { isDashboardViewer }, t).map(({ category, level, label }) => (
-          <li
-            key={category}
-            className={cn(
-              "rounded-md border px-2 py-1 text-xs font-medium",
-              level === "none"
-                ? "border-slate-200 bg-white text-slate-500"
-                : "border-slate-200 bg-slate-50 text-slate-700"
-            )}>
-            {label}
-          </li>
-        ))}
+        {getMcpGrantSummaryChips(permissions, { isDashboardViewer, access: access?.access ?? "all" }, t).map(
+          ({ category, level, label }) => (
+            <li
+              key={category}
+              className={cn(
+                "rounded-md border px-2 py-1 text-xs font-medium",
+                level === "none"
+                  ? "border-slate-200 bg-white text-slate-500"
+                  : "border-slate-200 bg-slate-50 text-slate-700"
+              )}>
+              {label}
+            </li>
+          )
+        )}
       </ul>
     </div>
   );

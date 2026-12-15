@@ -1,0 +1,7 @@
+allOf:
+  - $ref: ./SurveyInviteBase.yml
+unevaluatedProperties: false
+description: >-
+  A survey invite: one entry to a link survey that is answered once, made for one recipient and one
+  occasion. Making it sends nothing; the caller delivers `link` itself. Never carries the token's hash
+  or the workspace. There is no `responseId`.

@@ -15,10 +15,10 @@ and exceptions. A warning is still actionable when CI does not block it.
 
 Static `unstable_cache` imports from `next/cache` are lint errors, and so are React component props that
 are not read-only (`formbricks/prefer-read-only-props`). `pnpm workflow:check` enforces explicit
-permission maps (or caller inheritance for workflows triggered only by `workflow_call`) and runner
-hardening first for literal `ubuntu-*` runner labels, including version and architecture pins. Reviewers
-still judge whether requested token permissions are minimal and whether runner choices outside this
-check need hardening.
+permission maps, called workflows included, write scopes only on jobs (never in the workflow-level map),
+that every local `workflow_call` caller grants the scopes the called jobs ask for, and runner hardening
+first for literal `ubuntu-*` runner labels, including version and architecture pins. Reviewers still judge whether requested token permissions are minimal and whether
+runner choices outside this check need hardening.
 
 `formbricks/no-tsx-unit-test` fails a `*.test.tsx`, `*.spec.tsx`, `*.test.jsx` or `*.spec.jsx` file,
 except the grandfathered ones in `TSX_UNIT_TEST_ALLOWLIST` and a test in `packages/surveys` that imports
@@ -101,8 +101,12 @@ These remain review checks until their enforcement handles the repository's exis
 - Before designing a piece, find the feature that already does something similar and build the new one the
   same way: module layout, API shape, UI components, tests.
 - Extend what nearly fits (a prop, an option, a parameter) rather than copying it. UI reuses the components of
-  similar-looking screens, guided by `.agents/formbricks-context/DESIGN.md` when it exists, so the design stays
-  consistent.
+  similar-looking screens, found through the map in `docs/agents/ui-components.md`, so the design stays
+  consistent. The pre-commit hook fails a new raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<table>`
+  or `<dialog>` in feature code (`formbricks/shared-ui-control`), except `<input type="hidden">` with no
+  spread after it; review catches what it cannot see: a `div`
+  acting as a control, a second modal, popover, tooltip or spinner, a copy of a shared component, and a file
+  exempted in `RAW_CONTROL_FILES` whose reason does not hold.
 - Add a new component or design pattern only when no existing one can carry the interaction. Say why in the
   plan and the PR.
 - A bad pattern is the exception: name what is wrong with it and fix it. When the change already touches that
@@ -517,15 +521,15 @@ Do not:
 
 ## Survey Bundles
 
-- Code in `packages/surveys`, `packages/js-core` and `packages/survey-ui` runs inside customer pages, so it
-  assumes a hostile host: no global CSS (`*`, `:root`, `@property`), `type="button"` on every button that
-  does not submit the survey, nothing that needs `eval` under a strict CSP, and no reliance on host globals
-  (`define`, CSS custom properties such as `--spacing`).
+- Code in `packages/surveys`, `packages/js-core`, `packages/sdk-core`, `packages/web-shell` and `packages/survey-ui` runs inside
+  customer pages, so it assumes a hostile host: no global CSS (`*`, `:root`, `@property`), `type="button"` on
+  every button that does not submit the survey, nothing that needs `eval` under a strict CSP, and no reliance
+  on host globals (`define`, CSS custom properties such as `--spacing`).
 - A strict `style-src` reports every element the browser parses with a `style` attribute, even one discarded
   afterwards, and every `<style>` without the host's nonce. Survey text is rich-text HTML full of `style`
   attributes, so markup is never parsed or injected raw: pass it through `stripInlineStyles` or
   `sanitizeSurveyHtml` from `@formbricks/survey-ui`, and write CSS with `textContent`. The `csp-safe`
-  lint rules in those four packages flag `DOMParser`, `innerHTML`, `dangerouslySetInnerHTML`,
+  lint rules in those packages flag `DOMParser`, `innerHTML`, `dangerouslySetInnerHTML`,
   `setAttribute("style")` and `createElement("style")`; an exception is disabled on its line with the reason.
   Lint cannot see data, so `apps/web/playwright/survey-csp.spec.ts` renders the built bundle under the
   customer policy with styled text in every rich-text field. A new question type goes into the kitchen sink
@@ -550,8 +554,11 @@ The following conventions apply to published `.mdx` pages. Internal Markdown ref
 
 ## GitHub Actions
 
-- Set minimal `permissions` for `GITHUB_TOKEN`. Workflows triggered only by `workflow_call` may inherit
-  the caller's scoped permissions; review each caller's map.
+- Set minimal `permissions` for `GITHUB_TOKEN`: read-only at the top of the workflow, write scopes on the
+  jobs that use them. A called workflow declares its map as well, since OpenSSF Scorecard scores the
+  repository 0 for one that inherits its caller's. A called job cannot ask for more than its caller grants,
+  so jobs that need different scopes per caller (ECR `id-token`, GHCR `packages`) go in separate workflows
+  that share composite actions, rather than every caller granting the union.
 - For runners selected by expressions or labels outside `ubuntu-*`, review the resolved runner choices
   and ensure GitHub-hosted Ubuntu jobs harden the runner before other steps.
 - Each `release/*` branch keeps its own copy of `.github/`. A workflow or shared-action change on `main`

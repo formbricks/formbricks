@@ -1,15 +1,15 @@
 type: object
 description: >
-  A workspace segment (a saved, reusable contact filter). Private segments — survey-local targeting
-  drafts — are never listed. `surveys`, `activeSurveys` and `inactiveSurveys` only name surveys the
-  caller is allowed to see.
+  A contact directory's segment (a saved, reusable contact filter), shared by every workspace linked to
+  the directory. Private segments — survey-local targeting drafts — are never listed. `surveys`,
+  `activeSurveys` and `inactiveSurveys` only name surveys of the linked workspaces the caller can read,
+  and only those the caller is allowed to see.
 required:
   - id
   - title
   - description
   - isPrivate
   - filters
-  - workspaceId
   - surveys
   - activeSurveys
   - inactiveSurveys
@@ -30,9 +30,6 @@ properties:
     description: Always `false` in list results.
   filters:
     $ref: ./SegmentFilters.yml
-  workspaceId:
-    type: string
-    format: cuid2
   surveys:
     type: array
     description: Ids of the visible surveys this segment is attached to.

@@ -1,0 +1,52 @@
+import type { TSurveyProps } from "@/bridge/types";
+import type { TTargetingSurvey, TWorkspaceState, TWorkspaceStateSurvey } from "@/types/config";
+
+/**
+ * Where the web build plugs its web-only rules into the code both builds share: show conditions, visit
+ * rules, no-code actions and creatives (spec section 1). Each hook sits where the old JS Core called a
+ * web-only module. The mobile build registers none, so its bundle never reaches that code, and every
+ * call site behaves as if the hook were absent.
+ *
+ * Only `src/web.ts` registers extensions. Add a hook here when a web-only rule needs a new cut point in
+ * shared code; never import from `src/web/` in shared code.
+ */
+export interface TWebExtensions {
+  /** At the start of every `setup`, before anything can wait or bail out (the old visit count). */
+  onSetupStarted?: () => void;
+  /** Right after a still-matching saved state is found, before any refresh (the old cached creatives). */
+  onCachedStateLoaded?: () => void;
+  /** When refreshing a saved state fails, so the SDK is not set up (the old creatives removal). */
+  onRefreshFailed?: () => void;
+  /** Every fetched workspace state passes through here before it is kept (the old clock offset). */
+  onWorkspaceFetched?: (state: TWorkspaceState) => TWorkspaceState;
+  /** After the 60 s check stored a refreshed workspace state (the old creatives reconcile). */
+  onWorkspaceRefreshed?: () => void;
+  /** For every tracked action, before the surveys it triggers (the old creative actions). */
+  onActionTracked?: (actionName: string) => void;
+  /**
+   * The show conditions: once when a trigger fires (`"trigger"`) and again right before the survey shows
+   * (`"beforeShow"`). Without the hook every survey passes.
+   */
+  passesShowConditions?: (
+    survey: TTargetingSurvey,
+    action: string | undefined,
+    stage: "trigger" | "beforeShow"
+  ) => boolean;
+  /**
+   * The props only the web renderer takes, added to `survey.show` (a shell may add fields, never change
+   * one): the action that fired, the visit, reCAPTCHA, page font, the creative that opened the survey.
+   */
+  extendSurveyProps?: (
+    props: TSurveyProps,
+    survey: TWorkspaceStateSurvey,
+    action: string | undefined
+  ) => TSurveyProps;
+}
+
+let extensions: TWebExtensions = {};
+
+export const registerExtensions = (webExtensions: TWebExtensions): void => {
+  extensions = webExtensions;
+};
+
+export const getExtensions = (): TWebExtensions => extensions;

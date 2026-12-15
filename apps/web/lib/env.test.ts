@@ -307,6 +307,57 @@ describe("env", () => {
     }
   );
 
+  test("boots with the workflow run queue settings unset and uses their defaults", async () => {
+    setTestEnv({
+      WORKFLOW_RUN_WORKER_CONCURRENCY: undefined,
+      WORKFLOW_RUN_ORG_CONCURRENCY: undefined,
+      WORKFLOW_RUN_TIME_LIMIT_MS: undefined,
+      WORKFLOW_HTTP_REQUEST_TIMEOUT_MS: undefined,
+    });
+
+    const { env } = await import("./env");
+
+    expect(env.WORKFLOW_RUN_WORKER_CONCURRENCY).toBe(5);
+    expect(env.WORKFLOW_RUN_ORG_CONCURRENCY).toBe(5);
+    expect(env.WORKFLOW_RUN_TIME_LIMIT_MS).toBe(300_000);
+    expect(env.WORKFLOW_HTTP_REQUEST_TIMEOUT_MS).toBe(30_000);
+  });
+
+  // The edges of each accepted range (spec 5.5, "Settings"), then the first value past each edge.
+  test.each([
+    ["WORKFLOW_RUN_WORKER_CONCURRENCY", "1", 1],
+    ["WORKFLOW_RUN_WORKER_CONCURRENCY", "50", 50],
+    ["WORKFLOW_RUN_ORG_CONCURRENCY", "1", 1],
+    ["WORKFLOW_RUN_ORG_CONCURRENCY", "1000", 1000],
+    ["WORKFLOW_RUN_TIME_LIMIT_MS", "10000", 10_000],
+    ["WORKFLOW_RUN_TIME_LIMIT_MS", "3600000", 3_600_000],
+    ["WORKFLOW_HTTP_REQUEST_TIMEOUT_MS", "1000", 1_000],
+    ["WORKFLOW_HTTP_REQUEST_TIMEOUT_MS", "120000", 120_000],
+  ])("accepts %s=%s", async (name, value, expected) => {
+    setTestEnv({ [name]: value });
+
+    const { env } = await import("./env");
+
+    expect(env[name as keyof typeof env]).toBe(expected);
+  });
+
+  test.each([
+    ["WORKFLOW_RUN_WORKER_CONCURRENCY", "0"],
+    ["WORKFLOW_RUN_WORKER_CONCURRENCY", "51"],
+    ["WORKFLOW_RUN_WORKER_CONCURRENCY", "2.5"],
+    ["WORKFLOW_RUN_ORG_CONCURRENCY", "0"],
+    ["WORKFLOW_RUN_ORG_CONCURRENCY", "1001"],
+    ["WORKFLOW_RUN_TIME_LIMIT_MS", "9999"],
+    ["WORKFLOW_RUN_TIME_LIMIT_MS", "3600001"],
+    ["WORKFLOW_HTTP_REQUEST_TIMEOUT_MS", "999"],
+    ["WORKFLOW_HTTP_REQUEST_TIMEOUT_MS", "120001"],
+    ["WORKFLOW_HTTP_REQUEST_TIMEOUT_MS", "thirty"],
+  ])("refuses %s=%s", async (name, value) => {
+    setTestEnv({ [name]: value });
+
+    await expect(import("./env")).rejects.toThrow(name);
+  });
+
   test("includes the failing field name and validation message in thrown errors", async () => {
     setTestEnv({
       ENCRYPTION_KEY: undefined,

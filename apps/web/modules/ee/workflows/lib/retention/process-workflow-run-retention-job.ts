@@ -24,7 +24,12 @@ export const processWorkflowRunRetentionJob: JobHandler<TGlobalScopeJobData> = a
     ...result,
   };
 
-  if (result.runContentCleared > 0 || result.testRunsDeleted > 0 || result.samplesDeleted > 0) {
+  if (
+    result.runContentCleared > 0 ||
+    result.testRunsDeleted > 0 ||
+    result.skippedRunsDeleted > 0 ||
+    result.samplesDeleted > 0
+  ) {
     logger.info(logPayload, "Workflow run retention cleared expired run data");
   } else {
     logger.debug(logPayload, "Workflow run retention found nothing to clear");

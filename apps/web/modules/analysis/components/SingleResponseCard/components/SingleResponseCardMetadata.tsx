@@ -12,6 +12,7 @@ import { TResponse } from "@formbricks/types/responses";
 import { TUserLocale } from "@formbricks/types/user";
 import { formatReservedFieldValue, getReservedFieldLabel } from "@/modules/embedded-data/lib/field-display";
 import { Button } from "@/modules/ui/components/button";
+import { IdBadge } from "@/modules/ui/components/id-badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 
 interface InfoPopoverButtonProps {
@@ -51,7 +52,8 @@ const InfoPopoverButton = ({ icon: Icon, title, children }: Readonly<InfoPopover
 };
 
 interface KeyValueListProps {
-  items: { key: string; label: string; value: string }[];
+  /** `isId` renders the value with the app's ID badge, which has a copy button. */
+  items: { key: string; label: string; value: string; isId?: boolean }[];
 }
 
 /**
@@ -62,10 +64,12 @@ interface KeyValueListProps {
  */
 const KeyValueList = ({ items }: Readonly<KeyValueListProps>) => (
   <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-    {items.map(({ key, label, value }) => (
+    {items.map(({ key, label, value, isId }) => (
       <Fragment key={key}>
         <dt className="text-slate-500">{label}</dt>
-        <dd className="ph-no-capture min-w-0 font-medium wrap-anywhere text-slate-700">{value}</dd>
+        <dd className="ph-no-capture min-w-0 font-medium wrap-anywhere text-slate-700">
+          {isId ? <IdBadge id={value} /> : value}
+        </dd>
       </Fragment>
     ))}
   </dl>
@@ -116,6 +120,8 @@ export const SingleResponseCardMetadata = ({
       key: entry.name,
       label: getReservedFieldLabel(entry.name, t),
       value: formatReservedFieldValue(entry.name, value, locale),
+      // The survey invite's ID is shown as an ID, with a copy button, as on other records (ADR 0079).
+      isId: entry.name === "inviteId",
     }));
 
   return (

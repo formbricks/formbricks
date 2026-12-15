@@ -149,7 +149,7 @@ export function CreateAttributeModal({ workspaceId }: Readonly<CreateAttributeMo
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     await handleCreate();
   };
@@ -163,8 +163,8 @@ export function CreateAttributeModal({ workspaceId }: Readonly<CreateAttributeMo
 
       <Dialog
         open={open}
-        onOpenChange={(open) => {
-          if (!open) {
+        onOpenChange={(isOpen) => {
+          if (!isOpen) {
             handleResetState();
           }
         }}>

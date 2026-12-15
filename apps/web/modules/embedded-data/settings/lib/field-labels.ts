@@ -96,6 +96,8 @@ export const getCapturedWhenLabel = (
       return t("workspace.embedded_data.captured_creative");
     case "finishedResponse":
       return t("workspace.embedded_data.captured_finished_response");
+    case "surveyInvite":
+      return t("workspace.embedded_data.captured_survey_invite");
   }
 };
 

@@ -78,6 +78,7 @@ export const WORKFLOW_PATCH_ECHO_FIELDS = {
   creator: readOnlyEcho("Ignored: changes on its own."),
   lastRun: readOnlyEcho("Ignored: changes on its own."),
   runCount: readOnlyEcho("Ignored: changes on its own."),
+  nextRunAt: readOnlyEcho("Ignored: changes on its own."),
 } as const;
 
 export type TWorkflowPatchEchoKey = keyof typeof WORKFLOW_PATCH_ECHO_FIELDS;

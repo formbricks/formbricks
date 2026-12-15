@@ -1,0 +1,115 @@
+type: object
+description: What each row of a bulk upsert did, in request order, with the totals.
+additionalProperties: false
+required:
+  - summary
+  - rows
+properties:
+  summary:
+    type: object
+    additionalProperties: false
+    required:
+      - created
+      - updated
+      - failed
+    properties:
+      created:
+        type: integer
+        minimum: 0
+      updated:
+        type: integer
+        minimum: 0
+      failed:
+        type: integer
+        minimum: 0
+  rows:
+    type: array
+    description: One outcome per request row, in request order.
+    items:
+      description: >-
+        One row's outcome. `created` and `updated` carry the `contactId`; `failed` carries the `error`
+        instead and no `contactId`, so every row says either which contact it wrote or why it wrote none.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - index
+            - status
+            - contactId
+          properties:
+            index:
+              type: integer
+              minimum: 0
+              description: The row's position in the request.
+            status:
+              type: string
+              enum:
+                - created
+                - updated
+              description: >-
+                `created`: the row matched no contact and created one. `updated`: the row matched a
+                contact, which now has the row's values (sending the same row again reports `updated` and
+                changes nothing).
+            contactId:
+              type: string
+              format: cuid2
+              description: The contact created or updated.
+        - type: object
+          additionalProperties: false
+          required:
+            - index
+            - status
+            - error
+          properties:
+            index:
+              type: integer
+              minimum: 0
+              description: The row's position in the request.
+            status:
+              type: string
+              enum:
+                - failed
+              description: >-
+                The row wrote nothing; `error` says why, so you can fix and resend only that row.
+            error:
+              type: object
+              additionalProperties: false
+              description: Why the row failed.
+              required:
+                - code
+                - detail
+                - attribute
+              properties:
+                code:
+                  type: string
+                  enum:
+                    - contact_attribute_value_taken
+                  description: >-
+                    `contact_attribute_value_taken`: another contact of the directory holds the row's value
+                    for `attribute`.
+                detail:
+                  type: string
+                attribute:
+                  type: string
+                  enum:
+                    - email
+                    - userId
+                  description: The attribute whose value is taken.
+example:
+  summary:
+    created: 1
+    updated: 1
+    failed: 1
+  rows:
+    - index: 0
+      status: created
+      contactId: clh2v8x0m0000l9n1a2b3c4d5
+    - index: 1
+      status: updated
+      contactId: clh2v8x0m0001l9n1e6f7g8h9
+    - index: 2
+      status: failed
+      error:
+        code: contact_attribute_value_taken
+        detail: Another contact in this contact directory already has this userId.
+        attribute: userId

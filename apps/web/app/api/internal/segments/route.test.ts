@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => ({
   getWorkspaceContactDirectory: vi.fn(),
   createSegment: vi.fn(),
   updateSegment: vi.fn(),
+  lockSegmentForFilterEdit: vi.fn(),
   deleteSegment: vi.fn(),
   cloneSegment: vi.fn(),
   resetSegmentInSurvey: vi.fn(),
@@ -100,6 +101,11 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   resetSegmentInSurvey: mocks.resetSegmentInSurvey,
   updateSegment: mocks.updateSegment,
 }));
+// A filter change runs its recursion re-check and the write in one transaction (ENG-7746).
+const FILTER_TX = vi.hoisted(() => ({ tx: "filter-edit" }));
+vi.mock("@formbricks/database", () => ({
+  prisma: { $transaction: vi.fn(async (run: (tx: unknown) => unknown) => run(FILTER_TX)) },
+}));
 vi.mock("@/modules/ee/contacts/segments/lib/helper", () => ({
   assertAddedSegmentSurveyFiltersVisible: mocks.assertAddedSegmentSurveyFiltersVisible,
   assertSegmentSurveyFiltersVisible: mocks.assertSegmentSurveyFiltersVisible,
@@ -107,6 +113,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/helper", () => ({
   assertNewSegmentSurveyInteractionSurveyIds: mocks.assertNewSegmentSurveyInteractionSurveyIds,
   assertNoAddedPrivateSegmentReferences: mocks.assertNoAddedPrivateSegmentReferences,
   checkForRecursiveSegmentFilter: mocks.checkForRecursiveSegmentFilter,
+  lockSegmentForFilterEdit: mocks.lockSegmentForFilterEdit,
   isPrivateSegmentOfHiddenSurvey: mocks.isPrivateSegmentOfHiddenSurvey,
   restoreHiddenSegmentSurveyIds: mocks.restoreHiddenSegmentSurveyIds,
 }));
@@ -691,7 +698,23 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
       SEGMENT_ID,
       { filters: EDITED_FILTERS },
       // ENG-7269: a filter change lands only while the filters it was checked against are still stored.
-      { connectedSurveyIds: [SURVEY_ID], expectedFilters: FILTERS }
+      { connectedSurveyIds: [SURVEY_ID], expectedFilters: FILTERS },
+      FILTER_TX
+    );
+    // ENG-7746: under the locks a v3 edit takes, recursion is checked again in the write's transaction.
+    expect(mocks.lockSegmentForFilterEdit).toHaveBeenCalledWith(FILTER_TX, {
+      segmentId: SEGMENT_ID,
+      scopeId: expect.any(String),
+      filters: EDITED_FILTERS,
+    });
+    expect(mocks.checkForRecursiveSegmentFilter).toHaveBeenLastCalledWith(
+      EDITED_FILTERS,
+      SEGMENT_ID,
+      WORKSPACE_ID,
+      FILTER_TX
+    );
+    expect(mocks.lockSegmentForFilterEdit.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.checkForRecursiveSegmentFilter.mock.invocationCallOrder.at(-1)!
     );
   });
 
@@ -825,10 +848,12 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     mocks.getSurveyIdsTargetedThroughNesting.mockResolvedValue([SURVEY_2_ID]);
 
     expect((await update({ filters: FILTERS })).status).toBe(200);
-    expect(mocks.updateSegment).toHaveBeenCalledWith(SEGMENT_ID, expect.anything(), {
-      connectedSurveyIds: [SURVEY_ID],
-      expectedFilters: [],
-    });
+    expect(mocks.updateSegment).toHaveBeenCalledWith(
+      SEGMENT_ID,
+      expect.anything(),
+      { connectedSurveyIds: [SURVEY_ID], expectedFilters: [] },
+      FILTER_TX
+    );
   });
 
   test("checks the edited tree against the stored one for added private references (ENG-7269)", async () => {
@@ -911,7 +936,8 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.updateSegment).toHaveBeenCalledWith(
       SEGMENT_ID,
       { filters: stored },
-      { connectedSurveyIds: [SURVEY_ID], expectedFilters: stored }
+      { connectedSurveyIds: [SURVEY_ID], expectedFilters: stored },
+      FILTER_TX
     );
   });
 
@@ -1257,7 +1283,8 @@ describe("attaching or copying a segment onto a survey", () => {
       FILTERS,
       WORKSPACE_ID,
       memberActor,
-      SEGMENT_ID
+      SEGMENT_ID,
+      undefined
     );
   });
 
@@ -1276,7 +1303,8 @@ describe("attaching or copying a segment onto a survey", () => {
       FILTERS,
       WORKSPACE_ID,
       memberActor,
-      SEGMENT_ID
+      SEGMENT_ID,
+      undefined
     );
     expect(mocks.loadNewSegmentInSurvey).not.toHaveBeenCalled();
     expect(mocks.cloneSegment).not.toHaveBeenCalled();
@@ -1297,7 +1325,11 @@ describe("attaching or copying a segment onto a survey", () => {
 
       expect(response.status).toBe(403);
       expect((await response.json()).detail).toBe("You are not authorized to access this resource");
-      expect(mocks.isPrivateSegmentOfHiddenSurvey).toHaveBeenCalledWith(privateSegment, memberActor);
+      expect(mocks.isPrivateSegmentOfHiddenSurvey).toHaveBeenCalledWith(
+        privateSegment,
+        memberActor,
+        undefined
+      );
       expect(mocks.loadNewSegmentInSurvey).not.toHaveBeenCalled();
       expect(mocks.cloneSegment).not.toHaveBeenCalled();
     }

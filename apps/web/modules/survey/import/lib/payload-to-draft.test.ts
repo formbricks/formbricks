@@ -113,6 +113,32 @@ describe("payloadToDraftSnapshot", () => {
     ]);
   });
 
+  // ENG-7858: a recalled label is shown as it reads, never scanned for tokens again. Once its inner
+  // recall is blanked, this label is a complete token for its own id, so a pass that rescanned what it
+  // inserted would never end.
+  test("shows a recalled label that completes a token as it reads", () => {
+    const rows = rowsFor({
+      blocks: [
+        {
+          name: "B",
+          elements: [
+            {
+              id: "x___",
+              type: "openText",
+              headline: { default: "#recall:x#recall:b/fallback:y#/fallback:z#" },
+            },
+            { id: "Q2", type: "openText", headline: { default: "Hi #recall:x___/fallback:z#" } },
+          ],
+        },
+      ],
+    });
+
+    expect(rows.map((row) => row.headline)).toEqual([
+      "#recall:x@b/fallback:z#",
+      "Hi @#recall:x___/fallback:z#",
+    ]);
+  });
+
   test("tolerates a payload with nothing in it", () => {
     expect(rowsFor({})).toEqual([]);
   });

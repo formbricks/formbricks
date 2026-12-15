@@ -33,7 +33,7 @@ interface BrandKitDeleteDialogProps {
 
 /**
  * Delete from the card menu. A kit nothing uses is deleted after a confirm. A kit in use asks which other
- * kit its surveys and workspaces switch to, and the Organization default moves there too, so no survey is
+ * kit its surveys, workflows and workspaces switch to, and the Organization default moves there too, so no survey is
  * left without a look; delete stays disabled until one is picked. The list's own counts are only a hint,
  * so the server always decides: a kit that turns out to be in use answers what uses it, and the dialog
  * then asks for the replacement.
@@ -94,6 +94,9 @@ export const BrandKitDeleteDialog = ({
           <ul className="list-disc pl-5">
             {usage.surveyCount > 0 && (
               <li>{t("workspace.settings.brand_kits.survey_count", { count: usage.surveyCount })}</li>
+            )}
+            {usage.workflowCount > 0 && (
+              <li>{t("workspace.settings.brand_kits.workflow_count", { count: usage.workflowCount })}</li>
             )}
             {usage.workspaceNames.length > 0 && (
               <li>

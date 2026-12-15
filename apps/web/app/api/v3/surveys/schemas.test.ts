@@ -928,12 +928,12 @@ describe("ZV3CreateSurveyBody", () => {
         const params = formatV3ZodInvalidParams(result.error, "body");
         expect(params).toHaveLength(V3_INVALID_PARAMS_MAX);
         expect(params[0]).toMatchObject({
-          name: "blocks.0.elements.0.id",
+          name: "blocks.0.elements.0.type",
           code: "missing_required_field",
         });
-        // 1,000 elements x 4 missing fields, minus the 49 listed.
+        // 1,000 elements x 3 missing fields (create generates the id, ENG-7264), minus the 49 listed.
         expect(params.at(-1)?.reason).toBe(
-          "3951 further problems with this survey document were not reported; fix the ones above and retry"
+          "2951 further problems with this survey document were not reported; fix the ones above and retry"
         );
       }
     });
@@ -944,7 +944,7 @@ describe("ZV3CreateSurveyBody", () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const params = formatV3ZodInvalidParams(result.error, "body");
-        expect(params).toHaveLength(48);
+        expect(params).toHaveLength(36);
         expect(params.every((param) => param.code === "missing_required_field")).toBe(true);
       }
     });
@@ -1366,15 +1366,9 @@ describe("ZV3CreateSurveyBody", () => {
     });
   });
 
-  test("reports missing required ending fields before shared ending union errors", () => {
-    const result = ZV3CreateSurveyBody.safeParse({
-      ...validCreateBody,
-      endings: [
-        {
-          type: "endScreen",
-          headline: { "en-US": "Thanks!" },
-        },
-      ],
+  test("still reports a missing ending id on patch, where endings keep their ids", () => {
+    const result = ZV3PatchSurveyBody.safeParse({
+      endings: [{ type: "endScreen", headline: { "en-US": "Thanks!" } }],
     });
 
     expect(result.success).toBe(false);
@@ -1583,29 +1577,6 @@ describe("ZV3PatchSurveyBody", () => {
     });
   });
 
-  test("does not generate missing ids for canonical patch documents", () => {
-    const result = ZV3PatchSurveyBody.safeParse({
-      blocks: [
-        {
-          name: "Missing ID Block",
-          elements: validCreateBody.blocks[0].elements,
-        },
-      ],
-      variables: [
-        {
-          name: "score",
-          type: "number",
-          value: 0,
-        },
-      ],
-    });
-
-    expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(
-      expect.arrayContaining(["blocks.0.id", "variables.0.id"])
-    );
-  });
-
   test("rejects distribution and targeting when patching a link survey", () => {
     const result = createZV3PatchSurveyBodySchema("en-US", undefined, "link").safeParse({
       distribution: { displayOption: "displayOnce" },
@@ -1631,6 +1602,57 @@ describe("ZV3PatchSurveyBody", () => {
 
     expect(parsed.distribution).toMatchObject({ displayOption: "displayMultiple" });
     expect(parsed.targeting).toEqual({ filters: [] });
+  });
+
+  describe("targeting a saved segment (ENG-7746)", () => {
+    const SEGMENT_ID = "clsgshared0000000000000001";
+    const patchApp = createZV3PatchSurveyBodySchema("en-US", undefined, "app");
+    const invalidParamsOf = (result: ReturnType<typeof patchApp.safeParse>) =>
+      result.success ? [] : formatV3ZodInvalidParams(result.error, "body");
+
+    test("accepts a segmentId", () => {
+      expect(patchApp.parse({ targeting: { segmentId: SEGMENT_ID } }).targeting).toEqual({
+        segmentId: SEGMENT_ID,
+      });
+    });
+
+    test("refuses filters and segmentId together", () => {
+      const result = patchApp.safeParse({ targeting: { filters: [], segmentId: SEGMENT_ID } });
+
+      expect(result.success).toBe(false);
+      expect(invalidParamsOf(result)).toEqual([
+        expect.objectContaining({ name: "targeting", reason: expect.stringContaining("not both") }),
+      ]);
+    });
+
+    test("refuses a targeting with neither", () => {
+      expect(invalidParamsOf(patchApp.safeParse({ targeting: {} }))).toEqual([
+        expect.objectContaining({ name: "targeting", code: "missing_required_field" }),
+      ]);
+    });
+
+    test("refuses an unknown key and a segmentId that is not a cuid2", () => {
+      expect(invalidParamsOf(patchApp.safeParse({ targeting: { segmentId: SEGMENT_ID, x: 1 } }))).toEqual([
+        expect.objectContaining({ name: "targeting.x", code: "unsupported_field" }),
+      ]);
+      expect(patchApp.safeParse({ targeting: { segmentId: "not a cuid" } }).success).toBe(false);
+      expect(patchApp.safeParse({ targeting: { segmentId: "clsg\u0000" } }).success).toBe(false);
+    });
+
+    test("is refused on create, which takes the survey's own filters", () => {
+      const result = ZV3CreateSurveyBody.safeParse({
+        ...validCreateBody,
+        type: "app",
+        targeting: { segmentId: SEGMENT_ID },
+      });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(formatV3ZodInvalidParams(result.error, "body")).toEqual([
+          expect.objectContaining({ name: "targeting.segmentId", code: "unsupported_field" }),
+        ]);
+      }
+    });
   });
 });
 

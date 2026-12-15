@@ -1,6 +1,12 @@
 import { WORKFLOW_LIMITS } from "../types/limits";
 import type { TWorkflowRunContext } from "./context";
-import { WorkflowTemplateError, findWorkflowRecallTokens, renderWorkflowText } from "./insert";
+import {
+  type TWorkflowInsertBudget,
+  WorkflowTemplateError,
+  createWorkflowPayloadBudget,
+  findWorkflowRecallTokens,
+  renderWorkflowText,
+} from "./insert";
 
 /**
  * Variables in an HTTP request URL go in the path only (ADR 0053, narrowing ADR 0058). The origin
@@ -116,7 +122,11 @@ const utf8Bytes = (value: string): number => new TextEncoder().encode(value).len
  * `WorkflowTemplateError` naming the Variable when a value is empty, `.` or `..`, and when the result
  * is over the URL limit or no longer has the saved origin. A URL without Variables is returned as is.
  */
-export const renderWorkflowUrlPath = (template: string, context: TWorkflowRunContext): string => {
+export const renderWorkflowUrlPath = (
+  template: string,
+  context: TWorkflowRunContext,
+  budget: TWorkflowInsertBudget = createWorkflowPayloadBudget()
+): string => {
   if (!template.includes(RECALL_PREFIX)) return template;
   const issue = findWorkflowUrlTemplateIssue(template);
   if (issue) throw new WorkflowTemplateError(WORKFLOW_URL_TEMPLATE_ISSUE_MESSAGES[issue]);
@@ -128,7 +138,7 @@ export const renderWorkflowUrlPath = (template: string, context: TWorkflowRunCon
   let rendered = "";
   let copiedUpTo = 0;
   for (const token of findWorkflowRecallTokens(template)) {
-    const value = renderWorkflowText(template.slice(token.start, token.end), context);
+    const value = renderWorkflowText(template.slice(token.start, token.end), context, budget);
     if (movesThePath(value)) {
       throw new WorkflowTemplateError(
         value.trim() === ""

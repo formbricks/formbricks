@@ -248,7 +248,7 @@ const processResponse = async (
 
   // queueAuditEvent decides whether audit logging is enabled
   if (auditLog) {
-    queueAuditEvent(auditLog).catch((error) => logger.error(error, "Failed to queue audit event"));
+    queueAuditEvent(auditLog).catch((queueError) => logger.error(queueError, "Failed to queue audit event"));
   }
 };
 

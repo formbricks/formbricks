@@ -23,6 +23,10 @@ import {
 import type { TChoiceLabels } from "@/modules/ee/workflows/lib/choice-conditions";
 import { getNodeRegistryEntry } from "@/modules/ee/workflows/lib/node-registry";
 import {
+  formatStepOutputChipLabel,
+  getStepOutputFieldLabel,
+} from "@/modules/ee/workflows/lib/step-output-labels";
+import {
   type TVariableRefs,
   describeIfElseConditionParts,
   describeSwitchParts,
@@ -68,6 +72,8 @@ interface WorkflowFlowNodeOptions {
   variableRefs?: TVariableRefs;
   /** Choice questions' choice labels, so picked choices (DC11) read by name, never by id. */
   choiceLabels?: TChoiceLabels;
+  /** The user's locale, for what a summary formats beyond its text (a Schedule's weekday names). */
+  locale?: string;
 }
 
 // Client-side counterpart of the dry-run test's checks: flags nodes that can't run as configured.
@@ -79,7 +85,7 @@ const getWorkflowNodeIssue = (
   options: Required<
     Omit<
       WorkflowFlowNodeOptions,
-      "triggerSummary" | "variableLabels" | "variableRefs" | "choiceLabels" | "direction"
+      "triggerSummary" | "variableLabels" | "variableRefs" | "choiceLabels" | "direction" | "locale"
     >
   >,
   isSurveyTrigger: boolean
@@ -161,30 +167,36 @@ const collectConditionPaths = (group: TWorkflowConditionGroup, paths: Set<string
 };
 
 /**
- * The summaries' labels plus one for each step Variable an If/else or Switch compares: the step's name
- * and the field, "Log the visit in the CRM · body.json.club", never the step's id. The chips show the
- * field alone, as the picker does; the plain summary, which is the card's tooltip, says which step.
+ * The summaries' labels and chips plus one for each step Variable an If/else, Filter or Switch
+ * compares: the field and the step's name, "Created · Order invite", as the chip in a field shows it,
+ * never the step's id. With a step in between, a bare "created" wouldn't say which step it reads.
  */
-const withStepVariableLabels = (
+const withStepVariables = (
   definition: TWorkflowDefinition,
   t: TFunction,
-  labels: TVariableLabels | undefined
-): TVariableLabels => {
+  labels: TVariableLabels | undefined,
+  refs: TVariableRefs | undefined
+): { labels: TVariableLabels; refs: TVariableRefs } => {
   const paths = new Set<string>();
   for (const node of definition.nodes) {
     if (isConditionStepNode(node)) collectConditionPaths(node.config.condition, paths);
     if (node.type === "switch") paths.add(node.config.left.path);
   }
-  const titles = new Map(
-    definition.nodes.map((node) => [node.id, getNodeRegistryEntry(node).title(node, t)])
-  );
-  const result = new Map(labels ?? []);
+  const nodesById = new Map(definition.nodes.map((node) => [node.id, node]));
+  const resultLabels = new Map(labels ?? []);
+  const resultRefs = new Map(refs ?? []);
   for (const path of paths) {
     const match = STEP_VARIABLE_PATH.exec(path);
-    const title = match ? titles.get(match[1]) : undefined;
-    if (match && title !== undefined && !result.has(path)) result.set(path, `${title} · ${match[2]}`);
+    const node = match ? nodesById.get(match[1]) : undefined;
+    if (!match || !node) continue;
+    const label = formatStepOutputChipLabel(
+      getStepOutputFieldLabel(node, match[2], t),
+      getNodeRegistryEntry(node).title(node, t)
+    );
+    if (!resultLabels.has(path)) resultLabels.set(path, label);
+    if (!resultRefs.has(path)) resultRefs.set(path, { kind: "reserved", label });
   }
-  return result;
+  return { labels: resultLabels, refs: resultRefs };
 };
 
 /** The If/else, Filter and Switch summaries as sentences with chips; null for every other step. */
@@ -212,14 +224,19 @@ export const workflowDefinitionToFlowNodes = (
   const resolvedOptions: Required<
     Omit<
       WorkflowFlowNodeOptions,
-      "triggerSummary" | "variableLabels" | "variableRefs" | "choiceLabels" | "direction"
+      "triggerSummary" | "variableLabels" | "variableRefs" | "choiceLabels" | "direction" | "locale"
     >
   > = {
     hasBoundSurvey: options?.hasBoundSurvey ?? true,
     isDraft: options?.isDraft ?? true,
   };
 
-  const variableLabels = withStepVariableLabels(definition, t, options?.variableLabels);
+  const { labels: variableLabels, refs: variableRefs } = withStepVariables(
+    definition,
+    t,
+    options?.variableLabels,
+    options?.variableRefs
+  );
   const allNodes = [...(definition.trigger ? [definition.trigger] : []), ...definition.nodes];
   // Steps saved without a position (created through API v3 or MCP) take the tree layout Auto layout
   // uses, so branches sit side by side instead of stacking in one column under their If/else.
@@ -252,8 +269,8 @@ export const workflowDefinitionToFlowNodes = (
         summary:
           node.type === "trigger" && options?.triggerSummary
             ? options.triggerSummary
-            : registryEntry.summary(node, t, variableLabels),
-        summaryParts: getSummaryParts(node, t, options?.variableRefs, options?.choiceLabels),
+            : registryEntry.summary(node, t, variableLabels, options?.locale),
+        summaryParts: getSummaryParts(node, t, variableRefs, options?.choiceLabels),
         // The end of the workflow or of a branch: a step with nothing after it. An If/else or a
         // Switch ends in its branches' own `+` instead.
         canAppendStep: !branchHandles && isLeaf,

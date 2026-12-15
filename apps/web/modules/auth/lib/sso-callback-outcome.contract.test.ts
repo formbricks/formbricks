@@ -4,6 +4,7 @@ import { APIError } from "better-auth/api";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
+import { requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { recordSsoCallbackOutcome } from "./sso-callback-outcome";
 import { SSO_PROVISIONING_REJECT_REASONS } from "./sso-provisioning-reject-reasons";
 
@@ -42,7 +43,7 @@ describe("recordSsoCallbackOutcome — a real gate rejection through Better Auth
 
   beforeAll(() => {
     vi.stubGlobal("fetch", async (input: RequestInfo | URL): Promise<Response> => {
-      const url = new URL(typeof input === "string" ? input : input.toString());
+      const url = new URL(requestUrl(input));
       const json = (body: unknown): Response =>
         new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 

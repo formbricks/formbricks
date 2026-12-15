@@ -163,9 +163,9 @@ describe("problem field paths stay shared between producer and consumer", () => 
     });
   });
 
-  test("a survey link the body doesn't place sends the user to the body", () => {
+  test("a link whose target is refused sends the user to the body", () => {
     const [email] = definition.nodes as unknown as { config: Record<string, unknown> }[];
-    const withUnplacedLink = {
+    const withBadLink = {
       ...definition,
       nodes: [
         {
@@ -174,20 +174,19 @@ describe("problem field paths stay shared between producer and consumer", () => 
             ...email.config,
             to: "jane@example.com",
             subject: "Thanks",
-            body: "<p>Thanks</p>",
-            surveyLink: { surveyId: "cm9zr4mps000008l8btfy1vtz", embeddedData: [] },
+            body: '<p><a href="#recall:response.q1/fallback:#">Open</a></p>',
           },
         },
       ],
     } as unknown as TWorkflowDefinition;
     const { problems } = deriveWorkflowValidation({
       workflowName: "wf",
-      definition: withUnplacedLink,
+      definition: withBadLink,
       hasBoundTriggerSurvey: true,
     });
-    const linkProblem = problems.find((p) => p.code === "survey_link_not_placed");
+    const linkProblem = problems.find((p) => p.code === "email_link_target_invalid");
     expect(linkProblem).toBeDefined();
-    expect(getWorkflowValidationProblemFocusTarget(linkProblem!, withUnplacedLink)).toEqual({
+    expect(getWorkflowValidationProblemFocusTarget(linkProblem!, withBadLink)).toEqual({
       nodeId: "email-1",
       field: "body",
     });

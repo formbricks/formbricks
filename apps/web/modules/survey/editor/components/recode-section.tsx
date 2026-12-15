@@ -30,9 +30,9 @@ import {
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import { Button } from "@/modules/ui/components/button";
+import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface CodeFieldProps {
   id: string;
@@ -248,15 +248,14 @@ export const RecodeSection = ({
                             unoptimized={isExternalImageSrc(option.imageUrl)}
                           />
                         )}
-                        <TooltipRenderer tooltipContent={shownLabel} triggerClass="min-w-0 flex-1">
-                          <span
-                            className={cn(
-                              "block h-9 truncate text-sm leading-9",
-                              !label && "text-slate-400"
-                            )}>
-                            {shownLabel}
-                          </span>
-                        </TooltipRenderer>
+                        <TruncationTooltip
+                          content={shownLabel}
+                          className={cn(
+                            "block h-9 min-w-0 flex-1 truncate text-sm leading-9",
+                            !label && "text-slate-400"
+                          )}>
+                          {shownLabel}
+                        </TruncationTooltip>
                       </>
                     }
                     trailing={

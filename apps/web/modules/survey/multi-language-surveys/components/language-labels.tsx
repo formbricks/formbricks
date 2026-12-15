@@ -1,10 +1,9 @@
 "use client";
 
 import { TFunction } from "i18next";
-import { InfoIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 export function LanguageLabels() {
   const { t } = useTranslation();
@@ -21,15 +20,8 @@ export function LanguageLabels() {
 
 function AliasTooltip({ t }: Readonly<{ t: TFunction }>) {
   return (
-    <TooltipProvider delayDuration={80}>
-      <Tooltip>
-        <TooltipTrigger tabIndex={-1}>
-          <div>
-            <InfoIcon className="size-4 text-slate-400" />
-          </div>
-        </TooltipTrigger>
-        <TooltipContent>{t("workspace.languages.alias_tooltip")}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <InfoTooltip label={t("workspace.languages.alias_tooltip_label")}>
+      {t("workspace.languages.alias_tooltip")}
+    </InfoTooltip>
   );
 }

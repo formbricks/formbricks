@@ -69,49 +69,6 @@ const isNewerDifferentCall = (
   Date.parse(lastCall.receivedAt) > Date.parse(sample.updatedAt) &&
   haveDifferentFields(sample.variables, lastCall.variables);
 
-/** A compact two-option switch, styled like the app's TabToggle but sized for a card header. */
-export const ViewSwitch = ({
-  value,
-  onChange,
-}: Readonly<{
-  value: TPayloadView;
-  onChange: (next: TPayloadView) => void;
-}>) => {
-  const { t } = useTranslation();
-  const name = useId();
-  const options: { value: TPayloadView; label: string }[] = [
-    { value: "variables", label: t("workspace.workflows.webhook_payload_view_variables") },
-    { value: "json", label: t("workspace.workflows.webhook_payload_view_json") },
-  ];
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t("workspace.workflows.webhook_payload_view")}
-      className="flex shrink-0 rounded-md bg-slate-100 p-0.5">
-      {/* Native radios, as TabToggle has them: arrow keys move between the two views. */}
-      {options.map((option) => (
-        <label
-          key={option.value}
-          className={cn(
-            "cursor-pointer rounded px-2 py-0.5 text-xs text-slate-600 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-dark/50",
-            value === option.value && "bg-white font-medium text-slate-900 shadow-xs"
-          )}>
-          <input
-            type="radio"
-            name={name}
-            value={option.value}
-            checked={value === option.value}
-            onChange={() => onChange(option.value)}
-            className="sr-only"
-          />
-          {option.label}
-        </label>
-      ))}
-    </div>
-  );
-};
-
-/** The card header: what the expected payload is, then the view switch or the "Required" tag. */
 /** The expected payload's card: the shared step-panel card, its body edge to edge for the states below. */
 const PayloadCard = ({ aside, children }: Readonly<{ aside: ReactNode; children: ReactNode }>) => {
   const { t } = useTranslation();

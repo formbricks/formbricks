@@ -4,7 +4,7 @@ import { EmailFooter } from "../../src/components/email-footer";
 import { EmailTemplate } from "../../src/components/email-template";
 import { exampleData } from "../../src/lib/example-data";
 import { t as mockT } from "../../src/lib/mock-translate";
-import { TEmailTemplateLegalProps } from "../../src/types/email";
+import { TEmailTemplateLegalProps, TEmailTemplateLogoProps } from "../../src/types/email";
 import { TFunction } from "../../src/types/translations";
 
 /**
@@ -14,7 +14,7 @@ import { TFunction } from "../../src/types/translations";
  */
 export type TAttachmentExportFailureReason = "too_many_files" | "build_timeout" | "no_attachments" | "other";
 
-interface AttachmentExportFailedEmailProps extends TEmailTemplateLegalProps {
+interface AttachmentExportFailedEmailProps extends TEmailTemplateLegalProps, TEmailTemplateLogoProps {
   readonly surveyName: string;
   readonly reason: TAttachmentExportFailureReason;
   /** The most files one export can hold, formatted for the reader. */
@@ -33,6 +33,8 @@ export function AttachmentExportFailedEmail({
   reason,
   maxFiles,
   responsesLink,
+  logoUrl,
+  hideLogo,
   t = mockT,
   ...legalProps
 }: Readonly<AttachmentExportFailedEmailProps>): React.JSX.Element {
@@ -43,7 +45,7 @@ export function AttachmentExportFailedEmail({
     other: t("emails.attachment_export_failed_email_reason_other"),
   };
   return (
-    <EmailTemplate t={t} {...legalProps}>
+    <EmailTemplate logoUrl={logoUrl} hideLogo={hideLogo} t={t} {...legalProps}>
       <Container>
         <Heading>{t("emails.attachment_export_failed_email_heading")}</Heading>
         <Text className="text-sm">{t("emails.attachment_export_failed_email_text", { surveyName })}</Text>

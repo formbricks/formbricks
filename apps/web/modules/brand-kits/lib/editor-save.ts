@@ -1,5 +1,6 @@
 import type { TCustomCssInput } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import type { TBrandKitEmail, TBrandKitEmailPatch } from "../email-style";
 import type { TBrandKit, TBrandKitAvailabilityInput, TBrandKitLogoPlacement } from "../types";
 import type { TBrandKitUpdateInput } from "./api-client";
 import type { TBrandKitImages } from "./kit-images";
@@ -13,10 +14,24 @@ export type TBrandKitEditorDrafts = {
   logoPlacement: TBrandKitLogoPlacement;
   images: TBrandKitImages;
   availability: TBrandKitAvailabilityInput;
+  /** The Email tab's email style, every field named; `null` follows the survey style. */
+  email: TBrandKitEmail;
 };
 
 const isSameLogo = (a: TLogo | null, b: TLogo | null) =>
   (a?.url ?? null) === (b?.url ?? null) && (a?.bgColor ?? null) === (b?.bgColor ?? null);
+
+/** The email fields that differ from the saved ones (a PATCH merges), or undefined when none do. */
+export const getEmailStyleChange = (
+  saved: TBrandKitEmail,
+  draft: TBrandKitEmail
+): TBrandKitEmailPatch | undefined => {
+  const changed = (Object.keys(draft) as (keyof TBrandKitEmail)[]).filter(
+    (key) => JSON.stringify(draft[key]) !== JSON.stringify(saved[key])
+  );
+  if (changed.length === 0) return undefined;
+  return Object.fromEntries(changed.map((key) => [key, draft[key]])) as TBrandKitEmailPatch;
+};
 
 /**
  * What the editor's Save sends. `baseline` is the kit version the drafts were loaded from (or last saved
@@ -30,6 +45,7 @@ export const getBrandKitUpdateInput = (
 ): TBrandKitUpdateInput => {
   const { styling, name, logo, logoPlacement, images } = drafts;
   const availability = getAvailabilityChange(baseline, drafts.availability);
+  const email = getEmailStyleChange(baseline.email, drafts.email);
   return {
     expectedUpdatedAt: baseline.updatedAt,
     styling,
@@ -42,6 +58,7 @@ export const getBrandKitUpdateInput = (
       : { linkPreviewImageUrl: images.linkPreviewImageUrl }),
     ...(customCss === undefined ? {} : { customCss }),
     ...(availability ? { availability } : {}),
+    ...(email ? { email } : {}),
   };
 };
 

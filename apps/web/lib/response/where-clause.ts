@@ -10,6 +10,7 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { TResponseFilterCriteria, TResponseStatusFilter } from "@formbricks/types/responses";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { localizedLabelIndex } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -30,7 +31,10 @@ import { buildShownFilterClauses } from "./shown-filter";
 
 type TTypedFieldFilterCondition = NonNullable<TResponseFilterCriteria["reserved"]>[string];
 
-type TReservedFilterLocator = { kind: "meta"; path: string[] } | { kind: "ttcTotalMs" };
+type TReservedFilterLocator =
+  | { kind: "meta"; path: string[] }
+  | { kind: "ttcTotalMs" }
+  | { kind: "inviteIdColumn" };
 
 /**
  * Where each filterable reserved field physically lives on the Response row. The catalog carries
@@ -38,7 +42,8 @@ type TReservedFilterLocator = { kind: "meta"; path: string[] } | { kind: "ttcTot
  * embedded-data-resolver.ts), so the DB layer owns this map; the anti-drift test in utils.test.ts
  * pins that every entry `getReservedFilterEntries` can offer has a locator. `durationSeconds` is
  * the one computed entry — it filters the stored `ttc._total` milliseconds through windows that
- * reproduce the read seam's `Math.round(ms / 1000)` projection exactly.
+ * reproduce the read seam's `Math.round(ms / 1000)` projection exactly. `inviteId` is the one entry
+ * stored in a column of its own (ADR 0079).
  */
 export const RESERVED_FILTER_LOCATORS: Record<string, TReservedFilterLocator> = {
   source: { kind: "meta", path: ["source"] },
@@ -72,6 +77,7 @@ export const RESERVED_FILTER_LOCATORS: Record<string, TReservedFilterLocator> = 
   openedByCreativeId: { kind: "meta", path: ["openedByCreativeId"] },
   openedByCreativeName: { kind: "meta", path: ["openedByCreativeName"] },
   durationSeconds: { kind: "ttcTotalMs" },
+  inviteId: { kind: "inviteIdColumn" },
 };
 
 const mkJsonColumnFilter = (
@@ -79,14 +85,22 @@ const mkJsonColumnFilter = (
   filter: Prisma.ResponseWhereInput["meta"]
 ): Prisma.ResponseWhereInput => (column === "meta" ? { meta: filter } : { variables: filter });
 
-// Negated text ops share their Prisma key with the positive op and wrap in NOT.
-const TEXT_OP_TO_PRISMA: Record<string, { key: string; negated: boolean }> = {
-  contains: { key: "string_contains", negated: false },
-  doesNotContain: { key: "string_contains", negated: true },
-  startsWith: { key: "string_starts_with", negated: false },
-  doesNotStartWith: { key: "string_starts_with", negated: true },
-  endsWith: { key: "string_ends_with", negated: false },
-  doesNotEndWith: { key: "string_ends_with", negated: true },
+// Each text op's Prisma key on a JSON path (`string_` prefixed) and on a plain column. Negated text ops share
+// their keys with the positive op and wrap in NOT.
+const TEXT_OP_TO_PRISMA: Record<
+  string,
+  {
+    jsonKey: "string_contains" | "string_starts_with" | "string_ends_with";
+    columnKey: "contains" | "startsWith" | "endsWith";
+    negated: boolean;
+  }
+> = {
+  contains: { jsonKey: "string_contains", columnKey: "contains", negated: false },
+  doesNotContain: { jsonKey: "string_contains", columnKey: "contains", negated: true },
+  startsWith: { jsonKey: "string_starts_with", columnKey: "startsWith", negated: false },
+  doesNotStartWith: { jsonKey: "string_starts_with", columnKey: "startsWith", negated: true },
+  endsWith: { jsonKey: "string_ends_with", columnKey: "endsWith", negated: false },
+  doesNotEndWith: { jsonKey: "string_ends_with", columnKey: "endsWith", negated: true },
 };
 
 const COMPARISON_OP_TO_PRISMA: Record<string, string> = {
@@ -171,7 +185,7 @@ const buildJsonPathCondition = (
     // The dynamic Prisma key needs one cast; the three keys above are all valid string filters.
     const filter = mkJsonColumnFilter(column, {
       path,
-      [textOp.key]: val.value,
+      [textOp.jsonKey]: val.value,
     } as Prisma.ResponseWhereInput["meta"]);
     return textOp.negated ? { NOT: filter } : filter;
   }
@@ -225,6 +239,23 @@ const buildDurationSecondsCondition = (val: TTypedFieldFilterCondition): Prisma.
 };
 
 /**
+ * `inviteId` filters its own text column (ADR 0079): "is set" is what separates responses that came
+ * from invites from the rest. `notEquals` lets a response without an invite match, as on `meta`;
+ * comparisons emit nothing, since the value is a string.
+ */
+const buildInviteIdCondition = (val: TTypedFieldFilterCondition): Prisma.ResponseWhereInput | null => {
+  if (val.op === "isSet") return { inviteId: { not: null } };
+  if (val.op === "isNotSet") return { inviteId: null };
+  if (!("value" in val) || typeof val.value !== "string") return null;
+  if (val.op === "equals") return { inviteId: val.value };
+  if (val.op === "notEquals") return { OR: [{ inviteId: { not: val.value } }, { inviteId: null }] };
+  const textOp = TEXT_OP_TO_PRISMA[val.op];
+  if (!textOp) return null;
+  const filter: Prisma.ResponseWhereInput = { inviteId: { [textOp.columnKey]: val.value } };
+  return textOp.negated ? { NOT: filter } : filter;
+};
+
+/**
  * The `reserved` criteria group → conditions. Fails closed (ENG-1848): a name the survey's declared
  * fields or element ids shadow filters the declared value elsewhere, never the reserved read — and
  * an unknown name emits nothing. `Object.hasOwn` because the keys come from a z.record: a crafted
@@ -245,10 +276,10 @@ const buildReservedConditions = (
     const entry = catalogEntriesByName.get(name);
     if (!entry) return;
     const locator = RESERVED_FILTER_LOCATORS[name];
-    const condition =
-      locator.kind === "ttcTotalMs"
-        ? buildDurationSecondsCondition(val)
-        : buildJsonPathCondition("meta", locator.path, val, entry.dataType);
+    let condition: Prisma.ResponseWhereInput | null;
+    if (locator.kind === "ttcTotalMs") condition = buildDurationSecondsCondition(val);
+    else if (locator.kind === "inviteIdColumn") condition = buildInviteIdCondition(val);
+    else condition = buildJsonPathCondition("meta", locator.path, val, entry.dataType);
     if (condition) conditions.push(condition);
   });
 
@@ -516,8 +547,10 @@ const includesAllClauses = (
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput[] => {
   if (values.length === 0) return [{ data: { path: [key], array_contains: values } }];
-  if (element?.type === "ranking") return containsEachClauses(key, element.choices, values, languages, spend);
-  if (element?.type !== "multipleChoiceMulti") return [{ data: { path: [key], array_contains: values } }];
+  if (element?.type === TSurveyElementTypeEnum.Ranking)
+    return containsEachClauses(key, element.choices, values, languages, spend);
+  if (element?.type !== TSurveyElementTypeEnum.MultipleChoiceMulti)
+    return [{ data: { path: [key], array_contains: values } }];
   const otherChoice = element.choices.find((choice) => choice.id === "other");
   const otherLabels = new Set(otherChoice ? optionTexts(otherChoice) : []);
   const predefined = values.filter((value) => !otherLabels.has(String(value)));
@@ -772,7 +805,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
 
     dataEntries.forEach(([key, val]) => {
       const elements = getElementsFromBlocks(survey.blocks);
-      const element = elements.find((element) => element.id === key);
+      const element = elements.find((surveyElement) => surveyElement.id === key);
 
       switch (val.op) {
         case "submitted":
@@ -883,7 +916,9 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "includesOne": {
           const values = new Set(val.value.map((v) => v.toString()));
           const choiceElement =
-            element && (element.type === "multipleChoiceMulti" || element.type === "multipleChoiceSingle")
+            element &&
+            (element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
+              element.type === TSurveyElementTypeEnum.MultipleChoiceSingle)
               ? element
               : null;
           const selectedIds = selectedOptionIdsOf(choiceElement, values);
@@ -900,7 +935,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             // another option's default one.
             const predefinedLabels = textsOfOptionsOtherThan(choiceElement.choices, selectedIds, languages);
 
-            if (choiceElement.type === "multipleChoiceMulti") {
+            if (choiceElement.type === TSurveyElementTypeEnum.MultipleChoiceMulti) {
               // A multi answer is a string[] of the chosen labels, with the "Other" write-in stored
               // as the raw typed text. "Other was chosen" therefore means: at least one entry is
               // not a predefined label. Prisma's JSON filters have no subset operator, so each

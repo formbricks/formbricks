@@ -65,7 +65,13 @@ export const ZWorkflowRunSendEmailDetail = z
       .nullable()
       .describe("The address the email went to (in a Test run: would go to). Null when none was resolved."),
     subject: z.string().nullable(),
-    surveyLink: z.string().nullable().describe("The survey link the email carried, or null."),
+    brandKit: z
+      .object({ id: z.string(), name: z.string() })
+      .strict()
+      .nullable()
+      .describe(
+        "The brand kit whose email style the email was sent in (in a Test run: would be sent in), as it was named then: a kit can since have been renamed or deleted. Null for a run recorded before kits were kept."
+      ),
   })
   .strict();
 
@@ -118,12 +124,43 @@ export const ZWorkflowRunHttpRequestDetail = z
   })
   .strict();
 
+export const ZWorkflowRunCreateInviteDetail = z
+  .object({
+    kind: z.literal("create_invite"),
+    surveyId: z.string().nullable(),
+    inviteId: z
+      .string()
+      .nullable()
+      .describe(
+        "The invite's ID, as text: invites have no screen, and one may since have been deleted. Null in a Test run, which makes no invite, unless the external reference already had one."
+      ),
+    created: z
+      .boolean()
+      .nullable()
+      .describe("False when the external reference already had an invite, which was returned unchanged."),
+    contactId: z.string().nullable(),
+    externalReference: z.string().nullable().describe("As filled in; null when the step set none."),
+    expiresAt: ZIsoDateTime.nullable().describe("As filled in; null for an invite that never expires."),
+    link: z
+      .string()
+      .nullable()
+      .describe(
+        "The link with the step's link parameters and its token shown as ••••••: a run never keeps an invite link (ADR 0081). Read the invite through the invites API to get it. In a Test run, the placeholder link later steps got."
+      ),
+    embeddedData: z
+      .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+      .nullable()
+      .describe("The Embedded Data values as filled in."),
+  })
+  .strict();
+
 export const ZWorkflowRunStepDetail = z.discriminatedUnion("kind", [
   ZWorkflowRunIfElseDetail,
   ZWorkflowRunFilterDetail,
   ZWorkflowRunSwitchDetail,
   ZWorkflowRunSendEmailDetail,
   ZWorkflowRunHttpRequestDetail,
+  ZWorkflowRunCreateInviteDetail,
 ]);
 export type TWorkflowRunStepDetail = z.infer<typeof ZWorkflowRunStepDetail>;
 
@@ -135,6 +172,11 @@ export const ZWorkflowRunStep = z
     error: z.string().nullable(),
     startedAt: ZIsoDateTime.nullable(),
     finishedAt: ZIsoDateTime.nullable(),
+    outcomeUnknown: z
+      .boolean()
+      .describe(
+        "`true` for a step that was in progress when the run was interrupted: its email or call may or may not have gone out, and it is never run again."
+      ),
     detail: ZWorkflowRunStepDetail.nullable().describe(
       "What the step did, by step type. Null for a step not taken and for a step type without detail."
     ),

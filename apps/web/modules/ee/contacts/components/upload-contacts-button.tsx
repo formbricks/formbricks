@@ -149,8 +149,8 @@ export const UploadContactsCSVButton = ({
         }
 
         setCSVResponse(parsedRecords.data);
-      } catch (error) {
-        console.error("Error parsing CSV:", error);
+      } catch (parseError) {
+        console.error("Error parsing CSV:", parseError);
       }
     };
 
@@ -247,7 +247,7 @@ export const UploadContactsCSVButton = ({
         // if the key is in the attribute map, we wanna replace it
         if (attributeMap[key]) {
           const attrKeyId = attributeMap[key];
-          const attrKey = contactAttributeKeys.find((attrKey) => attrKey.id === attrKeyId);
+          const attrKey = contactAttributeKeys.find((attributeKey) => attributeKey.id === attrKeyId);
 
           if (attrKey) {
             newRecord[attrKey.key] = value;

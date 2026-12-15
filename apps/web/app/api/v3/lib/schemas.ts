@@ -24,3 +24,15 @@ export type TV3WorkspaceListQuery = z.infer<typeof ZV3WorkspaceListQuery>;
  * survey-specific.
  */
 export const ZV3EmptyQuery = z.object({}).strict();
+
+/**
+ * PostgreSQL stores neither a `text` nor a `jsonb` string holding U+0000, so a body carrying one would
+ * fail its write with a 500. `JSON.stringify` writes that character as the escape below, and nothing
+ * else in a body can produce the escape, so one scan of the serialized body finds it at any depth. Use it
+ * as a `superRefine` on a write body.
+ */
+export const refineNoNullBytes = (body: unknown, ctx: z.RefinementCtx): void => {
+  if (JSON.stringify(body).includes(String.raw`\u0000`)) {
+    ctx.addIssue({ code: "custom", message: "Text must not contain NULL bytes", path: [] });
+  }
+};

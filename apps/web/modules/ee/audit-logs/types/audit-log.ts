@@ -33,6 +33,7 @@ export const ZAuditTarget = z.enum([
   "cubeQuery",
   "feedbackDirectory",
   "feedbackRecord",
+  "taxonomyTopic",
   "feedbackSource",
   "embeddedData",
   "creative",
@@ -44,10 +45,14 @@ export const ZAuditTarget = z.enum([
   "mcpGrant",
   // An organization's contact directory (ENG-7497): created and updated in organization settings.
   "contactDirectory",
+  "knowledgeGraph",
   // Dashboard Access Control (ENG-7473): an organization's Member attribute keys, and members' and
   // invites' values for them (one bulk write is one event).
   "memberAttributeKey",
   "memberAttributes",
+  // A survey invite (ENG-7789): one entry to a link survey, made through the Invites API or its MCP
+  // tools. Not the same as the invite target above, which is an invitation to join an organization.
+  "surveyInvite",
   // An organization's brand kit (ENG-7662): created, edited and deleted in organization settings.
   "brandKit",
 ]);

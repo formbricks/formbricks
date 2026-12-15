@@ -12,7 +12,7 @@ import {
   metaRowsToSlices,
   toReservedProjectionSlice,
 } from "./filtering-values";
-import { MAX_FILTER_VALUE_OPTIONS, getReservedFilterEntries } from "./utils";
+import { MAX_FILTER_VALUE_OPTIONS, getReservedFilterEntries, getReservedFilterValueEntries } from "./utils";
 
 vi.mock("@formbricks/database", () => ({
   prisma: { $queryRaw: vi.fn() },
@@ -214,10 +214,10 @@ describe("buildFilteringValues (ENG-3755)", () => {
 
 describe("one-path reserved projection (guard)", () => {
   // getSurveyFilteringValues projects each distinct meta value on its own. That equals projecting the
-  // full response only while every string-typed reserved filter entry reads a single meta path. An
-  // entry that reads `data`, `language`, or combines two paths turns this red.
+  // full response only while every reserved filter entry that offers observed values reads a single
+  // meta path. An entry that reads `data`, `language`, or combines two paths turns this red.
   test("projecting meta one path at a time matches projecting the whole response", () => {
-    const entries = getReservedFilterEntries(asRead()).filter((entry) => entry.dataType === "string");
+    const entries = getReservedFilterValueEntries(asRead());
     const meta = {
       source: "link",
       url: "https://x.test/p?token=1",
@@ -266,5 +266,16 @@ describe("one-path reserved projection (guard)", () => {
 
     expect(onePath).toEqual(projectReservedValues(entries, full));
     expect(Object.keys(onePath).sort()).toEqual(entries.map((entry) => entry.name).sort());
+  });
+
+  // The only string entry left out above, and on purpose (ADR 0079): it is a column, not a meta path,
+  // and an ID per response is no list of options. The filter still offers it, as typed text and "is set".
+  test("the survey invite's ID is a filter without observed values", () => {
+    const stringEntries = getReservedFilterEntries(asRead()).filter((entry) => entry.dataType === "string");
+    const offered = getReservedFilterValueEntries(asRead()).map((entry) => entry.name);
+
+    expect(stringEntries.map((entry) => entry.name).filter((name) => !offered.includes(name))).toEqual([
+      "inviteId",
+    ]);
   });
 });

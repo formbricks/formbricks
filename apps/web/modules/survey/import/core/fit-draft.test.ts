@@ -169,4 +169,26 @@ describe("fitDraftToCreateLimit", () => {
 
     expect(block.logic).toHaveLength(1);
   });
+
+  test("replaces a cut question's recall with its fallback, leaving a kept question's recall alone", () => {
+    const built = assembly([{ code: "en-US", default: true, enabled: true }]);
+    const block = built.document.blocks[0];
+    block.elements.push(element("q2", "x".repeat(2_000)));
+    built.elementRefs[0].push("R2");
+    const ending = built.document.endings[0];
+    if (ending.type !== "endScreen") throw new Error("the fixture ends on an end screen");
+    ending.headline = { "en-US": "Thanks #recall:q2/fallback:friend# and #recall:q1/fallback:there#" };
+
+    const { dropped } = fitDraftToCreateLimit(
+      built,
+      () => undefined,
+      measureDraftBytes(built.document) - 100
+    );
+
+    expect(block.elements.map((kept) => kept.id)).toEqual(["q1"]);
+    expect(ending.headline).toEqual({ "en-US": "Thanks friend and #recall:q1/fallback:there#" });
+    expect(dropped).toContainEqual(
+      expect.objectContaining({ code: "piped_text_removed", params: { count: 1 } })
+    );
+  });
 });

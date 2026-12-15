@@ -132,35 +132,39 @@ export const ManageIntegration = ({
             ))}
           </div>
 
-          {integrationData.map((data, index) => (
+          {integrationData.map((integrationItem, index) => (
             <button
               type="button"
-              key={`${index}-${data.baseId}-${data.tableId}-${data.surveyId}`}
+              key={`${index}-${integrationItem.baseId}-${integrationItem.tableId}-${integrationItem.surveyId}`}
               className="grid h-16 w-full grid-cols-8 content-center rounded-lg p-2 hover:bg-slate-100"
               onClick={() => {
                 setDefaultValues({
-                  base: data.baseId,
-                  elements: data.elementIds,
-                  survey: data.surveyId,
-                  table: data.tableId,
-                  includeVariables: !!data.includeVariables,
-                  includeHiddenFields: !!data.includeHiddenFields,
-                  includeMetadata: !!data.includeMetadata,
-                  includeCreatedAt: !!data.includeCreatedAt,
-                  includeContactAttributes: !!data.includeContactAttributes,
+                  base: integrationItem.baseId,
+                  elements: integrationItem.elementIds,
+                  survey: integrationItem.surveyId,
+                  table: integrationItem.tableId,
+                  includeVariables: !!integrationItem.includeVariables,
+                  includeHiddenFields: !!integrationItem.includeHiddenFields,
+                  includeMetadata: !!integrationItem.includeMetadata,
+                  includeCreatedAt: !!integrationItem.includeCreatedAt,
+                  includeContactAttributes: !!integrationItem.includeContactAttributes,
                   index,
                 });
                 setIsModalOpen(true);
               }}>
               <div className="col-span-2 flex items-center justify-center gap-x-2 text-center">
-                {data.surveyName}
-                {hasRestrictedAttachedSurvey(surveyVisibilityEnabled, [data.surveyId], surveys) && (
-                  <RestrictedSurveyHint kind="paused" />
-                )}
+                {integrationItem.surveyName}
+                {hasRestrictedAttachedSurvey(
+                  surveyVisibilityEnabled,
+                  [integrationItem.surveyId],
+                  surveys
+                ) && <RestrictedSurveyHint kind="paused" />}
               </div>
-              <div className="col-span-2 text-center">{data.tableName}</div>
-              <div className="col-span-2 text-center">{data.elements}</div>
-              <div className="col-span-2 text-center">{timeSince(data.createdAt.toString(), locale)}</div>
+              <div className="col-span-2 text-center">{integrationItem.tableName}</div>
+              <div className="col-span-2 text-center">{integrationItem.elements}</div>
+              <div className="col-span-2 text-center">
+                {timeSince(integrationItem.createdAt.toString(), locale)}
+              </div>
             </button>
           ))}
         </div>

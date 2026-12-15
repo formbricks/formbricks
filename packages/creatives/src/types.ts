@@ -80,7 +80,7 @@ export interface TCreativePosition<TPlacement> {
 /**
  * What pressing a creative opens.
  * - An app survey opens as a popup. It is always in the same payload's `data.surveys`, even when it is
- *   not among the 30 newest app surveys, and is sent with `triggers: []` when only creatives open it.
+ *   not among the newest app surveys sent, and is sent with `triggers: []` when only creatives open it.
  * - A link survey opens its public link in a new tab, with `?creativeId=` added, and `lang=` with the
  *   language the site set (`setLanguage`), if any; the link page falls back as it always does.
  * - A link opens as given, in a new tab.

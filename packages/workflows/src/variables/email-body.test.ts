@@ -1,0 +1,214 @@
+import { describe, expect, test } from "vitest";
+import { WORKFLOW_RENDER_LIMITS } from "../types/limits";
+import type { TWorkflowRunContext } from "./context";
+import {
+  findWorkflowEmailLinkTargets,
+  getWorkflowEmailLinkTargetKind,
+  hasInvalidWorkflowEmailLinkTarget,
+  renderWorkflowEmailBody,
+} from "./email-body";
+import { WORKFLOW_TRUNCATION_MARKER, createWorkflowTextBudget } from "./insert";
+
+const INVITE_LINK = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&source=crm";
+const INVITE_LINK_HTML = "https://forms.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
+
+const context: TWorkflowRunContext = {
+  payload: { html: "<b>bold</b>", redirect: "https://evil.example.com" },
+  response: { data: { q1: "Yes" } },
+  steps: {
+    invite: { surveyInviteLink: INVITE_LINK, surveyInviteId: "inv1", contactId: null, isNewInvite: true },
+  },
+};
+
+const token = (path: string, fallback = "") => `#recall:${path}/fallback:${fallback}#`;
+const linkToken = token("steps.invite.surveyInviteLink");
+// What the budget counts: the link as it goes into the email, escaped.
+const ESCAPED_INVITE_LINK = INVITE_LINK.replaceAll("&", "&amp;");
+
+describe("renderWorkflowEmailBody", () => {
+  test("escapes inserted values as HTML and hands response tokens to survey recall", () => {
+    expect(
+      renderWorkflowEmailBody(`<p>${token("payload.html")} ${token("response.q1", "none")}</p>`, context)
+    ).toBe(`<p>&lt;b&gt;bold&lt;/b&gt; ${token("q1", "none")}</p>`);
+  });
+
+  test("an invite link inserted with @ is sent as a clickable address", () => {
+    expect(renderWorkflowEmailBody(`<p>Your survey: ${linkToken}</p>`, context)).toBe(
+      `<p>Your survey: <a href="${INVITE_LINK_HTML}">${INVITE_LINK_HTML}</a></p>`
+    );
+  });
+
+  test("an invite link as a link's target is filled in and the author's text is kept", () => {
+    expect(
+      renderWorkflowEmailBody(
+        `<p><a href="${linkToken}" target="_blank" rel="noopener noreferrer">Start the survey</a></p>`,
+        context
+      )
+    ).toBe(
+      `<p><a href="${INVITE_LINK_HTML}" target="_blank" rel="noopener noreferrer">Start the survey</a></p>`
+    );
+  });
+
+  test("a single-quoted or unquoted target is filled in too", () => {
+    expect(renderWorkflowEmailBody(`<a class='x' href='${linkToken}'>Go</a>`, context)).toBe(
+      `<a class='x' href='${INVITE_LINK_HTML}'>Go</a>`
+    );
+    expect(renderWorkflowEmailBody(`<a href=${linkToken}>Go</a>`, context)).toBe(
+      `<a href=${INVITE_LINK_HTML}>Go</a>`
+    );
+  });
+
+  test("a target that is not exactly an invite link is never filled with a link of its own", () => {
+    // Enable refuses these; if one runs anyway, a payload value goes in as escaped text, never markup.
+    expect(renderWorkflowEmailBody(`<a href="${token("payload.redirect")}">Open</a>`, context)).toBe(
+      '<a href="https://evil.example.com">Open</a>'
+    );
+    expect(renderWorkflowEmailBody(`<a href="x${linkToken}">Open</a>`, context)).toBe(
+      `<a href="x${INVITE_LINK_HTML}">Open</a>`
+    );
+  });
+
+  test("the response's link goes in as a link, from the link the runner built and never the run's data", () => {
+    const responseLink = "https://app.example.com/workspaces/w1/surveys/s1/responses?responseId=r1&x=1";
+    const responseLinkHtml =
+      "https://app.example.com/workspaces/w1/surveys/s1/responses?responseId=r1&amp;x=1";
+    const withForgedField: TWorkflowRunContext = {
+      ...context,
+      response: { data: { responseLink: "https://evil.example.com" } },
+    };
+    const linkToResponse = token("response.responseLink");
+    expect(renderWorkflowEmailBody(`<p>${linkToResponse}</p>`, withForgedField, { responseLink })).toBe(
+      `<p><a href="${responseLinkHtml}">${responseLinkHtml}</a></p>`
+    );
+    expect(
+      renderWorkflowEmailBody(`<a href="${linkToResponse}">Open it</a>`, withForgedField, { responseLink })
+    ).toBe(`<a href="${responseLinkHtml}">Open it</a>`);
+  });
+
+  test("a link that isn't there renders nothing, not an empty link", () => {
+    expect(renderWorkflowEmailBody(`<p>${token("steps.gone.surveyInviteLink")}</p>`, context)).toBe(
+      "<p></p>"
+    );
+  });
+});
+
+describe("findWorkflowEmailLinkTargets", () => {
+  test("finds each anchor's href value and where it stands", () => {
+    const html = `<p><a href="${linkToken}">A</a> <A data-x="1" HREF='b'>B</A> <a>none</a> <abbr href="c">C</abbr></p>`;
+    const targets = findWorkflowEmailLinkTargets(html);
+    expect(targets.map((target) => target.value)).toEqual([linkToken, "b"]);
+    for (const target of targets) expect(html.slice(target.start, target.end)).toBe(target.value);
+  });
+
+  test("an anchor without its closing bracket ends the scan", () => {
+    expect(findWorkflowEmailLinkTargets(`<a href="x"${"<a ".repeat(1000)}`)).toEqual([]);
+  });
+});
+
+describe("getWorkflowEmailLinkTargetKind", () => {
+  test("the response's link alone is a target; with text around it, it is another Variable", () => {
+    expect(getWorkflowEmailLinkTargetKind(token("response.responseLink"))).toEqual({ kind: "responseLink" });
+    expect(getWorkflowEmailLinkTargetKind(`${token("response.responseLink")}&x=1`)).toEqual({
+      kind: "otherVariable",
+    });
+  });
+});
+
+describe("a link shown as a button (ENG-7920)", () => {
+  const button = (href: string) => `<p><a data-button href="${href}">Start the survey</a></p>`;
+
+  test("its target follows the link rule: a Create invite link or the response link, no other Variable", () => {
+    expect(hasInvalidWorkflowEmailLinkTarget(button(linkToken))).toBe(false);
+    expect(hasInvalidWorkflowEmailLinkTarget(button(token("response.responseLink")))).toBe(false);
+    expect(hasInvalidWorkflowEmailLinkTarget(button("https://example.com"))).toBe(false);
+    expect(hasInvalidWorkflowEmailLinkTarget(button(token("payload.redirect")))).toBe(true);
+    expect(hasInvalidWorkflowEmailLinkTarget(button(`x${linkToken}`))).toBe(true);
+  });
+
+  test("it is sent with the link filled in and its marker kept", () => {
+    expect(renderWorkflowEmailBody(button(linkToken), context)).toBe(button(INVITE_LINK_HTML));
+  });
+});
+
+describe("renderWorkflowEmailBody budget (ENG-7940)", () => {
+  test("a long escaped value repeated many times stays within the budget, cut with the marker", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const quotes: TWorkflowRunContext = {
+      payload: { quotes: '"'.repeat(1024 * 1024) },
+      response: { data: {} },
+      steps: {},
+    };
+
+    const body = renderWorkflowEmailBody(token("payload.quotes").repeat(50), quotes);
+
+    expect(body.length).toBeLessThanOrEqual(max + 50 * WORKFLOW_TRUNCATION_MARKER.length);
+    expect(body.startsWith("&quot;".repeat(10))).toBe(true);
+    expect(body).not.toMatch(/&[a-z#0-9]*…/);
+  });
+
+  test("an invite link past the budget is left out whole, never cut into a broken address", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(max - 10) } };
+
+    const body = renderWorkflowEmailBody(`${token("payload.filler")}${linkToken}`, full);
+
+    expect(body).toBe("a".repeat(max - 10));
+    expect(body).not.toContain("<a ");
+  });
+
+  test("a link left out spends nothing: a shorter value after it still goes in whole", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(max - 10), name: "Ana" } };
+
+    const body = renderWorkflowEmailBody(
+      `${token("payload.filler")}${linkToken}${token("payload.name")}`,
+      full
+    );
+
+    expect(body).toBe(`${"a".repeat(max - 10)}Ana`);
+  });
+
+  test("a link one character over what is left is left out, and its room stays for later values", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const fillerLength = max - ESCAPED_INVITE_LINK.length + 1;
+    const full: TWorkflowRunContext = {
+      ...context,
+      payload: { filler: "a".repeat(fillerLength), name: "A" },
+    };
+
+    const body = renderWorkflowEmailBody(
+      `${token("payload.filler")}${linkToken}${token("payload.name")}`,
+      full
+    );
+
+    expect(body).toBe(`${"a".repeat(fillerLength)}A`);
+  });
+
+  test("a link that fits exactly goes in whole", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const fillerLength = max - ESCAPED_INVITE_LINK.length;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(fillerLength) } };
+
+    const body = renderWorkflowEmailBody(`${token("payload.filler")}${linkToken}`, full);
+
+    expect(body).toBe(
+      `${"a".repeat(fillerLength)}<a href="${ESCAPED_INVITE_LINK}">${ESCAPED_INVITE_LINK}</a>`
+    );
+  });
+
+  test("a link left out marks the body as cut, so the step logs it", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const full: TWorkflowRunContext = { ...context, payload: { filler: "a".repeat(max - 10) } };
+    const budget = createWorkflowTextBudget(undefined, { html: true });
+
+    renderWorkflowEmailBody(`${token("payload.filler")}${linkToken}`, full, { budget });
+
+    expect(budget.isTruncated()).toBe(true);
+  });
+
+  test("response tokens are left for survey recall and cost nothing here", () => {
+    expect(renderWorkflowEmailBody(token("response.q1").repeat(3), context)).toBe(
+      "#recall:q1/fallback:#".repeat(3)
+    );
+  });
+});

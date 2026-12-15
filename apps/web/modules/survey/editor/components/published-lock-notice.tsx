@@ -5,8 +5,9 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
+import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 export type TPublishedLockKind = "code" | "type" | "optionText" | "optionDelete";
 
@@ -73,10 +74,10 @@ export const PublishedLockNotice = ({ kind, className, onUnlock }: Readonly<Publ
     <TooltipProvider delayDuration={LOCK_TOOLTIP_DELAY_MS}>
       <Tooltip>
         <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-        <TooltipContent className="max-w-xs text-xs leading-relaxed">
+        <InfoTooltipContent>
           <p className="mb-1 font-semibold">{t("workspace.surveys.edit.locked_after_publishing")}</p>
           <p>{explanation}</p>
-        </TooltipContent>
+        </InfoTooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

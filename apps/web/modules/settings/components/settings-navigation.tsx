@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
 import type { TUser } from "@formbricks/types/user";
 import { SettingsSidebarContent } from "@/app/(app)/workspaces/[workspaceId]/components/SettingsSidebarContent";
+import type { TFeatureAccessMap } from "@/modules/entitlements/lib/feature-access-types";
 import { UserDropdown } from "@/modules/settings/components/user-dropdown";
 import {
   useOrganizationSwitcherData,
@@ -22,6 +23,7 @@ interface SettingsNavigationProps {
   organizationName: string;
   membershipRole?: TOrganizationRole;
   isFormbricksCloud: boolean;
+  featureAccess: TFeatureAccessMap;
   isFormbricksSurveysConfigured: boolean;
   // Where the back arrow returns to (the surveys list of the current workspace).
   backUrl: string;
@@ -38,6 +40,7 @@ export const SettingsNavigation = ({
   organizationName,
   membershipRole,
   isFormbricksCloud,
+  featureAccess,
   isFormbricksSurveysConfigured,
   backUrl,
 }: Readonly<SettingsNavigationProps>) => {
@@ -91,6 +94,7 @@ export const SettingsNavigation = ({
           organizationName={organizationName}
           membershipRole={membershipRole}
           isFormbricksCloud={isFormbricksCloud}
+          featureAccess={featureAccess}
           isCollapsed={false}
           isTextVisible={false}
           hideWorkspaceSection={!workspaceId}

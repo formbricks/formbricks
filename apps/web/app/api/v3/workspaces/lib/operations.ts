@@ -1,40 +1,59 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
+import { InvalidInputError } from "@formbricks/types/errors";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
-import { problemInternalError, problemUnauthorized, successListResponse } from "@/app/api/v3/lib/response";
+import { computeFilterFingerprint } from "@/app/api/v3/lib/keyset-cursor";
+import {
+  problemBadRequest,
+  problemInternalError,
+  problemUnauthorized,
+  successListResponse,
+} from "@/app/api/v3/lib/response";
+import { pageBySortCursor } from "@/app/api/v3/lib/sort-cursor";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { lookupAuthorizedWorkspaceIds } from "@/lib/authorization/resource-list";
 import { AuthzedError } from "@/lib/authzed/errors";
-import { getOrganizationScopedWorkspacesByIdsForUser, getWorkspacesByIds } from "@/lib/workspace/service";
+import {
+  type TWorkspaceSummary,
+  getOrganizationScopedWorkspacesByIdsForUser,
+  getWorkspacesByIds,
+} from "@/lib/workspace/service";
 import { listDashboardViewerWorkspacesForUser } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
+import type { TV3WorkspacesListQuery } from "./schemas";
+
+export const WORKSPACES_CURSOR_KIND = "workspaces";
+const WORKSPACES_SORT = "name";
 
 type TListV3WorkspacesParams = {
   authentication: TV3Authentication;
+  query: TV3WorkspacesListQuery;
   requestId: string;
   instance: string;
 };
 
-/** Minimal DTO — never return the raw Workspace entity (no config/env/styling internals). */
+/**
+ * Minimal DTO — never return the raw Workspace entity (no config/env/styling internals). `contactDirectoryId`
+ * is the contact directory the workspace uses, or null: how a caller with only workspace permissions finds
+ * its contacts (ADR 0096).
+ */
 type TV3WorkspaceListItem = {
   id: string;
   name: string;
   organizationId: string;
+  contactDirectoryId: string | null;
 };
 
 type TResolvedWorkspaceList = Readonly<{
   items: ReadonlyArray<TV3WorkspaceListItem>;
 }>;
 
-const serializeV3WorkspaceListItem = (workspace: {
-  id: string;
-  name: string;
-  organizationId: string;
-}): TV3WorkspaceListItem => ({
+const serializeV3WorkspaceListItem = (workspace: TWorkspaceSummary): TV3WorkspaceListItem => ({
   id: workspace.id,
   name: workspace.name,
   organizationId: workspace.organizationId,
+  contactDirectoryId: workspace.contactDirectoryId,
 });
 
 /** Session user's accessible workspaces from one authoritative `LookupResources(workspace, read)`. */
@@ -69,16 +88,40 @@ async function fetchApiKeyWorkspaces(
   };
 }
 
+/** The principal's accessible workspaces, or null when the authentication names no usable principal. */
+async function fetchPrincipalWorkspaces(
+  authentication: NonNullable<TV3Authentication>,
+  actor: TAuthorizationActor
+): Promise<TResolvedWorkspaceList | null> {
+  if ("user" in authentication && authentication.user?.id) {
+    return actor.type === "user" ? fetchSessionWorkspaces(authentication.user.id, actor) : null;
+  }
+  if (
+    "apiKeyId" in authentication &&
+    authentication.apiKeyId &&
+    Array.isArray(authentication.workspacePermissions)
+  ) {
+    return actor.type === "apiKey" ? fetchApiKeyWorkspaces(authentication, actor) : null;
+  }
+  return null;
+}
+
 /**
  * List the workspaces the authenticated principal can access (session user or API key). There is no
  * `workspaceId` input, so there is no IDOR surface — the result is always derived from the caller's own
  * live membership / key grants, never from client-supplied ids.
  *
- * Thin orchestrator: resolve the principal's workspaces → dedupe → order → cap → respond. The per-
+ * Thin orchestrator: resolve the principal's workspaces → dedupe → order → page → respond. The per-
  * principal access resolution lives in the `fetch*Workspaces` helpers.
+ *
+ * Paged in memory: SpiceDB answers the whole authorized set in one lookup whatever the page, and a
+ * caller's workspaces are bounded by its memberships or key grants, so the page is cut after one read.
+ * Ordered by case-folded name, then id, by code unit, so every replica pages identically. The cursor is
+ * bound to the caller: another caller's cursor is a 400, never a peek at where someone else's list was.
  */
 export async function listV3Workspaces({
   authentication,
+  query,
   requestId,
   instance,
 }: TListV3WorkspacesParams): Promise<Response> {
@@ -90,41 +133,35 @@ export async function listV3Workspaces({
 
   try {
     const actor = getV3AuthorizationActor(authentication);
-    if (!actor) {
+    const resolved = actor ? await fetchPrincipalWorkspaces(authentication, actor) : null;
+    if (!actor || !resolved) {
       return problemUnauthorized(requestId, "Not authenticated", instance);
     }
 
-    let resolved: TResolvedWorkspaceList;
+    // Dedupe by id (defensive): a session's viewer workspaces can repeat a readable one.
+    const deduped = Array.from(new Map(resolved.items.map((item) => [item.id, item])).values());
+    const { page, nextCursor } = pageBySortCursor(deduped, {
+      limit: query.limit,
+      cursor: query.cursor,
+      kind: WORKSPACES_CURSOR_KIND,
+      sortBy: WORKSPACES_SORT,
+      fp: computeFilterFingerprint({ actorType: actor.type, actorId: actor.id }),
+      sortValue: (workspace) => workspace.name.toLowerCase(),
+    });
 
-    if ("user" in authentication && authentication.user?.id) {
-      if (actor.type !== "user") return problemUnauthorized(requestId, "Not authenticated", instance);
-      resolved = await fetchSessionWorkspaces(authentication.user.id, actor);
-    } else if (
-      "apiKeyId" in authentication &&
-      authentication.apiKeyId &&
-      Array.isArray(authentication.workspacePermissions)
-    ) {
-      if (actor.type !== "apiKey") return problemUnauthorized(requestId, "Not authenticated", instance);
-      resolved = await fetchApiKeyWorkspaces(authentication, actor);
-    } else {
-      return problemUnauthorized(requestId, "Not authenticated", instance);
-    }
-
-    // Dedupe by id (defensive) + a stable, deterministic order — the underlying queries have no ORDER BY,
-    // so without this the output would vary between calls.
-    const deduped = Array.from(new Map(resolved.items.map((item) => [item.id, item])).values()).sort(
-      (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
-    );
-
-    // No pagination: a principal's accessible workspaces are bounded by their memberships (small), so we
-    // return them all. No arbitrary cap — a truncation here would silently hide workspaces (the tool
-    // accepts no cursor) without bounding DB work, which was already done above.
     return successListResponse(
-      deduped,
-      { nextCursor: null, totalCount: deduped.length },
+      page,
+      { limit: query.limit, nextCursor },
       { requestId, cache: "private, no-store" }
     );
   } catch (error) {
+    if (error instanceof InvalidInputError) {
+      log.warn({ statusCode: 400 }, "Invalid pagination cursor");
+      return problemBadRequest(requestId, "Invalid query parameters", {
+        instance,
+        invalid_params: [{ name: "cursor", reason: error.message }],
+      });
+    }
     // Keep this boundary observable without serializing raw SDK/database errors or tenant identifiers.
     log.error(
       {

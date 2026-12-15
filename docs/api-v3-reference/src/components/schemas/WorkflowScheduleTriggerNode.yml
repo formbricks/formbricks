@@ -1,0 +1,120 @@
+type: object
+description: >
+  A Schedule trigger: the workflow starts a run at the times its schedule sets, on the clock of the
+  trigger's time zone. One schedule of one of three kinds; there is no cron expression. Daylight
+  saving: a weekday schedule runs once on every chosen day (a time the clock skips runs later by the
+  length of the gap, a time that comes twice runs at the first one); `every_hour` and
+  `every_n_minutes` keep going in real time. A schedule never has more than one run outstanding: a
+  firing behind an unfinished run, and the firings dropped after a time Formbricks was not running,
+  are recorded as `skipped` runs. A workspace can have 50 enabled workflows with a Schedule trigger.
+required:
+  - id
+  - type
+  - triggerType
+  - config
+properties:
+  id:
+    type: string
+    minLength: 1
+    maxLength: 64
+    pattern: "^[A-Za-z0-9_-]+$"
+    description: >-
+      Trigger id, unique in the definition: letters, digits, `_` and `-`, at most
+      64 characters. Checked on writes and enable; a definition stored before the
+      rule still loads and runs.
+  type:
+    type: string
+    enum:
+      - trigger
+  triggerType:
+    type: string
+    enum:
+      - schedule
+  label:
+    type: string
+    minLength: 1
+    maxLength: 120
+    description: Optional display label shown in the builder.
+  config:
+    type: object
+    required:
+      - timeZone
+      - schedule
+    properties:
+      timeZone:
+        type: string
+        maxLength: 64
+        description: >-
+          IANA time zone name, such as `Europe/Berlin`. A name the server doesn't know, or an offset
+          such as `+01:00`, is refused when the workflow is saved.
+      schedule:
+        oneOf:
+          - type: object
+            description: Every N minutes, on the clock (:00, :10, :20 and so on of each hour).
+            required:
+              - type
+              - minutes
+            properties:
+              type:
+                type: string
+                enum:
+                  - every_n_minutes
+              minutes:
+                type: integer
+                enum:
+                  - 10
+                  - 15
+                  - 20
+                  - 30
+            additionalProperties: false
+          - type: object
+            description: Every hour, at the chosen minute.
+            required:
+              - type
+              - minute
+            properties:
+              type:
+                type: string
+                enum:
+                  - every_hour
+              minute:
+                type: integer
+                minimum: 0
+                maximum: 59
+            additionalProperties: false
+          - type: object
+            description: On the chosen days of the week at one time of day. All seven days runs daily.
+            required:
+              - type
+              - days
+              - time
+            properties:
+              type:
+                type: string
+                enum:
+                  - days_of_week
+              days:
+                type: array
+                maxItems: 7
+                description: >-
+                  Different days. A draft may save with none; enabling needs at least one.
+                uniqueItems: true
+                items:
+                  type: string
+                  enum:
+                    - mon
+                    - tue
+                    - wed
+                    - thu
+                    - fri
+                    - sat
+                    - sun
+              time:
+                type: string
+                pattern: "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                description: Hours and minutes on the 24-hour clock, such as `08:00`.
+            additionalProperties: false
+    additionalProperties: false
+  ui:
+    $ref: ./WorkflowNodeUi.yml
+additionalProperties: false

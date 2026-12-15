@@ -667,7 +667,7 @@ export function getV3SurveyReferenceInvalidParams(input: TReferenceValidationInp
     const isMissing = issue.kind === "missing_source";
     issues.push({
       name: issue.path.join("."),
-      reason: issue.message.replace("Copied options: ", ""),
+      reason: issue.reason,
       code: isMissing ? "dangling_reference" : "invalid_reference",
       identifier: issue.sourceId,
       referenceType: "element",

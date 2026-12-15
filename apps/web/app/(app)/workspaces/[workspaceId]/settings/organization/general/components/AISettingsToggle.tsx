@@ -10,29 +10,26 @@ import { updateOrganizationSettings } from "@/app/(app)/workspaces/[workspaceId]
 import { getDisplayedOrganizationAISettingValue, getOrganizationAIEnablementState } from "@/lib/ai/utils";
 import { getAccessFlags } from "@/lib/membership/utils";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import { organizationSettingsPath } from "@/modules/settings/lib/routes";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
-import { type ModalButton, UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { UpsellInline } from "@/modules/upsell/components/upsell-inline";
 
 interface AISettingsToggleProps {
   organization: TOrganization;
   membershipRole?: TOrganizationRole;
   isInstanceAIConfigured: boolean;
-  hasAIPermission: boolean;
+  /** AI smart tools access: "on" shows the toggle, "upsell" the inline upsell. The page skips the card when hidden. */
+  access: "on" | "upsell";
   isFormbricksCloud: boolean;
-  enterpriseLicenseRequestFormUrl: string;
 }
 
 export const AISettingsToggle = ({
   organization,
   membershipRole,
   isInstanceAIConfigured,
-  hasAIPermission,
+  access,
   isFormbricksCloud,
-  enterpriseLicenseRequestFormUrl,
 }: Readonly<AISettingsToggleProps>) => {
-  const organizationBillingPath = organizationSettingsPath(organization.id, "billing");
   const [loadingField, setLoadingField] = useState<string | null>(null);
   const { t } = useTranslation();
   const router = useRouter();
@@ -75,24 +72,15 @@ export const AISettingsToggle = ({
     }
   };
 
-  const upgradeButtons: [ModalButton, ModalButton] = [
-    {
-      text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
-      href: isFormbricksCloud ? organizationBillingPath : enterpriseLicenseRequestFormUrl,
-    },
-    {
-      text: t("common.learn_more"),
-      href: "https://formbricks.com/docs/platform/features/ai-features",
-    },
-  ];
-
-  if (!hasAIPermission) {
+  if (access === "upsell") {
     return (
-      <UpgradePrompt
-        title={t("workspace.settings.general.unlock_ai_features_with_a_higher_plan")}
-        description={t("workspace.settings.general.unlock_ai_features_description")}
-        buttons={upgradeButtons}
-        feature="ai_features"
+      <UpsellInline
+        feature="ai-smart-tools"
+        organizationId={organization.id}
+        isFormbricksCloud={isFormbricksCloud}
+        isOwnerOrManager={canEdit}
+        title={t("workspace.settings.general.ai_smart_tools_enabled")}
+        description={t("workspace.settings.general.ai_smart_tools_upsell_description")}
       />
     );
   }

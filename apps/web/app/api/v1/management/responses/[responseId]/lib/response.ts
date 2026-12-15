@@ -1,11 +1,13 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { TResponse, TResponseInput } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { updateResponse } from "@/lib/response/service";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
+import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 
 /**
  * `surveyId` is the stored response's survey, as the route already loaded it — passed in so the quota
@@ -15,9 +17,11 @@ import {
 export const updateResponseWithQuotaEvaluation = async (
   responseId: string,
   surveyId: string,
-  responseInput: Partial<TResponseInput>
+  responseInput: Partial<TResponseInput>,
+  // The full survey the route already loaded, so quota evaluation doesn't read it again (ENG-7972).
+  loadedSurvey?: TSurvey
 ): Promise<TResponse> => {
-  const quotaContext = await loadQuotaEvaluationContext(surveyId);
+  const quotaContext = await loadQuotaEvaluationContext(surveyId, loadedSurvey);
 
   const txResponse = await prisma.$transaction(async (tx) => {
     const response = await updateResponse(responseId, responseInput, tx);
@@ -34,6 +38,7 @@ export const updateResponseWithQuotaEvaluation = async (
       tx,
       quotaContext,
     });
+    if (response.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, response.id);
 
     if (quotaResult.shouldEndSurvey && quotaResult.refreshedResponse) {
       return {

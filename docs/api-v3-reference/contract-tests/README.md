@@ -2,9 +2,17 @@
 
 [Schemathesis](https://schemathesis.readthedocs.io/) drives a running instance against
 [`../openapi.yml`](../openapi.yml) — the committed bundle — and fails when a response violates the
-documented status codes, content type, or schema, or on unexpected 5xx responses. It runs on every PR
-via [`.github/workflows/api-v3-contract-tests.yml`](../../../.github/workflows/api-v3-contract-tests.yml)
+documented status codes, content type, schema or headers, or on unexpected 5xx responses. It runs on
+every PR via [`.github/workflows/api-v3-contract-tests.yml`](../../../.github/workflows/api-v3-contract-tests.yml)
 and is part of the `PR Check Summary` required check.
+
+The header check only fails on a header the spec marks `required: true`; an optional one is validated
+only when it is present, and a header a response does not declare at all is never checked. So a header
+a route always sends is declared `required: true`: `X-Request-Id` and `Cache-Control` (pinned to
+`private, no-store`), `Location` on a 201, and `WWW-Authenticate` on an API-key 401.
+`packages/api-v3-schemas/src/response-headers.contract.test.ts` fails on a declaration that leaves one
+of them optional (ENG-2620). It cannot see a response that omits the declaration: some inline 4xx
+responses still do, although their routes send both headers. Declare them when you touch one.
 
 `api-v3-spec.yml` already lints the source tree and fails on a stale bundle. That proves the
 document is well-formed and current; this proves the running API still matches it.
@@ -21,6 +29,18 @@ Coverage is automatic: a newly documented operation is exercised as soon as it i
 its identifiers are not in `fixtures.json` it runs against a generated cuid2 and gets the documented
 403 — still a real contract check, just a shallower one. To exercise it against real data, add the
 resource in `packages/database/src/scripts/seed-contract-fixtures.ts`.
+
+The `V3 Taxonomy` operations require Hub and are excluded from this app-only job, which has no
+feedback store. Their public route runs with a real workspace API key, PostgreSQL and SpiceDB in
+`apps/web/app/api/v3/taxonomy/lib/assignment-operations.integration.test.ts`; real OAuth/MCP dispatch
+runs in `apps/web/modules/mcp/taxonomy-tools.integration.test.ts`. Both use a loopback Hub receiver
+at the external service boundary and parse successful responses through the generated public
+schema. Topic-tree reads also run through the real API-key wrapper in
+`apps/web/app/api/v3/taxonomy/lib/topic-operations.integration.test.ts` and the OAuth/MCP suite above,
+using Hub's bare response shape, generated flat metadata contracts and current dataset permissions.
+The Hub's native suite separately covers the tenant-scoped assignment query, current paths,
+plural matches and processing states. These checks do not establish live-provider quality or load
+acceptance.
 
 ## Running it locally
 
@@ -39,7 +59,7 @@ SCHEMATHESIS_HOOKS=docs/api-v3-reference/contract-tests/hooks.py \
   run docs/api-v3-reference/openapi.yml \
   --url http://localhost:3000 \
   --phases examples \
-  --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance \
+  --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance,response_headers_conformance \
   -H "x-api-key: fbk_${SEED_API_KEY}"
 ```
 
@@ -52,8 +72,8 @@ Three things to know before reading the result:
 
 - **Workflow endpoints need an enterprise license.** Thirteen of the forty-five operations (every
   `/workflows` path, the two `/workflows/runs` reads included — they all authorize through
-  `buildWorkflowApiContext`), plus `contact-attribute-keys`, `contacts`,
-  `contacts/attribute-values` and `segments` (the Contacts entitlement), are entitlement-gated. Without
+  `buildWorkflowApiContext`), plus a contact directory's `contacts`, `contacts/attribute-values`,
+  `contact-attribute-keys` and `segments` (the Contacts entitlement), are entitlement-gated. Without
   `ENTERPRISE_LICENSE_KEY` they answer a documented 403, so the run stays green but tests those
   operations shallowly. A licence is necessary but not sufficient: it also has to _grant_ the
   feature. CI's key grants `contacts` and not `workflows` (ENG-2553), so the 13 workflow operations
@@ -67,12 +87,10 @@ Three things to know before reading the result:
   pinned Cube image, and `db:seed:contract` then writes NPS rows for the fixture dataset. Without Cube
   those three answer a 502, which fails the run like any other server error. The job's post-boot probe
   says whether Dashboards is granted on every run.
-- **Creatives endpoints need a licence with `creatives`.** Without it the fixture workspace, which
-  has seeded creatives, is in wind-down: list, get, stats and delete still run against real data, a
-  `PATCH` that only pauses or closes runs too, as does the survey-wide pause
-  (`/api/v3/creatives/pause`, on a fixture survey of its own), and create, other patches, archive,
-  restore and duplicate answer the documented 403 `creatives_not_entitled`. No fixture change is needed
-  either way.
+- **Creatives endpoints need a licence with `creatives`.** Without it every Creatives operation,
+  the survey-wide pause (`/api/v3/creatives/pause`) included, answers the documented 403
+  `creatives_not_entitled`, although the fixture workspace has seeded creatives. No fixture change is
+  needed either way.
 - **The four `/tags` operations are session-only** (`auth: "session"`, and the spec declares only
   `sessionAuth`), so an API key gets a documented 401 before any handler runs. They are checked
   against that 401, which is a real assertion that they stay session-only — but no tag fixtures
@@ -98,6 +116,17 @@ Three things to know before reading the result:
   Dashboards in the licence. `read.organizationId` points them at the seed organization, so each is
   checked against its documented 403 on a real organization; their 200/409/422 shapes are covered by
   the unit suites.
+- **The contact directory operations run against real data** (ENG-7746). The seed key holds Contact
+  directories read and write (`seed.ts`), `read.organizationId` names the seed organization for the list,
+  and `read.contactDirectoryId` names the seed workspace's directory for the single read. The writes each
+  get a directory of their own that no workspace uses (`seedContactDirectoryWrites`). The link names the
+  seed workspace and the directory it already uses (a no-op 200), and the unlink a directory it never
+  uses (a no-op 204), since the seed key manages only that workspace and the contact operations need it
+  linked. All need Contacts in the licence, which CI's licence grants.
+- **The survey PATCH runs on an app survey on a shared segment** (ENG-7746), so its responses carry both
+  `targeting` shapes: `{ segmentId }` while the survey is on a saved segment, `{ filters }` after the
+  `detachToOwnFilters` example. `targetSavedSegment` is pointed at a second seeded shared segment. Both
+  targeting examples need Contacts in the licence; without it they answer the documented 403.
 - **The five Brand kit operations and the two organization operations answer 403 to the seed key**
   (ENG-7670), for the same reason: an API key manages kits only with Access Control read (reads) or
   write (writes). `db:seed:contract` seeds a disposable kit for the patch and another for the delete, so

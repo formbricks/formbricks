@@ -1,4 +1,5 @@
 import { prisma } from "@formbricks/database";
+import { getDefaultAttributeKeys } from "@/modules/ee/contacts/directories/lib/constants";
 
 /**
  * A workspace on a contact directory of its own, as the ENG-7491 migration leaves every existing
@@ -35,4 +36,15 @@ export const createWorkspaceOnContactDirectory = async (
     select: { id: true },
   });
   return workspace.id;
+};
+
+/**
+ * The default attribute keys (`email`, `userId`, ...) a directory gets when the app creates it, which
+ * `createWorkspaceWithContactDirectory` leaves out. A segment write refuses a filter key the directory
+ * lacks (ENG-7746), so a test whose filters name a default key needs them.
+ */
+export const createDefaultAttributeKeys = async (directoryId: string): Promise<void> => {
+  await prisma.contactAttributeKey.createMany({
+    data: getDefaultAttributeKeys().map((key) => ({ ...key, type: "default" as const, directoryId })),
+  });
 };

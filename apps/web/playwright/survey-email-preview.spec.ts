@@ -63,8 +63,8 @@ test.describe("Survey Email Preview", () => {
     await page.getByRole("button", { name: "Email embed" }).click();
 
     // The modal opens with the preview frame, which shows the headline and one link per option.
-    await expect(page.getByTestId("survey-email-preview-shell")).toBeVisible();
-    const previewFrame = page.frameLocator('[data-testid="survey-email-preview-frame"]');
+    await expect(page.getByTestId("email-preview-shell")).toBeVisible();
+    const previewFrame = page.frameLocator('[data-testid="email-preview-frame"]');
     await expect(previewFrame.getByText(EMBED_SURVEY_PREVIEW_HEADLINE)).toBeVisible();
     const optionLinks = previewFrame.locator(`a[href*="${EMBED_SURVEY_PREVIEW_QUESTION_ID}="]`);
     await expect(optionLinks).toHaveCount(3);

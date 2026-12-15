@@ -13,11 +13,14 @@ const t = ((key: string, values?: Record<string, string>) =>
 
 const directory = (id: string, extra: Partial<TContactDirectory> = {}): TContactDirectory => ({
   id,
+  organizationId: "org-1",
   name: id,
   matchingKey: "email",
   isArchived: false,
   workspaces: [],
   contactCount: 0,
+  createdAt: "2026-11-01T09:00:00.000Z",
+  updatedAt: "2026-11-01T09:00:00.000Z",
   ...extra,
 });
 

@@ -143,4 +143,26 @@ describe("authenticateApiKeyFromHeaders", () => {
     expect(auth).not.toBeNull();
     expect(auth?.workspacePermissions).toEqual([]);
   });
+
+  test("refuses a cross-org-only key where the caller requires no workspace grants", async () => {
+    mocks.getApiKeyWithPermissions.mockResolvedValue(apiKeyData([workspaceGrant("ws-victim", "org-other")]));
+
+    const auth = await authenticateApiKeyFromHeaders(headers, {
+      allowOrganizationOnlyApiKey: true,
+      requireNoWorkspaceGrants: true,
+    });
+
+    expect(auth).toBeNull();
+  });
+
+  test("accepts a grant-less organization-only key where the caller requires no workspace grants", async () => {
+    mocks.getApiKeyWithPermissions.mockResolvedValue(apiKeyData([]));
+
+    const auth = await authenticateApiKeyFromHeaders(headers, {
+      allowOrganizationOnlyApiKey: true,
+      requireNoWorkspaceGrants: true,
+    });
+
+    expect(auth?.workspacePermissions).toEqual([]);
+  });
 });

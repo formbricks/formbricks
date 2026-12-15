@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import {
   createContactPersonalLink,
   deleteContact,
   importContacts,
+  listContactActivity,
   updateContactAttributes,
 } from "./api-client";
 
@@ -13,7 +14,7 @@ const SURVEY_ID = "clsurvey11111111111111111";
 const BASE = `/api/internal/contacts/${CONTACT_ID}`;
 const PAGE_WORKSPACE_ID = "clpage1111111111111111111";
 
-const sentBody = () => JSON.parse(String(vi.mocked(global.fetch).mock.calls[0][1]?.body));
+const sentBody = () => requestJsonBody(vi.mocked(global.fetch).mock.calls[0][1]);
 
 describe("contacts API client", () => {
   beforeEach(() => {
@@ -110,5 +111,36 @@ describe("contacts API client", () => {
     const error = await createContactPersonalLink(CONTACT_ID, SURVEY_ID).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(V3ApiError);
     expect((error as V3ApiError).message).toBe(detail);
+  });
+
+  // ENG-7962: a next page of the contact's timeline reaches the cards with the types the first page had.
+  test("GETs a page of the contact's activity and revives its dates", async () => {
+    const at = "2026-12-01T10:00:00.000Z";
+    routeFetch({
+      [`GET ${BASE}/activity?workspaceId=${PAGE_WORKSPACE_ID}&order=asc&cursor=next-page`]: [
+        json({
+          data: {
+            responses: [{ id: "r1", createdAt: at, updatedAt: at, surveyId: SURVEY_ID, tags: [] }],
+            displays: [{ id: "d1", createdAt: at, surveyId: SURVEY_ID }],
+            surveys: [{ id: SURVEY_ID, createdAt: at, updatedAt: at, closeOn: null }],
+            nextCursor: null,
+          },
+        }),
+      ],
+    });
+
+    const page = await listContactActivity({
+      contactId: CONTACT_ID,
+      workspaceId: PAGE_WORKSPACE_ID,
+      order: "asc",
+      cursor: "next-page",
+    });
+
+    expect(page.responses[0].createdAt).toEqual(new Date(at));
+    expect(page.responses[0].updatedAt).toEqual(new Date(at));
+    expect(page.displays[0].createdAt).toEqual(new Date(at));
+    expect(page.surveys[0].createdAt).toEqual(new Date(at));
+    expect(page.surveys[0].closeOn).toBeNull();
+    expect(page.nextCursor).toBeNull();
   });
 });

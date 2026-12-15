@@ -26,6 +26,11 @@ const KEPT_TRIGGER_PAYLOAD_KEYS = [
   "responseId",
   "endingCardId",
   "triggeredAt",
+  // A Schedule run's firing: when it was due and in which zone, never what a run carried.
+  "scheduledAt",
+  "date",
+  "timeZone",
+  "skip",
 ];
 
 export interface WorkflowRunRetentionInput {
@@ -39,6 +44,7 @@ export interface WorkflowRunRetentionInput {
 export interface WorkflowRunRetentionResult {
   runContentCleared: number;
   testRunsDeleted: number;
+  skippedRunsDeleted: number;
   samplesDeleted: number;
 }
 
@@ -142,6 +148,31 @@ const deleteTestRunBatch = async (now: Date, batchSize: number): Promise<BatchRe
 };
 
 /**
+ * Deletes one batch of skipped rows (ADR 0084) created more than `retentionDays` ago, whole: a firing that
+ * started no run is not usage, so nothing needs it once a run's content would be cleared. Found through
+ * `@@index([status, createdAt])`; they never finish, so the content clearing above never picks them.
+ */
+const deleteSkippedRunBatch = async (
+  now: Date,
+  retentionDays: number,
+  batchSize: number
+): Promise<BatchResult> => {
+  const cutoff = new Date(now.getTime() - retentionDays * DAY_MS);
+  const due = await prisma.workflowRun.findMany({
+    where: { status: "skipped", createdAt: { lt: cutoff } },
+    orderBy: { createdAt: "asc" },
+    take: batchSize,
+    select: { id: true },
+  });
+  if (due.length === 0) return { scanned: 0, changed: 0 };
+
+  const { count } = await prisma.workflowRun.deleteMany({
+    where: { id: { in: due.map((run) => run.id) }, status: "skipped" },
+  });
+  return { scanned: due.length, changed: count };
+};
+
+/**
  * Deletes one batch of saved samples (ADR 0048) not updated for the retention period. The delete repeats
  * the age check, so a sample a call refreshed between the scan and the delete is kept.
  */
@@ -180,8 +211,8 @@ const deleteStaleSampleBatch = async (
 
 /**
  * Workflow run data retention (ENG-7186, ADR 0044), for every workflow whatever its trigger: clears the
- * content of runs finished more than `retentionDays` ago, deletes Test runs older than 7 days and deletes
- * samples not updated for `retentionDays`. Each kind works in batches of `batchSize` rows, one short
+ * content of runs finished more than `retentionDays` ago, deletes Test runs older than 7 days, deletes
+ * skipped rows older than `retentionDays` and deletes samples not updated for `retentionDays`. Each kind works in batches of `batchSize` rows, one short
  * statement or transaction each, and stops after `maxBatches` per tick; what is left waits for the next
  * tick. Safe to rerun at any time.
  */
@@ -197,11 +228,16 @@ export const runWorkflowRunRetention = async ({
     maxBatches
   );
   const testRunsDeleted = await drain(() => deleteTestRunBatch(now, batchSize), batchSize, maxBatches);
+  const skippedRunsDeleted = await drain(
+    () => deleteSkippedRunBatch(now, retentionDays, batchSize),
+    batchSize,
+    maxBatches
+  );
   const samplesDeleted = await drain(
     () => deleteStaleSampleBatch(now, retentionDays, batchSize),
     batchSize,
     maxBatches
   );
 
-  return { runContentCleared, testRunsDeleted, samplesDeleted };
+  return { runContentCleared, testRunsDeleted, skippedRunsDeleted, samplesDeleted };
 };

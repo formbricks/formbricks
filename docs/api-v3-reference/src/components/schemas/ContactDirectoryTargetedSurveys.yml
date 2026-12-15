@@ -1,0 +1,13 @@
+type: object
+additionalProperties: false
+description: >-
+  The surveys that target a contact directory, grouped by linked workspace: what unlinking each workspace
+  would cut off. Every linked workspace has an entry, ordered by workspace name, with an empty list when
+  none of its surveys targets the directory.
+required:
+  - workspaces
+properties:
+  workspaces:
+    type: array
+    items:
+      $ref: ./ContactDirectoryWorkspaceTargetedSurveys.yml

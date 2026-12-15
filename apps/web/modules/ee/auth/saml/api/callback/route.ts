@@ -5,7 +5,7 @@ import { TooManyRequestsError } from "@formbricks/types/errors";
 import { responses } from "@/app/lib/api/response";
 import { WEBAPP_URL } from "@/lib/constants";
 import { hashString } from "@/lib/hash-string";
-import { toLogText } from "@/lib/utils/strings";
+import { toLogText, trimTrailingSlashes } from "@/lib/utils/strings";
 import { applyIPRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import jackson from "@/modules/ee/auth/saml/lib/jackson";
@@ -63,14 +63,10 @@ const isBrowserNavigation = (req: Request): boolean => {
 
 /**
  * The login page with `code` as its error. Appended to `webappUrl` rather than resolved against it, which would drop
- * a custom base path (`https://host/custom-path` + `/auth/login` must not become `https://host/auth/login`). The
- * trailing slashes are trimmed by a reverse scan, not `replace(/\/+$/, "")`, which backtracks quadratically on a run
- * of slashes (as in `modules/auth/lib/oauth-urls.ts`).
+ * a custom base path (`https://host/custom-path` + `/auth/login` must not become `https://host/auth/login`).
  */
 export const buildLoginErrorUrl = (webappUrl: string, code: SamlErrorCode): string => {
-  let end = webappUrl.length;
-  while (end > 0 && webappUrl[end - 1] === "/") end--;
-  const loginUrl = new URL(`${webappUrl.slice(0, end)}/auth/login`);
+  const loginUrl = new URL(`${trimTrailingSlashes(webappUrl)}/auth/login`);
   loginUrl.searchParams.set("error", code);
   return loginUrl.toString();
 };

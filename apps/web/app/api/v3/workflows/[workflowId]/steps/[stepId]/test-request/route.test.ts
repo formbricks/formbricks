@@ -21,6 +21,12 @@ const mocks = vi.hoisted(() => ({
   loadSecrets: vi.fn(),
   send: vi.fn(),
   queueAuditEvent: vi.fn(),
+  responseFindFirst: vi.fn(),
+  getResponse: vi.fn(),
+  getSurvey: vi.fn(),
+  getIsContactsEnabled: vi.fn(),
+  isSurveyOutboundAllowed: vi.fn(),
+  buildHiddenSurveyWhere: vi.fn(),
 }));
 
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
@@ -32,11 +38,29 @@ vi.mock("@/app/api/v3/lib/auth", async (importOriginal) => ({
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getIsWorkflowsEnabled: mocks.getIsWorkflowsEnabled,
+  getIsContactsEnabled: mocks.getIsContactsEnabled,
+}));
+vi.mock("@/lib/response/service", () => ({ getResponse: mocks.getResponse }));
+vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
+vi.mock("@/lib/constants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/constants")>()),
+  WEBAPP_URL: "https://app.example.com",
+}));
+vi.mock("@/lib/survey/visibility/outbound", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/survey/visibility/outbound")>()),
+  isSurveyOutboundAllowed: mocks.isSurveyOutboundAllowed,
+}));
+vi.mock("@/lib/survey/visibility/actor-context", () => ({ resolveSurveyActorContext: vi.fn() }));
+vi.mock("@/lib/survey/visibility/predicate", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/survey/visibility/predicate")>()),
+  buildHiddenSurveyWhere: mocks.buildHiddenSurveyWhere,
 }));
 vi.mock("@formbricks/database", () => ({
   prisma: {
     workflow: { findUnique: mocks.workflowFindUnique },
     workflowSample: { findMany: mocks.sampleFindMany, upsert: mocks.sampleUpsert },
+    response: { findFirst: mocks.responseFindFirst },
+    survey: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
 vi.mock("@/modules/ee/workflows/lib/secret-headers/workflow-secret-store", () => ({
@@ -116,6 +140,9 @@ beforeEach(() => {
     error: null,
     attempts: 1,
   });
+  mocks.getIsContactsEnabled.mockResolvedValue(false);
+  mocks.isSurveyOutboundAllowed.mockReturnValue(true);
+  mocks.buildHiddenSurveyWhere.mockReturnValue(null);
 });
 
 describe("POST /api/v3/workflows/{workflowId}/steps/{stepId}/test-request", () => {
@@ -130,7 +157,8 @@ describe("POST /api/v3/workflows/{workflowId}/steps/{stepId}/test-request", () =
         headers: { Authorization: SECRET, "content-type": "application/json" },
         body: '{"plan":"pro"}',
       },
-      { retries: 0 }
+      // One try of 10 s whatever a run waits (ADR 0088).
+      { retries: 0, timeoutMs: 10_000 }
     );
     const text = await response.text();
     expect(text).not.toContain(SECRET);
@@ -266,6 +294,120 @@ describe("POST /api/v3/workflows/{workflowId}/steps/{stepId}/test-request", () =
 
     expect(response.status).toBe(200);
     expect(mocks.send.mock.calls[0][0].headers.Authorization).toBe("typed");
+  });
+
+  describe("on a Response completed workflow", () => {
+    const SURVEY_ID = "cm9zr4q7i000108l84gozfggr";
+    const RESPONSE_ID = "cm9zr4r8j000108l8a1b2c3d4";
+    const responseDefinition = {
+      ...definition,
+      trigger: {
+        id: "trigger",
+        type: "trigger",
+        triggerType: "response.completed",
+        config: { surveyId: SURVEY_ID, endingCardIds: [] },
+      },
+      nodes: [
+        {
+          ...definition.nodes[0],
+          config: {
+            ...definition.nodes[0].config,
+            queryParameters: [
+              { name: "id", value: "#recall:response.responseId/fallback:#" },
+              { name: "link", value: "#recall:response.responseLink/fallback:#" },
+              { name: "started", value: "#recall:response.startedAt/fallback:#" },
+              { name: "nps", value: "#recall:response.nps/fallback:#" },
+            ],
+          },
+        },
+        definition.nodes[1],
+      ],
+    };
+    const storedResponse = {
+      id: RESPONSE_ID,
+      surveyId: SURVEY_ID,
+      createdAt: new Date("2026-12-07T08:00:00.000Z"),
+      updatedAt: new Date("2026-12-07T08:03:12.000Z"),
+      finished: true,
+      language: "default",
+      data: { nps: 9 },
+      variables: {},
+      ttc: {},
+      meta: {},
+      contact: null,
+    };
+
+    beforeEach(() => {
+      mocks.workflowFindUnique.mockResolvedValue({
+        id: WORKFLOW_ID,
+        workspaceId: WORKSPACE_ID,
+        status: "draft",
+        definition: responseDefinition,
+      });
+      mocks.responseFindFirst.mockResolvedValue({ id: RESPONSE_ID });
+      mocks.getResponse.mockResolvedValue(storedResponse);
+      mocks.getSurvey.mockResolvedValue({
+        id: SURVEY_ID,
+        workspaceId: WORKSPACE_ID,
+        blocks: [{ id: "b1", elements: [{ id: "nps", type: "nps" }] }],
+        embeddedFields: [],
+      });
+    });
+
+    test("reads the newest completed response's answers and Survey info values (ADR 0089)", async () => {
+      const response = await post();
+
+      expect(response.status).toBe(200);
+      expect(mocks.responseFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ surveyId: SURVEY_ID, finished: true }),
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        })
+      );
+      const url = new URL(mocks.send.mock.calls[0][0].url);
+      expect(url.searchParams.get("id")).toBe(RESPONSE_ID);
+      expect(url.searchParams.get("link")).toBe(
+        `https://app.example.com/workspaces/${WORKSPACE_ID}/surveys/${SURVEY_ID}/responses?responseId=${RESPONSE_ID}`
+      );
+      expect(url.searchParams.get("started")).toBe("2026-12-07T08:00:00.000Z");
+      expect(url.searchParams.get("nps")).toBe("9");
+    });
+
+    test("reads no response of a survey the caller can't read", async () => {
+      mocks.buildHiddenSurveyWhere.mockReturnValue({ id: "hidden" });
+      // The hidden-survey query answers with the survey.
+      const { prisma } = await import("@formbricks/database");
+      vi.mocked(prisma.survey.findMany).mockResolvedValueOnce([{ id: SURVEY_ID }] as never);
+
+      await post();
+
+      expect(mocks.getResponse).not.toHaveBeenCalled();
+      expect(new URL(mocks.send.mock.calls[0][0].url).searchParams.get("id")).toBe("");
+    });
+
+    test("reads no response of a survey restricted to some members", async () => {
+      mocks.isSurveyOutboundAllowed.mockReturnValue(false);
+
+      await post();
+
+      expect(new URL(mocks.send.mock.calls[0][0].url).searchParams.get("id")).toBe("");
+    });
+
+    test("reads no response through an API key", async () => {
+      mocks.getSession.mockResolvedValue(null);
+      mocks.authenticateRequest.mockResolvedValue({
+        type: "apiKey",
+        apiKeyId: "key_1",
+        organizationId: "org_1",
+        organizationAccess: { accessControl: { read: true, write: true } },
+        workspacePermissions: [{ workspaceId: WORKSPACE_ID, permission: "write" }],
+      });
+
+      await POST(request("call", {}, { "x-api-key": "fbk_test" }), props("call"));
+
+      expect(mocks.send).toHaveBeenCalledOnce();
+      expect(mocks.responseFindFirst).not.toHaveBeenCalled();
+    });
   });
 
   test("refuses an unauthenticated caller", async () => {

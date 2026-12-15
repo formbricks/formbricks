@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
-import type { TBaseFilters, TSegmentCreateInput } from "@formbricks/types/segment";
+import type { TBaseFilters, TSegmentAttributeFilter, TSegmentCreateInput } from "@formbricks/types/segment";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   createWorkspaceOnContactDirectory,
@@ -11,7 +11,10 @@ import {
 import { resetDb } from "@/integration/reset-db";
 import { selectSurvey, updateSurveyInternal } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
-import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
+import {
+  ContactDirectoryMissingError,
+  getWorkspaceContactDirectoryId,
+} from "@/modules/ee/contacts/lib/contact-directory";
 import { segmentFilterToPrismaQuery } from "@/modules/ee/contacts/segments/lib/filter/prisma-query";
 import { assertNewSegmentSurveyInteractionSurveyIds } from "@/modules/ee/contacts/segments/lib/helper";
 import {
@@ -47,6 +50,8 @@ let workspaceB: string;
 let workspaceC: string;
 let directoryD: string;
 let directoryC: string;
+let ageKeyD: string;
+let ageKeyC: string;
 
 /** ENG-7756: a create writes into the directory its reference guard checked, so it is passed here. */
 const createFor = async (input: TSegmentCreateInput) =>
@@ -79,6 +84,16 @@ beforeEach(async () => {
     organization.id,
     "C"
   ));
+  // The segments filter on `age`, which a segment write refuses in a directory without it (ENG-7746).
+  // D's key was made from workspace A; the contacts come from both workspaces of the directory.
+  ({ id: ageKeyD } = await prisma.contactAttributeKey.create({
+    data: { key: "age", dataType: "number", workspaceId: workspaceA, directoryId: directoryD },
+    select: { id: true },
+  }));
+  ({ id: ageKeyC } = await prisma.contactAttributeKey.create({
+    data: { key: "age", dataType: "number", workspaceId: workspaceC, directoryId: directoryC },
+    select: { id: true },
+  }));
 });
 
 describe("public segments of a shared directory", () => {
@@ -164,25 +179,98 @@ describe("public segments of a shared directory", () => {
 
 describe("evaluation reads contacts and keys by directory", () => {
   test("the raw SQL of a number filter matches the directory's contacts, whichever workspace made the key", async () => {
-    // The key was made from workspace A; the contacts come from both workspaces of the directory.
-    const ageKeyD = await prisma.contactAttributeKey.create({
-      data: { key: "age", dataType: "number", workspaceId: workspaceA, directoryId: directoryD },
-      select: { id: true },
-    });
-    const ageKeyC = await prisma.contactAttributeKey.create({
-      data: { key: "age", dataType: "number", workspaceId: workspaceC, directoryId: directoryC },
-      select: { id: true },
-    });
-    const olderInB = await contactAged(workspaceB, directoryD, ageKeyD.id, "42");
-    const olderInA = await contactAged(workspaceA, directoryD, ageKeyD.id, "51");
-    await contactAged(workspaceB, directoryD, ageKeyD.id, "12");
-    await contactAged(workspaceC, directoryC, ageKeyC.id, "60");
+    const olderInB = await contactAged(workspaceB, directoryD, ageKeyD, "42");
+    const olderInA = await contactAged(workspaceA, directoryD, ageKeyD, "51");
+    await contactAged(workspaceB, directoryD, ageKeyD, "12");
+    await contactAged(workspaceC, directoryC, ageKeyC, "60");
 
     const query = await segmentFilterToPrismaQuery(createId(), ageOver(30), directoryD, workspaceB);
     if (!query.ok) throw new Error("the filter did not build");
     const matched = await prisma.contact.findMany({ where: query.data.whereClause, select: { id: true } });
 
     expect(matched.map(({ id }) => id).sort()).toEqual([olderInA, olderInB].sort());
+  });
+
+  // ENG-7981: every key match names the directory. Directory C has keys of the same names, holding the
+  // same values, and none of its contacts counts toward a segment of directory D. A contact of D holding
+  // C's key (a row the app never writes) shows the key match itself is scoped: it has no `city` in D.
+  test("a key of the same name in another directory does not change which contacts match", async () => {
+    const keysOf = async (workspaceId: string, directoryId: string) => {
+      const create = (key: string, dataType: "string" | "number" | "date") =>
+        prisma.contactAttributeKey.create({
+          data: { key, dataType, workspaceId, directoryId },
+          select: { id: true },
+        });
+      return {
+        city: (await create("city", "string")).id,
+        signupDate: (await create("signupDate", "date")).id,
+      };
+    };
+    const keysD = await keysOf(workspaceA, directoryD);
+    const keysC = await keysOf(workspaceC, directoryC);
+    const contactWith = async (
+      workspaceId: string,
+      directoryId: string,
+      attributes: { attributeKeyId: string; value: string; valueNumber?: number; valueDate?: Date }[]
+    ) => {
+      const contact = await prisma.contact.create({
+        data: { workspaceId, directoryId, attributes: { create: attributes } },
+        select: { id: true },
+      });
+      return contact.id;
+    };
+    const berlinD = await contactWith(workspaceA, directoryD, [
+      { attributeKeyId: keysD.city, value: "Berlin" },
+      {
+        attributeKeyId: keysD.signupDate,
+        value: "2026-06-01T00:00:00.000Z",
+        valueDate: new Date("2026-06-01"),
+      },
+      { attributeKeyId: ageKeyD, value: "40", valueNumber: 40 },
+    ]);
+    const withoutCityD = await contactWith(workspaceB, directoryD, [
+      { attributeKeyId: ageKeyD, value: "20", valueNumber: 20 },
+    ]);
+    const holdingKeyOfC = await contactWith(workspaceB, directoryD, [
+      { attributeKeyId: keysC.city, value: "Berlin" },
+    ]);
+    await contactWith(workspaceC, directoryC, [
+      { attributeKeyId: keysC.city, value: "Berlin" },
+      {
+        attributeKeyId: keysC.signupDate,
+        value: "2026-06-01T00:00:00.000Z",
+        valueDate: new Date("2026-06-01"),
+      },
+      { attributeKeyId: ageKeyC, value: "40", valueNumber: 40 },
+    ]);
+    const membersOf = async (
+      contactAttributeKey: string,
+      operator: TSegmentAttributeFilter["qualifier"]["operator"],
+      value: TSegmentAttributeFilter["value"]
+    ) => {
+      const filters: TBaseFilters = [
+        {
+          id: createId(),
+          connector: null,
+          resource: {
+            id: createId(),
+            root: { type: "attribute", contactAttributeKey },
+            value,
+            qualifier: { operator },
+          },
+        },
+      ];
+      const query = await segmentFilterToPrismaQuery(createId(), filters, directoryD, workspaceA);
+      if (!query.ok) throw new Error("the filter did not build");
+      const rows = await prisma.contact.findMany({ where: query.data.whereClause, select: { id: true } });
+      return rows.map(({ id }) => id).sort();
+    };
+
+    expect(await membersOf("city", "isSet", "")).toEqual([berlinD]);
+    expect(await membersOf("city", "isNotSet", "")).toEqual([withoutCityD, holdingKeyOfC].sort());
+    expect(await membersOf("city", "equals", "berlin")).toEqual([berlinD]);
+    expect(await membersOf("signupDate", "isAfter", "2026-01-01")).toEqual([berlinD]);
+    expect(await membersOf("age", "greaterThan", 30)).toEqual([berlinD]);
   });
 });
 
@@ -256,7 +344,7 @@ describe("a workspace with no contact directory", () => {
     ).resolves.toMatchObject({ id: created.id });
 
     // A shared segment needs a directory.
-    await expect(publicSegmentIn(bareWorkspace, "Adults")).rejects.toThrow();
+    await expect(publicSegmentIn(bareWorkspace, "Adults")).rejects.toThrow(ContactDirectoryMissingError);
   });
 });
 
@@ -275,11 +363,8 @@ describe("private segments on a shared directory", () => {
   });
 
   test("another workspace of the directory cannot nest one as a filter", async () => {
-    const ageKeyD = await prisma.contactAttributeKey.create({
-      data: { key: "age", workspaceId: workspaceA, directoryId: directoryD, dataType: "number" },
-    });
-    const older = await contactAged(workspaceA, directoryD, ageKeyD.id, "51");
-    const younger = await contactAged(workspaceA, directoryD, ageKeyD.id, "12");
+    const older = await contactAged(workspaceA, directoryD, ageKeyD, "51");
+    const younger = await contactAged(workspaceA, directoryD, ageKeyD, "12");
     const secret = await privateSegmentIn(workspaceA, directoryD, ageOver(30));
     const nesting: TBaseFilters = [
       {

@@ -12,6 +12,7 @@ import {
 } from "@formbricks/types/errors";
 import { ITEMS_PER_PAGE } from "@/lib/constants";
 import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { type InviteWithCreator, type TInvite, type TInvitee } from "../types/invites";
 
@@ -59,7 +60,7 @@ export const refreshInviteExpiration = async (
     return updatedInvite;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === PrismaErrorType.RecordNotFound) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)) {
         throw await getMissingInviteWriteError(inviteId, scope);
       }
       throw new DatabaseError(error.message);
@@ -200,7 +201,7 @@ export const deleteInvite = async (inviteId: string, scope: TInviteWriteScope): 
     return true;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === PrismaErrorType.RecordNotFound) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)) {
         throw await getMissingInviteWriteError(inviteId, scope);
       }
       throw new DatabaseError(error.message);

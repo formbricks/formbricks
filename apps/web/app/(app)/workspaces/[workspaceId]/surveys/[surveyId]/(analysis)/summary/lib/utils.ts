@@ -21,7 +21,7 @@ export const constructToastMessage = (
 ) => {
   const elements = getElementsFromBlocks(survey.blocks);
   const elementIdx = elements.findIndex((element) => element.id === elementId);
-  if (elementType === "matrix") {
+  if (elementType === TSurveyElementTypeEnum.Matrix) {
     return t("workspace.surveys.summary.added_filter_for_responses_where_answer_to_question", {
       questionIdx: elementIdx + 1,
       filterComboBoxValue: filterComboBoxValue?.toString() ?? "",

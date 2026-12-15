@@ -37,10 +37,7 @@ export const OptionHideButton = ({
   const toggle = getHideToggle(item, listKey, t);
 
   return (
-    <TooltipRenderer
-      tooltipContent={toggle.tooltip}
-      className="max-w-xs text-xs"
-      triggerClass={triggerClassName}>
+    <TooltipRenderer tooltipContent={toggle.tooltip} triggerClass={triggerClassName}>
       <Button
         type="button"
         variant="secondary"

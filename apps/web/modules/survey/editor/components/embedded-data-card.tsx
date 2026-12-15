@@ -32,6 +32,7 @@ import {
   upsertEmbeddedField,
 } from "@/modules/survey/editor/lib/embedded-fields";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { findBrowserFieldUse } from "@/modules/survey/lib/field-use";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
@@ -314,6 +315,7 @@ export const EmbeddedDataCard = ({
                     entry={entry}
                     libraryHref={libraryHref}
                     warnings={warnings.get(embeddedFieldKey(entry)) ?? []}
+                    browserUse={findBrowserFieldUse(localSurvey, entry)}
                     onEdit={() => setEditing(entry)}
                     onPromote={() => requestPromote(entry)}
                     onCloneToLocal={() => setCloning(entry)}

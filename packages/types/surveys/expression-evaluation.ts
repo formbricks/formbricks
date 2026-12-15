@@ -90,6 +90,7 @@ const coerce = (value: unknown, dataType: TEmbeddedDataType): TExpressionResult 
     case "string":
       return toText(value);
   }
+  return undefined;
 };
 
 const findElement = (survey: TExpressionSurvey, elementId: string): TExpressionElement | undefined => {
@@ -275,6 +276,7 @@ const evaluate = (node: TExpression, ctx: TExpressionContext, depth: number): TE
         ctx
       );
   }
+  return undefined;
 };
 
 /** Evaluates an expression tree; `undefined` means empty. */

@@ -138,6 +138,21 @@ describe("responses sweeper (real Postgres)", () => {
     expect(sendSurveyRetentionNoticeEmail).toHaveBeenCalledOnce();
   });
 
+  // ADR 0078: the policy's delete is not exempt from the trigger that takes a response's survey invite.
+  test("a response it deletes takes its survey invite with it", async () => {
+    const invite = await prisma.surveyInvite.create({
+      data: { surveyId, workspaceId, tokenHash: "hash-old", tokenEncrypted: "encrypted", source: "api" },
+    });
+    await prisma.response.create({ data: { surveyId, createdAt: ago(400), inviteId: invite.id } });
+    await sweep();
+    await ageNotice(WARN + 1);
+
+    await sweep();
+
+    expect(await prisma.response.count()).toBe(0);
+    expect(await prisma.surveyInvite.findUnique({ where: { id: invite.id } })).toBeNull();
+  });
+
   test("never deletes before a reminder was delivered", async () => {
     await addResponses([400, 390]);
     vi.mocked(sendSurveyRetentionNoticeEmail).mockRejectedValue(new Error("smtp down"));

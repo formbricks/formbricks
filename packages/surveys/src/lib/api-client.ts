@@ -99,8 +99,10 @@ export class ApiClient {
     variables,
     language,
     pinAuthToken,
+    inviteToken,
     markLowQuality,
     notShown,
+    choiceIds,
   }: TClientResponseUpdateInput & { responseId: string }): Promise<
     Result<TResponseUpdateResponse, ApiErrorResponse>
   > {
@@ -112,8 +114,10 @@ export class ApiClient {
       variables,
       language,
       pinAuthToken,
+      inviteToken,
       markLowQuality,
       notShown,
+      choiceIds,
     });
   }
 
@@ -128,6 +132,7 @@ export class ApiClient {
       surveyId,
       elementId,
       pinAuthToken,
+      inviteToken,
       singleUseId,
       url,
     }: (TUploadFileConfig & TUploadFileAccess) | undefined = {}
@@ -143,6 +148,7 @@ export class ApiClient {
       surveyId,
       elementId,
       pinAuthToken,
+      inviteToken,
       singleUseId,
       url,
     };
@@ -199,13 +205,13 @@ export class ApiClient {
 
     try {
       const binaryString = atob(file.base64.split(",")[1]);
-      const uint8Array = Uint8Array.from([...binaryString].map((char) => char.charCodeAt(0)));
+      const uint8Array = Uint8Array.from(binaryString, (char) => char.charCodeAt(0));
       const blob = new Blob([uint8Array], { type: file.type });
 
       formData.append("file", blob);
     } catch (err) {
       console.error(err);
-      throw new Error("Error uploading file");
+      throw new Error("Error uploading file", { cause: err });
     }
 
     let uploadResponse: Response;

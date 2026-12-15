@@ -169,10 +169,10 @@ export const ListTable = <TData,>({
     return rows.map((row) => {
       const clickable = Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
       const addon = renderRowAddon?.(row);
-      const isFromControl = (target: HTMLElement, row: HTMLElement) =>
+      const isFromControl = (target: HTMLElement, rowElement: HTMLElement) =>
         // A dialog or menu opened from the row renders in a portal: its events still bubble here
         // through React, but they are not the row's.
-        !row.contains(target) ||
+        !rowElement.contains(target) ||
         // An event on a control inside the row (menu, checkbox, link) is that control's.
         Boolean(target.closest("button, a, input, [role='menuitem'], [role='checkbox']"));
       return (

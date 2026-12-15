@@ -1,0 +1,25 @@
+type: object
+additionalProperties: false
+description: A workspace the caller can access, and the contact directory it uses.
+required:
+  - id
+  - name
+  - organizationId
+  - contactDirectoryId
+properties:
+  id:
+    type: string
+    format: cuid2
+  name:
+    type: string
+  organizationId:
+    type: string
+    format: cuid2
+  contactDirectoryId:
+    type:
+      - string
+      - "null"
+    format: cuid2
+    description: >-
+      The contact directory the workspace uses, or `null` when it has none. Its contacts, attribute keys
+      and segments are shared with every other workspace linked to the same directory.

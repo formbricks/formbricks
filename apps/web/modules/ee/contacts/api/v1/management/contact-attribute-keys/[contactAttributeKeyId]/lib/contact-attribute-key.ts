@@ -10,6 +10,7 @@ import {
   isReservedFutureDefaultAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import {
+  deleteContactAttributeKey as deleteKeyOfWorkspaceDirectory,
   selectContactAttributeKey,
   withCallerWorkspace,
 } from "@/modules/ee/contacts/lib/contact-attribute-keys";
@@ -35,28 +36,17 @@ export const getContactAttributeKey = reactCache(async (contactAttributeKeyId: s
   }
 });
 
-/** `workspaceId` is the caller's workspace the route authorized, reported in the response. */
+/**
+ * `workspaceId` is the caller's workspace the route authorized, reported in the response. The shared
+ * delete holds the key's row and refuses while a segment of the directory names it (ENG-7746), so a v1
+ * delete can't leave a segment naming a gone key either.
+ */
 export const deleteContactAttributeKey = async (
   contactAttributeKeyId: string,
   workspaceId: string
 ): Promise<TContactAttributeKey> => {
   validateInputs([contactAttributeKeyId, ZId]);
-
-  try {
-    const deletedContactAttributeKey = await prisma.contactAttributeKey.delete({
-      where: {
-        id: contactAttributeKeyId,
-      },
-      select: selectContactAttributeKey,
-    });
-
-    return withCallerWorkspace(deletedContactAttributeKey, workspaceId);
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      throw new DatabaseError(error.message);
-    }
-    throw error;
-  }
+  return deleteKeyOfWorkspaceDirectory(contactAttributeKeyId, workspaceId);
 };
 
 /** `workspaceId` is the caller's workspace the route authorized, reported in the response. */

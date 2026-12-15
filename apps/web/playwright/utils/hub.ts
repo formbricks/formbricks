@@ -1,6 +1,6 @@
 /**
  * Feedback records seeded straight into Formbricks Hub, for journeys that need chart data. CI starts
- * neither Hub nor Cube, so a spec that uses these first asks `isHubAndCubeReachable` and skips without
+ * neither Hub nor Cube. Journeys check the services they use and skip without
  * them — the same way storage-dependent specs skip without configured file storage.
  */
 
@@ -37,6 +37,12 @@ const answers = async (url: string): Promise<boolean> => {
   }
 };
 
+/** Topics needs Hub, without the Cube dependency used by charts. */
+export const isHubReachable = async (): Promise<boolean> => {
+  const hub = hubUrl();
+  return hub ? answers(`${hub}/health`) : false;
+};
+
 /** Both services this app's charts read through are up: Hub stores the records, Cube queries them. */
 export const isHubAndCubeReachable = async (): Promise<boolean> => {
   const hub = hubUrl();
@@ -58,10 +64,12 @@ export const createHubRecords = async (records: readonly HubRecord[], concurrenc
         method: "POST",
         headers: hubHeaders(),
         body: JSON.stringify(record),
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) {
         throw new Error(`Hub refused a record (${response.status}): ${await response.text()}`);
       }
+      await response.arrayBuffer();
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, records.length) }, worker));
@@ -71,8 +79,11 @@ export const createHubRecords = async (records: readonly HubRecord[], concurrenc
 export const deleteHubTenant = async (tenantId: string): Promise<void> => {
   const hub = hubUrl();
   if (!hub) return;
-  await fetch(`${hub}/v1/tenants/${encodeURIComponent(tenantId)}/feedback-records`, {
+  const response = await fetch(`${hub}/v1/tenants/${encodeURIComponent(tenantId)}/feedback-records`, {
     method: "DELETE",
     headers: hubHeaders(),
+    signal: AbortSignal.timeout(10_000),
   });
+  if (!response.ok) throw new Error("Hub refused synthetic tenant cleanup: " + response.status);
+  await response.arrayBuffer();
 };

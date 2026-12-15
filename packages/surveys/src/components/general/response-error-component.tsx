@@ -30,7 +30,7 @@ export function ResponseErrorComponent({
         <div className="flex max-h-48 flex-1 flex-col space-y-2 overflow-y-scroll">
           {questions.map((question, index) => {
             const response = responseData[question.id];
-            if (!response) return;
+            if (!response) return undefined;
             return (
               <div className="flex flex-col" key={`response-${index.toString()}`}>
                 <span className="dark:text-heading text-sm leading-5 text-slate-900">{`${t("common.question")} ${(index + 1).toString()}`}</span>

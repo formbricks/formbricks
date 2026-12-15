@@ -28,13 +28,31 @@ export interface TEditorRecallSource {
    * included). Left out, it always may; a workflow URL field allows it only in the path (ADR 0053).
    */
   canInsertAt?: (textBefore: string) => boolean;
+  /**
+   * Whether a chip may stay without a fallback. A workflow Variable may: a run fills in nothing. Left
+   * out, a fallback is required, as survey recall needs one.
+   */
+  isFallbackOptional?: boolean;
 }
 
-/** The survey recall the editor has always had: questions, Embedded Data and auto-captured fields. */
+/**
+ * Rows a caller adds to the survey recall picker, under their own headings after the survey's groups:
+ * a workflow email's earlier steps, whose outputs the survey knows nothing of.
+ */
+export interface TRecallExtraGroup {
+  label: string;
+  options: TSurveyRecallItem[];
+}
+
+/**
+ * The survey recall the editor has always had: questions, Embedded Data and auto-captured fields, plus
+ * any `extraGroups` the caller adds.
+ */
 export const createSurveyRecallSource = (
   localSurvey: TSurvey,
   elementId: string,
-  selectedLanguageCode: string
+  selectedLanguageCode: string,
+  extraGroups?: readonly TRecallExtraGroup[]
 ): TEditorRecallSource => ({
   getRecallItems: (text) => getRecallItems(text, localSurvey, selectedLanguageCode),
   getRecallItemLabel: (id) => getRecallItemLabel(id, localSurvey, selectedLanguageCode),
@@ -46,6 +64,7 @@ export const createSurveyRecallSource = (
       setShowRecallItemSelect={setShowRecallItemSelect}
       recallItems={recallItems}
       selectedLanguageCode={selectedLanguageCode}
+      extraGroups={extraGroups}
     />
   ),
 });

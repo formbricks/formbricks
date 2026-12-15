@@ -1,0 +1,46 @@
+type: object
+description: >
+  Changes a custom contact attribute key's display name or description; a field left out keeps its
+  value, and a request that changes nothing answers the key as it is.
+
+
+  `key` and `dataType` can't be changed: sending the current value is accepted and changes nothing,
+  and another value answers **422** `read_only_field`. A default key (`type: default`, such as `email`
+  or `userId`) can't be changed at all: a new `name` or `description` for one answers **422**
+  `read_only_field`.
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 255
+    description: Display name.
+  description:
+    type:
+      - string
+      - "null"
+    maxLength: 2000
+    description: What the attribute holds; `null` clears it.
+  key:
+    type: string
+    maxLength: 255
+    description: Read-only. Accepted only with the key's current value.
+  dataType:
+    type: string
+    enum:
+      - string
+      - number
+      - date
+    description: Read-only. Accepted only with the key's current value.
+  expectedUpdatedAt:
+    type: string
+    format: date-time
+    description: >-
+      Optimistic-concurrency precondition: the key's `updatedAt` from your last read. The change is
+      applied only if the key hasn't changed since; otherwise nothing is written and the request answers
+      **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply the
+      change to the key as it is stored when the request runs.
+additionalProperties: false
+example:
+  name: Plan tier
+  description: null
+  expectedUpdatedAt: "2026-11-20T14:12:00.000Z"

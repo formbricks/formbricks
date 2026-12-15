@@ -2,7 +2,7 @@ import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
-import { clickUntil, clickUntilExpanded, clickUntilURL } from "./utils/click-until";
+import { clickUntil, clickUntilExpanded, clickUntilURL, clickUntilVisible } from "./utils/click-until";
 import { createSurveyFromScratch, publishSurvey } from "./utils/helper";
 
 test.describe("Survey Styling", async () => {
@@ -86,6 +86,32 @@ test.describe("Survey Styling", async () => {
     await expect(fieldContainer("Headline Color").getByRole("textbox")).toHaveValue("aa0000");
     await openDarkCardStyling();
     await expect(fieldContainer("Card background color").getByRole("textbox")).toHaveValue("1b1530");
+
+    // The email style (ENG-7914): the Email tab's preview is rendered on the server from the unsaved
+    // draft, and the kit's one Save stores it with the rest. Which colors an unset field follows is
+    // unit-tested in resolve-email-style.test.ts.
+    await test.step("The Email tab's Buttons and links color reaches the sample email and is kept after a reload", async () => {
+      const emailTab = page
+        .getByRole("navigation", { name: "Brand kit sections" })
+        .getByRole("button", { name: "Email" });
+      // The email's "Buttons and links" color; while it follows the survey style, its hint is part of its name.
+      const brandField = page.getByRole("textbox", { name: /^Buttons and links(\s+From survey style)?$/ });
+      const openEmailTab = () => clickUntilVisible(emailTab, brandField);
+
+      await openEmailTab();
+      await brandField.fill("7c3aed");
+      await brandField.blur();
+      // The sample email's button sits on a cell in that color.
+      const sampleEmail = page.frameLocator('[data-testid="email-preview-frame"]');
+      await expect(sampleEmail.locator('[bgcolor="#7c3aed"]').first()).toBeAttached();
+
+      await saveBrandKit(page);
+      await expect(page.getByText(/^Brand kit saved/)).toBeVisible();
+
+      await page.reload();
+      await openEmailTab();
+      await expect(brandField).toHaveValue("7c3aed");
+    });
   });
 
   test("Survey Specific Styling (Survey Editor Override)", async ({ page, users }) => {

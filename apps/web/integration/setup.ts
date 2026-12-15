@@ -48,6 +48,8 @@ vi.mock("@/modules/email", () => ({
   sendAttachmentExportReadyEmail: vi.fn(() => Promise.resolve(true)),
   sendInviteAcceptedEmail: vi.fn(async () => undefined), // returns void, not boolean
   sendInviteMemberEmail: vi.fn(() => Promise.resolve(true)),
+  // Workflow runs send through this (the live run effects import it).
+  sendEmail: vi.fn(() => Promise.resolve(true)),
 }));
 // The account-security senders live in their own module; the same rule holds for it.
 vi.mock("@/modules/email/lib/account-security-emails", () => ({

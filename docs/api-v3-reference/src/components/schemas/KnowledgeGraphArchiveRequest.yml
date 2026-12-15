@@ -1,0 +1,11 @@
+type: object
+additionalProperties: false
+required:
+  - expectedImpactHash
+properties:
+  expectedImpactHash:
+    type: string
+    pattern: ^[a-f0-9]{64}$
+  replacementKnowledgeGraphId:
+    type: string
+    format: cuid2

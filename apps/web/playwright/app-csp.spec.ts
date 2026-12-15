@@ -95,7 +95,7 @@ test.describe("App CSP", () => {
       await page.getByRole("button", { name: "Email embed" }).click();
 
       // A srcDoc frame inherits the page's policy, so its <style> needs the nonce too.
-      const previewFrame = page.frameLocator('[data-testid="survey-email-preview-frame"]');
+      const previewFrame = page.frameLocator('[data-testid="email-preview-frame"]');
       await expect(previewFrame.getByText("Apples", { exact: true })).toBeVisible();
       await expect(previewFrame.locator("body")).toHaveCSS("margin-top", "0px");
       await expectNoCspViolations(page, cspConsoleMessages);

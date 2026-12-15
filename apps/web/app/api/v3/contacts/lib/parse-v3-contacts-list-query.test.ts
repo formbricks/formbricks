@@ -12,10 +12,9 @@ import {
 vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
 vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
 
-const workspaceId = "clws0000000000000000000001";
+const contactDirectoryId = "clcd0000000000000000000001";
 
-const params = (entries: [string, string][] = []): URLSearchParams =>
-  new URLSearchParams([["workspaceId", workspaceId], ...entries]);
+const params = (entries: [string, string][] = []): URLSearchParams => new URLSearchParams(entries);
 
 const keys = [
   { id: "clak0000000000000000000001", key: "plan", dataType: "string" as const },
@@ -36,7 +35,6 @@ describe("parseV3ContactsListQuery", () => {
   test("applies the defaults", () => {
     expect(parseOk()).toEqual({
       ok: true,
-      workspaceId,
       limit: 50,
       cursor: undefined,
       includeTotalCount: false,
@@ -69,6 +67,8 @@ describe("parseV3ContactsListQuery", () => {
 
   test.each([
     ["an unknown parameter", [["foo", "bar"]], "foo"],
+    // The directory is the path's: the workspace scope the list once took is refused, not ignored.
+    ["a workspaceId", [["workspaceId", "clws0000000000000000000001"]], "workspaceId"],
     ["a limit above 250", [["limit", "251"]], "limit"],
     ["an unknown sort", [["sortBy", "name"]], "sortBy"],
     [
@@ -273,7 +273,7 @@ describe("resolveV3ContactAttributeFilters", () => {
 });
 
 describe("contacts cursor binding", () => {
-  const base = { workspaceId, search: undefined, createdAtGte: undefined, createdAtLte: undefined };
+  const base = { contactDirectoryId, search: undefined, createdAtGte: undefined, createdAtLte: undefined };
 
   test("the fingerprint changes with any filter", () => {
     const plain = computeV3ContactsFingerprint(base, []);
@@ -282,9 +282,9 @@ describe("contacts cursor binding", () => {
 
     expect(computeV3ContactsFingerprint(base, resolved.filters)).not.toBe(plain);
     expect(computeV3ContactsFingerprint({ ...base, search: "a" }, [])).not.toBe(plain);
-    expect(computeV3ContactsFingerprint({ ...base, workspaceId: "clws0000000000000000000002" }, [])).not.toBe(
-      plain
-    );
+    expect(
+      computeV3ContactsFingerprint({ ...base, contactDirectoryId: "clcd0000000000000000000002" }, [])
+    ).not.toBe(plain);
   });
 
   test("valueless operators still bind the cursor", () => {

@@ -10,7 +10,11 @@ import { RunBadgeTick } from "@/modules/ee/workflows/components/runs/run-badge-t
 import { useWorkflowRuns } from "@/modules/ee/workflows/hooks/use-workflow-runs";
 import { trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
-import { getWorkflowRunStatusBadge, getWorkflowTriggerTypeLabel } from "@/modules/ee/workflows/lib/display";
+import {
+  getWorkflowRunQueuedReasonText,
+  getWorkflowRunStatusBadge,
+  getWorkflowTriggerTypeLabel,
+} from "@/modules/ee/workflows/lib/display";
 import {
   DEFAULT_RUN_SORT,
   RUN_SORT_VALUES,
@@ -20,6 +24,7 @@ import {
   setShowTestRuns,
   toRunListFilters,
 } from "@/modules/ee/workflows/lib/run-table-filters";
+import { getRunScheduleNote } from "@/modules/ee/workflows/lib/schedule-display";
 import { type TWorkflowRunListItem } from "@/modules/ee/workflows/types";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
@@ -61,8 +66,10 @@ const getRunColumns = (
     size: 160,
     cell: ({ row }) => {
       const badge = getWorkflowRunStatusBadge(row.original.status, t);
+      const queuedReason = getWorkflowRunQueuedReasonText(row.original.queuedReason, "short", t);
+      const scheduleNote = getRunScheduleNote(row.original, "short", t, locale);
       return (
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <Badge
             text={badge.label}
             type={badge.type}
@@ -70,6 +77,8 @@ const getRunColumns = (
             icon={badge.tick ? <RunBadgeTick tick={badge.tick} /> : undefined}
           />
           {isWorkspaceScope ? null : <TestBadge run={row.original} />}
+          {queuedReason ? <span className="truncate text-xs text-slate-500">{queuedReason}</span> : null}
+          {scheduleNote ? <span className="truncate text-xs text-slate-500">{scheduleNote}</span> : null}
         </span>
       );
     },

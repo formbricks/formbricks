@@ -46,7 +46,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     {
       title: "List workspaces",
       description:
-        "List the Formbricks workspaces the authenticated user can access. Use this to discover the workspaceId required by the survey, workflow, feedback-record, response, chart, dashboard and audience tools.",
+        "List the Formbricks workspaces the authenticated user can access, by name, each with the contact directory it uses (contactDirectoryId, or null). Use this to discover the workspaceId the survey, workflow, feedback-record, response, chart and dashboard tools take, and the contactDirectoryId the contact, attribute and segment tools take. Page with meta.nextCursor.",
       inputSchema: ZMcpListWorkspacesInput,
       annotations: {
         readOnlyHint: true,
@@ -56,11 +56,12 @@ export function registerWorkspaceTools(server: McpServer): void {
       },
     },
     { anyOf: ANY_PERMISSION_AT_READ },
-    async (_input: TMcpListWorkspacesInput, ctx) => {
+    async (input: TMcpListWorkspacesInput, ctx) => {
       const authInfo = getMcpToolAuthInfo(ctx);
       const requestId = getMcpRequestId(authInfo);
       const response = await listV3Workspaces({
         authentication: getMcpAuthentication(authInfo),
+        query: { limit: input.limit, cursor: input.cursor },
         requestId,
         instance: MCP_API_ROUTE,
       });

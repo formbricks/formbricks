@@ -215,7 +215,6 @@ describe("getSurveyImportErrorMessage for each refusal and stream error", () => 
     ["file_too_large", "file_too_large"],
     ["qsf_not_recognized", "not_a_qsf"],
     ["file_needs_ai", "needs_ai"],
-    ["file_earlier_excel_export", "earlier_excel_export"],
     ["file_type_unsupported", "file_type_unsupported"],
     ["survey_too_large", "survey_too_large"],
     ["formbricks_file_invalid", "formbricks_file_invalid"],
@@ -326,6 +325,22 @@ describe("an Excel export whose rows are another survey's (ENG-6809)", () => {
     expect(errorCode).toBe("excel_export_other_survey");
     expect(getSurveyImportErrorMessage(errorCode, t)).toBe(
       "workspace.surveys.import.errors.excel_export_other_survey"
+    );
+  });
+});
+
+describe("a translations workbook uploaded through the survey import (ENG-4009)", () => {
+  test("is pointed at the editor's Language tab instead of being called unreadable", () => {
+    const error = new V3ApiError({
+      status: 422,
+      detail: "This is a translations file. Upload it from the survey editor's Language tab.",
+      code: "translations_workbook_elsewhere",
+    });
+
+    const errorCode = getSurveyImportRequestErrorCode(error);
+    expect(errorCode).toBe("file_translations_workbook");
+    expect(getSurveyImportErrorMessage(errorCode, t)).toBe(
+      "workspace.surveys.import.errors.translations_workbook"
     );
   });
 });

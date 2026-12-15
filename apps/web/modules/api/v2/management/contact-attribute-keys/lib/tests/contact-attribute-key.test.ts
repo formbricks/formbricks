@@ -28,8 +28,10 @@ vi.mock("react", () => ({ cache: <T>(fn: T) => fn }));
 beforeEach(() => {
   vi.clearAllMocks();
   // A create runs in a transaction that locks the workspace and reads its directory (`withWorkspaceDirectory`).
-  vi.mocked(prisma.$transaction).mockImplementation((async (arg: unknown) =>
-    typeof arg === "function" ? arg(prisma) : Promise.all(arg as Promise<unknown>[])) as never);
+  vi.mocked(prisma.$transaction).mockImplementation(
+    async (arg: ((tx: typeof prisma) => Promise<unknown>) | Promise<unknown>[]) =>
+      typeof arg === "function" ? arg(prisma) : Promise.all(arg)
+  );
   vi.mocked(prisma.workspace.findMany).mockResolvedValue([
     { id: "ws1", contactDirectoryId: "dir-1" },
     { id: "ws2", contactDirectoryId: "dir-1" },

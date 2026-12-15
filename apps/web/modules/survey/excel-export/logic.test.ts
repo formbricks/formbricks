@@ -263,16 +263,20 @@ describe("createLogicRenderer: conditions", () => {
       "question “Headline of grid” is completely submitted",
     ],
     ["isSet", { leftOperand: { type: "reserved", value: "country" } }, "Country is set"],
-    ["isNotSet", { leftOperand: { type: "hiddenField", value: "plan" } }, "hidden field Plan is not set"],
+    ["isNotSet", { leftOperand: { type: "hiddenField", value: "plan" } }, "passed-in field Plan is not set"],
     ["isEmpty", { leftOperand: { type: "variable", value: VARIABLE_ID } }, "variable Total score is empty"],
-    ["isNotEmpty", { leftOperand: { type: "hiddenField", value: "plan" } }, "hidden field Plan is not empty"],
+    [
+      "isNotEmpty",
+      { leftOperand: { type: "hiddenField", value: "plan" } },
+      "passed-in field Plan is not empty",
+    ],
     [
       "isAnyOf",
       {
         leftOperand: { type: "hiddenField", value: "plan" },
         rightOperand: { type: "static", value: ["pro", "team"] },
       },
-      "hidden field Plan is one of “pro”, “team”",
+      "passed-in field Plan is one of “pro”, “team”",
     ],
   ])("states %s in plain words", (operator, operands, phrase) => {
     expect(renderCondition({ operator, ...operands })).toBe(
@@ -494,7 +498,7 @@ describe("createLogicRenderer: actions and fallback", () => {
         operator: "divide",
         value: { type: "hiddenField", value: "plan" },
       },
-      "divide Total score by hidden field Plan",
+      "divide Total score by passed-in field Plan",
     ],
     [
       "True on a true/false field (ENG-6973)",

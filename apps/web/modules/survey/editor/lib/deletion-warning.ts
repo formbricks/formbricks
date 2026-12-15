@@ -1,5 +1,5 @@
 import { TFunction } from "i18next";
-import type { TUseKind } from "./utils";
+import type { TUseKind } from "@/modules/survey/lib/field-use";
 
 export interface TDeletionWarning {
   title: string;

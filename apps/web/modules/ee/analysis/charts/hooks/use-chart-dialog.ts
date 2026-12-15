@@ -209,14 +209,14 @@ export function useChartDialog({
    */
   const canSaveDetailsOnly = isChartLoaded && loadedChart.dataRefused && !chartData && !isLoadingChart;
 
-  const saveChartDetails = async (chartId: string) => {
+  const saveChartDetails = async (savedChartId: string) => {
     if (!chartName.trim()) {
       toast.error(t("workspace.analysis.charts.please_enter_chart_name"));
       return;
     }
     setIsSaving(true);
     try {
-      await updateChart(chartId, { name: chartName.trim() });
+      await updateChart(savedChartId, { name: chartName.trim() });
       toast.success(t("workspace.analysis.charts.chart_updated_successfully"));
       closeDialog();
       void queryClient.invalidateQueries({ queryKey: chartKeys.all });

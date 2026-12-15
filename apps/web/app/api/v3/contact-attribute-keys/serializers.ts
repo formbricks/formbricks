@@ -4,8 +4,8 @@ import type { TContactAttributeKey } from "@formbricks/types/contact-attribute-k
  * Public v3 contact-attribute-key shape. Exposes what an agent needs to author targeting filters:
  * the `key` (used as `targeting.filters[].root.contactAttributeKey`) and the `dataType` (which hints
  * the valid operators — number/date attributes support arithmetic/date operators) — plus what the
- * Attributes table renders (`createdAt`, `updatedAt`) and `isUnique`. `workspaceId` stays out of the
- * contract: it is the request's own scope.
+ * Attributes table renders (`createdAt`, `updatedAt`) and `isUnique`. No `workspaceId`: a key belongs
+ * to its contact directory, which is the request's own scope.
  */
 export type TV3ContactAttributeKeyResource = {
   id: string;
@@ -20,7 +20,7 @@ export type TV3ContactAttributeKeyResource = {
 };
 
 export function serializeV3ContactAttributeKey(
-  attributeKey: TContactAttributeKey
+  attributeKey: Omit<TContactAttributeKey, "workspaceId">
 ): TV3ContactAttributeKeyResource {
   return {
     id: attributeKey.id,

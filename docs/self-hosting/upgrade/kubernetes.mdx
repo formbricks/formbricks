@@ -153,6 +153,23 @@ Before you start:
 
     Use a longer timeout if your migrations took longer in a test run.
 
+    Hub's migration Job builds indexes on the `feedback_records` table, and those builds take longer as the
+    table grows. The Job stops after `hub.migration.activeDeadlineSeconds` (3600 seconds by default, for all its
+    attempts together), and Helm stops waiting at `--timeout`, whichever comes first. Check the table's size in
+    Hub's database: the `DATABASE_URL` in the secret named by `hub.existingSecret`, or in the app secret when
+    `hub.existingSecret` is empty:
+
+    ```sql
+    SELECT reltuples::bigint FROM pg_class WHERE relname = 'feedback_records';
+    ```
+
+    A result of `-1` means the size is unknown, not zero: run `ANALYZE feedback_records;` and check again.
+    Above roughly five million rows, or on slow network disks, rehearse the upgrade on a copy of your data. If
+    the migrations come close to 30 minutes, raise `--timeout` (or Flux's `spec.timeout`) up to the Job's
+    deadline, for example `--timeout 60m`, and raise `hub.migration.activeDeadlineSeconds` too if they need more
+    than an hour. Argo CD sync hooks have no timeout of their own, so only the Job's deadline applies there.
+    Don't retry a timed-out upgrade with the same limits: the retry starts the interrupted index build over.
+
     **Argo CD:** commit the new chart version and values to Git, then sync once by hand, for example
     `argocd app sync <app>`. Keep automatic sync off until the checks pass.
 

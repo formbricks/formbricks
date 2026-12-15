@@ -42,6 +42,14 @@ export const formatDateTimeForDisplay = (
   return new Intl.DateTimeFormat(locale, options).format(date);
 };
 
+/** An amount of time in the locale's words: "42 sec", or with `long` "58 minutes", "3 Stunden". */
+export const formatTimeAmount = (
+  value: number,
+  unit: "second" | "minute" | "hour",
+  locale: string = DEFAULT_LOCALE,
+  unitDisplay: "short" | "long" = "short"
+): string => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay }).format(value);
+
 const STORED_CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // The shape of an ISO timestamp; `Date` decides the rest (a value it can't read is not one).
 const STORED_TIMESTAMP_START = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;

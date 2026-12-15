@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { surveyToV3Distribution, surveyToV3Targeting, v3DistributionToScalars } from "./distribution";
+import {
+  surveyToV3Distribution,
+  surveyToV3Targeting,
+  surveyToV3TargetingFilters,
+  v3DistributionToScalars,
+} from "./distribution";
 import type { TV3SurveyDistribution } from "./schemas";
 
 const appSurvey = {
@@ -137,8 +142,37 @@ describe("surveyToV3Targeting", () => {
       },
     ];
 
-    expect(surveyToV3Targeting({ segment: { id: "seg_1", filters } } as unknown as TSurvey)).toEqual({
-      filters,
-    });
+    expect(
+      surveyToV3Targeting({
+        id: "survey_1",
+        segment: { id: "seg_1", isPrivate: true, surveys: ["survey_1"], filters },
+      } as unknown as TSurvey)
+    ).toEqual({ filters });
+  });
+
+  // ENG-7746: a segment the survey doesn't own alone is named, never presented as the survey's filters.
+  test.each([
+    ["a shared segment", { isPrivate: false, surveys: ["survey_1", "survey_2"] }],
+    ["a private segment another survey also uses", { isPrivate: true, surveys: ["survey_1", "survey_2"] }],
+  ])("names %s by id", (_label, segment) => {
+    expect(
+      surveyToV3Targeting({
+        id: "survey_1",
+        segment: { id: "seg_shared", filters: [{ id: "f" }], ...segment },
+      } as unknown as TSurvey)
+    ).toEqual({ segmentId: "seg_shared" });
+  });
+});
+
+describe("surveyToV3TargetingFilters", () => {
+  test("returns the stored filters whichever segment holds them, for a Formbricks file", () => {
+    const filters = [{ id: "f" }];
+    expect(
+      surveyToV3TargetingFilters({
+        id: "survey_1",
+        segment: { id: "seg_shared", isPrivate: false, surveys: ["survey_1"], filters },
+      } as unknown as TSurvey)
+    ).toEqual(filters);
+    expect(surveyToV3TargetingFilters({ segment: null } as unknown as TSurvey)).toEqual([]);
   });
 });

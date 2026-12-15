@@ -1,0 +1,10 @@
+{
+  "type": "start",
+  "protocol": 1,
+  "features": [],
+  "platform": "ios",
+  "sdkVersion": "2.4.0",
+  "saved": null,
+  "logLevel": "error",
+  "debug": false
+}

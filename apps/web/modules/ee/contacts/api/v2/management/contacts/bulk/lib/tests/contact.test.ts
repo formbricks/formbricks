@@ -437,11 +437,15 @@ describe("upsertBulkContacts", () => {
     ] as unknown as Awaited<ReturnType<typeof prisma.contact.findMany>>);
 
     // Mock the transaction
+    // The reads run in the transaction, under its locks; this test's client serves them from the mocks.
     const mockTransaction = {
+      contactAttribute: prisma.contactAttribute,
+      contactAttributeKey: prisma.contactAttributeKey,
       workspace: {
         findUnique: vi.fn(async () => ({ contactDirectory: { id: "directory_123", matchingKey: "email" } })),
       },
       contact: {
+        findMany: prisma.contact.findMany,
         createMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       $executeRaw: vi.fn().mockResolvedValue({ count: 0 }),
@@ -477,7 +481,9 @@ describe("upsertBulkContacts", () => {
     const upsertedContactIds = (): unknown =>
       vi
         .mocked(prisma.$executeRaw)
-        .mock.calls.find(([sql]) => (sql as unknown as string[]).join("").includes("ContactAttribute"))?.[4];
+        .mock.calls.find(([sql]) =>
+          (sql as unknown as string[]).join("").includes('INSERT INTO "ContactAttribute"')
+        )?.[4];
 
     const attributeKeys = (keys: string[]) =>
       keys.map((key) => ({ id: `key-${key}`, key, name: key, dataType: "string" as const }));

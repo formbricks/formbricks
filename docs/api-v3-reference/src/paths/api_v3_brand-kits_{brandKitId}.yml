@@ -44,8 +44,8 @@ patch:
     custom CSS, favicon, link preview image or availability. Every survey using the kit shows the change
     at once, and the cached configuration the SDKs receive is refreshed for every workspace it reaches.
 
-    Narrowing the availability while a workspace it would leave still uses the kit — its surveys, or as
-    its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
+    Narrowing the availability while a workspace it would leave still uses the kit — its surveys or
+    workflows, or as its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
     `details`, and nothing is saved. A workspace id that is not the organization's is a **422**. Images
     are uploaded first with the existing upload flow, to a workspace of the kit's organization: a new
     image stored under another organization's workspace (the logo, favicon, link preview image or styling
@@ -104,10 +104,13 @@ delete:
   operationId: deleteBrandKitV3
   summary: Delete a brand kit
   description: |
-    Deletes a kit nothing uses. While any survey or Workspace default kit uses it, and always for the
-    Organization default kit, it answers **409** `brand_kit_in_use` with what uses it in `details`. There
-    is no reassign option: move the surveys (`PATCH /api/v3/surveys/{surveyId}` with `brandKitId`) and
-    the defaults first. Same access as update. Audited.
+    Deletes a kit nothing uses. While any survey, workflow or Workspace default kit uses it, and always for
+    the Organization default kit, it answers **409** `brand_kit_in_use` with what uses it in `details`. A
+    workflow uses the kit when its draft or its live version has a Send email step on it; an archived
+    workflow does not, and its steps on the kit move to its workspace's Workspace default kit. There is no
+    reassign option: move the surveys (`PATCH /api/v3/surveys/{surveyId}` with `brandKitId`), the
+    workflows' Send email steps (`PATCH /api/v3/workflows/{workflowId}`) and the defaults first. Same
+    access as update. Audited.
   tags:
     - V3 Brand Kits
   parameters:

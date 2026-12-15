@@ -7,6 +7,7 @@ import {
   getIngestedEmbeddedFields,
 } from "@formbricks/types/embedded-data-resolver";
 import { TResponseWithQuotas } from "@formbricks/types/responses";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { TUserLocale } from "@formbricks/types/user";
@@ -111,7 +112,9 @@ export const SingleResponseCardBody = ({
                         )
                       )
                     )}
-                    {question.type !== "cta" && question.code && <IdBadge id={question.code} />}
+                    {question.type !== TSurveyElementTypeEnum.CTA && question.code && (
+                      <IdBadge id={question.code} />
+                    )}
                   </p>
                   <div dir="auto">
                     <RenderResponse

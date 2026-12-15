@@ -288,7 +288,7 @@ const sendTelemetry = async (lastSent: number): Promise<boolean> => {
         (SELECT MAX("created_at") FROM "Response") as "newestResponseAt",
         (SELECT COUNT(*) FROM "Workflow" WHERE status <> 'archived') as "workflowCount",
         (SELECT COUNT(*) FROM "Workflow" WHERE status = 'enabled') as "enabledWorkflowCount",
-        (SELECT COUNT(*) FROM "WorkflowRun" WHERE "isDryRun" = false AND "created_at" > ${new Date(lastSent || 0)}) as "workflowRunCountSinceLastUpdate",
+        (SELECT COUNT(*) FROM "WorkflowRun" WHERE "isDryRun" = false AND status <> 'skipped' AND "created_at" > ${new Date(lastSent || 0)}) as "workflowRunCountSinceLastUpdate",
         -- Failures are windowed on "finishedAt", not "created_at": status is mutable, so a run
         -- created inside this window that only fails after this read would count in the volume and
         -- never in the failures — one-way loss. Every terminal write sets "finishedAt", so each

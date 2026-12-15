@@ -4,6 +4,7 @@ import { can } from "@/lib/authorization";
 import { lookupAuthorizedWorkspaceIds, lookupReadableDashboardIds } from "@/lib/authorization/resource-list";
 import { isOnlyDashboardViewer } from "@/lib/membership/dashboard-viewer";
 import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
+import type { TWorkspaceSummary } from "@/lib/workspace/service";
 import { getIsDashboardViewerRoleEnabled } from "@/modules/ee/license-check/lib/utils";
 
 /**
@@ -142,9 +143,7 @@ export const isDashboardViewerOnly = async (userId: string): Promise<boolean> =>
  * where it is one and still entitled. What `GET /api/v3/workspaces` (and the MCP `list_workspaces` tool)
  * adds for the role, so its MCP client can find the workspace ids its dashboard tools take.
  */
-export const listDashboardViewerWorkspacesForUser = async (
-  userId: string
-): Promise<Array<{ id: string; name: string; organizationId: string }>> => {
+export const listDashboardViewerWorkspacesForUser = async (userId: string): Promise<TWorkspaceSummary[]> => {
   // One SpiceDB lookup and one workspace query for every viewer organization at once (C12): the landing
   // page and `GET /api/v3/workspaces` call this, and a per-organization loop made both N+1.
   const organizations = await listDashboardViewerOrganizations(userId);
@@ -161,7 +160,7 @@ export const listDashboardViewerWorkspacesForUser = async (
 
   const workspaces = await prisma.workspace.findMany({
     where: { organizationId: { in: organizationIds }, id: { in: [...workspaceIds] } },
-    select: { id: true, name: true, organizationId: true },
+    select: { id: true, name: true, organizationId: true, contactDirectoryId: true },
     orderBy: [{ organizationId: "asc" }, { name: "asc" }],
   });
   return keepWorkspacesWithReadableDashboards(userId, workspaces);

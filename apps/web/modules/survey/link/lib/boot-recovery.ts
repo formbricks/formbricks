@@ -14,7 +14,8 @@
  * - It waits `BOOT_GRACE_MS` first, so an error the survey survives (a browser extension's, say) changes
  *   nothing.
  * - The first time it re-fetches the page's Next.js scripts past the HTTP cache and reloads. A
- *   `sessionStorage` flag scoped to the page path keeps that to one reload; the second failure shows the
+ *   `sessionStorage` flag scoped to the page path (one flag for every `/i/` page, whose path is a token
+ *   that stays out of storage) keeps that to one reload; the second failure shows the
  *   server-rendered "couldn't load" message instead. Without `sessionStorage` a reload could not be
  *   bounded, so it goes straight to the message.
  *
@@ -38,9 +39,16 @@ const REFETCH_TIMEOUT_MS = 5000;
 /** The pages the watchdog guards: link surveys. */
 const LINK_SURVEY_PATH_PREFIX = "/s/";
 
+/**
+ * Invite links, guarded too. Their path is the invite's token, which never goes into the browser's storage
+ * (ADR 0090), so every invite page shares one reload flag keyed by this prefix alone.
+ */
+const INVITE_PATH_PREFIX = "/i/";
+
 const BOOT_RELOAD_STORAGE_PREFIX = "formbricks:link-survey-boot-reload:";
 
-export const bootReloadStorageKey = (pathname: string): string => `${BOOT_RELOAD_STORAGE_PREFIX}${pathname}`;
+export const bootReloadStorageKey = (pathname: string): string =>
+  `${BOOT_RELOAD_STORAGE_PREFIX}${pathname.startsWith(INVITE_PATH_PREFIX) ? INVITE_PATH_PREFIX : pathname}`;
 
 /**
  * The watchdog, as the source of a function taking `window`. It is a string rather than a function's
@@ -48,10 +56,13 @@ export const bootReloadStorageKey = (pathname: string): string => `${BOOT_RELOAD
  * the inline script does not have. Plain ES2017, no imports.
  */
 export const BOOT_WATCHDOG_SOURCE = `function (w) {
-  if (w.location.pathname.indexOf(${JSON.stringify(LINK_SURVEY_PATH_PREFIX)}) !== 0) return;
+  var path = w.location.pathname;
+  var INVITE = ${JSON.stringify(INVITE_PATH_PREFIX)};
+  var isInvite = path.indexOf(INVITE) === 0;
+  if (!isInvite && path.indexOf(${JSON.stringify(LINK_SURVEY_PATH_PREFIX)}) !== 0) return;
   var BOOTED = ${JSON.stringify(LINK_SURVEY_BOOTED_FLAG)};
   var MESSAGE_ID = ${JSON.stringify(BOOT_FAILED_MESSAGE_ID)};
-  var KEY = ${JSON.stringify(BOOT_RELOAD_STORAGE_PREFIX)} + w.location.pathname;
+  var KEY = ${JSON.stringify(BOOT_RELOAD_STORAGE_PREFIX)} + (isInvite ? INVITE : path);
   var triggered = false;
 
   function booted() {

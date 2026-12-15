@@ -1,0 +1,30 @@
+type: object
+description: >
+  What to change. Both fields in one call are all or nothing; a field left out stays as it is.
+
+
+  **What can change when.** `embeddedData` can change while the invite was never opened and is not
+  revoked, also when it has expired. `expiresAt` can change until the invite is completed or revoked.
+  Anything else answers **409** `invalid_invite_state`, naming the invite's status and the field.
+additionalProperties: false
+properties:
+  embeddedData:
+    description: >-
+      Merged into the stored values: a named field is set, `null` removes it, and fields left out stay.
+      The same field checks as on create apply (**422**), and the merged map is at most 16 KB. A stored
+      value whose field was since removed from the survey never blocks an update.
+    type: object
+    additionalProperties:
+      oneOf:
+        - type: string
+        - type: number
+        - type: boolean
+        - type: "null"
+  expiresAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: >-
+      The new expiry, as a time with an offset, or `null` to remove it. A time that is not later than now
+      is **422**.

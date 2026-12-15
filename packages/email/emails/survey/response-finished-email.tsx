@@ -32,7 +32,8 @@ export interface ResponseFinishedEmailProps extends TEmailTemplateLegalProps {
   readonly response: TResponse;
   readonly WEBAPP_URL: string;
   readonly workspaceId: string;
-  readonly organization: TOrganization;
+  /** Only its id is read: the unsubscribe link names the organization. */
+  readonly organization: Pick<TOrganization, "id">;
   readonly elements: ProcessedResponseElement[]; // Pre-processed data, not a function
   readonly logoUrl?: string;
   readonly hideLogo?: boolean;

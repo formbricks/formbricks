@@ -4,6 +4,7 @@ import { sendToPipeline } from "@/app/lib/pipelines";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
+import { keepCountryCode } from "@/lib/response/country";
 import { API_KEY_SURVEY_ACTOR, canApiKeyReachSurveyResource } from "@/lib/survey/visibility/api-key";
 import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
 import { formatValidationErrorsForV2Api, validateResponseData } from "@/modules/api/lib/validation";
@@ -183,7 +184,11 @@ export const POST = async (request: Request) =>
       // already happened here and `createResponse` does not load it.
       const createResponseResult = await createResponseWithQuotaEvaluation(workspaceId, {
         ...body,
-        meta: applyAnonymizePolicy(body.meta, surveyQuestions.data.isAnonymizeResponsesEnabled),
+        // A caller-set country is kept only as a two-letter code, as the client routes keep theirs.
+        meta: applyAnonymizePolicy(
+          keepCountryCode(body.meta),
+          surveyQuestions.data.isAnonymizeResponsesEnabled
+        ),
       });
       if (!createResponseResult.ok) {
         return handleApiError(request, createResponseResult.error, auditLog);
