@@ -27,12 +27,12 @@ fi
 
 mkdir -p "$APPS_WEB_DIR/dist"
 work_dir="$(mktemp -d "$APPS_WEB_DIR/dist/formbricks-openapi-v2.XXXXXX")"
-lock_dir="$APPS_WEB_DIR/dist/formbricks-openapi-prisma.lock"
-lock_acquired=0
+lock_file="$APPS_WEB_DIR/dist/formbricks-openapi-prisma.lock"
+shlock_acquired=0
 cleanup() {
   rm -rf "$work_dir"
-  if [ "$lock_acquired" -eq 1 ]; then
-    rm -rf "$lock_dir"
+  if [ "$shlock_acquired" -eq 1 ]; then
+    rm -f "$lock_file"
   fi
 }
 trap cleanup 0
@@ -45,23 +45,47 @@ enums_are_fresh() {
   [ -f "$DATABASE_ENUMS" ] &&
     [ -z "$(find "$PROJECT_ROOT/packages/database/schema" -type f -name '*.prisma' -newer "$DATABASE_ENUMS" -print)" ]
 }
+generate_prisma_enums() {
+  (
+    cd "$PROJECT_ROOT/packages/database"
+    DATABASE_URL="${DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/formbricks}" pnpm generate
+  )
+}
 if ! enums_are_fresh; then
-  while ! mkdir "$lock_dir" 2>/dev/null; do
-    if [ -f "$lock_dir/pid" ] && ! kill -0 "$(cat "$lock_dir/pid")" 2>/dev/null; then
-      rm -rf "$lock_dir"
-      continue
+  if command -v flock >/dev/null 2>&1; then
+    (
+      exec 9>"$lock_file"
+      flock -x 9
+      # Another run may have refreshed the enums while this one waited for the lock.
+      if ! enums_are_fresh; then
+        echo "Generating Prisma enums used by the database zod schemas..."
+        generate_prisma_enums
+      fi
+    )
+  elif command -v shlock >/dev/null 2>&1; then
+    while ! shlock -f "$lock_file" -p $$ >/dev/null 2>&1; do
+      sleep 1
+    done
+    shlock_acquired=1
+    if ! enums_are_fresh; then
+      echo "Generating Prisma enums used by the database zod schemas..."
+      generate_prisma_enums
     fi
-    sleep 1
-  done
-  lock_acquired=1
-  echo "$$" > "$lock_dir/pid"
-  # Another run may have refreshed the enums while this one waited for the lock.
-  if ! enums_are_fresh; then
+  elif command -v perl >/dev/null 2>&1; then
     echo "Generating Prisma enums used by the database zod schemas..."
     (
       cd "$PROJECT_ROOT/packages/database"
-      DATABASE_URL="${DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/formbricks}" pnpm generate
+      DATABASE_URL="${DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/formbricks}" perl -e '
+        use Fcntl qw(:flock);
+        my $lock = shift @ARGV;
+        open(my $fh, ">>", $lock) or die "cannot open $lock: $!";
+        flock($fh, LOCK_EX) or die "cannot lock $lock: $!";
+        system(@ARGV) == 0 or exit($? >> 8);
+      ' "$lock_file" pnpm generate
     )
+  else
+    echo "Generating Prisma enums used by the database zod schemas..."
+    generate_prisma_enums
   fi
 fi
 

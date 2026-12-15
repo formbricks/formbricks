@@ -296,88 +296,98 @@ const DUPLICATE_IDENTITY_VALUES_PARAM: Record<TContactDirectoryMatchingKey, stri
 };
 
 const buildContactBulkUploadRequestSchema = (identityKey: TContactDirectoryMatchingKey | null) =>
-  z.object({
-    workspaceId: z
-      .cuid2()
-      .optional()
-      .describe(
-        "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
-      ),
-    environmentId: z.cuid2().optional().meta({
-      deprecated: true,
-      description:
-        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
-    }),
-    contacts: z
-      .array(ZContactBulkUploadContact)
-      .max(250, {
-        error: "Maximum 250 contacts allowed at a time.",
-      })
-      .superRefine((contacts, ctx) => {
-        // Track all data in a single pass
-        const seenIdentityValues = new Set<string>();
-        const duplicateIdentityValues = new Set<string>();
-        // Without a directory yet, userId is checked, as before directories.
-        const otherUniqueKey = getUniqueValueKey(identityKey ?? "email");
-        const seenOtherValues = new Set<string>();
-        const duplicateOtherValues = new Set<string>();
+  z
+    .object({
+      workspaceId: z
+        .cuid2()
+        .optional()
+        .describe(
+          "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
+        ),
+      environmentId: z.cuid2().optional().meta({
+        deprecated: true,
+        description:
+          "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
+      }),
+      contacts: z
+        .array(ZContactBulkUploadContact)
+        .max(250, {
+          error: "Maximum 250 contacts allowed at a time.",
+        })
+        .superRefine((contacts, ctx) => {
+          // Track all data in a single pass
+          const seenIdentityValues = new Set<string>();
+          const duplicateIdentityValues = new Set<string>();
+          // Without a directory yet, userId is checked, as before directories.
+          const otherUniqueKey = getUniqueValueKey(identityKey ?? "email");
+          const seenOtherValues = new Set<string>();
+          const duplicateOtherValues = new Set<string>();
 
-        // Process each contact in a single pass
-        contacts.forEach((contact, idx) => {
-          // 1. Check the identity attribute's existence and validity
-          if (identityKey) {
-            const { identityAttr, isValid } = validateIdentityAttribute(
-              contact.attributes,
-              ctx,
-              identityKey,
-              idx
-            );
+          // Process each contact in a single pass
+          contacts.forEach((contact, idx) => {
+            // 1. Check the identity attribute's existence and validity
+            if (identityKey) {
+              const { identityAttr, isValid } = validateIdentityAttribute(
+                contact.attributes,
+                ctx,
+                identityKey,
+                idx
+              );
 
-            if (isValid && identityAttr) {
-              if (seenIdentityValues.has(identityAttr.value)) {
-                duplicateIdentityValues.add(identityAttr.value);
-              } else {
-                seenIdentityValues.add(identityAttr.value);
+              if (isValid && identityAttr) {
+                if (seenIdentityValues.has(identityAttr.value)) {
+                  duplicateIdentityValues.add(identityAttr.value);
+                } else {
+                  seenIdentityValues.add(identityAttr.value);
+                }
               }
             }
-          }
 
-          // 2. Check for duplicates of the other unique key
-          const otherAttr = contact.attributes.find((attr) => attr.attributeKey.key === otherUniqueKey);
-          if (otherAttr?.value) {
-            if (seenOtherValues.has(otherAttr.value)) {
-              duplicateOtherValues.add(otherAttr.value);
-            } else {
-              seenOtherValues.add(otherAttr.value);
+            // 2. Check for duplicates of the other unique key
+            const otherAttr = contact.attributes.find((attr) => attr.attributeKey.key === otherUniqueKey);
+            if (otherAttr?.value) {
+              if (seenOtherValues.has(otherAttr.value)) {
+                duplicateOtherValues.add(otherAttr.value);
+              } else {
+                seenOtherValues.add(otherAttr.value);
+              }
             }
+
+            // 3. Check for duplicate attribute keys within the same contact using helper function
+            validateUniqueAttributeKeys(contact.attributes, ctx, idx);
+          });
+
+          // Report all validation issues after the single pass
+          if (identityKey && duplicateIdentityValues.size > 0) {
+            ctx.addIssue({
+              code: "custom",
+              message: `Duplicate ${identityKey}s found in the records, please ensure each ${identityKey} is unique.`,
+              params: {
+                [DUPLICATE_IDENTITY_VALUES_PARAM[identityKey]]: Array.from(duplicateIdentityValues),
+              },
+            });
           }
 
-          // 3. Check for duplicate attribute keys within the same contact using helper function
-          validateUniqueAttributeKeys(contact.attributes, ctx, idx);
+          if (duplicateOtherValues.size > 0) {
+            ctx.addIssue({
+              code: "custom",
+              message: `Duplicate ${otherUniqueKey}s found in the records, please ensure each ${otherUniqueKey} is unique.`,
+              params: {
+                [DUPLICATE_IDENTITY_VALUES_PARAM[otherUniqueKey]]: Array.from(duplicateOtherValues),
+              },
+            });
+          }
+        }),
+    })
+    .superRefine((data, ctx) => {
+      if (!data.workspaceId && !data.environmentId) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Either workspaceId or environmentId must be provided",
+          path: ["workspaceId"],
         });
-
-        // Report all validation issues after the single pass
-        if (identityKey && duplicateIdentityValues.size > 0) {
-          ctx.addIssue({
-            code: "custom",
-            message: `Duplicate ${identityKey}s found in the records, please ensure each ${identityKey} is unique.`,
-            params: {
-              [DUPLICATE_IDENTITY_VALUES_PARAM[identityKey]]: Array.from(duplicateIdentityValues),
-            },
-          });
-        }
-
-        if (duplicateOtherValues.size > 0) {
-          ctx.addIssue({
-            code: "custom",
-            message: `Duplicate ${otherUniqueKey}s found in the records, please ensure each ${otherUniqueKey} is unique.`,
-            params: {
-              [DUPLICATE_IDENTITY_VALUES_PARAM[otherUniqueKey]]: Array.from(duplicateOtherValues),
-            },
-          });
-        }
-      }),
-  });
+      }
+    });
 
 /** The bulk route's body. The identity attribute is checked once the workspace's directory is known. */
 export const ZContactBulkUploadRequest = buildContactBulkUploadRequestSchema(null);
@@ -408,20 +418,30 @@ export type TContactBulkUploadResponseSuccess = TContactBulkUploadResponseBase &
 const ZContactCreateAttributes = z.record(z.string(), z.string());
 
 /** The create route's body. The identity attribute is checked once the workspace's directory is known. */
-export const ZContactCreateRequest = z.object({
-  workspaceId: z
-    .cuid2()
-    .optional()
-    .describe(
-      "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
-    ),
-  environmentId: z.cuid2().optional().meta({
-    deprecated: true,
-    description:
-      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
-  }),
-  attributes: ZContactCreateAttributes,
-});
+export const ZContactCreateRequest = z
+  .object({
+    workspaceId: z
+      .cuid2()
+      .optional()
+      .describe(
+        "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
+      ),
+    environmentId: z.cuid2().optional().meta({
+      deprecated: true,
+      description:
+        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
+    }),
+    attributes: ZContactCreateAttributes,
+  })
+  .superRefine((data, ctx) => {
+    if (!data.workspaceId && !data.environmentId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Either workspaceId or environmentId must be provided",
+        path: ["workspaceId"],
+      });
+    }
+  });
 
 /**
  * Why a value can't be a contact's matching-key (identity) value, or null when it can: it is required
@@ -442,7 +462,7 @@ export const getContactIdentityValueIssue = (
 
 /** A create request for a directory: the identity attribute is present, and a valid email for an email directory. */
 export const getContactCreateRequestSchema = (identityKey: TContactDirectoryMatchingKey) =>
-  ZContactCreateRequest.extend({
+  ZContactCreateRequest.safeExtend({
     attributes: ZContactCreateAttributes.superRefine((attributes, ctx) => {
       const issue = getContactIdentityValueIssue(identityKey, attributes[identityKey]);
       if (issue) ctx.addIssue({ code: "custom", message: issue });

@@ -961,6 +961,15 @@ describe("base request schemas (checked before the directory is known)", () => {
     ).toBe(true);
   });
 
+  test("requires workspaceId or environmentId", () => {
+    expect(
+      ZContactBulkUploadRequest.safeParse({
+        contacts: [{ attributes: [{ attributeKey: { key: "firstName", name: "First" }, value: "J" }] }],
+      }).success
+    ).toBe(false);
+    expect(ZContactCreateRequest.safeParse({ attributes: { firstName: "John" } }).success).toBe(false);
+  });
+
   test("still enforce the row limit and unique userIds", () => {
     expect(ZContactCSVRecords.safeParse(Array.from({ length: 10001 }, () => ({}))).success).toBe(false);
     expect(
