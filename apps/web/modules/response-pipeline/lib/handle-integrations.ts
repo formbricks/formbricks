@@ -232,7 +232,7 @@ export const handleIntegrations = async (
           (written) => (written.ok ? "success" : "failure")
         );
         if (!result.ok) {
-          logger.error(result.error, writer.errorMessage);
+          logger.error({ err: loggableError(result.error) }, writer.errorMessage);
         }
       } catch (error) {
         logger.error({ err: loggableError(error) }, writer.errorMessage);

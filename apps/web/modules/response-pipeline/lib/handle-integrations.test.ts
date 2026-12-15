@@ -33,6 +33,7 @@ import { writeData as writeNotionData } from "@/lib/notion/service";
 import { processResponseData } from "@/lib/responses";
 import { writeDataToSlack } from "@/lib/slack/service";
 import { getFormattedDateTimeString } from "@/lib/utils/datetime";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { truncateText } from "@/lib/utils/strings";
 import { handleIntegrations } from "./handle-integrations";
@@ -60,6 +61,19 @@ vi.mock("@/lib/utils/datetime");
 vi.mock("@/lib/utils/recall");
 vi.mock("@/lib/utils/strings");
 vi.mock("@formbricks/logger");
+// Spied so a test can still see the raw error (and its cause) that the safe log line was built from.
+vi.mock(import("@/lib/utils/loggable-error"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, loggableError: vi.fn(actual.loggableError) };
+});
+
+const expectLoggedSafely = (error: Error, message: string) => {
+  expect(loggableError).toHaveBeenCalledWith(error);
+  expect(logger.error).toHaveBeenCalledWith(
+    { err: { errName: error.name, errStack: expect.any(String) } },
+    message
+  );
+};
 
 // Mock data
 const surveyId = "survey1";
@@ -416,8 +430,8 @@ describe("handleIntegrations", () => {
 
     expect(airtableWriteData).toHaveBeenCalledTimes(1);
     expect(writeDataToSlack).toHaveBeenCalledTimes(1);
-    expect(logger.error).toHaveBeenCalledWith(airtableError, "Error in airtable integration");
-    expect(logger.error).toHaveBeenCalledWith(slackError, "Error in slack integration");
+    expectLoggedSafely(airtableError, "Error in airtable integration");
+    expectLoggedSafely(slackError, "Error in slack integration");
   });
 
   test("should handle empty integrations array", async () => {
@@ -484,7 +498,7 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockAirtableIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expect(logger.error).toHaveBeenCalledWith(error, "Error in airtable integration");
+      expectLoggedSafely(error, "Error in airtable integration");
     });
   });
 
@@ -592,7 +606,7 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockGoogleSheetsIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expect(logger.error).toHaveBeenCalledWith(error, "Error in google sheets integration");
+      expectLoggedSafely(error, "Error in google sheets integration");
     });
   });
 
@@ -610,7 +624,7 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockSlackIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expect(logger.error).toHaveBeenCalledWith(error, "Error in slack integration");
+      expectLoggedSafely(error, "Error in slack integration");
     });
   });
 
@@ -785,9 +799,8 @@ describe("handleIntegrations", () => {
 
       await handleIntegrations([notionIntegration], pipelineInput, mockSurvey);
 
-      const logged = vi
-        .mocked(logger.error)
-        .mock.calls.find(([, message]) => message === "Error in notion integration")?.[0];
+      expect(logger.error).toHaveBeenCalledWith(expect.anything(), "Error in notion integration");
+      const logged = vi.mocked(loggableError).mock.calls[0]?.[0];
       expect(logged).toBeInstanceOf(Error);
       expect((logged as Error).message).toBe("Payload build failed!");
       expect((logged as Error).cause).toBeInstanceOf(TypeError);
@@ -800,7 +813,7 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockNotionIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expect(logger.error).toHaveBeenCalledWith(error, "Error in notion integration");
+      expectLoggedSafely(error, "Error in notion integration");
     });
   });
 
