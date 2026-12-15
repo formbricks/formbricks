@@ -61,8 +61,8 @@ test.describe("Survey Styling", async () => {
     // A new workspace starts with its own kit, the only one in the organization.
     await openBrandKitEditor(page, user.organizationId, /^Edit /);
 
-    // Colors and text starts open; its Headlines & Descriptions section does not.
-    const openHeadlineSettings = () => openAccordion(page, "Headlines & Descriptions");
+    // Colors and text starts open; its Headlines & descriptions section does not.
+    const openHeadlineSettings = () => openAccordion(page, "Headlines & descriptions");
     const fieldContainer = (label: string) =>
       page.locator("label").filter({ hasText: label }).locator("visible=true").last().locator("..");
 
@@ -74,7 +74,7 @@ test.describe("Survey Styling", async () => {
 
     // One light field and one Dark-tab override, so both palettes make the save-and-reload round trip.
     await openHeadlineSettings();
-    await setColor(page, "Headline Color", "aa0000");
+    await setColor(page, "Headline color", "aa0000");
     await openDarkCardStyling();
     await setColor(page, "Card background color", "1b1530");
 
@@ -83,7 +83,7 @@ test.describe("Survey Styling", async () => {
 
     await page.reload();
     await openHeadlineSettings();
-    await expect(fieldContainer("Headline Color").getByRole("textbox")).toHaveValue("aa0000");
+    await expect(fieldContainer("Headline color").getByRole("textbox")).toHaveValue("aa0000");
     await openDarkCardStyling();
     await expect(fieldContainer("Card background color").getByRole("textbox")).toHaveValue("1b1530");
 
@@ -155,11 +155,11 @@ test.describe("Survey Styling", async () => {
     }
 
     // Apply Overrides. Custom styling shows the kit editor's panels, Colors and text open.
-    await openAccordion(page, "Headlines & Descriptions");
+    await openAccordion(page, "Headlines & descriptions");
 
-    // Override Headline Color (Blue)
-    await setColor(page, "Headline Color", "0000ff");
-    await setDimension(page, "Headline Font Size", "30");
+    // Override Headline color (Blue)
+    await setColor(page, "Headline color", "0000ff");
+    await setDimension(page, "Headline font size", "30");
 
     // Click Restart to be sure we are on welcome card
     await page.getByRole("button", { name: "Restart" }).click();

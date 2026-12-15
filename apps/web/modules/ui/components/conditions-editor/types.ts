@@ -3,7 +3,7 @@ import type { FieldErrors } from "react-hook-form";
 import type { TSurveyQuotaInput } from "@formbricks/types/quota";
 import { TConnector } from "@formbricks/types/surveys/logic";
 import { TComboboxGroupedOption, TComboboxOption } from "@/modules/ui/components/input-combo-box";
-import type { TSentenceLeadAlign } from "./lib/sentence";
+import type { TConditionsEditorLead, TSentenceLeadAlign } from "./lib/sentence";
 
 export interface TGenericCondition {
   id: string;
@@ -24,14 +24,6 @@ export interface TGenericConditionGroup<T extends TGenericCondition = TGenericCo
   connector: TConnector;
   conditions: (T | TGenericConditionGroup<T>)[];
 }
-
-/**
- * How the editor lays its conditions out. `default` is every shared caller's (quotas, chart filters,
- * the table Advanced filter, show conditions). `sentence` is the survey rule editor's and the Flow
- * tab's show-if popovers' (ENG-6969 T6): "If … and …", the and/or in a select before the second
- * condition, one aligned grid, borderless row actions, and an empty first field read as a placeholder.
- */
-export type TConditionsEditorVariant = "default" | "sentence";
 
 export interface TConditionValueProps {
   show?: boolean;
@@ -73,15 +65,13 @@ export interface TConditionsEditorConfig<T extends TGenericCondition = TGenericC
    */
   canCreateGroup?: (depth: number) => boolean;
   /**
-   * Whether a lone first condition reads "When". Survey logic says it (when this holds, do that); a
-   * table filter has nothing to trigger, so it leaves the slot empty. Omitted means shown.
+   * Shown in the first operand and the operator while they are empty, and in the first operand's
+   * search. Omitted: the survey wording ("Choose a question or field", "Condition", "Search questions
+   * and fields"); a caller whose fields are not questions names its own.
    */
-  showWhenLabel?: boolean;
-  /** Shown in the first operand and the operator while they are empty. Omitted: blank. */
   leftOperandPlaceholder?: string;
   operatorPlaceholder?: string;
-  /** Lets the first operand's list grow past its field and wrap long names (survey questions). */
-  wideLeftOperandDropdown?: boolean;
+  leftOperandSearchPlaceholder?: string;
   /**
    * Drops the row menu (add below, remove, duplicate, group): for an editor that holds exactly one
    * condition standing for something removed elsewhere, such as a dashboard filter's chip.
@@ -89,7 +79,7 @@ export interface TConditionsEditorConfig<T extends TGenericCondition = TGenericC
   hideConditionMenu?: boolean;
 }
 
-/** The props of both layouts of the conditions editor; `variant` picks between them. */
+/** The props of the conditions editor. */
 export interface ConditionsEditorProps {
   conditions: TGenericConditionGroup;
   config: TConditionsEditorConfig;
@@ -99,6 +89,12 @@ export interface ConditionsEditorProps {
   isSubmitted?: boolean;
   /** Hides the all/any picker: every condition combines with the group's fixed connector. */
   isConnectorLocked?: boolean;
-  /** The sentence layout only: where "If" and the connectors sit in their column (default `end`). */
+  /** Where "If" and the connectors sit in their column (default `end`). */
   leadAlign?: TSentenceLeadAlign;
+  /**
+   * The word before the first condition: "If" for a rule (the default: logic, show-if, quotas, show
+   * conditions, workflow If/else), "Where" for a filter that finds rows (the table Advanced filter,
+   * chart filters).
+   */
+  lead?: TConditionsEditorLead;
 }

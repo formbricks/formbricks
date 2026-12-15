@@ -35,12 +35,12 @@ test.describe("Anonymize responses @slow", () => {
 
       const anonymizeToggle = page.locator("#anonymizeResponses");
 
-      // The Response Options card is a collapsible whose initial open state is derived from the
+      // The Response options card is a collapsible whose initial open state is derived from the
       // survey type at mount, and the seeded survey is a link survey, so the
       // card starts expanded — clicking its header blindly would COLLAPSE it and unmount the
       // toggle. Open it only when the toggle is not on screen, the same idempotent
       // "click until the content is there" shape the other editor specs use.
-      await clickUntilVisible(page.getByText("Response Options", { exact: true }), anonymizeToggle);
+      await clickUntilVisible(page.getByText("Response options", { exact: true }), anonymizeToggle);
 
       await expect(anonymizeToggle).not.toBeChecked(); // off by default
 

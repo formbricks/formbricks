@@ -476,7 +476,7 @@ export const AddIntegrationModal = ({
                 {t("common.delete")}
               </Button>
             ) : (
-              <Button type="button" loading={isLoading} variant="ghost" onClick={handleClose}>
+              <Button type="button" loading={isLoading} variant="secondary" onClick={handleClose}>
                 {t("common.cancel")}
               </Button>
             )}

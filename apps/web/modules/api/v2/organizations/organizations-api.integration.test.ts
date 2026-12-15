@@ -52,7 +52,9 @@ const createTeamNamed = async (name: string): Promise<string> => {
   });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   expect(created.body.data.name).toBe(name);
-  return created.body.data.id;
+  const id: unknown = created.body.data.id;
+  if (typeof id !== "string") throw new Error(`createTeam returned a non-string id: ${JSON.stringify(id)}`);
+  return id;
 };
 
 test("GET /api/v2/me reports the key's organization and workspace", async () => {

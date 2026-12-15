@@ -16,6 +16,8 @@ import {
 interface DeleteDialogProps {
   readonly open: boolean;
   readonly setOpen: (open: boolean) => void;
+  /** What is deleted, as it reads mid-sentence ("response", "API key"). The title asks
+   * "Delete {deleteWhat}?" and the confirm repeats the verb, "Delete {deleteWhat}". */
   readonly deleteWhat: string;
   readonly onDelete: () => void;
   readonly text?: string;
@@ -52,7 +54,7 @@ export const DeleteDialog = ({
           <div className="flex items-center gap-2">
             <CircleAlert className="size-4" />
             <div>
-              <DialogTitle>{title || t("common.delete_what", { deleteWhat })}</DialogTitle>
+              <DialogTitle>{title || t("common.delete_what_question", { deleteWhat })}</DialogTitle>
               <DialogDescription>{t("workspace.general.this_action_cannot_be_undone")}</DialogDescription>
             </div>
           </div>
@@ -82,7 +84,7 @@ export const DeleteDialog = ({
             loading={isDeleting}
             disabled={disabled || isDeleting || isSaving}>
             <TrashIcon />
-            {buttonLabel || t("common.delete")}
+            {buttonLabel || t("common.delete_what", { deleteWhat })}
           </Button>
         </DialogFooter>
       </DialogContent>

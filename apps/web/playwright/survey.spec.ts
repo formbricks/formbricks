@@ -113,11 +113,11 @@ test.describe("Survey authoring", () => {
         await expect(translationsToggle).toHaveAttribute("aria-checked", "true");
       }
       // A survey without a default language asks for one first.
-      const defaultLanguageSelect = page.locator("button", { hasText: "Select Language" });
+      const defaultLanguageSelect = page.locator("button", { hasText: "Select language" });
       if (await defaultLanguageSelect.isVisible()) {
         await defaultLanguageSelect.click();
         await page.getByText("English (en)", { exact: true }).click();
-        await page.getByRole("button", { name: "Confirm" }).click();
+        await page.getByRole("button", { name: "Set default language" }).click();
       }
       await page
         .getByRole("row", { name: /German/ })
@@ -166,7 +166,7 @@ test.describe("Survey authoring", () => {
       await page.locator("#howToSendCardOption-link").click();
       await helper.publishSurvey(page);
 
-      await page.getByLabel("Select Language").click();
+      await page.getByLabel("Select language").click();
       await page.getByText("German").click();
       await page.getByLabel("Copy survey link to clipboard").click();
       const germanSurveyUrl = new URL((await page.evaluate("navigator.clipboard.readText()")) as string);

@@ -123,7 +123,7 @@ export const ContactControlBar = ({
       <DeleteDialog
         open={deleteDialogOpen}
         setOpen={setDeleteDialogOpen}
-        deleteWhat={t("common.person")}
+        deleteWhat={t("common.mid_sentence.contact")}
         onDelete={handleDeletePerson}
         isDeleting={isDeletingPerson}
         text={

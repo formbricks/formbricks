@@ -49,7 +49,7 @@ export const createSurvey = async (page: Page, params: CreateSurveyParams): Prom
   await fillChoiceOptions(page, params.singleSelectQuestion.options);
 
   // Picture Select Question
-  await addElement(page, "Picture Selection");
+  await addElement(page, "Picture selection");
   await fillRichTextEditor(page, "Question*", params.pictureSelectQuestion.question);
   await uploadImageChoicesForPictureSelection(page);
   await page.getByRole("button", { name: "Image alt text, choice 1", exact: true }).click();

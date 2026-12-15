@@ -108,25 +108,16 @@ export const toDailyChartRows = (days: CreativeStatsDayZodType[], locale: string
 /** The statuses an author picks on the summary: Active, Paused and Closed. */
 export type TSummaryStatus = Exclude<TCreativeStatus, "draft">;
 
-export type TSummaryStatusControl =
-  | { kind: "select"; value: TSummaryStatus; options: readonly TSummaryStatus[] }
-  | { kind: "pill" };
-
-const SUMMARY_STATUSES: readonly TSummaryStatus[] = ["inProgress", "paused", "completed"];
-
 /**
- * How the summary and editor headers show the status. Writers switch a published creative between
- * Active, Paused and Closed, like a survey's status dropdown; a draft is published with the editor's
- * Publish (which checks it first), an archived creative can't change, and read-only members only see
- * where it stands.
+ * Whether the summary and editor headers offer a status button beside the badge. Writers switch a
+ * published creative between Active, Paused and Closed, like a survey's status button; a draft is
+ * published with the editor's Publish (which checks it first), an archived creative can't change, and
+ * read-only members only see where it stands.
  */
-export const getSummaryStatusControl = (
+export const canChangeCreativeStatus = (
   creative: { status: TCreativeStatus; archivedAt: string | null },
   isReadOnly: boolean
-): TSummaryStatusControl => {
-  if (isReadOnly || creative.archivedAt !== null || creative.status === "draft") return { kind: "pill" };
-  return { kind: "select", value: creative.status, options: SUMMARY_STATUSES };
-};
+): boolean => !isReadOnly && creative.archivedAt === null && creative.status !== "draft";
 
 /** Whether turning the creative on would only schedule it: its start is still ahead. */
 export const isWaitingForStart = (schedule: { startAt: string | null }, now: Date): boolean =>
@@ -195,4 +186,22 @@ export const getStatusChangeOutcome = (
   if (shown) return { kind: "success", message: shown };
   if (result.displayStatusReason) return { kind: "notice", message: result.displayStatusReason };
   return { kind: "success", message: SHOWN_AFTER[requested][0] };
+};
+
+/** What the toast after a status change says: the outcome, or the verb that turned the creative back on. */
+export type TStatusChangeMessage = TStatusChangeOutcome["message"] | "resumed" | "reopened";
+
+/**
+ * The toast's message for a status change's outcome. Turning a creative back on repeats the verb that did
+ * it ("resumed" from Paused, "reopened" from Closed) when the caller knows the status it had before.
+ */
+export const getStatusChangeMessage = (
+  outcome: TStatusChangeOutcome,
+  from?: TCreativeStatus
+): TStatusChangeMessage => {
+  if (outcome.kind === "success" && outcome.message === "active") {
+    if (from === "paused") return "resumed";
+    if (from === "completed") return "reopened";
+  }
+  return outcome.message;
 };

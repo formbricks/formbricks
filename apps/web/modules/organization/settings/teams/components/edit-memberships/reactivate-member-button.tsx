@@ -47,7 +47,7 @@ export const ReactivateMemberButton = ({
     <TooltipRenderer tooltipContent={t("workspace.settings.data_retention.reactivate")}>
       <Button
         type="button"
-        variant="secondary"
+        variant="ghost"
         size="icon"
         loading={reactivate.isPending}
         aria-label={t("workspace.settings.data_retention.reactivate_member_label", { name })}
