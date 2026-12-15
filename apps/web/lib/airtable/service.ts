@@ -184,6 +184,8 @@ const addRecords = async (
     }),
   });
   const res: unknown = await req.json();
+  // Status only: Airtable's error body can echo the response values being written.
+  if (!req.ok) throw new Error(`Airtable rejected the record with status ${req.status}`);
 
   return res;
 };

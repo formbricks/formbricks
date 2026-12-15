@@ -45,4 +45,24 @@ describe("Airtable request deadlines", () => {
 
     await expect(getBases("token")).rejects.toMatchObject({ name: "TimeoutError" });
   });
+
+  // ENG-3765: the pipeline's sink metric counts a resolved write as delivered.
+  test("fails the write when Airtable rejects the record", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("/meta/bases/")
+          ? new Response(
+              JSON.stringify({
+                tables: [{ id: "table1", name: "Responses", fields: [{ id: "f1", name: "Question" }] }],
+              })
+            )
+          : new Response(JSON.stringify({ error: { type: "INVALID_VALUE_FOR_COLUMN" } }), { status: 422 })
+      )
+    );
+
+    await expect(writeData(key, configData as never, ["yes"], ["Question"])).rejects.toThrow(
+      "Airtable rejected the record with status 422"
+    );
+  });
 });

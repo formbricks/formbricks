@@ -143,7 +143,8 @@ describe("handleFeedbackSourcePipeline", () => {
     vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([feedbackSource]);
     vi.mocked(transformResponseToFeedbackRecords).mockReturnValue([]);
 
-    await runPipeline();
+    // ENG-3765: nothing reached Hub, so the sink metric must not count a delivery.
+    await expect(runPipeline()).resolves.toBe("skipped");
 
     expect(transformResponseToFeedbackRecords).toHaveBeenCalledWith(
       mockResponse,

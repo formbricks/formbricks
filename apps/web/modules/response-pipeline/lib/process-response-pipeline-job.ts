@@ -14,7 +14,7 @@ import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { type TUserLocale, ZUserLocale } from "@formbricks/types/user";
 import { filterAuthorizedUserIds } from "@/lib/authorization/user-list";
-import { POSTHOG_KEY } from "@/lib/constants";
+import { IS_SMTP_CONFIGURED, POSTHOG_KEY } from "@/lib/constants";
 import { selectSurveyEmbeddedDataLinks, withInlinedEmbeddedFields } from "@/lib/embedded-data/survey-fields";
 import { handleFeedbackSourcePipeline } from "@/lib/feedback-source/pipeline-handler";
 import { getIntegrations } from "@/lib/integration/service";
@@ -45,7 +45,7 @@ import { getFinishedResponseCountBySurveyId } from "@/modules/survey/lib/respons
 import { handleIntegrations } from "./handle-integrations";
 import { recordSurveyOutboundSkipped } from "./outbound-visibility-metrics";
 import { processWebhookDeliveryJob } from "./process-webhook-delivery-job";
-import { measurePipelineSink } from "./sink-metrics";
+import { type TPipelineSinkResult, measurePipelineSink } from "./sink-metrics";
 
 const DEFAULT_NOTIFICATION_LOCALE: TUserLocale = "en-US";
 
@@ -534,7 +534,7 @@ const handleFollowUpsSafely = async ({
           organizationId,
           locale: data.locale,
         }),
-      (result) => (failed(result) ? "failure" : "success")
+      followUpsOutcome
     );
     if (!followUpsResult.ok && failed(followUpsResult)) {
       logger.error(
@@ -554,6 +554,21 @@ const handleFollowUpsSafely = async ({
       "Response pipeline follow-up delivery failed"
     );
   }
+};
+
+/**
+ * The follow-up sink's outcome. `sendFollowUpsForResponse` returns ok with a per-follow-up status, so an
+ * error entry is a failure even then. Nothing sent (plan without follow-ups, every follow-up skipped,
+ * or no SMTP, where `sendEmail` returns false without sending) is skipped.
+ */
+const followUpsOutcome = (
+  result: Awaited<ReturnType<typeof sendFollowUpsForResponse>>
+): TPipelineSinkResult => {
+  if (!result.ok)
+    return result.error.code === FollowUpSendError.FOLLOW_UP_NOT_ALLOWED ? "skipped" : "failure";
+  if (result.data.some((followUp) => followUp.status === "error")) return "failure";
+  if (!IS_SMTP_CONFIGURED || !result.data.some((followUp) => followUp.status === "success")) return "skipped";
+  return "success";
 };
 
 const sendNotificationEmailsSafely = async ({
@@ -635,7 +650,11 @@ const sendNotificationEmailsSafely = async ({
           })
         )
       ),
-    (sent) => (sent.every(Boolean) ? "success" : "failure")
+    (sent) => {
+      // Without SMTP, sendEmail sends nothing and returns false rather than throwing.
+      if (!IS_SMTP_CONFIGURED) return "skipped";
+      return sent.every(Boolean) ? "success" : "failure";
+    }
   );
 };
 

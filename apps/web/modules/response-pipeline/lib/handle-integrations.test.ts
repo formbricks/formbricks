@@ -38,6 +38,18 @@ import { truncateText } from "@/lib/utils/strings";
 import { handleIntegrations } from "./handle-integrations";
 
 // Mock dependencies
+// The sinks handleIntegrations measured, in order.
+const measuredSinks = vi.hoisted(() => [] as string[]);
+vi.mock(import("./sink-metrics"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    measurePipelineSink: (sink, run, outcomeOf) => {
+      measuredSinks.push(sink);
+      return actual.measurePipelineSink(sink, run, outcomeOf);
+    },
+  };
+});
 vi.mock("@/lib/airtable/service");
 vi.mock("@/lib/googleSheet/service");
 vi.mock("@/lib/i18n/utils");
@@ -299,6 +311,7 @@ describe("handleIntegrations", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    measuredSinks.length = 0;
   });
 
   test("should call correct handlers for each integration type", async () => {
@@ -353,6 +366,22 @@ describe("handleIntegrations", () => {
     releaseAirtable?.();
     await run;
     expect(settled).toBe(true);
+  });
+
+  // ENG-3765: an integration set up only for other surveys is not a delivery, so it is not measured either.
+  test("skips an integration with no mapping for this survey", async () => {
+    const otherSurveyOnly: TIntegrationAirtable = {
+      ...mockAirtableIntegration,
+      config: {
+        ...mockAirtableIntegration.config,
+        data: [{ ...mockAirtableIntegration.config.data[0], surveyId: "other-survey" }],
+      },
+    };
+
+    await handleIntegrations([otherSurveyOnly], mockPipelineInput, mockSurvey);
+
+    expect(airtableWriteData).not.toHaveBeenCalled();
+    expect(measuredSinks).toEqual([]);
   });
 
   test("should log errors when integration handlers fail", async () => {

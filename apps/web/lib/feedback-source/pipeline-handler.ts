@@ -138,13 +138,15 @@ const logFailedRecords = (feedbackSourceId: string, failures: TReconcileFailure[
   }
 };
 
-/** Sends one source's records to Hub; false when any record did not land (logged here). */
+type TFeedbackSourceOutcome = "success" | "failure" | "skipped";
+
+/** Sends one source's records to Hub: `skipped` when the response maps to no record, `failure` when one did not land (logged here). */
 const processFeedbackSource = async (
   feedbackSource: TFeedbackSourceWithMappings,
   response: TResponse,
   survey: TFeedbackRecordSurvey,
   workspaceId: string
-): Promise<boolean> => {
+): Promise<TFeedbackSourceOutcome> => {
   const feedbackRecords = transformResponseToFeedbackRecords(
     response,
     survey,
@@ -153,7 +155,7 @@ const processFeedbackSource = async (
   );
 
   if (feedbackRecords.length === 0) {
-    return true;
+    return "skipped";
   }
 
   // Reconciling rather than blind-creating: a response already ingested as a partial (historical
@@ -202,7 +204,7 @@ const processFeedbackSource = async (
     await updateFeedbackSource(feedbackSource.id, workspaceId, { lastSyncAt: new Date() });
   }
 
-  return failures.length === 0;
+  return failures.length === 0 ? "success" : "failure";
 };
 
 /**
@@ -214,13 +216,13 @@ const processFeedbackSource = async (
  * @param response - The survey response
  * @param survey - The survey
  * @param workspaceId - The workspace ID (access-control context; the Hub tenant is feedbackSource.feedbackDirectoryId)
- * @returns `skipped` when the survey feeds no source, `failure` when a record did not reach Hub (logged here)
+ * @returns `skipped` when no source got a record, `failure` when a record did not reach Hub (logged here)
  */
 export const handleFeedbackSourcePipeline = async (
   response: TResponse,
   survey: TFeedbackRecordSurvey,
   workspaceId: string
-): Promise<"success" | "failure" | "skipped"> => {
+): Promise<TFeedbackSourceOutcome> => {
   try {
     const feedbackSources = await getFeedbackSourcesBySurveyId(survey.id);
 
@@ -228,11 +230,12 @@ export const handleFeedbackSourcePipeline = async (
       return "skipped";
     }
 
-    let outcome: "success" | "failure" = "success";
+    let outcome: TFeedbackSourceOutcome = "skipped";
     for (const feedbackSource of feedbackSources) {
       try {
-        if (!(await processFeedbackSource(feedbackSource, response, survey, workspaceId))) {
-          outcome = "failure";
+        const sourceOutcome = await processFeedbackSource(feedbackSource, response, survey, workspaceId);
+        if (sourceOutcome === "failure" || (sourceOutcome === "success" && outcome === "skipped")) {
+          outcome = sourceOutcome;
         }
       } catch (error) {
         outcome = "failure";

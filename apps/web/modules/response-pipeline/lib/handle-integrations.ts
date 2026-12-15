@@ -204,7 +204,8 @@ export const handleIntegrations = async (
   await Promise.all(
     integrations.map(async (integration) => {
       const writer = INTEGRATION_WRITERS[integration.type];
-      if (!writer) return;
+      // An integration set up only for other surveys writes nothing, so it is not a delivery.
+      if (!writer || !integration.config.data.some((element) => element.surveyId === data.surveyId)) return;
       try {
         const result = await measurePipelineSink(
           writer.sink,

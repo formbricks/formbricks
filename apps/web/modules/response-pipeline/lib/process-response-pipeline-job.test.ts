@@ -23,6 +23,9 @@ const smtpPool = vi.hoisted(() => {
   };
 });
 const posthog = vi.hoisted(() => ({ key: undefined as string | undefined, count: vi.fn() }));
+const smtp = vi.hoisted(() => ({ configured: true }));
+// The outcome each sink reported to its duration metric, by sink.
+const sinkOutcomes = vi.hoisted(() => new Map<string, string>());
 vi.mock("./posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
 vi.mock("@/lib/upgrade/compatibility", () => ({ isNewReleaseWorkEnabled: async () => online.enabled }));
@@ -128,6 +131,22 @@ vi.mock(import("@/lib/constants"), async (importOriginal) => {
     get POSTHOG_KEY() {
       return posthog.key;
     },
+    get IS_SMTP_CONFIGURED() {
+      return smtp.configured;
+    },
+  };
+});
+
+vi.mock(import("./sink-metrics"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    measurePipelineSink: (sink, run, outcomeOf = () => "success") =>
+      actual.measurePipelineSink(sink, run, (result) => {
+        const outcome = outcomeOf(result);
+        sinkOutcomes.set(sink, outcome);
+        return outcome;
+      }),
   };
 });
 
@@ -295,6 +314,8 @@ describe("processResponsePipelineJob", () => {
     mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
     mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
     mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
+    smtp.configured = true;
+    sinkOutcomes.clear();
   });
 
   describe("Feedback Records and the response's current outcome (ENG-6785)", () => {
@@ -1092,6 +1113,67 @@ describe("processResponsePipelineJob", () => {
     const error = await job;
     expect(rejected).toBe(true);
     expect(error).toMatchObject({ message: "Timed out fetching a new connection from the connection pool" });
+  });
+
+  describe("follow-up and alert email outcomes in the sink metric (ENG-3765)", () => {
+    const runFinished = async () => {
+      mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+      mockPrismaUserFindMany.mockResolvedValue([{ email: "owner@example.com", locale: "en" }]);
+      await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+    };
+
+    test("counts a follow-up error entry as a failure, though the send returned ok", async () => {
+      mockSendFollowUpsForResponse.mockResolvedValue({
+        ok: true,
+        data: [
+          { followUpId: "a", status: "success" },
+          { followUpId: "b", status: "error", error: "no recipient" },
+        ],
+      });
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("failure");
+      expect(sinkOutcomes.get("notification_emails")).toBe("success");
+    });
+
+    test("counts sent follow-ups as a success", async () => {
+      mockSendFollowUpsForResponse.mockResolvedValue({
+        ok: true,
+        data: [{ followUpId: "a", status: "success" }],
+      });
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("success");
+    });
+
+    test.each([
+      ["every follow-up was skipped", { ok: true, data: [{ followUpId: "a", status: "skipped" }] }],
+      [
+        "the plan has no follow-ups",
+        { ok: false, error: { code: FollowUpSendError.FOLLOW_UP_NOT_ALLOWED, message: "not allowed" } },
+      ],
+    ])("counts follow-ups as skipped when %s", async (_case, result) => {
+      mockSendFollowUpsForResponse.mockResolvedValue(result);
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("skipped");
+    });
+
+    test("counts both email sinks as skipped without SMTP, where sendEmail sends nothing", async () => {
+      smtp.configured = false;
+      mockSendFollowUpsForResponse.mockResolvedValue({
+        ok: true,
+        data: [{ followUpId: "a", status: "success" }],
+      });
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("skipped");
+      expect(sinkOutcomes.get("notification_emails")).toBe("skipped");
+    });
   });
 
   test("retries the job when the email logo lookup hits database pool exhaustion", async () => {
