@@ -72,15 +72,26 @@ if ! enums_are_fresh; then
       generate_prisma_enums
     fi
   elif command -v perl >/dev/null 2>&1; then
-    echo "Generating Prisma enums used by the database zod schemas..."
     (
       cd "$PROJECT_ROOT/packages/database"
       DATABASE_URL="${DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/formbricks}" perl -e '
         use Fcntl qw(:flock);
         my $lock = shift @ARGV;
+        my $enums = "generated/prisma/enums.ts";
+        my $fresh = sub {
+          return 0 unless -f $enums;
+          open(my $find, "-|", "find", "schema", "-type", "f", "-name", "*.prisma", "-newer", $enums)
+            or return 0;
+          my $out = do { local $/; <$find> };
+          close($find);
+          return !(defined $out && length $out);
+        };
         open(my $fh, ">>", $lock) or die "cannot open $lock: $!";
         flock($fh, LOCK_EX) or die "cannot lock $lock: $!";
-        system(@ARGV) == 0 or exit($? >> 8);
+        if (!$fresh->()) {
+          print "Generating Prisma enums used by the database zod schemas...\n";
+          system(@ARGV) == 0 or exit($? >> 8);
+        }
       ' "$lock_file" pnpm generate
     )
   else
