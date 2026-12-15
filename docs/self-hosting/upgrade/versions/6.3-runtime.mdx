@@ -39,9 +39,11 @@ Before you upgrade, check that:
   only that file), or otherwise is publicly trusted or set with `SSL_CERT_FILE`;
 - the host in the URL matches the certificate.
 
-Otherwise the migrations stop at their first query with Prisma error `P2010` and `Error opening a TLS connection:`,
-followed by the reason. A host that doesn't match gives `Hostname/IP does not match certificate's altnames`. A CA
-nothing trusts gives `unable to verify the first certificate`. Fix the host name or the CA, then start again.
+Otherwise the migrations stop at their first query: the log shows `Failed to load applied schema migrations` with
+Prisma error `P2010` and `Error opening a TLS connection:`, followed by the reason. A host that doesn't match gives
+`Hostname/IP does not match certificate's altnames`. A CA nothing trusts gives a certificate error such as
+`unable to verify the first certificate` or `self-signed certificate in certificate chain`. Fix the host name or the
+CA, then start again.
 
 If the app connects but the migrations do not, the schema migrations stop with Prisma error `P1011` and the hint
 "The migration could not verify the database server's TLS certificate". This happens, for example, when only
