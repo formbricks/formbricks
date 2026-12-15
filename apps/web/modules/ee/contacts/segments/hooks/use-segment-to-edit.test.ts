@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TBaseFilters, TSegmentWithSurveyRefs } from "@formbricks/types/segment";
 import { createQueryWrapper, jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
@@ -96,6 +96,24 @@ describe("useSegmentToEdit (ENG-7539)", () => {
 
     await waitFor(() => expect(result.current.error).not.toBeNull());
     expect(result.current.segment).toBeNull();
+  });
+
+  test("keeps an opened segment when a background refetch fails", async () => {
+    routeFetch({
+      [URL]: [
+        json({ data: resource }),
+        json({ title: "Unavailable", status: 503, detail: "Unavailable" }, 503),
+      ],
+    });
+    const { queryClient, wrapper } = createQueryWrapper();
+    const { result } = renderHook(() => useSegmentToEdit(WORKSPACE_ID, row), { wrapper });
+    await waitFor(() => expect(result.current.segment).not.toBeNull());
+
+    await act(() => queryClient.refetchQueries());
+
+    await waitFor(() => expect(queryClient.getQueryCache().getAll()[0].state.status).toBe("error"));
+    expect(result.current.error).toBeNull();
+    expect(result.current.segment).toMatchObject({ title: "Renamed" });
   });
 
   test("asks nothing while no row is open", () => {

@@ -22,5 +22,7 @@ export const useSegmentToEdit = (workspaceId: string, row: TSegmentWithSurveyRef
   });
   const segment: TSegmentWithSurveyRefs | null =
     row && query.data?.id === row.id ? { ...row, ...query.data } : null;
-  return { segment, error: query.isError ? query.error : null };
+  // Only a failed first read is an error: a background refetch that fails after the modal opened keeps the
+  // draft open rather than discarding unsaved edits.
+  return { segment, error: query.isError && query.data === undefined ? query.error : null };
 };
