@@ -361,6 +361,12 @@ type TWorkspaceDeletionDbClient = Prisma.TransactionClient;
 const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId: string) => {
   // The row lock first: a kit save naming this workspace's files waits for it, or this waits for that save.
   await db.$queryRaw`SELECT "id" FROM "Workspace" WHERE "id" = ${workspaceId} FOR UPDATE`;
+  // Lock the surveys before marking the email audit for erasure: a survey reset locks its survey row
+  // first and then updates the audit rows, so this keeps the lock order workspace -> survey -> audit.
+  const surveys = await db.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Survey" WHERE "workspaceId" = ${workspaceId} ORDER BY "id" FOR UPDATE
+  `;
+  const surveyIds = surveys.map(({ id }) => id);
   const feedbackDirectoryAssignments = await db.feedbackDirectoryWorkspace.findMany({
     where: { workspaceId },
     select: { feedbackDirectoryId: true, workspaceId: true },
@@ -370,9 +376,6 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
     where: { workspaceId },
     select: { brandKitId: true },
   });
-  const surveyIds = (await db.survey.findMany({ where: { workspaceId }, select: { id: true } })).map(
-    ({ id }) => id
-  );
   const workspace = await db.workspace.delete({
     where: {
       id: workspaceId,

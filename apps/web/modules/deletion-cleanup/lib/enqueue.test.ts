@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { CLEANUP_SETTLE_MS, HUB_RESPONSE_IDS_PER_CLEANUP, STORAGE_CLEANUP_CHUNK_SIZE } from "./constants";
+import {
+  CLEANUP_SETTLE_MS,
+  HUB_RESPONSE_IDS_PER_CLEANUP,
+  STORAGE_CLEANUP_CHUNK_SIZE,
+  WORKSPACE_SURVEY_CLEANUPS_PER_INSERT,
+} from "./constants";
 import {
   enqueueOrganizationDeletionCleanups,
   enqueueResponseFilesDeletionCleanup,
@@ -77,6 +82,7 @@ describe("enqueueSurveyDeletionCleanups", () => {
     expect(tx.feedbackDirectory.findMany).toHaveBeenCalledWith({
       where: { organizationId: "clorg" },
       select: { id: true },
+      orderBy: { id: "asc" },
     });
     expect(tx.deletionCleanup.createManyAndReturn).toHaveBeenCalledWith({
       data: [
@@ -157,17 +163,14 @@ describe("enqueueResponsesDeletionCleanups", () => {
     expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
   });
 
-  test("marks deleted response audit records for erasure in the deletion transaction", async () => {
+  test("leaves email-audit erasure to the caller rather than repeating a weaker update", async () => {
     storage.auditConfigured = true;
     const tx = makeTx([]);
     await enqueueResponsesDeletionCleanups(tx as never, {
       ...WORKSPACE,
       surveys: [deleted("survey-1", ["response-1", "response-2"])],
     });
-    expect(tx.outboundEmailAudit.updateMany).toHaveBeenCalledWith({
-      where: { responseId: { in: ["response-1", "response-2"] } },
-      data: { erasureRequestedAt: NOW },
-    });
+    expect(tx.outboundEmailAudit.updateMany).not.toHaveBeenCalled();
   });
 
   test("drains the responses' files now, and their Hub records once anything on its way has landed", async () => {
@@ -360,6 +363,7 @@ describe("enqueueWorkspaceDeletionCleanups", () => {
     expect(tx.feedbackDirectory.findMany).toHaveBeenCalledWith({
       where: { organizationId: "clorg" },
       select: { id: true },
+      orderBy: { id: "asc" },
     });
     const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
     expect(tx.deletionCleanup.createMany).toHaveBeenCalledWith({
@@ -381,6 +385,31 @@ describe("enqueueWorkspaceDeletionCleanups", () => {
       ],
     });
     expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  test("chunks survey ids so a workspace with thousands of surveys stays under the bind-parameter limit", async () => {
+    const tx = makeTx(["dir-a"]);
+    const surveyIds = Array.from(
+      { length: WORKSPACE_SURVEY_CLEANUPS_PER_INSERT + 1 },
+      (_, index) => `s${index}`
+    );
+    const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
+
+    await enqueueWorkspaceDeletionCleanups(tx as never, { ...SCOPE, surveyIds });
+
+    expect(tx.deletionCleanup.createMany).toHaveBeenCalledTimes(2);
+    expect(tx.deletionCleanup.createMany.mock.calls[0][0].data).toHaveLength(
+      WORKSPACE_SURVEY_CLEANUPS_PER_INSERT
+    );
+    expect(tx.deletionCleanup.createMany.mock.calls[1][0].data).toEqual([
+      expect.objectContaining({
+        ...SCOPE,
+        surveyId: surveyIds.at(-1),
+        kind: "hubSurvey",
+        tenantIds: ["dir-a"],
+        nextAttemptAt: settledAt,
+      }),
+    ]);
   });
 
   test("queues nothing for a workspace without surveys or an organisation without feedback directories", async () => {

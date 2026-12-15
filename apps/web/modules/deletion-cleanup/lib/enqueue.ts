@@ -2,7 +2,12 @@ import "server-only";
 import type { DeletionCleanupCreateManyInput, Prisma } from "@formbricks/database/prisma";
 import { EMAIL_SEND_AUDIT_BUCKET, IS_STORAGE_CONFIGURED } from "@/lib/constants";
 import type { TDeletedSurveyResponses } from "@/lib/response/delete-responses";
-import { CLEANUP_SETTLE_MS, HUB_RESPONSE_IDS_PER_CLEANUP, STORAGE_CLEANUP_CHUNK_SIZE } from "./constants";
+import {
+  CLEANUP_SETTLE_MS,
+  HUB_RESPONSE_IDS_PER_CLEANUP,
+  STORAGE_CLEANUP_CHUNK_SIZE,
+  WORKSPACE_SURVEY_CLEANUPS_PER_INSERT,
+} from "./constants";
 
 export type TSurveyDeletionCleanupInput = {
   organizationId: string;
@@ -102,12 +107,6 @@ export const enqueueResponsesDeletionCleanups = async (
 ): Promise<{ drainNowIds: string[] }> => {
   const deleted = surveys.filter((survey) => survey.responseIds.length > 0);
   if (deleted.length === 0) return { drainNowIds: [] };
-  if (EMAIL_SEND_AUDIT_BUCKET) {
-    await tx.outboundEmailAudit.updateMany({
-      where: { responseId: { in: deleted.flatMap((survey) => survey.responseIds) } },
-      data: { erasureRequestedAt: new Date() },
-    });
-  }
   const tenantIds = await readHubTenantIds(tx, organizationId);
   const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
 
@@ -177,16 +176,18 @@ export const enqueueWorkspaceDeletionCleanups = async (
   const tenantIds = await readHubTenantIds(tx, organizationId);
   if (tenantIds.length === 0) return;
   const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
-  await tx.deletionCleanup.createMany({
-    data: surveyIds.map((surveyId) => ({
-      organizationId,
-      workspaceId,
-      surveyId,
-      kind: "hubSurvey" as const,
-      tenantIds,
-      nextAttemptAt: settledAt,
-    })),
-  });
+  for (let i = 0; i < surveyIds.length; i += WORKSPACE_SURVEY_CLEANUPS_PER_INSERT) {
+    await tx.deletionCleanup.createMany({
+      data: surveyIds.slice(i, i + WORKSPACE_SURVEY_CLEANUPS_PER_INSERT).map((surveyId) => ({
+        organizationId,
+        workspaceId,
+        surveyId,
+        kind: "hubSurvey" as const,
+        tenantIds,
+        nextAttemptAt: settledAt,
+      })),
+    });
+  }
 };
 
 export type TResponseFilesDeletionCleanupInput = {
@@ -306,9 +307,13 @@ export const readHubTenantIds = async (
   tx: Prisma.TransactionClient,
   organizationId: string
 ): Promise<string[]> =>
-  (await tx.feedbackDirectory.findMany({ where: { organizationId }, select: { id: true } })).map(
-    (directory) => directory.id
-  );
+  (
+    await tx.feedbackDirectory.findMany({
+      where: { organizationId },
+      select: { id: true },
+      orderBy: { id: "asc" },
+    })
+  ).map((directory) => directory.id);
 
 const storageFileRows = (
   scope: Pick<DeletionCleanupCreateManyInput, "organizationId" | "workspaceId" | "surveyId">,

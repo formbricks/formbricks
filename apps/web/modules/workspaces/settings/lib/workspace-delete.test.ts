@@ -110,19 +110,21 @@ describe("workspace lib", () => {
       );
     });
 
-    test("queues Hub cleanup for every survey of the workspace in the deletion transaction", async () => {
-      vi.mocked(prisma.survey.findMany).mockResolvedValueOnce([
-        { id: "survey-1" },
-        { id: "survey-2" },
-      ] as never);
+    test("locks the workspace's surveys before the audit update and queues their Hub cleanup", async () => {
+      vi.mocked(prisma.$queryRaw)
+        .mockResolvedValueOnce([{ id: "p1" }])
+        .mockResolvedValueOnce([{ id: "survey-1" }, { id: "survey-2" }]);
       vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await deleteWorkspace("p1");
 
-      expect(prisma.survey.findMany).toHaveBeenCalledWith({
-        where: { workspaceId: "p1" },
-        select: { id: true },
-      });
+      const surveyLockQuery = vi.mocked(prisma.$queryRaw).mock.calls[1][0] as unknown as string[];
+      expect(surveyLockQuery.join("?")).toContain(
+        'SELECT "id" FROM "Survey" WHERE "workspaceId" = ? ORDER BY "id" FOR UPDATE'
+      );
+      expect(vi.mocked(prisma.$queryRaw).mock.invocationCallOrder[1]).toBeLessThan(
+        vi.mocked(requestEmailAuditErasureRequired).mock.invocationCallOrder[0]
+      );
       expect(enqueueWorkspaceDeletionCleanups).toHaveBeenCalledWith(prisma, {
         organizationId: "org1",
         workspaceId: "p1",

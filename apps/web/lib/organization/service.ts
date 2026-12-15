@@ -332,6 +332,18 @@ export const deleteOrganization = async (organizationId: string) => {
   try {
     const { deletedOrganization, drainNowIds } = await prisma.$transaction(
       async (tx) => {
+        // Match the reset's lock order: workspaces, then surveys, then the email audit rows.
+        await tx.$queryRaw`
+          SELECT "id" FROM "Workspace" WHERE "organizationId" = ${organizationId} ORDER BY "id" FOR UPDATE
+        `;
+        await tx.$queryRaw`
+          SELECT s."id"
+          FROM "Survey" s
+          JOIN "Workspace" w ON w."id" = s."workspaceId"
+          WHERE w."organizationId" = ${organizationId}
+          ORDER BY s."id"
+          FOR UPDATE OF s
+        `;
         await requestEmailAuditErasureRequired({ organizationId }, tx);
         const deleted = await tx.organization.delete({
           where: {

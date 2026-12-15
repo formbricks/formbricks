@@ -116,6 +116,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
       expect(tx.feedbackDirectory.findMany).toHaveBeenCalledWith({
         where: { organizationId: "org-reset" },
         select: { id: true },
+        orderBy: { id: "asc" },
       });
       expect(tx.deletionCleanup.createMany).toHaveBeenCalledTimes(2);
       const [firstBatch, secondBatch] = tx.deletionCleanup.createMany.mock.calls.map(

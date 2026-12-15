@@ -114,9 +114,6 @@ vi.mock("@formbricks/database", () => ({
       create: vi.fn(),
       findMany: vi.fn(),
     },
-    survey: {
-      findMany: vi.fn(),
-    },
   },
 }));
 
@@ -193,7 +190,6 @@ beforeEach(() => {
   vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
   vi.mocked(enqueueWorkspaceDeletionCleanups).mockResolvedValue(undefined);
   vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValue([]);
-  vi.mocked(prisma.survey.findMany).mockResolvedValue([]);
   vi.mocked(prisma.brandKitWorkspace.findMany).mockResolvedValue([]);
   // The organization row createWorkspace locks first: it has an Organization default kit.
   vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "org1", defaultBrandKitId: ORGANIZATION_KIT_ID }]);

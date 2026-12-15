@@ -78,7 +78,9 @@ export const deleteResponsesAndDisplaysForSurvey = async (
       async (tx) => {
         // Lock the survey so no response can be inserted (its foreign key takes a key-share lock on the
         // survey row) while the ids are scanned and deleted: the reset stays all-or-nothing over the
-        // responses that existed when it started.
+        // responses that existed when it started. For a very large survey the scan extends that lock
+        // window inside the reset's existing single bounded transaction (ENG-3285); chunked background
+        // resets remain a separate follow-up.
         const [lockedSurvey] = await tx.$queryRaw<TLockedResetSurvey[]>`
           SELECT s."workspaceId", w."organizationId"
           FROM "Survey" s

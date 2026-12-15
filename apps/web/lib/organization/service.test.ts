@@ -39,6 +39,7 @@ vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     organization: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
@@ -509,6 +510,36 @@ describe("Organization Service", () => {
       vi.mocked(drainDeletionCleanups).mockResolvedValue({ done: 0, again: 0, failed: 0 });
     });
 
+    test("locks workspaces and surveys before marking the email audit for erasure", async () => {
+      const order: string[] = [];
+      const tx = {
+        $queryRaw: vi.fn().mockImplementation(async () => {
+          order.push("lock");
+          return [];
+        }),
+        organization: {
+          delete: vi.fn().mockResolvedValue({
+            id: "org1",
+            name: "Test Org",
+            billing: null,
+            memberships: [],
+            workspaces: [],
+            teams: [],
+            apiKeys: [],
+            feedbackDirectories: [],
+          }),
+        },
+      };
+      vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
+      vi.mocked(requestEmailAuditErasureRequired).mockImplementation(async () => {
+        order.push("audit");
+      });
+
+      await deleteOrganization("org1");
+
+      expect(order).toEqual(["lock", "lock", "audit"]);
+    });
+
     test("does not delete the organization when the audit erasure request fails", async () => {
       vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit store unavailable"));
 
@@ -542,7 +573,10 @@ describe("Organization Service", () => {
 
     // ENG-7614: a failed purge used to be logged and forgotten, leaving the tenant's records in the Hub for good.
     test("queues a Hub purge per feedback directory inside the delete's transaction, and drains it after commit", async () => {
-      const tx = { organization: { delete: prisma.organization.delete } };
+      const tx = {
+        organization: { delete: prisma.organization.delete },
+        $queryRaw: vi.fn().mockResolvedValue([]),
+      };
       const order: string[] = [];
       vi.mocked(prisma.$transaction).mockImplementation(async (callback) => {
         const result = await callback(tx as never);
