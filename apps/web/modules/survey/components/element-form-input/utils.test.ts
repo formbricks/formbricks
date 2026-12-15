@@ -574,4 +574,21 @@ describe("isRequiredToggleDisabled", () => {
     expect(isRequiredToggleDisabled(contactInfo(false, false))).toBe(true);
     expect(isRequiredToggleDisabled(contactInfo(true, false))).toBe(true);
   });
+
+  test("locks an address question whose shown fields are all optional or one is required", () => {
+    const address = (cityRequired: boolean, zipRequired: boolean, line1Required = false) =>
+      ({
+        type: "address",
+        addressLine1: field(true, line1Required),
+        addressLine2: field(false, true),
+        city: field(true, cityRequired),
+        state: field(false, false),
+        zip: field(true, zipRequired),
+        country: field(false, false),
+      }) as unknown as TSurveyElement;
+    expect(isRequiredToggleDisabled(address(false, false))).toBe(true);
+    expect(isRequiredToggleDisabled(address(true, false))).toBe(true);
+    expect(isRequiredToggleDisabled(address(false, true))).toBe(true);
+    expect(isRequiredToggleDisabled(address(true, true, true))).toBe(true);
+  });
 });
