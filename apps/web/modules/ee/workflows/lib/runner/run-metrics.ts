@@ -47,7 +47,8 @@ const runDuration = meter.createHistogram("formbricks_workflow_run_duration_seco
 });
 
 const stepFailuresTotal = meter.createCounter("formbricks_workflow_step_failures_total", {
-  description: "Workflow steps that failed, by step type and whether another attempt may run them",
+  description:
+    "Steps of real workflow runs that failed, by step type and whether a later attempt of the run will run them again",
 });
 
 export type TWorkflowRunFinishedStatus = "completed" | "failed" | "canceled";
@@ -82,7 +83,10 @@ export const recordWorkflowRunFinished = (run: {
     }
   });
 
-/** One failed step result. `retryable`: a later attempt of the run may run the step again. */
+/**
+ * One failed step of a real run (Test runs are not counted). `retryable`: a later attempt of the run
+ * will run the step again; false on the run's final attempt and for a failure no attempt can fix.
+ */
 export const recordWorkflowStepFailure = (stepType: TWorkflowStepType, retryable: boolean): void =>
   record(() => stepFailuresTotal.add(1, { step_type: stepType, retryable }));
 

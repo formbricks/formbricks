@@ -50,15 +50,32 @@ const workerLastJob = meter.createGauge("formbricks_jobs_worker_last_job_timesta
   unit: "s",
 });
 
+/** The fields of a BullMQ `Job` that say when it last started waiting. */
+export interface TWaitingJob {
+  /** When the job was added. Kept through every put-back, retry, hand-over and stall. */
+  timestamp: number;
+  /** When the job last became active; unset until it first runs. */
+  processedOn?: number;
+  /** The delay it was added with. (The job's own `delay` is reset to 0 once a delayed job is promoted.) */
+  opts?: { delay?: number };
+}
+
+/**
+ * When the job last started waiting. BullMQ (5.81) records no time for that: `moveToDelayed` and
+ * `moveToWait` (a put-back or a hand-over), stalled recovery and a retry all leave `timestamp` as the
+ * creation time, and promotion resets `delay`. So a job that has run counts from when it last became
+ * active, which is never later than when it went back. That overstates its wait by the time it then spent
+ * active and delayed (a hand-over: at most the run time limit; a put-back behind the cap: at most a
+ * minute), rather than by its whole life since it was added. A job that never ran counts from the end of
+ * the delay it was added with.
+ */
+const getWaitingSinceMs = (job: TWaitingJob): number =>
+  Math.max(job.timestamp + (job.opts?.delay ?? 0), job.processedOn ?? 0);
+
 /** The slice of a BullMQ `Queue` the status reads. */
 export interface TJobsQueueStatusSource {
   getJobCounts(...types: string[]): Promise<Record<string, number>>;
-  getJobs(
-    types: "waiting"[],
-    start: number,
-    end: number,
-    asc: boolean
-  ): Promise<{ timestamp: number; delay?: number }[]>;
+  getJobs(types: "waiting"[], start: number, end: number, asc: boolean): Promise<TWaitingJob[]>;
 }
 
 interface TQueueStatus {
@@ -78,8 +95,7 @@ const readQueueStatus = async (
     queue.getJobs(["waiting"], 0, 0, true),
   ]);
   const job = oldest[0];
-  // A delayed job starts waiting when its delay ends, not when it was added.
-  const waitingSinceMs = job ? job.timestamp + (job.delay ?? 0) : nowMs;
+  const waitingSinceMs = job ? getWaitingSinceMs(job) : nowMs;
   return { queueName, counts, oldestWaitingAgeSeconds: Math.max(0, nowMs - waitingSinceMs) / 1_000 };
 };
 

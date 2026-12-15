@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { JOBS_QUEUE_NAMES, type TJobsQueueName } from "@formbricks/jobs";
-import type { TJobsQueueStatusSource } from "./metrics";
+import type { TJobsQueueStatusSource, TWaitingJob } from "./metrics";
 
 const { instruments, callbacks, mockWarn } = vi.hoisted(() => ({
   instruments: new Map<string, { add: ReturnType<typeof vi.fn>; record: ReturnType<typeof vi.fn> }>(),
@@ -38,7 +38,7 @@ const instrument = (name: string) => {
 
 const queue = (
   counts: Record<string, number> = {},
-  oldest: { timestamp: number; delay?: number }[] = []
+  oldest: TWaitingJob[] = []
 ): TJobsQueueStatusSource & {
   getJobCounts: ReturnType<typeof vi.fn>;
   getJobs: ReturnType<typeof vi.fn>;
@@ -86,8 +86,8 @@ describe("observeJobsQueueStatus", () => {
     const { observeJobsQueueStatus } = await loadMetrics();
     const workflowRuns = queue(
       { waiting: 4, active: 2, delayed: 1, failed: 3, paused: 0 },
-      // Added 2 minutes ago with a 30-second delay: it has waited 90 seconds.
-      [{ timestamp: NOW.getTime() - 120_000, delay: 30_000 }]
+      // Added 2 minutes ago with a 30-second delay, never run: it has waited 90 seconds.
+      [{ timestamp: NOW.getTime() - 120_000, opts: { delay: 30_000 } }]
     );
     const queues = allQueues((queueName) => (queueName === "workflow-runs" ? workflowRuns : queue()));
     observeJobsQueueStatus(() => queues);
@@ -121,6 +121,31 @@ describe("observeJobsQueueStatus", () => {
       "formbricks_jobs_queue_status_last_read_timestamp_seconds",
       NOW.getTime() / 1000,
       undefined,
+    ]);
+  });
+
+  test.each([
+    // Put back behind the cap again and again for 3 hours: it last ran 40 seconds ago, and BullMQ
+    // reset its delay when it came out of the delayed set.
+    [
+      "put back to wait many times",
+      { timestamp: NOW.getTime() - 3 * 3_600_000, processedOn: NOW.getTime() - 40_000 },
+    ],
+    // Handed over by a stopping server after it ran for 2 minutes; added a day ago.
+    ["handed over", { timestamp: NOW.getTime() - 86_400_000, processedOn: NOW.getTime() - 40_000 }],
+    // Its worker died; BullMQ moved it back to waiting, keeping its creation time.
+    ["recovered from a stall", { timestamp: NOW.getTime() - 3_600_000, processedOn: NOW.getTime() - 40_000 }],
+  ])("a job %s counts from when it last ran, not from when it was added", async (_, job: TWaitingJob) => {
+    const { observeJobsQueueStatus } = await loadMetrics();
+    const queues = allQueues((queueName) => (queueName === "workflow-runs" ? queue({}, [job]) : queue()));
+    observeJobsQueueStatus(() => queues);
+
+    const observed = await collect();
+
+    expect(observed).toContainEqual([
+      "formbricks_jobs_queue_oldest_waiting_age_seconds",
+      40,
+      { queue: "workflow-runs" },
     ]);
   });
 

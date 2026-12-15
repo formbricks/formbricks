@@ -470,19 +470,27 @@ describe("@formbricks/jobs runtime", () => {
     });
 
     test("a hook that throws never reaches the worker", async () => {
-      const throwing = () => {
+      const throwing = vi.fn(() => {
         throw new Error("exporter down");
-      };
+      });
       Object.assign(workflowRunsQueueMock, { getJob: vi.fn().mockResolvedValue(null) });
       const runtime = await startJobsRuntime({
         redisUrl: "redis://localhost:6379",
         workerEventHooks: { onJobFinished: throwing, onJobStalled: throwing },
       });
       const events = workflowRunsWorkerEvents();
+      // Each listener must exist, or the calls below would pass without reaching a hook.
+      const listener = (event: string) => {
+        const handler = events.get(event);
+        if (!handler) throw new Error(`no "${event}" listener`);
+        return handler;
+      };
 
-      expect(() => events.get("completed")?.({ id: "job-1", name: JOB_NAMES.workflowRun })).not.toThrow();
-      expect(() => events.get("failed")?.(undefined, new Error("boom"))).not.toThrow();
-      expect(() => events.get("stalled")?.("job-1", "active")).not.toThrow();
+      expect(() => listener("completed")({ id: "job-1", name: JOB_NAMES.workflowRun })).not.toThrow();
+      expect(() => listener("failed")(undefined, new Error("boom"))).not.toThrow();
+      expect(() => listener("stalled")("job-1", "active")).not.toThrow();
+      // The hooks did run, and threw.
+      expect(throwing).toHaveBeenCalledTimes(3);
 
       await runtime.close();
     });

@@ -1368,6 +1368,8 @@ describe("processWorkflowRunJob", () => {
         status: "failed",
         error: "Recipient payload.customer.email is not a valid email address",
       });
+      // Counted as a step failure no attempt will retry, though attempts are left (ENG-8220).
+      expect(mockRecordWorkflowStepFailure.mock.calls).toEqual([["send_email", false]]);
     });
   });
 });
@@ -1874,8 +1876,8 @@ describe("run outcome metrics (ENG-8220)", () => {
         },
       ],
     ]);
-    // A failed email never went out, so another attempt may send it.
-    expect(mockRecordWorkflowStepFailure.mock.calls).toEqual([["send_email", true]]);
+    // The last attempt: no attempt will send it again.
+    expect(mockRecordWorkflowStepFailure.mock.calls).toEqual([["send_email", false]]);
   });
 
   test("an earlier attempt that will be retried counts its failed step but not the run", async () => {
@@ -1884,7 +1886,20 @@ describe("run outcome metrics (ENG-8220)", () => {
     await expect(processWorkflowRunJob(data, baseContext)).rejects.toThrow("SMTP provider rejected");
 
     expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
+    // A failed email never went out, and the next attempt sends it again.
     expect(mockRecordWorkflowStepFailure.mock.calls).toEqual([["send_email", true]]);
+  });
+
+  test("a Test run's failed step is not counted: it is the author trying a draft", async () => {
+    mockWorkflowRunFindFirst.mockResolvedValue({ ...baseRun, isDryRun: true, startedAt: null });
+    mockSendEmail.mockRejectedValue(new Error("SMTP provider rejected the message"));
+
+    await processWorkflowRunJob(data, singleAttemptContext);
+
+    expect(mockRecordWorkflowRunFinished).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "failed", isDryRun: true })
+    );
+    expect(mockRecordWorkflowStepFailure).not.toHaveBeenCalled();
   });
 
   test("a final failure another delivery already finalized is not counted again", async () => {

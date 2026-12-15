@@ -192,11 +192,21 @@ interface StepRunInput {
   environment: WorkflowRunEnvironment;
   effects: WorkflowRunEffects;
   limits: WorkflowRunLimits;
+  stepFailureMetrics: StepFailureMetrics;
+}
+
+/** What the step failure counter needs from the run's attempt. */
+interface StepFailureMetrics {
+  /** A Test run's failed step is the author trying a draft, not a production failure: never counted. */
+  isDryRun: boolean;
+  /** Another attempt of the run may follow this one (not the final attempt, not a Test run). */
+  hasLaterAttempt: boolean;
 }
 
 /**
- * Counts a step this attempt ran that failed. A handed-off step's outcome belongs to its job and never
- * fails the run, as in `walkRun`, so it is not counted here.
+ * Counts a step this attempt ran that failed, in a real run. A handed-off step's outcome belongs to its
+ * job and never fails the run, as in `walkRun`, so it is not counted here. `retryable`: a later attempt
+ * will run the step again, so the failure is neither final for the step nor on the last attempt.
  */
 const recordStepFailure = (
   step: StepRunInput,
@@ -204,9 +214,8 @@ const recordStepFailure = (
   output: Record<string, unknown>,
   failedForGood: boolean
 ): void => {
-  if (status === "failed" && !step.executor.handedOff?.(output)) {
-    recordWorkflowStepFailure(step.stepType, !failedForGood);
-  }
+  if (status !== "failed" || step.stepFailureMetrics.isDryRun || step.executor.handedOff?.(output)) return;
+  recordWorkflowStepFailure(step.stepType, !failedForGood && step.stepFailureMetrics.hasLaterAttempt);
 };
 
 /**
@@ -452,6 +461,7 @@ const walkRun = async (
   environment: WorkflowRunEnvironment,
   effects: WorkflowRunEffects,
   limits: WorkflowRunLimits,
+  stepFailureMetrics: StepFailureMetrics,
   logContext: ReturnType<typeof getWorkflowRunLogContext>
 ): Promise<WalkOutcome> => {
   const context = createInitialRunContext(environment);
@@ -493,6 +503,7 @@ const walkRun = async (
         environment,
         effects,
         limits,
+        stepFailureMetrics,
       },
       logContext
     );
@@ -542,7 +553,8 @@ const executeClaimedRun = async (
   triggerPayload: TWorkflowTriggerRunPayload,
   effects: WorkflowRunEffects,
   limits: WorkflowRunLimits,
-  startedAt: Date,
+  /** When the run first started, and whether another attempt may follow this one. */
+  attempt: { startedAt: Date; hasLaterAttempt: boolean },
   logContext: ReturnType<typeof getWorkflowRunLogContext>
 ): Promise<"handed_over" | void> => {
   const definition = resolveExecutableDefinition(run);
@@ -555,7 +567,15 @@ const executeClaimedRun = async (
     actorUserId: run.workflow.createdBy ?? null,
   });
 
-  const outcome = await walkRun(definition, run.id, environment, effects, limits, logContext);
+  const outcome = await walkRun(
+    definition,
+    run.id,
+    environment,
+    effects,
+    limits,
+    { isDryRun: run.isDryRun, hasLaterAttempt: attempt.hasLaterAttempt },
+    logContext
+  );
 
   if ("handOver" in outcome) {
     // It keeps its slot and its clock: another process continues it from the stored step results.
@@ -595,7 +615,7 @@ const executeClaimedRun = async (
     status: "completed",
     triggerType: run.triggerType,
     isDryRun: run.isDryRun,
-    startedAt,
+    startedAt: attempt.startedAt,
     finishedAt,
   });
 };
@@ -811,7 +831,7 @@ export const createWorkflowRunJobHandler =
         triggerPayload,
         effects,
         limits,
-        slot.startedAt,
+        { startedAt: slot.startedAt, hasLaterAttempt: context.attempt < context.maxAttempts },
         logContext
       );
       // At the front of the line and without using an attempt: another process picks it up next.
