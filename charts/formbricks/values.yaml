@@ -1487,7 +1487,7 @@ hub:
 
     image:
       repository: "ghcr.io/huggingface/text-embeddings-inference"
-      tag: "cpu-1.10"
+      tag: "cpu-1.10@sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f"
       pullPolicy: IfNotPresent
 
     command: []
