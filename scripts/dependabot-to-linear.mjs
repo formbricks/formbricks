@@ -51,83 +51,42 @@
 // Flags:
 //   --dry-run  log what would be created without writing to Linear
 import { pathToFileURL } from "node:url";
+import {
+  PENDING_ACCESS,
+  REPOSITORIES,
+  buildIssue,
+  ticketStemFor,
+  titlePrefixFor,
+} from "./dependabot-repos.mjs";
+import {
+  LINEAR_TEAM_ID,
+  LINEAR_TODO_STATE_ID,
+  LINEAR_TRIAGE_STATE_ID,
+  PRIORITY_BY_SEVERITY,
+  createIssue,
+  findIssue,
+  findLabelId,
+  linearRequest,
+  loadChildren,
+  loadTicketIndex,
+  resolveDoneStateId,
+  setIssueState,
+} from "./linear-issues.mjs";
+import {
+  FETCH_TIMEOUT_MS,
+  GITHUB_API_ORIGIN,
+  backportChildFor,
+  backportDescription,
+  backportLabelFor,
+  backportTitleFor,
+  gatedAlert,
+  isClosedState,
+  loadReleaseLine,
+  olderLineExposures,
+  releaseLineHold,
+} from "./release-line-gate.mjs";
 
 const DRY_RUN = process.argv.includes("--dry-run");
-
-const LINEAR_TEAM_ID = "272e6dd2-fcab-4270-be37-1626dce35d2c"; // Engineering
-const LINEAR_TRIAGE_STATE_ID = "724f5409-72a6-44ba-a0ad-7f94e025d52f"; // Triage
-const LINEAR_TODO_STATE_ID = "c32c8340-e8f8-48f4-a863-afabe3b19e17"; // Todo
-const LINEAR_VULNERABILITY_LABEL_ID = "98bce5c9-b5ee-4c4e-887f-1756615b20f9"; // vulnerability
-// The Engineering team uses T-shirt estimation, where the estimate is a plain
-// integer the UI renders as a size: 1=XS, 2=S, 3=M, 5=L. We default every
-// Dependabot issue to "S".
-const LINEAR_ESTIMATE_S = 2;
-
-// Dependabot severity -> Linear priority (0 none, 1 urgent, 2 high, 3 medium, 4 low)
-const PRIORITY_BY_SEVERITY = {
-  critical: 1,
-  high: 2,
-  medium: 3,
-  low: 4,
-};
-
-const LINEAR_API_URL = "https://api.linear.app/graphql";
-const GITHUB_API_ORIGIN = "https://api.github.com";
-
-// Older supported release lines the gate reads: still in range on them is named in the backport
-// sub-ticket's text as information, never labelled or held. When a new minor ships, edit this list:
-// add the newly deployed minor's predecessor and drop lines that left support (6.0 leaves 21 Dec 2026;
-// 5.4 left 26 Nov 2026 and is not read).
-const OLDER_SUPPORTED_LINES = ["release/6.1", "release/6.0"];
-
-// The repositories this job syncs: every one that has Dependabot alerts, in one place.
-//  - `bareTitlePrefix`: tickets are titled `[Dependabot #N]` (formbricks/formbricks, whose tickets predate
-//    the other repositories); every other repository is `[Dependabot <name>#N]`.
-//  - `releaseGate: { olderLines }`: the repository releases from `release/X.Y` branches whose root
-//    pnpm-lock.yaml the gate can read with the automatic token, so it must be public; `olderLines` are the
-//    older supported branches to name in the sub-ticket's text. Not gated: ee, hub and taxonomy release
-//    from `main`; ios, android and flutter have a release branch for their latest tag but no root
-//    pnpm-lock.yaml (Package.resolved, Gradle, pubspec.lock), where the gate would fail closed daily;
-//    react-native fits the gate (release/3.3 has the lockfile) but is not enabled yet.
-// Not synced, on purpose:
-//  - formbricks/infra: Terraform bumps can be destructive, and Bhagya handles that repository's
-//    Dependabot work by hand.
-//  - formbricks/license-app: to be archived (ENG-7861).
-const REPOSITORIES = [
-  {
-    repo: "formbricks/formbricks",
-    bareTitlePrefix: true,
-    releaseGate: { olderLines: OLDER_SUPPORTED_LINES },
-  },
-  { repo: "formbricks/ee" },
-  { repo: "formbricks/hub" },
-  { repo: "formbricks/taxonomy" },
-  { repo: "formbricks/gitops" },
-  { repo: "formbricks/ios" },
-  { repo: "formbricks/android" },
-  { repo: "formbricks/flutter" },
-  // An SDK: no deployed image, so the latest release line is the one that holds tickets; no older lines.
-  { repo: "formbricks/js", releaseGate: { olderLines: [] } },
-  { repo: "formbricks/react-native" },
-];
-
-// Repositories whose alerts the token cannot read yet (403/404). They log a warning and are counted as
-// `pending`, not `failed`, so the daily run is not red while access is being granted. Empty by default:
-// remove a repository from here once the token can read it, and add one only with a ticket for the grant.
-const PENDING_ACCESS = new Set([]);
-
-// The part of every title prefix of one repository before its number, for the Linear `startsWith` filter.
-const ticketStemFor = (config) => `[Dependabot ${config.bareTitlePrefix ? "" : config.repo.split("/")[1]}#`;
-
-// `[Dependabot #12]` for formbricks/formbricks, `[Dependabot ee#12]` for the rest. The closing `]` keeps
-// #1 from matching #10.
-function titlePrefixFor(config, number) {
-  return `${ticketStemFor(config)}${number}]`;
-}
-
-// Abort any outbound request that hangs, so a stuck connection can't tie up the
-// runner until the workflow-level timeout.
-const FETCH_TIMEOUT_MS = 30000;
 
 function requireEnv(name, ...fallbacks) {
   for (const key of [name, ...fallbacks]) {
@@ -179,481 +138,6 @@ async function fetchAllAlerts(repo, token) {
     url = parseNextLink(res.headers.get("link"));
   }
   return alerts;
-}
-
-async function linearRequest(apiKey, query, variables) {
-  const res = await fetch(LINEAR_API_URL, {
-    method: "POST",
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: {
-      Authorization: apiKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const json = await res.json();
-  if (!res.ok || json.errors) {
-    throw new Error(`Linear API error: ${JSON.stringify(json.errors ?? json).slice(0, 500)}`);
-  }
-  return json.data;
-}
-
-// Returns the matching issue (id, workflow state) for a `[Dependabot #N]` prefix, or null. Used by
-// both passes: the create pass skips when non-null, the reconcile pass inspects the state before
-// closing. Sub-issues are read separately (loadChildren), only for a ticket the gate has to touch.
-async function findIssue(apiKey, titlePrefix) {
-  const data = await linearRequest(
-    apiKey,
-    `query ExistingIssue($teamId: ID!, $prefix: String!) {
-      issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
-        nodes { id identifier url state { id name type } }
-      }
-    }`,
-    { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
-  );
-  return data.issues.nodes[0] ?? null;
-}
-
-// Sub-issues of a Dependabot ticket, read only when the gate has to create or close a backport
-// sub-ticket: most resolved alerts belong to tickets already closed, and never get here. Paginated;
-// `first: 50` and `labels(first: 20)` keep the query well under Linear's 10,000-point complexity cap.
-async function loadChildren(apiKey, issueId) {
-  const children = [];
-  let after = null;
-  do {
-    const data = await linearRequest(
-      apiKey,
-      `query BackportChildren($id: String!, $after: String) {
-        issue(id: $id) {
-          children(first: 50, after: $after) {
-            nodes { id identifier title state { id name type } labels(first: 20) { nodes { name } } }
-            pageInfo { hasNextPage endCursor }
-          }
-        }
-      }`,
-      { id: issueId, after }
-    );
-    children.push(...data.issue.children.nodes);
-    after = data.issue.children.pageInfo.hasNextPage ? data.issue.children.pageInfo.endCursor : null;
-  } while (after);
-  return children;
-}
-
-// Every ticket of one repository's alerts, keyed by its title prefix, read in a few pages instead of one
-// ExistingIssue query per alert: ~1,600 alerts across the repositories would take most of the job's time
-// budget one by one. `stem` is `[Dependabot #` or `[Dependabot ee#`; the key is the full `[Dependabot ee#12]`.
-const TICKET_PREFIX = /^\[Dependabot [^\]#]*#\d+\]/;
-
-async function loadTicketIndex(apiKey, stem) {
-  const index = new Map();
-  let after = null;
-  do {
-    const data = await linearRequest(
-      apiKey,
-      `query TicketIndex($teamId: ID!, $stem: String!, $after: String) {
-        issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after) {
-          nodes { id identifier url title state { id name type } }
-          pageInfo { hasNextPage endCursor }
-        }
-      }`,
-      { teamId: LINEAR_TEAM_ID, stem, after }
-    );
-    for (const { title, ...issue } of data.issues.nodes) {
-      const key = TICKET_PREFIX.exec(title)?.[0];
-      if (key && !index.has(key)) index.set(key, issue);
-    }
-    after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
-  } while (after);
-  return index;
-}
-
-// Resolve the team's target "done" state dynamically rather than hardcoding an
-// ID: pick the first `completed`-type state (preferring one literally named
-// "Done"). Falls back to a `canceled`-type state if the team has no completed
-// state configured.
-async function resolveDoneStateId(apiKey) {
-  const data = await linearRequest(
-    apiKey,
-    `query TeamStates($teamId: String!) {
-      team(id: $teamId) { states { nodes { id name type } } }
-    }`,
-    { teamId: LINEAR_TEAM_ID }
-  );
-  const states = data.team?.states?.nodes ?? [];
-  const completed = states.filter((s) => s.type === "completed");
-  const done =
-    completed.find((s) => s.name.toLowerCase() === "done") ??
-    completed[0] ??
-    states.find((s) => s.type === "canceled");
-  if (!done) throw new Error("No completed/canceled workflow state found for the Engineering team");
-  return done.id;
-}
-
-// Move an issue to a workflow state. Shared by the reconcile pass (-> Done) and
-// the create pass (reopen a stale closed ticket -> Triage when its alert is open).
-async function setIssueState(apiKey, issueId, stateId) {
-  const data = await linearRequest(
-    apiKey,
-    `mutation SetIssueState($id: String!, $stateId: String!) {
-      issueUpdate(id: $id, input: { stateId: $stateId }) {
-        success
-        issue { identifier url }
-      }
-    }`,
-    { id: issueId, stateId }
-  );
-  if (!data.issueUpdate.success) {
-    throw new Error(`Linear issueUpdate returned success=false for issue ${issueId}`);
-  }
-  return data.issueUpdate.issue;
-}
-
-async function createIssue(
-  apiKey,
-  {
-    title,
-    description,
-    priority,
-    stateId = LINEAR_TRIAGE_STATE_ID,
-    labelIds = [LINEAR_VULNERABILITY_LABEL_ID],
-    parentId,
-  }
-) {
-  const input = {
-    teamId: LINEAR_TEAM_ID,
-    stateId,
-    labelIds,
-    estimate: LINEAR_ESTIMATE_S,
-    title,
-    description,
-    priority,
-  };
-  if (parentId) input.parentId = parentId;
-  const data = await linearRequest(
-    apiKey,
-    `mutation CreateIssue($input: IssueCreateInput!) {
-      issueCreate(input: $input) {
-        success
-        issue { identifier url }
-      }
-    }`,
-    { input }
-  );
-  if (!data.issueCreate.success) {
-    throw new Error(`Linear issueCreate returned success=false for: ${title}`);
-  }
-  return data.issueCreate.issue;
-}
-
-function buildIssue(alert, config) {
-  const number = alert.number;
-  const severity = alert.security_vulnerability?.severity ?? "medium";
-  const priority = PRIORITY_BY_SEVERITY[severity] ?? 3;
-  const pkg = alert.dependency?.package?.name ?? "unknown package";
-  const ecosystem = alert.dependency?.package?.ecosystem ?? "";
-  const ecosystemNote = ecosystem ? ` (${ecosystem})` : "";
-  const advisory = alert.security_advisory ?? {};
-  const vuln = alert.security_vulnerability ?? {};
-  const summary = advisory.summary ?? "Security vulnerability";
-  const ghsa = advisory.ghsa_id ?? "";
-  const cve = advisory.cve_id ?? "";
-  const patched = vuln.first_patched_version?.identifier ?? "no patched version yet";
-  const range = vuln.vulnerable_version_range ?? "unknown";
-
-  const titlePrefix = titlePrefixFor(config, number);
-  const title = `${titlePrefix} ${pkg} — ${summary}`;
-
-  const description = [
-    `**Dependabot alert [${config.repo}#${number}](https://github.com/${config.repo}/security/dependabot/${number})**`,
-    "",
-    `- **Repository:** \`${config.repo}\``,
-    `- **Package:** \`${pkg}\`${ecosystemNote}`,
-    `- **Severity:** ${severity}`,
-    ghsa ? `- **Advisory:** ${ghsa}` : null,
-    cve ? `- **CVE:** ${cve}` : null,
-    `- **Affected versions:** ${range}`,
-    `- **Patched version:** ${patched}`,
-    "",
-    advisory.description ? advisory.description : null,
-  ]
-    .filter((line) => line !== null)
-    .join("\n");
-
-  return { titlePrefix, title, description, priority };
-}
-
-// ---- Release-line gate -------------------------------------------------------
-
-const GATED_SEVERITIES = new Set(["critical", "high"]);
-const LOCKFILE = "pnpm-lock.yaml";
-
-// Dependabot names the manifest it matched: `pnpm-lock.yaml` for a transitive dependency and the
-// workspace's `package.json` (root, apps/*, docker, packages/*) for a direct one. Both resolve through the root
-// lockfile. A directory with a lockfile of its own is a different tree and is not gated: neither its
-// lockfile nor its `package.json` says anything about what the root lockfile resolves.
-const OWN_LOCKFILE_DIRS = ["docker/cube-image/"];
-const isWorkspaceManifest = (path) =>
-  path === LOCKFILE ||
-  (/(^|\/)package\.json$/.test(path ?? "") && !OWN_LOCKFILE_DIRS.some((dir) => path.startsWith(dir)));
-
-// "6.2.7" -> "release/6.2". Null for a tag that is not a stable SemVer release.
-function releaseBranchFor(tag) {
-  const match = /^v?(\d+)\.(\d+)\.\d+$/.exec(tag ?? "");
-  return match ? `release/${match[1]}.${match[2]}` : null;
-}
-
-// Numeric core plus prerelease flag. Build metadata and pnpm's peer suffix never reach here: the
-// lockfile regex below stops at the first character that cannot be part of a version.
-function parseVersion(version) {
-  const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-[0-9A-Za-z.-]+)?/.exec(version.trim());
-  if (!match) return null;
-  return { core: [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)], pre: match[4] ?? "" };
-}
-
-// A prerelease sorts below its release. Two different prereleases of one release are not ordered
-// here (null): the caller treats that as unknown and holds, rather than guess with half of SemVer.
-function compareVersions(a, b) {
-  for (let i = 0; i < 3; i += 1) {
-    if (a.core[i] !== b.core[i]) return a.core[i] < b.core[i] ? -1 : 1;
-  }
-  if (a.pre === b.pre) return 0;
-  if (a.pre && b.pre) return null;
-  return a.pre ? -1 : 1;
-}
-
-const COMPARATORS = {
-  "<": (c) => c < 0,
-  "<=": (c) => c <= 0,
-  ">": (c) => c > 0,
-  ">=": (c) => c >= 0,
-  "=": (c) => c === 0,
-};
-
-/**
- * Whether `version` falls in a GitHub advisory range such as ">= 7.0.0, < 7.1.0" or "< 3.5.0".
- * Returns null when the range or the version cannot be read, so the caller can tell "not vulnerable"
- * from "unknown" and never close a ticket on a parse failure.
- */
-function isInVulnerableRange(version, range) {
-  const parsed = parseVersion(version);
-  if (!parsed || !range) return null;
-  for (const part of range.split(",")) {
-    const match = /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part);
-    const bound = match && parseVersion(match[2]);
-    const order = bound ? compareVersions(parsed, bound) : null;
-    if (order === null) return null;
-    if (!COMPARATORS[match[1]](order)) return false;
-  }
-  return true;
-}
-
-// Every version of `pkg` a pnpm lockfile resolves. Keys look like `  name@1.2.3:` or
-// `  '@scope/name@1.2.3(peer@4.5.6)':`; an override such as `  name@7: 7.1.2` has no full version in
-// its key and is skipped, and so is everything above `packages:` (importers, overrides, catalogs).
-function lockfileVersions(lockfile, pkg) {
-  const start = lockfile.search(/^packages:\s*$/m);
-  if (start === -1) return [];
-  const escaped = pkg.replace(/[.*+?^${}()|[\]\\/]/g, String.raw`\$&`);
-  const pattern = new RegExp(String.raw`^ {2}'?${escaped}@(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)`, "gm");
-  const versions = new Set();
-  for (const match of lockfile.slice(start).matchAll(pattern)) versions.add(match[1]);
-  return [...versions];
-}
-
-/**
- * The package and advisory ranges the gate checks for a fixed alert, or null when the alert is outside
- * the gate (not fixed, below high, development scope, not npm, another lockfile).
- */
-function gatedAlert(alert) {
-  if (alert.state !== "fixed") return null;
-  const vuln = alert.security_vulnerability ?? {};
-  const dependency = alert.dependency ?? {};
-  if (!GATED_SEVERITIES.has(vuln.severity)) return null;
-  if (dependency.scope !== "runtime" || dependency.package?.ecosystem !== "npm") return null;
-  if (!isWorkspaceManifest(dependency.manifest_path)) return null;
-  const pkg = dependency.package.name;
-  // The alert carries the one range main matched. A release line on an older major can sit in another
-  // range of the same advisory, so read every range the advisory lists for this package.
-  const ranges = (alert.security_advisory?.vulnerabilities ?? [])
-    .filter((v) => v.package?.name === pkg && v.package?.ecosystem === "npm")
-    .map((v) => v.vulnerable_version_range);
-  if (!ranges.includes(vuln.vulnerable_version_range)) ranges.push(vuln.vulnerable_version_range);
-  return { pkg, ranges };
-}
-
-// The versions of the package a lockfile resolves inside any advisory range, or null when none.
-function vulnerableVersions({ pkg, ranges }, lockfile) {
-  const versions = lockfileVersions(lockfile, pkg).filter((version) =>
-    // An unreadable range holds the ticket: a person decides, the script does not guess "clean".
-    ranges.some((range) => isInVulnerableRange(version, range) !== false)
-  );
-  return versions.length > 0 ? versions : null;
-}
-
-/**
- * Decides whether a fixed alert must stay open for the release line. `releaseLine` is
- * `{ branch, tag, lockfile }` or null when the gate is off.
- * Returns null (close as before) or `{ branch, tag, pkg, versions }` naming what is still vulnerable.
- */
-function releaseLineHold(alert, releaseLine) {
-  const gated = releaseLine && gatedAlert(alert);
-  const versions = gated && vulnerableVersions(gated, releaseLine.lockfile);
-  if (!versions) return null;
-  return { branch: releaseLine.branch, tag: releaseLine.tag, pkg: gated.pkg, versions };
-}
-
-/**
- * The older supported lines whose lockfile still resolves a vulnerable version. They are only named in
- * the backport sub-ticket's text as information: no label, no sub-ticket, no hold. Returns
- * `{ branch, pkg, versions }[]`.
- */
-function olderLineExposures(alert, releaseLine) {
-  const gated = releaseLine && gatedAlert(alert);
-  if (!gated) return [];
-  return releaseLine.older.flatMap(({ branch, lockfile }) => {
-    const versions = vulnerableVersions(gated, lockfile);
-    return versions ? [{ branch, pkg: gated.pkg, versions }] : [];
-  });
-}
-
-const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
-
-const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
-const backportTitleFor = (branch, pkg) => `Backport to ${branch}: ${pkg}`;
-
-function olderLinesInfo(older) {
-  if (older.length === 0) return null;
-  const named = older.map(
-    ({ branch, versions }) => `\`${branch}\` (${versions.map((v) => "`" + v + "`").join(", ")})`
-  );
-  return `- **Still in range on older supported lines (information only; no label):** ${named.join(", ")}. A \`backport-X.Y\` label for those lines is the security owner's call.`;
-}
-
-function backportDescription(alert, hold, parent, older = []) {
-  const vuln = alert.security_vulnerability ?? {};
-  const patched = vuln.first_patched_version?.identifier ?? "none";
-  const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
-  const parentLink = parent.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
-  return [
-    `Hygiene backport for ${parentLink}: the Dependabot alert is fixed on \`main\`, but \`${hold.branch}\` (latest release ${hold.tag}) still resolves a vulnerable version.`,
-    "",
-    `- **Package:** \`${hold.pkg}\``,
-    `- **Still resolved on \`${hold.branch}\`:** ${versions}`,
-    `- **Advisory covers:** \`${vuln.vulnerable_version_range}\` (patched in ${patched})`,
-    `- **Upstream severity:** ${vuln.severity}`,
-    olderLinesInfo(older),
-    "",
-    `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`,
-    "",
-    `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; ${parentLink} then closes too.`,
-  ]
-    .filter((line) => line !== null)
-    .join("\n");
-}
-
-// The sub-issue that backports this line under the Dependabot ticket: an open one first, matched by its
-// `backport-X.Y` label or its title, so a re-run after a partial failure never creates a second one.
-function backportChildFor(children, branch) {
-  const label = backportLabelFor(branch);
-  const prefix = `Backport to ${branch}:`;
-  const matching = (children ?? []).filter(
-    (child) => child.labels?.nodes?.some((node) => node.name === label) || child.title?.startsWith(prefix)
-  );
-  return matching.find((child) => !isClosedState(child.state)) ?? matching[0] ?? null;
-}
-
-async function githubRequest(token, path, accept = "application/vnd.github+json") {
-  const res = await fetch(`${GITHUB_API_ORIGIN}/${path}`, {
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: accept,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "formbricks-dependabot-to-linear",
-    },
-  });
-  return res;
-}
-
-// The lockfile of one release branch, or null when the branch does not exist. A branch without the
-// lockfile, or any API error, throws: closing tickets with the gate silently off is the failure this
-// gate exists to stop.
-async function readBranchLockfile(repo, token, branch) {
-  const ref = await githubRequest(token, `repos/${repo}/branches/${encodeURIComponent(branch)}`);
-  if (ref.status === 404) return null;
-  if (!ref.ok) throw new Error(`GitHub API ${ref.status} reading the ${branch} branch`);
-  const file = await githubRequest(
-    token,
-    `repos/${repo}/contents/${LOCKFILE}?ref=${encodeURIComponent(branch)}`,
-    "application/vnd.github.raw+json"
-  );
-  // The branch exists, so a missing lockfile is a failure, not "no release line": fail closed.
-  if (!file.ok) throw new Error(`GitHub API ${file.status} reading ${LOCKFILE} on ${branch}`);
-  return file.text();
-}
-
-/**
- * The branch behind the latest stable release and its lockfile, plus the lockfile of each older
- * supported branch that exists (for the sub-ticket's text only), or null when the gate cannot apply:
- * no token, no release, a tag that is not SemVer, or no such branch (repositories that release from
- * main). Each case logs its reason. An API failure, or a branch without the lockfile, throws instead
- * (see readBranchLockfile).
- */
-async function loadReleaseLine(repo, token, olderBranches = []) {
-  if (!token) {
-    console.log("Release-line gate off: GITHUB_TOKEN is not set.");
-    return null;
-  }
-  const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
-  // Only repositories configured with a release gate get here, and each has published releases, so a 404
-  // means the token cannot read the repository: fail closed instead of switching the gate off quietly.
-  if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
-  const tag = (await latest.json()).tag_name;
-  const branch = releaseBranchFor(tag);
-  if (!branch) {
-    console.log(`Release-line gate off: latest release "${tag}" is not a SemVer tag.`);
-    return null;
-  }
-  const lockfile = await readBranchLockfile(repo, token, branch);
-  if (lockfile === null) {
-    console.log(`Release-line gate off: no ${branch} branch (latest release ${tag}).`);
-    return null;
-  }
-  console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
-  const older = [];
-  let olderFailed = 0;
-  for (const olderBranch of olderBranches.filter((name) => name !== branch)) {
-    // Older lines are information only in the sub-ticket text, so an error reading one must not stop
-    // the deployed line's gate: it is logged and counted as a failure (the run stays red) and the
-    // other lines still load.
-    try {
-      const olderLockfile = await readBranchLockfile(repo, token, olderBranch);
-      if (olderLockfile === null) {
-        console.log(`Older line skipped: no ${olderBranch} branch.`);
-      } else {
-        older.push({ branch: olderBranch, lockfile: olderLockfile });
-      }
-    } catch (err) {
-      olderFailed += 1;
-      console.error(`error  older line ${olderBranch}: ${err.message}; not named this run`);
-    }
-  }
-  return { branch, tag, lockfile, older, olderFailed };
-}
-
-// Team labels and workspace labels (no team) both apply to an Engineering issue.
-async function findLabelId(apiKey, name) {
-  const data = await linearRequest(
-    apiKey,
-    `query Label($name: String!) {
-      issueLabels(filter: { name: { eq: $name } }, first: 20) {
-        nodes { id team { id } }
-      }
-    }`,
-    { name }
-  );
-  const usable = data.issueLabels.nodes.filter((node) => !node.team || node.team.id === LINEAR_TEAM_ID);
-  return usable[0]?.id ?? null;
 }
 
 /**
@@ -924,6 +408,21 @@ async function main() {
   if (total.failed > 0) process.exit(1);
 }
 
+export {
+  releaseBranchFor,
+  isInVulnerableRange,
+  lockfileVersions,
+  releaseLineHold,
+  olderLineExposures,
+  backportLabelFor,
+  backportTitleFor,
+  backportDescription,
+  backportChildFor,
+  loadReleaseLine,
+} from "./release-line-gate.mjs";
+
+export { OLDER_SUPPORTED_LINES, REPOSITORIES, titlePrefixFor, buildIssue } from "./dependabot-repos.mjs";
+
 // Shared by the container scanner; importing this module must never start a sync.
 export {
   linearRequest,
@@ -933,26 +432,12 @@ export {
   LINEAR_TEAM_ID,
   LINEAR_TRIAGE_STATE_ID,
   LINEAR_TODO_STATE_ID,
-  releaseBranchFor,
-  isInVulnerableRange,
-  lockfileVersions,
-  releaseLineHold,
-  olderLineExposures,
-  REPOSITORIES,
-  OLDER_SUPPORTED_LINES,
-  titlePrefixFor,
-  buildIssue,
   loadTicketIndex,
   fetchAllAlerts,
   syncRepository,
   syncAll,
   syncOpenAlert,
   reconcileResolved,
-  backportLabelFor,
-  backportTitleFor,
-  backportDescription,
-  backportChildFor,
-  loadReleaseLine,
   closeResolvedAlert,
 };
 
