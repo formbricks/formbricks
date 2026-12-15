@@ -376,6 +376,13 @@ describe("send_email with a step's output that spells a recall tag (ENG-7941)", 
     expect(sent).toBe("<p>Order #recall:email/fallback:x's</p>");
   });
 
+  test("the output can't finish a tag the author's own #recall: opens around its token", async () => {
+    const sent = await sendAndClean("<p>#recall:#recall:steps.http.body/fallback:#/fallback:x#</p>", "email");
+
+    expect(sent).not.toContain("private@example.com");
+    expect(sent).toBe("<p>#recall:email/fallback:x#</p>");
+  });
+
   test("an invite link still reaches the email as its address", async () => {
     const sent = await sendAndClean("<p>#recall:steps.invite.surveyInviteLink/fallback:#</p>", "");
 

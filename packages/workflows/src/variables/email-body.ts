@@ -126,6 +126,28 @@ export const getWorkflowEmailInviteLinkStepIds = (body: string): Set<string> =>
   );
 
 /**
+ * Stands before a value whose token follows an open `#recall:` the author wrote (ENG-7941), such as
+ * `#recall:#recall:steps.http.body/fallback:#/fallback:x#`: without it, a value `email` would complete
+ * `#recall:email/fallback:x#` and survey recall would insert the response's `email` field. A recall id
+ * holds no `<`, so survey recall reads no tag across it, and the email's cleaner drops the comment.
+ */
+export const WORKFLOW_EMAIL_VALUE_BOUNDARY = "<!---->";
+
+const RECALL_ID_CHARACTERS = /^[\w.-]*$/;
+
+/**
+ * Whether the text right before `position` is an open recall tag's head (`#recall:` and id characters),
+ * which a value inserted there would extend. Each look back stops at the `#recall:` before it, at the
+ * latest the previous token's, so a body's tokens are looked back over once in all.
+ */
+const opensRecallTag = (template: string, position: number): boolean => {
+  // lastIndexOf reads a negative start as 0, where the token's own `#recall:` stands.
+  if (position === 0) return false;
+  const head = template.lastIndexOf(RECALL_TOKEN_START, position - 1);
+  return head !== -1 && RECALL_ID_CHARACTERS.test(template.slice(head + RECALL_TOKEN_START.length, position));
+};
+
+/**
  * An email body as it is sent: payload and step Variables go in HTML-escaped (data never becomes
  * markup), and a `response.<questionId>` token is rewritten to the bare `#recall:<questionId>/…#` survey
  * recall already expands, so answers keep recall's formatting (dates, lists joined with ", ").
@@ -173,6 +195,7 @@ export const renderWorkflowEmailBody = (
       return link === "" ? "" : `<a href="${link}">${link}</a>`;
     }
     // Cut before escaping: escaping never shrinks text, and a long value would cost six times its length.
-    return budget.take(escapeWorkflowHtml(budget.bound(readTokenText(token))));
+    const value = budget.take(escapeWorkflowHtml(budget.bound(readTokenText(token))));
+    return opensRecallTag(template, token.start) ? `${WORKFLOW_EMAIL_VALUE_BOUNDARY}${value}` : value;
   });
 };

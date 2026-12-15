@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { WORKFLOW_RENDER_LIMITS } from "../types/limits";
 import type { TWorkflowRunContext } from "./context";
 import {
+  WORKFLOW_EMAIL_VALUE_BOUNDARY,
   findWorkflowEmailLinkTargets,
   getWorkflowEmailLinkTargetKind,
   hasInvalidWorkflowEmailLinkTarget,
@@ -99,7 +100,8 @@ describe("renderWorkflowEmailBody never hands survey recall a token a value spel
     payload: { opener: "#recall:email/fallback:", closer: "#" },
     steps: { ...context.steps, http: { body: reflected, status: 200 } },
   };
-  const recallToken = /#recall:[^#]*\/fallback:[^#]*#/;
+  // A tag as survey recall reads one: its id is letters, digits, `_`, `-` and `.` (apps/web/lib/utils/recall.ts).
+  const recallToken = /#recall:[\w.-]+\/fallback:[^#]*#/;
 
   test("a step's output that spells a recall tag goes in as text, not a tag", () => {
     const body = renderWorkflowEmailBody(`<p>${token("steps.http.body")}</p>`, reflectingContext);
@@ -129,6 +131,38 @@ describe("renderWorkflowEmailBody never hands survey recall a token a value spel
     ]) {
       expect(renderWorkflowEmailBody(body, authorHash)).not.toMatch(recallToken);
     }
+  });
+
+  test("a value can't finish a tag the author's text around its token spells", () => {
+    const bareValue: TWorkflowRunContext = {
+      ...context,
+      payload: { email: "email", tail: "ail", empty: "" },
+      steps: { ...context.steps, http: { body: "email", status: 200 } },
+    };
+
+    for (const body of [
+      `<p>#recall:${token("steps.http.body")}/fallback:x#</p>`,
+      `<p>#recall:${token("payload.email")}/fallback:x#</p>`,
+      `<p>#recall:em${token("payload.tail")}/fallback:x#</p>`,
+      `<p>#recall:${token("payload.empty")}email/fallback:x#</p>`,
+      `<p>#recall:${token("payload.missing", "email")}/fallback:x#</p>`,
+    ]) {
+      expect(renderWorkflowEmailBody(body, bareValue)).not.toMatch(recallToken);
+    }
+    expect(renderWorkflowEmailBody(`<p>#recall:${token("steps.http.body")}/fallback:x#</p>`, bareValue)).toBe(
+      `<p>#recall:${WORKFLOW_EMAIL_VALUE_BOUNDARY}email/fallback:x#</p>`
+    );
+  });
+
+  test("a value away from an open tag goes in without a boundary", () => {
+    const plain: TWorkflowRunContext = { ...context, payload: { name: "Ada" } };
+
+    expect(
+      renderWorkflowEmailBody(`<p>Hi ${token("payload.name")}, #recall: ${token("payload.name")}</p>`, plain)
+    ).toBe("<p>Hi Ada, #recall: Ada</p>");
+    expect(renderWorkflowEmailBody(`<p>${token("response.q1")}${token("payload.name")}</p>`, plain)).toBe(
+      `<p>${token("q1")}Ada</p>`
+    );
   });
 
   test("an escaped value holds neither # nor :, the characters a recall tag is made of", () => {
