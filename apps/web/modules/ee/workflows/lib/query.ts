@@ -5,7 +5,12 @@ import type {
   TWorkflowSortBy,
   TWorkflowStatus,
 } from "@formbricks/workflows";
-import type { TWorkflowListPage, TWorkflowRunListFilters, TWorkflowRunListPage } from "./api-client";
+import type {
+  TWorkflowEmailPreviewRequest,
+  TWorkflowListPage,
+  TWorkflowRunListFilters,
+  TWorkflowRunListPage,
+} from "./api-client";
 
 export interface TWorkflowListKeyInput {
   workspaceId: string;
@@ -30,6 +35,9 @@ export const workflowKeys = {
   /** The trigger survey's responses for the Test run picker; keyed by survey so a new one refetches. */
   testResponses: (workflowId: string, surveyId: string) =>
     [...workflowKeys.detail(workflowId), "test-responses", surveyId] as const,
+  /** A Send email step's Preview, keyed by what it renders (ENG-7915). */
+  emailPreview: (workflowId: string, input: TWorkflowEmailPreviewRequest) =>
+    [...workflowKeys.detail(workflowId), "email-preview", input] as const,
 };
 
 export function flattenWorkflowPages(data?: InfiniteData<TWorkflowListPage>): TWorkflowListItem[] {

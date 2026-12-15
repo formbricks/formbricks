@@ -2,9 +2,11 @@ import { Container, Heading, Text } from "react-email";
 import { EmailButton } from "../../src/components/email-button";
 import { EmailFooter } from "../../src/components/email-footer";
 import { EmailTemplate } from "../../src/components/email-template";
+import { cn } from "../../src/lib/cn";
 import { exampleData } from "../../src/lib/example-data";
 import { t as mockT } from "../../src/lib/mock-translate";
 import { TEmailTemplateLegalProps } from "../../src/types/email";
+import { TResolvedEmailStyle } from "../../src/types/email-style";
 import { TFunction } from "../../src/types/translations";
 
 interface LinkSurveyEmailProps extends TEmailTemplateLegalProps {
@@ -12,6 +14,8 @@ interface LinkSurveyEmailProps extends TEmailTemplateLegalProps {
   readonly surveyLink: string;
   readonly logoUrl?: string;
   readonly hideLogo?: boolean;
+  /** The survey's kit look. A styled verification email is a respondent email: it has no sign-off. */
+  readonly emailStyle?: TResolvedEmailStyle;
   readonly t?: TFunction;
 }
 
@@ -20,22 +24,33 @@ export function LinkSurveyEmail({
   surveyLink,
   logoUrl,
   hideLogo,
+  emailStyle,
   t = mockT,
   ...legalProps
 }: LinkSurveyEmailProps): React.JSX.Element {
+  const cardText = emailStyle ? { color: emailStyle.cardTextColor } : undefined;
+
   return (
-    <EmailTemplate logoUrl={logoUrl} hideLogo={hideLogo} t={t} {...legalProps}>
+    <EmailTemplate logoUrl={logoUrl} hideLogo={hideLogo} emailStyle={emailStyle} t={t} {...legalProps}>
       <Container>
-        <Heading>{t("emails.verification_email_hey")}</Heading>
-        <Text className="text-sm">{t("emails.verification_email_thanks")}</Text>
-        <Text className="text-sm">{t("emails.verification_email_to_fill_survey")}</Text>
-        <EmailButton href={surveyLink} label={t("emails.verification_email_take_survey")} />
+        <Heading style={cardText}>{t("emails.verification_email_hey")}</Heading>
+        <Text className="text-sm" style={cardText}>
+          {t("emails.verification_email_thanks")}
+        </Text>
+        <Text className="text-sm" style={cardText}>
+          {t("emails.verification_email_to_fill_survey")}
+        </Text>
+        <EmailButton
+          href={surveyLink}
+          label={t("emails.verification_email_take_survey")}
+          emailStyle={emailStyle}
+        />
         {surveyName ? (
-          <Text className="text-sm text-slate-400">
+          <Text className={cn("text-sm", !cardText && "text-slate-400")} style={cardText}>
             {t("emails.verification_email_survey_name")}: {surveyName}
           </Text>
         ) : null}
-        <EmailFooter t={t} />
+        {emailStyle ? null : <EmailFooter t={t} />}
       </Container>
     </EmailTemplate>
   );

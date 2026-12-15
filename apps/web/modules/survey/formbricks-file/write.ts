@@ -1,8 +1,8 @@
 import "server-only";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { surveyToV3Targeting } from "@/app/api/v3/surveys/distribution";
+import { surveyToV3TargetingFilters } from "@/app/api/v3/surveys/distribution";
 import { getV3SurveyLanguages } from "@/app/api/v3/surveys/language";
-import { DEFAULT_V3_SURVEY_LANGUAGE } from "@/app/api/v3/surveys/schemas";
+import { DEFAULT_V3_SURVEY_LANGUAGE, type TV3SurveyFilterTargeting } from "@/app/api/v3/surveys/schemas";
 import {
   type TV3SurveyResourceVisibility,
   serializeV3SurveyResource,
@@ -39,9 +39,16 @@ type TServerOwnedSurveyField =
   | "customCss"
   | "brandKitId";
 
-/** The survey as a Formbricks file carries it: the v3 create body without `workspaceId`. */
-export type TFormbricksFileSurvey = Omit<TV3SurveyResource, TServerOwnedSurveyField | "languages"> & {
+/**
+ * The survey as a Formbricks file carries it: the v3 create body without `workspaceId`. Its targeting is
+ * always filters: a saved segment's id means nothing in the workspace the file is imported into.
+ */
+export type TFormbricksFileSurvey = Omit<
+  TV3SurveyResource,
+  TServerOwnedSurveyField | "languages" | "targeting"
+> & {
   languages: { code: string; default: boolean; enabled: boolean }[];
+  targeting?: TV3SurveyFilterTargeting;
 };
 
 /** A Formbricks file in the format this instance writes, as it is saved. */
@@ -62,9 +69,9 @@ export type TFormbricksFile = {
  * targeting; the caller looks the definitions up in the survey's workspace.
  */
 export const getFormbricksFileAttributeKeys = (survey: TSurvey): string[] =>
-  survey.type === "app" ? collectV3TargetingAttributeKeys(surveyToV3Targeting(survey).filters) : [];
+  survey.type === "app" ? collectV3TargetingAttributeKeys(surveyToV3TargetingFilters(survey)) : [];
 
-const toFileSurvey = (resource: TV3SurveyResource): TFormbricksFileSurvey => {
+const toFileSurvey = (resource: TV3SurveyResource, survey: TSurvey): TFormbricksFileSurvey => {
   const {
     id: _id,
     workspaceId: _workspaceId,
@@ -78,6 +85,7 @@ const toFileSurvey = (resource: TV3SurveyResource): TFormbricksFileSurvey => {
     customCss: _customCss,
     brandKitId: _brandKitId,
     languages,
+    targeting,
     ...document
   } = resource;
 
@@ -85,6 +93,8 @@ const toFileSurvey = (resource: TV3SurveyResource): TFormbricksFileSurvey => {
   // so the file carries it in `references.languages` instead.
   return {
     ...document,
+    // A survey on a saved segment carries the segment's filters, so its targeting survives the move (ENG-7746).
+    ...(targeting === undefined ? {} : { targeting: { filters: surveyToV3TargetingFilters(survey) } }),
     languages: languages.map(({ code, default: isDefault, enabled }) => ({
       code,
       default: isDefault,
@@ -180,7 +190,7 @@ export const writeFormbricksFile = ({
 }): TFormbricksFile => {
   const languageCodes = getV3SurveyLanguages(survey, DEFAULT_V3_SURVEY_LANGUAGE).map(({ code }) => code);
   const resource = serializeV3SurveyResource(survey, visibility, { lang: languageCodes });
-  const document = resolveStorageUrlsInObject(toFileSurvey(resource));
+  const document = resolveStorageUrlsInObject(toFileSurvey(resource, survey));
 
   return {
     $schema: FORMBRICKS_FILE_V1_SCHEMA_URL,

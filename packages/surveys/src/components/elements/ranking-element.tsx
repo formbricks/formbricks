@@ -1,17 +1,19 @@
 import { useMemo, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
 import { Ranking, type RankingOption } from "@formbricks/survey-ui";
-import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
+import { type TResponseChoiceIds, type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyRankingElement } from "@formbricks/types/surveys/elements";
+import { choiceIdsForSelection, resolveChoiceSelection } from "@/lib/choice-selection";
 import { getLocalizedValue } from "@/lib/i18n";
-import { getMaxRanked, rankingValueToSelection, selectionToRankingValue } from "@/lib/ranking";
+import { getMaxRanked, selectionToRankingValue } from "@/lib/ranking";
 import { getUpdatedTtc, useTtc } from "@/lib/ttc";
 import { getShuffledChoicesIds } from "@/lib/utils";
 
 interface RankingElementProps {
   element: TSurveyRankingElement;
   value: string[];
-  onChange: (responseData: TResponseData) => void;
+  onChange: (responseData: TResponseData, choiceIds?: TResponseChoiceIds) => void;
+  collectedChoiceIds?: TResponseChoiceIds[string];
   languageCode: string;
   ttc: TResponseTtc;
   setTtc: (ttc: TResponseTtc) => void;
@@ -25,6 +27,7 @@ export function RankingElement({
   element,
   value,
   onChange,
+  collectedChoiceIds,
   languageCode,
   ttc,
   setTtc,
@@ -39,13 +42,17 @@ export function RankingElement({
 
   useTtc(element.id, ttc, setTtc, startTime, setStartTime, isCurrent);
 
+  // Reshuffle only when the options themselves change, not their labels: piped "Other" text (ENG-7427)
+  // swaps the "other" id for the piped option's id as the respondent types.
+  const choiceIdsKey = JSON.stringify(element.choices.map((choice) => choice.id));
+
   const shuffledChoicesIds = useMemo(() => {
     if (element.shuffleOption) {
       return getShuffledChoicesIds(element.choices, element.shuffleOption);
     }
     return element.choices.map((choice) => choice.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [element.shuffleOption, element.choices.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reshuffle only when the option ids change
+  }, [element.shuffleOption, choiceIdsKey]);
 
   const elementChoices = useMemo(() => {
     if (!element.choices.length) {
@@ -75,15 +82,19 @@ export function RankingElement({
   const otherOptionId = element.choices.some((choice) => choice.id === "other") ? "other" : undefined;
 
   // Stored value is labels in rank order, with the "Other" slot holding the respondent's own text.
-  const { selectedIds, otherValue } = useMemo(
-    () => rankingValueToSelection(Array.isArray(value) ? value : [], options, otherOptionId),
-    [value, options, otherOptionId]
+  const selection = useMemo(
+    () =>
+      resolveChoiceSelection(Array.isArray(value) ? value : [], options, otherOptionId, collectedChoiceIds),
+    [value, options, otherOptionId, collectedChoiceIds]
   );
+  const { selectedIds, otherValue } = selection;
 
-  const updateValue = (nextSelectedIds: string[], nextOtherValue: string) => {
-    onChange({
-      [element.id]: selectionToRankingValue(nextSelectedIds, options, otherOptionId, nextOtherValue),
-    });
+  const updateValue = (nextSelectedIds: string[], nextOtherValue: string, authoredOther = false) => {
+    const keptIds = nextSelectedIds.filter((id) => options.some((option) => option.id === id));
+    onChange(
+      { [element.id]: selectionToRankingValue(keptIds, options, otherOptionId, nextOtherValue) },
+      { [element.id]: choiceIdsForSelection(selection, keptIds, authoredOther ? otherOptionId : undefined) }
+    );
 
     const updatedTtcObj = getUpdatedTtc(ttc, element.id, performance.now() - startTime);
     setTtc(updatedTtcObj);
@@ -96,7 +107,7 @@ export function RankingElement({
   };
 
   const handleOtherValueChange = (nextOtherValue: string) => {
-    updateValue(selectedIds, nextOtherValue);
+    updateValue(selectedIds, nextOtherValue, true);
   };
 
   const otherOptionPlaceholder = element.otherOptionPlaceholder

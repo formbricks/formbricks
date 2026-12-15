@@ -1,8 +1,9 @@
 import "server-only";
+import type { Prisma } from "@formbricks/database/prisma";
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TSegment } from "@formbricks/types/segment";
 import { getOrganization } from "@/lib/organization/service";
-import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { type TSurveyActorContext, resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import {
   assertSegmentSurveyFiltersVisible,
   isPrivateSegmentOfHiddenSurvey,
@@ -41,10 +42,26 @@ export const assertCanTargetWithSegment = async (
   organizationId: string,
   segment: Pick<TSegment, "id" | "filters" | "isPrivate" | "surveys">,
   workspaceId: string
+): Promise<void> =>
+  assertActorCanTargetWithSegment(
+    await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
+    segment,
+    workspaceId
+  );
+
+/**
+ * {@link assertCanTargetWithSegment} for a caller whose visibility context is already resolved: a user or
+ * an API key (the v3 survey PATCH, ENG-7746). The one rule both entry points apply.
+ */
+export const assertActorCanTargetWithSegment = async (
+  actor: TSurveyActorContext,
+  segment: Pick<TSegment, "id" | "filters" | "isPrivate" | "surveys">,
+  workspaceId: string,
+  /** The caller's transaction, when the check runs inside one: its reads go through it. */
+  client?: Prisma.TransactionClient
 ): Promise<void> => {
-  const actor = await resolveSurveyActorContext({ type: "user", id: userId }, organizationId);
-  if (await isPrivateSegmentOfHiddenSurvey(segment, actor)) {
+  if (await isPrivateSegmentOfHiddenSurvey(segment, actor, client)) {
     throw new ResourceNotFoundError("segment", segment.id);
   }
-  await assertSegmentSurveyFiltersVisible(segment.filters, workspaceId, actor, segment.id);
+  await assertSegmentSurveyFiltersVisible(segment.filters, workspaceId, actor, segment.id, client);
 };

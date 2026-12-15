@@ -36,11 +36,11 @@ describe("listDashboardViewerWorkspacesForUser", () => {
     vi.mocked(getIsDashboardViewerRoleEnabled).mockImplementation(async (id) => id !== "org-3");
     vi.mocked(lookupAuthorizedWorkspaceIds).mockResolvedValue(["ws-1", "ws-2"]);
     vi.mocked(prisma.workspace.findMany).mockResolvedValue([
-      { id: "ws-1", name: "A", organizationId: "org-1" },
+      { id: "ws-1", name: "A", organizationId: "org-1", contactDirectoryId: "dir-1" },
     ] as never);
 
     await expect(listDashboardViewerWorkspacesForUser("user-1")).resolves.toEqual([
-      { id: "ws-1", name: "A", organizationId: "org-1" },
+      { id: "ws-1", name: "A", organizationId: "org-1", contactDirectoryId: "dir-1" },
     ]);
 
     expect(lookupAuthorizedWorkspaceIds).toHaveBeenCalledTimes(1);

@@ -7,6 +7,7 @@ import {
 } from "@formbricks/workflows";
 import { HttpResponseFieldsCard } from "@/modules/ee/workflows/components/inspector/http-request-response-fields";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
+import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/components/workflow-email-authoring-context";
 import { useWorkflowSamples } from "@/modules/ee/workflows/hooks/use-workflow-webhook";
 import { getStepResponseSamples } from "@/modules/ee/workflows/lib/workflow-samples";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
@@ -32,6 +33,15 @@ export const HttpResponseSection = ({
   const samples = useWorkflowSamples({ workflowId, enabled: canReadSamples });
   const { expected, lastTest } = getStepResponseSamples(samples.data, node.id);
   const isWaiting = node.config.responseMode === "wait";
+  // The configured timeout (`WORKFLOW_HTTP_REQUEST_TIMEOUT_MS`), which the editor's server context reads.
+  const timeoutSeconds = useWorkflowEmailAuthoringContext()?.httpRequestTimeoutSeconds;
+  let responseHelp: string | null = t("workspace.workflows.http_request_dont_wait_help");
+  if (isWaiting) {
+    responseHelp =
+      timeoutSeconds === undefined
+        ? null
+        : t("workspace.workflows.http_request_wait_help", { seconds: timeoutSeconds });
+  }
 
   return (
     <>
@@ -46,11 +56,7 @@ export const HttpResponseSection = ({
           ]}
           onChange={onModeChange}
         />
-        <p className="text-xs text-slate-500">
-          {isWaiting
-            ? t("workspace.workflows.http_request_wait_help")
-            : t("workspace.workflows.http_request_dont_wait_help")}
-        </p>
+        {responseHelp ? <p className="text-xs text-slate-500">{responseHelp}</p> : null}
       </InspectorCard>
       {isWaiting && canReadSamples ? (
         <HttpResponseFieldsCard

@@ -26,8 +26,9 @@ import { type TWebhookDeliveryOutcome, recordWebhookDeliveryOutcome } from "./we
  * parity test and a literal key-list test, and a new response column does not slip in unannounced. The
  * additions are `outcome` (ENG-6780), always present and `null` when unset, including for a job queued
  * before the column existed, `dataByQuestionCode` (ENG-6784), absent only for a job queued before
- * `survey.questionCodes` existed, and `calBookingsByQuestionId`, present only when the response holds a
- * Cal.com booking.
+ * `survey.questionCodes` existed, `calBookingsByQuestionId`, present only when the response holds a
+ * Cal.com booking, and `inviteId` (ADR 0079), always present and `null` when the response came from no
+ * survey invite, including for a job queued before the key existed.
  */
 export const buildWebhookDeliveryBody = (data: TWebhookDeliveryJobData): string => {
   const resolvedData = resolveStorageUrlsInObject(data.response.data);
@@ -39,6 +40,7 @@ export const buildWebhookDeliveryBody = (data: TWebhookDeliveryJobData): string 
     data: {
       ...data.response,
       outcome: data.response.outcome ?? null,
+      inviteId: data.inviteId ?? null,
       data: resolvedData,
       ...(questionCodes ? { dataByQuestionCode: buildDataByQuestionCode(resolvedData, questionCodes) } : {}),
       // What a Cal.com element reported, beside the unchanged "booked" in `data` (see `extractCalBookings`).

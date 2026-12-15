@@ -1,0 +1,177 @@
+get:
+  operationId: listSegmentsV3
+  summary: List segments
+  description: |
+    Returns a contact directory's shared segments, searched, sorted and counted on the server, whichever
+    linked workspace made them. Private segments (survey-local targeting drafts) are never listed.
+    Addressed by the contact directory (`contactDirectoryId` from `GET /api/v3/workspaces`): read on any
+    workspace linked to the directory reaches its contents, as in the app. The Contact directories
+    permission alone gives no contents. An unknown directory, a directory with no linked workspace and
+    one you can't reach all answer **403**.
+
+    A segment's `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked
+    workspaces the caller can read, and only those the caller may see. The `surveyIds` of its
+    survey-interaction filters follow the same rule, with one exception: they also keep, by id only, the
+    surveys of linked workspaces the caller can't read, since a shared segment can target them. Any other
+    survey id is taken out. Requires the Contacts entitlement (**403** without it). The cursor is bound to
+    `sortBy` and `filter[title][contains]`; changing either while paging → **400** naming `cursor`. Unknown query
+    parameters → **400**. `x-api-key` or a Bearer token.
+  tags:
+    - V3 Segments
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+    - in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 250
+        default: 50
+      description: Page size (max 250).
+    - in: query
+      name: cursor
+      schema:
+        type: string
+      description: Opaque cursor returned as `meta.nextCursor` from the previous page.
+    - in: query
+      name: includeTotalCount
+      schema:
+        type: boolean
+        default: false
+      description: >
+        Whether to calculate `meta.totalCount`. Send `true` on the first page to get the count; when
+        omitted or `false` the count query is skipped and `meta.totalCount` is `null`.
+    - in: query
+      name: filter[title][contains]
+      schema:
+        type: string
+        maxLength: 512
+      description: Case-insensitive substring match on the segment title.
+    - in: query
+      name: sortBy
+      schema:
+        type: string
+        enum:
+          - -updatedAt
+          - -createdAt
+          - title
+        default: -updatedAt
+      description: "`-updatedAt` (default), `-createdAt` (both newest first) or `title` (A–Z)."
+  responses:
+    "200":
+      description: Segments retrieved successfully
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+              - meta
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: ../components/schemas/SegmentResource.yml
+              meta:
+                $ref: ../components/schemas/CountedListMeta.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+post:
+  operationId: createSegmentV3
+  summary: Create a segment
+  description: >
+    Creates a shared segment in the contact directory (see `CreateSegmentRequest`); every workspace
+    linked to the directory can target surveys with it. Write on any workspace linked to the directory;
+    an unknown directory, a directory with no linked workspace and one you can't write all answer
+    **403**. Requires the Contacts entitlement, which is the app's advanced targeting (**403** without
+    it). Counts against the per-workspace segment write limit the app applies (**429**).
+
+
+    A title another segment of the directory holds answers **409** `segment_title_taken`. Filters that
+    name an attribute key or segment that isn't the directory's answer **422** `invalid_reference`, and
+    filters naming a survey you can't use, or reading one hidden from you, **422**. Not idempotent: a
+    retry after a lost response answers that **409**, but a 409 only means the value is in use: read the
+    existing resource and check it is the one you meant to create.
+  tags:
+    - V3 Segments
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/CreateSegmentRequest.yml
+  responses:
+    "201":
+      description: Segment created
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Location:
+          required: true
+          schema:
+            type: string
+          description: The new segment's URL.
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SegmentResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      $ref: ../components/responses/V3SegmentTitleTaken.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

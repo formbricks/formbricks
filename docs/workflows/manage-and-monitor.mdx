@@ -62,11 +62,20 @@ the table. A Test run is marked with a flask.
 
 | Status        | Meaning                                     |
 | ------------- | ------------------------------------------- |
-| **Queued**    | The run is waiting to start.                |
+| **Queued**    | The run is waiting to start. When your organization already has its maximum number of runs in progress, it shows **Waiting for a free slot** and starts as soon as one finishes. |
 | **Running**   | The workflow is currently executing.        |
 | **Completed** | All required steps finished successfully.   |
 | **Failed**    | The workflow could not finish successfully. |
 | **Canceled**  | The run stopped before it completed.        |
+| **Skipped**   | A [Schedule trigger](/workflows/schedule-trigger#missed-and-skipped-firings)'s firing that started no run, with the reason. It has no steps and is never billed. |
+
+Runs fail with these errors when a limit stops them (see [Limits](/workflows/limits#run-queue)):
+
+| Error                                                        | Meaning                                                                    |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| "Run time limit reached"                                     | The run ran longer than its time limit, 5 minutes by default. Steps before stay as they were; later steps show **Didn't run**. |
+| "The run was interrupted while a step was in progress"       | The server stopped in the middle of a step. That step shows **Outcome unknown** and is never run again: its email or request may have gone out. |
+| "The run waited 24 hours for a free slot and was not executed." | The run waited behind your organization's runs in progress for 24 hours. |
 
 ### Inspect run details and logs
 
@@ -85,15 +94,19 @@ The run details drawer includes:
 - For an If/else, the branch the run took and whether each condition matched
 - For a Switch, the cases it tried and the one it took
 - For a Filter, whether each condition matched and whether the run went on or ended there
-- For an HTTP request, the request it sent, with secret header values shown as `••••••`, and up to 64 KB of the
-  response
+- For an HTTP request, the request it sent, with secret header values and invite links shown as `••••••`, and up
+  to 64 KB of the response
+- For a [Create survey invite](/workflows/create-invite#a-run-never-keeps-the-link) step, what it filled in, the invite's
+  ID and whether this run created it, with the invite link masked
+- For a scheduled run, its **Scheduled time** beside the time it started
 - A link back to the workflow
 
-Each step log has its own status: **Pending**, **Running**, **Succeeded**, **Failed**, or **Skipped**. A failed
-step includes its error to help you identify the configuration or delivery problem.
+Each step log has its own status: **Pending**, **Running**, **Succeeded**, **Failed**, or **Skipped**, a step the
+run's path didn't take. A failed step includes its error to help you identify the configuration or delivery
+problem. A step that was in progress when the run was interrupted shows **Outcome unknown**.
 
-An HTTP request set to **Don't wait** shows **Sending…** while its request is on the way, and then whether it was
-sent or failed. Its outcome never changes the run's status. See [HTTP request](/workflows/http-request#dont-wait).
+An HTTP request set to **Don't wait** shows **Sending…** while its request is on the way or waiting for a free
+slot, and then whether it was sent or failed. Its outcome never changes the run's status. See [HTTP request](/workflows/http-request#dont-wait).
 
 ### Run data retention
 
@@ -103,6 +116,7 @@ workflow, with its status, trigger, version, and start and finish times, so run 
 don't change. Its details drawer then shows **Details deleted after 90 days** in place of its steps.
 
 - [Test runs](/workflows/test-runs) are deleted entirely 7 days after they started.
+- Skipped firings of a [Schedule trigger](/workflows/schedule-trigger) are deleted entirely after 90 days.
 - A Webhook trigger's [last call](/workflows/webhook-trigger) or a Test request response is deleted after 90 days without
   an update.
 

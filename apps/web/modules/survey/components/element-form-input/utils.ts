@@ -148,6 +148,32 @@ export interface TRecallItemRemoval {
 }
 
 /**
+ * The order in which `RecallWrapper` paints a rendered headline: the runs of text, and the `@Label`s it
+ * highlights as recall chips.
+ *
+ * `getRecallItems`/`addRecallItem` blank a label's complete nested tokens in one pass that never rescans
+ * what it inserted, so a label can itself read as a token afterwards (`#recall:a` + `___` +
+ * `/fallback:z#`, ENG-7858). The chip is matched against the label as they normalized it; re-parsing it
+ * here would look up the id its text now spells and drop the chip from text that still shows it. A label
+ * the rendered text does not hold is skipped, and its text stays in the run around it.
+ */
+export type TRecallTextSegment = { kind: "text"; value: string } | { kind: "recall"; value: string };
+
+export const segmentRecallChips = (renderedText: string, labels: readonly string[]): TRecallTextSegment[] => {
+  const segments: TRecallTextSegment[] = [];
+  let remaining = renderedText;
+  for (const label of labels) {
+    const index = remaining.indexOf(`@${label}`);
+    if (index === -1) continue;
+    if (index > 0) segments.push({ kind: "text", value: remaining.substring(0, index) });
+    segments.push({ kind: "recall", value: `@${label}` });
+    remaining = remaining.substring(index + label.length + 1);
+  }
+  if (remaining.length > 0) segments.push({ kind: "text", value: remaining });
+  return segments;
+};
+
+/**
  * Works out which recall items are no longer present in the rendered text, and what the whole
  * removal leaves behind: the remaining items, the fallbacks minus the removed ones, and the text
  * with each removed label stripped.

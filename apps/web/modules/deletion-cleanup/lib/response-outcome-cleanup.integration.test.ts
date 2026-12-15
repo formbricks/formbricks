@@ -282,10 +282,12 @@ describe("response outcome and the Hub (real Postgres, mocked Hub client)", () =
   test("the table refuses an outcome row that names no response or several", async () => {
     const base = { kind: "hubResponseOutcome" as const, organizationId, workspaceId, surveyId };
 
-    await expect(prisma.deletionCleanup.create({ data: { ...base, responseIds: [] } })).rejects.toThrow();
+    await expect(prisma.deletionCleanup.create({ data: { ...base, responseIds: [] } })).rejects.toThrow(
+      /DeletionCleanup_kind_check/
+    );
     await expect(
       prisma.deletionCleanup.create({ data: { ...base, responseIds: ["a", "b"] } })
-    ).rejects.toThrow();
+    ).rejects.toThrow(/DeletionCleanup_kind_check/);
     await expect(
       prisma.deletionCleanup.create({ data: { ...base, responseIds: ["a"] } })
     ).resolves.toBeTruthy();

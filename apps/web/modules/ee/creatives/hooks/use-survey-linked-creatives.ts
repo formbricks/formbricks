@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TSurveyStatus } from "@formbricks/types/surveys/types";
 import { useCreativesAccess } from "../components/creatives-access-provider";
-import { isCreativesVisible } from "../lib/access-rules";
+import { hasCreatives } from "../lib/access-rules";
 import {
   type TSurveyLinkedCreative,
   type TSurveyStatusChangePlan,
@@ -42,7 +42,7 @@ export const useSurveyLinkedCreatives = ({
   enabled?: boolean;
   initialData?: TSurveyLinkedCreative[];
 }): TSurveyLinkedCreative[] => {
-  const isVisible = isCreativesVisible(useCreativesAccess());
+  const isVisible = hasCreatives(useCreativesAccess());
   const { data } = useQuery({
     ...surveyLinkedCreativesQuery({ workspaceId, surveyId }),
     enabled: enabled && isVisible,
@@ -75,7 +75,7 @@ export const useSurveyStatusChangeWithCreatives = ({
 }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const isVisible = isCreativesVisible(useCreativesAccess());
+  const isVisible = hasCreatives(useCreativesAccess());
   // The last change asked for stays after the dialog closes, so its copy doesn't change mid-fade.
   const [pending, setPending] = useState<TPendingStatusChange | null>(null);
   const [isOpen, setIsOpen] = useState(false);

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { isDateLiteral } from "./expression-types";
+import { type TExpressionTypeContext, checkExpressionTypes, isDateLiteral } from "./expression-types";
+import type { TExpression } from "./expressions";
 
 describe("isDateLiteral", () => {
   // What the single pattern it replaced accepted: a day, then optionally a time with optional seconds
@@ -28,5 +29,22 @@ describe("isDateLiteral", () => {
 
   test.each(cases)("%j is a date literal: %s", (value, expected) => {
     expect(isDateLiteral(value)).toBe(expected);
+  });
+});
+
+describe("checkExpressionTypes", () => {
+  const ctx: TExpressionTypeContext = {
+    getElement: () => undefined,
+    getComputedFieldType: () => undefined,
+    getIngestedFieldType: () => undefined,
+    getReservedFieldType: () => undefined,
+  };
+
+  test("a node of a type the schema doesn't know has no type and adds no issue of its own", () => {
+    expect(checkExpressionTypes({ type: "unknown" } as unknown as TExpression, ctx)).toEqual({
+      type: undefined,
+      dateLiteral: false,
+      issues: [],
+    });
   });
 });

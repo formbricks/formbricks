@@ -1,4 +1,7 @@
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
+import type { TResponseCardResource } from "@/app/api/internal/responses/serializers";
+import { serializeResponseCard } from "@/app/api/internal/responses/serializers";
+import type { TContactActivityPage } from "@/modules/ee/contacts/[contactId]/lib/activity-page";
 import type { TCreateContactsFromCSVResult } from "@/modules/ee/contacts/lib/contacts-csv-upload";
 
 /**
@@ -45,3 +48,26 @@ export const serializeContactImport = (result: TCreateContactsFromCSVResult): TC
           invalidValues,
         })),
       };
+
+/**
+ * One page of a contact's activity timeline: its responses as the response card renders them, its displays,
+ * the surveys they reference, and the cursor of the next page (`null`: none). Timestamps travel as ISO
+ * strings; the surveys go as the page loaded them, and the client revives their dates.
+ */
+export type TContactActivityPageResource = {
+  responses: TResponseCardResource[];
+  displays: { id: string; createdAt: string; surveyId: string }[];
+  surveys: unknown[];
+  nextCursor: string | null;
+};
+
+export const serializeContactActivityPage = (page: TContactActivityPage): TContactActivityPageResource => ({
+  responses: page.responses.map(serializeResponseCard),
+  displays: page.displays.map(({ id, createdAt, surveyId }) => ({
+    id,
+    createdAt: createdAt.toISOString(),
+    surveyId,
+  })),
+  surveys: page.surveys,
+  nextCursor: page.nextCursor,
+});

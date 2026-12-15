@@ -152,7 +152,7 @@ export const OTPInput = ({
     // element has value
     const prevInputEl = target.previousElementSibling as HTMLInputElement | null;
 
-    if (prevInputEl && prevInputEl.value === "") {
+    if (prevInputEl?.value === "") {
       return prevInputEl.focus();
     }
 

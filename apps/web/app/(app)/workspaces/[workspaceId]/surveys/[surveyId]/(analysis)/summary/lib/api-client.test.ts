@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   generateExampleResponses,
@@ -18,7 +18,7 @@ const SEGMENT_ID = "clsegment1111111111111111";
 const BASE = `/api/internal/surveys/${SURVEY_ID}`;
 
 const init = () => vi.mocked(global.fetch).mock.calls[0][1];
-const sentBody = () => JSON.parse(String(init()?.body));
+const sentBody = () => requestJsonBody(init());
 
 describe("survey summary API client", () => {
   beforeEach(() => {

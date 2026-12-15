@@ -36,6 +36,35 @@ describe("en-US messages", () => {
     expect(invalid).toEqual([]);
   });
 
+  test("a brand kit's save warning and saved toast leave out a count of zero", () => {
+    const { save_applies: applies, saved } = enUS.workspace.settings.brand_kits.editor;
+    const counts = [
+      [0, 1],
+      [2, 0],
+      [1, 0],
+      [2, 1],
+    ] as const;
+
+    expect(
+      counts.map(([surveyCount, workflowCount]) => parse(applies).format({ surveyCount, workflowCount }))
+    ).toEqual([
+      "Saving changes affects 1 workflow",
+      "Saving changes affects 2 surveys",
+      "Saving changes affects 1 survey",
+      "Saving changes affects 2 surveys and 1 workflow",
+    ]);
+    expect(
+      counts.map(([surveyCount, workflowCount]) =>
+        parse(saved).format({ total: surveyCount + workflowCount, surveyCount, workflowCount })
+      )
+    ).toEqual([
+      "Brand kit saved. 1 workflow uses it.",
+      "Brand kit saved. 2 surveys use it.",
+      "Brand kit saved. 1 survey uses it.",
+      "Brand kit saved. 2 surveys and 1 workflow use it.",
+    ]);
+  });
+
   test("interpolates the API key label into the row's accessible name", () => {
     expect(parse(enUS.workspace.api_keys.view_permissions_for).format({ label: "Production" })).toBe(
       "View permissions for Production"

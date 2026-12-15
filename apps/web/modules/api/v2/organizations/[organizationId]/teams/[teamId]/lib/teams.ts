@@ -6,6 +6,7 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { ZTeamUpdateSchema } from "@/modules/api/v2/organizations/[organizationId]/teams/[teamId]/types/teams";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 
@@ -57,10 +58,7 @@ export const deleteTeam = async (
     return ok(deletedTeam);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (
-        error.code === PrismaErrorType.RelatedRecordNotFound ||
-        error.code === PrismaErrorType.RecordNotFound
-      ) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RelatedRecordNotFound, PrismaErrorType.RecordNotFound)) {
         return err({
           type: "not_found",
           details: [{ field: "team", issue: "not found" }],
@@ -99,10 +97,7 @@ export const updateTeam = async (
     return ok(updatedTeam);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (
-        error.code === PrismaErrorType.RelatedRecordNotFound ||
-        error.code === PrismaErrorType.RecordNotFound
-      ) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RelatedRecordNotFound, PrismaErrorType.RecordNotFound)) {
         return err({
           type: "not_found",
           details: [{ field: "team", issue: "not found" }],

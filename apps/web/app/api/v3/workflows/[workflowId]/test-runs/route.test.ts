@@ -44,6 +44,7 @@ vi.mock("@/app/api/v3/lib/auth", async (importOriginal) => ({
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getIsWorkflowsEnabled: mocks.getIsWorkflowsEnabled,
+  getIsContactsEnabled: async () => false,
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: mocks.queueAuditEvent }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: async () => "org_1" }));
@@ -75,14 +76,21 @@ vi.mock("@/lib/organization/service", () => ({
 }));
 vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMemberEmails: async () => new Set() }));
 vi.mock("@/modules/email/lib/email-actor", () => ({ resolveEmailActorUserId: async () => null }));
+// Each Send email step's brand kit is read from Postgres (send-email-styles.test.ts); any style does here.
+vi.mock("@/modules/ee/workflows/lib/runner/send-email-styles", () => ({
+  loadSendEmailStyles: async ({ definition }: { definition: { nodes: { id: string }[] } }) =>
+    new Map(
+      definition.nodes.map((node) => [
+        node.id,
+        { style: {}, brandKit: { id: "clkitretail0000000000001", name: "Retail Banking" } },
+      ])
+    ),
+}));
 vi.mock("@/lib/response/service", () => ({ getResponse: mocks.getResponse }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
 // Survey visibility (ENG-3282): an organization administrator sees every survey; anyone else not the
 // surveys listed in `db.hiddenSurveyIds`.
 vi.mock("@/lib/authorization", () => ({ can: mocks.isOrganizationAdmin }));
-vi.mock("@/modules/ee/workflows/lib/survey-link-surveys", () => ({
-  getWorkflowSurveyLinkSurveys: async () => [],
-}));
 vi.mock("@/modules/ee/workflows/lib/secret-headers/workflow-secret-store", () => ({
   loadWorkflowSecretValues: async () => new Map(),
   workflowSecretStore: {},
@@ -365,7 +373,7 @@ describe("POST /api/v3/workflows/{workflowId}/test-runs", () => {
           kind: "send_email",
           recipient: "ana@example.com",
           subject: "Welcome to Pro",
-          surveyLink: null,
+          brandKit: { id: "clkitretail0000000000001", name: "Retail Banking" },
         },
       }),
       expect.objectContaining({
@@ -514,7 +522,12 @@ describe("POST /api/v3/workflows/{workflowId}/test-runs for a Response completed
       visibilityVersion: 1,
       visibilityProjectedVersion: 1,
     });
-    mocks.getResponse.mockResolvedValue({ id: RESPONSE_ID, surveyId: SURVEY_ID, data: { nps: 9 } });
+    mocks.getResponse.mockResolvedValue({
+      id: RESPONSE_ID,
+      surveyId: SURVEY_ID,
+      data: { nps: 9 },
+      variables: {},
+    });
   });
 
   test("runs the draft against a response of its survey and saves it as a Test run of that response", async () => {

@@ -1,7 +1,9 @@
+import { getInstantOfWallClock, getWallClock } from "@formbricks/workflows";
 import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
 
-// Pure helpers behind DateTimePicker. Everything works in the editor's own time zone (the
-// browser's), which is the product rule for creative schedules; values leave as `Date` instants.
+// Pure helpers behind DateTimePicker. The calendar and the time field work on local `Date`s: in the
+// editor's own time zone (the browser's) by default, the product rule for creative schedules, or on a
+// given zone's wall clock (`toZonedWallDate` / `fromZonedWallDate`). Values leave as `Date` instants.
 
 export interface TTimeParts {
   hours: number;
@@ -148,6 +150,29 @@ export const resolveDefaultDay = (now: Date, minDate?: Date): Date => {
 /** Whether `day` is a calendar day before `minDate`'s day; the time of day on either is ignored. */
 export const isBeforeDay = (day: Date, minDate?: Date): boolean =>
   minDate !== undefined && startOfDay(day).getTime() < startOfDay(minDate).getTime();
+
+/**
+ * `instant` as a local `Date` showing `timeZone`'s wall clock, for a picker set to that zone. The
+ * wall-clock engine is the one workflow schedules use (a time shown twice is its first occurrence).
+ */
+export const toZonedWallDate = (instant: Date, timeZone: string): Date => {
+  const wall = getWallClock(instant, timeZone);
+  return new Date(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
+};
+
+/** The instant a local `Date` picked on `timeZone`'s wall clock stands for (seconds dropped). */
+export const fromZonedWallDate = (wall: Date, timeZone: string): Date =>
+  getInstantOfWallClock(
+    {
+      year: wall.getFullYear(),
+      month: wall.getMonth() + 1,
+      day: wall.getDate(),
+      hour: wall.getHours(),
+      minute: wall.getMinutes(),
+      second: 0,
+    },
+    timeZone
+  );
 
 /** The IANA zone the editor works in, named next to the fields ("Times in America/New_York"). */
 export const getEditorTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;

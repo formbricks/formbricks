@@ -1,6 +1,8 @@
 import { buildEmbeddedLookup } from "@formbricks/types/embedded-data-resolver";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TResponseData, type TResponseVariables } from "@formbricks/types/responses";
+import { OTHER_OPTION_ID } from "@formbricks/types/surveys/codes";
+import { getPipedOtherText, withPipedOtherAnswer } from "@formbricks/types/surveys/other-text-piping";
 import type { TPreselections } from "@formbricks/types/surveys/preselect-answer";
 import {
   type TBlockVisibility,
@@ -101,7 +103,7 @@ const getVisibility = (
   // The page's own questions are not passed yet while it is shown (P71): a show-if on one of them
   // waits for its answer, and "is skipped" can't hold before the respondent leaves the page.
   const onThisPage = new Set(block.elements.map((element) => element.id));
-  return getBlockVisibility(
+  const visibility = getBlockVisibility(
     block,
     input.responseData,
     (group, data) =>
@@ -116,7 +118,38 @@ const getVisibility = (
       ),
     createDropOptionAnswers(selectedLanguage)
   );
+  return withPipedOtherAnswers(survey, block, visibility, selectedLanguage);
 };
+
+/**
+ * ENG-7427: a shown question whose "Other" shows text piped from an earlier question keeps its answer
+ * in step with that text. When the respondent goes back and changes the text in the source, the
+ * piped option they picked here follows it.
+ */
+const withPipedOtherAnswers = (
+  survey: TJsWorkspaceStateSurvey,
+  block: TSurveyBlock,
+  visibility: TPageVisibility,
+  selectedLanguage: string
+): TPageVisibility => {
+  let data = visibility.data;
+  for (const element of block.elements) {
+    const value = data[element.id];
+    if (value === undefined || !visibility.visibleElementIds.includes(element.id)) continue;
+    if (visibility.optionsNotShown[element.id]?.choices?.includes(OTHER_OPTION_ID)) continue;
+    if (!("choices" in element)) continue;
+    const pipedText = getPipedOtherText(survey.blocks, element, data, selectedLanguage);
+    const next = withPipedOtherAnswer(element, value, pipedText, selectedLanguage);
+    if (next !== value) data = { ...data, [element.id]: next as TResponseData[string] };
+  }
+  return data === visibility.data ? visibility : { ...visibility, data };
+};
+
+/** The answers of the page's shown questions that the page rewrote: options dropped, Other text piped. */
+const getRewrittenAnswerIds = (responseData: TResponseData, page: TPageVisibility): string[] =>
+  page.visibleElementIds.filter(
+    (elementId) => responseData[elementId] !== undefined && page.data[elementId] !== responseData[elementId]
+  );
 
 /**
  * What the page for `blockId` shows right now: re-evaluated by the renderer whenever an answer
@@ -139,16 +172,15 @@ export const getPageVisibility = (input: TPageVisibilityInput): TPageVisibility 
 
 /**
  * The answers a page is rendered with (ENG-6937): `responseData`, with each shown element's answer
- * without the options the page no longer offers, so a stale pick is neither shown nor validated. The
- * submit then sends the answer without them (`advanceFromBlock`).
+ * without the options the page no longer offers, so a stale pick is neither shown nor validated, and
+ * with piped Other text brought up to date (ENG-7427). The submit then sends the answer as rewritten
+ * (`advanceFromBlock`).
  */
 export const getPageAnswers = (responseData: TResponseData, page: TPageVisibility): TResponseData => {
   let answers = responseData;
-  for (const elementId of Object.keys(page.optionsNotShown)) {
+  for (const elementId of getRewrittenAnswerIds(responseData, page)) {
     const value = page.data[elementId];
-    if (value !== undefined && value !== responseData[elementId]) {
-      answers = { ...answers, [elementId]: value };
-    }
+    if (value !== undefined) answers = { ...answers, [elementId]: value };
   }
   return answers;
 };
@@ -332,10 +364,9 @@ export const advanceFromBlock = (input: TAdvanceFromBlockInput): TAdvanceFromBlo
     optionsNotShown = page.optionsNotShown;
     submittedData = dropAnswers(input.submittedData, hiddenElementIds);
     // ENG-6937: an answer that picks options the page no longer offers goes out without them.
-    for (const elementId of Object.keys(optionsNotShown)) {
-      if (data[elementId] !== undefined && page.data[elementId] !== data[elementId]) {
-        submittedData = { ...submittedData, [elementId]: page.data[elementId] };
-      }
+    // ENG-7427: an answer that picked piped Other text goes out with the text the source now holds.
+    for (const elementId of getRewrittenAnswerIds(data, page)) {
+      submittedData = { ...submittedData, [elementId]: page.data[elementId] };
     }
     data = page.data;
 

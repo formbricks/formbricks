@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError, ValidationError } from "@formbricks/types/errors";
 import type { TBaseFilters, TSegmentCreateInput } from "@formbricks/types/segment";
-import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
+import {
+  createDefaultAttributeKeys,
+  createWorkspaceWithContactDirectory,
+} from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import { SegmentSurveysChangedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
@@ -68,6 +71,8 @@ beforeEach(async () => {
     organization.id,
     "ENG-6956 Workspace"
   ));
+  // The filters name `email`, a key every directory the app creates has.
+  await createDefaultAttributeKeys(directoryId);
 
   const createSurvey = async (name: string) =>
     (

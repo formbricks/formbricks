@@ -36,6 +36,7 @@ describe("listSegments", () => {
     );
 
     const result = await listSegments({
+      contactDirectoryId: "dir_1",
       workspaceId: "ws_1",
       limit: 20,
       search: "",
@@ -43,20 +44,30 @@ describe("listSegments", () => {
     });
 
     expect(result.meta).toEqual(meta);
-    expect(result.data[0]).toMatchObject({ id: "seg_1", title: "Power users" });
+    // The viewing workspace: the API sends none, since a segment belongs to its directory.
+    expect(result.data[0]).toMatchObject({ id: "seg_1", title: "Power users", workspaceId: "ws_1" });
     expect(result.data[0].createdAt).toEqual(new Date("2026-10-01T10:00:00.000Z"));
     expect(result.data[0].updatedAt).toEqual(new Date("2026-10-02T11:00:00.000Z"));
   });
 
-  test("sends workspace, limit and sort, and leaves out a blank search and the cursor on page one, and asks for the count", async () => {
+  test("addresses the directory, sends limit and sort, and leaves out a blank search and the cursor on page one, and asks for the count", async () => {
     const fetchMock = stubFetch(jsonResponse({ data: [], meta }));
     const signal = new AbortController().signal;
 
-    await listSegments({ workspaceId: "ws_1", limit: 20, search: "   ", sortBy: "title", signal });
+    await listSegments({
+      contactDirectoryId: "dir_1",
+      workspaceId: "ws_1",
+      limit: 20,
+      search: "   ",
+      sortBy: "title",
+      signal,
+    });
 
-    expect((fetchMock.mock.calls[0][0] as string).startsWith("/api/v3/segments?")).toBe(true);
+    expect(
+      (fetchMock.mock.calls[0][0] as string).startsWith("/api/v3/contact-directories/dir_1/segments?")
+    ).toBe(true);
     const params = requestedParams(fetchMock);
-    expect(params.get("workspaceId")).toBe("ws_1");
+    expect(params.has("workspaceId")).toBe(false);
     expect(params.get("limit")).toBe("20");
     expect(params.get("sortBy")).toBe("title");
     expect(params.has("filter[title][contains]")).toBe(false);
@@ -69,6 +80,7 @@ describe("listSegments", () => {
     const fetchMock = stubFetch(jsonResponse({ data: [], meta }));
 
     await listSegments({
+      contactDirectoryId: "dir_1",
       workspaceId: "ws_1",
       limit: 20,
       cursor: "cur_2",
@@ -91,7 +103,13 @@ describe("listSegments", () => {
     );
 
     await expect(
-      listSegments({ workspaceId: "ws_1", limit: 20, search: "", sortBy: "bogus" })
+      listSegments({
+        contactDirectoryId: "dir_1",
+        workspaceId: "ws_1",
+        limit: 20,
+        search: "",
+        sortBy: "bogus",
+      })
     ).rejects.toMatchObject({ name: "V3ApiError", status: 422, message: "Invalid sortBy" });
   });
 });

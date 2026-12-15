@@ -121,13 +121,11 @@ export const WorkspaceCustomCssCard = ({
       </Alert>
     );
   } else if (mode === "clear-only") {
-    notice = <CustomCssPlanNotice billingHref={access.billingHref} hasSavedCss />;
+    notice = <CustomCssPlanNotice hasSavedCss />;
   }
   // Nothing saved and no plan for it: there is nothing to show or clear, only the upgrade.
   const lockedContent =
-    mode === "clear-only" && !resource?.customCss ? (
-      <CustomCssPlanNotice billingHref={access.billingHref} hasSavedCss={false} />
-    ) : undefined;
+    mode === "clear-only" && !resource?.customCss ? <CustomCssPlanNotice hasSavedCss={false} /> : undefined;
 
   if (editor.isLoading || editor.loadError) {
     return (

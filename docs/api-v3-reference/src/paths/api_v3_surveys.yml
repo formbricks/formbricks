@@ -168,12 +168,16 @@ get:
       description: Surveys retrieved successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -226,16 +230,13 @@ post:
     `invalid_params` instead of silently mutating workspace languages.
 
 
-    `blocks[].id` and `variables[].id` are stable public identifiers. They may
-    be omitted on
-
-    create, in which case the server generates cuid2 ids. If the same create
-    request needs to
-
-    reference a block or variable from logic, provide explicit valid ids and use
-    those references
-
-    consistently.
+    Ids are stable public identifiers. Every structural id may be omitted on
+    create and the server generates it: blocks, elements, options, matrix rows
+    and columns, endings, variables, logic rules, conditions, actions and
+    validation rules. Block, ending, variable, logic, condition and action ids
+    use lowercase letters a-z and digits 0-9 only (no capitals, `_` or `-`).
+    If the same request needs to reference something from logic or a jump,
+    send an explicit valid id for it and use that id consistently.
 
 
     For normal sequential surveys, omit `logic` and `logicFallback`.
@@ -443,17 +444,22 @@ post:
       description: Survey created successfully
       headers:
         Location:
+          required: true
           schema:
             type: string
           description: Relative URL of the created survey resource.
           example: /api/v3/surveys/clsv1234567890123456789012
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:

@@ -16,20 +16,26 @@
 // fixed on main. The image Cloud deploys is built from the latest release's
 // `release/X.Y` branch, and the image scanners (AWS Inspector, Oneleet) count a
 // package there at its upstream severity. So a FIXED critical/high runtime npm
-// alert is not closed while that branch's lockfile still resolves a vulnerable
-// version: the ticket stays open, gets the `backport-X.Y` label and one comment
-// naming the versions. It closes on the first run after the backport lands.
+// alert whose branch lockfile still resolves a vulnerable version gets one
+// sub-ticket under its Dependabot ticket: `Backport to release/X.Y: <package>`,
+// with the `backport-X.Y` label, in Todo. The parent stays open while that
+// branch is still vulnerable. The sub-ticket closes through its backport PR
+// (`Fixes`), or the sync closes it once the branch's lockfile is clean; the
+// parent closes on the first sync after that.
 //
-// Older supported release lines (OLDER_SUPPORTED_LINES) are checked the same way but never hold a
-// ticket: a line still in range only gets its `backport-X.Y` label and one comment, because the rule
-// for them is "next regular patch", not "before the ticket closes".
+// Older supported release lines (OLDER_SUPPORTED_LINES) are read only to name
+// them in the backport sub-ticket's text, as information: a line still in range
+// gets no label and no sub-ticket from the sync. A `backport-X.Y` label is the
+// backport scope, which the security owner adds.
 //
-// One run syncs every repository in REPOSITORIES, one after the other; a repository that fails does
-// not stop the others, and the run exits non-zero at the end.
+// One run syncs every repository in REPOSITORIES, one after the other; a
+// repository that fails does not stop the others, and the run exits non-zero at
+// the end.
 //
 // Both passes are idempotent: issues are matched by a stable title prefix
-// (`[Dependabot #<number>]` for formbricks/formbricks, `[Dependabot <repo>#<number>]` for the rest), so
-// re-running never creates duplicates and never re-closes an already-closed ticket.
+// (`[Dependabot #<number>]` for formbricks/formbricks, `[Dependabot <repo>#<number>]`
+// for the rest), so re-running never creates duplicates and never re-closes an
+// already-closed ticket.
 //
 // Env:
 //   DEPENDABOT_ALERTS_TOKEN  token with "Dependabot alerts: read" on EVERY repository in REPOSITORIES
@@ -50,6 +56,7 @@ const DRY_RUN = process.argv.includes("--dry-run");
 
 const LINEAR_TEAM_ID = "272e6dd2-fcab-4270-be37-1626dce35d2c"; // Engineering
 const LINEAR_TRIAGE_STATE_ID = "724f5409-72a6-44ba-a0ad-7f94e025d52f"; // Triage
+const LINEAR_TODO_STATE_ID = "c32c8340-e8f8-48f4-a863-afabe3b19e17"; // Todo
 const LINEAR_VULNERABILITY_LABEL_ID = "98bce5c9-b5ee-4c4e-887f-1756615b20f9"; // vulnerability
 // The Engineering team uses T-shirt estimation, where the estimate is a plain
 // integer the UI renders as a size: 1=XS, 2=S, 3=M, 5=L. We default every
@@ -67,19 +74,21 @@ const PRIORITY_BY_SEVERITY = {
 const LINEAR_API_URL = "https://api.linear.app/graphql";
 const GITHUB_API_ORIGIN = "https://api.github.com";
 
-// Older release lines the gate labels (`backport-X.Y`) without holding tickets open. When a new minor
-// ships, edit this list: add the newly deployed minor's predecessor and drop lines that left support.
-const OLDER_SUPPORTED_LINES = ["release/6.1", "release/6.0", "release/5.4"];
+// Older supported release lines the gate reads: still in range on them is named in the backport
+// sub-ticket's text as information, never labelled or held. When a new minor ships, edit this list:
+// add the newly deployed minor's predecessor and drop lines that left support (6.0 leaves 21 Dec 2026;
+// 5.4 left 26 Nov 2026 and is not read).
+const OLDER_SUPPORTED_LINES = ["release/6.1", "release/6.0"];
 
 // The repositories this job syncs: every one that has Dependabot alerts, in one place.
 //  - `bareTitlePrefix`: tickets are titled `[Dependabot #N]` (formbricks/formbricks, whose tickets predate
 //    the other repositories); every other repository is `[Dependabot <name>#N]`.
 //  - `releaseGate: { olderLines }`: the repository releases from `release/X.Y` branches whose root
 //    pnpm-lock.yaml the gate can read with the automatic token, so it must be public; `olderLines` are the
-//    older branches to label. Not gated: ee, hub and taxonomy release from `main`; ios, android and flutter
-//    have a release branch for their latest tag but no root pnpm-lock.yaml (Package.resolved, Gradle,
-//    pubspec.lock), where the gate would fail closed daily; react-native fits the gate (release/3.3 has
-//    the lockfile) but is not enabled yet.
+//    older supported branches to name in the sub-ticket's text. Not gated: ee, hub and taxonomy release
+//    from `main`; ios, android and flutter have a release branch for their latest tag but no root
+//    pnpm-lock.yaml (Package.resolved, Gradle, pubspec.lock), where the gate would fail closed daily;
+//    react-native fits the gate (release/3.3 has the lockfile) but is not enabled yet.
 // Not synced, on purpose:
 //  - formbricks/infra: Terraform bumps can be destructive, and Bhagya handles that repository's
 //    Dependabot work by hand.
@@ -189,15 +198,24 @@ async function linearRequest(apiKey, query, variables) {
   return json.data;
 }
 
-// Returns the matching issue (id + workflow state) for a `[Dependabot #N]`
-// prefix, or null. Used by both passes: the create pass skips when non-null,
-// the reconcile pass inspects the state before closing.
+// Returns the matching issue (id, workflow state and sub-issues) for a
+// `[Dependabot #N]` prefix, or null. Used by both passes: the create pass skips
+// when non-null, the reconcile pass inspects the state and backport sub-issues
+// before closing.
 async function findIssue(apiKey, titlePrefix) {
   const data = await linearRequest(
     apiKey,
     `query ExistingIssue($teamId: ID!, $prefix: String!) {
       issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
-        nodes { id state { id name type } }
+        nodes {
+          id
+          identifier
+          url
+          state { id name type }
+          children(first: 100) {
+            nodes { id identifier title state { id name type } labels { nodes { name } } }
+          }
+        }
       }
     }`,
     { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
@@ -218,7 +236,16 @@ async function loadTicketIndex(apiKey, stem) {
       apiKey,
       `query TicketIndex($teamId: ID!, $stem: String!, $after: String) {
         issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after) {
-          nodes { id title state { id name type } }
+          nodes {
+            id
+            identifier
+            url
+            title
+            state { id name type }
+            children(first: 100) {
+              nodes { id identifier title state { id name type } labels { nodes { name } } }
+            }
+          }
           pageInfo { hasNextPage endCursor }
         }
       }`,
@@ -282,8 +309,19 @@ async function createIssue(
     priority,
     stateId = LINEAR_TRIAGE_STATE_ID,
     labelIds = [LINEAR_VULNERABILITY_LABEL_ID],
+    parentId,
   }
 ) {
+  const input = {
+    teamId: LINEAR_TEAM_ID,
+    stateId,
+    labelIds,
+    estimate: LINEAR_ESTIMATE_S,
+    title,
+    description,
+    priority,
+  };
+  if (parentId) input.parentId = parentId;
   const data = await linearRequest(
     apiKey,
     `mutation CreateIssue($input: IssueCreateInput!) {
@@ -292,17 +330,7 @@ async function createIssue(
         issue { identifier url }
       }
     }`,
-    {
-      input: {
-        teamId: LINEAR_TEAM_ID,
-        stateId,
-        labelIds,
-        estimate: LINEAR_ESTIMATE_S,
-        title,
-        description,
-        priority,
-      },
-    }
+    { input }
   );
   if (!data.issueCreate.success) {
     throw new Error(`Linear issueCreate returned success=false for: ${title}`);
@@ -456,8 +484,8 @@ function vulnerableVersions({ pkg, ranges }, lockfile) {
 }
 
 /**
- * Decides whether a fixed alert must stay open for the deployed release line. `releaseLine` is
- * `{ branch, tag, lockfile, older }` or null when the gate is off.
+ * Decides whether a fixed alert must stay open for the release line. `releaseLine` is
+ * `{ branch, tag, lockfile }` or null when the gate is off.
  * Returns null (close as before) or `{ branch, tag, pkg, versions }` naming what is still vulnerable.
  */
 function releaseLineHold(alert, releaseLine) {
@@ -468,8 +496,9 @@ function releaseLineHold(alert, releaseLine) {
 }
 
 /**
- * The older supported lines whose lockfile still resolves a vulnerable version. They are labelled and
- * commented, never held: the rule for them is "next regular patch". Returns `{ branch, pkg, versions }[]`.
+ * The older supported lines whose lockfile still resolves a vulnerable version. They are only named in
+ * the backport sub-ticket's text as information: no label, no sub-ticket, no hold. Returns
+ * `{ branch, pkg, versions }[]`.
  */
 function olderLineExposures(alert, releaseLine) {
   const gated = releaseLine && gatedAlert(alert);
@@ -480,39 +509,50 @@ function olderLineExposures(alert, releaseLine) {
   });
 }
 
+const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
+
 const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
+const backportTitleFor = (branch, pkg) => `Backport to ${branch}: ${pkg}`;
 
-// First line of a comment, and the marker that it was posted (labels are also set by triage). One marker
-// per branch and kind, so the comments stay one per line whichever lines are affected from run to run,
-// and `release/6.1` never matches `release/6.10`. Plain text, no Markdown, so it reads back the same
-// whichever way Linear stores the body.
-const holdMarker = (branch) => `Fixed on main, still open on ${branch} (latest release`;
-const olderMarker = (branch) => `Fixed on main, still open on ${branch} (older supported line`;
+function olderLinesInfo(older) {
+  if (older.length === 0) return null;
+  const named = older.map(
+    ({ branch, versions }) => `\`${branch}\` (${versions.map((v) => "`" + v + "`").join(", ")})`
+  );
+  return `- **Still in range on older supported lines (information only; no label):** ${named.join(", ")}. A \`backport-X.Y\` label for those lines is the security owner's call.`;
+}
 
-function holdComment(alert, hold) {
+function backportDescription(alert, hold, parent, older = []) {
   const vuln = alert.security_vulnerability ?? {};
   const patched = vuln.first_patched_version?.identifier ?? "none";
   const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
+  const parentLink = parent.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
   return [
-    `${holdMarker(hold.branch)} ${hold.tag}).`,
+    `Hygiene backport for ${parentLink}: the Dependabot alert is fixed on \`main\`, but \`${hold.branch}\` (latest release ${hold.tag}) still resolves a vulnerable version.`,
     "",
-    `- \`${hold.branch}\` resolves \`${hold.pkg}\` ${versions}; the advisory covers \`${vuln.vulnerable_version_range}\` (patched in ${patched}).`,
-    `- Image scanners count this at the upstream severity (**${vuln.severity}**), whatever our own rating is, and their SLA clock runs on the deployed image.`,
+    `- **Package:** \`${hold.pkg}\``,
+    `- **Still resolved on \`${hold.branch}\`:** ${versions}`,
+    `- **Advisory covers:** \`${vuln.vulnerable_version_range}\` (patched in ${patched})`,
+    `- **Upstream severity:** ${vuln.severity}`,
+    olderLinesInfo(older),
     "",
-    `Backport the bump to \`${hold.branch}\`, or record an approved exception on this ticket. This ticket closes on the first sync after the branch's lockfile is clean.`,
-  ].join("\n");
+    `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`,
+    "",
+    `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; ${parentLink} then closes too.`,
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
 }
 
-function olderLineComment(alert, exposure) {
-  const vuln = alert.security_vulnerability ?? {};
-  const patched = vuln.first_patched_version?.identifier ?? "none";
-  const versions = exposure.versions.map((v) => "`" + v + "`").join(", ");
-  return [
-    `${olderMarker(exposure.branch)}, next regular patch).`,
-    "",
-    `- \`${exposure.branch}\` resolves \`${exposure.pkg}\` ${versions}; the advisory covers \`${vuln.vulnerable_version_range}\` (patched in ${patched}).`,
-    `- This line is not deployed to Cloud, so the ticket does not wait for it. Backport the bump in the line's next regular patch; release notes only, no security mail unless our own rating calls for one.`,
-  ].join("\n");
+// The sub-issue that backports this line under the Dependabot ticket: an open one first, matched by its
+// `backport-X.Y` label or its title, so a re-run after a partial failure never creates a second one.
+function backportChildFor(existing, branch) {
+  const label = backportLabelFor(branch);
+  const prefix = `Backport to ${branch}:`;
+  const matching = (existing.children?.nodes ?? []).filter(
+    (child) => child.labels?.nodes?.some((node) => node.name === label) || child.title?.startsWith(prefix)
+  );
+  return matching.find((child) => !isClosedState(child.state)) ?? matching[0] ?? null;
 }
 
 async function githubRequest(token, path, accept = "application/vnd.github+json") {
@@ -547,9 +587,10 @@ async function readBranchLockfile(repo, token, branch) {
 
 /**
  * The branch behind the latest stable release and its lockfile, plus the lockfile of each older
- * supported branch that exists, or null when the gate cannot apply: no token, no release, a tag that
- * is not SemVer, or no such branch (repositories that release from main). Each case logs its reason.
- * An API failure, or a branch without the lockfile, throws instead (see readBranchLockfile).
+ * supported branch that exists (for the sub-ticket's text only), or null when the gate cannot apply:
+ * no token, no release, a tag that is not SemVer, or no such branch (repositories that release from
+ * main). Each case logs its reason. An API failure, or a branch without the lockfile, throws instead
+ * (see readBranchLockfile).
  */
 async function loadReleaseLine(repo, token, olderBranches = []) {
   if (!token) {
@@ -575,8 +616,9 @@ async function loadReleaseLine(repo, token, olderBranches = []) {
   const older = [];
   let olderFailed = 0;
   for (const olderBranch of olderBranches.filter((name) => name !== branch)) {
-    // An older line never holds a ticket, so an error reading one must not stop the deployed line's
-    // gate: it is logged and counted as a failure (the run stays red) and the other lines still load.
+    // Older lines are information only in the sub-ticket text, so an error reading one must not stop
+    // the deployed line's gate: it is logged and counted as a failure (the run stays red) and the
+    // other lines still load.
     try {
       const olderLockfile = await readBranchLockfile(repo, token, olderBranch);
       if (olderLockfile === null) {
@@ -586,7 +628,7 @@ async function loadReleaseLine(repo, token, olderBranches = []) {
       }
     } catch (err) {
       olderFailed += 1;
-      console.error(`error  older line ${olderBranch}: ${err.message}; not labelled this run`);
+      console.error(`error  older line ${olderBranch}: ${err.message}; not named this run`);
     }
   }
   return { branch, tag, lockfile, older, olderFailed };
@@ -608,77 +650,63 @@ async function findLabelId(apiKey, name) {
 }
 
 /**
- * Marks a ticket for each affected line: the `backport-X.Y` label, then one comment. Two requests in
- * that order, each skipped when already there, so a failure between them is finished by the next run and
- * never posts twice. A `mark` is `{ kind: "hold" | "older", branch, pkg, versions }`; the marker is per
- * branch and kind, so a line joining or leaving the set between runs only adds its own comment.
- * With no such label in Linear the ticket is still marked with the comment.
+ * Creates the backport sub-ticket under the Dependabot ticket: `Backport to release/X.Y: <package>`, in
+ * Todo, with the `backport-X.Y` label. One request, so a failure leaves no half-created ticket; the next
+ * run finds a created one by its label or title (backportChildFor) and never creates a second.
+ * With no such label in Linear the sub-ticket is created without it.
  */
-async function markLines(linearKey, existing, alert, marks, titlePrefix) {
-  // Read here, not with the ticket index: only marked tickets need them, and comment bodies are costly.
-  const state = await linearRequest(
-    linearKey,
-    `query HoldMarks($id: String!) {
-      issue(id: $id) { labels { nodes { name } } comments(first: 100) { nodes { body } } }
-    }`,
-    { id: existing.id }
-  );
-  for (const mark of marks) await markLine(linearKey, existing, alert, mark, state.issue, titlePrefix);
-}
-
-async function markLine(linearKey, existing, alert, mark, current, titlePrefix) {
-  const held = mark.kind === "hold";
-  const label = backportLabelFor(mark.branch);
-  const marker = held ? holdMarker(mark.branch) : olderMarker(mark.branch);
-  const hasLabel = current.labels.nodes.some((node) => node.name === label);
-  const hasComment = current.comments.nodes.some((node) => node.body.includes(marker));
-  const where = `${mark.pkg} ${mark.versions.join(", ")} on ${mark.branch}`;
-  // The comment is the record that this line was handled: a label a person later removed or swapped
-  // in triage is not put back on every run.
-  if (!hasComment) {
-    if (DRY_RUN) {
-      console.log(`would ${held ? "hold" : "label for backport"} ${titlePrefix} (${where})`);
-      return;
-    }
-    if (!hasLabel) await addBackportLabel(linearKey, existing.id, label, titlePrefix);
-    await addComment(
-      linearKey,
-      existing.id,
-      held ? holdComment(alert, mark) : olderLineComment(alert, mark),
-      titlePrefix
-    );
-  }
-  console.log(`${held ? "hold    " : "backport"} ${titlePrefix} (${where})`);
-}
-
-async function addComment(linearKey, issueId, body, titlePrefix) {
-  const data = await linearRequest(
-    linearKey,
-    `mutation HoldComment($id: String!, $body: String!) {
-      commentCreate(input: { issueId: $id, body: $body }) { success }
-    }`,
-    { id: issueId, body }
-  );
-  if (!data.commentCreate.success) throw new Error(`Could not comment on ${titlePrefix}`);
-}
-
-async function addBackportLabel(linearKey, issueId, label, titlePrefix) {
-  const labelId = await findLabelId(linearKey, label);
-  if (!labelId) {
-    console.log(`       ${titlePrefix}: no "${label}" label in Linear; marking without it`);
+async function createBackportTicket(linearKey, existing, alert, hold, titlePrefix, older = []) {
+  const title = backportTitleFor(hold.branch, hold.pkg);
+  const where = `${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch}`;
+  if (DRY_RUN) {
+    console.log(`would create backport ${title} under ${titlePrefix} (${where})`);
     return;
   }
-  const data = await linearRequest(
-    linearKey,
-    `mutation HoldLabel($id: String!, $labelId: String!) {
-      issueUpdate(id: $id, input: { addedLabelIds: [$labelId] }) { success }
-    }`,
-    { id: issueId, labelId }
-  );
-  if (!data.issueUpdate.success) throw new Error(`Could not label ${titlePrefix}`);
+  const label = backportLabelFor(hold.branch);
+  const labelId = await findLabelId(linearKey, label);
+  if (!labelId)
+    console.log(`       ${titlePrefix}: no "${label}" label in Linear; creating the backport without it`);
+  const severity = alert.security_vulnerability?.severity;
+  const result = await createIssue(linearKey, {
+    title,
+    description: backportDescription(alert, hold, existing, older),
+    priority: PRIORITY_BY_SEVERITY[severity] ?? 3,
+    stateId: LINEAR_TODO_STATE_ID,
+    labelIds: labelId ? [labelId] : [],
+    parentId: existing.id,
+  });
+  console.log(`backport ${result.identifier} ${result.url} (${where})`);
 }
 
-const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
+// Holds a ticket open for the release line: create its backport sub-ticket when missing. An existing one
+// is left alone, open or closed: a ticket a person closed is never reopened, and one backport is enough.
+async function holdForBackport(linearKey, existing, alert, hold, titlePrefix, older = []) {
+  const child = backportChildFor(existing, hold.branch);
+  const where = `${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch}`;
+  if (!child) {
+    await createBackportTicket(linearKey, existing, alert, hold, titlePrefix, older);
+    return;
+  }
+  const name = child.identifier ?? child.title;
+  const note = isClosedState(child.state)
+    ? `; backport ${name} is ${child.state.name}`
+    : `; backport ${name}`;
+  console.log(`hold   ${titlePrefix} (${where}${note})`);
+}
+
+// Closes the open backport sub-ticket for a branch whose lockfile is clean now, when its PR did not close
+// it through `Fixes`.
+async function closeBackportIfOpen(linearKey, existing, branch, doneState) {
+  const child = backportChildFor(existing, branch);
+  if (!child || isClosedState(child.state)) return;
+  if (DRY_RUN) {
+    console.log(`would close backport ${child.identifier ?? child.title} (${branch} is clean)`);
+    return;
+  }
+  doneState.id ??= await resolveDoneStateId(linearKey);
+  const result = await setIssueState(linearKey, child.id, doneState.id);
+  console.log(`close  ${result.identifier} (backport; ${branch} is clean) ${result.url}`);
+}
 
 /**
  * Create pass for one open alert: a new Linear issue (idempotent by title prefix). Every alert here is
@@ -716,9 +744,9 @@ async function syncOpenAlert(linearKey, issue, find = (prefix) => findIssue(line
  * Reconcile pass for one resolved alert: close the matching open Linear issue, so a fixed/dismissed
  * alert doesn't leave a stale ticket behind. Issues already completed/canceled are skipped (no churn
  * on re-runs). A fixed alert the release-line gate still finds on the latest release's branch is held
- * open instead; a ticket someone already closed is never written to by the gate. Older supported lines
- * still in range are labelled and commented first, whether the ticket is then held or closed (nothing
- * writes to it once it is closed). Returns "closed", "held", or null when there was nothing to do.
+ * open with its backport sub-ticket instead; a ticket someone already closed is never reopened by the
+ * gate. When the branch is clean, an open backport sub-ticket is closed first, then the parent. Returns
+ * "closed", "held", or null when there was nothing to do.
  */
 async function closeResolvedAlert(
   linearKey,
@@ -732,12 +760,14 @@ async function closeResolvedAlert(
   if (!existing) return null; // never synced, nothing to close
   if (isClosedState(existing.state)) return null;
   const hold = releaseLineHold(alert, releaseLine);
-  const marks = [
-    ...(hold ? [{ kind: "hold", ...hold }] : []),
-    ...olderLineExposures(alert, releaseLine).map((exposure) => ({ kind: "older", ...exposure })),
-  ];
-  if (marks.length > 0) await markLines(linearKey, existing, alert, marks, titlePrefix);
-  if (hold) return "held";
+  if (hold) {
+    const older = olderLineExposures(alert, releaseLine);
+    await holdForBackport(linearKey, existing, alert, hold, titlePrefix, older);
+    return "held";
+  }
+  if (releaseLine && gatedAlert(alert)) {
+    await closeBackportIfOpen(linearKey, existing, releaseLine.branch, doneState);
+  }
   if (DRY_RUN) {
     console.log(`would close ${titlePrefix} (alert ${alert.state}; was "${existing.state.name}")`);
     return "closed";
@@ -895,6 +925,7 @@ export {
   resolveDoneStateId,
   LINEAR_TEAM_ID,
   LINEAR_TRIAGE_STATE_ID,
+  LINEAR_TODO_STATE_ID,
   releaseBranchFor,
   isInVulnerableRange,
   lockfileVersions,
@@ -911,7 +942,9 @@ export {
   syncOpenAlert,
   reconcileResolved,
   backportLabelFor,
-  holdComment,
+  backportTitleFor,
+  backportDescription,
+  backportChildFor,
   loadReleaseLine,
   closeResolvedAlert,
 };

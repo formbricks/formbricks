@@ -17,7 +17,7 @@ import { deriveWorkflowTrigger, toWorkflowResource } from "./serializers";
  * `apps/web/app/api/v3/surveys/prepare.ts`):
  *
  * - verified: echoing the value GET returned is a no-op, a different one is a 422 `read_only_field`;
- * - ignored: `creator`, `lastRun` and `runCount` change on their own (a run can finish between the GET
+ * - ignored: `creator`, `lastRun`, `runCount` and `nextRunAt` change on their own (a run can finish between the GET
  *   and the PATCH), so verifying them would reject an honest echo;
  * - `updatedAt`: an optimistic-concurrency precondition, enforced at the write.
  *

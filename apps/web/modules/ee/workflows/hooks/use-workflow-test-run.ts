@@ -141,6 +141,12 @@ export const useWorkflowTestRun = ({
         return;
       }
 
+      // A Schedule workflow asks for nothing: the server uses the next time the draft would fire.
+      if (definition?.trigger?.triggerType === WORKFLOW_TRIGGERS.SCHEDULE) {
+        mutate({});
+        return;
+      }
+
       const built = buildTestRunInput(readStoredTestPayload(workflowId));
       if (!built.ok) {
         setState({ ...EMPTY_TEST_RUN_STATE, failure: built.reason });

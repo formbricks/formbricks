@@ -82,7 +82,7 @@ export function createSharedConditionsFactory(
 
   // Handles special update logic for matrix elements, setting appropriate operators and metadata
   const handleMatrixElementUpdate = (resourceId: string, updates: Partial<TSingleCondition>): boolean => {
-    if (updates.leftOperand && updates.leftOperand.type === "element") {
+    if (updates.leftOperand?.type === "element") {
       const [elementId, rowIdx] = updates.leftOperand.value.split(".");
       const element = elements.find((q) => q.id === elementId);
 

@@ -30,14 +30,18 @@ export const addUserStateExpiryCheckListener = (): void => {
         return;
       }
 
-      // extend the personState validity by 30 minutes:
-      config.update({
-        ...config.get(),
-        user: {
-          ...config.get().user,
-          expiresAt: new Date(new Date().getTime() + 1000 * 60 * 30), // 30 minutes
+      // extend the personState validity by 30 minutes, in memory only: writing the whole config every
+      // minute in every tab is the cost ENG-3777 removed. `pagehide` or the next real change saves it.
+      config.update(
+        {
+          ...config.get(),
+          user: {
+            ...config.get().user,
+            expiresAt: new Date(new Date().getTime() + 1000 * 60 * 30), // 30 minutes
+          },
         },
-      });
+        false
+      );
     };
 
     userStateSyncIntervalId = setInterval(intervalHandler, updateInterval) as unknown as number;

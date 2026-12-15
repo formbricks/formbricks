@@ -1,0 +1,61 @@
+---
+title: "Age Screener"
+icon: "cake-candles"
+description: "Work out a respondent's age from their birthday and end the survey for anyone under 16."
+---
+
+An age screener asks for a birthday, works out the age in whole years and sends anyone too young straight to an ending. It needs a date question, one calculated field and two rules on the [Flow tab](/surveys/general-features/flow-tab).
+
+## What you will build
+
+A first block that asks for the birthday. Respondents under 16 jump to the ending; everyone else carries on to the next block.
+
+## 1. Ask for the birthday
+
+Add a [Date](/surveys/question-type/date) question, such as *What's your birthday?*, in its own block at the start of the survey. Its question code, `q1` here, is how the expression refers to it. Make it required: an empty answer gives an empty age, and an empty age doesn't match the rule in step 4.
+
+## 2. Add a number field for the age
+
+In the **Embedded Data** card, choose **Add field**, set the source to **Calculated** and the type to **Number**, and give it a name, here `calculate_year_difference`.
+
+![The Embedded Data card with the calculated number field calculate_year_difference](/images/surveys/best-practices/age-screener/embedded-data-field.webp)
+
+<Note>
+  The field must be a **Number**. The expression gives a number, so a date field refuses it with *The result is number, but the field holds date*.
+</Note>
+
+## 3. Work out the age
+
+On the Flow tab, open **Add logic** under the birthday block and choose **Set value**. Pick the age field, switch on **Expression** and enter:
+
+```
+round(daysBetween(@q1, now()) / 365.25 - 0.5)
+```
+
+Read it from the inside out:
+
+* `daysBetween(@q1, now())` counts the days from the birthday to today.
+* `/ 365.25` turns days into years, leap days included.
+* `- 0.5` inside `round()` rounds down, so 15.9 years is 15, not 16. There is no `floor()` function.
+
+![The birthday block on the Flow tab: a Set value step that sets calculate_year_difference to the expression, then a rule that jumps to Thank you! when it is under 16](/images/surveys/best-practices/age-screener/flow.webp)
+
+## 4. Jump to the end when the age is under 16
+
+Add a second rule under the same block: **If** `calculate_year_difference` is less than (`<`) `16`, **Then Jump to** your ending. Leave **Otherwise go to** on the next block.
+
+![The jump rule: If calculate_year_difference < 16, Then Jump to Thank you!](/images/surveys/best-practices/age-screener/jump-rule.webp)
+
+<Warning>
+  Keep the **Set value** step above the jump rule. Rules run top to bottom, so the age must be worked out before it is checked.
+</Warning>
+
+<Tip>
+  To tell under-16s why the survey ended, add a second ending, such as *Sorry, you need to be 16 or older to take part*, and jump to that one instead.
+</Tip>
+
+## How exact is it?
+
+For 16 the age changes on the birthday itself. For some other ages, such as 18 or 21, dividing by 365.25 can make the age change one day after the birthday. A birthday in the future gives a negative age, which is under 16 too.
+
+See [Set value and expressions](/surveys/general-features/set-value) for every function you can use.

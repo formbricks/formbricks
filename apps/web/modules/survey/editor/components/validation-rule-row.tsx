@@ -83,7 +83,7 @@ export const ValidationRuleRow = ({
     validationRules.filter((r) => r.id !== rule.id),
     elementType === TSurveyElementTypeEnum.OpenText ? inputType : undefined,
     ruleField
-  ).filter((t) => t !== ruleType);
+  ).filter((availableType) => availableType !== ruleType);
   const availableTypesForSelect = [ruleType, ...otherAvailableTypes];
 
   // Check if this is OpenText and first rule - show input type selector

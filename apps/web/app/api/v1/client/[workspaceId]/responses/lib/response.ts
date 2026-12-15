@@ -11,6 +11,7 @@ import {
   TResponseInput,
   ZClientResponseInput,
 } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TClientResponseCreateContext,
   type TCreateResponseTxContext,
@@ -21,6 +22,7 @@ import { handleClientResponseCreateError } from "@/app/api/client/[workspaceId]/
 import { buildPrismaResponseData } from "@/app/api/v1/lib/utils";
 import { assertDisplayOwnership } from "@/lib/display/service";
 import { getOrganization } from "@/lib/organization/service";
+import { validateCollectedChoiceIds } from "@/lib/response/choice-provenance";
 import { withoutNotShownAnswers } from "@/lib/response/not-shown-answers";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
@@ -70,13 +72,16 @@ export const createResponseWithQuotaEvaluation = async (
   responseInput: TClientResponseInput,
   ingestFlags?: readonly TIngestFlag[],
   // Optional caller-owned transaction — see the comment on the client helper this delegates to.
-  txContext?: TCreateResponseTxContext
+  txContext?: TCreateResponseTxContext,
+  // The full survey the route already loaded, so quota evaluation doesn't read it again.
+  loadedSurvey?: TSurvey
 ): Promise<TResponseWithQuotaFull> => {
   return await createClientResponseWithQuotaEvaluation(
     responseInput,
     { resolveContext: resolveCreateResponseContext, createResponse },
     ingestFlags,
-    txContext
+    txContext,
+    loadedSurvey
   );
 };
 
@@ -133,11 +138,19 @@ export const createResponse = async (
       responseInput.data
     );
 
+    const choiceIds = await validateCollectedChoiceIds(
+      prismaClient,
+      responseInput.surveyId,
+      data,
+      responseInput.choiceIds
+    );
+
     const prismaData = buildPrismaResponseData(
       { ...responseInput, data, createdAt: undefined, updatedAt: undefined },
       contact,
       ttc,
-      ingestFlags
+      ingestFlags,
+      choiceIds
     );
 
     const responsePrisma = await prismaClient.response.create({

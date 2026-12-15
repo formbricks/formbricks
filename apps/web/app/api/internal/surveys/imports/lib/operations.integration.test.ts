@@ -89,11 +89,16 @@ vi.mock("@/lingodotdev/server", async () => {
     key
       .split(".")
       .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], enUS);
+  /** The en-US message under `key`, or the key itself when there is none. */
+  const messageAt = (key: string): string => {
+    const message = lookup(key);
+    return typeof message === "string" ? message : key;
+  };
   return {
     getTranslate:
       async () =>
       (key: string, options: Record<string, unknown> = {}) =>
-        String(lookup(key) ?? key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
+        messageAt(key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
           name in options ? String(options[name]) : match
         ),
   };
@@ -357,7 +362,7 @@ beforeAll(async () => {
     requestId: "req_export",
     instance: `/api/internal/surveys/${sourceSurveyId}/export`,
   });
-  expect(exported.status).toBe(200);
+  if (exported.status !== 200) throw new Error(`fixture export failed with status ${exported.status}`);
   exportedFile = (await exported.json()) as Record<string, unknown>;
 }, 120_000);
 

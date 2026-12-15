@@ -1,0 +1,13 @@
+allOf:
+  - $ref: ./SurveyInviteBase.yml
+  - type: object
+    required:
+      - created
+    properties:
+      created:
+        type: boolean
+        description: >-
+          Whether this call made the invite. `false` when the row's `externalReference` already had an
+          invite on the survey: that invite is returned unchanged and the row's other values are ignored.
+unevaluatedProperties: false
+description: One row of the create answer, in the order of the rows sent.

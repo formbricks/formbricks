@@ -34,7 +34,7 @@ import {
  * registered with `skipConsent` (a trusted first-party client) is authorized without that screen. So an
  * authorization code exchanged by such a client gives the user a grant to the client if they have none, before its
  * token is minted, by the rule the grant migration applied to clients connected before grants: All access,
- * every permission at its scope family's level, Tags and Audience at No access
+ * every permission at its scope family's level, Tags, Audience and Contact directories at No access
  * (`getUnconsentedMcpGrantPermissions`). A Dashboard viewer's scopes are trimmed first, as the consent
  * screen does. A grant that exists, or that the user narrowed with Edit, is left alone. A refresh never
  * creates one, and names whatever grant stands: the refresh check (`requireOAuthConsentOnRefreshAfterHandler`)

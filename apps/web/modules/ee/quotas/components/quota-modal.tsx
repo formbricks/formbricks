@@ -152,9 +152,9 @@ export const QuotaModal = ({
   }, [open, defaultValues, form]);
 
   const handleCreateQuota = useCallback(
-    async (quota: TSurveyQuotaInput) => {
+    async (quotaInput: TSurveyQuotaInput) => {
       try {
-        await createQuota(quota);
+        await createQuota(quotaInput);
         toast.success(t("workspace.surveys.edit.quotas.quota_created_successfull_toast"));
         router.refresh();
         onClose();
@@ -359,9 +359,9 @@ export const QuotaModal = ({
                               <SelectValue placeholder="Select action" />
                             </SelectTrigger>
                             <SelectContent>
-                              {quotaActions.map((action) => (
-                                <SelectItem key={action.value} value={action.value}>
-                                  {action.label}
+                              {quotaActions.map((quotaAction) => (
+                                <SelectItem key={quotaAction.value} value={quotaAction.value}>
+                                  {quotaAction.label}
                                 </SelectItem>
                               ))}
                             </SelectContent>

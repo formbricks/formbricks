@@ -1,0 +1,7 @@
+in: path
+name: contactId
+required: true
+schema:
+  type: string
+  format: cuid2
+description: Contact identifier.

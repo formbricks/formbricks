@@ -99,8 +99,8 @@ export function AddExistingChartsDialog({
     setIsAdding(true);
     try {
       onPick([await getChart(chartId)]);
-    } catch (error) {
-      toast.error(getChartApiErrorMessage(error, t("workspace.analysis.dashboards.charts_add_failed")));
+    } catch (addError) {
+      toast.error(getChartApiErrorMessage(addError, t("workspace.analysis.dashboards.charts_add_failed")));
     } finally {
       setIsAdding(false);
     }

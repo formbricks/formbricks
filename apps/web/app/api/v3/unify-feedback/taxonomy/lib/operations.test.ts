@@ -1,17 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import {
-  createTaxonomyRun,
   getActiveTaxonomyTree,
   getTaxonomyRun,
   listTaxonomyFields,
   listTaxonomyNodeRecordCounts,
   listTaxonomyNodeRecords,
   listTaxonomyRuns,
-  removeTaxonomyNode,
-  renameTaxonomyNode,
 } from "@/modules/hub/service";
-import type { FeedbackRecordData, TaxonomyNode, TaxonomyRun } from "@/modules/hub/types";
 import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
 import { getSessionUserId, requireUnifyDirectoryAccess, requireUnifyDirectoryMutationAccess } from "./access";
 import {
@@ -20,10 +15,18 @@ import {
   getV3TaxonomyRun,
   getV3TaxonomyState,
   listV3TaxonomyFields,
-  removeV3TaxonomyNode,
-  renameV3TaxonomyNode,
-  triggerV3TaxonomyRun,
 } from "./operations";
+import {
+  HUB_INTERNAL_MARKER,
+  base,
+  context,
+  field,
+  hubNotFound,
+  hubServerError,
+  node,
+  record,
+  run,
+} from "./operations-test-fixtures";
 
 vi.mock("server-only", () => ({}));
 
@@ -44,76 +47,6 @@ vi.mock("@/modules/hub/service", () => ({
   renameTaxonomyNode: vi.fn(),
   removeTaxonomyNode: vi.fn(),
 }));
-
-const workspaceId = "clxx1234567890123456789012";
-const directoryId = "clfd1234567890123456789012";
-const context: V3WorkspaceContext = { workspaceId, organizationId: "org_1" };
-const base = { authentication: null, workspaceId, directoryId, requestId: "req_1", instance: "/x" };
-
-const field = {
-  tenant_id: directoryId,
-  source_type: "survey",
-  source_id: "s1",
-  field_id: "q1",
-  record_count: 800,
-  embedding_count: 800,
-};
-
-const run: TaxonomyRun = {
-  id: "run-uuid",
-  tenant_id: directoryId,
-  source_type: "survey",
-  source_id: "s1",
-  field_id: "q1",
-  status: "succeeded",
-  record_count: 800,
-  embedding_count: 800,
-  cluster_count: 5,
-  node_count: 10,
-  created_at: "2026-07-01T00:00:00.000Z",
-  updated_at: "2026-07-01T00:00:00.000Z",
-};
-
-const node: TaxonomyNode = {
-  id: "node-uuid",
-  run_id: run.id,
-  node_type: "branch",
-  label: "AI Assistant",
-  level: 1,
-  sort_order: 0,
-  created_at: "2026-07-01T00:00:00.000Z",
-  updated_at: "2026-07-01T00:00:00.000Z",
-};
-
-/**
- * Hub failures, shaped the way the SDK actually produces them: it has no `message` field to read off an
- * RFC 9457 body, so it stringifies the whole body — internal problem URLs included — into `message`.
- * Nothing built from these may reach the response, which is what the `toContain` guards below check.
- */
-const HUB_INTERNAL_MARKER = "hub.formbricks.com/problems";
-const hubNotFound = {
-  status: 404,
-  message: `404 {"type":"https://${HUB_INTERNAL_MARKER}/not-found","title":"Not Found"}`,
-  detail: "",
-};
-const hubServerError = {
-  status: 500,
-  message: `500 {"type":"https://${HUB_INTERNAL_MARKER}/internal","title":"Internal Server Error"}`,
-  detail: "",
-};
-
-const record: FeedbackRecordData = {
-  id: "rec-1",
-  collected_at: "2026-07-01T00:00:00.000Z",
-  created_at: "2026-07-01T00:00:00.000Z",
-  updated_at: "2026-07-01T00:00:00.000Z",
-  field_id: "q1",
-  field_type: "text",
-  source_type: "survey",
-  submission_id: "sub-1",
-  tenant_id: directoryId,
-  value_text: "Love the assistant",
-};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -353,239 +286,5 @@ describe("getV3TaxonomyNodeRecords", () => {
     expect(response.status).toBe(502);
     expect(body.detail).toBe("Failed to load feedback records");
     expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
-  });
-});
-
-describe("triggerV3TaxonomyRun", () => {
-  const runParams = {
-    ...base,
-    scopeType: "field" as const,
-    sourceType: "survey",
-    sourceId: "s1",
-    fieldId: "q1",
-  };
-
-  test("starts a run and returns { run, inProgress }", async () => {
-    vi.mocked(createTaxonomyRun).mockResolvedValue({ data: { run, in_progress: false }, error: null });
-
-    const response = await triggerV3TaxonomyRun(runParams);
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ data: { run, inProgress: false } });
-    expect(createTaxonomyRun).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenant_id: directoryId,
-        scope_type: "field",
-        source_type: "survey",
-        field_id: "q1",
-        actor_id: "user_1",
-      })
-    );
-  });
-
-  test("directory scope starts a run with scope_type=directory and no source/field", async () => {
-    vi.mocked(createTaxonomyRun).mockResolvedValue({ data: { run, in_progress: false }, error: null });
-
-    const response = await triggerV3TaxonomyRun({ ...base, scopeType: "directory" });
-
-    expect(response.status).toBe(200);
-    expect(createTaxonomyRun).toHaveBeenCalledWith(
-      expect.objectContaining({ tenant_id: directoryId, scope_type: "directory", actor_id: "user_1" })
-    );
-    const arg = vi.mocked(createTaxonomyRun).mock.calls.at(-1)?.[0];
-    expect(arg).not.toHaveProperty("source_type");
-    expect(arg).not.toHaveProperty("field_id");
-  });
-
-  test("returns 401 when there is no session user", async () => {
-    vi.mocked(getSessionUserId).mockReturnValue(null);
-
-    const response = await triggerV3TaxonomyRun(runParams);
-
-    expect(response.status).toBe(401);
-    expect(createTaxonomyRun).not.toHaveBeenCalled();
-  });
-
-  test("gates on the owners/managers check and skips the Hub call when denied (ENG-1770)", async () => {
-    const denied = new Response("forbidden", { status: 403 });
-    vi.mocked(requireUnifyDirectoryMutationAccess).mockResolvedValue(denied);
-
-    const response = await triggerV3TaxonomyRun(runParams);
-
-    expect(response).toBe(denied);
-    expect(requireUnifyDirectoryAccess).not.toHaveBeenCalled();
-    expect(createTaxonomyRun).not.toHaveBeenCalled();
-  });
-
-  test("keeps a Hub 404 as a 502 — there is no resource to report missing on a create", async () => {
-    vi.mocked(createTaxonomyRun).mockResolvedValue({ data: null, error: hubNotFound });
-
-    const response = await triggerV3TaxonomyRun(runParams);
-    const body = await response.json();
-
-    expect(response.status).toBe(502);
-    expect(body.detail).toBe("Failed to start taxonomy generation");
-    expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
-  });
-
-  test("returns 502 with a sanitized detail on a Hub 5xx", async () => {
-    vi.mocked(createTaxonomyRun).mockResolvedValue({ data: null, error: hubServerError });
-
-    const response = await triggerV3TaxonomyRun(runParams);
-    const body = await response.json();
-
-    expect(response.status).toBe(502);
-    expect(body.detail).toBe("Failed to start taxonomy generation");
-    expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
-  });
-
-  /**
-   * The one message on this surface that tells a user what to do next: Generate below the embedded-record
-   * threshold. The Hub keeps `detail` generic and puts the real text in `invalid_params`, so this used to
-   * be thrown away entirely — the request became a 502 carrying only "Failed to start taxonomy
-   * generation" (ENG-2253).
-   */
-  test("relays the Hub's actionable 400 instead of collapsing it into a 502", async () => {
-    vi.mocked(createTaxonomyRun).mockResolvedValue({
-      data: null,
-      error: {
-        status: 400,
-        message: `400 {"type":"https://${HUB_INTERNAL_MARKER}/validation"}`,
-        detail: "",
-        problemDetail: "One or more request parameters are invalid",
-        invalidParams: [
-          {
-            name: "TaxonomyScope.tenant_id",
-            reason: "at least 20 embedded text feedback records are required; found 3",
-          },
-        ],
-      },
-    });
-
-    const response = await triggerV3TaxonomyRun(runParams);
-    const body = await response.json();
-
-    expect(response.status).toBe(400);
-    expect(body.invalid_params[0].reason).toContain("at least 20 embedded text feedback records");
-    // The Hub's own field name, relayed unchanged. The `tenant_id` -> `dataset_id` rename belongs to the
-    // feedbackRecords surface, which really does expose `dataset_id`; this surface's outward identifier is
-    // `directoryId`, so renaming here would name a parameter that exists on neither side.
-    expect(body.invalid_params[0].name).toBe("TaxonomyScope.tenant_id");
-    expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
-  });
-
-  /**
-   * A genuine upstream 503 is "unavailable, retry later"; the 502 it used to collapse into reads as "the
-   * upstream is broken", and left a self-hoster no signal that a subsystem simply is not configured.
-   * Distinct from the NO_CONFIG 503 above, which is about *our* missing `HUB_API_KEY`.
-   */
-  test("keeps a real Hub 503 a 503 rather than collapsing it into a 502", async () => {
-    vi.mocked(createTaxonomyRun).mockResolvedValue({
-      data: null,
-      error: {
-        status: 503,
-        message: `503 {"type":"https://${HUB_INTERNAL_MARKER}/service-unavailable"}`,
-        detail: "",
-        problemDetail: "Taxonomy service is not available.",
-      },
-    });
-
-    const response = await triggerV3TaxonomyRun(runParams);
-    const body = await response.json();
-
-    expect(response.status).toBe(503);
-    expect(body.code).toBe("service_unavailable");
-    // Names both candidate subsystems rather than guessing: the Hub answers 503 for taxonomy from three
-    // unrelated causes, and only some are reachable from this UI.
-    expect(body.detail).toContain("taxonomy and embedding configuration");
-    expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
-  });
-});
-
-describe("renameV3TaxonomyNode", () => {
-  test("returns the renamed node on success", async () => {
-    const renamed = { ...node, label: "Copilot" };
-    vi.mocked(renameTaxonomyNode).mockResolvedValue({ data: renamed, error: null });
-
-    const response = await renameV3TaxonomyNode({ ...base, nodeId: node.id, label: "Copilot" });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ data: renamed });
-  });
-
-  test("returns 404, not 502, when the node was already removed", async () => {
-    vi.mocked(renameTaxonomyNode).mockResolvedValue({ data: null, error: hubNotFound });
-
-    const response = await renameV3TaxonomyNode({ ...base, nodeId: node.id, label: "Copilot" });
-    const body = await response.json();
-
-    expect(response.status).toBe(404);
-    expect(body.details).toEqual({ resource_type: "Taxonomy node", resource_id: node.id });
-    expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
-  });
-
-  test("returns 502 with a sanitized detail on a Hub 5xx", async () => {
-    vi.mocked(renameTaxonomyNode).mockResolvedValue({ data: null, error: hubServerError });
-
-    const response = await renameV3TaxonomyNode({ ...base, nodeId: node.id, label: "Copilot" });
-    const body = await response.json();
-
-    expect(response.status).toBe(502);
-    expect(body.detail).toBe("Failed to rename taxonomy node");
-    expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
-  });
-
-  test("gates on the owners/managers check and skips the Hub call when denied (ENG-1770)", async () => {
-    const denied = new Response("forbidden", { status: 403 });
-    vi.mocked(requireUnifyDirectoryMutationAccess).mockResolvedValue(denied);
-
-    const response = await renameV3TaxonomyNode({ ...base, nodeId: node.id, label: "Copilot" });
-
-    expect(response).toBe(denied);
-    expect(requireUnifyDirectoryAccess).not.toHaveBeenCalled();
-    expect(renameTaxonomyNode).not.toHaveBeenCalled();
-  });
-});
-
-describe("removeV3TaxonomyNode", () => {
-  test("returns 204 on success", async () => {
-    vi.mocked(removeTaxonomyNode).mockResolvedValue({ data: node, error: null });
-
-    const response = await removeV3TaxonomyNode({ ...base, nodeId: node.id });
-
-    expect(response.status).toBe(204);
-  });
-
-  test("returns 404, not 502, when the node was already removed", async () => {
-    vi.mocked(removeTaxonomyNode).mockResolvedValue({ data: null, error: hubNotFound });
-
-    const response = await removeV3TaxonomyNode({ ...base, nodeId: node.id });
-    const body = await response.json();
-
-    expect(response.status).toBe(404);
-    expect(body.details).toEqual({ resource_type: "Taxonomy node", resource_id: node.id });
-    expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
-  });
-
-  test("returns 502 with a sanitized detail on a Hub 5xx", async () => {
-    vi.mocked(removeTaxonomyNode).mockResolvedValue({ data: null, error: hubServerError });
-
-    const response = await removeV3TaxonomyNode({ ...base, nodeId: node.id });
-    const body = await response.json();
-
-    expect(response.status).toBe(502);
-    expect(body.detail).toBe("Failed to remove taxonomy node");
-    expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
-  });
-
-  test("gates on the owners/managers check and skips the Hub call when denied (ENG-1770)", async () => {
-    const denied = new Response("forbidden", { status: 403 });
-    vi.mocked(requireUnifyDirectoryMutationAccess).mockResolvedValue(denied);
-
-    const response = await removeV3TaxonomyNode({ ...base, nodeId: node.id });
-
-    expect(response).toBe(denied);
-    expect(requireUnifyDirectoryAccess).not.toHaveBeenCalled();
-    expect(removeTaxonomyNode).not.toHaveBeenCalled();
   });
 });

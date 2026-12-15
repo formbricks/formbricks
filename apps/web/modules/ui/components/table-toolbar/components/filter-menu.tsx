@@ -67,7 +67,7 @@ const EmptyPropertyItem = ({
 /** Whether the property is known to have no values at all, and nothing set on it to take off. */
 const useHasNoValues = (property: TFilterProperty, isSet: boolean): boolean => {
   const available = useAvailableValues(property);
-  return !isSet && available !== null && available.size === 0;
+  return !isSet && available?.size === 0;
 };
 
 /** One quick filter's submenu: its values to tick, or its date presets and range. */

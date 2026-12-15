@@ -7,6 +7,7 @@ import {
   isWorkflowHttpErrorStatus,
   summarizeWorkflowHttpResponse,
 } from "../../http-request/request";
+import { WORKFLOW_HTTP_REQUEST_CUT_AT_TIME_LIMIT_ERROR, WORKFLOW_RUN_TIME_LIMIT_ERROR } from "../run-errors";
 import type { WorkflowStepExecutor, WorkflowStepOutcome } from "./types";
 
 type ExecuteInput = Parameters<WorkflowStepExecutor<"http_request">["execute"]>[0];
@@ -56,7 +57,7 @@ const handOffDontWaitRequest = async ({
 
 /**
  * Runs an HTTP request step (ENG-7168). "Wait and use it" calls through `effects.sendHttpRequest`
- * (10 s, 1 MB, 3 retries) and gives later steps `steps.<id>.status` and `steps.<id>.body`; "Don't
+ * (30 s per try or what the run has left, 1 MB, 3 retries, ADR 0088) and gives later steps `steps.<id>.status` and `steps.<id>.body`; "Don't
  * wait" stores the rendered request on the step's log row, then hands the call to its own job and
  * leaves the step `running` ("Sending…") while the run moves on; a job that can't be queued fails the
  * step at once, with the reason.
@@ -80,7 +81,14 @@ export const httpRequestStepExecutor: WorkflowStepExecutor<"http_request"> = {
     url: node.config.url,
     responseMode: node.config.responseMode,
   }),
-  execute: async ({ node, context, environment, effects, saveOutput }): Promise<WorkflowStepOutcome> => {
+  execute: async ({
+    node,
+    context,
+    environment,
+    effects,
+    limits,
+    saveOutput,
+  }): Promise<WorkflowStepOutcome> => {
     const { config } = node;
     const built = buildWorkflowHttpCall(config, context, (header) => {
       const resolved = resolveBoundWorkflowSecret({
@@ -102,8 +110,19 @@ export const httpRequestStepExecutor: WorkflowStepExecutor<"http_request"> = {
       return handOffDontWaitRequest({ node, environment, effects, saveOutput, record: built.record });
     }
 
-    const result = await effects.sendHttpRequest(built.call, { stepId: node.id });
+    const result = await effects.sendHttpRequest(built.call, { stepId: node.id, limits });
     const request = capRequestRecord(built.record);
+    if (result.cutAtDeadline) {
+      // Cut at the run's deadline while it waited (ADR 0088): the call may have arrived, so the step is
+      // never sent again and "Continue on error" can't carry a run that is out of time.
+      return {
+        status: "failed",
+        error: WORKFLOW_HTTP_REQUEST_CUT_AT_TIME_LIMIT_ERROR,
+        output: { mode: "wait", request, attempts: result.attempts },
+        retryable: false,
+        runError: WORKFLOW_RUN_TIME_LIMIT_ERROR,
+      };
+    }
     if (result.testSample === "missing") {
       // A Test run of a step that has no Test request response yet: later steps see no response.
       return {

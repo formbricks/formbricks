@@ -1,15 +1,12 @@
 import type { Prisma } from "@formbricks/database/prisma";
 import { AuthenticationError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { DEFAULT_LOCALE } from "@/lib/constants";
-import { getDisplaysByContactId } from "@/lib/display/service";
-import { getResponsesByContactId } from "@/lib/response/service";
-import { getSurveys } from "@/lib/survey/service";
 import { getUser } from "@/lib/user/service";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSession } from "@/modules/auth/lib/session";
+import { getContactActivityPage } from "../lib/activity-page";
 import { ActivityTimeline } from "./activity-timeline";
 
 interface ActivitySectionProps {
@@ -27,22 +24,15 @@ export const ActivitySection = async ({
   isReadOnly,
   visibleSurveyWhere,
 }: Readonly<ActivitySectionProps>) => {
-  const [responses, displays, workspace] = await Promise.all([
-    getResponsesByContactId(contactId, workspaceId, visibleSurveyWhere),
-    getDisplaysByContactId(contactId, workspaceId, visibleSurveyWhere),
+  // ENG-7962: the newest page only; the timeline's "Load more" reads the next ones.
+  const [initialPage, workspace] = await Promise.all([
+    getContactActivityPage({ contactId, workspaceId, visibleSurveyWhere, order: "desc", after: null }),
     getWorkspace(workspaceId),
   ]);
 
   if (!workspace) {
     throw new ResourceNotFoundError("Workspace", null);
   }
-
-  const allSurveyIds = [
-    ...new Set([...(responses?.map((r) => r.surveyId) || []), ...displays.map((d) => d.surveyId)]),
-  ];
-
-  const surveys: TSurvey[] =
-    allSurveyIds.length === 0 ? [] : ((await getSurveys(workspace.id, visibleSurveyWhere)) ?? []);
 
   const session = await getSession();
   const t = await getTranslate();
@@ -56,18 +46,13 @@ export const ActivitySection = async ({
     throw new AuthenticationError(t("common.not_authenticated"));
   }
 
-  if (!responses) {
-    throw new Error(t("workspace.contacts.no_responses_found"));
-  }
-
   const locale = user.locale ?? DEFAULT_LOCALE;
 
   return (
     <ActivityTimeline
       user={user}
-      surveys={surveys}
-      responses={responses}
-      displays={displays}
+      initialPage={initialPage}
+      contactId={contactId}
       workspaceId={workspaceId}
       environmentTags={environmentTags}
       locale={locale}

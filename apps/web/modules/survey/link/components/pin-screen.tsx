@@ -113,14 +113,14 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
           setSurvey(result.survey);
           setPinAuthToken(result.pinAuthToken);
           setCustomCss(result.customCss);
-        } catch (error) {
+        } catch (verifyError) {
           // Only its presence is shown (a red border), so the text is never rendered. A rejected call
           // (offline, a wrong PIN, a spent budget) must still release the PIN boxes, or they stay disabled.
-          setError(getV3ApiErrorMessage(error, "UNEXPECTED_ERROR"));
+          setError(getV3ApiErrorMessage(verifyError, "UNEXPECTED_ERROR"));
           // "Not found" means the survey stopped taking responses (closed, archived or gone) after this
           // page loaded (ENG-4032), so no PIN can ever be accepted here. The boxes only show an error as a
           // red border, so re-render the page and let the server show what a fresh load would.
-          if (isLinkSurveyGoneApiError(error)) {
+          if (isLinkSurveyGoneApiError(verifyError)) {
             router.refresh();
           }
         } finally {

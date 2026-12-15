@@ -15,6 +15,7 @@ import { Button } from "@/modules/ui/components/button";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import { Switch } from "@/modules/ui/components/switch";
+import { FeatureUpsellInline } from "@/modules/upsell/components/feature-upsell-context";
 
 interface EndScreenFormProps {
   readonly localSurvey: TSurvey;
@@ -210,7 +211,7 @@ export const EndScreenForm = ({
                         <div
                           className={`absolute top-0 z-0 mt-0.5 flex h-10 w-full no-scrollbar overflow-scroll px-3 py-2 text-center text-sm whitespace-nowrap text-transparent`}
                           dir="auto"
-                          key={highlightedJSX.toString()}>
+                          key={highlightedJSX.length}>
                           {highlightedJSX}
                         </div>
                         <Input
@@ -239,9 +240,10 @@ export const EndScreenForm = ({
                 />
               </div>
               {!isExternalUrlsAllowed && (
-                <p className="text-xs text-slate-500">
-                  {t("workspace.surveys.edit.external_urls_paywall_tooltip")}
-                </p>
+                <FeatureUpsellInline
+                  feature="custom-links-in-surveys"
+                  description={t("workspace.surveys.edit.custom_links_upsell_description")}
+                />
               )}
             </div>
           </div>

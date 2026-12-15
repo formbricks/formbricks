@@ -1,0 +1,11 @@
+type: object
+description: >-
+  Attribute values to set, keyed by attribute key: a string, or a JSON number for a `number` key;
+  `null` removes the contact's value for that key. At most 250 keys.
+maxProperties: 250
+additionalProperties:
+  oneOf:
+    - type: string
+      maxLength: 10000
+    - type: number
+    - type: "null"

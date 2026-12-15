@@ -80,7 +80,8 @@ export const buildAnalysisSelect = (fields: TAnalysisResponseFields, isQuotasAll
     notShown: true,
     ...(fields.embeddedData || fields.metadata ? { variables: true } : {}),
     ...(fields.contactAttributes ? { contactAttributes: true } : {}),
-    ...(fields.metadata ? { surveyId: true, updatedAt: true, meta: true, ttc: true } : {}),
+    // `inviteId` is one of the reserved columns (ADR 0079), read off the row like the rest of the metadata.
+    ...(fields.metadata ? { surveyId: true, updatedAt: true, meta: true, ttc: true, inviteId: true } : {}),
     ...(fields.tags ? { tags: { select: { tag: { select: { name: true } } } } } : {}),
     ...(fields.contact
       ? {

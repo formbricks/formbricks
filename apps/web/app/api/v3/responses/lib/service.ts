@@ -346,6 +346,8 @@ export const v3ResponseReadSelect = {
   meta: true,
   displayId: true,
   singleUseId: true,
+  // Omitted from every read by default (`PRISMA_GLOBAL_OMIT`); the detailed view carries it (ADR 0079).
+  inviteId: true,
   contact: {
     select: {
       id: true,
@@ -495,6 +497,8 @@ const scopeAndFilters = (filter: TV3ResponsesFilter, access: TSurveyActorContext
 
   if (filter.surveyId) clauses.push(Prisma.sql`r."surveyId" = ${filter.surveyId}`);
   if (filter.contactId) clauses.push(Prisma.sql`r."contactId" = ${filter.contactId}`);
+  // Served by the unique index on "inviteId".
+  if (filter.inviteId) clauses.push(Prisma.sql`r."inviteId" = ${filter.inviteId}`);
   if (filter.createdAtGte) clauses.push(Prisma.sql`r."created_at" >= ${filter.createdAtGte}`);
   if (filter.createdAtGt) clauses.push(Prisma.sql`r."created_at" > ${filter.createdAtGt}`);
   if (filter.createdAtLte) clauses.push(Prisma.sql`r."created_at" <= ${filter.createdAtLte}`);

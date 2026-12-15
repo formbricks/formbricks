@@ -65,17 +65,25 @@ describe("getUserLocale", () => {
   });
 
   test("should return user locale if user is found", async () => {
-    const mockUser = { id: "test-user-id", locale: "en" as TUserLocale };
+    const mockUser = { id: "test-user-id", locale: "en-US" as TUserLocale };
     vi.mocked(prisma.user.findUnique).mockResolvedValue(
       mockUser as Awaited<ReturnType<typeof prisma.user.findUnique>>
     );
 
     const locale = await getUserLocale("test-user-id");
-    expect(locale).toBe("en");
+    expect(locale).toBe("en-US");
     expect(prisma.user.findUnique).toHaveBeenCalledWith({
       where: { id: "test-user-id" },
       select: { locale: true },
     });
+  });
+
+  test("returns undefined for a stored locale the app does not support, so callers fall back", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ locale: "xx-XX" } as Awaited<
+      ReturnType<typeof prisma.user.findUnique>
+    >);
+
+    await expect(getUserLocale("test-user-id")).resolves.toBeUndefined();
   });
 
   test("should return undefined if user is not found", async () => {

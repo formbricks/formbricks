@@ -8,13 +8,13 @@ import {
 import { zPostgresText } from "@/lib/utils/postgres-text";
 
 /**
- * Query parsing for `GET /api/v3/contacts`, in two steps because attribute filters can only be typed
- * once the workspace's attribute keys are known:
+ * Query parsing for `GET /api/v3/contact-directories/{contactDirectoryId}/contacts`, in two steps
+ * because attribute filters can only be typed once the directory's attribute keys are known:
  *
  * 1. {@link parseV3ContactsListQuery} — pure syntax: unknown parameters, the fixed parameters, the shape
  *    of every `filter[attribute.<key>][<op>]` and the caps. Runs before authorization.
  * 2. {@link resolveV3ContactAttributeFilters} — after the keys are loaded (scoped to the authorized
- *    workspace): unknown key → 400, operator not allowed for the key's `dataType` → 400, value not
+ *    directory): unknown key → 400, operator not allowed for the key's `dataType` → 400, value not
  *    parseable for the `dataType` → 400. Then the cursor is decoded against the fingerprint of the
  *    *resolved* filter set, so a cursor can never outlive a change of filters.
  */
@@ -36,7 +36,6 @@ const CREATED_AT_GTE = "filter[createdAt][gte]" as const;
 const CREATED_AT_LTE = "filter[createdAt][lte]" as const;
 
 const FIXED_QUERY_PARAMS = [
-  "workspaceId",
   "limit",
   "cursor",
   "includeTotalCount",
@@ -108,7 +107,6 @@ export type TV3ContactAttributeFilter =
   | { key: string; attributeKeyId: string; dataType: "date"; operator: TV3DateOperator; values: Date[] };
 
 export type TV3ContactsListQuery = {
-  workspaceId: string;
   limit: number;
   cursor?: string;
   includeTotalCount: boolean;
@@ -126,7 +124,6 @@ export type TV3ContactsListQueryParseResult =
 const ZDateBound = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 
 const ZFixedQuery = z.object({
-  workspaceId: z.cuid2(),
   limit: z.coerce.number().int().min(1).max(V3_CONTACTS_MAX_LIMIT).default(V3_CONTACTS_DEFAULT_LIMIT),
   cursor: z.string().min(1).optional(),
   includeTotalCount: z
@@ -224,7 +221,6 @@ export function parseV3ContactsListQuery(searchParams: URLSearchParams): TV3Cont
   }
 
   const parsed = ZFixedQuery.safeParse({
-    workspaceId: searchParams.get("workspaceId") ?? undefined,
     limit: searchParams.get("limit") ?? undefined,
     cursor: singleOrUndefined(searchParams, "cursor"),
     includeTotalCount: singleOrUndefined(searchParams, "includeTotalCount"),
@@ -252,7 +248,6 @@ export function parseV3ContactsListQuery(searchParams: URLSearchParams): TV3Cont
 
   return {
     ok: true,
-    workspaceId: q.workspaceId,
     limit: q.limit,
     cursor: q.cursor,
     includeTotalCount: q.includeTotalCount,
@@ -335,8 +330,8 @@ const typeFilterValues = (
 };
 
 /**
- * Types every attribute filter against the workspace's keys. `keys` must already be scoped to the
- * authorized workspace — a key from another workspace must answer exactly like an unknown one.
+ * Types every attribute filter against the directory's keys. `keys` must already be scoped to the
+ * authorized directory — a key from another directory must answer exactly like an unknown one.
  */
 export function resolveV3ContactAttributeFilters(
   filters: readonly TV3RawAttributeFilter[],
@@ -381,16 +376,18 @@ export function resolveV3ContactAttributeFilters(
 }
 
 /**
- * What the cursor is bound to: the authorized workspace, the search, the createdAt bounds and every
+ * What the cursor is bound to: the authorized contact directory, the search, the createdAt bounds and every
  * resolved attribute filter. `limit` and `includeTotalCount` stay out — a changed page size must be
  * honoured mid-walk; `sortBy` is bound by the cursor's own field.
  */
 export function computeV3ContactsFingerprint(
-  query: Pick<TV3ContactsListQuery, "workspaceId" | "search" | "createdAtGte" | "createdAtLte">,
+  query: Pick<TV3ContactsListQuery, "search" | "createdAtGte" | "createdAtLte"> & {
+    contactDirectoryId: string;
+  },
   filters: readonly TV3ContactAttributeFilter[]
 ): string {
   const record: Record<string, unknown> = {
-    workspaceId: query.workspaceId,
+    contactDirectoryId: query.contactDirectoryId,
     search: query.search,
     createdAtGte: query.createdAtGte,
     createdAtLte: query.createdAtLte,

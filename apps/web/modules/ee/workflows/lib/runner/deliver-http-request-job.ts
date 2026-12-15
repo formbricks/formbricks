@@ -1,7 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import type { JobHandler, TWorkflowHttpRequestDeliveryJobData } from "@formbricks/jobs";
+import { type JobHandler, type TWorkflowHttpRequestDeliveryJobData, putJobBackLater } from "@formbricks/jobs";
 import { logger } from "@formbricks/logger";
 import {
   type TWorkflowHttpRequestActionNode,
@@ -11,6 +10,8 @@ import {
   ZWorkflowHttpRequestActionNode,
   resolveBoundWorkflowSecret,
 } from "@formbricks/workflows";
+import { env } from "@/lib/env";
+import { getSurveyInviteTokens } from "@/modules/survey-invites/lib/service";
 import {
   type TWorkflowHttpRequestRecord,
   capRequestRecord,
@@ -24,7 +25,11 @@ import {
   sendWorkflowHttpRequest,
 } from "../http-request/send-http-request";
 import { loadWorkflowSecretValues } from "../secret-headers/workflow-secret-store";
+import { putBackInviteTokens } from "./invite-links";
 import { toJsonRecord } from "./json-record";
+import { admitHttpRequestDelivery } from "./run-admission";
+import { WORKFLOW_HTTP_REQUEST_WAITED_TOO_LONG_ERROR } from "./run-errors";
+import { recordWorkflowRunCapWait } from "./run-metrics";
 
 const isRequestRecord = (value: unknown): value is TWorkflowHttpRequestRecord => {
   const record = toJsonRecord(value);
@@ -84,6 +89,31 @@ const rebuildCall = (
   };
 };
 
+/** A "Don't wait" request whose invite is gone (spec 5.3): it fails for good, unsent. */
+export const WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR =
+  "The invite whose link this request carries no longer exists, so the request was not sent.";
+
+/**
+ * The stored request with its masked invite links put back, read from the invites in the order the step
+ * masked them (`maskedInviteIds`), and the tokens, so an echo of one in the response is masked again.
+ */
+const putBackInviteLinks = async (
+  request: TWorkflowHttpRequestRecord,
+  maskedInviteIds: unknown,
+  workspaceId: string
+): Promise<{ request: TWorkflowHttpRequestRecord; tokens: string[] } | { error: string }> => {
+  const inviteIds = Array.isArray(maskedInviteIds)
+    ? maskedInviteIds.filter((id): id is string => typeof id === "string")
+    : [];
+  if (inviteIds.length === 0) return { request, tokens: [] };
+  const tokensById = await getSurveyInviteTokens(workspaceId, inviteIds);
+  const tokens = inviteIds.map((id) => tokensById.get(id));
+  if (tokens.includes(undefined)) return { error: WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR };
+  const restored = putBackInviteTokens(request, tokens as string[]);
+  if (!restored) return { error: WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR };
+  return { request: restored, tokens: [...new Set(tokens as string[])] };
+};
+
 /** The step's final row: what run detail shows for a "Don't wait" call. The request body is capped now. */
 const finalOutput = (
   request: TWorkflowHttpRequestRecord,
@@ -118,16 +148,33 @@ const failureMessage = (result: WorkflowHttpCallResult): string | null => {
  * `running` with `delivery: "sending"` and no stamp, in one guarded write, and sends only when that
  * write took the row. A redelivered job (a stalled worker's job run again, or a duplicate) finds the
  * stamp and leaves the row alone: the call may already have gone out, so it is never sent again. If
- * the claiming worker died mid-send, the row stays `sending` and the hourly cleanup marks it failed
- * ("may or may not have reached its target"), which beats sending it twice. The final write is guarded
- * on `running`, so a row the cleanup already failed keeps that outcome. Tenant-scoped by the job's
- * workspace.
+ * the claiming worker died mid-send, the row stays `sending` and the repair job marks it failed 10
+ * minutes after the stamp ("may or may not have reached its target"), which beats sending it twice.
+ * The final write is guarded on `running`, so a row the repair job already failed keeps that outcome.
+ * Tenant-scoped by the job's workspace.
+ *
+ * The stamp is the request's slot under its organization's cap (ADR 0087): over the cap the row stays
+ * sending and the job goes back without using its attempt; after 24 hours of waiting it fails unsent.
+ * Each try waits `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS`; on a stopping server the try in flight finishes
+ * and no further try is made (ADR 0088).
  */
 export const createWorkflowHttpRequestDeliveryJobHandler =
   ({
-    send = (call) => sendWorkflowHttpRequest(call, { retries: WORKFLOW_HTTP_RUN_LIMITS.retries }),
+    send = (call, { isStopping }) =>
+      sendWorkflowHttpRequest(call, {
+        retries: WORKFLOW_HTTP_RUN_LIMITS.retries,
+        timeoutMs: env.WORKFLOW_HTTP_REQUEST_TIMEOUT_MS,
+        isStopping,
+      }),
+    organizationConcurrency = () => env.WORKFLOW_RUN_ORG_CONCURRENCY,
+    now = () => new Date(),
   }: {
-    send?: (call: WorkflowHttpCall) => Promise<WorkflowHttpCallResult>;
+    send?: (
+      call: WorkflowHttpCall,
+      options: { isStopping: () => boolean }
+    ) => Promise<WorkflowHttpCallResult>;
+    organizationConcurrency?: () => number;
+    now?: () => Date;
   } = {}): JobHandler<TWorkflowHttpRequestDeliveryJobData> =>
   async (data, context) => {
     const logContext = {
@@ -153,7 +200,7 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
 
     const row = await prisma.workflowRunLog.findFirst({
       where: { runId: data.workflowRunId, stepId: data.stepId },
-      select: { status: true, output: true },
+      select: { status: true, output: true, startedAt: true },
     });
     const output = toJsonRecord(row?.output);
     if (row?.status !== "running" || output.delivery !== "sending" || !isRequestRecord(output.request)) {
@@ -197,39 +244,49 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
       workspaceId: data.workspaceId,
       secretIds,
     });
-    const rebuilt = rebuildCall(request, node, secretValues);
+    // Invite links in the request were saved masked (ADR 0081): each goes back from its invite as it is now.
+    const links = await putBackInviteLinks(request, output.maskedInviteIds, data.workspaceId);
+    if ("error" in links) {
+      await finish("failed", links.error, null);
+      return;
+    }
+    const rebuilt = rebuildCall(links.request, node, secretValues);
     if ("error" in rebuilt) {
       await finish("failed", rebuilt.error, null);
       return;
     }
 
-    // The claim: only one delivery of this job can take a row without a stamp. `#> '{deliveryStartedAt}'
-    // IS NULL` also matches the missing key. The stamp stays until the final write replaces the output.
-    const claimed = await prisma.workflowRunLog.updateMany({
-      where: {
-        runId: data.workflowRunId,
-        stepId: data.stepId,
-        status: "running",
-        AND: [
-          { output: { path: ["delivery"], equals: "sending" } },
-          { output: { path: ["deliveryStartedAt"], equals: Prisma.DbNull } },
-        ],
-      },
-      data: { output: { ...output, deliveryStartedAt: new Date().toISOString() } },
+    // The claim and the slot: only one delivery of this job can take a row without a stamp, and only
+    // while its organization is under the cap. The stamp stays until the final write replaces the output.
+    const admission = await admitHttpRequestDelivery({
+      runId: data.workflowRunId,
+      stepId: data.stepId,
+      workspaceId: data.workspaceId,
+      output,
+      startedAt: row.startedAt,
+      now: now(),
+      organizationConcurrency: organizationConcurrency(),
     });
-    if (claimed.count === 0) {
+    if (admission.kind === "wait") {
+      recordWorkflowRunCapWait("http_request");
+      return putJobBackLater(admission.delayMs);
+    }
+    if (admission.kind === "waited_too_long") {
+      await finish("failed", WORKFLOW_HTTP_REQUEST_WAITED_TOO_LONG_ERROR, null);
+      return;
+    }
+    if (admission.kind === "not_claimable") {
       logger.warn(logContext, "Workflow HTTP request was already picked up by its job; not sending it again");
       return;
     }
 
-    const result = await send(rebuilt.call);
+    const result = await send(rebuilt.call, { isStopping: context.isStopping ?? (() => false) });
     const error = failureMessage(result);
-    await finish(
-      error ? "failed" : "succeeded",
-      error,
-      result,
-      collectSentSecretValues(rebuilt.call, request)
-    );
+    // A response that echoes a secret or an invite link is kept masked.
+    await finish(error ? "failed" : "succeeded", error, result, [
+      ...collectSentSecretValues(rebuilt.call, request),
+      ...links.tokens,
+    ]);
     if (error)
       logger.warn({ ...logContext, attempts: result.attempts }, "Workflow HTTP request delivery failed");
   };

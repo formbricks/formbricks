@@ -1,0 +1,16 @@
+type: object
+description: >
+  The invite's Embedded Data, **keyed by field name**, with text, number or boolean values. The values
+  go onto the invite's response and are private: the respondent sees one only where the survey itself
+  shows it (logic, recall, a pre-selected answer).
+
+
+  On a write, a name must be an Embedded Data field the survey declares; a locked field, a reserved
+  name and a field the survey's logic computes are refused by name with **422**, as is a value that is
+  not a text, number or boolean. The whole map is at most **16 KB** as JSON (**422** over it). On a
+  read, a value whose field was later removed from the survey, or locked, is returned as stored.
+additionalProperties:
+  oneOf:
+    - type: string
+    - type: number
+    - type: boolean

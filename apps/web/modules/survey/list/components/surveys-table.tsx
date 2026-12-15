@@ -1,10 +1,10 @@
 "use client";
 
-import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { type CellContext, type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import type { TFunction } from "i18next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { type ComponentProps, createContext, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TSurveyStatus, TSurveyVisibility } from "@formbricks/types/surveys/types";
 import type { TUserLocale } from "@formbricks/types/user";
@@ -75,22 +75,31 @@ type TSurveysTableProps = {
   onDeleteBlocked: (blockers: TSurveyVisibilityBlocker[]) => void;
 };
 
-type TSurveyColumnContext = Pick<
-  TSurveysTableProps,
-  | "workspaceName"
-  | "locale"
-  | "publicDomain"
-  | "isReadOnly"
-  | "deleteSurvey"
-  | "updateSurveyStatus"
-  | "archiveSurvey"
-  | "restoreSurvey"
-  | "renameSurvey"
-  | "surveyVisibilityGate"
-  | "listQueryKey"
-  | "onVisibilityNotEnabled"
-  | "onDeleteBlocked"
-> & { t: TFunction; rowStates: Map<string, ReturnType<typeof getSurveyRowState>> };
+type TSurveyColumnContext = Pick<TSurveysTableProps, "workspaceName" | "locale"> & {
+  t: TFunction;
+  rowStates: Map<string, ReturnType<typeof getSurveyRowState>>;
+};
+
+/** What every row's menu shares; the row adds its survey. */
+type TSurveyRowMenuProps = Omit<ComponentProps<typeof SurveyDropDownMenu>, "survey">;
+
+const SurveyRowMenuContext = createContext<TSurveyRowMenuProps | null>(null);
+
+/**
+ * The row menu's cell, defined once. `flexRender` mounts a cell function as a component, so a cell
+ * written inline in the columns gets a new component type each time the columns are rebuilt — every
+ * list render, since the handlers are new — and React remounts it: an open menu, or a dialog it opened,
+ * closed under the user (ENG-7777). This cell keeps its type and reads what changes from context.
+ */
+const SurveyActionsCell = ({ row }: CellContext<TSurveyListItem, unknown>) => {
+  const menuProps = useContext(SurveyRowMenuContext);
+  if (!menuProps) throw new Error("SurveyActionsCell renders inside SurveysTable");
+  return (
+    <div className="flex w-full justify-end">
+      <SurveyDropDownMenu survey={row.original} {...menuProps} />
+    </div>
+  );
+};
 
 /** The table's columns, built outside the component so each cell renderer is not a nested component. */
 const getSurveyColumns = ({
@@ -98,17 +107,6 @@ const getSurveyColumns = ({
   rowStates,
   workspaceName,
   locale,
-  publicDomain,
-  isReadOnly,
-  deleteSurvey,
-  updateSurveyStatus,
-  archiveSurvey,
-  restoreSurvey,
-  renameSurvey,
-  surveyVisibilityGate,
-  listQueryKey,
-  onVisibilityNotEnabled,
-  onDeleteBlocked,
 }: TSurveyColumnContext): ColumnDef<TSurveyListItem>[] => [
   {
     id: "name",
@@ -196,26 +194,7 @@ const getSurveyColumns = ({
     id: "actions",
     header: () => <span className="sr-only">{t("common.actions")}</span>,
     size: 64,
-    cell: ({ row }) => (
-      <div className="flex w-full justify-end">
-        <SurveyDropDownMenu
-          survey={row.original}
-          publicDomain={publicDomain}
-          isSurveyCreationDeletionDisabled={isReadOnly}
-          isReadOnly={isReadOnly}
-          deleteSurvey={deleteSurvey}
-          updateSurveyStatus={updateSurveyStatus}
-          archiveSurvey={archiveSurvey}
-          restoreSurvey={restoreSurvey}
-          renameSurvey={renameSurvey}
-          surveyVisibilityGate={surveyVisibilityGate}
-          workspaceName={workspaceName}
-          listQueryKey={listQueryKey}
-          onVisibilityNotEnabled={onVisibilityNotEnabled}
-          onDeleteBlocked={onDeleteBlocked}
-        />
-      </div>
-    ),
+    cell: SurveyActionsCell,
   },
 ];
 
@@ -263,29 +242,27 @@ export const SurveysTable = ({
   );
 
   const columns = useMemo(
-    () =>
-      getSurveyColumns({
-        t,
-        rowStates,
-        workspaceName,
-        locale,
-        publicDomain,
-        isReadOnly,
-        deleteSurvey,
-        updateSurveyStatus,
-        archiveSurvey,
-        restoreSurvey,
-        renameSurvey,
-        surveyVisibilityGate,
-        listQueryKey,
-        onVisibilityNotEnabled,
-        onDeleteBlocked,
-      }),
-    [
-      t,
-      rowStates,
+    () => getSurveyColumns({ t, rowStates, workspaceName, locale }),
+    [t, rowStates, workspaceName, locale]
+  );
+
+  const rowMenuProps = useMemo<TSurveyRowMenuProps>(
+    () => ({
+      publicDomain,
+      isSurveyCreationDeletionDisabled: isReadOnly,
+      isReadOnly,
+      deleteSurvey,
+      updateSurveyStatus,
+      archiveSurvey,
+      restoreSurvey,
+      renameSurvey,
+      surveyVisibilityGate,
       workspaceName,
-      locale,
+      listQueryKey,
+      onVisibilityNotEnabled,
+      onDeleteBlocked,
+    }),
+    [
       publicDomain,
       isReadOnly,
       deleteSurvey,
@@ -294,6 +271,7 @@ export const SurveysTable = ({
       restoreSurvey,
       renameSurvey,
       surveyVisibilityGate,
+      workspaceName,
       listQueryKey,
       onVisibilityNotEnabled,
       onDeleteBlocked,
@@ -310,32 +288,34 @@ export const SurveysTable = ({
   });
 
   return (
-    <ListTable
-      table={table}
-      testId="survey-list-table"
-      // Below this the card scrolls sideways, so Status and Type keep room for their labels (ENG-7083).
-      minWidth={1150}
-      isLoading={isLoading}
-      hasFilters={hasFilters}
-      onClearFilters={onClearFilters}
-      isRowClickable={(row) => Boolean(rowStates.get(row.original.id)?.href)}
-      onRowClick={(row) => {
-        const href = rowStates.get(row.original.id)?.href;
-        if (href) router.push(href);
-      }}
-      renderRowAddon={(row) =>
-        rowStates.get(row.original.id)?.canMakeVisible ? (
-          <MakeVisibleStrip
-            surveyId={row.original.id}
-            workspaceName={workspaceName}
-            updateSurveyVisibility={updateSurveyVisibility}
-            onVisibilityNotEnabled={onVisibilityNotEnabled}
-          />
-        ) : null
-      }
-      hasNextPage={hasNextPage}
-      isFetchingNextPage={isFetchingNextPage}
-      onLoadMore={onLoadMore}
-    />
+    <SurveyRowMenuContext.Provider value={rowMenuProps}>
+      <ListTable
+        table={table}
+        testId="survey-list-table"
+        // Below this the card scrolls sideways, so Status and Type keep room for their labels (ENG-7083).
+        minWidth={1150}
+        isLoading={isLoading}
+        hasFilters={hasFilters}
+        onClearFilters={onClearFilters}
+        isRowClickable={(row) => Boolean(rowStates.get(row.original.id)?.href)}
+        onRowClick={(row) => {
+          const href = rowStates.get(row.original.id)?.href;
+          if (href) router.push(href);
+        }}
+        renderRowAddon={(row) =>
+          rowStates.get(row.original.id)?.canMakeVisible ? (
+            <MakeVisibleStrip
+              surveyId={row.original.id}
+              workspaceName={workspaceName}
+              updateSurveyVisibility={updateSurveyVisibility}
+              onVisibilityNotEnabled={onVisibilityNotEnabled}
+            />
+          ) : null
+        }
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        onLoadMore={onLoadMore}
+      />
+    </SurveyRowMenuContext.Provider>
   );
 };

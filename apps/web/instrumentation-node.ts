@@ -19,6 +19,7 @@ import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from "@opentelemetry/semantic
 import { PrismaInstrumentation } from "@prisma/instrumentation";
 import { logger } from "@formbricks/logger";
 import { getMetricExportIntervalMs, nodeAutoInstrumentationConfig } from "./instrumentation-node-config";
+import { loggableError } from "./lib/utils/loggable-error";
 import { createWebhookTokenRedactingExporter } from "./lib/utils/redact-webhook-token-span-exporter";
 
 // --- Configuration from environment ---
@@ -173,10 +174,8 @@ if (enabledFeatures.length > 0) {
 
 // --- Graceful shutdown ---
 // Run before other SIGTERM listeners (logger flush, etc.) so spans are drained first.
-process.prependListener("SIGTERM", async () => {
-  try {
-    await sdk.shutdown();
-  } catch (e) {
-    logger.error(e, "Error during OpenTelemetry shutdown");
-  }
+process.prependListener("SIGTERM", () => {
+  sdk.shutdown().catch((e: unknown) => {
+    logger.error(loggableError(e), "Error during OpenTelemetry shutdown");
+  });
 });

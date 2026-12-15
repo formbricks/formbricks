@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { getAITimeoutMs } from "@/lib/ai/timeout";
 import { AI_TRACING_FEATURE } from "@/lib/posthog/ai-tracing-feature";
+import { toError } from "@/lib/utils/to-error";
 import type { TImportPlanGenerate, TImportPlanRequest } from "../core/ai-plan";
 import type { TSurveyImportDraft } from "../core/draft";
 import { SurveyImportFailedError, SurveyImportTimeoutError } from "../core/errors";
@@ -430,6 +431,24 @@ describe("runDocumentImport: the AI's plan", () => {
     mocks.generateOrganizationAIObject.mockClear();
     await run(prepareFixture("library-short.xlsx"), undefined, { userId: null });
     expect(mocks.generateOrganizationAIObject.mock.calls[0][0].aiTracing).toBeUndefined();
+  });
+
+  test("a caller's own tracing replaces the user default, so an API key's import is traced too (ENG-7264)", async () => {
+    mocks.generateOrganizationAIObject.mockImplementation(
+      recordedDocumentGenerate(loadRecordedDocumentPlan("library-short.xlsx"))
+    );
+    const aiTracing = {
+      distinctId: "organization:org_1",
+      feature: AI_TRACING_FEATURE.SurveyTextImport,
+      workspaceId: WORKSPACE_ID,
+    };
+
+    await run(prepareFixture("library-short.xlsx"), undefined, { userId: null, aiTracing });
+
+    expect(mocks.generateOrganizationAIObject.mock.calls[0][0]).toMatchObject({
+      organizationId: "org_1",
+      aiTracing,
+    });
   });
 });
 
@@ -1061,7 +1080,7 @@ describe("runDocumentImport: cancellation and time", () => {
         );
         request.abortSignal.addEventListener("abort", () => {
           clearTimeout(timer);
-          reject(request.abortSignal.reason);
+          reject(toError(request.abortSignal.reason));
         });
       });
 

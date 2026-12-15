@@ -81,6 +81,20 @@ describe("link survey boot watchdog", () => {
     expect(fakeWindow.location.reload).not.toHaveBeenCalled();
   });
 
+  test("guards an invite page too, and never writes its token to the browser's storage", async () => {
+    const token = "aB3dE5fG7hJ9kL1mN3pQ5r";
+    const fakeWindow = createFakeWindow(window.sessionStorage, `/i/${token}`);
+    startWatchdog(fakeWindow);
+
+    crashBeforeBoot(fakeWindow);
+    await vi.advanceTimersByTimeAsync(BOOT_GRACE_MS);
+
+    expect(fakeWindow.location.reload).toHaveBeenCalledTimes(1);
+    const keys = Object.keys(window.sessionStorage);
+    expect(keys).toEqual([bootReloadStorageKey(`/i/${token}`)]);
+    expect(keys.join()).not.toContain(token);
+  });
+
   test("a script that fails to load counts as a crash; an image that fails to load does not", async () => {
     const failedLoad = (tagName: string) => {
       const event = new Event("error");
@@ -261,6 +275,16 @@ describe("markLinkSurveyBooted", () => {
 
     expect((window as unknown as Record<string, unknown>)[LINK_SURVEY_BOOTED_FLAG]).toBe(true);
     expect(window.sessionStorage.getItem(bootReloadStorageKey(window.location.pathname))).toBeNull();
+  });
+
+  test("on an invite page clears the token-free reload flag", () => {
+    window.sessionStorage.clear();
+    const fakeWindow = createFakeWindow(window.sessionStorage, "/i/aB3dE5fG7hJ9kL1mN3pQ5r");
+    window.sessionStorage.setItem(bootReloadStorageKey("/i/another0token000000000"), "1");
+
+    markLinkSurveyBooted(fakeWindow as unknown as Window);
+
+    expect(window.sessionStorage).toHaveLength(0);
   });
 
   test("still marks the page booted when sessionStorage throws", () => {

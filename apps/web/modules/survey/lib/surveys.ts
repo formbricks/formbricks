@@ -5,6 +5,7 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueSurveyDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
@@ -17,20 +18,24 @@ import {
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
-import { getSurveyPurgeEligibleWhere } from "@/modules/survey/archive/lib/purge-eligibility";
+import { deleteSurveyRowsInBatches, markSurveyPurging } from "@/modules/survey/archive/lib/purge-survey-data";
 import { restartSurveyRetention } from "@/modules/survey/archive/lib/retention-restart";
+import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 
 /**
  * Permanently deletes a survey, cascades private-segment cleanup, and removes what it leaves outside the
  * database: its respondents' uploads and its Hub records.
  *
- * `options.purgeCutoff` is the archive purge's guard: the survey must still be eligible at that cutoff
- * (archived before it, not held by a retention exemption; `getSurveyPurgeEligibleWhere`). It is checked
- * once before the file scan, so a held survey costs no scan, and again with the row locked FOR UPDATE in
- * the delete's transaction, so a restore or an exemption that lands in between wins: an exemption's
- * foreign key takes FOR KEY SHARE on the survey, so it waits for this lock and then fails, or this delete
- * waits for it and then skips. When the guard fails the survey is treated as gone (ResourceNotFoundError),
- * never deleted, and nothing is queued.
+ * `options.purgeCutoff` makes it the archive purge, which works in steps so that no statement or
+ * transaction grows with the survey's size (ENG-7967):
+ * 1. `markSurveyPurging` sets `purgingAt` in a short guarded transaction, with the survey still eligible at
+ *    the cutoff (archived before it, not held by a retention exemption; `getSurveyPurgeEligibleWhere`), and
+ *    queues its flat upload keys there. From then on the survey can't be restored. A restore or an exemption
+ *    that lands first wins: the survey is treated as gone (ResourceNotFoundError) and nothing is written.
+ * 2. and 3. `deleteSurveyRowsInBatches` deletes its responses, then its displays, in bounded batches.
+ * 4. The transaction below deletes the survey row, guarded on `purgingAt` being set.
+ * A purge interrupted anywhere after step 1 is finished by the next run, eligible or not: a survey already
+ * marked skips step 1's check and scan.
  *
  * The cleanup is queued in the same transaction (`enqueueSurveyDeletionCleanups`): a delete that commits
  * always gets it, retried until done, and one that rolls back touches no file and no Hub record. The
@@ -57,21 +62,19 @@ export const deleteSurvey = async (
   }
 ) => {
   validateInputs([surveyId, ZId]);
-  const eligibleWhere = options?.purgeCutoff ? getSurveyPurgeEligibleWhere(options.purgeCutoff) : null;
-  const isStillEligible = async (client: Pick<Prisma.TransactionClient, "survey">) =>
-    !eligibleWhere ||
-    (await client.survey.findFirst({ where: { id: surveyId, ...eligibleWhere }, select: { id: true } })) !==
-      null;
+  const purgeCutoff = options?.purgeCutoff;
+  const isPurge = purgeCutoff !== undefined;
 
   try {
-    if (!(await isStillEligible(prisma))) {
-      throw new ResourceNotFoundError("Survey", surveyId);
+    if (isPurge) {
+      await markSurveyPurging(surveyId, purgeCutoff);
+      await deleteSurveyRowsInBatches(surveyId);
     }
 
-    // The responses go by FK cascade, taking the upload URLs in `response.data` with them, so read those
-    // first. Outside the transaction on purpose: a large scan must not hold the row lock the guard
-    // takes, or run into the interactive-transaction timeout. Flat keys only: the folder delete takes
-    // every key filed under the survey, including ones the scan can't see (removed upload elements,
+    // The responses still left (all of them, outside the purge) go by FK cascade, taking the upload URLs
+    // in `response.data` with them, so read those first. Outside the transaction on purpose: a large scan
+    // must not hold the row lock the guard takes, or run into the interactive-transaction timeout. Flat
+    // keys only: the folder delete takes every key filed under the survey, including ones the scan can't see (removed upload elements,
     // uploads never submitted, a response that landed after the scan); a key filed under another survey
     // is never ours to delete.
     const { fileUrls } = await collectSurveyResponseFileUrls(surveyId, { flatKeysOnly: true });
@@ -84,12 +87,19 @@ export const deleteSurvey = async (
         WHERE s."id" = ${surveyId}
         FOR UPDATE OF s
       `;
-      if (!locked || !(await isStillEligible(tx))) {
+      // The purge deletes only a survey it has marked; restoreSurvey refuses one, so it stays committed.
+      const stillPurging =
+        !isPurge ||
+        (await tx.survey.findFirst({
+          where: { id: surveyId, purgingAt: { not: null } },
+          select: { id: true },
+        })) !== null;
+      if (!locked || !stillPurging) {
         throw new ResourceNotFoundError("Survey", surveyId);
       }
 
       const survey = { surveyId, workspaceId: locked.workspaceId };
-      if (!options?.purgeCutoff) {
+      if (!isPurge) {
         const linkedCreatives = await findLinkedCreatives(tx, survey);
         if (linkedCreatives.length > 0) {
           throw new SurveyLinkedCreativesError("delete", linkedCreatives);
@@ -99,17 +109,17 @@ export const deleteSurvey = async (
       // first, or the delete below fails.
       const unlinkedCreatives = await unlinkSurveyCreatives(tx, {
         ...survey,
-        include: options?.purgeCutoff ? "all" : "archived",
+        include: isPurge ? "all" : "archived",
       });
 
-      const { drainNowIds } = await enqueueSurveyDeletionCleanups(tx, {
+      const { drainNowIds: enqueuedDrainNowIds } = await enqueueSurveyDeletionCleanups(tx, {
         organizationId: locked.organizationId,
         workspaceId: locked.workspaceId,
         surveyId,
         fileUrls,
       });
 
-      const deletedSurvey = await tx.survey.delete({
+      const removedSurvey = await tx.survey.delete({
         where: {
           id: surveyId,
         },
@@ -123,17 +133,17 @@ export const deleteSurvey = async (
         },
       });
 
-      if (deletedSurvey.type === "app" && deletedSurvey.segment?.isPrivate) {
+      if (removedSurvey.type === "app" && removedSurvey.segment?.isPrivate) {
         // Kept while another segment nests it (ENG-7269), or another survey still links it.
-        await deletePrivateSegmentIfUnused(deletedSurvey.segment.id, deletedSurvey.workspaceId, tx);
+        await deletePrivateSegmentIfUnused(removedSurvey.segment.id, removedSurvey.workspaceId, tx);
       }
 
       await options?.inTransaction?.(tx);
       await requestEmailAuditErasureRequired({ surveyId }, tx);
 
       return {
-        deletedSurvey,
-        drainNowIds,
+        deletedSurvey: removedSurvey,
+        drainNowIds: enqueuedDrainNowIds,
         unlinked: { creatives: unlinkedCreatives, organizationId: locked.organizationId },
       };
     });
@@ -158,7 +168,7 @@ export const deleteSurvey = async (
     return deletedSurvey;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === PrismaErrorType.RecordNotFound) {
+      if (hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)) {
         logger.warn({ surveyId }, "Survey not found during delete");
         throw new ResourceNotFoundError("Survey", surveyId);
       }
@@ -244,6 +254,8 @@ export const archiveSurvey = async (surveyId: string, options?: { tx?: Prisma.Tr
  * the surveys policy archived gives it a full data retention period again (`restartSurveyRetention`), in the same
  * transaction, with the survey locked; `retentionExemptionId` is the exemption that made, if any.
  * Restoring a survey that isn't archived writes nothing, so it doesn't count as a change to it either.
+ * A survey the archive purge has started on (`purgingAt` set) is refused with `SurveyPurgingError` and
+ * nothing is written: the purge deletes in batches, so part of its data is already gone for good.
  */
 export const restoreSurvey = async (surveyId: string, options?: { restoredById?: string | null }) => {
   validateInputs([surveyId, ZId]);
@@ -251,9 +263,9 @@ export const restoreSurvey = async (surveyId: string, options?: { restoredById?:
   try {
     return await prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<
-        { status: SurveyStatus; archivedAt: Date | null; organizationId: string }[]
+        { status: SurveyStatus; archivedAt: Date | null; purgingAt: Date | null; organizationId: string }[]
       >`
-        SELECT s."status", s."archivedAt", w."organizationId"
+        SELECT s."status", s."archivedAt", s."purgingAt", w."organizationId"
         FROM "Survey" s
         JOIN "Workspace" w ON w."id" = s."workspaceId"
         WHERE s."id" = ${surveyId}
@@ -261,6 +273,10 @@ export const restoreSurvey = async (surveyId: string, options?: { restoredById?:
       `;
       if (!locked) {
         throw new ResourceNotFoundError("Survey", surveyId);
+      }
+      if (locked.purgingAt) {
+        // Not cleared either: the purged rows can't come back, so the survey stays on its way out.
+        throw new SurveyPurgingError();
       }
       if (!locked.archivedAt) {
         // Nothing to restore: no write, which would bump updated_at (a "no changes" clock) for nothing.

@@ -68,10 +68,10 @@ class IssueSink {
   }
 
   /** Takes over what a trial walk of a union branch found, under this sink's cap. */
-  absorb(trial: IssueSink, prefix: readonly PropertyKey[]): void {
-    this.add(trial.issues, prefix);
-    this.truncated ||= trial.truncated;
-    this.partial ||= trial.partial;
+  absorb(trialSink: IssueSink, prefix: readonly PropertyKey[]): void {
+    this.add(trialSink.issues, prefix);
+    this.truncated ||= trialSink.truncated;
+    this.partial ||= trialSink.partial;
   }
 }
 

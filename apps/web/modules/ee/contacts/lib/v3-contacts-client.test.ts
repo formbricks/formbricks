@@ -35,7 +35,7 @@ describe("listContacts", () => {
 
     await expect(
       listContacts({
-        workspaceId: "ws_1",
+        contactDirectoryId: "dir_1",
         limit: 25,
         params: [
           ["filter[attributes.plan][in]", "pro"],
@@ -46,8 +46,8 @@ describe("listContacts", () => {
     ).resolves.toEqual(page);
 
     const { path, params } = requestedParams(fetchMock);
-    expect(path).toBe("/api/v3/contacts");
-    expect(params.get("workspaceId")).toBe("ws_1");
+    expect(path).toBe("/api/v3/contact-directories/dir_1/contacts");
+    expect(params.has("workspaceId")).toBe(false);
     expect(params.get("limit")).toBe("25");
     expect(params.getAll("filter[attributes.plan][in]")).toEqual(["pro", "team"]);
     expect(params.has("cursor")).toBe(false);
@@ -58,7 +58,7 @@ describe("listContacts", () => {
   test("a later page sends the cursor and skips the count", async () => {
     const fetchMock = stubFetch(jsonResponse(page));
 
-    await listContacts({ workspaceId: "ws_1", limit: 25, cursor: "cur_2", params: [] });
+    await listContacts({ contactDirectoryId: "dir_1", limit: 25, cursor: "cur_2", params: [] });
 
     const { params } = requestedParams(fetchMock);
     expect(params.get("cursor")).toBe("cur_2");
@@ -68,7 +68,7 @@ describe("listContacts", () => {
   test("throws the API's problem as a V3ApiError", async () => {
     stubFetch(problemResponse(400, "Unknown filter"));
 
-    await expect(listContacts({ workspaceId: "ws_1", limit: 25, params: [] })).rejects.toMatchObject({
+    await expect(listContacts({ contactDirectoryId: "dir_1", limit: 25, params: [] })).rejects.toMatchObject({
       name: "V3ApiError",
       status: 400,
       message: "Unknown filter",
@@ -81,11 +81,12 @@ describe("listContactAttributeValues", () => {
     const fetchMock = stubFetch(jsonResponse({ data: [{ value: "pro" }, { value: "team" }] }));
 
     await expect(
-      listContactAttributeValues({ workspaceId: "ws_1", key: "plan", search: "" })
+      listContactAttributeValues({ contactDirectoryId: "dir_1", key: "plan", search: "" })
     ).resolves.toEqual(["pro", "team"]);
 
     const { path, params } = requestedParams(fetchMock);
-    expect(path).toBe("/api/v3/contacts/attribute-values");
+    expect(path).toBe("/api/v3/contact-directories/dir_1/contacts/attribute-values");
+    expect(params.has("workspaceId")).toBe(false);
     expect(params.get("key")).toBe("plan");
     expect(params.get("limit")).toBe("50");
     expect(params.has("filter[value][contains]")).toBe(false);
@@ -94,7 +95,7 @@ describe("listContactAttributeValues", () => {
   test("passes a search term and a custom limit", async () => {
     const fetchMock = stubFetch(jsonResponse({ data: [] }));
 
-    await listContactAttributeValues({ workspaceId: "ws_1", key: "plan", search: "pr", limit: 10 });
+    await listContactAttributeValues({ contactDirectoryId: "dir_1", key: "plan", search: "pr", limit: 10 });
 
     const { params } = requestedParams(fetchMock);
     expect(params.get("filter[value][contains]")).toBe("pr");
@@ -105,7 +106,7 @@ describe("listContactAttributeValues", () => {
     stubFetch(problemResponse(403, "Forbidden"));
 
     await expect(
-      listContactAttributeValues({ workspaceId: "ws_1", key: "plan", search: "" })
+      listContactAttributeValues({ contactDirectoryId: "dir_1", key: "plan", search: "" })
     ).rejects.toBeInstanceOf(V3ApiError);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { type LucideIcon, MessageCircleIcon, PlusIcon, WebhookIcon } from "lucide-react";
+import { CalendarClockIcon, type LucideIcon, MessageCircleIcon, PlusIcon, WebhookIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { type TWorkflowTriggerType, WORKFLOW_TRIGGERS } from "@formbricks/workflows";
 import { cn } from "@/lib/cn";
@@ -45,6 +45,12 @@ export const WorkflowAddTriggerPicker = ({ onSelect }: Readonly<WorkflowAddTrigg
       icon: MessageCircleIcon,
       label: t("workspace.workflows.response_completed"),
       description: t("workspace.workflows.response_completed_description"),
+    },
+    {
+      triggerType: WORKFLOW_TRIGGERS.SCHEDULE,
+      icon: CalendarClockIcon,
+      label: t("workspace.workflows.schedule_trigger"),
+      description: t("workspace.workflows.schedule_trigger_description"),
     },
   ];
 

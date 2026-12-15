@@ -150,7 +150,9 @@ beforeAll(async () => {
 
 describe("a Dashboard viewer's MCP token", () => {
   test("lists only the workspaces its team is granted", async () => {
-    const result = await call("list_workspaces", {});
+    // The handler is called directly, past the SDK's input validation, so the schema's default page size
+    // is passed as the SDK would apply it (as list_dashboards' `limit` is below).
+    const result = await call("list_workspaces", { limit: 50 });
 
     expect(result.isError).toBeFalsy();
     const ids_ = ((result.structuredContent as { data: { id: string }[] }).data ?? []).map(({ id }) => id);

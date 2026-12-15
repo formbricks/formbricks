@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import type { TCustomCssInput, TCustomCssStored } from "@formbricks/types/custom-css";
 import {
@@ -18,6 +19,7 @@ import {
   CustomCssPlanRequiredError,
   classifyCustomCssChange,
   getWorkspaceCustomCssRecord,
+  invalidateCustomCssCaches,
   isSameStoredCustomCss,
   previewCustomCss,
   readCustomCssPayloadSource,
@@ -733,5 +735,16 @@ describe("resolveCopiedSurveyCustomCss", () => {
     await expect(
       resolveCopiedSurveyCustomCss({ source: stored("a{", null), destinationOrganizationId: "org_dest" })
     ).resolves.toEqual({ customCss: null, notice: "invalid_css" });
+  });
+});
+
+describe("invalidateCustomCssCaches", () => {
+  test("drops the environment state and the Targeting list, which both carry the workspace CSS", async () => {
+    await invalidateCustomCssCaches("ws-1");
+
+    expect(cache.del).toHaveBeenCalledWith([
+      createCacheKey.workspace.state("ws-1"),
+      createCacheKey.workspace.targeting("ws-1"),
+    ]);
   });
 });

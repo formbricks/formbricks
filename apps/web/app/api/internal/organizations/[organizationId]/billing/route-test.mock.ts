@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 import { vi } from "vitest";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 
 export const ORG_ID = "clorg11111111111111111111";
 export const USER_ID = "cluser1111111111111111111";
@@ -15,7 +16,7 @@ export const INTENT_KEY = "6f1c2b9e-3d4a-4c8b-9e2f-1a2b3c4d5e6f";
 export const billingMocks = {
   can: vi.fn(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<unknown>>(),
   queueAuditEvent: vi.fn(),
   getOrganization: vi.fn(),
   capturePostHogEvent: vi.fn(),
@@ -24,11 +25,11 @@ export const billingMocks = {
   createSetupCheckoutSession: vi.fn(),
   addOptimisticBillingFeature: vi.fn(),
   applySetupCheckoutUpgrade: vi.fn(),
+  changeExtraWorkspaces: vi.fn(),
   createPaidPlanCheckoutSession: vi.fn(),
   createProTrialSubscription: vi.fn(),
   ensureCloudStripeSetupForOrganization: vi.fn(),
   ensureStripeCustomerForOrganization: vi.fn(),
-  getProTrialDays: vi.fn(),
   previewImmediateUpgradeCharge: vi.fn(),
   reconcileCloudStripeSubscriptionsForOrganization: vi.fn(),
   setOrganizationPaymentAttemptError: vi.fn(),
@@ -65,6 +66,7 @@ export const billingModules = {
   },
   portalSession: { createCustomerPortalSession: m.createCustomerPortalSession },
   setupCheckoutSession: { createSetupCheckoutSession: m.createSetupCheckoutSession },
+  extraWorkspaces: { changeExtraWorkspaces: m.changeExtraWorkspaces },
   organizationBilling: {
     addOptimisticBillingFeature: m.addOptimisticBillingFeature,
     applySetupCheckoutUpgrade: m.applySetupCheckoutUpgrade,
@@ -72,7 +74,7 @@ export const billingModules = {
     createProTrialSubscription: m.createProTrialSubscription,
     ensureCloudStripeSetupForOrganization: m.ensureCloudStripeSetupForOrganization,
     ensureStripeCustomerForOrganization: m.ensureStripeCustomerForOrganization,
-    getProTrialDays: m.getProTrialDays,
+    PRO_TRIAL_DAYS: 7,
     previewImmediateUpgradeCharge: m.previewImmediateUpgradeCharge,
     reconcileCloudStripeSubscriptionsForOrganization: m.reconcileCloudStripeSubscriptionsForOrganization,
     setOrganizationPaymentAttemptError: m.setOrganizationPaymentAttemptError,
@@ -110,7 +112,7 @@ export const resetBillingMocks = () => {
 };
 
 type TSendOptions = {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: string;
   body?: unknown;
   intentKey?: string | null;

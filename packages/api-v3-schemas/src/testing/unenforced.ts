@@ -11,7 +11,8 @@
  *   here — so adopting a tag, or a spec edit, cannot add an unenforced constraint unnoticed — and when a
  *   listed entry stops differing (the generator learned it; drop the pin and the refinement).
  * - The consumer's coverage test (Responses: `apps/web/app/api/v3/responses/lib/write-schemas.test.ts`,
- *   Creatives: `apps/web/app/api/v3/creatives/lib/schemas.test.ts`) must reject a counterexample for
+ *   Creatives: `apps/web/app/api/v3/creatives/lib/schemas.test.ts`, Contacts:
+ *   `apps/web/app/api/v3/contacts/lib/write-schemas.test.ts`) must reject a counterexample for
  *   every entry in its scope, at the right path.
  */
 export type TUnenforcedKeyword =
@@ -43,6 +44,7 @@ export const unenforcedKey = ({ schema, path, keyword }: TUnenforced): string =>
 
 const RESPONSES = "apps/web/app/api/v3/responses/lib/schemas.ts";
 const CREATIVES = "apps/web/app/api/v3/creatives/lib/schemas.ts";
+const CONTACTS = "apps/web/app/api/v3/contacts/lib/write-schemas.ts";
 
 /** The fingerprint `facts.ts` gives `ResponseDataMapInput`'s per-value `if/then/else` caps. */
 const DATA_VALUE_CAPS = "sha256:cd2aad86b9e1d557";
@@ -62,11 +64,16 @@ const webUrl = (schema: string, path: string): TUnenforced =>
 export const EXPECTED_UNENFORCED: readonly TUnenforced[] = [
   pin("BatchDeleteResponsesRequest", "$.ids", "uniqueItems", true),
   pin("BatchSetResponsesOutcomeRequest", "$.ids", "uniqueItems", true),
+  pin("BulkUpsertContactsRequest", "$.contacts[].attributes", "maxProperties", 250, CONTACTS),
+  pin("ContactAttributesInput", "$", "maxProperties", 250, CONTACTS),
+  pin("CreateContactRequest", "$.attributes", "maxProperties", 250, CONTACTS),
   pin("CreateResponseRequest", "$.data", "maxProperties", 2_000),
   pin("CreateResponseRequest", "$.data{}", "conditional", DATA_VALUE_CAPS),
   pin("CreateResponseRequest", "$.embeddedData", "maxProperties", 500),
   pin("CreateResponseRequest", "$.tags", "uniqueItems", true),
   pin("CreateResponseRequest", "$.ttc", "maxProperties", 2_000),
+  pin("PatchContactAttributesInput", "$", "maxProperties", 250, CONTACTS),
+  pin("PatchContactRequest", "$.attributes", "maxProperties", 250, CONTACTS),
   pin("PatchResponseRequest", "$", "minProperties", 1),
   pin("PatchResponseRequest", "$.data", "maxProperties", 2_000),
   pin("PatchResponseRequest", "$.data{}", "conditional", DATA_VALUE_CAPS),

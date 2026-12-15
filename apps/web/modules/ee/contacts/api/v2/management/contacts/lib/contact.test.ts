@@ -10,6 +10,7 @@ vi.mock("@formbricks/database", () => ({
     contact: {
       findFirst: vi.fn(),
       create: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
     },
     contactAttributeKey: {
       findMany: vi.fn(),
@@ -34,6 +35,10 @@ describe("contact.ts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     workspaceOnDirectory(emailDirectory);
+    // The created contact is read back in the transaction: what the insert returned.
+    vi.mocked(prisma.contact.findUniqueOrThrow).mockImplementation(
+      (async () => await vi.mocked(prisma.contact.create).mock.results.at(-1)?.value) as never
+    );
   });
 
   describe("createContact", () => {
@@ -80,6 +85,7 @@ describe("contact.ts", () => {
     });
 
     test("a userId directory refuses a userId another contact has", async () => {
+      workspaceOnDirectory(userIdDirectory);
       vi.mocked(prisma.contact.findFirst).mockResolvedValueOnce({ id: "existing" } as Awaited<
         ReturnType<typeof prisma.contact.findFirst>
       >);
@@ -99,6 +105,7 @@ describe("contact.ts", () => {
     });
 
     test("a userId directory refuses an email another contact has", async () => {
+      workspaceOnDirectory(userIdDirectory);
       // No contact has the userId; one already has the email.
       vi.mocked(prisma.contact.findFirst)
         .mockResolvedValueOnce(null)
@@ -170,6 +177,7 @@ describe("contact.ts", () => {
       expect(prisma.contact.findFirst).toHaveBeenCalledTimes(1);
       expect(prisma.contactAttributeKey.findMany).toHaveBeenCalledWith({
         where: { directoryId: "directory-user", key: { in: ["userId"] } },
+        select: { id: true, key: true, dataType: true },
       });
       expect(prisma.contact.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -379,9 +387,7 @@ describe("contact.ts", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([
-          { field: "contact", issue: "Cannot read properties of null (reading 'attributes')" },
-        ]);
+        expect(result.error.details).toEqual([{ field: "contact", issue: expect.stringContaining("null") }]);
       }
     });
 

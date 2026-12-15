@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TI18nString } from "@formbricks/types/i18n";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { getAllLocalizedLabels, localizedLabelIndex } from "@formbricks/types/surveys/localized-label";
 import type { TSurvey } from "@formbricks/types/surveys/types";
@@ -25,9 +26,9 @@ export const optionTexts = (option: TTextOption): string[] => [
 
 /** The options of an element whose answers store option texts, which an option filter names. */
 export const textOptionsOf = (element: TFilterElement): readonly TTextOption[] =>
-  element?.type === "multipleChoiceMulti" ||
-  element?.type === "multipleChoiceSingle" ||
-  element?.type === "ranking"
+  element?.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
+  element?.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+  element?.type === TSurveyElementTypeEnum.Ranking
     ? element.choices
     : [];
 
@@ -193,7 +194,7 @@ export const matrixClauses = (
   languages: readonly string[],
   spend: (count: number) => void
 ): Prisma.ResponseWhereInput[] => {
-  const matrix = element?.type === "matrix" ? element : undefined;
+  const matrix = element?.type === TSurveyElementTypeEnum.Matrix ? element : undefined;
   const rowTextsOf = matrix ? storedTextsResolverOf(matrix.rows, languages) : undefined;
   const columnTextsOf = matrix ? storedTextsResolverOf(matrix.columns, languages) : undefined;
   return Object.entries(value).map(([rowLabel, column]) => {

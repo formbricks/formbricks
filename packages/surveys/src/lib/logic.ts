@@ -232,17 +232,20 @@ const getElementOperandValue = (
 
   const responseValue = data[leftOperand.value];
 
-  if (currentQuestion.type === "openText" && currentQuestion.inputType === "number") {
+  if (currentQuestion.type === TSurveyElementTypeEnum.OpenText && currentQuestion.inputType === "number") {
     return getNumberAnswerValue(responseValue);
   }
 
-  if (currentQuestion.type === "multipleChoiceSingle" || currentQuestion.type === "multipleChoiceMulti") {
+  if (
+    currentQuestion.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+    currentQuestion.type === TSurveyElementTypeEnum.MultipleChoiceMulti
+  ) {
     return getChoiceAnswerValue(currentQuestion, responseValue, selectedLanguage);
   }
 
   // T21 (ENG-6937): a ranking stores the ranked labels in the respondent's language; conditions name
   // option ids, so "was ranked" maps each label back, as multi select does.
-  if (currentQuestion.type === "ranking" && Array.isArray(responseValue)) {
+  if (currentQuestion.type === TSurveyElementTypeEnum.Ranking && Array.isArray(responseValue)) {
     return responseValue.flatMap((value) => {
       const choice = findByLocalizedLabel(currentQuestion.choices, value, selectedLanguage);
       return choice ? [choice.id] : [];
@@ -250,7 +253,7 @@ const getElementOperandValue = (
   }
 
   if (
-    currentQuestion.type === "matrix" &&
+    currentQuestion.type === TSurveyElementTypeEnum.Matrix &&
     typeof responseValue === "object" &&
     !Array.isArray(responseValue) &&
     isMatrixRowCondition(leftOperand.meta)
@@ -467,6 +470,7 @@ const applyCalculationOperator = (
     case "concat":
       return String(currentValue) + String(operandValue);
   }
+  return undefined;
 };
 
 const performCalculation = (

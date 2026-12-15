@@ -1,7 +1,8 @@
 type: object
 description: >-
   Starts a Test run of the workflow's draft. A Webhook workflow tests with `payload`; a Response
-  completed workflow tests with `responseId`. Sending the other trigger's field answers 400.
+  completed workflow tests with `responseId`; a Schedule workflow needs nothing and may send
+  `scheduledAt`. Sending another trigger's field answers 400.
 properties:
   payload:
     type: object
@@ -16,4 +17,11 @@ properties:
       Response completed trigger only, and required there. An existing response of the trigger's
       survey to run against, completed or not, whatever ending it reached. A response of another
       survey or workspace, or of a survey the caller cannot read, answers 403.
+  scheduledAt:
+    type: string
+    format: date-time
+    description: >-
+      Schedule trigger only. The scheduled time the Test run reads as `schedule.scheduledAt` and
+      `schedule.date`, with an offset. Defaults to the next time the draft's schedule would fire;
+      the run's `triggerPayload` says which time it used.
 additionalProperties: false

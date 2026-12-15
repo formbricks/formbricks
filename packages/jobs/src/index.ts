@@ -6,7 +6,9 @@ export type {
   JobHandlerOverrides,
   JobExecutionContext,
   JobHandler,
+  JobPutBack,
 } from "./contracts";
+export { putJobBackFirst, putJobBackLater } from "./contracts";
 export {
   ONE_SHOT_JOB_NAMES,
   enqueueAttachmentExportJob,

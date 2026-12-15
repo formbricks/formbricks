@@ -19,13 +19,6 @@ export const WORKFLOW_RUN_ORPHAN_MIN_AGE_MS = 2 * 60 * 1000;
 export const WORKFLOW_RUN_ORPHAN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * A run still `running` with no executor writes for this long is treated as abandoned mid-execution
- * (crash between step claim and send) and recovered → `failed`. Healthy runs finish in seconds and the
- * full retry/backoff window is ≲1 min, so 1h is generous enough that no live owner can be racing.
- */
-export const WORKFLOW_RUN_STUCK_RUNNING_MAX_AGE_MS = 60 * 60 * 1000;
-
-/**
  * A Test run executes inside the request that started it (ADR 0049) and finishes in seconds. One
  * still `queued` or `running` this long after it was created lost its request and is marked failed.
  */

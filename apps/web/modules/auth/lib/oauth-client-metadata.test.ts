@@ -61,11 +61,11 @@ describe("advertised scopes and grantable scopes agree", () => {
     expect(advertised.has("responses:write")).toBe(true);
   });
 
-  test("audience is read-only: audience:read is advertised and audience:write exists nowhere", () => {
-    // ENG-7151: contacts, segments and action classes have only read tools, so a write scope would be a
-    // level that does nothing (and a 15-minute write token for no reason).
+  test("audience is advertised at read and write (ENG-7746)", () => {
+    // ENG-7151 shipped audience read-only; ENG-7746 adds the contact write tools behind audience:write.
     expect(MCP_PROTECTED_RESOURCE_SCOPES).toContain("audience:read");
-    expect([...MCP_OAUTH_SCOPES, ...MCP_PROTECTED_RESOURCE_SCOPES]).not.toContain("audience:write");
+    expect(MCP_PROTECTED_RESOURCE_SCOPES).toContain("audience:write");
+    expect(MCP_OAUTH_SCOPES).toContain("audience:write");
   });
 
   test("the baseline MCP gate lists exactly the advertised resource scopes", () => {

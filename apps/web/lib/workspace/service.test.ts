@@ -474,7 +474,8 @@ describe("Workspace Service", () => {
     const organizationId = createId();
     const workspaceIds = [createId(), createId()];
     const mockWorkspaces = workspaceIds.map((id) => ({ id, organizationId }));
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces.map(asRow));
+    // The summary read selects these columns only; `asRow` would add the kit and branding relations.
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces as never);
 
     await expect(getWorkspacesByIds(organizationId, workspaceIds)).resolves.toEqual(mockWorkspaces);
     expect(prisma.workspace.findMany).toHaveBeenCalledExactlyOnceWith({
@@ -482,7 +483,7 @@ describe("Workspace Service", () => {
         id: { in: workspaceIds },
         organizationId,
       },
-      select: expect.any(Object),
+      select: { id: true, name: true, organizationId: true, contactDirectoryId: true },
     });
   });
 
@@ -495,7 +496,8 @@ describe("Workspace Service", () => {
     const userId = createId();
     const workspaceIds = [createId(), createId()];
     const mockWorkspaces = workspaceIds.map((id) => ({ id, organizationId: createId() }));
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces.map(asRow));
+    // The summary read selects these columns only; `asRow` would add the kit and branding relations.
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces as never);
 
     await expect(getOrganizationScopedWorkspacesByIdsForUser(userId, workspaceIds)).resolves.toEqual(
       mockWorkspaces
@@ -505,7 +507,7 @@ describe("Workspace Service", () => {
         id: { in: workspaceIds },
         organization: { memberships: { some: { userId } } },
       },
-      select: expect.any(Object),
+      select: { id: true, name: true, organizationId: true, contactDirectoryId: true },
     });
   });
 

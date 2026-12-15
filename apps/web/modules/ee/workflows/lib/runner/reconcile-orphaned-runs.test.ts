@@ -32,6 +32,7 @@ const runRow = (id: string, createdAt: Date, dispatchedAt: Date | null = null) =
   workspaceId: `ws_${id}`,
   createdAt,
   dispatchedAt,
+  nextAttemptAt: null,
   triggerType: "response.completed",
   attempt: 0,
 });

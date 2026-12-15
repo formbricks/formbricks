@@ -38,7 +38,7 @@ required:
 properties:
   id:
     type: string
-    description: Client-generated id (cuid2), unique within the survey's conditions.
+    description: "Unique within the survey's conditions; lowercase letters a–z and digits 0–9 only, no capitals, `_` or `-`. Optional: left out, the server generates one, on every write."
   leftOperand:
     type: object
     required:

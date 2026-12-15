@@ -138,6 +138,8 @@ describe("rateLimitConfigs", () => {
         "v3CustomCss",
         "v3ChartQueries",
         "v3ChartQueriesInFlight",
+        "v3SurveyInviteCreateCalls",
+        "v3SurveyInvitesCreated",
         "v3MemberAttributesBulk",
         "internalChartGeneration",
         "internalDatasetPurge",
@@ -148,6 +150,15 @@ describe("rateLimitConfigs", () => {
         "clientEnvironment",
         "clientCreativeEvents",
       ]);
+      // The invite create call's two budgets (spec 5.2): calls and invites per caller, shared by REST and MCP.
+      expect(rateLimitConfigs.api.v3SurveyInviteCreateCalls).toMatchObject({
+        interval: 60,
+        allowedPerInterval: 600,
+      });
+      expect(rateLimitConfigs.api.v3SurveyInvitesCreated).toMatchObject({
+        interval: 60,
+        allowedPerInterval: 60_000,
+      });
       // One `view=full` survey page carries up to 50 whole documents (ENG-6861); looser is a DoS regression.
       expect(rateLimitConfigs.api.v3SurveysFullList).toEqual({
         interval: 60,

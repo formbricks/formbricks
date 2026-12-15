@@ -26,7 +26,7 @@ Click a rule's row to open it. The row above the editor reads the whole rule as 
 
 <Steps>
   <Step title="Choose what to test">
-    The **If** row starts with a source. Its list starts with a search box and groups the sources: **Questions** (each with its type icon and question code), **Hidden fields**, **Embedded Data** and **Survey info** such as the page URL or the language.
+    The **If** row starts with a source. Its list starts with a search box and groups the sources: **Questions** (each with its type icon and question code), **Passed-in fields**, **Embedded Data** and **Survey info** such as the page URL or the language.
   </Step>
 
   <Step title="Choose an operator">
@@ -36,7 +36,7 @@ Click a rule's row to open it. The row above the editor reads the whole rule as 
   </Step>
 
   <Step title="Choose a value">
-    Compare against a fixed value, or against another question's answer, a variable, or a hidden field.
+    Compare against a fixed value, or against another question's answer, a variable, or a passed-in field.
   </Step>
 
   <Step title="Choose an action">
@@ -85,7 +85,7 @@ Some answers show that a response can't be trusted: someone who streams more tha
 * **You can restore it.** A response a rule marked is restored like any other Low quality response.
 * **A rule can only mark.** Nothing a respondent does later clears the mark, and a rule never changes a response a reviewer already marked.
 
-The action is available in a block's rules and in the [rules before the first question](/surveys/general-features/flow-tab#rules-before-the-first-question). There it reads URL parameters and hidden fields, for example *If “source” equals “panel-x” → Mark response as Low quality* for a panel source you don't trust: the respondent still answers the whole survey, and the response is marked as soon as it is saved. To keep such respondents out instead, jump to an ending there to screen them out.
+The action is available in a block's rules and in the [rules before the first question](/surveys/general-features/flow-tab#rules-before-the-first-question). There it reads URL parameters and passed-in fields, for example *If “source” equals “panel-x” → Mark response as Low quality* for a panel source you don't trust: the respondent still answers the whole survey, and the response is marked as soon as it is saved. To keep such respondents out instead, jump to an ending there to screen them out.
 
 ## Everyone else
 

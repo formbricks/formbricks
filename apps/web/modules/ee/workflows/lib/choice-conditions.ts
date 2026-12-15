@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyMultipleChoiceElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { type TWorkflowConditionValue, isWorkflowChoiceIds } from "@formbricks/workflows";
@@ -41,7 +42,10 @@ export const getChoiceQuestion = (
   if (!survey || !path.startsWith(RESPONSE_PREFIX)) return null;
   const id = path.slice(RESPONSE_PREFIX.length);
   const element = getElementsFromBlocks(survey.blocks).find((candidate) => candidate.id === id);
-  return element?.type === "multipleChoiceSingle" || element?.type === "multipleChoiceMulti" ? element : null;
+  return element?.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+    element?.type === TSurveyElementTypeEnum.MultipleChoiceMulti
+    ? element
+    : null;
 };
 
 /** The question's choices as the value picker lists them, under the flow editor's "Choices". */
@@ -50,7 +54,8 @@ export const getChoiceValueOptions = (
   operator: string,
   t: TFunction
 ): TComboboxGroupedOption[] => {
-  const withoutNone = question.type === "multipleChoiceMulti" && INCLUDES_OPERATORS.has(operator);
+  const withoutNone =
+    question.type === TSurveyElementTypeEnum.MultipleChoiceMulti && INCLUDES_OPERATORS.has(operator);
   return [
     {
       label: t("common.choices"),
@@ -89,7 +94,8 @@ export const getSurveyChoiceLabels = (survey: TSurvey | null | undefined): TChoi
   new Map(
     survey
       ? getElementsFromBlocks(survey.blocks).flatMap((element) =>
-          element.type === "multipleChoiceSingle" || element.type === "multipleChoiceMulti"
+          element.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+          element.type === TSurveyElementTypeEnum.MultipleChoiceMulti
             ? [
                 [
                   `${RESPONSE_PREFIX}${element.id}`,

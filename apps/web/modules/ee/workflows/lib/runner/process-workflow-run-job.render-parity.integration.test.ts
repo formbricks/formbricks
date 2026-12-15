@@ -118,12 +118,51 @@ vi.mock("@formbricks/database", () => ({
   },
 }));
 
+// This file is about the rendered email; the cap and the checks before each step read the run rows this
+// file mocks, and are proven against Postgres in run-admission.integration.test.ts and the worker test.
+vi.mock("./run-admission", () => ({
+  admitWorkflowRun: vi.fn(async ({ now }: { now: Date }) => ({ kind: "admitted", startedAt: now })),
+}));
+vi.mock("./run-step-gate", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./run-step-gate")>()),
+  checkBeforeWorkflowStep: vi.fn(async () => "go"),
+}));
 vi.mock("@/lib/response/service", () => ({ getResponse: mockGetResponse }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mockGetSurvey }));
 vi.mock("@/lib/organization/service", () => ({
   getOrganizationByWorkspaceId: mockGetOrganizationByWorkspaceId,
 }));
 vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMemberEmails: mockGetWorkspaceMemberEmails }));
+// The step's brand kit (ADR 0097) is a data edge too: the step names none, so it sends in the Workspace
+// default kit, whose look the real resolver and renderer then put into the email.
+vi.mock("@/modules/brand-kits/lib/email-source", () => ({
+  getUsableBrandKitEmailSources: vi.fn(async () => new Map()),
+  getWorkspaceDefaultBrandKitEmailSource: vi.fn(async () => ({
+    id: "clkitdefault0000000000001",
+    styling: { allowStyleOverwrite: true, brandColor: { light: "#0f766e" } },
+    logo: null,
+    email: {
+      logo: null,
+      brand: null,
+      brandText: null,
+      cardBackground: null,
+      cardText: null,
+      canvasBackground: null,
+      canvasText: null,
+      footer: "<p>Acme Retail, Main Street 1</p>",
+    },
+  })),
+}));
+// The organization's respondent-email branding setting (ADR 0098), read from the database: shown.
+vi.mock("@/modules/brand-kits/lib/respondent-email-branding", () => ({
+  getShowFormbricksBrandingInRespondentEmails: vi.fn(async () => true),
+}));
+// The run reads the contacts licence for `response.contactId`; this file's database is mocked, so the
+// licence check would reach for it in the background and reject unhandled.
+vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
+  getIsContactsEnabled: vi.fn(async () => false),
+}));
 
 vi.mock("@formbricks/logger", () => {
   const mockLogger = {
@@ -377,6 +416,15 @@ describe("processWorkflowRunJob — send_email Follow-Ups render parity (integra
       expect(msg.to).toBe(RECIPIENT_EMAIL);
       expect(msg.subject).toBe("Thanks for your response");
       expect(msg.messageId).toMatch(/^<.+@.+>$/);
+    });
+
+    test("the email wears the step's brand kit: its footer text, and no Formbricks logo", async () => {
+      await processWorkflowRunJob(jobData, baseContext);
+
+      const html = capturedMessage().html ?? "";
+      expect(html).toContain("Acme Retail, Main Street 1");
+      // The kit follows its survey logo, which it has none of: no logo at all, never Formbricks' own.
+      expect(html).not.toContain("logo-transparent.png");
     });
 
     test("run completes and the send_email step log is recorded as succeeded", async () => {

@@ -15,7 +15,7 @@ import { useStylingAppearance } from "@/modules/ui/components/styling-appearance
 import { useColorFieldAttention } from "@/modules/ui/components/styling-fields/color-field-attention";
 import type { TStylingFieldPath, TStylingForm } from "@/modules/ui/components/styling-fields/types";
 
-interface ColorFieldProps {
+interface FormColorFieldProps {
   form: TStylingForm;
   name: TStylingFieldPath<string | null | undefined>;
   label: string;
@@ -26,18 +26,66 @@ interface ColorFieldProps {
 }
 
 /**
+ * A color held outside the styling form, light mode only (a brand kit's email colors). It has no label of
+ * its own: the caller's label names it through `id` (an `OverridableField` with `htmlFor`).
+ */
+interface ValueColorFieldProps {
+  value: string | null;
+  onChange: (color: string) => void;
+  /** The picker's input id, for the caller's `<label htmlFor>`. */
+  id: string;
+  /** Shown greyed while `value` is null, e.g. the color the field inherits. */
+  placeholderColor?: string;
+  containerClass?: string;
+  /** A contrast warning's line ("3.4 : 1 on the card…"): the field gets the same amber border and line. */
+  warning?: string;
+}
+
+export type ColorFieldProps = FormColorFieldProps | ValueColorFieldProps;
+
+/**
+ * A styling color picker. Bound to the styling form (`form` and `name`), or to a value of its own
+ * (`value`, `onChange` and `id`, light mode only, labelled by the caller).
+ */
+export const ColorField = (props: Readonly<ColorFieldProps>) => {
+  if ("form" in props) return <FormColorField {...props} />;
+  const picker = (
+    <ColorPicker
+      id={props.id}
+      color={props.value ?? ""}
+      placeholderColor={props.placeholderColor}
+      onChange={props.onChange}
+      containerClass={props.containerClass ?? "w-full"}
+      hasWarning={props.warning !== undefined}
+    />
+  );
+  if (props.warning === undefined) return picker;
+  return (
+    <div className="space-y-1">
+      {picker}
+      <ContrastWarningLine message={props.warning} />
+    </div>
+  );
+};
+
+/** The amber line under a color field whose contrast is too low. */
+const ContrastWarningLine = ({ message }: Readonly<{ message: string }>) => (
+  <p className="text-xs text-amber-700">{message}</p>
+);
+
+/**
  * A styling color picker bound to `<field>.light`. In the Dark tab it edits `<field>.dark`: an
  * unset dark value shows the color respondents will see (derived, or the light value for brand
  * colors) and "Use automatic" clears an override back to it (D2, ENG-2945).
  */
-export const ColorField = ({
+const FormColorField = ({
   form,
   name,
   label,
   description,
   containerClass,
   fallbackColor,
-}: Readonly<ColorFieldProps>) => {
+}: Readonly<FormColorFieldProps>) => {
   const { t } = useTranslation();
   const appearance = useStylingAppearance();
   // The dark variant of a `.light` path, which the form declares beside it.
@@ -81,7 +129,7 @@ export const ColorField = ({
               hasWarning={attention.message !== undefined}
             />
           </FormControl>
-          {attention.message && <p className="text-xs text-amber-700">{attention.message}</p>}
+          {attention.message && <ContrastWarningLine message={attention.message} />}
           {isShared && (
             <p className="text-xs text-slate-500">{t("workspace.look.appearance_shared_color")}</p>
           )}

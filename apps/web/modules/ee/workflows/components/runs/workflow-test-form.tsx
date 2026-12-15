@@ -97,7 +97,7 @@ export const WorkflowTestForm = ({
 }: Readonly<{
   workflowId: string;
   locale: string;
-  triggerKind: "webhook" | "response" | "none" | null;
+  triggerKind: "webhook" | "response" | "schedule" | "none" | null;
   responseTrigger: TWorkflowResponseCompletedTriggerNode | null;
   hasSavedWebhookTrigger: boolean;
   testRun: TTestRunControls;

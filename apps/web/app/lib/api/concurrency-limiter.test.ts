@@ -206,7 +206,7 @@ describe("releaseWhenBodySettles", () => {
       const locked = pending();
       locked.body?.getReader();
 
-      expect(() => releaseWhenBodySettles(locked, release, client.signal)).toThrow();
+      expect(() => releaseWhenBodySettles(locked, release, client.signal)).toThrow(/locked/);
       client.abort();
 
       expect(release).not.toHaveBeenCalled();

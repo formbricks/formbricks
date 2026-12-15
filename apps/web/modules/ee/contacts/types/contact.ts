@@ -403,22 +403,29 @@ export const ZContactCreateRequest = z.object({
   attributes: ZContactCreateAttributes,
 });
 
+/**
+ * Why a value can't be a contact's matching-key (identity) value, or null when it can: it is required
+ * and non-empty, and a valid email in an email directory. The one rule the v2 and v3 contact writes share.
+ */
+export const getContactIdentityValueIssue = (
+  identityKey: TContactDirectoryMatchingKey,
+  value: unknown
+): string | null => {
+  if (value === undefined || value === null || value === "") {
+    return `${identityKeyLabel(identityKey)} attribute is required`;
+  }
+  if (identityKey === "email" && (typeof value !== "string" || !z.email().safeParse(value).success)) {
+    return "Invalid email format";
+  }
+  return null;
+};
+
 /** A create request for a directory: the identity attribute is present, and a valid email for an email directory. */
 export const getContactCreateRequestSchema = (identityKey: TContactDirectoryMatchingKey) =>
   ZContactCreateRequest.extend({
     attributes: ZContactCreateAttributes.superRefine((attributes, ctx) => {
-      const identityValue = attributes[identityKey];
-      if (!identityValue) {
-        ctx.addIssue({
-          code: "custom",
-          message: `${identityKeyLabel(identityKey)} attribute is required`,
-        });
-      } else if (identityKey === "email" && !z.email().safeParse(identityValue).success) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Invalid email format",
-        });
-      }
+      const issue = getContactIdentityValueIssue(identityKey, attributes[identityKey]);
+      if (issue) ctx.addIssue({ code: "custom", message: issue });
     }),
   });
 

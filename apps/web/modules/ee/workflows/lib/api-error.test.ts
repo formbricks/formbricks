@@ -3,6 +3,7 @@ import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   classifyWorkflowSaveError,
   getWorkflowApiErrorMessage,
+  isScheduleLimitRefusal,
   isTriggerSurveyRestrictedRefusal,
 } from "@/modules/ee/workflows/lib/api-error";
 
@@ -62,6 +63,20 @@ describe("classifyWorkflowSaveError", () => {
     ["a 499", 499],
   ])("treats %s as a refusal that must not auto-retry", (_label, status) => {
     expect(classifyWorkflowSaveError(new V3ApiError({ status, detail: "Nope." }))).toBe("rejected");
+  });
+});
+
+describe("isScheduleLimitRefusal", () => {
+  test("recognises enable's refusal of one Schedule workflow too many, by its code on the trigger", () => {
+    const refusal = (code?: string) =>
+      new V3ApiError({
+        status: 422,
+        detail: "Could not enable the workflow",
+        invalid_params: [{ name: "definition.trigger", reason: "x", code }],
+      });
+    expect(isScheduleLimitRefusal(refusal("limit_exceeded"))).toBe(true);
+    expect(isScheduleLimitRefusal(refusal())).toBe(false);
+    expect(isScheduleLimitRefusal(gatewayError(502))).toBe(false);
   });
 });
 

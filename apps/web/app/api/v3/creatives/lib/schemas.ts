@@ -8,6 +8,7 @@ import {
 } from "@formbricks/api-v3-schemas";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
 import { isWebUrl } from "@formbricks/types/web-url";
+import { refineNoNullBytes } from "@/app/api/v3/lib/schemas";
 
 /**
  * The request schemas of the v3 creative routes.
@@ -71,17 +72,6 @@ const refineWebLinks = (
         });
       }
     });
-  }
-};
-
-/**
- * PostgreSQL stores neither a `text` nor a `jsonb` string holding U+0000, so a body carrying one would
- * fail its write with a 500. `JSON.stringify` writes that character as the escape below, and nothing
- * else in a body can produce the escape, so one scan of the serialized body finds it at any depth.
- */
-const refineNoNullBytes = (body: unknown, ctx: z.RefinementCtx): void => {
-  if (JSON.stringify(body).includes(String.raw`\u0000`)) {
-    ctx.addIssue({ code: "custom", message: "Text must not contain NULL bytes", path: [] });
   }
 };
 

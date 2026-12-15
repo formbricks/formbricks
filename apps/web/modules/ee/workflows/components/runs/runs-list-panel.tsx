@@ -8,8 +8,12 @@ import {
   WorkflowPanelCollapseButton,
   WorkflowPanelPill,
 } from "@/modules/ee/workflows/components/workflow-side-panel";
-import { getWorkflowRunStatusBadge } from "@/modules/ee/workflows/lib/display";
+import {
+  getWorkflowRunQueuedReasonText,
+  getWorkflowRunStatusBadge,
+} from "@/modules/ee/workflows/lib/display";
 import { type TRunsViewKind, formatRunTime } from "@/modules/ee/workflows/lib/runs-view";
+import { getRunScheduleNote } from "@/modules/ee/workflows/lib/schedule-display";
 import { Button } from "@/modules/ui/components/button";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
@@ -106,21 +110,17 @@ export const RunsListPanel = (props: Readonly<RunsListPanelProps>) => {
   );
 };
 
-/** A run's dot: green once completed, red when failed, amber while running, grey while queued or canceled. */
+/**
+ * A run's dot: green once completed, red when failed, amber while running, grey while queued or canceled,
+ * hollow for a Schedule firing that started no run.
+ */
 const RUN_STATUS_DOT: Record<TWorkflowRunListItem["status"], string> = {
   completed: "bg-emerald-500",
   failed: "bg-red-500",
   running: "bg-amber-400",
   queued: "bg-slate-300",
   canceled: "bg-slate-300",
-};
-
-const RUN_STATUS_PILL: Record<TWorkflowRunListItem["status"], "success" | "error" | "gray"> = {
-  completed: "success",
-  failed: "error",
-  running: "gray",
-  queued: "gray",
-  canceled: "gray",
+  skipped: "border border-slate-400 bg-white",
 };
 
 const RunListRow = ({
@@ -136,6 +136,10 @@ const RunListRow = ({
 }>) => {
   const { t } = useTranslation();
   const status = getWorkflowRunStatusBadge(run.status, t);
+  const queuedReason = getWorkflowRunQueuedReasonText(run.queuedReason, "short", t);
+  const scheduleNote = getRunScheduleNote(run, "short", t, locale);
+  // A skipped firing never started: its row shows when it was due.
+  const shownTime = run.status === "skipped" && run.scheduledAt ? run.scheduledAt : run.createdAt;
   return (
     <button
       type="button"
@@ -151,9 +155,15 @@ const RunListRow = ({
         <span className="truncate">{status.label}</span>
         {run.isDryRun ? <TestRunFlask /> : null}
       </span>
-      <time className="text-xs text-slate-500" dateTime={run.createdAt}>
-        {formatRunTime(run.createdAt, locale)}
+      <time className="text-xs text-slate-500" dateTime={shownTime}>
+        {formatRunTime(shownTime, locale)}
       </time>
+      {queuedReason ? (
+        <span className="col-start-2 col-end-4 truncate text-xs text-slate-500">{queuedReason}</span>
+      ) : null}
+      {scheduleNote ? (
+        <span className="col-start-2 col-end-4 truncate text-xs text-slate-500">{scheduleNote}</span>
+      ) : null}
       {run.error ? (
         <span className="col-start-2 col-end-4 truncate text-xs text-red-600">{run.error}</span>
       ) : null}
@@ -167,7 +177,7 @@ export const RunsListPill = ({
   onExpand,
 }: Readonly<{ shownRun: TWorkflowRunListItem | null; onExpand: () => void }>) => {
   const { t } = useTranslation();
-  const status = shownRun ? RUN_STATUS_PILL[shownRun.status] : undefined;
+  const status = shownRun ? getWorkflowRunStatusBadge(shownRun.status, t).type : undefined;
   return (
     <WorkflowPanelPill
       side="left"

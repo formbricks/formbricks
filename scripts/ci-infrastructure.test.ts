@@ -1,59 +1,11 @@
 import yaml from "js-yaml";
-import { type ChildProcess, execFile, execFileSync, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFile, spawn, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { afterEach, expect, test } from "vitest";
-
-const repository = fileURLToPath(new URL("../", import.meta.url));
-const directories: string[] = [];
-const holders: ChildProcess[] = [];
-
-function fixture() {
-  const directory = mkdtempSync(join(tmpdir(), "formbricks-ci-network-"));
-  directories.push(directory);
-  mkdirSync(join(directory, "bin"));
-  // Only expose tools this harness needs, even when a developer has native zed installed.
-  for (const tool of [
-    "bash",
-    "dirname",
-    "touch",
-    "cat",
-    "tee",
-    "python3",
-    "cp",
-    "mkdir",
-    "mktemp",
-    "rm",
-    "uname",
-  ]) {
-    const path = execFileSync("/bin/sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).trim();
-    symlinkSync(path, join(directory, "bin", tool));
-  }
-  const env = {
-    ...process.env,
-    CI: "true",
-    PATH: `${directory}/bin`,
-    FIXTURE: directory,
-    RUNNER_TEMP: directory,
-  };
-  const command = (name: string, body: string) =>
-    writeFileSync(join(directory, "bin", name), `#!/usr/bin/env bash\nset -eu\n${body}\n`, { mode: 0o755 });
-  command("sleep", ":");
-  command("dpkg", "echo amd64");
-  command("sudo", ": # Never change the host apt configuration in a test");
-  // pnpm supplies the simulated timeout status; the harness also runs on stock macOS.
-  command("timeout", 'while [[ "$1" == --* ]]; do shift; done; shift; exec "$@"');
-  return { directory, env, command };
-}
-
-afterEach(() => {
-  for (const holder of holders.splice(0)) holder.kill();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
-});
+import { expect, test } from "vitest";
+import { fixture, holders, repository } from "./ci-infrastructure-fixtures";
 
 test("E2E setup recovers from an apt timeout before installing the requested browsers", () => {
   const { directory, env, command } = fixture();
@@ -89,44 +41,6 @@ fi`
   expect(result.status, result.stdout + result.stderr).toBe(0);
   const commands = readFileSync(join(directory, "commands"), "utf8");
   expect(commands).toContain("playwright install chromium firefox ffmpeg");
-});
-
-test("AuthZed schema validation retries image pulls before running validation once", () => {
-  const { directory, env, command } = fixture();
-  command(
-    "docker",
-    `
-printf '%s\\n' "$*" >> "$FIXTURE/commands"
-case "$1" in
-  image) exit 1 ;;
-  pull)
-    if [[ ! -e "$FIXTURE/pull-failed" ]]; then
-      touch "$FIXTURE/pull-failed"
-      echo 'lookup auth.docker.io: temporary failure' >&2
-      exit 1
-    fi
-    touch "$FIXTURE/pulled" ;;
-  run) [[ -e "$FIXTURE/pulled" ]] ;;
-esac`
-  );
-  const result = spawnSync("bash", [join(repository, "authzed/validate.sh")], {
-    cwd: repository,
-    env,
-    encoding: "utf8",
-  });
-  expect(result.status, result.stdout + result.stderr).toBe(0);
-  const commands = readFileSync(join(directory, "commands"), "utf8").trim().split("\n");
-  expect(commands.filter((line) => line.startsWith("pull "))).toHaveLength(2);
-  expect(commands.filter((line) => line.startsWith("run "))).toHaveLength(1);
-  expect(commands.find((line) => line.startsWith("run "))).toContain("--pull never");
-});
-
-test("a cached AuthZed image runs validation without a registry pull", () => {
-  const { directory, env, command } = fixture();
-  command("docker", 'echo "$1" >> "$FIXTURE/commands"; [[ "$1" != pull ]]');
-  const result = spawnSync("bash", ["authzed/validate.sh"], { cwd: repository, env, encoding: "utf8" });
-  expect(result.status, result.stderr).toBe(0);
-  expect(readFileSync(join(directory, "commands"), "utf8").trim().split("\n")).toEqual(["image", "run"]);
 });
 
 test("a persistent apt failure stops setup before any browser install", () => {
@@ -287,25 +201,6 @@ test("ci_wait_for_dpkg_lock keeps lock-frontend while it waits for lock, so no a
   lock.release();
   expect(await exited).toBe(0);
 }, 30_000);
-
-test.each(["pull", "validation"])("a permanent %s failure remains red", (failure) => {
-  const { directory, env, command } = fixture();
-  command(
-    "docker",
-    `
-echo "$1" >> "$FIXTURE/commands"
-case "$1" in
-  image) exit 1 ;;
-  pull) ${failure === "pull" ? "exit 42" : ":"} ;;
-  run) exit 43 ;;
-esac`
-  );
-  const result = spawnSync("bash", ["authzed/validate.sh"], { cwd: repository, env, encoding: "utf8" });
-  expect(result.status).toBe(failure === "pull" ? 42 : 43);
-  const commands = readFileSync(join(directory, "commands"), "utf8").trim().split("\n");
-  expect(commands.filter((line) => line === "pull")).toHaveLength(failure === "pull" ? 3 : 1);
-  expect(commands.filter((line) => line === "run")).toHaveLength(failure === "pull" ? 0 : 1);
-});
 
 test.each(["direct", "mirror-file", "blacksmith-mirror-file"])(
   "apt fallback handles %s Ubuntu sources and preserves third-party sources",

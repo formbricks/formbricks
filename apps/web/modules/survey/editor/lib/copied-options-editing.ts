@@ -3,9 +3,9 @@ import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 
 /**
- * Copied options in the editor (ENG-6938). The editor no longer sets them up (P70): a survey can still
- * carry `optionsCopiedFrom` written through the API, and the Recode section shows which codes are the
- * source's. The copying itself lives in `@formbricks/types/surveys/copied-options`.
+ * Copied options in the Recode section (ENG-6938): which codes are the source's. The editor sets copies up
+ * as "Carry forward" (`carry-forward.ts`); the copying itself lives in
+ * `@formbricks/types/surveys/copied-options`.
  */
 
 const findElement = (survey: TSurvey, id: unknown): TSurveyElement | undefined =>

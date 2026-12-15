@@ -27,7 +27,7 @@ export const useMcpGrantEdit = (client: {
     draft.accessSelection
       ? {
           clientId: client.clientId,
-          grant: { permissions: draft.permissions, access: draft.accessSelection },
+          grant: { permissions: draft.grantPermissions, access: draft.accessSelection },
           expectedUpdatedAt: opening.expectedUpdatedAt,
         }
       : null;

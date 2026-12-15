@@ -48,19 +48,33 @@ import {
 export const StatusIcon = ({
   icon: Icon,
   label,
+  title,
   iconClassName = "size-4",
-}: Readonly<{ icon: LucideIcon; label: string; iconClassName?: string }>) => (
+}: Readonly<{
+  icon: LucideIcon;
+  label: string;
+  /** A heading above `label` in the tooltip, for a label that is a sentence or two. */
+  title?: string;
+  iconClassName?: string;
+}>) => (
   <TooltipProvider delayDuration={0}>
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={label}
+          aria-label={title ?? label}
           className="-m-1 inline-flex w-fit items-center justify-center rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden">
           <Icon className={`${iconClassName} shrink-0`} aria-hidden="true" />
         </button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      {title ? (
+        <TooltipContent className="max-w-96">
+          <span className="block text-sm font-medium text-slate-800">{title}</span>
+          {label}
+        </TooltipContent>
+      ) : (
+        <TooltipContent>{label}</TooltipContent>
+      )}
     </Tooltip>
   </TooltipProvider>
 );

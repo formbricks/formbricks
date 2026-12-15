@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { TWorkflowSampleData } from "@formbricks/workflows";
+import { checkWorkflowInvite } from "../create-invite/invite-effects";
 import type { WorkflowRunEffects, WorkflowRunHttpResult } from "./effects";
 
 /** A Test request response as `WorkflowSample` keeps it (ENG-7179): status, content type, ≤64 KB body. */
@@ -43,4 +44,6 @@ export const createTestRunEffects = (
   sendEmail: async () => true,
   sendHttpRequest: async (_call, { stepId }) => fromSample(samplesByStepId.get(stepId)),
   enqueueHttpRequestDelivery: null,
+  // A Test run makes no invite (ADR 0049): a test with a real external reference would take it.
+  createSurveyInvite: checkWorkflowInvite,
 });

@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -26,7 +25,7 @@ import {
   FormProvider,
 } from "@/modules/ui/components/form";
 import { Input } from "@/modules/ui/components/input";
-import { InputCombobox, TComboboxOption } from "@/modules/ui/components/input-combo-box";
+import { TimeZoneCombobox, UTC_TIME_ZONE } from "@/modules/ui/components/time-zone-combobox";
 
 interface EditOrganizationSettingsFormProps {
   organization: TOrganization;
@@ -37,13 +36,6 @@ const ZEditOrganizationSettingsFormSchema = ZOrganization.pick({ name: true }).e
   ZOrganizationUpdateInput.pick({ displayTimeZone: true }).shape
 );
 type TEditOrganizationSettingsForm = z.infer<typeof ZEditOrganizationSettingsFormSchema>;
-
-// Sentinel combobox value representing the default (null in the database, rendered as UTC).
-const UTC_DEFAULT_OPTION_VALUE = "UTC";
-
-const IANA_TIME_ZONES = Intl.supportedValuesOf("timeZone").filter(
-  (timeZone) => timeZone !== UTC_DEFAULT_OPTION_VALUE
-);
 
 export const EditOrganizationSettingsForm = ({
   organization,
@@ -65,17 +57,6 @@ export const EditOrganizationSettingsForm = ({
   const canEditTimeZone = isOwner || isManager;
 
   const { isSubmitting, isDirty, dirtyFields } = form.formState;
-
-  const timeZoneOptions = useMemo<TComboboxOption[]>(
-    () => [
-      {
-        label: t("workspace.settings.general.display_time_zone_utc_default"),
-        value: UTC_DEFAULT_OPTION_VALUE,
-      },
-      ...IANA_TIME_ZONES.map((timeZone) => ({ label: timeZone, value: timeZone })),
-    ],
-    [t]
-  );
 
   /** Send one field; a failure is reported and leaves the other field's update to go ahead. */
   const saveField = async (
@@ -157,16 +138,16 @@ export const EditOrganizationSettingsForm = ({
                   {t("workspace.settings.general.display_time_zone_description")}
                 </FormDescription>
                 <FormControl>
-                  <InputCombobox
+                  <TimeZoneCombobox
                     id="display-time-zone"
                     // The trigger renders as div[role="combobox"], which <label htmlFor> can't name;
                     // give it an explicit accessible name matching the visible FormLabel.
                     aria-label={t("workspace.settings.general.display_time_zone")}
-                    showSearch
-                    options={timeZoneOptions}
-                    value={field.value ?? UTC_DEFAULT_OPTION_VALUE}
+                    // UTC stands for the default: no setting, stored as null.
+                    utcLabel={t("workspace.settings.general.display_time_zone_utc_default")}
+                    value={field.value ?? UTC_TIME_ZONE}
                     onChangeValue={(value) => {
-                      field.onChange(value === UTC_DEFAULT_OPTION_VALUE ? null : String(value));
+                      field.onChange(value === UTC_TIME_ZONE ? null : value);
                     }}
                     placeholder={t("workspace.settings.general.display_time_zone_placeholder")}
                     disabled={!canEditTimeZone}

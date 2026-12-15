@@ -42,13 +42,14 @@ export interface TCspRoute {
   frameAncestors: TFrameAncestors;
 }
 
-// Link surveys (/s) and contact survey links (/c). Pretty URLs (/p) only redirect to /s.
-const SURVEY_PATH = /^\/[sc](?:\/|$)/;
+// Link surveys (/s), contact survey links (/c) and survey invite links (/i). Pretty URLs (/p) only redirect
+// to /s.
+const SURVEY_PATH = /^\/[sci](?:\/|$)/;
 const WORKSPACE_PATH = /^\/workspaces(?:\/|$)/;
 const SSO_RECOVERY_PATH = /^\/sso-recovery(?:\/|$)/;
 
 /**
- * Surveys (/s, /c) are embedded on customer sites, so any site may frame them. The SSO recovery
+ * Surveys (/s, /c, /i) are embedded on customer sites, so any site may frame them. The SSO recovery
  * confirmation is a one-click account change, so nothing may frame it (ENG-7395). Everything else
  * only its own origin.
  */

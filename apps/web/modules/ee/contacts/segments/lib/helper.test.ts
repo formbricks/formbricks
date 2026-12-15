@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { Prisma } from "@formbricks/database/prisma";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { MAX_SEGMENT_SURVEY_INTERACTION_IDS_PER_TREE, TBaseFilters } from "@formbricks/types/segment";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -16,6 +17,8 @@ import {
   getAddedSegmentSurveyIds,
   getSurveyIdsReadBySegments,
   isPrivateSegmentOfHiddenSurvey,
+  lockSegmentForFilterEdit,
+  lockSegmentNestingInDirectory,
   restoreHiddenSegmentSurveyIds,
   segmentFiltersReadHiddenSurvey,
 } from "@/modules/ee/contacts/segments/lib/helper";
@@ -100,7 +103,7 @@ describe("checkForRecursiveSegmentFilter", () => {
       )
     ).resolves.toBeUndefined();
 
-    expect(getSegmentsByIds).toHaveBeenCalledWith([differentSegmentId], WORKSPACE_ID);
+    expect(getSegmentsByIds).toHaveBeenCalledWith([differentSegmentId], WORKSPACE_ID, undefined);
     expect(getSegmentsByIds).toHaveBeenCalledTimes(1);
   });
 
@@ -126,7 +129,7 @@ describe("checkForRecursiveSegmentFilter", () => {
       )
     ).rejects.toThrow(new InvalidInputError("Recursive segment filter is not allowed"));
 
-    expect(getSegmentsByIds).toHaveBeenCalledWith([nestedSegmentId], WORKSPACE_ID);
+    expect(getSegmentsByIds).toHaveBeenCalledWith([nestedSegmentId], WORKSPACE_ID, undefined);
     expect(getSegmentsByIds).toHaveBeenCalledTimes(1);
   });
 
@@ -151,8 +154,8 @@ describe("checkForRecursiveSegmentFilter", () => {
       )
     ).rejects.toThrow(new InvalidInputError("Recursive segment filter is not allowed"));
 
-    expect(getSegmentsByIds).toHaveBeenNthCalledWith(1, [segmentIdB], WORKSPACE_ID);
-    expect(getSegmentsByIds).toHaveBeenNthCalledWith(2, [segmentIdC], WORKSPACE_ID);
+    expect(getSegmentsByIds).toHaveBeenNthCalledWith(1, [segmentIdB], WORKSPACE_ID, undefined);
+    expect(getSegmentsByIds).toHaveBeenNthCalledWith(2, [segmentIdC], WORKSPACE_ID, undefined);
     expect(getSegmentsByIds).toHaveBeenCalledTimes(2);
   });
 
@@ -172,7 +175,21 @@ describe("checkForRecursiveSegmentFilter", () => {
     );
 
     expect(getSegmentsByIds).toHaveBeenCalledTimes(1);
-    expect(getSegmentsByIds).toHaveBeenCalledWith([first, second], WORKSPACE_ID);
+    expect(getSegmentsByIds).toHaveBeenCalledWith([first, second], WORKSPACE_ID, undefined);
+  });
+
+  test("reads the nested segments through the client it is given", async () => {
+    const tx = {} as Prisma.TransactionClient;
+    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: "segment-B", filters: [] }]);
+
+    await checkForRecursiveSegmentFilter(
+      [segmentReference("segment-B")] as unknown as TBaseFilters,
+      "segment-123",
+      WORKSPACE_ID,
+      tx
+    );
+
+    expect(getSegmentsByIds).toHaveBeenCalledWith(["segment-B"], WORKSPACE_ID, tx);
   });
 
   test("stops on a cycle among other segments that never reaches the checked one", async () => {
@@ -1031,5 +1048,68 @@ describe("isPrivateSegmentOfHiddenSurvey (ENG-7556)", () => {
     expect(await isPrivateSegmentOfHiddenSurvey(segment(true, [restrictedId]), admin)).toBe(false);
     expect(await isPrivateSegmentOfHiddenSurvey(segment(true, []), admin)).toBe(false);
     expect(mockSurveyFindFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("segment filter edit locks (ENG-7746)", () => {
+  const nestsSegment = (segmentId: string) =>
+    [
+      {
+        id: "f1",
+        connector: null,
+        resource: {
+          id: "r1",
+          root: { type: "segment", segmentId },
+          value: segmentId,
+          qualifier: { operator: "userIsIn" },
+        },
+      },
+    ] as unknown as TBaseFilters;
+  const attributeOnly = [
+    {
+      id: "f2",
+      connector: null,
+      resource: {
+        id: "r2",
+        root: { type: "attribute", contactAttributeKey: "plan" },
+        value: "pro",
+        qualifier: { operator: "equals" },
+      },
+    },
+  ] as unknown as TBaseFilters;
+  const makeTx = () => {
+    const calls: string[] = [];
+    const record =
+      (kind: string) =>
+      (strings: TemplateStringsArray, ...values: unknown[]) => {
+        calls.push(`${kind}:${strings.join("?")}|${JSON.stringify(values)}`);
+        return Promise.resolve([]);
+      };
+    return {
+      calls,
+      tx: { $executeRaw: record("exec"), $queryRaw: record("query") } as unknown as Prisma.TransactionClient,
+    };
+  };
+
+  test("a tree nesting no segment takes no nesting lock", async () => {
+    const { calls, tx } = makeTx();
+    await lockSegmentNestingInDirectory(tx, "dir1", attributeOnly);
+    expect(calls).toEqual([]);
+  });
+
+  test("a tree nesting a segment takes the directory's nesting lock", async () => {
+    const { calls, tx } = makeTx();
+    await lockSegmentNestingInDirectory(tx, "dir1", nestsSegment("s2"));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("pg_advisory_xact_lock");
+    expect(calls[0]).toContain("segment-nesting:dir1");
+  });
+
+  test("a filter edit takes the nesting lock before any segment row lock", async () => {
+    const { calls, tx } = makeTx();
+    await lockSegmentForFilterEdit(tx, { segmentId: "s1", scopeId: "dir1", filters: nestsSegment("s2") });
+    expect(calls[0]).toContain("pg_advisory_xact_lock");
+    expect(calls[1]).toContain("FOR UPDATE");
+    expect(calls[2]).toContain("FOR KEY SHARE");
   });
 });

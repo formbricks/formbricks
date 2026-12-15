@@ -2,7 +2,9 @@ import { z } from "zod";
 import { ZId } from "@formbricks/types/common";
 import { ATTRIBUTE_KEY_MAX_LENGTH } from "@/app/api/internal/contact-attribute-keys/schemas";
 import { ZStoredText } from "@/app/api/internal/lib/stored-text";
+import { MAX_CURSOR_LENGTH } from "@/app/api/v3/lib/keyset-cursor";
 import { MAX_CONTACT_ATTRIBUTES_PER_REQUEST } from "@/lib/constants";
+import { ZCreatedAtOrder } from "@/lib/utils/created-at-keyset";
 import {
   ZContactCSVAttributeMap,
   ZContactCSVDuplicateAction,
@@ -78,3 +80,17 @@ export const ZContactImportBody = z
   .strict();
 
 export type TContactImportBody = z.infer<typeof ZContactImportBody>;
+
+/**
+ * `GET /api/internal/contacts/{contactId}/activity` query: the workspace the page acts from, which end of
+ * the timeline it starts from (`desc`, newest first, by default) and the cursor of the page before.
+ */
+export const ZContactActivityQuery = z
+  .object({
+    workspaceId: ZId,
+    order: ZCreatedAtOrder.default("desc"),
+    cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
+  })
+  .strict();
+
+export type TContactActivityQuery = z.infer<typeof ZContactActivityQuery>;

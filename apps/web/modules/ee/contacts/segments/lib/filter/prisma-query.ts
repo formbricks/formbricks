@@ -51,7 +51,10 @@ const valueIsRelativeDateValue = (value: TSegmentFilterValue): value is TRelativ
  * and un-migrated rows (valueDate NULL, value contains ISO string).
  * ISO 8601 strings sort lexicographically correctly, so string gt/lt works.
  */
-const buildDateAttributeFilterWhereClause = (filter: TSegmentAttributeFilter): Prisma.ContactWhereInput => {
+const buildDateAttributeFilterWhereClause = (
+  filter: TSegmentAttributeFilter,
+  directoryId: string
+): Prisma.ContactWhereInput => {
   const { root, qualifier, value } = filter;
   const { contactAttributeKey } = root;
   const { operator } = qualifier as { operator: TDateOperator };
@@ -112,7 +115,7 @@ const buildDateAttributeFilterWhereClause = (filter: TSegmentAttributeFilter): P
   return {
     attributes: {
       some: {
-        attributeKey: { key: contactAttributeKey, dataType: "date" },
+        attributeKey: { ...whereDirectoryAttributeKey(directoryId, contactAttributeKey), dataType: "date" },
         OR: [{ valueDate: dateCondition }, { valueDate: null, value: stringDateCondition }],
       },
     },
@@ -159,7 +162,7 @@ const buildNumberAttributeFilterWhereClause = async (
   const migratedFilter: Prisma.ContactWhereInput = {
     attributes: {
       some: {
-        attributeKey: { key: contactAttributeKey },
+        attributeKey: whereDirectoryAttributeKey(directoryId, contactAttributeKey),
         valueNumber: valueNumberCondition,
       },
     },
@@ -222,9 +225,7 @@ const buildAttributeFilterWhereClause = async (
   const baseQuery = {
     attributes: {
       some: {
-        attributeKey: {
-          key: contactAttributeKey,
-        },
+        attributeKey: whereDirectoryAttributeKey(directoryId, contactAttributeKey),
       },
     },
   };
@@ -244,9 +245,7 @@ const buildAttributeFilterWhereClause = async (
   const valueQuery = {
     attributes: {
       some: {
-        attributeKey: {
-          key: contactAttributeKey,
-        },
+        attributeKey: whereDirectoryAttributeKey(directoryId, contactAttributeKey),
         value: {},
       },
     },
@@ -254,7 +253,7 @@ const buildAttributeFilterWhereClause = async (
 
   // Handle date operators
   if (DATE_OPERATORS.includes(operator as TDateOperator)) {
-    return buildDateAttributeFilterWhereClause(filter);
+    return buildDateAttributeFilterWhereClause(filter, directoryId);
   }
 
   // Handle number operators

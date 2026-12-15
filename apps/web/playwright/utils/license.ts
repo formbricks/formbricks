@@ -5,10 +5,8 @@ import { type APIRequestContext, expect } from "@playwright/test";
  * them to decide before it starts rather than fail several steps later on UI that never renders.
  *
  * The probe is listing the workspace's creatives through API v3 with the caller's session: it answers
- * 403 `creatives_not_entitled` when the license lacks Creatives (or on Formbricks Cloud), and 200 when it
- * has them; anything else fails the journey. Call it on a workspace with no creatives: a license that
- * lost Creatives still lets a workspace that has some list them (wind-down), so only an empty workspace
- * makes the answer conclusive.
+ * 403 `creatives_not_entitled` when the license (or, on Formbricks Cloud, the plan) lacks Creatives, and 200 when it
+ * has them; anything else fails the journey.
  */
 export const hasCreativesLicense = async (
   request: APIRequestContext,

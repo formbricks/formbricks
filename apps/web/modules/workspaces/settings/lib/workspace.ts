@@ -15,6 +15,7 @@ import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { DEFAULT_LOCALE } from "@/lib/constants";
 import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
@@ -287,7 +288,7 @@ export const createWorkspace = async (
         }
       }
 
-      const workspace = await tx.workspace.create({
+      const createdWorkspace = await tx.workspace.create({
         data: {
           ...data,
           // Built explicitly rather than spread from the caller: the default survey language has to be
@@ -310,7 +311,7 @@ export const createWorkspace = async (
       if (teamIds) {
         await tx.workspaceTeam.createMany({
           data: teamIds.map((teamId) => ({
-            workspaceId: workspace.id,
+            workspaceId: createdWorkspace.id,
             teamId,
           })),
         });
@@ -319,11 +320,11 @@ export const createWorkspace = async (
       const freshBrandKit =
         organizationDefaultKitId === null
           ? await tx.brandKit.findUniqueOrThrow({
-              where: { id: workspace.defaultBrandKitId },
+              where: { id: createdWorkspace.defaultBrandKitId },
               select: { id: true, name: true },
             })
           : null;
-      return { ...toWorkspace(workspace), freshBrandKit };
+      return { ...toWorkspace(createdWorkspace), freshBrandKit };
     })) as TCreatedWorkspace;
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {
@@ -442,6 +443,8 @@ const completeWorkspaceDeletion = async (
   await runPostCommitProjection("workspace_delete_feedback_directory_cleanup", () =>
     reconcileFeedbackDirectoryRelationships({ assignments: feedbackDirectoryAssignments })
   );
+  // ENG-3703: the client routes serve this state without looking the workspace up.
+  await invalidateWorkspaceStates([workspaceId], "workspace deletion");
 
   await deleteWorkspaceFilesBestEffort(workspace, keptFileKeys);
   // Decision 4: a deleted kit's images go with it.

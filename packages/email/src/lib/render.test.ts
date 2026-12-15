@@ -13,7 +13,6 @@ import {
   renderAccountDeletionEmail,
   renderAttachmentExportFailedEmail,
   renderAttachmentExportReadyEmail,
-  renderEmailCustomizationPreviewEmail,
   renderEmbedSurveyPreviewEmail,
   renderFollowUpEmail,
   renderForgotPasswordEmail,
@@ -29,6 +28,7 @@ import {
   renderSurveyRetentionNoticeEmail,
   renderVerificationEmail,
 } from "../index";
+import type { TResolvedEmailStyle } from "../types/email-style";
 import { exampleData } from "./example-data";
 import { t } from "./mock-translate";
 
@@ -117,11 +117,6 @@ const renderers: [string, () => Promise<string>][] = [
         ...legal,
         t,
       }),
-  ],
-  [
-    "renderEmailCustomizationPreviewEmail",
-    () =>
-      renderEmailCustomizationPreviewEmail({ ...exampleData.emailCustomizationPreviewEmail, ...legal, t }),
   ],
   ["renderFollowUpEmail", () => renderFollowUpEmail({ ...exampleData.followUpEmail, ...legal, t })],
 ];
@@ -347,6 +342,54 @@ describe("custom branding", () => {
   });
 });
 
+type TLogoRenderer = [string, (logo: { logoUrl?: string; hideLogo?: boolean }) => Promise<string>];
+
+/** Team emails that had no logo prop before ENG-7916: they show the organization default kit's email logo. */
+const teamEmailRenderers: TLogoRenderer[] = [
+  ["renderInviteEmail", (logo) => renderInviteEmail({ ...exampleData.inviteEmail, ...logo, ...legal, t })],
+  [
+    "renderInviteAcceptedEmail",
+    (logo) => renderInviteAcceptedEmail({ ...exampleData.inviteAcceptedEmail, ...logo, ...legal, t }),
+  ],
+  [
+    "renderAttachmentExportReadyEmail",
+    (logo) =>
+      renderAttachmentExportReadyEmail({ ...exampleData.attachmentExportReadyEmail, ...logo, ...legal, t }),
+  ],
+  [
+    "renderAttachmentExportFailedEmail",
+    (logo) =>
+      renderAttachmentExportFailedEmail({ ...exampleData.attachmentExportFailedEmail, ...logo, ...legal, t }),
+  ],
+  [
+    "renderSurveyRetentionNoticeEmail",
+    (logo) =>
+      renderSurveyRetentionNoticeEmail({ ...exampleData.surveyRetentionNoticeEmail, ...logo, ...legal, t }),
+  ],
+  [
+    "renderMemberRetentionNoticeEmail",
+    (logo) =>
+      renderMemberRetentionNoticeEmail({ ...exampleData.memberRetentionNoticeEmail, ...logo, ...legal, t }),
+  ],
+];
+
+describe.each(teamEmailRenderers)("%s logo (ENG-7916)", (_name, renderEmail) => {
+  test("renders the given logo instead of the Formbricks one", async () => {
+    const html = await renderEmail({ logoUrl: "https://example.com/kit-email-logo.png" });
+
+    expect(html).toContain('data-testid="logo-image"');
+    expect(html).toContain("https://example.com/kit-email-logo.png");
+    expect(html).not.toContain('data-testid="default-logo-image"');
+  });
+
+  test("keeps the sign-off and the Formbricks line with a logo of its own", async () => {
+    const html = await renderEmail({ logoUrl: "https://example.com/kit-email-logo.png" });
+
+    expect(html).toContain(t("emails.email_footer_text_1"));
+    expect(html).toContain(t("emails.email_template_text_1"));
+  });
+});
+
 describe("removed logo (ENG-545)", () => {
   // Every email that carries the organization's logo. With `hideLogo` it renders no logo at all —
   // neither the custom one nor the Formbricks fallback — and keeps the rest of the chrome.
@@ -375,19 +418,11 @@ describe("removed logo (ENG-545)", () => {
         }),
     ],
     [
-      "renderEmailCustomizationPreviewEmail",
-      (logo) =>
-        renderEmailCustomizationPreviewEmail({
-          ...exampleData.emailCustomizationPreviewEmail,
-          ...logo,
-          ...legal,
-          t,
-        }),
-    ],
-    [
       "renderFollowUpEmail",
       (logo) => renderFollowUpEmail({ ...exampleData.followUpEmail, ...logo, ...legal, t }),
     ],
+    // Team emails take the organization default kit's email logo (ENG-7916).
+    ...teamEmailRenderers,
   ];
 
   describe.each(logoCarryingRenderers)("%s", (_name, renderEmail) => {
@@ -431,8 +466,8 @@ describe("logo centering (ENG-2438)", () => {
   };
 
   test("the default logo sits in a center-aligned cell and carries a pixel width", async () => {
-    const html = await renderEmailCustomizationPreviewEmail({
-      ...exampleData.emailCustomizationPreviewEmail,
+    const html = await renderEmbedSurveyPreviewEmail({
+      ...exampleData.embedSurveyPreviewEmail,
       logoUrl: undefined,
       ...legal,
       t,
@@ -449,8 +484,8 @@ describe("logo centering (ENG-2438)", () => {
   });
 
   test("a custom logo sits in a center-aligned cell and carries a pixel width", async () => {
-    const html = await renderEmailCustomizationPreviewEmail({
-      ...exampleData.emailCustomizationPreviewEmail,
+    const html = await renderEmbedSurveyPreviewEmail({
+      ...exampleData.embedSurveyPreviewEmail,
       logoUrl: "https://example.com/custom-logo.png",
       ...legal,
       t,
@@ -567,5 +602,162 @@ describe("Tailwind render engine", () => {
 
     expect(html).toContain("text-shadow:");
     expect(html).toContain("box-shadow:inset");
+  });
+});
+
+describe("respondent email in a brand kit's email style (ENG-7910)", () => {
+  const style: TResolvedEmailStyle = exampleData.emailStyle;
+  const followUp = (overrides: Partial<TResolvedEmailStyle> = {}): Promise<string> =>
+    renderFollowUpEmail({
+      ...exampleData.followUpEmail,
+      emailStyle: { ...style, ...overrides },
+      ...legal,
+      t,
+    });
+
+  /** The inline style of the tag the text sits in. */
+  const styleAround = (html: string, text: string): string => {
+    const index = html.indexOf(text);
+    if (index === -1) throw new Error(`no "${text}" in the email`);
+    const tagStart = html.lastIndexOf("<", index);
+    const tag = html.slice(tagStart, html.indexOf(">", tagStart) + 1);
+    return /style="([^"]*)"/.exec(tag)?.[1] ?? "";
+  };
+
+  test("paints the canvas, the card and their text in the kit's colors", async () => {
+    const html = await followUp();
+    // react-email's Body keeps the background on <body> and puts the rest on the cell inside it.
+    const body = /<body\b[^>]*>(?:<!--[^>]*-->)*<table\b[^>]*><tbody><tr><td\b[^>]*>/.exec(html)?.[0] ?? "";
+
+    expect(body).toMatch(/<body\b[^>]*background-color:#fef3c7/);
+    expect(body).toMatch(/<td\b[^>]*style="[^"]*background-color:#fef3c7;color:#78350f/);
+    expect(html).toMatch(/<table\b[^>]*style="[^"]*background-color:#1f2937[^"]*color:#f9fafb/);
+  });
+
+  test("sets the style's font instead of Jost", async () => {
+    const html = await followUp({ fontFamily: "Georgia, 'Times New Roman', serif" });
+
+    expect(html).not.toContain("Jost");
+    expect(html).toContain("font-family:Georgia, &#x27;Times New Roman&#x27;, serif");
+  });
+
+  test("shows the kit's logo, and no logo at all, never the Formbricks one, when it resolves to none", async () => {
+    const withLogo = await followUp();
+    const withoutLogo = await followUp({ logoUrl: null });
+
+    expect(withLogo).toContain('data-testid="logo-image"');
+    expect(withLogo).toContain("https://example.com/acme-logo.png");
+    expect(withoutLogo).not.toContain('data-testid="logo-image"');
+    expect(withoutLogo).not.toContain('data-testid="default-logo-image"');
+    expect(withoutLogo).not.toContain("logo-transparent.png");
+  });
+
+  test("ignores the organization logo props once a style decides the logo", async () => {
+    const html = await renderFollowUpEmail({
+      ...exampleData.followUpEmail,
+      logoUrl: "https://example.com/org-logo.png",
+      emailStyle: { ...style, logoUrl: null },
+      t,
+    });
+
+    expect(html).not.toContain("org-logo.png");
+  });
+
+  test("puts the kit's footer text first, then the Formbricks line, then the legal lines, in Canvas text", async () => {
+    const html = await followUp();
+    const footerAt = html.indexOf("Main Street 1");
+    const sentViaAt = html.indexOf(t("emails.email_template_text_1"));
+    const imprintAt = html.indexOf(legal.imprintAddress);
+
+    expect(footerAt).toBeGreaterThan(-1);
+    expect(footerAt).toBeLessThan(sentViaAt);
+    expect(sentViaAt).toBeLessThan(imprintAt);
+    expect(html).toMatch(/<div dir="auto" style="[^"]*color:#78350f"><p>Acme Inc\./);
+    expect(styleAround(html, t("emails.email_template_text_1"))).toContain("color:#78350f");
+    expect(styleAround(html, legal.imprintAddress)).toContain("color:#78350f");
+  });
+
+  test("puts the legal links, which sit on the canvas, in Canvas text, underlined, not Brand", async () => {
+    const html = await followUp();
+
+    for (const label of [">Imprint<", ">Privacy Policy<"]) {
+      expect(styleAround(html, label)).toContain("color:#78350f");
+      expect(styleAround(html, label)).toContain("text-decoration:underline");
+      expect(styleAround(html, label)).not.toContain("#e11d48");
+    }
+  });
+
+  test("keeps the footer's and the body's links as the server styled them", async () => {
+    const html = await renderFollowUpEmail({
+      ...exampleData.followUpEmail,
+      body: '<p><a href="https://card.example.com" style="color:#e11d48">on the card</a></p>',
+      emailStyle: style,
+      t,
+    });
+
+    expect(html).toContain(
+      '<a href="https://acme.example.com" style="color:#78350f;text-decoration:underline">'
+    );
+    expect(html).toContain('<a href="https://card.example.com" style="color:#e11d48">');
+  });
+
+  test("drops the Formbricks line when the organization switched it off", async () => {
+    const html = await followUp({ showFormbricksBranding: false });
+
+    expect(html).not.toContain(t("emails.email_template_text_1"));
+    expect(html).toContain(legal.imprintAddress);
+  });
+
+  test("writes the response data, variables and hidden fields in Card text, not slate", async () => {
+    const html = await followUp();
+    const { responseData, variables, hiddenFields } = exampleData.followUpEmail;
+
+    for (const text of [
+      t("emails.response_data"),
+      responseData[0].element,
+      responseData[0].response,
+      variables[0].value,
+      hiddenFields[0].value,
+    ]) {
+      expect(styleAround(html, text)).toContain("color:#f9fafb");
+    }
+  });
+
+  test("keeps a ranking answer readable on a dark card", async () => {
+    const html = await renderFollowUpEmail({
+      ...exampleData.followUpEmail,
+      responseData: [
+        { element: "Rank these", response: ["Speed", "Price"], type: TSurveyElementTypeEnum.Ranking },
+      ],
+      emailStyle: style,
+      t,
+    });
+
+    expect(styleAround(html, "Speed")).toContain("color:#f9fafb");
+    expect(styleAround(html, "#<!-- -->1")).toContain("color:#f9fafb");
+  });
+
+  test("the verification email's button wears Brand and Brand text, and the email has no sign-off", async () => {
+    const html = await renderLinkSurveyEmail({
+      ...exampleData.linkSurveyEmail,
+      logoUrl: "",
+      emailStyle: style,
+      ...legal,
+      t,
+    });
+
+    const button =
+      /<a href="https:\/\/app\.formbricks\.com\/s\/example-survey-id[^>]*>/.exec(html)?.[0] ?? "";
+    expect(button).toContain("background-color:#e11d48;color:#ffffff");
+    expect(html).not.toContain(t("emails.email_footer_text_2"));
+    expect(styleAround(html, t("emails.verification_email_thanks"))).toContain("color:#f9fafb");
+    expect(styleAround(html, t("emails.verification_email_survey_name"))).toContain("color:#f9fafb");
+  });
+
+  test("the verification email keeps its sign-off and black button without a style", async () => {
+    const html = await renderLinkSurveyEmail({ ...exampleData.linkSurveyEmail, logoUrl: "", t });
+
+    expect(html).toContain(t("emails.email_footer_text_2"));
+    expect(html).not.toContain("#e11d48");
   });
 });

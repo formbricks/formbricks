@@ -290,6 +290,20 @@ describe("accountDeletionAfterDelete", () => {
     );
   });
 
+  test("logs and swallows an email failure thrown before the mailer returns a promise", async () => {
+    vi.mocked(sendAccountDeletedEmail).mockImplementation(() => {
+      throw new Error("mailer misconfigured");
+    });
+
+    await expect(accountDeletionAfterDelete(user)).resolves.toBeUndefined();
+    await vi.runAllTimersAsync();
+
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" }),
+      "Failed to send account deletion email"
+    );
+  });
+
   test("logs an email the mailer reports as not sent", async () => {
     vi.mocked(sendAccountDeletedEmail).mockResolvedValue(false);
 

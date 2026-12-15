@@ -5,7 +5,8 @@ import { buildApiUrl, sendApiRequest } from "@/modules/api/lib/internal-api-clie
 /**
  * The attributes page's writes to `/api/internal/contact-attribute-keys`. Each throws a `V3ApiError` on a
  * refusal, with the server's reason (a taken key, a default key, no Contacts licence) as its message. The
- * list is read from `GET /api/v3/contact-attribute-keys` (`v3-attribute-keys-client.ts`).
+ * list is read from `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`
+ * (`v3-attribute-keys-client.ts`).
  */
 
 const BASE_PATH = "/api/internal/contact-attribute-keys";

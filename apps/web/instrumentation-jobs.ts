@@ -169,6 +169,9 @@ export const registerJobsWorker = async (): Promise<JobsRuntimeHandle | null> =>
       ...runtimeOptions,
       jobHandlerOverrides,
       manageSignals: !globalForJobsRuntime.formbricksServerLifecycle,
+      // The server drains from the stop signal on, before it closes the runtime: from then on a workflow
+      // run hands itself to another process at its next step (ADR 0088).
+      isStopping: () => globalForJobsRuntime.formbricksServerLifecycle?.draining === true,
     });
 
     clearJobsWorkerRetryTimeout();

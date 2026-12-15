@@ -5,6 +5,7 @@ allOf:
       - contact
       - displayId
       - singleUseId
+      - inviteId
       - data
     properties:
       data:
@@ -45,6 +46,18 @@ allOf:
         description: >-
           The single-use link id this response was submitted through, when the survey uses single-use
           links.
+      inviteId:
+        type:
+          - string
+          - "null"
+        format: cuid2
+        description: >-
+          The survey invite whose link this response was submitted through, or `null` when it came from
+          no invite. Read the invite with `GET /api/v3/surveys/{surveyId}/invites/{inviteId}`. It is the
+          only fact about the invite a response carries: to get your own ID onto the response, declare
+          an Embedded Data field and set it on the invite. Deleting the response also deletes its
+          invite. Present on the detailed view only; filter the list by `inviteId` to find an invite's
+          response.
 unevaluatedProperties: false
 description: >
   A survey response in the detailed view, as returned by `GET /api/v3/responses/{responseId}` and by

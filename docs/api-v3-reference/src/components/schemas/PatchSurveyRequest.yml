@@ -15,8 +15,8 @@ description: >
   `POST /api/v3/surveys/{surveyId}/visibility`. A round-tripped `updatedAt` additionally acts as an
   optimistic-concurrency precondition, and a stale one is rejected with **409**. `questions`,
   analytics, styling and scripts remain rejected outright. App surveys (stored `type: app`) additionally accept `distribution` and
-  `targeting`; both are rejected for link surveys, and changing `targeting` filters requires the
-  Contacts entitlement.
+  `targeting`; both are rejected for link surveys, and changing `targeting` (its filters, or the saved
+  segment it names) requires the Contacts entitlement.
 
 
   `metadata`, `languages`, `welcomeCard`, `blocks`, `endings`, `hiddenFields`,
@@ -91,6 +91,11 @@ properties:
   name:
     type: string
     minLength: 1
+    maxLength: 2000
+    description: >-
+      At most 2,000 characters on PATCH. A patch of only the name, status or language switches is not
+      measured against the 4 MiB survey size, so the name has its own cap; create takes any length,
+      because a create is always measured.
   status:
     type: string
     enum:
@@ -138,6 +143,13 @@ properties:
   welcomeCard:
     $ref: ./SurveyWelcomeCard.yml
   blocks:
+    description: >-
+      The survey's blocks. The survey a patch that sends content (blocks, endings, welcome card,
+      languages, Embedded Data, start logic, metadata, custom CSS, distribution or targeting) leaves
+      stored, with the ids, copied options and row show-ifs the server fills in, may be at most 4 MiB
+      as JSON, so it can still be saved in the editor; past it the patch is refused at `blocks`
+      (`limit_exceeded`), unless the survey was already past it and the patch does not grow it. A
+      patch of only the name (at most 2,000 characters), status or language switches is not measured.
     type: array
     minItems: 1
     maxItems: 1000
@@ -180,9 +192,14 @@ properties:
       App-survey runtime/display settings. Only valid for stored `type: app`. Replaces the full
       distribution; omitted scalars reset to their defaults.
   targeting:
-    allOf:
+    oneOf:
       - $ref: ./SurveyTargeting.yml
-    description: App-survey contact targeting. Only valid for stored app surveys.
+      - $ref: ./SurveySegmentTargeting.yml
+    description: >-
+      App-survey contact targeting. Only valid for stored app surveys. Either `{ filters }`, the survey's
+      own filters, or `{ segmentId }`, a saved segment of the workspace's contact directory; sending both
+      is a 422. Sending `filters` to a survey targeted with a saved segment moves it onto a private segment
+      of its own holding them; the saved segment, the targeting of every survey on it, is never changed.
   customCss:
     anyOf:
       - $ref: ./CustomCssInput.yml

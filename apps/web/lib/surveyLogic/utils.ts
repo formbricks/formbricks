@@ -573,17 +573,20 @@ const getElementOperandValue = (
 
   const responseValue = data[leftOperand.value];
 
-  if (currentElement.type === "openText" && currentElement.inputType === "number") {
+  if (currentElement.type === TSurveyElementTypeEnum.OpenText && currentElement.inputType === "number") {
     return getNumberAnswerValue(responseValue);
   }
 
-  if (currentElement.type === "multipleChoiceSingle" || currentElement.type === "multipleChoiceMulti") {
+  if (
+    currentElement.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+    currentElement.type === TSurveyElementTypeEnum.MultipleChoiceMulti
+  ) {
     return getChoiceAnswerValue(currentElement, responseValue, selectedLanguage);
   }
 
   // T21 (ENG-6937): a ranking stores the ranked labels in the respondent's language; conditions name
   // option ids, so "was ranked" maps each label back, as multi select does.
-  if (currentElement.type === "ranking" && Array.isArray(responseValue)) {
+  if (currentElement.type === TSurveyElementTypeEnum.Ranking && Array.isArray(responseValue)) {
     return responseValue.flatMap((value) => {
       const choice = findByLocalizedLabel(currentElement.choices, value, selectedLanguage);
       return choice ? [choice.id] : [];
@@ -591,7 +594,7 @@ const getElementOperandValue = (
   }
 
   if (
-    currentElement.type === "matrix" &&
+    currentElement.type === TSurveyElementTypeEnum.Matrix &&
     typeof responseValue === "object" &&
     !Array.isArray(responseValue) &&
     isMatrixRowCondition(leftOperand.meta)

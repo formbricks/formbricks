@@ -388,6 +388,7 @@ describe("endpoint-validator", () => {
       expect(isPublicDomainRoute("/c/jwt-token")).toBe(true);
       expect(isPublicDomainRoute("/c/very-long-jwt-token-123")).toBe(true);
       expect(isPublicDomainRoute("/c/token.with.dots")).toBe(true);
+      expect(isPublicDomainRoute("/i/aB3dE5gH7jK9mN1pQ3sT5v")).toBe(true);
     });
 
     test("should return false for malformed contact survey routes", () => {
@@ -511,6 +512,7 @@ describe("endpoint-validator", () => {
       const gateRoutes = [
         "/api/internal/link-survey-verification-emails",
         "/api/internal/link-survey-pin-verifications",
+        "/api/internal/survey-invite-opens",
       ];
 
       test("are served on the public domain, where the link-survey page calls them", () => {
@@ -531,6 +533,7 @@ describe("endpoint-validator", () => {
           "/api/internal/link-survey-pin-verifications/extra",
           "/api/internal/link-survey-pin-verifications-other",
           "/api/internal/x/api/internal/link-survey-pin-verifications",
+          "/api/internal/survey-invite-opens/extra",
         ]) {
           expect(isRouteAllowedForDomain(route, true)).toBe(false);
         }
@@ -560,6 +563,7 @@ describe("endpoint-validator", () => {
         expect(isRouteAllowedForDomain("/s/survey123", false)).toBe(false);
         expect(isRouteAllowedForDomain("/s/survey-id-with-dashes", false)).toBe(false);
         expect(isRouteAllowedForDomain("/c/jwt-token", false)).toBe(false);
+        expect(isRouteAllowedForDomain("/i/aB3dE5gH7jK9mN1pQ3sT5v", false)).toBe(false);
         expect(isRouteAllowedForDomain("/c/very-long-jwt-token-123", false)).toBe(false);
         expect(isRouteAllowedForDomain("/p/pretty123", false)).toBe(false);
         expect(isRouteAllowedForDomain("/p/pretty-name-with-dashes", false)).toBe(false);

@@ -12,3 +12,5 @@ A run is one background job that walks the workflow from its trigger along its c
 - A slow HTTP target holds a shared background worker for up to about 50 seconds per step (10 s timeout, 3 retries with backoff).
 - Each step still runs at most once per run, as in v1; after a crash, later steps rebuild earlier outputs from the stored run log, which keeps at most 64 KB of an HTTP response.
 - During a rolling upgrade an old worker fails runs that use Part 2 steps and drops the unknown "Don't wait" job; a "Don't wait" step still sending after an hour is marked failed.
+
+> Amended by ADRs 0087 and 0088: runs and "Don't wait" requests have a queue of their own, so a slow target no longer holds a worker of the shared queue. An HTTP request waits 30 seconds per try within the run's time limit, and a "Don't wait" request still sending after 10 minutes is marked failed.

@@ -16,7 +16,7 @@ import { createWrapper, newQueryClient } from "./test-utils";
 import { useReconcileTriggerEndingCards } from "./use-reconcile-trigger-ending-cards";
 
 const SURVEY_ID = "survey_1";
-const endingsQueryKey = (surveyId: string) => ["workflow-trigger", "survey-endings", surveyId];
+const surveyQueryKey = (surveyId: string) => ["workflow-survey", surveyId];
 
 const buildDefinition = (endingCardIds: string[]): TWorkflowDefinition =>
   ({
@@ -38,6 +38,7 @@ const jsonResponse = (body: unknown, status = 200) =>
 const surveyWithEndings = (endingIds: string[]) =>
   jsonResponse({
     data: {
+      id: SURVEY_ID,
       defaultLanguage: "en",
       endings: endingIds.map((id) => ({ id, type: "endScreen", headline: { en: id } })),
     },
@@ -170,7 +171,7 @@ describe("useReconcileTriggerEndingCards", () => {
     const queryClient = newQueryClient();
     // Cached under this survey's key but carrying another survey's id — the guard must refuse it
     // rather than prune the selection against the wrong survey's endings.
-    queryClient.setQueryData(endingsQueryKey(SURVEY_ID), { surveyId: "survey_other", endings: [] });
+    queryClient.setQueryData(surveyQueryKey(SURVEY_ID), { id: "survey_other", endings: [] });
     vi.mocked(global.fetch).mockReturnValue(new Promise(() => undefined) as never);
 
     const { result } = renderReconcile({ definition: buildDefinition(["end_deleted"]), queryClient });

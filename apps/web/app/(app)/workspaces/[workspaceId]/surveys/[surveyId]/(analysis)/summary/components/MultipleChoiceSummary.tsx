@@ -78,7 +78,7 @@ export const MultipleChoiceSummary = ({
         elementSummary={elementSummary}
         survey={survey}
         additionalInfo={
-          elementSummary.type === "multipleChoiceMulti" ? (
+          elementSummary.type === TSurveyElementTypeEnum.MultipleChoiceMulti ? (
             <div className="flex items-center rounded-lg bg-slate-100 p-2">
               <InboxIcon className="mr-2 size-4" />
               {t("common.count_selections", { count: elementSummary.selectionCount })}

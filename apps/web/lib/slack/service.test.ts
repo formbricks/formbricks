@@ -71,6 +71,7 @@ describe("getSlackChannels", () => {
       "invalid_response",
     ],
     ["an answer without channels", () => slackAnswers({ ok: true }), "invalid_response"],
+    ["a JSON answer that is not an object", () => slackAnswers(null), "invalid_response"],
   ])("rejects with a SlackApiError for %s", async (_label, arrange, code) => {
     arrange();
 

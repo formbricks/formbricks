@@ -1,9 +1,27 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   LINK_SURVEY_SYSTEM_PARAM_KEYS,
   RESERVED_DECLARED_FIELD_NAMES,
 } from "@formbricks/types/surveys/validation";
-import { getHiddenFieldsFromSearchParams, warnOnMissingEmbeddedDataJoin } from "./hidden-fields";
+import {
+  getHiddenFieldsFromSearchParams,
+  getSurveyInviteHiddenFields,
+  warnOnMissingEmbeddedDataJoin,
+} from "./hidden-fields";
+
+describe("getSurveyInviteHiddenFields", () => {
+  test("hands the survey an invite's Embedded Data values and leaves out an answer-shaped record", () => {
+    expect(
+      getSurveyInviteHiddenFields({
+        agent: "Kim",
+        seats: 3,
+        vip: "true",
+        tags: ["a", "b"],
+        answer: { x: "y" },
+      })
+    ).toEqual({ agent: "Kim", seats: 3, vip: "true", tags: ["a", "b"] });
+  });
+});
 
 describe("getHiddenFieldsFromSearchParams", () => {
   test("reads params that match a declared field exactly", () => {
@@ -64,7 +82,7 @@ describe("getHiddenFieldsFromSearchParams", () => {
   describe("params the link survey reads for itself are never captured", () => {
     // Stubbed for the whole block: the set-wide loops below each hit the refusal branch dozens of
     // times, and the point of those tests is the record, not the console.
-    let warnSpy: ReturnType<typeof vi.spyOn>;
+    let warnSpy: MockInstance<typeof console.warn>;
 
     beforeEach(() => {
       // This suite runs in the node environment (no window); the warns are browser-gated so they
@@ -232,7 +250,7 @@ describe("getHiddenFieldsFromSearchParams", () => {
 });
 
 describe("warnOnMissingEmbeddedDataJoin", () => {
-  let warnSpy: ReturnType<typeof vi.spyOn>;
+  let warnSpy: MockInstance<typeof console.warn>;
 
   beforeEach(() => {
     vi.stubGlobal("window", {});

@@ -114,9 +114,12 @@ allOf:
           - $ref: ./SurveyDistribution.yml
         description: App-survey runtime/display settings. Present only for app surveys; omitted for link surveys.
       targeting:
-        allOf:
+        oneOf:
           - $ref: ./SurveyTargeting.yml
-        description: App-survey contact targeting. Present only for app surveys; omitted for link surveys.
+          - $ref: ./SurveySegmentTargeting.yml
+        description: >-
+          App-survey contact targeting: the survey's own `filters`, or the `segmentId` of the saved
+          segment it is targeted with, never both. Present only for app surveys; omitted for link surveys.
       customCss:
         anyOf:
           - $ref: ./CustomCssInput.yml

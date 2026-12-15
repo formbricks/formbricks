@@ -135,7 +135,6 @@ export const Calendar = ({
           defaultClassNames.month_caption
         ),
         caption_label: cn("select-none text-sm font-medium text-slate-900", defaultClassNames.caption_label),
-        table: "w-full border-collapse",
         weekdays: cn("flex", defaultClassNames.weekdays),
         weekday: cn(
           "flex-1 select-none rounded-md text-[0.8rem] font-normal text-slate-500",

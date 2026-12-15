@@ -7,8 +7,6 @@ import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import {
-  extractId,
-  extractRecallInfo,
   findRecallInfoById,
   getFallbackValues,
   getRecallItems,
@@ -18,8 +16,10 @@ import {
 } from "@/lib/utils/recall";
 import { FallbackInput } from "@/modules/survey/components/element-form-input/components/fallback-input";
 import { RecallItemSelect } from "@/modules/survey/components/element-form-input/components/recall-item-select";
-import { computeRecallItemRemoval } from "@/modules/survey/components/element-form-input/utils";
-import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import {
+  computeRecallItemRemoval,
+  segmentRecallChips,
+} from "@/modules/survey/components/element-form-input/utils";
 import { Button } from "@/modules/ui/components/button";
 
 interface RecallWrapperRenderProps {
@@ -152,7 +152,8 @@ export const RecallWrapper = ({
         const updatedFallbacks = { ...fallbacks };
         updatedFallbacks[item.id] = fallbackValue;
         setFallbacks(updatedFallbacks);
-        newVal = newVal.replace(recallInfo, `#recall:${item.id}/fallback:${fallbackValue}#`);
+        // A replacer function: `$` patterns in the fallback are stored as typed.
+        newVal = newVal.replace(recallInfo, () => `#recall:${item.id}/fallback:${fallbackValue}#`);
 
         onChange(newVal, recallItems, updatedFallbacks);
       }
@@ -187,65 +188,33 @@ export const RecallWrapper = ({
   );
 
   useEffect(() => {
-    const recallItemLabels = recallItems.flatMap((recallItem) => {
-      if (!recallItem.label.includes("#recall:")) {
-        return [recallItem.label];
-      }
-      const info = extractRecallInfo(recallItem.label);
-      if (info) {
-        const recallItemId = extractId(info);
-        const elements = getElementsFromBlocks(localSurvey.blocks);
-        const recallElement = elements.find((e) => e.id === recallItemId);
-        if (recallElement) {
-          // replace nested recall with "___"
-          return [recallItem.label.replace(info, "___")];
-        }
-      }
-      return [];
-    });
+    const renderedHeadline = recallToHeadline(
+      { [usedLanguageCode]: internalValue },
+      localSurvey,
+      false,
+      usedLanguageCode
+    )[usedLanguageCode];
 
-    const processInput = (): JSX.Element[] => {
-      const parts: JSX.Element[] = [];
-      let remainingText = recallToHeadline(
-        { [usedLanguageCode]: internalValue },
-        localSurvey,
-        false,
-        usedLanguageCode
-      )[usedLanguageCode];
+    filterRecallItems(renderedHeadline);
 
-      filterRecallItems(remainingText);
-
-      recallItemLabels.forEach((label) => {
-        const index = remainingText.indexOf("@" + label);
-        if (index !== -1) {
-          if (index > 0) {
-            parts.push(
-              <span key={`text-${parts.length}`} className="whitespace-pre">
-                {remainingText.substring(0, index)}
-              </span>
-            );
-          }
-          parts.push(
-            <span
-              className="z-30 flex h-fit cursor-pointer justify-center rounded-md bg-slate-100 text-sm whitespace-pre text-transparent"
-              key={`recall-${parts.length}`}>
-              {"@" + label}
-            </span>
-          );
-          remainingText = remainingText.substring(index + label.length + 1);
-        }
-      });
-      if (remainingText?.length) {
-        parts.push(
-          <span className="whitespace-pre" key={`remaining-${parts.length}`}>
-            {remainingText}
+    setRenderedText(
+      segmentRecallChips(
+        renderedHeadline,
+        recallItems.map((recallItem) => recallItem.label)
+      ).map((segment, index) =>
+        segment.kind === "recall" ? (
+          <span
+            className="z-30 flex h-fit cursor-pointer justify-center rounded-md bg-slate-100 text-sm whitespace-pre text-transparent"
+            key={`recall-${index.toString()}`}>
+            {segment.value}
           </span>
-        );
-      }
-      return parts;
-    };
-
-    setRenderedText(processInput());
+        ) : (
+          <span className="whitespace-pre" key={`text-${index.toString()}`}>
+            {segment.value}
+          </span>
+        )
+      )
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-render only on text/recall changes; `filterRecallItems` mutates internalValue/recallItems and would loop, localSurvey/usedLanguageCode are captured via those
   }, [internalValue, recallItems]);
 

@@ -7,6 +7,7 @@ import type {
 } from "@formbricks/workflows";
 import type { WorkflowRunEffects } from "../effects";
 import type { WorkflowRunEnvironment } from "../run-environment";
+import type { WorkflowRunLimits } from "../run-step-gate";
 
 /** What running a step produced; recorded on its `WorkflowRunLog` row and in `data.steps`. */
 export interface WorkflowStepOutcome {
@@ -24,6 +25,12 @@ export interface WorkflowStepOutcome {
    * the run fails at once instead of being retried. Failures are retryable by default.
    */
   retryable?: boolean;
+  /**
+   * The run's error when this step fails it, if it differs from the step's own: an HTTP request cut at
+   * the run's deadline fails its step with what happened to the request and the run with "Run time
+   * limit reached" (ADR 0088).
+   */
+  runError?: string;
 }
 
 export interface WorkflowStepExecution<T extends TWorkflowStepType> {
@@ -32,6 +39,12 @@ export interface WorkflowStepExecution<T extends TWorkflowStepType> {
   context: TWorkflowRunContext;
   environment: WorkflowRunEnvironment;
   effects: WorkflowRunEffects;
+  /**
+   * The run's deadline and this process's stopping signal, for a step that waits on the network. The
+   * runner always passes them; without them a step runs with no deadline on a process that isn't
+   * stopping.
+   */
+  limits?: WorkflowRunLimits;
   /**
    * Stores `output` on the step's `running` log row before the step returns: what a job the step
    * hands its effect to reads, so it must be there before that job is queued ("Don't wait").

@@ -1,0 +1,137 @@
+---
+title: "Schedule trigger"
+description: "Start a workflow by the clock: every few minutes, every hour, or on chosen days at a time."
+icon: "clock"
+---
+
+The **Schedule** trigger starts a run at the times you set, in the time zone you choose. Use it for work that
+happens by the clock, such as "every weekday at 08:00, ask our order system for yesterday's deliveries", or
+"every 10 minutes, check our status endpoint".
+
+<Note>Workflows are part of the Formbricks [Enterprise Edition](/self-hosting/advanced/license).</Note>
+
+## Set up the trigger
+
+<Steps>
+  <Step title="Add the trigger">
+    In a new workflow, choose **Scheduled run**. A new Schedule trigger starts on Mondays at 09:00 in your
+    organization's display time zone.
+  </Step>
+
+  <Step title="Choose when it runs">
+    Under **Repeat**, choose one of three kinds:
+
+    | Kind                                | Settings                                         | When it runs                                                  |
+    | ----------------------------------- | ------------------------------------------------ | ------------------------------------------------------------- |
+    | **Every few minutes**               | 10, 15, 20 or 30 minutes                         | On the clock: every 15 minutes runs at :00, :15, :30 and :45 of every hour |
+    | **Every hour**                      | The minute, 0 to 59                              | At that minute of every hour, around the clock                |
+    | **On days of the week at a time**   | One to seven days, and a time on the 24-hour clock | On those days at that time. All seven days runs daily       |
+  </Step>
+
+  <Step title="Check the time zone">
+    **Time zone** is filled in with your organization's display time zone, or UTC when none is set. The schedule
+    follows the clock in this zone. Changing the organization's setting later doesn't move the schedule.
+  </Step>
+
+  <Step title="Add steps and enable">
+    Add the steps the run should take, then select **Enable**. Enabling starts no run: the first one starts at the
+    next scheduled time. While the workflow is enabled, the trigger panel and the trigger's card show **Next run**.
+  </Step>
+</Steps>
+
+## How the times work
+
+- **On the clock.** The times follow from the schedule alone, not from when you enabled the workflow. A workflow
+  disabled and enabled again runs at the same times.
+- **Up to a minute late.** Formbricks checks for due schedules once a minute, so a run starts up to a minute after
+  its scheduled time, plus any time it waits for a free slot (see [Limits](/workflows/limits#run-queue)).
+- **Daylight saving.** **On days of the week at a time** runs once on every chosen day. A time the clock skips runs
+  later by the length of the gap, so 02:30 runs at 03:30. A time that comes twice runs at the first one only.
+  **Every hour** and **Every few minutes** keep going in real time: 23 hourly runs on the short day and 25 on the long
+  one.
+- **Time zones offset by 30 or 45 minutes**, such as `Asia/Kolkata`, use the minutes of the local clock.
+- **A time zone the server doesn't know** is refused when the workflow is saved.
+
+## What a scheduled run can use
+
+A scheduled run has no payload and no response. Its steps can use the outputs of earlier steps and two Variables
+of the firing, in the `@` picker under **Schedule**:
+
+| Variable           | Path                     | Example                       |
+| ------------------ | ------------------------ | ----------------------------- |
+| **Scheduled time** | `schedule.scheduledAt`   | `2026-12-07T09:00:00+01:00`   |
+| **Scheduled date** | `schedule.date`          | `2026-12-07`                  |
+
+Both are the time the run was due, in the trigger's time zone, not the time it started. A run that starts late, or
+a retried run, sees the same values, so "yesterday's orders" stays right. The scheduled time is a full timestamp
+with an offset, so it fits where a step asks for a time, such as a Create survey invite step's expiry
+[from a Variable](/workflows/create-invite#expires).
+
+There is no Variable for the current time.
+
+## Missed and skipped firings
+
+A **firing** is one scheduled time. A schedule never has more than one run outstanding:
+
+- **The previous run hasn't finished.** When the last run the schedule started is still queued or running, the
+  firing starts no run.
+- **Formbricks wasn't running** (every server was down, or a self-hosted server was switched off): the first missed
+  firing runs once Formbricks is back, however late, with the scheduled time it missed. Later missed firings are
+  dropped, and the schedule goes on from the next future time. A weekly report can arrive days late after a long
+  outage.
+- **Time spent disabled isn't missed.** Enabling again starts from the next scheduled time. Nothing is made up and
+  nothing is listed as skipped.
+
+A firing that starts no run is listed in the workflow's **Runs** with the status **Skipped** and the reason:
+
+| Row                                           | Meaning                                                                       |
+| --------------------------------------------- | ----------------------------------------------------------------------------- |
+| **The previous run had not finished**         | The run scheduled before it was still queued or running.                      |
+| **Formbricks was not running** · N firings    | One row for all firings dropped after an outage, with how many and from when to when. |
+
+A skipped firing has no steps and is never billed or counted as usage. A run that started late shows
+**Started late** with its scheduled time; run detail of every scheduled run shows its **Scheduled time** beside
+when it started.
+
+<Tip>
+  On a 10-minute schedule, one run that hangs can cost the next firing: a run whose server died is failed about
+  10 minutes after it started, and a run that waits for a free slot blocks its schedule until it starts.
+</Tip>
+
+A **Skipped** run is different from a skipped step in run detail, which is a step the run's path didn't take.
+
+## What stops enabling
+
+- A schedule that isn't complete, such as **On days of the week at a time** with no day chosen.
+- The workspace already has **50** enabled workflows with a Schedule trigger. Disable one of them first.
+- A step that uses a `payload.` or `response.` Variable, which a scheduled run doesn't have.
+
+When your plan no longer includes Workflows, a firing starts no run and lists no skipped row. The schedule moves on,
+so runs come back with the plan.
+
+## Test it
+
+Select **Test**: a [Test run](/workflows/test-runs) of a Schedule workflow uses the next time its schedule would
+fire, so it shows what the next real run will see. Run detail says which time it used. Through the API or MCP you can
+send another time as `scheduledAt`.
+
+## Limits
+
+| Limit                                              | Value                                               |
+| -------------------------------------------------- | --------------------------------------------------- |
+| Shortest interval                                  | 10 minutes                                          |
+| Enabled Schedule workflows per workspace           | 50                                                  |
+| Firings a day for one workflow                     | 144 at most                                         |
+
+Every scheduled run is billed like any run, also a late one. A skipped firing is not.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Use the scheduled time" icon="at" href="/workflows/variables">
+    Insert the scheduled time and date into requests and emails.
+  </Card>
+  <Card title="Monitor runs" icon="magnifying-glass-chart" href="/workflows/manage-and-monitor">
+    Find skipped firings and late runs in the Runs view.
+  </Card>
+</CardGroup>

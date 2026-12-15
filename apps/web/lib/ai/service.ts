@@ -24,7 +24,7 @@ import { describeAIError } from "@/lib/ai/loggable-error";
 import { env } from "@/lib/env";
 import { getOrganization } from "@/lib/organization/service";
 import { type AITracingContext, wrapAiModelWithTracing } from "@/lib/posthog/ai-tracing";
-import { getIsAISmartToolsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 
 export const AI_ERROR_CODES = {
   FEATURES_NOT_ENABLED: "ai_features_not_enabled",
@@ -179,7 +179,7 @@ export const getOrganizationAIConfig = async (organizationId: string): Promise<T
     throw new ResourceNotFoundError("Organization", organizationId);
   }
 
-  const isAISmartToolsEntitled = await getIsAISmartToolsEnabled(organizationId);
+  const isAISmartToolsEntitled = await isFeatureOn(organizationId, "ai-smart-tools");
 
   return {
     organizationId,
@@ -285,8 +285,8 @@ type TStreamOrganizationAIObjectInput<T = unknown> = {
  * Streaming counterpart to `generateOrganizationAIObject`, with the same entitlement, tracing and
  * quota-classification contract.
  *
- * Note the two catch surfaces. `streamObject` returns before the provider has been called, so the
- * try/catch below only ever sees the synchronous `AIConfigurationError` from model resolution;
+ * Note the two catch surfaces. `streamObject` resolves before the provider has been called, so the
+ * try/catch below only ever sees request-building failures, such as the `AIConfigurationError` from model resolution;
  * everything the blocking sibling's catch handles — provider failures, 429s — arrives later on
  * `completion` and needs its own handler. Collapsing these into one means the quota mapping never
  * fires for a streamed generation.
@@ -311,7 +311,7 @@ export const streamOrganizationAIObject = async <T = unknown>({
     });
 
   try {
-    const result = streamObject<T>(options, env, wrapModel);
+    const result = await streamObject<T>(options, env, wrapModel);
     const completion = result.completion.catch(classify);
     // The caller may only consume the partial stream (client aborted); keep the classified
     // rejection from surfacing as an unhandled one.

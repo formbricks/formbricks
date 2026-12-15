@@ -3,8 +3,10 @@ import {
   AirplayIcon,
   ArrowUpFromDotIcon,
   ClockIcon,
+  ExternalLinkIcon,
   FileTextIcon,
   FilesIcon,
+  FingerprintIcon,
   FlagIcon,
   GlobeIcon,
   HourglassIcon,
@@ -20,10 +22,13 @@ import {
   RouteIcon,
   ShieldIcon,
   SmartphoneIcon,
+  TicketIcon,
   TimerIcon,
+  UserIcon,
 } from "lucide-react";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import { formatFieldNameToTitleCase } from "@formbricks/types/safe-identifier";
+import { formatTimeAmount } from "@/lib/utils/datetime";
 import { DATA_TYPE_ICONS } from "@/modules/ui/components/data-type-badge/lib/data-types";
 
 /**
@@ -96,12 +101,22 @@ const RESERVED_FIELD_LABELS: Record<string, (t: TFunction) => string> = {
   // Opened by creative (ENG-4001): the name is what an author reads; the id is for joins and exports.
   openedByCreativeName: (t) => t("workspace.surveys.responses.opened_by_creative"),
   openedByCreativeId: (t) => t("workspace.surveys.responses.opened_by_creative_id"),
+  // The survey invite the response came from (ADR 0079).
+  inviteId: (t) => t("workspace.surveys.responses.invite_id"),
   // The two `display: "none"` entries a picker offers but no column ever shows: `durationSeconds`
   // to the response filter (ENG-1848/ENG-2894), and `language` — the only `availability: "both"`
   // entry — to the mid-survey recall and logic pickers (ENG-1853). Both reuse a key that already
   // exists rather than adding copy for a word already translated in every locale.
   durationSeconds: (t) => t("workspace.surveys.responses.duration_seconds"),
   language: (t) => t("common.language"),
+  // The response's identity and timing, which no column shows as a field but the workflow @ picker's
+  // Survey info lists (ADR 0089), with the two values only Workflows read.
+  responseId: (t) => t("common.response_id"),
+  surveyId: (t) => t("common.survey_id"),
+  startedAt: (t) => t("workspace.surveys.responses.started_at"),
+  finishedAt: (t) => t("workspace.surveys.responses.finished_at"),
+  contactId: (t) => t("workspace.surveys.responses.contact_id"),
+  responseLink: (t) => t("workspace.surveys.responses.response_link"),
 };
 
 export const getReservedFieldLabel = (name: string, t: TFunction): string =>
@@ -113,9 +128,7 @@ export const getReservedFieldLabel = (name: string, t: TFunction): string =>
  */
 export const formatReservedFieldValue = (name: string, value: string, locale: string): string => {
   if (name !== "visitTimeOnSite" || value.trim() === "" || !Number.isFinite(Number(value))) return value;
-  return new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "short" }).format(
-    Number(value)
-  );
+  return formatTimeAmount(Number(value), "second", locale);
 };
 /**
  * Column and row icons, by catalog entry name. Deliberately sparse — the UTM family shares one icon
@@ -145,6 +158,8 @@ export const RESERVED_FIELD_ICONS: Record<string, LucideIcon> = {
   // The Creatives navigation icon, so the pair reads as "a creative" in the table and the filter.
   openedByCreativeId: LayoutTemplateIcon,
   openedByCreativeName: LayoutTemplateIcon,
+  // The Create invite step's icon, so an invite reads the same in the editor, the table and the filter.
+  inviteId: TicketIcon,
   os: AirplayIcon,
   pagePath: FileTextIcon,
   pageReferrer: ArrowUpFromDotIcon,
@@ -165,6 +180,13 @@ export const RESERVED_FIELD_ICONS: Record<string, LucideIcon> = {
   visitTimeOnSite: HourglassIcon,
   visitUniquePagesViewed: LayersIcon,
   visitUrls: RouteIcon,
+  // Listed by the workflow @ picker's Survey info only (ADR 0089).
+  responseId: FingerprintIcon,
+  surveyId: FileTextIcon,
+  startedAt: ClockIcon,
+  finishedAt: ClockIcon,
+  contactId: UserIcon,
+  responseLink: ExternalLinkIcon,
 };
 
 /**

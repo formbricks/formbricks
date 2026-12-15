@@ -43,17 +43,21 @@ describe("getBrandKitSwatch", () => {
 });
 
 describe("getInUseLines", () => {
-  test("lists surveys with their workspace, then the workspaces it is the default of, and the surveys not named", () => {
+  test("lists surveys and workflows with their workspace, then the workspaces it is the default of, and how many are not named", () => {
     expect(
       getInUseLines({
         surveys: [{ id: "s1", name: "NPS", workspaceId: "w1", workspaceName: "Germany" }],
         surveyCount: 3,
+        workflows: [{ id: "f1", name: "Thank you", workspaceId: "w2", workspaceName: "Austria" }],
+        workflowCount: 25,
         workspaces: [{ id: "w1", name: "Germany" }],
         isOrganizationDefault: false,
       })
     ).toEqual({
       surveys: ["NPS (Germany)"],
       moreSurveys: 2,
+      workflows: ["Thank you (Austria)"],
+      moreWorkflows: 24,
       workspaces: ["Germany"],
       isOrganizationDefault: false,
     });
@@ -61,14 +65,15 @@ describe("getInUseLines", () => {
 });
 
 describe("delete usage", () => {
-  test("reads the kit list's hint: survey count, Workspace defaults by name, Organization default", () => {
+  test("reads the kit list's hint: survey and workflow counts, Workspace defaults by name, Organization default", () => {
     expect(
       getDeleteUsageFromSummary({
         surveyCount: 4,
+        workflowCount: 2,
         defaultForWorkspaces: [{ id: "w1", name: "Germany" }],
         isOrganizationDefault: true,
       })
-    ).toEqual({ surveyCount: 4, workspaceNames: ["Germany"], isOrganizationDefault: true });
+    ).toEqual({ surveyCount: 4, workflowCount: 2, workspaceNames: ["Germany"], isOrganizationDefault: true });
   });
 
   test("reads a refusal's usage the same way", () => {
@@ -76,17 +81,25 @@ describe("delete usage", () => {
       getDeleteUsageFromRefusal({
         surveys: [{ id: "s1", name: "NPS", workspaceId: "w1", workspaceName: "Germany" }],
         surveyCount: 400,
+        workflows: [],
+        workflowCount: 7,
         workspaces: [{ id: "w1", name: "Germany" }],
         isOrganizationDefault: false,
       })
-    ).toEqual({ surveyCount: 400, workspaceNames: ["Germany"], isOrganizationDefault: false });
+    ).toEqual({
+      surveyCount: 400,
+      workflowCount: 7,
+      workspaceNames: ["Germany"],
+      isOrganizationDefault: false,
+    });
   });
 
   test.each([
-    [{ surveyCount: 1, workspaceNames: [], isOrganizationDefault: false }, true],
-    [{ surveyCount: 0, workspaceNames: ["Germany"], isOrganizationDefault: false }, true],
-    [{ surveyCount: 0, workspaceNames: [], isOrganizationDefault: true }, true],
-    [{ surveyCount: 0, workspaceNames: [], isOrganizationDefault: false }, false],
+    [{ surveyCount: 1, workflowCount: 0, workspaceNames: [], isOrganizationDefault: false }, true],
+    [{ surveyCount: 0, workflowCount: 1, workspaceNames: [], isOrganizationDefault: false }, true],
+    [{ surveyCount: 0, workflowCount: 0, workspaceNames: ["Germany"], isOrganizationDefault: false }, true],
+    [{ surveyCount: 0, workflowCount: 0, workspaceNames: [], isOrganizationDefault: true }, true],
+    [{ surveyCount: 0, workflowCount: 0, workspaceNames: [], isOrganizationDefault: false }, false],
   ])("a kit with %j is in use: %s", (usage, expected) => {
     expect(isBrandKitInUse(usage)).toBe(expected);
   });

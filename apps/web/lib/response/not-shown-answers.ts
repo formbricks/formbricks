@@ -15,6 +15,7 @@ const getSurveyBlocksForNotShown = async (
 ): Promise<TSurveyBlock[]> => {
   if (!notShown.blocks?.length && !notShown.elements?.length) return [];
   const survey = await prismaClient.survey.findUnique({ where: { id: surveyId }, select: { blocks: true } });
+  // oxlint-disable-next-line typescript/no-unsafe-return -- PrismaJson.SurveyBlocks does not resolve in apps/web until ENG-7897
   return survey?.blocks ?? [];
 };
 

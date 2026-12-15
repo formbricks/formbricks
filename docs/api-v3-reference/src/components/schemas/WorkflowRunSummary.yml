@@ -21,6 +21,9 @@ required:
   - updatedAt
   - startedAt
   - finishedAt
+  - queuedReason
+  - scheduledAt
+  - skip
 properties:
   id:
     type: string
@@ -54,6 +57,7 @@ properties:
     enum:
       - response.completed
       - webhook
+      - schedule
   surveyId:
     type:
       - string
@@ -94,3 +98,28 @@ properties:
       - string
       - "null"
     format: date-time
+  queuedReason:
+    type:
+      - string
+      - "null"
+    enum:
+      - organization_concurrency_limit
+      - null
+    description: >-
+      Why a `queued` run has not started. `organization_concurrency_limit` while it waits behind
+      its organization's cap on runs in progress at once; it starts as soon as one of them
+      finishes, and fails after 24 hours of waiting. `null` for any run that isn't waiting.
+  scheduledAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: >-
+      A Schedule run's scheduled time, with the offset of the trigger's time zone. A late run keeps
+      the time it was due. `null` for other triggers.
+  skip:
+    anyOf:
+      - $ref: ./WorkflowScheduleSkip.yml
+      - type: "null"
+    description: >-
+      Why a `skipped` run started none, and which firings it stands for. `null` for every other run.

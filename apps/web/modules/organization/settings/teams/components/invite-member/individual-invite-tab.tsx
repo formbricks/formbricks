@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { FormProvider, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -11,7 +10,6 @@ import { TOrganizationRole, ZOrganizationRole } from "@formbricks/types/membersh
 import { ZUserName } from "@formbricks/types/user";
 import { AddMemberRole } from "@/modules/ee/role-management/components/add-member-role";
 import { TOrganizationTeam } from "@/modules/ee/teams/team-list/types/team";
-import { organizationSettingsPath } from "@/modules/settings/lib/routes";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { FormError, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
@@ -26,26 +24,22 @@ interface IndividualInviteTabProps {
     data: { name: string; email: string; role: TOrganizationRole; teamIds: string[] }[]
   ) => Promise<boolean>;
   readonly teams: TOrganizationTeam[];
-  readonly organizationId: string;
   readonly isAccessControlAllowed: boolean;
   readonly isFormbricksCloud: boolean;
   readonly isDashboardViewerRoleEnabled: boolean;
   readonly membershipRole?: TOrganizationRole;
   readonly showTeamAdminRestrictions: boolean;
-  readonly enterpriseLicenseRequestFormUrl: string;
 }
 
 export const IndividualInviteTab = ({
   setOpen,
   onSubmit,
   teams,
-  organizationId,
   isAccessControlAllowed,
   isFormbricksCloud,
   isDashboardViewerRoleEnabled,
   membershipRole,
   showTeamAdminRestrictions,
-  enterpriseLicenseRequestFormUrl,
 }: IndividualInviteTabProps) => {
   const ZFormSchema = z.object({
     name: ZUserName,
@@ -191,24 +185,6 @@ export const IndividualInviteTab = ({
               <Input value={t("workspace.settings.teams.contributor")} disabled />
             </div>
           </>
-        )}
-
-        {!isAccessControlAllowed && (
-          <Alert alertRole="status">
-            <AlertDescription className="flex">
-              {t("workspace.settings.teams.upgrade_plan_notice_message")}
-              <Link
-                className="ml-1 underline"
-                target="_blank"
-                href={
-                  isFormbricksCloud
-                    ? organizationSettingsPath(organizationId, "billing")
-                    : enterpriseLicenseRequestFormUrl
-                }>
-                {t("common.upgrade_plan")}
-              </Link>
-            </AlertDescription>
-          </Alert>
         )}
 
         <div className="flex items-end justify-end gap-x-2">

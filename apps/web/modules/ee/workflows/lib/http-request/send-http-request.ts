@@ -29,16 +29,21 @@ export interface WorkflowHttpCallResult {
   /** Why no answer came (timeout, network, refused URL); null when there is a response. Never holds header values. */
   error: string | null;
   attempts: number;
+  /**
+   * `true` when the last try was cut at the run's deadline while it waited for an answer: the request
+   * may or may not have reached its target (ADR 0088). Absent otherwise.
+   */
+  cutAtDeadline?: true;
 }
 
-/** Wait before retry n (1-based): 1 s, 2 s, 4 s. With 10 s attempts a step holds a worker ≲ 50 s (ADR 0047). */
+/** Wait before retry n (1-based): 1 s, 2 s, 4 s. Inside a run every try also ends at the run's deadline (ADR 0088). */
 const RETRY_BASE_DELAY_MS = 1_000;
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 type AttemptOutcome =
   | { kind: "response"; response: WorkflowHttpResponse }
-  | { kind: "error"; error: string; retryable: boolean };
+  | { kind: "error"; error: string; retryable: boolean; timedOut?: true };
 
 const isRetryableStatus = (status: number): boolean => status === 429 || status >= 500;
 
@@ -144,6 +149,7 @@ const attempt = async (call: WorkflowHttpCall, timeoutMs: number): Promise<Attem
         kind: "error",
         error: `The request timed out after ${(timeoutMs / 1000).toString()} s`,
         retryable: true,
+        timedOut: true,
       };
     }
     return { kind: "error", error: "The request could not be sent (network error)", retryable: true };
@@ -163,29 +169,51 @@ const attempt = async (call: WorkflowHttpCall, timeoutMs: number): Promise<Attem
  * and Send test request all go through here, so the address checks cannot drift between them.
  *
  * Every attempt checks the scheme (HTTPS unless the plain-HTTP switch) and the address (the Webhooks
- * SSRF check, pinned to the checked IP), never follows redirects, times out after 10 s and reads at
- * most 1 MB. Timeouts, network errors, 429 and 5xx are retried `retries` times with 1 s / 2 s / 4 s
- * waits; any other answer, and a refused URL, ends it. Never throws for an outcome of the call.
+ * SSRF check, pinned to the checked IP), never follows redirects, waits `timeoutMs` for an answer and
+ * reads at most 1 MB. Timeouts, network errors, 429 and 5xx are retried `retries` times with 1 s / 2 s
+ * / 4 s waits; any other answer, and a refused URL, ends it. Never throws for an outcome of the call.
+ *
+ * Inside a run (ADR 0088): a try waits `timeoutMs` or the time left until `deadline`, whichever is
+ * less, and one cut at the deadline is reported as `cutAtDeadline`. A retry starts only if its wait
+ * ends before the deadline, and never once `isStopping()` says this process is stopping: the try in
+ * flight finishes and its answer is the result, so no call is ever sent twice.
  */
 export const sendWorkflowHttpRequest = async (
   call: WorkflowHttpCall,
   {
     retries,
-    timeoutMs = WORKFLOW_HTTP_RUN_LIMITS.timeoutMs,
+    timeoutMs = WORKFLOW_HTTP_RUN_LIMITS.testRequestTimeoutMs,
+    deadline,
+    isStopping = () => false,
+    now = () => new Date(),
     sleep = defaultSleep,
-  }: { retries: number; timeoutMs?: number; sleep?: (ms: number) => Promise<void> }
+  }: {
+    retries: number;
+    timeoutMs?: number;
+    deadline?: Date;
+    isStopping?: () => boolean;
+    now?: () => Date;
+    sleep?: (ms: number) => Promise<void>;
+  }
 ): Promise<WorkflowHttpCallResult> => {
+  const timeLeftMs = (): number =>
+    deadline ? deadline.getTime() - now().getTime() : Number.POSITIVE_INFINITY;
   let attempts = 0;
   for (;;) {
     attempts += 1;
-    const outcome = await attempt(call, timeoutMs);
+    const tryTimeoutMs = Math.max(1, Math.min(timeoutMs, timeLeftMs()));
+    const outcome = await attempt(call, tryTimeoutMs);
+    if (outcome.kind === "error" && outcome.timedOut && tryTimeoutMs < timeoutMs) {
+      return { response: null, error: outcome.error, attempts, cutAtDeadline: true };
+    }
     const retryable =
       outcome.kind === "error" ? outcome.retryable : isRetryableStatus(outcome.response.status);
-    if (!retryable || attempts > retries) {
+    const waitMs = RETRY_BASE_DELAY_MS * 2 ** (attempts - 1);
+    if (!retryable || attempts > retries || isStopping() || waitMs >= timeLeftMs()) {
       return outcome.kind === "response"
         ? { response: outcome.response, error: null, attempts }
         : { response: null, error: outcome.error, attempts };
     }
-    await sleep(RETRY_BASE_DELAY_MS * 2 ** (attempts - 1));
+    await sleep(waitMs);
   }
 };

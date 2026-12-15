@@ -1,6 +1,5 @@
 import "server-only";
 import { cache as reactCache } from "react";
-import { z } from "zod";
 import { prisma } from "@formbricks/database";
 import { Prisma, type PrismaClient } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -18,6 +17,11 @@ import {
   TWorkspaceFeedbackDirectoryAccess,
   ZFeedbackDirectoryUpdateInput,
 } from "@/modules/ee/feedback-directory/types/feedback-directory";
+import { lockKnowledgeGraphOrganization } from "@/modules/ee/knowledge-graphs/lib/service";
+import {
+  assertFeedbackDatasetKnowledgeGraph,
+  assertWorkspacesNotAssignedElsewhere,
+} from "./assignment-validation";
 
 type FeedbackDirectoryPrismaClient = Pick<
   PrismaClient,
@@ -228,10 +232,11 @@ const mapFeedbackDirectoryDetails = (directory: {
 
 const getFeedbackDirectoryWorkspaceIdsWithClient = async (
   prismaClient: FeedbackDirectoryPrismaClient,
-  directoryId: string
+  directoryId: string,
+  organizationId: string
 ): Promise<string[] | null> => {
   const directory = await prismaClient.feedbackDirectory.findUnique({
-    where: { id: directoryId },
+    where: { id: directoryId, organizationId },
     select: {
       workspaces: {
         select: {
@@ -298,70 +303,7 @@ export const getFeedbackDirectoryDetails = reactCache(
   }
 );
 
-/**
- * Creates a new feedback directory within an organization.
- *
- * @param organizationId - The ID of the organization to create the directory in.
- * @param name - The name for the new directory.
- * @returns The ID of the newly created directory.
- * @throws {ValidationError} If the inputs fail validation.
- * @throws {InvalidInputError} If a directory with the same name already exists in the organization,
- *   or if the name is empty.
- * @throws {DatabaseError} If a Prisma database error occurs.
- * @throws Re-throws any other unexpected errors.
- */
-export const createFeedbackDirectory = async (
-  organizationId: string,
-  name: string,
-  workspaceIds?: string[]
-): Promise<string> => {
-  validateInputs([organizationId, ZId], [name, z.string().trim().min(1, "DIRECTORY_NAME_REQUIRED")]);
-  try {
-    // Verify workspaces belong to same org
-    if (workspaceIds?.length) {
-      const count = await prisma.workspace.count({
-        where: { id: { in: workspaceIds }, organizationId },
-      });
-      if (count !== workspaceIds.length) {
-        throw new InvalidInputError("DIRECTORY_WORKSPACES_INVALID_ORG");
-      }
-      await assertWorkspacesNotAssignedElsewhere(prisma, undefined, workspaceIds);
-    }
-
-    const directory = await prisma.feedbackDirectory.create({
-      data: {
-        name,
-        organizationId,
-        workspaces: workspaceIds?.length
-          ? { create: workspaceIds.map((workspaceId) => ({ workspaceId })) }
-          : undefined,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    await runPostCommitProjection("create_feedback_directory", () =>
-      reconcileFeedbackDirectoryRelationships({
-        assignments: (workspaceIds ?? []).map((workspaceId) => ({
-          feedbackDirectoryId: directory.id,
-          workspaceId,
-        })),
-        feedbackDirectoryIds: [directory.id],
-      })
-    );
-
-    return directory.id;
-  } catch (error) {
-    if (isUniqueConstraintError(error)) {
-      throw new InvalidInputError("DIRECTORY_NAME_DUPLICATE");
-    }
-    if (isPrismaKnownRequestError(error)) {
-      throw new DatabaseError(error.message);
-    }
-    throw error;
-  }
-};
+export { createFeedbackDirectory } from "./create-feedback-directory";
 
 /**
  * Builds the Prisma nested write payload for updating workspace assignments on a directory.
@@ -500,35 +442,6 @@ const assertNoFeedbackSourcesInRemovedWorkspaces = async (
 };
 
 /**
- * Enforces the single-active-FRD-per-workspace invariant. The client UI prevents
- * assigning a workspace to multiple active directories, but the server must also
- * reject such payloads to keep this guarantee under direct API access.
- *
- * Pass `directoryId` when updating an existing directory to exclude it from the
- * conflict check. Omit it on create — every active directory is a conflict.
- */
-const assertWorkspacesNotAssignedElsewhere = async (
-  prismaClient: FeedbackDirectoryPrismaClient,
-  directoryId: string | undefined,
-  workspaceIds: string[]
-): Promise<void> => {
-  if (workspaceIds.length === 0) return;
-
-  const conflicting = await prismaClient.feedbackDirectoryWorkspace.findFirst({
-    where: {
-      workspaceId: { in: workspaceIds },
-      ...(directoryId === undefined ? {} : { feedbackDirectoryId: { not: directoryId } }),
-      feedbackDirectory: { isArchived: false },
-    },
-    select: { workspaceId: true },
-  });
-
-  if (conflicting) {
-    throw new InvalidInputError("WORKSPACE_ALREADY_ASSIGNED_TO_DIFFERENT_DIRECTORY");
-  }
-};
-
-/**
  * Updates a feedback directory. Supports partial updates for name, workspace
  * assignments, and archive status.
  *
@@ -559,11 +472,17 @@ export const updateFeedbackDirectory = async (
 
     const affectedWorkspaceIds = await prisma.$transaction(
       async (tx) => {
-        const previousWorkspaceIds = await getFeedbackDirectoryWorkspaceIdsWithClient(tx, directoryId);
+        await lockKnowledgeGraphOrganization(tx, organizationId);
+        const previousWorkspaceIds = await getFeedbackDirectoryWorkspaceIdsWithClient(
+          tx,
+          directoryId,
+          organizationId
+        );
         if (!previousWorkspaceIds) {
           throw new ResourceNotFoundError("FeedbackDirectory", directoryId);
         }
         if (workspaceIds !== undefined) {
+          await assertFeedbackDatasetKnowledgeGraph(tx, directoryId, organizationId, workspaceIds);
           await assertWorkspacesNotAssignedElsewhere(tx, directoryId, workspaceIds);
         }
 
@@ -591,7 +510,7 @@ export const updateFeedbackDirectory = async (
         };
 
         await tx.feedbackDirectory.update({
-          where: { id: directoryId },
+          where: { id: directoryId, organizationId },
           data: payload,
         });
 

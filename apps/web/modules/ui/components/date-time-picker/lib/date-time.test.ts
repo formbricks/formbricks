@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   combineDayAndTime,
   formatTimeText,
+  fromZonedWallDate,
   getDayPeriodMarkers,
   getEditorTimeZone,
   getTimeParts,
@@ -9,6 +10,7 @@ import {
   isBeforeDay,
   parseTimeText,
   resolveDefaultDay,
+  toZonedWallDate,
   validateDateTimeRange,
 } from "./date-time";
 
@@ -227,5 +229,30 @@ describe("validateDateTimeRange", () => {
     const dec7 = new Date(2026, 11, 7, 23, 59);
     expect(validateDateTimeRange(oct15, dec7)).toBeNull();
     expect(validateDateTimeRange(dec7, oct15)).toBe("end_before_start");
+  });
+});
+
+describe("a picker in a given time zone", () => {
+  test("shows an instant on that zone's wall clock, whatever the browser's zone", () => {
+    const wall = toZonedWallDate(new Date("2026-12-31T22:59:00.000Z"), "Europe/Berlin");
+    expect([wall.getFullYear(), wall.getMonth(), wall.getDate(), wall.getHours(), wall.getMinutes()]).toEqual(
+      [2026, 11, 31, 23, 59]
+    );
+  });
+
+  test("reads a picked wall time back as the instant it is in that zone", () => {
+    expect(fromZonedWallDate(new Date(2026, 11, 31, 23, 59), "Europe/Berlin").toISOString()).toBe(
+      "2026-12-31T22:59:00.000Z"
+    );
+    expect(fromZonedWallDate(new Date(2026, 6, 1, 12, 0), "America/New_York").toISOString()).toBe(
+      "2026-07-01T16:00:00.000Z"
+    );
+  });
+
+  test("a time the zone's clock shows twice takes its first occurrence", () => {
+    // Berlin sets its clock back from 03:00 to 02:00 on 25 October 2026.
+    expect(fromZonedWallDate(new Date(2026, 9, 25, 2, 30), "Europe/Berlin").toISOString()).toBe(
+      "2026-10-25T00:30:00.000Z"
+    );
   });
 });

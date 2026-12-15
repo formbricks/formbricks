@@ -1,0 +1,48 @@
+type: object
+description: >
+  A new custom contact attribute key of the contact directory. Every workspace linked to the directory
+  sees it. `key` is what contacts, imports and targeting filters name the attribute by, and can't be
+  changed later; neither can `dataType`.
+
+
+  A `key` the directory already has answers **409** `contact_attribute_key_taken`. The keys `user_id`,
+  `first_name` and `last_name` are reserved for future default attributes and answer **422** naming
+  `key`. A directory holds at most 150 attribute keys, default ones included: one more answers **422**
+  `limit_exceeded`.
+required:
+  - key
+properties:
+  key:
+    type: string
+    minLength: 1
+    maxLength: 255
+    pattern: ^[a-z][a-z0-9_]*$
+    description: >-
+      The attribute's identifier: lowercase letters, digits and underscores, starting with a letter.
+  name:
+    type: string
+    minLength: 1
+    maxLength: 255
+    description: Display name. Defaults to `key` in title case (`plan_tier` → `Plan Tier`).
+  description:
+    type:
+      - string
+      - "null"
+    maxLength: 2000
+    description: What the attribute holds.
+  dataType:
+    type: string
+    enum:
+      - string
+      - number
+      - date
+    default: string
+    description: >-
+      The type of the values contacts hold for it; `number` and `date` take the arithmetic and date
+      operators in targeting filters.
+additionalProperties: false
+example:
+  key: plan_tier
+  name: Plan tier
+  description: The billing plan the contact's account is on.
+  dataType: string

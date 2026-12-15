@@ -21,14 +21,17 @@ import {
 } from "./audience-schemas";
 import { registerMcpTool } from "./guard-permissions";
 import { READ_ANNOTATIONS, toolContext } from "./tool-context";
+import { ATTRIBUTE_KEY_TEXT_NOTE, SEGMENT_TEXT_NOTE } from "./user-text-notes";
 
 /**
  * MCP tools over the read-only v3 Audience operations (ENG-7151): contacts, contact attribute keys and
  * values, segments and action classes. One tool per `GET` operation; there are no write tools.
  *
  * Every tool is a thin adapter: it maps its input onto the operation's query and relays the answer. The
- * operation owns the workspace check and the contacts entitlement (contacts, attribute keys and values,
- * segments), so an agent reaches exactly what an API key reaches over HTTP.
+ * operation owns the access check and the contacts entitlement, so an agent reaches exactly what an API
+ * key reaches over HTTP. Contacts, attribute keys and values, and segments are a contact directory's
+ * contents (ADR 0096): the tools take its `contactDirectoryId`, and read on any workspace linked to the
+ * directory reaches them. Action classes stay per workspace.
  *
  * Gated on the Audience permissions, capped by `audience:read`: contacts are personal data, so a client
  * given surveys does not get them, and a connection made before these tools existed gets them only by
@@ -50,7 +53,6 @@ const searchParamsOf = (entries: [string, string | number | boolean | undefined]
 
 export function buildListContactsSearchParams(input: TMcpListContactsInput): URLSearchParams {
   const searchParams = searchParamsOf([
-    ["workspaceId", input.workspaceId],
     ["limit", input.limit],
     ["cursor", input.cursor],
     ["includeTotalCount", input.includeTotalCount],
@@ -75,7 +77,6 @@ export function buildListContactAttributeKeysSearchParams(
   input: TMcpListContactAttributeKeysInput
 ): URLSearchParams {
   const searchParams = searchParamsOf([
-    ["workspaceId", input.workspaceId],
     ["limit", input.limit],
     ["cursor", input.cursor],
     ["includeTotalCount", input.includeTotalCount],
@@ -89,7 +90,6 @@ export function buildListContactAttributeKeysSearchParams(
 
 export function buildListSegmentsSearchParams(input: TMcpListSegmentsInput): URLSearchParams {
   return searchParamsOf([
-    ["workspaceId", input.workspaceId],
     ["limit", input.limit],
     ["cursor", input.cursor],
     ["includeTotalCount", input.includeTotalCount],
@@ -108,7 +108,7 @@ export function registerAudienceTools(server: McpServer): void {
     {
       title: "List contacts",
       description: [
-        "List a workspace's contacts, newest first, each with its userId, email, firstName, lastName and every attribute it has.",
+        "List a contact directory's contacts, newest first, each with its userId, email, firstName, lastName and every attribute it has.",
         "Filter by attribute (keys from list_contact_attribute_keys), creation time or a text search.",
         PERSONAL_DATA_NOTE,
       ].join(" "),
@@ -123,6 +123,7 @@ export function registerAudienceTools(server: McpServer): void {
     async (input: TMcpListContactsInput, ctx) => {
       const context = toolContext(ctx);
       const response = await listV3Contacts({
+        contactDirectoryId: input.contactDirectoryId,
         searchParams: buildListContactsSearchParams(input),
         ...context,
       });
@@ -135,8 +136,10 @@ export function registerAudienceTools(server: McpServer): void {
     "list_contact_attribute_keys",
     {
       title: "List contact attribute keys",
-      description:
-        "List a workspace's contact attribute keys with their data type (string, number or date), for filtering contacts and authoring survey targeting.",
+      description: [
+        "List a contact directory's contact attribute keys with their data type (string, number or date), for filtering contacts and authoring survey targeting.",
+        ATTRIBUTE_KEY_TEXT_NOTE,
+      ].join(" "),
       inputSchema: ZMcpListContactAttributeKeysInput,
       annotations: READ_ANNOTATIONS,
     },
@@ -144,6 +147,7 @@ export function registerAudienceTools(server: McpServer): void {
     async (input: TMcpListContactAttributeKeysInput, ctx) => {
       const context = toolContext(ctx);
       const response = await listV3ContactAttributeKeys({
+        contactDirectoryId: input.contactDirectoryId,
         searchParams: buildListContactAttributeKeysSearchParams(input),
         ...context,
       });
@@ -157,7 +161,7 @@ export function registerAudienceTools(server: McpServer): void {
     {
       title: "List contact attribute values",
       description: [
-        "List the distinct values one contact attribute holds in a workspace, alphabetically; meta.truncated says whether more exist.",
+        "List the distinct values one contact attribute holds in a contact directory, alphabetically; meta.truncated says whether more exist.",
         PERSONAL_DATA_NOTE,
       ].join(" "),
       inputSchema: ZMcpListContactAttributeValuesInput,
@@ -169,7 +173,6 @@ export function registerAudienceTools(server: McpServer): void {
       // The REST route parses this query in its wrapper; MCP has none, so the same schema runs here and
       // the operation receives exactly what it would over HTTP (trimmed filter, defaulted limit).
       const query = ZV3ContactAttributeValuesQuery.safeParse({
-        workspaceId: input.workspaceId,
         key: input.key,
         "filter[value][contains]": input.filter?.value?.contains,
         limit: input.limit,
@@ -186,7 +189,11 @@ export function registerAudienceTools(server: McpServer): void {
           context.requestId
         );
       }
-      const response = await listV3ContactAttributeValues({ query: query.data, ...context });
+      const response = await listV3ContactAttributeValues({
+        contactDirectoryId: input.contactDirectoryId,
+        query: query.data,
+        ...context,
+      });
       return await responseToMcpToolResult(response, context.requestId);
     }
   );
@@ -196,8 +203,10 @@ export function registerAudienceTools(server: McpServer): void {
     "list_segments",
     {
       title: "List segments",
-      description:
-        "List a workspace's segments (saved contact filters) with their filters and the surveys that use them, most recently updated first.",
+      description: [
+        "List a contact directory's shared segments (saved contact filters) with their filters and the surveys that use them in workspaces you can read, most recently updated first.",
+        SEGMENT_TEXT_NOTE,
+      ].join(" "),
       inputSchema: ZMcpListSegmentsInput,
       annotations: READ_ANNOTATIONS,
     },
@@ -209,6 +218,7 @@ export function registerAudienceTools(server: McpServer): void {
     async (input: TMcpListSegmentsInput, ctx) => {
       const context = toolContext(ctx);
       const response = await listV3Segments({
+        contactDirectoryId: input.contactDirectoryId,
         searchParams: buildListSegmentsSearchParams(input),
         ...context,
       });

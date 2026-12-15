@@ -3,21 +3,34 @@ import { prisma } from "@formbricks/database";
 import { ContactAttributeKey } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { findSegmentsUsingAttributeKey } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
 import {
+  ContactAttributeKeyInUseError,
+  ContactAttributeKeyLimitError,
+  ContactAttributeKeyStaleError,
+  ContactAttributeKeyTakenError,
   createContactAttributeKey,
   deleteContactAttributeKey,
   getContactAttributeKeyById,
   getContactAttributeKeys,
   getContactAttributeKeysOfDirectory,
   updateContactAttributeKey,
+  updateContactAttributeKeyReturningBefore,
 } from "./contact-attribute-keys";
 import { ContactDirectoryMissingError, requireWorkspaceContactDirectory } from "./contact-directory";
 
+vi.mock("@/modules/ee/contacts/segments/lib/attribute-key-use", () => ({
+  findSegmentsUsingAttributeKey: vi.fn(),
+}));
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
     contactAttributeKey: {
+      count: vi.fn(),
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
@@ -192,13 +205,51 @@ describe("createContactAttributeKey", () => {
     );
   });
 
-  test("throws InvalidInputError on unique constraint violation", async () => {
+  test("throws ContactAttributeKeyTakenError, an InvalidInputError, on unique constraint violation", async () => {
     const err = Object.assign(new Error("Unique constraint failed"), {
       code: PrismaErrorType.UniqueConstraintViolation,
     });
     vi.mocked(prisma.contactAttributeKey.create).mockRejectedValue(err);
 
-    await expect(createContactAttributeKey({ workspaceId, key: "email" })).rejects.toThrow(InvalidInputError);
+    const result = createContactAttributeKey({ workspaceId, key: "email" });
+    await expect(result).rejects.toThrow(ContactAttributeKeyTakenError);
+    await expect(result).rejects.toThrow(InvalidInputError);
+    await expect(result).rejects.toThrow("Attribute key already exists");
+  });
+
+  test("refuses a key past maxKeys, counted in the directory, and creates nothing", async () => {
+    vi.mocked(prisma.contactAttributeKey.count).mockResolvedValue(150);
+
+    await expect(
+      createContactAttributeKey({ workspaceId, key: "company" }, { maxKeys: 150 })
+    ).rejects.toThrow(ContactAttributeKeyLimitError);
+    expect(prisma.contactAttributeKey.count).toHaveBeenCalledWith({ where: { directoryId: "directory-1" } });
+    // Counted under the directory's cap lock, taken before the count (ENG-7746).
+    expect(vi.mocked(prisma.$executeRaw).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(prisma.contactAttributeKey.count).mock.invocationCallOrder[0]
+    );
+    expect(prisma.contactAttributeKey.create).not.toHaveBeenCalled();
+  });
+
+  test("creates the key one under maxKeys", async () => {
+    vi.mocked(prisma.contactAttributeKey.count).mockResolvedValue(149);
+    vi.mocked(prisma.contactAttributeKey.create).mockResolvedValue({
+      id: "cak-4",
+    } as unknown as ContactAttributeKey);
+
+    await createContactAttributeKey({ workspaceId, key: "company" }, { maxKeys: 150 });
+
+    expect(prisma.contactAttributeKey.create).toHaveBeenCalled();
+  });
+
+  test("doesn't count the keys without maxKeys", async () => {
+    vi.mocked(prisma.contactAttributeKey.create).mockResolvedValue({
+      id: "cak-5",
+    } as unknown as ContactAttributeKey);
+
+    await createContactAttributeKey({ workspaceId, key: "company" });
+
+    expect(prisma.contactAttributeKey.count).not.toHaveBeenCalled();
   });
 
   test("throws InvalidInputError when key is reserved for future defaults", async () => {
@@ -223,6 +274,14 @@ describe("createContactAttributeKey", () => {
   });
 });
 
+/** The key row the write locks (`SELECT … FOR UPDATE`), or none. */
+const lockedKey = (row: { key?: string; type: string; updatedAt?: Date } | null) =>
+  vi
+    .mocked(prisma.$queryRaw)
+    .mockResolvedValue(row ? [{ key: "plan", updatedAt: new Date("2026-11-20T14:12:00.000Z"), ...row }] : []);
+
+const lockSql = () => (vi.mocked(prisma.$queryRaw).mock.calls[0][0] as unknown as string[]).join("?");
+
 describe("updateContactAttributeKey", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -233,50 +292,80 @@ describe("updateContactAttributeKey", () => {
   });
 
   test("throws ResourceNotFoundError for a key outside the workspace's directory", async () => {
-    const id = "foreign-id";
-    vi.mocked(prisma.contactAttributeKey.findFirst).mockResolvedValue(null);
+    lockedKey(null);
 
-    await expect(updateContactAttributeKey(id, workspaceId, { name: "New" })).rejects.toThrow(
+    await expect(updateContactAttributeKey("foreign-id", workspaceId, { name: "New" })).rejects.toThrow(
       ResourceNotFoundError
     );
-    expect(prisma.contactAttributeKey.findFirst).toHaveBeenCalledWith({
-      where: { id, directoryId: "directory-1" },
-      select: { type: true },
-    });
+    expect(lockSql()).toContain('"directoryId" = ?');
+    expect(lockSql()).toContain("FOR UPDATE");
+    expect(vi.mocked(prisma.$queryRaw).mock.calls[0].slice(1)).toEqual(["foreign-id", "directory-1"]);
     expect(prisma.contactAttributeKey.update).not.toHaveBeenCalled();
   });
 
   test("throws OperationNotAllowedError when trying to update a default key", async () => {
-    const id = "default-id";
-    vi.mocked(prisma.contactAttributeKey.findFirst).mockResolvedValue({
-      type: "default",
-    } as unknown as ContactAttributeKey);
+    lockedKey({ type: "default" });
 
-    await expect(updateContactAttributeKey(id, workspaceId, { name: "New" })).rejects.toThrow(
+    await expect(updateContactAttributeKey("default-id", workspaceId, { name: "New" })).rejects.toThrow(
       OperationNotAllowedError
     );
     expect(prisma.contactAttributeKey.update).not.toHaveBeenCalled();
   });
 
-  test("updates a non-default key", async () => {
+  test("throws ContactAttributeKeyStaleError when expectedUpdatedAt no longer holds", async () => {
+    lockedKey({ type: "custom", updatedAt: new Date("2026-11-20T14:15:00.000Z") });
+
+    const result = updateContactAttributeKey(
+      "custom-id",
+      workspaceId,
+      { name: "New" },
+      { expectedUpdatedAt: new Date("2026-11-20T14:12:00.000Z") }
+    );
+
+    await expect(result).rejects.toThrow(ContactAttributeKeyStaleError);
+    await expect(result).rejects.toMatchObject({ currentUpdatedAt: new Date("2026-11-20T14:15:00.000Z") });
+    expect(prisma.contactAttributeKey.update).not.toHaveBeenCalled();
+  });
+
+  test("updates a non-default key, clearing a description with null", async () => {
     const id = "custom-id";
-    vi.mocked(prisma.contactAttributeKey.findFirst).mockResolvedValue({
-      type: "custom",
-    } as unknown as ContactAttributeKey);
-    const updated = { id, key: "email", type: "custom", name: "Email", description: null };
+    lockedKey({ type: "custom" });
+    const updated = { id, key: "plan", type: "custom", name: "Plan", description: null };
     vi.mocked(prisma.contactAttributeKey.update).mockResolvedValue(updated as unknown as ContactAttributeKey);
 
-    const result = await updateContactAttributeKey(id, workspaceId, {
-      name: "Email",
-      description: undefined,
-    });
+    const result = await updateContactAttributeKey(
+      id,
+      workspaceId,
+      { name: "Plan", description: null },
+      { expectedUpdatedAt: new Date("2026-11-20T14:12:00.000Z") }
+    );
 
     expect(prisma.contactAttributeKey.update).toHaveBeenCalledWith({
       where: { id },
-      data: { name: "Email", description: undefined },
+      data: { name: "Plan", description: null },
       select: expect.any(Object),
     });
     expect(result).toEqual({ ...updated, workspaceId });
+  });
+
+  test("returns the key as it was, read after the key's lock, and as saved", async () => {
+    const id = "custom-id";
+    lockedKey({ type: "custom" });
+    const before = { id, key: "plan", type: "custom", name: "Plan", description: "Old" };
+    const after = { ...before, name: "Tier" };
+    vi.mocked(prisma.contactAttributeKey.findUniqueOrThrow).mockResolvedValue(
+      before as unknown as ContactAttributeKey
+    );
+    vi.mocked(prisma.contactAttributeKey.update).mockResolvedValue(after as unknown as ContactAttributeKey);
+
+    const result = await updateContactAttributeKeyReturningBefore(id, workspaceId, { name: "Tier" });
+
+    expect(result).toEqual({ before: { ...before, workspaceId }, after: { ...after, workspaceId } });
+    const lockOrder = vi.mocked(prisma.$queryRaw).mock.invocationCallOrder[0];
+    const readOrder = vi.mocked(prisma.contactAttributeKey.findUniqueOrThrow).mock.invocationCallOrder[0];
+    const updateOrder = vi.mocked(prisma.contactAttributeKey.update).mock.invocationCallOrder[0];
+    expect(lockOrder).toBeLessThan(readOrder);
+    expect(readOrder).toBeLessThan(updateOrder);
   });
 });
 
@@ -287,36 +376,61 @@ describe("deleteContactAttributeKey", () => {
       id: "directory-1",
       matchingKey: "email",
     });
+    vi.mocked(findSegmentsUsingAttributeKey).mockResolvedValue(null);
   });
 
   test("throws ResourceNotFoundError for a key outside the workspace's directory", async () => {
-    const id = "foreign-id";
-    vi.mocked(prisma.contactAttributeKey.findFirst).mockResolvedValue(null);
+    lockedKey(null);
 
-    await expect(deleteContactAttributeKey(id, workspaceId)).rejects.toThrow(ResourceNotFoundError);
-    expect(prisma.contactAttributeKey.findFirst).toHaveBeenCalledWith({
-      where: { id, directoryId: "directory-1" },
-      select: { type: true },
-    });
+    await expect(deleteContactAttributeKey("foreign-id", workspaceId)).rejects.toThrow(ResourceNotFoundError);
+    expect(findSegmentsUsingAttributeKey).not.toHaveBeenCalled();
     expect(prisma.contactAttributeKey.delete).not.toHaveBeenCalled();
   });
 
   test("throws OperationNotAllowedError when trying to delete a default key", async () => {
-    const id = "default-id";
-    vi.mocked(prisma.contactAttributeKey.findFirst).mockResolvedValue({
-      type: "default",
-    } as unknown as ContactAttributeKey);
+    lockedKey({ type: "default" });
 
-    await expect(deleteContactAttributeKey(id, workspaceId)).rejects.toThrow(OperationNotAllowedError);
+    await expect(deleteContactAttributeKey("default-id", workspaceId)).rejects.toThrow(
+      OperationNotAllowedError
+    );
     expect(prisma.contactAttributeKey.delete).not.toHaveBeenCalled();
   });
 
-  test("deletes a non-default key", async () => {
+  test("refuses a key a segment uses, naming the segments, and deletes nothing", async () => {
+    lockedKey({ type: "custom", key: "plan" });
+    vi.mocked(findSegmentsUsingAttributeKey).mockResolvedValue({
+      segments: [{ id: "seg-1", title: "Enterprise" }],
+      segmentCount: 3,
+      surveyTargetingCount: 2,
+    });
+
+    const result = deleteContactAttributeKey("custom-id", workspaceId);
+
+    await expect(result).rejects.toThrow(ContactAttributeKeyInUseError);
+    await expect(result).rejects.toThrow(
+      'This attribute key is used by the segments "Enterprise" and 2 more and the targeting of 2 surveys, so it was not deleted. Remove it from their filters first.'
+    );
+    expect(findSegmentsUsingAttributeKey).toHaveBeenCalledWith(prisma, "directory-1", "plan");
+    expect(prisma.contactAttributeKey.delete).not.toHaveBeenCalled();
+  });
+
+  test("names one survey's targeting alone in the singular", async () => {
+    lockedKey({ type: "custom" });
+    vi.mocked(findSegmentsUsingAttributeKey).mockResolvedValue({
+      segments: [],
+      segmentCount: 0,
+      surveyTargetingCount: 1,
+    });
+
+    await expect(deleteContactAttributeKey("custom-id", workspaceId)).rejects.toThrow(
+      "This attribute key is used by the targeting of 1 survey, so it was not deleted."
+    );
+  });
+
+  test("deletes a non-default key no segment uses", async () => {
     const id = "custom-id";
-    vi.mocked(prisma.contactAttributeKey.findFirst).mockResolvedValue({
-      type: "custom",
-    } as unknown as ContactAttributeKey);
-    const deleted = { id, key: "email", type: "custom", name: "Email", description: null };
+    lockedKey({ type: "custom" });
+    const deleted = { id, key: "plan", type: "custom", name: "Plan", description: null };
     vi.mocked(prisma.contactAttributeKey.delete).mockResolvedValue(deleted as unknown as ContactAttributeKey);
 
     const result = await deleteContactAttributeKey(id, workspaceId);

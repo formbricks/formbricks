@@ -30,7 +30,12 @@ import {
   SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE,
   isResourceFilter,
 } from "@/modules/ee/contacts/segments/lib/utils";
-import { whereSegmentsOfWorkspace } from "./segment-scope";
+import {
+  type TSegmentWorkspaceScope,
+  whereSegmentsOfWorkspace,
+  whereWorkspaceInScope,
+  workspaceIdsOfScope,
+} from "./segment-scope";
 
 /**
  * Collects the segment ids a parsed filter tree references, at any depth. Iterative: this also runs on
@@ -158,7 +163,8 @@ export const assertNoAddedPrivateSegmentReferences = async (
 export const checkReferencedSegmentsForRecursion = async (
   segmentIds: Iterable<string>,
   segmentId: string,
-  workspaceId: string
+  workspaceId: string,
+  client?: Prisma.TransactionClient
 ): Promise<void> => {
   const visited = new Set<string>();
   let level = new Set(segmentIds);
@@ -172,7 +178,7 @@ export const checkReferencedSegmentsForRecursion = async (
     if (toRead.length === 0) return;
     for (const id of toRead) visited.add(id);
 
-    const referencedSegments = await getSegmentsByIds(toRead, workspaceId);
+    const referencedSegments = await getSegmentsByIds(toRead, workspaceId, client);
     const filtersById = new Map(referencedSegments.map((segment) => [segment.id, segment.filters]));
     // A segment named by a filter can be deleted after the filter was saved. Ignore the dangling id, as
     // main did: a survey must stay saveable after one of its targeting segments is deleted.
@@ -186,18 +192,67 @@ export const checkReferencedSegmentsForRecursion = async (
   }
 };
 
+const SEGMENT_NESTING_LOCK_PREFIX = "segment-nesting:";
+
+/**
+ * ENG-7746: serializes the filter edits of a contact directory that nest a segment, so a recursion check
+ * run after this lock reads every such edit committed before it. Row locks only order edits that share a
+ * segment: two edits closing a longer cycle (S1 nests S2 while S3 nests S4, with S2→S3 and S4→S1 stored)
+ * touch disjoint rows, and each check would read the other's old filters. Take it first in the
+ * transaction, before any row lock, so it never waits while holding one. A filter tree nesting no segment
+ * can't close a cycle and skips it. `scopeId` is the directory, or the workspace of a segment that has none
+ * (only segments of its workspace can nest it then).
+ */
+export const lockSegmentNestingInDirectory = async (
+  tx: Prisma.TransactionClient,
+  scopeId: string,
+  filters: TBaseFilters
+): Promise<void> => {
+  if (collectReferencedSegmentIds(filters).size === 0) return;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${SEGMENT_NESTING_LOCK_PREFIX + scopeId}))`;
+};
+
+/**
+ * ENG-7746: the locks a segment filter edit takes before its recursion check, in the order a v3 edit takes
+ * them (`app/api/v3/segments/lib/segment-operations.ts`): the directory's nesting lock
+ * ({@link lockSegmentNestingInDirectory}), the segment `FOR UPDATE`, then the segments its filters nest
+ * `FOR KEY SHARE`, in id order. With the check run after them, two edits that together close a cycle never
+ * both commit.
+ */
+export const lockSegmentForFilterEdit = async (
+  tx: Prisma.TransactionClient,
+  { segmentId, scopeId, filters }: { segmentId: string; scopeId: string; filters: TBaseFilters }
+): Promise<void> => {
+  await lockSegmentNestingInDirectory(tx, scopeId, filters);
+  await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${segmentId} FOR UPDATE`;
+  // The array only selects the rows; the statement's own `ORDER BY "id"` is what takes the locks in one
+  // order for every writer, so its order here is irrelevant.
+  const nested = [...collectReferencedSegmentIds(filters)].filter((id) => id !== segmentId);
+  if (nested.length > 0) {
+    await tx.$queryRaw`
+      SELECT "id" FROM "Segment" WHERE "id" = ANY(${nested}::TEXT[]) ORDER BY "id" FOR KEY SHARE`;
+  }
+};
+
 /**
  * Checks if a segment filter contains a recursive reference to itself
  * @param filters - The filters to check for recursive references
  * @param segmentId - The ID of the segment being checked
+ * @param client - The transaction to read the nested segments in; a write re-checks there, under its locks
  * @throws {InvalidInputError} When a recursive segment filter is detected
  */
 export const checkForRecursiveSegmentFilter = async (
   filters: TBaseFilters,
   segmentId: string,
-  workspaceId: string
+  workspaceId: string,
+  client?: Prisma.TransactionClient
 ) => {
-  await checkReferencedSegmentsForRecursion(collectReferencedSegmentIds(filters), segmentId, workspaceId);
+  await checkReferencedSegmentsForRecursion(
+    collectReferencedSegmentIds(filters),
+    segmentId,
+    workspaceId,
+    client
+  );
 };
 
 /**
@@ -226,7 +281,8 @@ export const collectSurveyIdsFromSegmentFilters = (filters: TBaseFilters): strin
 };
 
 /**
- * Ensures every id in `surveyIds` is a survey of `workspaceId` that `visibleSurveyWhere` admits (the
+ * Ensures every id in `surveyIds` is a survey of `workspaceScope` (one workspace, or several of one
+ * directory: `TSegmentWorkspaceScope`) that `visibleSurveyWhere` admits (the
  * caller's visibility predicate, `getUserVisibleSurveyWhere`), in bounded batches — one query per
  * batch, never one per survey. A caller that has already passed `workspace.write` on that workspace and
  * is admitted here holds `survey.write` on each of them: the predicate admits a workspace-visible survey,
@@ -236,17 +292,21 @@ export const collectSurveyIdsFromSegmentFilters = (filters: TBaseFilters): strin
  */
 const findSurveysInWorkspace = (
   surveyIds: ReadonlyArray<string>,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput
 ) =>
   prisma.survey.findMany({
-    where: { id: { in: [...surveyIds] }, workspaceId, ...andVisibleSurveys(visibleSurveyWhere) },
+    where: {
+      id: { in: [...surveyIds] },
+      workspaceId: whereWorkspaceInScope(workspaceScope),
+      ...andVisibleSurveys(visibleSurveyWhere),
+    },
     select: { id: true },
   });
 
 export const assertSurveysInWorkspace = async (
   surveyIds: ReadonlyArray<string>,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput = {}
 ) => {
   const uniqueIds = Array.from(new Set(surveyIds));
@@ -254,7 +314,7 @@ export const assertSurveysInWorkspace = async (
   for (let i = 0; i < uniqueIds.length; i += SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE) {
     const batch = uniqueIds.slice(i, i + SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE);
     // Sequential on purpose: the first missing id rejects before any further query runs.
-    const foundSurveys = await findSurveysInWorkspace(batch, workspaceId, visibleSurveyWhere); // NOSONAR
+    const foundSurveys = await findSurveysInWorkspace(batch, workspaceScope, visibleSurveyWhere); // NOSONAR
 
     const foundIds = new Set(foundSurveys.map((survey) => survey.id));
     const missingId = batch.find((id) => !foundIds.has(id));
@@ -283,15 +343,21 @@ export const assertSurveyInteractionSurveyIds = (
   visibleSurveyWhere: Prisma.SurveyWhereInput = {}
 ) => assertSurveysInWorkspace(collectSurveyIdsFromSegmentFilters(filters), workspaceId, visibleSurveyWhere);
 
-/** Which of `surveyIds` a segment `workspaceId` reaches (`whereSegmentsOfWorkspace`) already names. */
+/**
+ * Which of `surveyIds` a segment the scope reaches already names: its directory's shared segments and the
+ * scope's own private ones (`whereSegmentsOfWorkspace`, for each workspace of the scope).
+ */
 const getSurveyIdsNamedBySegmentsOfWorkspace = async (
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   surveyIds: string[]
 ): Promise<Set<string>> => {
-  const directory = await getWorkspaceContactDirectory(workspaceId);
+  const directory = await getWorkspaceContactDirectory(workspaceIdsOfScope(workspaceScope)[0]);
   if (!directory) return new Set();
   const segments = await prisma.segment.findMany({
-    where: whereSegmentsOfWorkspace(workspaceId, directory.id),
+    where: {
+      directoryId: directory.id,
+      OR: [{ isPrivate: false }, { workspaceId: whereWorkspaceInScope(workspaceScope) }],
+    },
     select: { filters: true },
   });
   const named = new Set(segments.flatMap(({ filters }) => collectSegmentFilterSurveyIds(filters)));
@@ -307,21 +373,21 @@ const getSurveyIdsNamedBySegmentsOfWorkspace = async (
  */
 export const assertNewSegmentSurveyInteractionSurveyIds = async (
   filters: TBaseFilters,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput = {}
 ) => {
   const surveyIds = collectSurveyIdsFromSegmentFilters(filters);
   const otherWorkspaceIds = await getOtherWorkspaceSurveyIds(
-    workspaceId,
+    workspaceScope,
     surveyIds.filter((surveyId) => ZId.safeParse(surveyId).success)
   );
   const copiedIds =
     otherWorkspaceIds.length > 0
-      ? await getSurveyIdsNamedBySegmentsOfWorkspace(workspaceId, otherWorkspaceIds)
+      ? await getSurveyIdsNamedBySegmentsOfWorkspace(workspaceScope, otherWorkspaceIds)
       : new Set<string>();
   return assertSurveysInWorkspace(
     surveyIds.filter((surveyId) => !copiedIds.has(surveyId)),
-    workspaceId,
+    workspaceScope,
     visibleSurveyWhere
   );
 };
@@ -336,35 +402,42 @@ export const assertNewSegmentSurveyInteractionSurveyIds = async (
 export const assertAddedSurveyInteractionSurveyIds = (
   filters: TBaseFilters,
   storedFilters: TBaseFilters,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput = {}
 ) => {
   const storedIds = new Set(collectSegmentFilterSurveyIds(storedFilters));
   const addedIds = collectSurveyIdsFromSegmentFilters(filters).filter((surveyId) => !storedIds.has(surveyId));
-  return assertSurveysInWorkspace(addedIds, workspaceId, visibleSurveyWhere);
+  return assertSurveysInWorkspace(addedIds, workspaceScope, visibleSurveyWhere);
 };
 
 /**
  * `filters` as saved, with the stored survey ids this caller may not see put back into the filters
  * they came from (see `restoreHiddenSurveyIds`). A survey of another workspace on the directory is not
  * hidden: the editor shows it as "Survey in another workspace" (decision 24), so removing it there sticks.
+ * `workspaceScope` is the workspaces whose surveys the caller's read showed by visibility (the page's, or
+ * every linked workspace a v3 caller can read), so what a read redacted is exactly what is put back.
  */
 export const restoreHiddenSegmentSurveyIds = async (
   filters: TBaseFilters,
   storedFilters: TBaseFilters,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput
 ): Promise<TBaseFilters> => {
   const storedIds = [...new Set(collectSegmentFilterSurveyIds(storedFilters))];
   if (storedIds.length === 0) return filters;
   const [visible, otherWorkspaceIds] = await Promise.all([
     prisma.survey.findMany({
-      where: { AND: [{ workspaceId, id: { in: storedIds } }, visibleSurveyWhere] },
+      where: {
+        AND: [
+          { workspaceId: whereWorkspaceInScope(workspaceScope), id: { in: storedIds } },
+          visibleSurveyWhere,
+        ],
+      },
       select: { id: true },
     }),
     // A draft may have stored a value that is not an id: it names no survey anywhere.
     getOtherWorkspaceSurveyIds(
-      workspaceId,
+      workspaceScope,
       storedIds.filter((surveyId) => ZId.safeParse(surveyId).success)
     ),
   ]);
@@ -399,10 +472,26 @@ const specificSurveyIdsOf = (resource: TSegmentFilter): string[] => {
  */
 const getNestedSegmentFilters = async (
   segmentId: string,
-  workspaceId: string
+  workspaceId: string,
+  client?: Prisma.TransactionClient
 ): Promise<TBaseFilters | null> => {
   try {
-    return (await getSegmentInWorkspace(segmentId, workspaceId)).filters;
+    if (!client) return (await getSegmentInWorkspace(segmentId, workspaceId)).filters;
+    // In a transaction the read goes through it: the workspace's directory and the segment's scope are
+    // the rules `getSegmentInWorkspace` applies, without the pool connection or the request cache.
+    const workspace = await client.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { contactDirectoryId: true },
+    });
+    // As in `getSegmentInWorkspace`: a segment belongs to a workspace through a directory, so a
+    // directoryless workspace reads no nested segment.
+    const directoryId = workspace?.contactDirectoryId ?? null;
+    if (!directoryId) return null;
+    const segment = await client.segment.findFirst({
+      where: { id: segmentId, ...whereSegmentsOfWorkspace(workspaceId, directoryId) },
+      select: { filters: true },
+    });
+    return segment ? (segment.filters as TBaseFilters) : null;
   } catch (error) {
     if (error instanceof ResourceNotFoundError || error instanceof ValidationError) return null;
     throw error;
@@ -414,7 +503,8 @@ const collectReachableSurveyIds = async (
   workspaceId: string,
   surveyIds: Set<string>,
   visitedSegmentIds: Set<string>,
-  includeDirect = true
+  includeDirect = true,
+  client?: Prisma.TransactionClient
 ): Promise<void> => {
   // Draft saves skip filter validation (`updateSurveyDraft`), so every node is read defensively: a
   // half-built one names no survey.
@@ -422,9 +512,16 @@ const collectReachableSurveyIds = async (
   for (const filter of filters) {
     const resource = filter?.resource;
     if (Array.isArray(resource)) {
-      await collectReachableSurveyIds(resource, workspaceId, surveyIds, visitedSegmentIds, includeDirect);
+      await collectReachableSurveyIds(
+        resource,
+        workspaceId,
+        surveyIds,
+        visitedSegmentIds,
+        includeDirect,
+        client
+      );
     } else if (resource && isResourceFilter(resource)) {
-      await collectFromLeaf(resource, workspaceId, surveyIds, visitedSegmentIds, includeDirect);
+      await collectFromLeaf(resource, workspaceId, surveyIds, visitedSegmentIds, includeDirect, client);
     }
   }
 };
@@ -434,7 +531,8 @@ const collectFromLeaf = async (
   workspaceId: string,
   surveyIds: Set<string>,
   visitedSegmentIds: Set<string>,
-  includeDirect: boolean
+  includeDirect: boolean,
+  client?: Prisma.TransactionClient
 ): Promise<void> => {
   if (resource.root?.type === "surveyInteraction") {
     if (includeDirect) for (const surveyId of specificSurveyIdsOf(resource)) surveyIds.add(surveyId);
@@ -446,20 +544,21 @@ const collectFromLeaf = async (
   if (typeof segmentId !== "string" || visitedSegmentIds.has(segmentId)) return;
   visitedSegmentIds.add(segmentId);
 
-  const nestedFilters = await getNestedSegmentFilters(segmentId, workspaceId);
+  const nestedFilters = await getNestedSegmentFilters(segmentId, workspaceId, client);
   if (nestedFilters)
-    await collectReachableSurveyIds(nestedFilters, workspaceId, surveyIds, visitedSegmentIds);
+    await collectReachableSurveyIds(nestedFilters, workspaceId, surveyIds, visitedSegmentIds, true, client);
 };
 
-const findHiddenSurvey = (where: Prisma.SurveyWhereInput) =>
-  prisma.survey.findFirst({ where, select: { id: true } });
+const findHiddenSurvey = (where: Prisma.SurveyWhereInput, client: Prisma.TransactionClient = prisma) =>
+  client.survey.findFirst({ where, select: { id: true } });
 
 /** `collectReachableSurveyIds` from the top of a tree. */
 const getReachableSurveyIds = async (
   filters: TBaseFilters,
   workspaceId: string,
   segmentId?: string,
-  includeDirect = true
+  includeDirect = true,
+  client?: Prisma.TransactionClient
 ): Promise<Set<string>> => {
   const reachable = new Set<string>();
   await collectReachableSurveyIds(
@@ -467,7 +566,8 @@ const getReachableSurveyIds = async (
     workspaceId,
     reachable,
     new Set(segmentId ? [segmentId] : []),
-    includeDirect
+    includeDirect,
+    client
   );
   return reachable;
 };
@@ -479,13 +579,14 @@ const getReachableSurveyIds = async (
  */
 const anySurveyHiddenFrom = async (
   surveyIds: ReadonlyArray<string>,
-  hiddenSurveyWhere: Prisma.SurveyWhereInput
+  hiddenSurveyWhere: Prisma.SurveyWhereInput,
+  client?: Prisma.TransactionClient
 ): Promise<boolean> => {
   for (let i = 0; i < surveyIds.length; i += SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE) {
     const batch = surveyIds.slice(i, i + SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE);
     // Sequential on purpose: the first hidden survey decides, and no further query runs.
     const batchWhere: Prisma.SurveyWhereInput = { id: { in: batch }, AND: [hiddenSurveyWhere] };
-    if (await findHiddenSurvey(batchWhere)) return true; // NOSONAR
+    if (await findHiddenSurvey(batchWhere, client)) return true; // NOSONAR
   }
   return false;
 };
@@ -506,12 +607,14 @@ export const segmentFiltersReadHiddenSurvey = async (
   filters: TBaseFilters,
   workspaceId: string,
   actor: TSurveyActorContext,
-  segmentId?: string
+  segmentId?: string,
+  /** The caller's transaction, when there is one: its reads must not take a second connection. */
+  client?: Prisma.TransactionClient
 ): Promise<boolean> => {
   const hiddenSurveyWhere = buildHiddenSurveyWhere(actor);
   if (!hiddenSurveyWhere) return false;
-  const reachable = await getReachableSurveyIds(filters, workspaceId, segmentId);
-  return anySurveyHiddenFrom([...reachable], hiddenSurveyWhere);
+  const reachable = await getReachableSurveyIds(filters, workspaceId, segmentId, true, client);
+  return anySurveyHiddenFrom([...reachable], hiddenSurveyWhere, client);
 };
 
 /**
@@ -523,13 +626,14 @@ export const segmentFiltersReadHiddenSurvey = async (
  */
 export const isPrivateSegmentOfHiddenSurvey = async (
   segment: Pick<TSegment, "isPrivate" | "surveys">,
-  actor: TSurveyActorContext
+  actor: TSurveyActorContext,
+  client?: Prisma.TransactionClient
 ): Promise<boolean> => {
   if (!segment.isPrivate) return false;
   const hiddenSurveyWhere = buildHiddenSurveyWhere(actor);
   if (!hiddenSurveyWhere) return false;
   if (segment.surveys.length === 0) return true;
-  return anySurveyHiddenFrom(segment.surveys, hiddenSurveyWhere);
+  return anySurveyHiddenFrom(segment.surveys, hiddenSurveyWhere, client);
 };
 
 export const SEGMENT_FILTERS_READ_HIDDEN_SURVEY_MESSAGE =
@@ -544,9 +648,10 @@ export const assertSegmentSurveyFiltersVisible = async (
   filters: TBaseFilters,
   workspaceId: string,
   actor: TSurveyActorContext,
-  segmentId?: string
+  segmentId?: string,
+  client?: Prisma.TransactionClient
 ): Promise<void> => {
-  if (await segmentFiltersReadHiddenSurvey(filters, workspaceId, actor, segmentId)) {
+  if (await segmentFiltersReadHiddenSurvey(filters, workspaceId, actor, segmentId, client)) {
     throw new InvalidInputError(SEGMENT_FILTERS_READ_HIDDEN_SURVEY_MESSAGE);
   }
 };

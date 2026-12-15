@@ -172,6 +172,93 @@ const v1ClientEndpoints = {
       ],
     },
   },
+  "/client/{workspaceId}/targeting": {
+    get: {
+      security: [],
+      description:
+        "Retrieves the Targeting list SDK Core reads in place of the environment state: up to 250 live app surveys, newest first, with only what decides whether one shows (triggers, display rules, segment, languages) and no content. Cached for 60 seconds on the server and at the CDN.",
+      parameters: [
+        {
+          in: "path",
+          name: "workspaceId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
+        },
+      ],
+      responses: {
+        "200": {
+          content: {
+            "application/json": {
+              example: {
+                data: {
+                  data: { surveys: [{ id: "survey123" }], actionClasses: [], workspace: { id: "ws123" } },
+                  expiresAt: "2026-01-01T01:00:00.000Z",
+                  serverTime: "2026-01-01T00:00:00.000Z",
+                },
+              },
+              schema: { type: "object" },
+            },
+          },
+          description: "OK",
+        },
+        "404": { description: "Not Found - The Workspace does not exist." },
+      },
+      summary: "Get Targeting List",
+      tags: ["Client API - Workspace"],
+      servers: [
+        {
+          url: "https://app.formbricks.com/api/v2",
+          description: "Formbricks Client",
+        },
+      ],
+    },
+  },
+  "/client/{workspaceId}/surveys/{surveyId}": {
+    get: {
+      security: [],
+      description:
+        "Retrieves one live app survey, as the environment state carries it, for SDK Core to show after it passed the Targeting list. Cached for 60 seconds on the server and at the CDN.",
+      parameters: [
+        {
+          in: "path",
+          name: "workspaceId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
+        },
+        {
+          in: "path",
+          name: "surveyId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the survey.",
+        },
+      ],
+      responses: {
+        "200": {
+          content: {
+            "application/json": {
+              example: { data: { id: "survey123", type: "app", status: "inProgress" } },
+              schema: { type: "object" },
+            },
+          },
+          description: "OK",
+        },
+        "404": {
+          description: "Not Found - No in-progress app survey with this ID in the Workspace.",
+        },
+      },
+      summary: "Get App Survey",
+      tags: ["Client API - Workspace"],
+      servers: [
+        {
+          url: "https://app.formbricks.com/api/v2",
+          description: "Formbricks Client",
+        },
+      ],
+    },
+  },
   "/client/{environmentId}/user": {
     post: {
       security: [],

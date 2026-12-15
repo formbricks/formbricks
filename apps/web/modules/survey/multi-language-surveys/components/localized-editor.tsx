@@ -97,7 +97,7 @@ export function LocalizedEditor({
               const isEndingCard = elementIdx >= elements.length;
 
               if (isEndingCard) {
-                const ending = localSurvey.endings.find((ending) => ending.id === elementId);
+                const ending = localSurvey.endings.find((endingCard) => endingCard.id === elementId);
                 if ((ending as Record<string, unknown>)?.[id] === undefined) {
                   return;
                 }

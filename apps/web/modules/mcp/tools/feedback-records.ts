@@ -109,7 +109,7 @@ function projectFeedbackRecordFields(response: Response, fields: readonly string
       return undefined;
     }
 
-    const projected = body.data.map((record) => {
+    const projected = body.data.map((record: unknown) => {
       if (typeof record !== "object" || record === null) {
         return record;
       }

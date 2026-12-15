@@ -221,8 +221,8 @@ export const AddIntegrationModal = ({
   const survey = watch("survey");
   const includeVariables = watch("includeVariables");
 
-  const setIncludeVariables = (includeVariables: boolean) => {
-    setValue("includeVariables", includeVariables);
+  const setIncludeVariables = (shouldIncludeVariables: boolean) => {
+    setValue("includeVariables", shouldIncludeVariables);
   };
 
   const selectedSurvey = surveys.find((item) => item.id === survey);

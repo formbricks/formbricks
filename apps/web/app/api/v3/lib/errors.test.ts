@@ -154,19 +154,17 @@ describe("mapV3ThrownError", () => {
       expect(serverLog.warn).not.toHaveBeenCalled();
     });
 
-    /**
-     * The key is the contract with pino: `@formbricks/logger` registers `stdSerializers.err` for `err`
-     * and nothing else, so logging under `error` drops `message` and `stack` and leaves a 500 with only
-     * the error's enumerable own properties. Asserted here because the loss is silent.
-     */
-    test("logs the thrown value under `err`, the only key the serializer covers", () => {
+    test.each(["Error", "DatabaseError"])("logs %s name and frames without its message", (kind) => {
       const log = makeLog();
-      const thrown = new DatabaseError('relation "Survey" does not exist');
+      const message = "private respondent answer or database query";
+      const thrown = kind === "DatabaseError" ? new DatabaseError(message) : new Error(message);
       mapV3ThrownError(thrown, ctx(log));
-
       const fields = log.error.mock.calls[0][0];
-      expect(fields.err).toBe(thrown);
+      expect(fields).toMatchObject({ errName: kind, statusCode: 500 });
+      expect(fields.errStack).toContain("errors.test.ts");
+      expect(fields).not.toHaveProperty("err");
       expect(fields).not.toHaveProperty("error");
+      expect(JSON.stringify(fields)).not.toContain(message);
     });
 
     /**

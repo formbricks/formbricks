@@ -423,7 +423,7 @@ export const verifyTokenForLinkSurvey = (token: string, surveyId: string): strin
         isBoundBySigningKey = true;
       } catch (legacyError) {
         logger.debug({ err: legacyError }, "Token verification failed with legacy method");
-        throw new Error("Invalid token");
+        throw new Error("Invalid token", { cause: legacyError });
       }
     }
 
@@ -528,7 +528,7 @@ export const verifyToken = async (token: string): Promise<TVerifyTokenPayload> =
       };
     } catch (legacyMethodError) {
       logger.warn({ err: legacyMethodError }, "Token verification failed with legacy method");
-      throw new Error("Invalid token");
+      throw new Error("Invalid token", { cause: legacyMethodError });
     }
   }
 
@@ -589,6 +589,6 @@ export const verifyInviteToken = (token: string): { inviteId: string; email: str
     // Reachable with an arbitrary `?token=` from anonymous callers, so a bad token is a warning, not an
     // error: junk must not fill the error log and Sentry.
     logger.warn({ err: error }, "Error verifying invite token");
-    throw new Error("Invalid or expired invite token");
+    throw new Error("Invalid or expired invite token", { cause: error });
   }
 };
