@@ -321,6 +321,39 @@ describe("handleIntegrations", () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 
+  // ENG-3765: a provider that hangs (until its own deadline) must not hold the other integrations.
+  test("writes to the other integrations while one is still in flight", async () => {
+    let releaseAirtable: (() => void) | undefined;
+    vi.mocked(airtableWriteData).mockReturnValue(
+      new Promise<void>((resolve) => {
+        releaseAirtable = resolve;
+      })
+    );
+    vi.mocked(googleSheetWriteData).mockResolvedValue(undefined);
+    vi.mocked(writeDataToSlack).mockResolvedValue(undefined);
+    vi.mocked(writeNotionData).mockResolvedValue(undefined);
+
+    let settled = false;
+    const run = handleIntegrations(
+      [mockAirtableIntegration, mockGoogleSheetsIntegration, mockSlackIntegration, mockNotionIntegration],
+      mockPipelineInput,
+      mockSurvey
+    ).then(() => {
+      settled = true;
+    });
+
+    await vi.waitFor(() => {
+      expect(googleSheetWriteData).toHaveBeenCalledTimes(1);
+      expect(writeDataToSlack).toHaveBeenCalledTimes(1);
+      expect(writeNotionData).toHaveBeenCalledTimes(1);
+    });
+    expect(settled).toBe(false);
+
+    releaseAirtable?.();
+    await run;
+    expect(settled).toBe(true);
+  });
+
   test("should log errors when integration handlers fail", async () => {
     const integrations = [mockAirtableIntegration, mockSlackIntegration];
     const airtableError = new Error("Airtable failed");

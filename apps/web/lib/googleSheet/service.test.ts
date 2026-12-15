@@ -80,19 +80,27 @@ const sheetsMock = vi.hoisted(() => ({
 }));
 
 const spreadsheetsGetMock = vi.hoisted(() => vi.fn());
+const googleClientOptions = vi.hoisted(() => ({ oAuth2: vi.fn(), sheets: vi.fn() }));
 
 vi.mock("googleapis", () => ({
   google: {
     auth: {
       OAuth2: class {
+        constructor(options: unknown) {
+          googleClientOptions.oAuth2(options);
+        }
         setCredentials() {}
       },
     },
-    sheets: () => ({ spreadsheets: { values: sheetsMock, get: spreadsheetsGetMock } }),
+    sheets: (options: unknown) => {
+      googleClientOptions.sheets(options);
+      return { spreadsheets: { values: sheetsMock, get: spreadsheetsGetMock } };
+    },
   },
 }));
 
-const { alignRowToHeaders, getSpreadsheetNameById, writeData } = await import("@/lib/googleSheet/service");
+const { alignRowToHeaders, getSpreadsheetNameById, GOOGLE_REQUEST_TIMEOUT_MS, writeData } =
+  await import("@/lib/googleSheet/service");
 
 /**
  * The shape the integration has once ENG-2078's redaction has blanked `config.key`: schema-valid,
@@ -259,6 +267,22 @@ describe("writeData", () => {
       new UnknownError("Error while appending data: Requested entity was not found")
     );
     expect(sheetsMock.append).not.toHaveBeenCalled();
+  });
+
+  // ENG-3765: googleapis sets no timeout, so a hung Google would hold the response pipeline worker.
+  test("bounds the token check, a token refresh and every Sheets call", async () => {
+    sheetsMock.update.mockImplementation(respondAsync(null));
+    sheetsMock.append.mockImplementation(respondAsync(null));
+
+    await writeData(authorizedIntegration, "sheet1", ["answer"], ["question"]);
+
+    expect(vi.mocked(fetch).mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(googleClientOptions.oAuth2).toHaveBeenCalledWith(
+      expect.objectContaining({ transporterOptions: { timeout: GOOGLE_REQUEST_TIMEOUT_MS } })
+    );
+    expect(googleClientOptions.sheets).toHaveBeenCalledWith(
+      expect.objectContaining({ timeout: GOOGLE_REQUEST_TIMEOUT_MS })
+    );
   });
 
   test("resolves only after both writes have completed", async () => {

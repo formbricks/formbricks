@@ -1,7 +1,12 @@
 import { type Socket, createServer } from "node:net";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
-import { sendEmail } from "./send-email";
+import {
+  SMTP_CONNECTION_TIMEOUT_MS,
+  SMTP_GREETING_TIMEOUT_MS,
+  SMTP_SOCKET_TIMEOUT_MS,
+  sendEmail,
+} from "./send-email";
 
 const mocks = vi.hoisted(() => ({
   sendMail: vi.fn(),
@@ -146,6 +151,19 @@ describe("sendEmail SES event publishing", () => {
     await sendEmail(email);
     expect(mocks.createTransport).toHaveBeenLastCalledWith(expect.objectContaining({ secure: true }));
     mocks.constants.SMTP_SECURE_ENABLED = false;
+  });
+
+  // ENG-3765: nodemailer's defaults (2 min to connect, 10 min of socket idle) let a hung mail server hold
+  // the response pipeline worker, which sends alert and follow-up emails.
+  test("bounds connecting, the greeting and socket idle time", async () => {
+    await sendEmail(email);
+    expect(mocks.createTransport).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+        greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+        socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
+      })
+    );
   });
 
   test("requires STARTTLS for an explicit SMTP connection when opted in", async () => {

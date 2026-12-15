@@ -41,6 +41,7 @@ import { getFinishedResponseCountBySurveyId } from "@/modules/survey/lib/respons
 import { handleIntegrations } from "./handle-integrations";
 import { recordSurveyOutboundSkipped } from "./outbound-visibility-metrics";
 import { processWebhookDeliveryJob } from "./process-webhook-delivery-job";
+import { measurePipelineSink } from "./sink-metrics";
 
 const DEFAULT_NOTIFICATION_LOCALE: TUserLocale = "en-US";
 
@@ -517,12 +518,17 @@ const handleFollowUpsSafely = async ({
       return;
     }
 
-    const followUpsResult = await sendFollowUpsForResponse({
-      response: data.response,
-      survey,
-      organizationId,
-      locale: data.locale,
-    });
+    const followUpsResult = await measurePipelineSink(
+      "follow_ups",
+      () =>
+        sendFollowUpsForResponse({
+          response: data.response,
+          survey,
+          organizationId,
+          locale: data.locale,
+        }),
+      (result) => !result.ok && result.error.code !== FollowUpSendError.FOLLOW_UP_NOT_ALLOWED
+    );
     if (!followUpsResult.ok && followUpsResult.error.code !== FollowUpSendError.FOLLOW_UP_NOT_ALLOWED) {
       logger.error(
         {
@@ -593,26 +599,28 @@ const sendNotificationEmailsSafely = async ({
     return;
   }
 
-  await Promise.all(
-    usersWithNotifications.map(async (user) => {
-      try {
-        await sendResponseFinishedEmail(
-          user.email,
-          user.locale,
-          workspaceId,
-          organization,
-          survey,
-          data.response,
-          responseCount
-        );
-      } catch (error) {
-        logger.error(
-          // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
-          { ...logContext, err: loggableError(error) },
-          "Response pipeline notification email failed"
-        );
-      }
-    })
+  await measurePipelineSink("notification_emails", () =>
+    Promise.all(
+      usersWithNotifications.map(async (user) => {
+        try {
+          await sendResponseFinishedEmail(
+            user.email,
+            user.locale,
+            workspaceId,
+            organization,
+            survey,
+            data.response,
+            responseCount
+          );
+        } catch (error) {
+          logger.error(
+            // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
+            { ...logContext, err: loggableError(error) },
+            "Response pipeline notification email failed"
+          );
+        }
+      })
+    )
   );
 };
 
@@ -706,6 +714,17 @@ const isLowQuality = async (responseId: string): Promise<boolean> =>
   "lowQuality";
 
 /**
+ * Waits for every sink, then rethrows the first one that threw. Sinks catch their own failures and throw
+ * only to retry the job (database pool exhaustion), so waiting first keeps a retry from starting while
+ * another sink of the failed attempt is still talking to its provider.
+ */
+const settleAllThenRethrow = async (sinks: Promise<void>[]): Promise<void> => {
+  const results = await Promise.allSettled(sinks);
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
+};
+
+/**
  * The responseFinished work that sends the response out of the app: integrations, the feedback-source
  * pipeline and follow-ups. ENG-3283: none of it runs for a survey that is not workspace-visible.
  */
@@ -735,7 +754,8 @@ const runOutboundResponseFinishedEffects = async ({
     return;
   }
 
-  if (integrations.length > 0) {
+  const runIntegrations = async () => {
+    if (integrations.length === 0) return;
     try {
       await handleIntegrations(integrations, data, survey, displayTimeZone ?? "UTC");
     } catch (error) {
@@ -747,32 +767,40 @@ const runOutboundResponseFinishedEffects = async ({
         "Response pipeline integration handling failed"
       );
     }
-  }
+  };
 
-  try {
-    // The job carries the response as it was when the event was queued. A partial marked Low quality and
-    // then finished by the respondent still says "no outcome" there, so the outcome is read now (ENG-6785).
-    // Failing to read it publishes nothing rather than risking a Low quality response's records; a restore,
-    // or the historical import, brings them back.
-    if (!(await isLowQuality(data.response.id))) {
-      await handleFeedbackSourcePipeline(data.response, survey, workspaceId);
+  const runFeedbackSource = async () => {
+    try {
+      // The job carries the response as it was when the event was queued. A partial marked Low quality and
+      // then finished by the respondent still says "no outcome" there, so the outcome is read now (ENG-6785).
+      // Failing to read it publishes nothing rather than risking a Low quality response's records; a restore,
+      // or the historical import, brings them back.
+      if (!(await isLowQuality(data.response.id))) {
+        await measurePipelineSink("feedback_source", () =>
+          handleFeedbackSourcePipeline(data.response, survey, workspaceId)
+        );
+      }
+    } catch (error) {
+      logger.error(
+        {
+          ...logContext,
+          err: error,
+        },
+        "Response pipeline feedbackSource handling failed"
+      );
     }
-  } catch (error) {
-    logger.error(
-      {
-        ...logContext,
-        err: error,
-      },
-      "Response pipeline feedbackSource handling failed"
-    );
-  }
+  };
 
-  await handleFollowUpsSafely({
-    data,
-    logContext,
-    organizationId,
-    survey,
-  });
+  await settleAllThenRethrow([
+    runIntegrations(),
+    runFeedbackSource(),
+    handleFollowUpsSafely({
+      data,
+      logContext,
+      organizationId,
+      survey,
+    }),
+  ]);
 };
 
 const runResponseFinishedSideEffects = async ({
@@ -829,26 +857,28 @@ const runResponseFinishedSideEffects = async ({
         })
       : Promise.resolve(null);
 
-  await runOutboundResponseFinishedEffects({
-    data,
-    displayTimeZone,
-    integrations,
-    logContext,
-    organizationId,
-    outboundAllowed,
-    survey,
-    workspaceId,
-  });
-
-  await sendNotificationEmailsSafely({
-    data,
-    logContext,
-    organizationId,
-    responseCount: await responseCountPromise,
-    survey,
-    usersWithNotifications,
-    workspaceId,
-  });
+  await settleAllThenRethrow([
+    runOutboundResponseFinishedEffects({
+      data,
+      displayTimeZone,
+      integrations,
+      logContext,
+      organizationId,
+      outboundAllowed,
+      survey,
+      workspaceId,
+    }),
+    (async () =>
+      sendNotificationEmailsSafely({
+        data,
+        logContext,
+        organizationId,
+        responseCount: await responseCountPromise,
+        survey,
+        usersWithNotifications,
+        workspaceId,
+      }))(),
+  ]);
 
   await handleSurveyAutoCompleteSafely({
     finishedResponseCount: await finishedResponseCountPromise,
@@ -897,23 +927,28 @@ const runResponseCreatedSideEffects = async ({
   survey: TPipelineSurvey;
   stripeCustomerId: string | null | undefined;
 }) => {
-  try {
-    await recordResponseCreatedMeterEvent({
-      stripeCustomerId,
-      responseId: data.response.id,
-      createdAt: data.response.createdAt,
-    });
-  } catch (error) {
-    logger.error(
-      {
-        ...logContext,
-        err: error,
-      },
-      "Response pipeline meter event failed"
-    );
-  }
+  const recordMeterEvent = async () => {
+    try {
+      await measurePipelineSink("meter_event", () =>
+        recordResponseCreatedMeterEvent({
+          stripeCustomerId,
+          responseId: data.response.id,
+          createdAt: data.response.createdAt,
+        })
+      );
+    } catch (error) {
+      logger.error(
+        {
+          ...logContext,
+          err: error,
+        },
+        "Response pipeline meter event failed"
+      );
+    }
+  };
 
-  if (POSTHOG_KEY) {
+  const capturePostHogEvent = async () => {
+    if (!POSTHOG_KEY) return;
     try {
       const responseCount = await countSurveyResponseForPostHog(data.surveyId);
       captureSurveyResponsePostHogEvent({
@@ -932,19 +967,24 @@ const runResponseCreatedSideEffects = async ({
         "Response pipeline PostHog capture failed"
       );
     }
-  }
+  };
 
-  try {
-    await sendTelemetryEvents();
-  } catch (error) {
-    logger.error(
-      {
-        ...logContext,
-        err: error,
-      },
-      "Response pipeline telemetry dispatch failed"
-    );
-  }
+  const dispatchTelemetry = async () => {
+    try {
+      await sendTelemetryEvents();
+    } catch (error) {
+      logger.error(
+        {
+          ...logContext,
+          err: error,
+        },
+        "Response pipeline telemetry dispatch failed"
+      );
+    }
+  };
+
+  // Independent of each other, and each catches its own failure (ENG-3765).
+  await Promise.all([recordMeterEvent(), capturePostHogEvent(), dispatchTelemetry()]);
 };
 
 type TPipelineJobInputs = {

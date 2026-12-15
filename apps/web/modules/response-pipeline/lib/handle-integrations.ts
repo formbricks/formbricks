@@ -23,6 +23,7 @@ import { getFormattedDateTimeString } from "@/lib/utils/datetime";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { truncateText } from "@/lib/utils/strings";
 import { resolveStorageUrlAuto } from "@/modules/storage/utils";
+import { type TPipelineSink, measurePipelineSink } from "./sink-metrics";
 
 type TIntegrationPipelineData = {
   // Widened from five keys to cover `TEmbeddedValueResponse` (ENG-2538): the Slack path resolves
@@ -149,59 +150,75 @@ const processDataForIntegration = async (
   };
 };
 
+/** The pipeline sink each integration records its duration under; n8n has no pipeline write. */
+const INTEGRATION_SINKS = {
+  googleSheets: "google_sheets",
+  slack: "slack",
+  airtable: "airtable",
+  notion: "notion",
+} as const satisfies Partial<Record<TIntegrationType, TPipelineSink>>;
+
+const INTEGRATION_ERROR_MESSAGES = {
+  googleSheets: "Error in google sheets integration",
+  slack: "Error in slack integration",
+  airtable: "Error in airtable integration",
+  notion: "Error in notion integration",
+} as const satisfies Record<keyof typeof INTEGRATION_SINKS, string>;
+
+const writeToIntegration = (
+  integration: TIntegration,
+  data: TIntegrationPipelineData,
+  survey: TPipelineIntegrationSurvey,
+  displayTimeZone: string
+): Promise<Result<void>> => {
+  switch (integration.type) {
+    case "googleSheets":
+      return handleGoogleSheetsIntegration(
+        integration as TIntegrationGoogleSheets,
+        data,
+        survey,
+        displayTimeZone
+      );
+    case "slack":
+      return handleSlackIntegration(integration as TIntegrationSlack, data, survey, displayTimeZone);
+    case "airtable":
+      return handleAirtableIntegration(integration as TIntegrationAirtable, data, survey, displayTimeZone);
+    case "notion":
+      return handleNotionIntegration(integration as TIntegrationNotion, data, survey);
+    default:
+      return Promise.resolve({ ok: true, data: undefined });
+  }
+};
+
+/**
+ * Writes the response to every configured integration at once (ENG-3765). Each one is a separate
+ * provider with its own deadline, so a slow Airtable no longer holds Slack, Sheets and Notion behind it.
+ * A failure, returned or thrown, is logged and stops only its own integration.
+ */
 export const handleIntegrations = async (
   integrations: TIntegration[],
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   displayTimeZone: string = "UTC"
 ) => {
-  for (const integration of integrations) {
-    switch (integration.type) {
-      case "googleSheets": {
-        const googleResult = await handleGoogleSheetsIntegration(
-          integration as TIntegrationGoogleSheets,
-          data,
-          survey,
-          displayTimeZone
+  await Promise.allSettled(
+    integrations.map(async (integration) => {
+      if (!(integration.type in INTEGRATION_SINKS)) return;
+      const type = integration.type as keyof typeof INTEGRATION_SINKS;
+      try {
+        const result = await measurePipelineSink(
+          INTEGRATION_SINKS[type],
+          () => writeToIntegration(integration, data, survey, displayTimeZone),
+          (written) => !written.ok
         );
-        if (!googleResult.ok) {
-          logger.error(googleResult.error, "Error in google sheets integration");
+        if (!result.ok) {
+          logger.error(result.error, INTEGRATION_ERROR_MESSAGES[type]);
         }
-        break;
+      } catch (error) {
+        logger.error(error, INTEGRATION_ERROR_MESSAGES[type]);
       }
-      case "slack": {
-        const slackResult = await handleSlackIntegration(
-          integration as TIntegrationSlack,
-          data,
-          survey,
-          displayTimeZone
-        );
-        if (!slackResult.ok) {
-          logger.error(slackResult.error, "Error in slack integration");
-        }
-        break;
-      }
-      case "airtable": {
-        const airtableResult = await handleAirtableIntegration(
-          integration as TIntegrationAirtable,
-          data,
-          survey,
-          displayTimeZone
-        );
-        if (!airtableResult.ok) {
-          logger.error(airtableResult.error, "Error in airtable integration");
-        }
-        break;
-      }
-      case "notion": {
-        const notionResult = await handleNotionIntegration(integration as TIntegrationNotion, data, survey);
-        if (!notionResult.ok) {
-          logger.error(notionResult.error, "Error in notion integration");
-        }
-        break;
-      }
-    }
-  }
+    })
+  );
 };
 
 const handleAirtableIntegration = async (

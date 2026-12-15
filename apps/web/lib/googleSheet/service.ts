@@ -35,6 +35,13 @@ import { truncateText } from "../utils/strings";
 import { validateInputs } from "../utils/validate";
 
 /**
+ * How long one Google request (the token check, a token refresh or a Sheets call) may take before it is
+ * abandoned. googleapis sets no timeout of its own, so a hung Google would hold the response pipeline
+ * worker until the socket gave up.
+ */
+export const GOOGLE_REQUEST_TIMEOUT_MS = 10_000;
+
+/**
  * ENG-2250: `sheets.spreadsheets.values.*` take a node-style callback, so a `throw` inside one escapes
  * the surrounding `try/catch` and lands as an unhandled rejection — the write fails, the sheet silently
  * stops receiving responses and the caller is never told. Wrap the call so the error rejects a promise
@@ -263,7 +270,7 @@ export const writeData = async (
 
   try {
     const authClient = await authorize(integrationData);
-    const sheets = google.sheets({ version: "v4", auth: authClient });
+    const sheets = google.sheets({ version: "v4", auth: authClient, timeout: GOOGLE_REQUEST_TIMEOUT_MS });
     const truncatedResponses = responses.map((response) =>
       response.length > GOOGLE_SHEET_MESSAGE_LIMIT
         ? truncateText(response, GOOGLE_SHEET_MESSAGE_LIMIT)
@@ -350,7 +357,7 @@ export const getSpreadsheetNameById = async (
 
   try {
     const authClient = await authorize(googleSheetIntegrationData);
-    const sheets = google.sheets({ version: "v4", auth: authClient });
+    const sheets = google.sheets({ version: "v4", auth: authClient, timeout: GOOGLE_REQUEST_TIMEOUT_MS });
 
     return new Promise((resolve, reject) => {
       sheets.spreadsheets.get(
@@ -417,7 +424,9 @@ const GOOGLE_TOKENINFO_URL = "https://www.googleapis.com/oauth2/v1/tokeninfo";
  */
 const isAccessTokenValid = async (accessToken: string): Promise<boolean> => {
   try {
-    const res = await fetch(`${GOOGLE_TOKENINFO_URL}?access_token=${encodeURIComponent(accessToken)}`);
+    const res = await fetch(`${GOOGLE_TOKENINFO_URL}?access_token=${encodeURIComponent(accessToken)}`, {
+      signal: AbortSignal.timeout(GOOGLE_REQUEST_TIMEOUT_MS),
+    });
     return res.ok;
   } catch {
     return false;
@@ -428,7 +437,12 @@ const authorize = async (googleSheetIntegrationData: TIntegrationGoogleSheets) =
   const client_id = GOOGLE_SHEETS_CLIENT_ID;
   const client_secret = GOOGLE_SHEETS_CLIENT_SECRET;
   const redirect_uri = GOOGLE_SHEETS_REDIRECT_URL;
-  const oAuth2Client = new google.auth.OAuth2(client_id, client_secret, redirect_uri);
+  const oAuth2Client = new google.auth.OAuth2({
+    clientId: client_id,
+    clientSecret: client_secret,
+    redirectUri: redirect_uri,
+    transporterOptions: { timeout: GOOGLE_REQUEST_TIMEOUT_MS },
+  });
   const key = googleSheetIntegrationData.config.key;
 
   const hasStoredCredentials =

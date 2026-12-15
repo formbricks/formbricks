@@ -1223,6 +1223,38 @@ describe("processResponsePipelineJob", () => {
     );
   });
 
+  // ENG-3765: each sink talks to its own provider, so one that hangs (until its own deadline) must not
+  // hold the Hub write, follow-ups or alert emails of the same response behind it.
+  test("runs Hub, follow-ups and alert emails while an integration is still in flight", async () => {
+    let releaseIntegrations: (() => void) | undefined;
+    mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "airtable" }]);
+    mockHandleIntegrations.mockReturnValue(
+      new Promise<void>((resolve) => {
+        releaseIntegrations = resolve;
+      })
+    );
+    mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+    mockPrismaUserFindMany.mockResolvedValue([{ email: "owner@example.com", locale: "en" }]);
+
+    let settled = false;
+    const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext).then(
+      () => {
+        settled = true;
+      }
+    );
+
+    await vi.waitFor(() => {
+      expect(mockHandleFeedbackSourcePipeline).toHaveBeenCalledTimes(1);
+      expect(mockSendFollowUpsForResponse).toHaveBeenCalledTimes(1);
+      expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
+    });
+    expect(settled).toBe(false);
+
+    releaseIntegrations?.();
+    await job;
+    expect(settled).toBe(true);
+  });
+
   test("logs integration failures without failing the responseFinished job", async () => {
     const integrationError = new Error("slack offline");
     mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "slack" }]);
@@ -1350,7 +1382,7 @@ describe("processResponsePipelineJob", () => {
     );
   });
 
-  test("awaits the metering write before finishing responseCreated jobs", async () => {
+  test("awaits the metering write before finishing responseCreated jobs, without holding telemetry behind it", async () => {
     let resolveMetering: (() => void) | undefined;
     const meteringPromise = new Promise<void>((resolve) => {
       resolveMetering = resolve;
@@ -1365,12 +1397,12 @@ describe("processResponsePipelineJob", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(settled).toBe(false);
-    expect(mockSendTelemetryEvents).not.toHaveBeenCalled();
+    expect(mockSendTelemetryEvents).toHaveBeenCalledTimes(1);
 
     resolveMetering?.();
     await jobPromise;
 
-    expect(mockSendTelemetryEvents).toHaveBeenCalledTimes(1);
+    expect(settled).toBe(true);
   });
 
   // ENG-7958: every partial save sends a responseUpdated job, and webhook delivery is its only side effect.
