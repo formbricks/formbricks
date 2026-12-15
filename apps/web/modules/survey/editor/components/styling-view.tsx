@@ -25,6 +25,7 @@ import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/componen
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import { getEmailStyleNotice } from "@/modules/survey/editor/lib/email-style-notice";
+import { withFormStyling } from "@/modules/survey/editor/lib/styling-form-values";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
@@ -177,13 +178,7 @@ export const StylingView = ({
   useEffect(() => {
     const subscription = form.watch((data) => {
       if (isReseedingRef.current) return;
-      setLocalSurvey((prev) => ({
-        ...prev,
-        styling: {
-          ...prev.styling,
-          ...(data as TSurveyStyling),
-        },
-      }));
+      setLocalSurvey((prev) => withFormStyling(prev, data));
     });
 
     return () => subscription.unsubscribe();
