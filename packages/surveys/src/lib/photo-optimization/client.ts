@@ -27,7 +27,12 @@ const processInWorker = (file: File, maxBytes: number, signal?: AbortSignal): Pr
     const decoderUrl = new URL(__FB_HEIC_DECODER_FILE__, assetBaseUrl).href;
     // A classic Blob worker can import our asset from another origin without adopting host globals.
     const bootstrapUrl = URL.createObjectURL(
-      new Blob([`importScripts(${JSON.stringify(workerUrl)});`], { type: "text/javascript" })
+      new Blob(
+        [
+          `Object.defineProperty(globalThis, "__FB_PHOTO_DECODER_URL__", { value: ${JSON.stringify(decoderUrl)} });\nimportScripts(${JSON.stringify(workerUrl)});`,
+        ],
+        { type: "text/javascript" }
+      )
     );
     let worker: Worker;
     try {
@@ -66,7 +71,7 @@ const processInWorker = (file: File, maxBytes: number, signal?: AbortSignal): Pr
       const name = `${file.name.replace(/\.[^.]*$/, "")}.${blob.type === "image/png" ? "png" : "jpg"}`;
       resolve(new File([blob], name, { type: blob.type, lastModified: file.lastModified }));
     };
-    worker.postMessage({ file, decoderUrl, maxBytes });
+    worker.postMessage({ file, maxBytes });
   });
 
 /** One active worker across questions; queued Files remain Blobs rather than decoded pixel arrays. */

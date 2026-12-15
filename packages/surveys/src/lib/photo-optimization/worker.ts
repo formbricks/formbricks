@@ -20,18 +20,21 @@ interface HeifModule {
 }
 interface PhotoRequest {
   file: File;
-  decoderUrl: string;
   maxBytes: number;
 }
 interface PhotoWorker {
+  readonly __FB_PHOTO_DECODER_URL__?: string;
   libheif?: () => HeifModule;
   importScripts(url: string): void;
   onmessage: ((event: MessageEvent<PhotoRequest>) => void) | null;
   postMessage(message: { blob: Blob } | { error: string }): void;
 }
 const scope = globalThis as unknown as PhotoWorker;
+// Script selection belongs to the immutable bootstrap, never to a photo message.
+const decoderUrl = scope.__FB_PHOTO_DECODER_URL__;
 
-const decodeHeic = async (bytes: Uint8Array, decoderUrl: string): Promise<OffscreenCanvas> => {
+const decodeHeic = async (bytes: Uint8Array): Promise<OffscreenCanvas> => {
+  if (!decoderUrl) throw new PhotoOptimizationError("unsupported");
   scope.importScripts(decoderUrl);
   const module = scope.libheif?.();
   if (!module) throw new PhotoOptimizationError("unsupported");
@@ -67,7 +70,7 @@ const decodeHeic = async (bytes: Uint8Array, decoderUrl: string): Promise<Offscr
   }
 };
 
-const processPhoto = async ({ file, decoderUrl, maxBytes }: PhotoRequest): Promise<Blob> => {
+const processPhoto = async ({ file, maxBytes }: PhotoRequest): Promise<Blob> => {
   if (file.size > PHOTO_LIMITS.sourceBytes) throw new PhotoOptimizationError("source_limit");
   if (typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") {
     throw new PhotoOptimizationError("unsupported");
@@ -79,7 +82,7 @@ const processPhoto = async ({ file, decoderUrl, maxBytes }: PhotoRequest): Promi
   if (format === "heic") assertHeicOrientation(metadata);
   const source =
     format === "heic"
-      ? await decodeHeic(bytes, decoderUrl)
+      ? await decodeHeic(bytes)
       : await createImageBitmap(new Blob([buffer]), { imageOrientation: "from-image" });
   try {
     const { width, height } = getPhotoOutputSize(source.width, source.height);
