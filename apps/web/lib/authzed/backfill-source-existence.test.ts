@@ -1,9 +1,9 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { describe, expect, test, vi } from "vitest";
 import type { TAuthzedSourceRef } from "./backfill-diff";
 import { findMissingSourceRefs } from "./backfill-source-existence";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@formbricks/database", () => ({ prisma: {} }));
 vi.mock("./knowledge-graph", () => ({
   readKnowledgeGraphProjectionReferences: async () => ({ graphs: [], organizationIds: [] }),
 }));
@@ -11,6 +11,8 @@ vi.mock("./knowledge-graph", () => ({
 describe("findMissingSourceRefs", () => {
   test("answers an empty list without querying", async () => {
     await expect(findMissingSourceRefs([])).resolves.toEqual([]);
+    expect(prisma.apiKey.findMany).not.toHaveBeenCalled();
+    expect(prisma.survey.findMany).not.toHaveBeenCalled();
   });
 
   // A kind added to the ref union without a lookup here would otherwise read as absent, and a pruning
