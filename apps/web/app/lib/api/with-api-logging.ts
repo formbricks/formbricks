@@ -3,7 +3,7 @@ import { logger } from "@formbricks/logger";
 import type { Session, TAuthenticationApiKey } from "@formbricks/types/auth";
 import { authenticateRequest } from "@/app/api/v1/auth";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
-import { getRateLimitErrorResponse } from "@/app/lib/api/client-rate-limit";
+import { getRateLimitErrorResponse, isRequestRateLimitedByEnvoy } from "@/app/lib/api/client-rate-limit";
 import { getCrossOriginRefusal } from "@/app/lib/api/origin-check";
 import { responses } from "@/app/lib/api/response";
 import {
@@ -13,13 +13,9 @@ import {
   isManagementApiRoute,
 } from "@/app/middleware/endpoint-validator";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
-import { ENVOY_RATE_LIMITING_ENABLED } from "@/lib/constants";
 import { getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getSession } from "@/modules/auth/lib/session";
-import {
-  TEnvoyRateLimitAuthType,
-  isRouteRateLimitedByEnvoy,
-} from "@/modules/core/rate-limit/envoy-rate-limit-coverage";
+import type { TEnvoyRateLimitAuthType } from "@/modules/core/rate-limit/envoy-rate-limit-coverage";
 import { applyIPRateLimit, applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
@@ -107,14 +103,7 @@ const handleRateLimiting = async (
     return responses.internalServerErrorResponse("Invalid authentication configuration");
   }
 
-  // The matcher is static, so it only says "Envoy would limit this" when Envoy is actually deployed.
-  const isEnvoyManagedRateLimit =
-    ENVOY_RATE_LIMITING_ENABLED &&
-    isRouteRateLimitedByEnvoy({
-      pathname: req.nextUrl.pathname,
-      method: req.method,
-      authType,
-    });
+  const isEnvoyManagedRateLimit = isRequestRateLimitedByEnvoy(req, authType);
 
   try {
     if (authentication && !isEnvoyManagedRateLimit) {

@@ -14,6 +14,7 @@ import {
   splitConnectionUrl,
 } from "./connection-url";
 import {
+  PRISMA_CLI_SSL_MODES,
   PrismaCliTlsConfigError,
   TLS_PARAMS,
   assertPgReadsTlsAlike,
@@ -48,16 +49,7 @@ const REQUIRE = "require";
 const VERIFY_CA = "verify-ca";
 const VERIFY_FULL = "verify-full";
 const NO_VERIFY = "no-verify";
-const SSL_MODES = new Set([
-  DISABLE,
-  "allow",
-  "prefer",
-  REQUIRE,
-  VERIFY_CA,
-  VERIFY_FULL,
-  // node-postgres' own alias for an unverified connection, which the app's runtime connections accept.
-  NO_VERIFY,
-]);
+const SSL_MODES = new Set(PRISMA_CLI_SSL_MODES);
 const SYSTEM_ROOT_CERT = "system";
 const ACCEPT_INVALID_CERTS = "accept_invalid_certs";
 
@@ -108,11 +100,12 @@ interface TTlsRequest {
   sslModeFromUrl: boolean;
 }
 
-const assertKnownSslMode = (sslMode: string | undefined, source: string): void => {
+const assertKnownSslMode = (
+  sslMode: string | undefined,
+  source: "unsupportedUrlSslMode" | "unsupportedEnvSslMode"
+): void => {
   if (sslMode !== undefined && !SSL_MODES.has(sslMode)) {
-    throw new PrismaCliTlsConfigError(
-      `Unsupported sslmode in ${source}; use one of ${[...SSL_MODES].join(", ")}.`
-    );
+    throw PrismaCliTlsConfigError.withHint(source);
   }
 };
 
@@ -129,18 +122,14 @@ const assertKnownTlsValues = (params: URLSearchParams, urlMode: string | undefin
   if (hasConflictingValues(params, "sslaccept")) {
     throw new PrismaCliTlsConfigError(SSLACCEPT_CONFLICT_MESSAGE);
   }
-  assertKnownSslMode(urlMode, "the database URL");
+  assertKnownSslMode(urlMode, "unsupportedUrlSslMode");
   const ssl = lastParam(params, "ssl");
   if (ssl !== null && !SSL_PARAM_MODES.has(ssl)) {
-    throw new PrismaCliTlsConfigError(
-      "Unsupported ssl in the database URL; use ssl=true, or better sslmode=verify-full."
-    );
+    throw PrismaCliTlsConfigError.withHint("unsupportedSsl");
   }
   const negotiation = lastParam(params, "sslnegotiation");
   if (negotiation !== null && !SSL_NEGOTIATIONS.has(negotiation)) {
-    throw new PrismaCliTlsConfigError(
-      "Unsupported sslnegotiation in the database URL; use postgres or direct."
-    );
+    throw PrismaCliTlsConfigError.withHint("unsupportedSslNegotiation");
   }
 };
 
@@ -160,7 +149,7 @@ const readTlsRequest = (params: URLSearchParams, env: NodeJS.ProcessEnv): TTlsRe
   assertKnownTlsValues(params, urlMode);
 
   const envMode = nonEmpty(env.PGSSLMODE);
-  assertKnownSslMode(envMode, "PGSSLMODE");
+  assertKnownSslMode(envMode, "unsupportedEnvSslMode");
   const urlRootCert = lastParam(params, "sslrootcert") ?? undefined;
   const sslRootCert = urlRootCert ?? nonEmpty(env.PGSSLROOTCERT);
 
@@ -247,9 +236,7 @@ const resolveRootCertFile = (
 
   const rootCertFile = path.resolve(sslRootCert);
   if (!fileExists(rootCertFile)) {
-    throw new PrismaCliTlsConfigError(
-      `Root certificate file "${rootCertFile}" from sslrootcert is not a readable file; the database server cannot be verified.`
-    );
+    throw PrismaCliTlsConfigError.withHint("unreadableRootCert");
   }
   return rootCertFile;
 };
@@ -385,7 +372,8 @@ export const preparePrismaCliEnvironment = async (
   } catch (err) {
     await cleanup();
     throw new PrismaCliTlsConfigError(
-      `Root certificate file "${tls.rootCertFile}" from sslrootcert could not be read (${(err as NodeJS.ErrnoException).code ?? "error"}).`
+      `The configured root certificate file could not be read (${(err as NodeJS.ErrnoException).code ?? "error"}).`,
+      "unreadableRootCert"
     );
   }
   try {

@@ -22,7 +22,7 @@ import { prepareQsfImport } from "./prepare";
 const mocks = vi.hoisted(() => ({
   generateOrganizationAIObject: vi.fn(),
   getExternalUrlsPermission: vi.fn(),
-  checkImportDraft: vi.fn(),
+  checkImportDraft: vi.fn<typeof import("../core/final-gate").checkImportDraft>(),
   realCheckImportDraft: undefined as unknown as typeof import("../core/final-gate").checkImportDraft,
 }));
 
@@ -272,7 +272,7 @@ describe("runQsfImport on recorded plans", () => {
     "%s becomes a draft the create accepts, with its report",
     async (fixture) => {
       answerFrom(fixture);
-      const onProgress = vi.fn();
+      const onProgress = vi.fn<TRunQsfImportParams["onProgress"]>();
 
       const result = await run(fixture, { onProgress });
 

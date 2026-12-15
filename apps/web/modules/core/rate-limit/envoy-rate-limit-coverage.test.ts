@@ -39,6 +39,14 @@ describe("isRouteRateLimitedByEnvoy", () => {
 
     expect(
       isRouteRateLimitedByEnvoy({
+        pathname: "/api/v1/management/me",
+        method: "GET",
+        authType: "apiKey",
+      })
+    ).toBe(true);
+
+    expect(
+      isRouteRateLimitedByEnvoy({
         pathname: "/api/v1/webhooks/webhook-id",
         method: "DELETE",
         authType: "apiKey",

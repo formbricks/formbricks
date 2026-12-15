@@ -3,7 +3,6 @@ import { prisma } from "@formbricks/database";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { resetDb } from "@/integration/reset-db";
 import { deleteFeedbackRecord, listFeedbackRecords } from "@/modules/hub/service";
-import { collectSurveyResponseFileUrls } from "@/modules/storage/lib/survey-response-files";
 import { deleteFile, deleteSurveyUploadFolder } from "@/modules/storage/service";
 import { purgeExpiredArchivedSurveys } from "@/modules/survey/archive/lib/process-survey-archive-purge-job";
 import { deleteSurvey, restoreSurvey } from "@/modules/survey/lib/surveys";
@@ -30,10 +29,6 @@ vi.mock("./constants", async (importOriginal) => {
 vi.mock("./enqueue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./enqueue")>();
   return { ...actual, enqueueSurveyDeletionCleanups: vi.fn(actual.enqueueSurveyDeletionCleanups) };
-});
-vi.mock("@/modules/storage/lib/survey-response-files", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/modules/storage/lib/survey-response-files")>();
-  return { ...actual, collectSurveyResponseFileUrls: vi.fn(actual.collectSurveyResponseFileUrls) };
 });
 
 // Storage is mocked below, so the instance has it, whatever the environment says (CI sets no bucket):
@@ -83,6 +78,15 @@ describe("deletion cleanup (real Postgres)", () => {
     prisma.retentionExemption.create({
       data: { organizationId, entity: "responses", surveyId, until, revokedAt, reason: "Audit" },
     });
+
+  /** Runs `run` right before the next `prisma.$transaction`: the mark's, in a survey delete. */
+  const beforeFirstTransaction = (run: () => Promise<unknown>) => {
+    const transaction = prisma.$transaction.bind(prisma);
+    return vi.spyOn(prisma, "$transaction").mockImplementationOnce(async (...args: unknown[]) => {
+      await run();
+      return (transaction as (...a: unknown[]) => Promise<unknown>)(...args);
+    });
+  };
 
   const queueRows = () => prisma.deletionCleanup.findMany({ orderBy: { kind: "asc" } });
 
@@ -170,12 +174,9 @@ describe("deletion cleanup (real Postgres)", () => {
   });
 
   describe("the archive purge", () => {
-    test("loses to an exemption created between its pre-check and its lock", async () => {
+    test("loses to an exemption created just before its lock", async () => {
       const surveyId = await createSurvey({ archivedAt: daysAgo(90) });
-      vi.mocked(collectSurveyResponseFileUrls).mockImplementationOnce(async () => {
-        await hold(surveyId, daysAgo(-10));
-        return { fileUrls: [], workspaceId };
-      });
+      beforeFirstTransaction(() => hold(surveyId, daysAgo(-10)));
 
       await expect(deleteSurvey(surveyId, { purgeCutoff: PURGE_CUTOFF })).rejects.toThrow(
         ResourceNotFoundError
@@ -187,15 +188,12 @@ describe("deletion cleanup (real Postgres)", () => {
 
     test("loses to a restore between its selection and its lock: nothing deleted, nothing queued", async () => {
       const surveyId = await createSurvey({ archivedAt: daysAgo(90) });
-      // The purge has selected the survey and passed its pre-check; it is restored before the lock.
-      vi.mocked(collectSurveyResponseFileUrls).mockImplementationOnce(async () => {
-        await restoreSurvey(surveyId);
-        return { fileUrls: [], workspaceId };
-      });
+      // The purge has selected the survey; it is restored before the mark's lock.
+      const transaction = beforeFirstTransaction(() => restoreSurvey(surveyId));
 
       await expect(purgeExpiredArchivedSurveys(NOW)).resolves.toBe(0);
 
-      expect(collectSurveyResponseFileUrls).toHaveBeenCalledOnce();
+      expect(transaction).toHaveBeenCalled();
       expect(await prisma.survey.findUnique({ where: { id: surveyId } })).toMatchObject({ archivedAt: null });
       expect(await queueRows()).toEqual([]);
       expect(deleteSurveyUploadFolder).not.toHaveBeenCalled();
