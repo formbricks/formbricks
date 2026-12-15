@@ -559,7 +559,7 @@ export const ElementFormInput = ({
                 <Button
                   variant="secondary"
                   size="icon"
-                  aria-label="Toggle image uploader"
+                  aria-label={t("workspace.surveys.edit.add_photo_or_video")}
                   data-testid="toggle-image-uploader-button"
                   onClick={(e) => {
                     e.preventDefault();
@@ -575,7 +575,7 @@ export const ElementFormInput = ({
                 <Button
                   variant="secondary"
                   size="icon"
-                  aria-label="Remove description"
+                  aria-label={t("workspace.surveys.edit.remove_description")}
                   onClick={(e) => {
                     e.preventDefault();
 
