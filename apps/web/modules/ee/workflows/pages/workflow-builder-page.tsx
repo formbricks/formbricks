@@ -71,7 +71,7 @@ export const WorkflowBuilderPage = ({
       triggerSurvey ? isRestrictedSurveyPick(surveyVisibilityEnabled, triggerSurvey) : false
     );
   }, [
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- keyed on the definition like the effect above
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a hydration resets the atom, so a new definition re-syncs it (see above)
     definition,
     triggerSurvey,
     surveyVisibilityEnabled,

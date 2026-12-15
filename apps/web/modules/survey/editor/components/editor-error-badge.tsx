@@ -46,6 +46,7 @@ export const EditorErrorBadge = ({ items, errorCount, open, onOpenChange }: Edit
     if (!open) openedByHover.current = true;
     onOpenChange(true);
   };
+  // Unmounting drops a close still waiting on its timer.
   useEffect(
     () => () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
