@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { Page } from "playwright";
+import { clickUntilVisible } from "./click-until";
 
 const SURVEY_CREATE_API_PATHS = new Set(["/api/v3/surveys", "/api/v3/surveys/templates"]);
 
@@ -57,13 +58,14 @@ export const waitForSurveyEditor = async (
 };
 
 export const createSurveyFromScratch = async (page: Page, options: { mode?: "cx" } = {}): Promise<string> => {
-  const createResponse = waitForSurveyCreateResponse(page);
   const createSurveyButton = page.getByRole("button", { name: "Create survey", exact: true });
   const startFromScratchButton = page.getByText("Start from scratch", { exact: true }).first();
+  let surveyId: string;
 
   if (await createSurveyButton.isVisible().catch(() => false)) {
-    await createSurveyButton.click();
+    [surveyId] = await Promise.all([waitForSurveyCreateResponse(page), createSurveyButton.click()]);
   } else if (await startFromScratchButton.isVisible().catch(() => false)) {
+    const createResponse = waitForSurveyCreateResponse(page);
     await startFromScratchButton.click();
 
     const createSurveyButtonAppeared = await Promise.race([
@@ -77,12 +79,15 @@ export const createSurveyFromScratch = async (page: Page, options: { mode?: "cx"
     if (createSurveyButtonAppeared) {
       await createSurveyButton.click();
     }
+    surveyId = await createResponse;
   } else {
-    await page.getByRole("button", { name: "New Survey" }).click();
-    await page.getByRole("menuitem", { name: "Start from scratch" }).click();
+    // The survey list paints "New Survey" before it hydrates, and a click that lands first opens no menu.
+    // Click it until the menu shows, then pick "Start from scratch" once: that is the click that creates.
+    const startFromScratchItem = page.getByRole("menuitem", { name: "Start from scratch" });
+    await clickUntilVisible(page.getByRole("button", { name: "New Survey" }), startFromScratchItem);
+    [surveyId] = await Promise.all([waitForSurveyCreateResponse(page), startFromScratchItem.click()]);
   }
 
-  const surveyId = await createResponse;
   await waitForSurveyEditor(page, surveyId, options);
   await expect(page.getByRole("main").getByText("What would you like to know?").first()).toBeVisible();
 
