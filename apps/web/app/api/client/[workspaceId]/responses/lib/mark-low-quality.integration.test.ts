@@ -177,7 +177,11 @@ describe("Mark as low quality from the survey (ENG-6933)", () => {
     expect(await outcomeOf(v2Id)).toBe("lowQuality");
     expect(v1.outcome).toBe("lowQuality");
     expect(await outcomeOf(v1.id)).toBe("lowQuality");
-    expect((await queuedReconciles()).map((row) => row.responseIds).sort()).toEqual([[v1.id], [v2Id]].sort());
+    expect(
+      (await queuedReconciles())
+        .map((row) => row.responseIds)
+        .sort((a, b) => a.join().localeCompare(b.join()))
+    ).toEqual([[v1.id], [v2Id]].sort((a, b) => a.join().localeCompare(b.join())));
   });
 
   test("files one audit entry per mark, as the system, like the v3 outcome write; none when nothing changed", async () => {

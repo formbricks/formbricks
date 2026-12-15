@@ -559,9 +559,12 @@ export const getResponseContactAttributes = (
 
   responses.forEach((response) => {
     Object.keys(response.contactAttributes ?? {}).forEach((key) => {
+      // The column is JSON and can hold numbers, so the conversion stays.
       if (response.contactAttributes && attributes[key]) {
+        // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- JSON column, values may be numbers
         attributes[key].push(response.contactAttributes[key].toString());
       } else if (response.contactAttributes) {
+        // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- JSON column, values may be numbers
         attributes[key] = [response.contactAttributes[key].toString()];
       }
     });

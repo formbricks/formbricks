@@ -45,6 +45,7 @@ export const getShowIfScope = (
 
 /** A CTA without an external button records no answer, so the validator refuses it in conditions. */
 const isUsableInConditions = (element: TSurveyElement): boolean =>
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- survey JSON: a stored CTA may lack buttonExternal
   element.type !== TSurveyElementTypeEnum.CTA || Boolean(element.buttonExternal);
 
 /**

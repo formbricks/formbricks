@@ -273,7 +273,7 @@ describe("create", () => {
       create(surveyId, { invites: [{ externalReference: "order-race" }] }),
     ]);
 
-    expect([left.status, right.status].sort()).toEqual([200, 201]);
+    expect([left.status, right.status].sort((a, b) => a - b)).toEqual([200, 201]);
     expect(left.body.data[0].id).toBe(right.body.data[0].id);
     expect(await inviteCount(surveyId)).toBe(1);
   });

@@ -10,6 +10,13 @@ import {
 } from "../dependabot-to-linear.mjs";
 import { imageRepository } from "./scan.mjs";
 
+/** Code-unit order, the same as the default `sort()` and independent of the machine's locale data. */
+const compareCodeUnits = (a, b) => {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+};
+
 // Kernel headers for compiling against glibc. Containers run the host's kernel, so its CVEs never apply.
 const IGNORED_PACKAGES = new Set(["linux-libc-dev"]);
 // Upstream image CVEs are unassessed maintenance work, so they top out at High; Urgent is for our own security bugs.
@@ -73,8 +80,8 @@ function imageGroup(repo, image, entry) {
   const listed = [...entry.vulnerabilities].map(
     ([id, { severity, details }]) =>
       `- ${severity} ${id}: ${[...details]
-        .map(([detail, platforms]) => `${detail} (${[...platforms].sort().join(", ")})`)
-        .sort()
+        .map(([detail, platforms]) => `${detail} (${[...platforms].sort(compareCodeUnits).join(", ")})`)
+        .sort(compareCodeUnits)
         .join("; ")}`
   );
   const lower = [...entry.lower].filter((id) => !entry.vulnerabilities.has(id)).length;
@@ -114,7 +121,7 @@ export function description(repo, finding) {
   const scope = finding.scope.repository
     ? `Image repository: \`${finding.scope.repository}\``
     : `Scan image: \`${finding.scope.image}\``;
-  const scans = finding.scans ? `\n\nScanned:\n${[...finding.scans].sort().join("\n")}` : "";
+  const scans = finding.scans ? `\n\nScanned:\n${[...finding.scans].sort(compareCodeUnits).join("\n")}` : "";
   const occurrences = [...finding.occurrences].sort(
     (a, b) => a.startsWith("\n") - b.startsWith("\n") || a.localeCompare(b)
   );

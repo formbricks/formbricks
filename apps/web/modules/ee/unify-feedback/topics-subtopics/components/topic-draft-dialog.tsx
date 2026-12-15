@@ -79,9 +79,8 @@ export const TopicDraftDialog = ({
   });
   const conflict = mutation.error instanceof V3ApiError && mutation.error.status === 409;
   const noDraft = !review || review.draft.state === "discarded" || review.draft.state === "applied";
-  const needsRebuild = Boolean(
-    review?.requires_rebuild || review?.draft.state === "stale" || review?.draft.state === "failed"
-  );
+  const needsRebuild =
+    review?.requires_rebuild || review?.draft.state === "stale" || review?.draft.state === "failed";
   return (
     <Dialog
       open
@@ -158,7 +157,7 @@ export const TopicDraftDialog = ({
                 canResume={canCompute && !needsRebuild}
                 isResuming={mutation.isPending && mutation.variables === "resume"}
                 onResume={() => mutation.mutate("resume")}
-                needsRebuild={Boolean(review.requires_rebuild)}
+                needsRebuild={review.requires_rebuild}
                 canRebuild={canCompute && canBuild && !mutation.isPending}
                 isRebuilding={mutation.isPending && mutation.variables === "rebuild"}
                 onRebuild={() => mutation.mutate("rebuild")}

@@ -358,7 +358,9 @@ describe("readFormbricksFile", () => {
 
     expect(read.content.survey).toEqual(survey());
     expect(read.content.references).toEqual(references());
-    expect(read.issues.map((issue) => issue.params?.field).sort()).toEqual(
+    expect(
+      read.issues.map((issue) => String(issue.params?.field)).sort((a, b) => a.localeCompare(b))
+    ).toEqual(
       [
         "comment",
         "formbricks.editedBy",

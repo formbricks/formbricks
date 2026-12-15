@@ -112,10 +112,13 @@ test("the roster includes every documented public Topic write", () => {
       ["post", "patch", "delete"].includes(method) &&
       isJsonObject(operation) &&
       Array.isArray(operation.tags) &&
-      operation.tags.includes("V3 Taxonomy")
+      operation.tags.includes("V3 Taxonomy") &&
+      typeof operation.operationId === "string"
         ? [operation.operationId]
         : []
     )
   );
-  expect(writes.sort()).toEqual(Object.keys(BODIES).sort());
+  expect(writes.sort((a, b) => a.localeCompare(b))).toEqual(
+    Object.keys(BODIES).sort((a: string, b: string) => a.localeCompare(b))
+  );
 });

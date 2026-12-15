@@ -138,6 +138,7 @@ const processDataForIntegration = async (
   }
   if (includeContactAttributes && data.response.contactAttributes) {
     Object.entries(data.response.contactAttributes).forEach(([key, value]) => {
+      // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- contactAttributes is a JSON column, values may be numbers
       responses.push(String(value));
       elements.push(`person.${key}`);
     });

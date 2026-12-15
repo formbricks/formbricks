@@ -270,7 +270,9 @@ describe("the v3 create operation inside a caller's transaction (real Postgres)"
       },
     });
     expect(
-      stored.languages.map(({ language, default: isDefault }) => [language.code, isDefault]).sort()
+      stored.languages
+        .map(({ language, default: isDefault }) => [language.code, isDefault])
+        .sort(([a], [b]) => String(a).localeCompare(String(b)))
     ).toEqual([
       ["de-DE", false],
       ["en-US", true],

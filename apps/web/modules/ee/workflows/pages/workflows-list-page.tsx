@@ -286,7 +286,7 @@ export const WorkflowsListPage = ({
           onClearFilters={tableState.clearFilters}
           onRowClick={(row) => router.push(`/workspaces/${workspaceId}/workflows/${row.original.id}`)}
           emptyContent={<WorkflowsEmptyState filtered={false} />}
-          hasNextPage={statusIn !== null && Boolean(hasNextPage)}
+          hasNextPage={statusIn !== null && hasNextPage}
           isFetchingNextPage={isFetchingNextPage}
           onLoadMore={() => void fetchNextPage()}
         />

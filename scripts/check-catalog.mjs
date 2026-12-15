@@ -26,6 +26,13 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** Code-unit order, the same as the default `sort()` and independent of the machine's locale data. */
+const compareCodeUnits = (a, b) => {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+};
+
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEP_BLOCKS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
@@ -103,7 +110,7 @@ function resolveWorkspaceDirs(globs) {
     );
   }
   // The root manifest is not matched by the globs but declares dependencies like any member.
-  return ["", ...[...dirs].sort()];
+  return ["", ...[...dirs].sort(compareCodeUnits)];
 }
 
 const workspaceFile = yaml.load(readFileSync(join(REPO_ROOT, "pnpm-workspace.yaml"), "utf8"));

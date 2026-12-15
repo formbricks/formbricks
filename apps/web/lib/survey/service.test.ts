@@ -1878,7 +1878,7 @@ describe("Tests for updateSurvey", () => {
 
         const queries = vi.mocked(prisma.$queryRaw).mock;
         const surveyLockedAt = queries.calls
-          .map((call, index) => [String((call[0] as unknown as string[]).join("")), index] as const)
+          .map((call, index) => [(call[0] as unknown as string[]).join(""), index] as const)
           .filter(([sql]) => sql.includes("FOR UPDATE"))
           .map(([, index]) => queries.invocationCallOrder[index]);
         expect(surveyLockedAt).toHaveLength(1);

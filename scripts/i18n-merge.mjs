@@ -23,6 +23,13 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
+/** Code-unit order, the same as the default `sort()` and independent of the machine's locale data. */
+const compareCodeUnits = (a, b) => {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+};
+
 const MISSING = Symbol("missing");
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -41,7 +48,7 @@ const valueAt = (object, key) => (key in object ? object[key] : MISSING);
 const mergeObjects = (baseObject, ours, theirs, path, conflicts) => {
   const merged = {};
   const keys = new Set([...Object.keys(baseObject), ...Object.keys(ours), ...Object.keys(theirs)]);
-  for (const key of [...keys].sort()) {
+  for (const key of [...keys].sort(compareCodeUnits)) {
     const value = mergeNode(
       valueAt(baseObject, key),
       valueAt(ours, key),
@@ -98,7 +105,7 @@ export const mergeI18nLock = (baseText, oursText, theirsText) => {
 
   const keys = new Set([...base.entries.keys(), ...ours.entries.keys(), ...theirs.entries.keys()]);
   const lines = [];
-  for (const key of [...keys].sort()) {
+  for (const key of [...keys].sort(compareCodeUnits)) {
     const { value, conflict } = resolveLeaf(
       base.entries.get(key) ?? MISSING,
       ours.entries.get(key) ?? MISSING,
@@ -178,8 +185,8 @@ const reportConflicts = (conflicted) => {
 
 export const run = (cwd) => {
   const unmerged = unmergedStages(cwd);
-  const mergeable = [...unmerged.keys()].filter(isMergeablePath).sort();
-  const others = [...unmerged.keys()].filter((path) => !isMergeablePath(path)).sort();
+  const mergeable = [...unmerged.keys()].filter(isMergeablePath).sort(compareCodeUnits);
+  const others = [...unmerged.keys()].filter((path) => !isMergeablePath(path)).sort(compareCodeUnits);
 
   if (mergeable.length === 0) {
     console.log("No unmerged locale files or i18n.lock to resolve.");

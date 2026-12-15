@@ -328,7 +328,7 @@ describe("PATCH targeting.segmentId (ENG-7746)", () => {
       target(surveyId, { filters: [planIsPro] }),
       target(surveyId, { filters: [] }),
     ]);
-    const statuses = responses.map(({ status }) => status).sort();
+    const statuses = responses.map(({ status }) => status).sort((a, b) => a - b);
     expect([
       [200, 409],
       [200, 200],
@@ -349,7 +349,7 @@ describe("PATCH targeting.segmentId (ENG-7746)", () => {
       target(surveyId, { segmentId: ids.segmentS }),
       target(surveyId, { segmentId: other.id }),
     ]);
-    const statuses = responses.map(({ status }) => status).sort();
+    const statuses = responses.map(({ status }) => status).sort((a, b) => a - b);
     // Whichever loses the compare-and-set on segmentId gets a 409; if they serialize, both win in turn.
     expect([
       [200, 409],

@@ -207,11 +207,14 @@ export const AddIntegrationModal = ({
       const { index: _index, ...rest } = defaultData;
       reset(rest);
       void fetchTable(defaultData.base);
+      // The integration config is JSON: configs saved before these options existed lack them.
+      /* oxlint-disable typescript/no-unnecessary-type-conversion -- JSON config, fields may be missing */
       setIncludeVariables(!!defaultData.includeVariables);
       setIncludeHiddenFields(!!defaultData.includeHiddenFields);
       setIncludeMetadata(!!defaultData.includeMetadata);
       setIncludeCreatedAt(!!defaultData.includeCreatedAt);
       setIncludeContactAttributes(!!defaultData.includeContactAttributes);
+      /* oxlint-enable typescript/no-unnecessary-type-conversion */
     } else {
       reset();
     }

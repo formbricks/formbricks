@@ -129,8 +129,8 @@ export const getResponseOptionsSummary = (
     ["closedMessage", isLink && !!survey.surveyClosedMessage],
     ["verifyEmail", isLink && survey.isVerifyEmailEnabled],
     ["pin", isLink && survey.pin !== null],
-    ["autoAdvance", !!survey.isAutoProgressingEnabled],
-    ["hideBackButton", !!survey.isBackButtonHidden],
+    ["autoAdvance", survey.isAutoProgressingEnabled],
+    ["hideBackButton", survey.isBackButtonHidden],
     // Anonymizing overrides IP capture, as the card's switch shows.
     ["captureIp", survey.isCaptureIpEnabled && !survey.isAnonymizeResponsesEnabled],
     ["anonymize", survey.isAnonymizeResponsesEnabled],
