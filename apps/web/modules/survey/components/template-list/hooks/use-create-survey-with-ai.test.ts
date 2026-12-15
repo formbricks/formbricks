@@ -130,6 +130,23 @@ describe("useCreateSurveyWithAI", () => {
     expect(result.current.canCreate).toBe(true);
   });
 
+  test("enables Create for a Chinese or Japanese prompt and sends it (ENG-7512)", async () => {
+    // No spaces between words: the rule used to count each of these as one word and keep Create off.
+    const { result } = renderAiHook();
+
+    act(() => result.current.setPrompt("ユーザーが解約する理由を調べたい"));
+
+    expect(result.current.promptNeedsMoreDetail).toBe(false);
+    expect(result.current.canCreate).toBe(true);
+
+    await submitWithPrompt(result, "了解用户为什么取消订阅");
+
+    expect(streamSurveyGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: "了解用户为什么取消订阅" }),
+      expect.anything()
+    );
+  });
+
   test("sends the trimmed prompt to the stream", async () => {
     const { result } = renderAiHook();
 

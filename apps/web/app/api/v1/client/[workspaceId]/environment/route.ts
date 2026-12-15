@@ -1,12 +1,15 @@
+import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { SDK_PAYLOAD_CACHE_CONTROL } from "@/app/api/v1/client/[workspaceId]/environment/lib/cached-state";
+import {
+  SDK_PAYLOAD_CACHE_CONTROL,
+  readClientPayload,
+} from "@/app/api/v1/client/[workspaceId]/environment/lib/cached-state";
 import { getWorkspaceState } from "@/app/api/v1/client/[workspaceId]/environment/lib/environmentState";
 import { forOldSdk, readSdkClient } from "@/app/api/v1/client/[workspaceId]/environment/lib/sdk-client";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
-import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 
 export const OPTIONS = (): Response => {
   return responses.successResponse(
@@ -48,18 +51,16 @@ export const GET = withV1ApiWrapper({
         };
       }
 
-      // Resolve: accepts either an environmentId (old SDK) or a workspaceId (new SDK)
-      const resolved = await resolveClientApiIds(idParam);
-      if (!resolved) {
+      // Accepts either an environmentId (old SDK) or a workspaceId (new SDK). A warm request skips the
+      // workspace lookup (ENG-3703).
+      const found = await readClientPayload(idParam, createCacheKey.workspace.state, getWorkspaceState);
+      if (!found) {
         return {
           response: responses.notFoundResponse("Workspace", idParam),
         };
       }
 
-      const { workspaceId } = resolved;
-
-      // Use optimized environment state fetcher with new caching approach
-      const workspace = await getWorkspaceState(workspaceId);
+      const { workspaceId, payload: workspace } = found;
 
       // Guard against unexpected empty state before destructuring.
       if (!workspace?.data) {

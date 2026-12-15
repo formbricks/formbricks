@@ -127,7 +127,9 @@ describe("BullMQ integration tests", () => {
     const errorSpy = vi.spyOn(logger, "error");
     const job = await enqueueTestLogJob({ message: "integration failure", shouldFail: true });
 
-    await expect(job.waitUntilFinished(queueEvents)).rejects.toThrow();
+    await expect(job.waitUntilFinished(queueEvents)).rejects.toThrow(
+      "Test log job failed intentionally: integration failure"
+    );
 
     // `waitUntilFinished` resolves off the QueueEvents stream, which can beat the worker's own `failed`
     // listener to logging, so poll rather than assert the final attempt has already been recorded.

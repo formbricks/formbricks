@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
 import { STORAGE_ERROR_CODES } from "@formbricks/types/storage";
+import { sentJsonBody } from "./__fixtures__/sent-json-body";
 import { ApiClient } from "./api-client";
 
 describe("ApiClient", () => {
@@ -157,7 +158,7 @@ describe("ApiClient", () => {
       await client.updateResponse({ responseId: "resp123", finished: false, markLowQuality: true });
 
       const [, init] = vi.mocked(globalThis.fetch).mock.calls[0];
-      expect(JSON.parse(String(init?.body))).toMatchObject({ finished: false, markLowQuality: true });
+      expect(sentJsonBody(init)).toMatchObject({ finished: false, markLowQuality: true });
     });
 
     test("sends the whole not-shown record with the update (ENG-6936)", async () => {
@@ -169,7 +170,7 @@ describe("ApiClient", () => {
 
       await client.updateResponse({ responseId: "resp123", finished: false, data: {}, notShown });
 
-      const body = JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls[0][1]?.body));
+      const body = sentJsonBody(vi.mocked(globalThis.fetch).mock.calls[0][1]) as { notShown: unknown };
       expect(body.notShown).toEqual(notShown);
     });
 

@@ -107,7 +107,7 @@ describe("provider HTTP contracts", () => {
       expect((await generateText(options, environment)).text).toBe(output);
       const result = await generateObject({ ...options, schema }, environment);
       expect(result.object).toEqual({ label: "Product" });
-      const streamed = streamObject({ ...options, schema }, environment);
+      const streamed = await streamObject({ ...options, schema }, environment);
       const partials = [];
       for await (const partial of streamed.partialObjectStream) {
         partials.push(partial);
@@ -260,7 +260,7 @@ describe("provider HTTP contracts", () => {
     fetchMock.mockResolvedValue(
       Response.json({ error: { code: 429, message: "quota", status: "RESOURCE_EXHAUSTED" } }, { status: 429 })
     );
-    const result = streamObject({ prompt: "Label", schema, maxRetries: 0 }, google);
+    const result = await streamObject({ prompt: "Label", schema, maxRetries: 0 }, google);
     await expect(result.completion).rejects.toMatchObject({ statusCode: 429 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -274,7 +274,7 @@ describe("provider HTTP contracts", () => {
       controller.abort(reason);
       return Promise.reject(reason);
     });
-    const result = streamObject({ prompt: "Label", schema, abortSignal: controller.signal }, google);
+    const result = await streamObject({ prompt: "Label", schema, abortSignal: controller.signal }, google);
     await expect(result.completion).rejects.toBeDefined();
     expect(requestSignal?.aborted).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);

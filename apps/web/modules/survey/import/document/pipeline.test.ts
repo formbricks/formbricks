@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { getAITimeoutMs } from "@/lib/ai/timeout";
 import { AI_TRACING_FEATURE } from "@/lib/posthog/ai-tracing-feature";
+import { toError } from "@/lib/utils/to-error";
 import type { TImportPlanGenerate, TImportPlanRequest } from "../core/ai-plan";
 import type { TSurveyImportDraft } from "../core/draft";
 import { SurveyImportFailedError, SurveyImportTimeoutError } from "../core/errors";
@@ -1079,7 +1080,7 @@ describe("runDocumentImport: cancellation and time", () => {
         );
         request.abortSignal.addEventListener("abort", () => {
           clearTimeout(timer);
-          reject(request.abortSignal.reason);
+          reject(toError(request.abortSignal.reason));
         });
       });
 

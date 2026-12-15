@@ -226,7 +226,7 @@ export function TargetingCard({
           <SegmentEditor
             contactAttributeKeys={contactAttributeKeys}
             group={segment.filters}
-            key={segment.filters.toString()}
+            key={segment.filters.length}
             segment={segment}
             segments={segments}
             setSegment={setSegment}
@@ -319,7 +319,7 @@ export function TargetingCard({
           <SegmentEditor
             contactAttributeKeys={contactAttributeKeys}
             group={segment.filters}
-            key={segment.filters.toString()}
+            key={segment.filters.length}
             segment={segment}
             segments={segments}
             setSegment={setSegment}

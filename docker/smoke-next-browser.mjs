@@ -1,12 +1,13 @@
 import { chromium, expect as playwrightExpect } from "@playwright/test";
 import assert from "node:assert/strict";
+import { launchSmokeBrowser } from "./launch-smoke-browser.mjs";
 
 const origin = process.argv[2];
 assert.ok(origin, "Usage: node docker/smoke-next-browser.mjs <origin>");
 const timeout = 60_000;
 const expect = playwrightExpect.configure({ timeout });
 const started = performance.now();
-const browser = await chromium.launch({ headless: true });
+const browser = await launchSmokeBrowser(() => chromium.launch({ headless: true }));
 try {
   const page = await browser.newPage({ locale: "en-US" });
   page.setDefaultTimeout(timeout);
