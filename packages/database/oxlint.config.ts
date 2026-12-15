@@ -108,8 +108,9 @@ export default defineConfig(
               "migration/20261214110013_grant_knowledge_graph_scopes/migration.ts",
               "migration/20261214110014_grant_knowledge_graph_scopes_to_clients/migration.ts",
             ],
-            // `Number(await $executeRaw…)` and `Boolean(row.flag)` over raw-query results the client already
-            // types as number and boolean (ENG-7889).
+            // `Number(await $executeRaw…)`, which the client already types as number, and, in
+            // canonicalize_language_codes, `Boolean(row.default)` over `$queryRaw<T>` rows whose type is only
+            // asserted: the one real runtime boundary among them (ENG-7889).
             rules: { "typescript/no-unnecessary-type-conversion": "off" },
           },
           {

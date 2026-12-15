@@ -112,13 +112,15 @@ test("the roster includes every documented public Topic write", () => {
       ["post", "patch", "delete"].includes(method) &&
       isJsonObject(operation) &&
       Array.isArray(operation.tags) &&
-      operation.tags.includes("V3 Taxonomy") &&
-      typeof operation.operationId === "string"
+      operation.tags.includes("V3 Taxonomy")
         ? [operation.operationId]
         : []
     )
   );
-  expect(writes.sort((a, b) => a.localeCompare(b))).toEqual(
-    Object.keys(BODIES).sort((a: string, b: string) => a.localeCompare(b))
+  // Every documented write names its operation; a missing operationId fails here rather than being skipped.
+  const operationIds = writes.filter((id): id is string => typeof id === "string");
+  expect(operationIds).toHaveLength(writes.length);
+  expect(operationIds.sort((a, b) => a.localeCompare(b))).toEqual(
+    Object.keys(BODIES).sort((a, b) => a.localeCompare(b))
   );
 });

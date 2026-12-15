@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { compareCodeUnits } from "../compare-code-units.mjs";
 import {
   LINEAR_TEAM_ID,
   createIssue,
@@ -9,13 +10,6 @@ import {
   setIssueState,
 } from "../dependabot-to-linear.mjs";
 import { imageRepository } from "./scan.mjs";
-
-/** Code-unit order, the same as the default `sort()` and independent of the machine's locale data. */
-const compareCodeUnits = (a, b) => {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-};
 
 // Kernel headers for compiling against glibc. Containers run the host's kernel, so its CVEs never apply.
 const IGNORED_PACKAGES = new Set(["linux-libc-dev"]);

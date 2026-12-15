@@ -4,6 +4,14 @@ import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// Defined here, not imported: lint.yml runs this file alone from a `git archive` of the base ref.
+/** Code-unit order, the same as the default `sort()` and independent of the machine's locale data. */
+const compareCodeUnits = (a, b) => {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+};
+
 const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
 // Whether the job runs on a literal ubuntu-* runner label.
@@ -130,7 +138,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(resolve(pr
   const sources = {};
   for (const file of readdirSync(directory)
     .filter((name) => /\.ya?ml$/.test(name))
-    .sort()) {
+    .sort(compareCodeUnits)) {
     try {
       const source = readFileSync(resolve(directory, file), "utf8");
       errors.push(...checkWorkflow(source).map((error) => `${file}: ${error}`));

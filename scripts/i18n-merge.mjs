@@ -22,13 +22,7 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-
-/** Code-unit order, the same as the default `sort()` and independent of the machine's locale data. */
-const compareCodeUnits = (a, b) => {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-};
+import { compareCodeUnits } from "./compare-code-units.mjs";
 
 const MISSING = Symbol("missing");
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);

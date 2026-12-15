@@ -360,15 +360,13 @@ describe("readFormbricksFile", () => {
     expect(read.content.references).toEqual(references());
     expect(
       read.issues.map((issue) => String(issue.params?.field)).sort((a, b) => a.localeCompare(b))
-    ).toEqual(
-      [
-        "comment",
-        "formbricks.editedBy",
-        "references.segments",
-        "survey.blocks.0.elements.0.tooltip",
-        "survey.theme",
-      ].sort()
-    );
+    ).toEqual([
+      "comment",
+      "formbricks.editedBy",
+      "references.segments",
+      "survey.blocks.0.elements.0.tooltip",
+      "survey.theme",
+    ]);
     expect(read.issues.every((issue) => issue.code === "unknown_key_dropped")).toBe(true);
     expect(read.issues.every((issue) => issue.severity === "warning")).toBe(true);
   });

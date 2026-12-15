@@ -80,7 +80,8 @@ export const TopicDraftDialog = ({
   const conflict = mutation.error instanceof V3ApiError && mutation.error.status === 409;
   const noDraft = !review || review.draft.state === "discarded" || review.draft.state === "applied";
   const needsRebuild =
-    review?.requires_rebuild || review?.draft.state === "stale" || review?.draft.state === "failed";
+    !!review &&
+    (review.requires_rebuild || review.draft.state === "stale" || review.draft.state === "failed");
   return (
     <Dialog
       open
