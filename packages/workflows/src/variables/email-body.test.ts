@@ -154,6 +154,61 @@ describe("renderWorkflowEmailBody never hands survey recall a token a value spel
     );
   });
 
+  test("a value can't finish a head the author's text opens only partway, such as `#re`", () => {
+    const partial: TWorkflowRunContext = {
+      ...context,
+      payload: { call: "call", all: "all" },
+      steps: { ...context.steps, http: { body: "call", status: 200 } },
+    };
+
+    for (const body of [
+      `<p>#re${token("steps.http.body")}:email/fallback:x#</p>`,
+      `<p>#re${token("payload.call")}:email/fallback:x#</p>`,
+      `<p>#rec${token("payload.all")}:email/fallback:x#</p>`,
+      `<p>#${token("payload.missing", "recall")}:email/fallback:x#</p>`,
+    ]) {
+      expect(renderWorkflowEmailBody(body, partial)).not.toMatch(recallToken);
+    }
+    expect(renderWorkflowEmailBody(`<p>#re${token("steps.http.body")}:email/fallback:x#</p>`, partial)).toBe(
+      `<p>#re${WORKFLOW_EMAIL_VALUE_BOUNDARY}call:email/fallback:x#</p>`
+    );
+  });
+
+  test("a value can't finish a head an earlier value or a left-out link leaves open", () => {
+    const max = WORKFLOW_RENDER_LIMITS.maxInsertedTextLength;
+    const omitted: TWorkflowRunContext = {
+      ...context,
+      steps: {
+        ...context.steps,
+        http: { body: { filler: "f".repeat(max - 3), tail: "ail" }, status: 200 },
+      },
+    };
+
+    // The filler leaves three characters: the invite link doesn't fit and is left out, the tail goes in.
+    const afterOmittedLink = renderWorkflowEmailBody(
+      `${token("steps.http.body.filler")}#recall:em${linkToken}${token("steps.http.body.tail")}/fallback:x#`,
+      omitted
+    );
+    expect(afterOmittedLink).not.toMatch(recallToken);
+    expect(afterOmittedLink).toBe(
+      `${"f".repeat(max - 3)}#recall:em${WORKFLOW_EMAIL_VALUE_BOUNDARY}ail/fallback:x#`
+    );
+
+    const fromTwoValues = renderWorkflowEmailBody(
+      `<p>#${token("payload.missing", "")}${token("steps.http.body.head")}${token("steps.http.body.rest")}:email/fallback:x#</p>`,
+      { ...context, steps: { http: { body: { head: "re", rest: "call" }, status: 200 } } }
+    );
+    expect(fromTwoValues).not.toMatch(recallToken);
+  });
+
+  test("a value whose first character doesn't go on with an open head goes in without a boundary", () => {
+    const plain: TWorkflowRunContext = { ...context, payload: { name: "Ada" } };
+
+    expect(renderWorkflowEmailBody(`<p>Order #${token("payload.name")}</p>`, plain)).toBe(
+      "<p>Order #Ada</p>"
+    );
+  });
+
   test("a value away from an open tag goes in without a boundary", () => {
     const plain: TWorkflowRunContext = { ...context, payload: { name: "Ada" } };
 
