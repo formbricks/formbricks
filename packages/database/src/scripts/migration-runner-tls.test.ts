@@ -44,6 +44,8 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 const { applyMigrations } = await import("./migration-runner");
+const { logger } = await import("@formbricks/logger");
+const { PrismaCliTlsConfigError } = await import("../tls-url-guards");
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -75,5 +77,27 @@ describe("migration runner TLS wiring", () => {
     expect(queryRaw).not.toHaveBeenCalled();
     expect(executeRaw).not.toHaveBeenCalled();
     expect(runPrismaCli).not.toHaveBeenCalled();
+  });
+
+  test("logs why the TLS settings stopped a schema batch, but no other error's message", async () => {
+    const reason = 'Root certificate file "/ca.pem" from sslrootcert could not be read (EACCES).';
+    queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);
+    executeRaw.mockResolvedValue(0);
+    runPrismaCli.mockRejectedValueOnce(new PrismaCliTlsConfigError(reason));
+
+    await expect(applyMigrations()).rejects.toThrow(reason);
+
+    const [, tlsMessage] = vi.mocked(logger.error).mock.calls[0] as [object, string];
+    expect(tlsMessage).toMatch(/^Schema migration batch failed: .+: Root certificate file "\/ca\.pem"/);
+
+    vi.mocked(logger.error).mockClear();
+    queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);
+    runPrismaCli.mockRejectedValueOnce(new Error("P3018 at row value secret-row"));
+
+    await expect(applyMigrations()).rejects.toThrow("secret-row");
+
+    const [, otherMessage] = vi.mocked(logger.error).mock.calls[0] as [object, string];
+    expect(otherMessage).toMatch(/^Schema migration batch failed: /);
+    expect(otherMessage).not.toContain("secret-row");
   });
 });
