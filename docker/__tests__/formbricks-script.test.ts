@@ -1025,7 +1025,10 @@ describe("docker/formbricks.sh AuthZed setup", () => {
     const binDir = join(tempDir, "bin");
     mkdirSync(installationDir, { recursive: true });
     mkdirSync(binDir, { recursive: true });
-    writeFileSync(join(installationDir, "docker-compose.yml"), "services:\n  authzed-ops:\n  hub-worker:\n  spicedb:\n");
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      "services:\n  authzed-ops:\n  hub-worker:\n  spicedb:\n"
+    );
     writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
     writeFileSync(
       join(binDir, "sudo"),
@@ -1035,22 +1038,29 @@ describe("docker/formbricks.sh AuthZed setup", () => {
     return spawnSync("bash", ["-c", updateFormbricksWithoutIpv6, "bash", formbricksScriptPath], {
       cwd: tempDir,
       encoding: "utf8",
-      env: { ...process.env, CHECK_EXIT_CODE: String(checkExitCode), PATH: `${binDir}:${process.env.PATH ?? ""}` },
+      env: {
+        ...process.env,
+        CHECK_EXIT_CODE: String(checkExitCode),
+        PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      },
     });
   };
 
   test.each([
     { checkExitCode: 2, hint: /needs upgrade preparation before it can start/ },
     { checkExitCode: 1, hint: /upgrade check could not finish \(exit code 1\)/ },
-  ])("tells the operator what to do when the upgrade check stops the update: %j", ({ checkExitCode, hint }) => {
-    const result = updateWithUpgradeCheckExiting(checkExitCode);
+  ])(
+    "tells the operator what to do when the upgrade check stops the update: %j",
+    ({ checkExitCode, hint }) => {
+      const result = updateWithUpgradeCheckExiting(checkExitCode);
 
-    expect(result.status).toBe(checkExitCode);
-    expect(result.stdout.trim().split("\n").at(-1)).toBe(checkOutput);
-    expect(result.stderr).toMatch(hint);
-    expect(result.stderr).toContain("The running containers were not changed");
-    expect(result.stderr).toContain(prepareGuide);
-  });
+      expect(result.status).toBe(checkExitCode);
+      expect(result.stdout.trim().split("\n").at(-1)).toBe(checkOutput);
+      expect(result.stderr).toMatch(hint);
+      expect(result.stderr).toContain("The running containers were not changed");
+      expect(result.stderr).toContain(prepareGuide);
+    }
+  );
 
   test("prints no preparation hint when the upgrade check passes", () => {
     const result = updateWithUpgradeCheckExiting(0);
