@@ -2,12 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
-import type {
-  TResponseData,
-  TResponseMeta,
-  TResponseTtc,
-  TResponseVariables,
-} from "@formbricks/types/responses";
+import type { TResponseData, TResponseMeta, TResponseTtc } from "@formbricks/types/responses";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getOrganization } from "@/lib/organization/service";
 import { screenResponseQuotas } from "@/modules/ee/quotas/lib/evaluation-service";
@@ -36,29 +31,6 @@ export type TV3ResponseValidationEffects = {
   }[];
   tagsToApply?: string[];
 };
-
-/**
- * The response shape quota screening resolves `reserved` operands against, built from the payload
- * rather than from a row.
- *
- * This is the one place a dry run has to fabricate something, because the fields it describes only
- * exist once the row does. It is built from exactly the values the write would persist — the same
- * `composed` maps, the same normalized `ttc`, the caller's `meta` — so a quota on `country` or
- * `browser` screens the payload the way it will screen the response. The two timestamps are the
- * honest approximation: a write happening now would carry roughly these.
- */
-const asQuotaScreeningResponse = ({
-  variables,
-  ...row
-}: Omit<TEmbeddedValueResponse, "variables"> & {
-  variables: TV3VariableWrites;
-}): TEmbeddedValueResponse => ({
-  ...row,
-  // The plan carries the write's own composition type, which is wider than what a response stores:
-  // `ZResponseVariables` is a record of scalars, and the logic engine writes nothing else. Narrowed
-  // here rather than at the three call sites that would each need the same justification.
-  variables: variables as TResponseVariables,
-});
 
 /**
  * Which of the survey's quotas this payload would count against, and which it would fill.
@@ -194,7 +166,15 @@ export async function createEffects({
   displayId?: string;
 }): Promise<TV3ResponseValidationEffects> {
   const now = new Date();
-  const response = asQuotaScreeningResponse({
+  // The response shape quota screening resolves `reserved` operands against, built from the payload
+  // rather than from a row.
+  //
+  // This is the one place a dry run has to fabricate something, because the fields it describes only
+  // exist once the row does. It is built from exactly the values the write would persist — the same
+  // `composed` maps, the same normalized `ttc`, the caller's `meta` — so a quota on `country` or
+  // `browser` screens the payload the way it will screen the response. The two timestamps are the
+  // honest approximation: a write happening now would carry roughly these.
+  const response: TEmbeddedValueResponse = {
     id: "",
     surveyId: survey.id,
     createdAt: now,
@@ -205,7 +185,7 @@ export async function createEffects({
     variables,
     ttc,
     meta,
-  });
+  };
 
   // Two independent reads; awaiting them in sequence would put a round trip of latency on an
   // endpoint whose whole point is being cheap enough to call before every write.
@@ -249,7 +229,7 @@ export async function patchEffects({
   ttc: TResponseTtc;
   tagsToApply: string[];
 }): Promise<TV3ResponseValidationEffects> {
-  const response = asQuotaScreeningResponse({
+  const response: TEmbeddedValueResponse = {
     id: stored.id,
     surveyId: stored.surveyId,
     createdAt: stored.createdAt,
@@ -260,7 +240,7 @@ export async function patchEffects({
     variables,
     ttc,
     meta: (stored.meta ?? {}) as TResponseMeta,
-  });
+  };
 
   return {
     language,
