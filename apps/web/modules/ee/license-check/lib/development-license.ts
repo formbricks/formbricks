@@ -1,9 +1,11 @@
 import "server-only";
 import { z } from "zod";
+import { logger } from "@formbricks/logger";
 import { env } from "@/lib/env";
 import { hashString } from "@/lib/hash-string";
 import { getInstanceId } from "@/lib/instance";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { ZEnterpriseLicenseDetails } from "../types/enterprise-license";
 import { getDevelopmentKey } from "./development-key";
 import type { TEnterpriseLicenseResult } from "./license";
@@ -20,14 +22,16 @@ const grantSchema = z.strictObject({
   expiresAt: z.iso.datetime(),
 });
 
-const schema = ZEnterpriseLicenseDetails.shape.features;
+const featureSchema = ZEnterpriseLicenseDetails.shape.features;
 const getAllFeatures = () =>
-  schema.safeParse({
-    ...Object.fromEntries(schema.keyof().options.map((key) => [key, true])),
+  featureSchema.safeParse({
+    ...Object.fromEntries(featureSchema.keyof().options.map((key) => [key, true])),
     workspaces: null,
   });
 
-const refused = (status: "invalid_license" | "expired" | "unreachable"): TEnterpriseLicenseResult => ({
+const refused = (
+  status: "no-license" | "invalid_license" | "expired" | "unreachable"
+): TEnterpriseLicenseResult => ({
   active: false,
   features: DEFAULT_FEATURES,
   lastChecked: new Date(),
@@ -45,19 +49,59 @@ type TEntry = {
   state: TEnterpriseLicenseResult;
   refreshAt: number;
   validUntil: number;
+  retryAfter?: number;
 };
-let previous: TEntry | undefined;
-let pending: { identity: string; promise: Promise<TEntry> } | undefined;
+// Next can load separate copies of the license client for pages and API routes. A manual
+// recheck must invalidate the grant in both, even when the route has its own module graph.
+type TDevelopmentCache = {
+  previous?: TEntry;
+  pending?: { identity: string; promise: Promise<TEntry> };
+};
+const shared = globalThis as typeof globalThis & { formbricksDevelopmentLicense?: TDevelopmentCache };
+shared.formbricksDevelopmentLicense ??= {};
+const cache = shared.formbricksDevelopmentLicense;
+
+const getRetryAfter = (response: Response | null): number => {
+  const value = response?.headers.get("Retry-After")?.trim();
+  if (!value) return 0;
+  if (/^\d+$/.test(value)) {
+    const timestamp = Date.now() + Number(value) * 1000;
+    return Number.isSafeInteger(timestamp) ? timestamp : 0;
+  }
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toUTCString() === value ? timestamp : 0;
+};
+
+const request = async (licenseKey: string, instanceId: string): Promise<Response | null | "failed"> => {
+  try {
+    return await fetch(endpoint, {
+      method: "POST",
+      body: JSON.stringify({ licenseKey, instanceId }),
+      dispatcher: proxyDispatcher,
+      headers: { "Content-Type": "application/json" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(CONFIG.API.TIMEOUT_MS),
+    } as TProxiedRequestInit);
+  } catch (error) {
+    if (error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError"))
+      return null;
+    logger.error({ error: loggableError(error) }, "Unexpected development license request failure");
+    return "failed";
+  }
+};
+
+const readGrant = async (response: Response) => {
+  try {
+    const body: unknown = await response.json();
+    return z.object({ data: grantSchema }).safeParse(body).data?.data;
+  } catch (error) {
+    logger.error({ error: loggableError(error) }, "Unreadable development license response");
+    return undefined;
+  }
+};
 
 const refresh = async (licenseKey: string, instanceId: string, identity: string): Promise<TEntry> => {
-  const response = await fetch(endpoint, {
-    method: "POST",
-    body: JSON.stringify({ licenseKey, instanceId }),
-    dispatcher: proxyDispatcher,
-    headers: { "Content-Type": "application/json" },
-    redirect: "manual",
-    signal: AbortSignal.timeout(CONFIG.API.TIMEOUT_MS),
-  } as TProxiedRequestInit).catch(() => null);
+  const response = await request(licenseKey, instanceId);
   const retryAt = Date.now() + CONFIG.CACHE.FAILED_FETCH_TTL_MS;
   const deny = (status: "invalid_license" | "expired" | "unreachable") => ({
     identity,
@@ -66,22 +110,25 @@ const refresh = async (licenseKey: string, instanceId: string, identity: string)
     validUntil: retryAt,
   });
 
-  if (!response || response.status >= 500 || response.status === 429) {
+  if (response === "failed") return deny("invalid_license");
+  if (!response || response.status >= 500 || response.status === 429 || response.status === 408) {
+    const retryAfter = getRetryAfter(response);
+    const { previous } = cache;
     if (previous?.identity !== identity || !previous.state.active || Date.now() >= previous.validUntil) {
-      return deny("unreachable");
+      return { ...deny("unreachable"), retryAfter };
     }
     return {
       ...previous,
+      retryAfter,
       refreshAt: retryAt,
       state: { ...previous.state, status: "unreachable", fallbackLevel: "grace" },
     };
   }
 
   if (!response.ok) return deny("invalid_license");
-  const body: unknown = await response.json().catch(() => null);
-  const parsed = z.object({ data: grantSchema }).safeParse(body);
-  if (!parsed.success) return deny("invalid_license");
-  const { status, expiresAt } = parsed.data.data;
+  const grant = await readGrant(response);
+  if (!grant) return deny("invalid_license");
+  const { status, expiresAt } = grant;
   const now = Date.now();
   const expires = Date.parse(expiresAt);
   if (status !== "active" || expires <= now) return deny("expired");
@@ -113,26 +160,33 @@ const check = async (licenseKey: string, fresh: boolean): Promise<TEnterpriseLic
     return refused("invalid_license");
   }
 
-  const instanceId = await getInstanceId().catch(() => null);
-  if (!instanceId) return refused("unreachable");
+  let instanceId: string | null;
+  try {
+    instanceId = await getInstanceId();
+  } catch (error) {
+    logger.error({ error: loggableError(error) }, "Failed to read the instance ID for a development license");
+    return refused("unreachable");
+  }
+  if (!instanceId) return refused("no-license");
   const identity = hashString(JSON.stringify([endpoint, instanceId, licenseKey]));
+  const { previous, pending } = cache;
   if (pending?.identity === identity) return (await pending.promise).state;
-  if (
-    !fresh &&
-    previous?.identity === identity &&
-    Date.now() < Math.min(previous.refreshAt, previous.validUntil)
-  ) {
-    return previous.state;
+  if (previous?.identity === identity) {
+    const now = Date.now();
+    const throttled = now < (previous.retryAfter ?? 0);
+    if (throttled || (!fresh && now < Math.min(previous.refreshAt, previous.validUntil))) {
+      return now < previous.validUntil ? previous.state : refused("unreachable");
+    }
   }
 
   const promise = refresh(licenseKey, instanceId, identity);
-  pending = { identity, promise };
+  cache.pending = { identity, promise };
   try {
     const entry = await promise;
-    if (pending?.promise === promise) previous = entry;
+    if (cache.pending?.promise === promise) cache.previous = entry;
     return entry.state;
   } finally {
-    if (pending?.promise === promise) pending = undefined;
+    if (cache.pending?.promise === promise) cache.pending = undefined;
   }
 };
 

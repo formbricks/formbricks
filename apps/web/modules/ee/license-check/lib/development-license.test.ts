@@ -64,7 +64,9 @@ describe("development license checks", () => {
   });
 
   test("refreshes hourly and limits offline access to 24 hours after the last live grant", async () => {
-    request.mockResolvedValueOnce(Response.json({ data: grant() })).mockRejectedValue(new Error("offline"));
+    request
+      .mockResolvedValueOnce(Response.json({ data: grant() }))
+      .mockRejectedValue(new TypeError("offline"));
     expect((await getEnterpriseLicense()).active).toBe(true);
     vi.advanceTimersByTime(hour - 1);
     expect((await getEnterpriseLicense()).status).toBe("active");
@@ -98,7 +100,9 @@ describe("development license checks", () => {
   });
 
   test("a second instance cannot reuse the first grant while offline", async () => {
-    request.mockResolvedValueOnce(Response.json({ data: grant() })).mockRejectedValue(new Error("offline"));
+    request
+      .mockResolvedValueOnce(Response.json({ data: grant() }))
+      .mockRejectedValue(new TypeError("offline"));
     expect((await getEnterpriseLicense()).active).toBe(true);
     vi.mocked(getInstanceId).mockResolvedValue("2".repeat(64));
     expect((await getEnterpriseLicense()).active).toBe(false);
@@ -108,7 +112,7 @@ describe("development license checks", () => {
   test("an expiry within the first hour also ends offline access", async () => {
     request
       .mockResolvedValueOnce(Response.json({ data: grant(5000) }))
-      .mockRejectedValue(new Error("offline"));
+      .mockRejectedValue(new TypeError("offline"));
     expect((await getEnterpriseLicense()).active).toBe(true);
     vi.advanceTimersByTime(5000);
     expect((await getEnterpriseLicense()).active).toBe(false);
@@ -127,17 +131,48 @@ describe("development license checks", () => {
     request
       .mockResolvedValueOnce(Response.json({ data: grant() }))
       .mockResolvedValueOnce(refusal)
-      .mockRejectedValue(new Error("offline"));
+      .mockRejectedValue(new TypeError("offline"));
     expect((await getEnterpriseLicense()).active).toBe(true);
     expect(await checkDevelopmentLicense({ fresh: true })).toMatchObject({ active: false });
     vi.advanceTimersByTime(hour);
     expect((await getEnterpriseLicense()).active).toBe(false);
   });
 
+  test.each([429, 503])("honours Retry-After on HTTP %i without extending access", async (status) => {
+    const until = Date.now() + 2 * hour;
+    request
+      .mockResolvedValueOnce(Response.json({ data: grant(hour + 1000) }))
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status,
+          headers: { "Retry-After": status === 429 ? "3600" : new Date(until).toUTCString() },
+        })
+      )
+      .mockResolvedValueOnce(Response.json({ data: grant() }));
+    expect((await getEnterpriseLicense()).active).toBe(true);
+    vi.advanceTimersByTime(hour);
+    expect((await getEnterpriseLicense()).active).toBe(true);
+    vi.advanceTimersByTime(600000);
+    expect((await getEnterpriseLicense()).active).toBe(false);
+    expect(await checkDevelopmentLicense({ fresh: true })).toMatchObject({ active: false });
+    expect(request).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(until);
+    expect((await getEnterpriseLicense()).active).toBe(true);
+  });
+
+  test("unexpected fetch failures end access instead of entering offline grace", async () => {
+    request
+      .mockResolvedValueOnce(Response.json({ data: grant() }))
+      .mockRejectedValue(new Error("unexpected"));
+    expect((await getEnterpriseLicense()).active).toBe(true);
+    vi.advanceTimersByTime(hour);
+    expect((await getEnterpriseLicense()).active).toBe(false);
+  });
+
   test("a missing organization or failed instance lookup never makes an unbound request", async () => {
     vi.mocked(getInstanceId).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("db"));
-    expect((await getEnterpriseLicense()).active).toBe(false);
-    expect((await getEnterpriseLicense()).active).toBe(false);
+    expect(await getEnterpriseLicense()).toMatchObject({ active: false, status: "no-license" });
+    expect(await getEnterpriseLicense()).toMatchObject({ active: false, status: "unreachable" });
     expect(request).not.toHaveBeenCalled();
   });
 });
