@@ -1,12 +1,25 @@
 import "server-only";
 import { z } from "zod";
 import { type CacheKey, createCacheKey } from "@formbricks/cache";
-import { type JobHandler, type TFeedbackSourceImportJobData, putJobBackFirst } from "@formbricks/jobs";
+import {
+  type JobHandler,
+  type TFeedbackSourceImportJobData,
+  putJobBackFirst,
+  putJobBackLater,
+} from "@formbricks/jobs";
 import { logger } from "@formbricks/logger";
+import type { TFeedbackSourceWithMappings } from "@formbricks/types/feedback-source";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { cache } from "@/lib/cache";
 import { getSurvey } from "@/lib/survey/service";
+import { findNotWorkspaceVisibleSurveyIds } from "@/lib/survey/visibility/outbound";
 import type { TResponseCursor } from "../response/pagination";
-import { type TImportResult, addImportResult, importHistoricalResponsePage } from "./import";
+import {
+  type TImportResult,
+  addImportResult,
+  importHistoricalResponsePage,
+  isFormbricksSurveySource,
+} from "./import";
 import { getFeedbackSourceWithMappingsById } from "./service";
 
 /**
@@ -15,6 +28,17 @@ import { getFeedbackSourceWithMappingsById } from "./service";
  * worker was down. A job that comes back after that starts over, which reconcile makes safe.
  */
 export const FEEDBACK_SOURCE_IMPORT_PROGRESS_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long one run imports before it puts its job back behind the jobs waiting on the shared queue. The
+ * import runs on `background-jobs`, whose worker slots also serve webhook deliveries and response
+ * pipelines; a survey with tens of thousands of responses would otherwise hold a slot for its whole run.
+ * The next run continues from the stored cursor, so a slice costs one Redis read.
+ */
+export const FEEDBACK_SOURCE_IMPORT_SLICE_MS = 30_000;
+
+/** The pause before a yielded import runs again: just enough to let the waiting jobs go first. */
+const FEEDBACK_SOURCE_IMPORT_YIELD_DELAY_MS = 1_000;
 
 const ZImportProgress = z.object({
   cursor: z.object({ id: z.string().min(1), createdAt: z.coerce.date() }),
@@ -28,7 +52,10 @@ const ZImportProgress = z.object({
 
 type TImportProgress = z.infer<typeof ZImportProgress>;
 
-const readProgress = async (key: CacheKey, ids: Record<string, string>): Promise<TImportProgress | null> => {
+/** The scalar ids every log line of an import carries. */
+type TLogIds = TFeedbackSourceImportJobData & { jobId: string };
+
+const readProgress = async (key: CacheKey, ids: TLogIds): Promise<TImportProgress | null> => {
   const stored = await cache.get<unknown>(key);
   if (!stored.ok) {
     logger.warn(
@@ -47,6 +74,36 @@ const readProgress = async (key: CacheKey, ids: Record<string, string>): Promise
 };
 
 /**
+ * The source and survey of an import, or `null` when it must not run: either is gone or outside the job's
+ * workspace, the source isn't fed by surveys, or the survey isn't visible to the whole workspace. Nothing a
+ * retry would change, so the job then completes.
+ */
+const loadImportTarget = async (
+  { feedbackSourceId, surveyId, workspaceId }: TFeedbackSourceImportJobData,
+  ids: TLogIds
+): Promise<{ feedbackSource: TFeedbackSourceWithMappings; survey: TSurvey } | null> => {
+  const [feedbackSource, survey] = await Promise.all([
+    getFeedbackSourceWithMappingsById(feedbackSourceId, workspaceId),
+    getSurvey(surveyId),
+  ]);
+  if (!feedbackSource || survey?.workspaceId !== workspaceId || !isFormbricksSurveySource(feedbackSource)) {
+    logger.warn(
+      ids,
+      "Historical feedback import: source or survey not found in the workspace, nothing imported"
+    );
+    return null;
+  }
+  // The import copies responses out of the survey, so it is outbound (ENG-3283): checked again here, as
+  // dispatch does, since a survey can be restricted after the import was asked for or between two runs.
+  const restricted = await findNotWorkspaceVisibleSurveyIds([surveyId]);
+  if (restricted.length > 0) {
+    logger.warn(ids, "Historical feedback import: survey is not visible to the whole workspace, stopped");
+    return null;
+  }
+  return { feedbackSource, survey };
+};
+
+/**
  * Replays one survey's past responses into a feedback source as a background job (ENG-7975), one page at
  * a time through `importHistoricalResponsePage`, the same path the request import takes.
  *
@@ -55,28 +112,26 @@ const readProgress = async (key: CacheKey, ids: Record<string, string>): Promise
  * so a restart loses at most the page in flight, and that page is safe to repeat: reconcile turns an
  * already-created record into a PATCH. Without Redis the import still runs; it just can't resume.
  *
- * A stopping process finishes the page it is on and puts the job back first (ADR 0088).
+ * A stopping process finishes the page it is on and puts the job back first (ADR 0088). A run that has
+ * imported for `FEEDBACK_SOURCE_IMPORT_SLICE_MS` puts its job back behind the waiting jobs instead, so the
+ * shared queue keeps moving; neither uses up an attempt.
  *
- * The job carries ids only. The source and the survey are read here, and the survey must be in the job's
- * workspace, as the route checks today. The caller's own permissions are the enqueuer's to check.
+ * Progress outlives a job whose attempts ran out, until its TTL. The enqueuer must give every import a job
+ * id of its own, or a new import of the same survey would continue where the failed one stopped.
+ *
+ * The job carries ids only. The source and the survey are read here: the survey must be in the job's
+ * workspace and visible to all of it, as the route checks today. The caller's own permission to read the
+ * survey's responses is the enqueuer's to check.
  */
 export const processFeedbackSourceImportJob: JobHandler<TFeedbackSourceImportJobData> = async (
   { feedbackSourceId, surveyId, workspaceId },
   { jobId, attempt, isStopping }
 ) => {
+  const startedAt = Date.now();
   const ids = { jobId, feedbackSourceId, surveyId, workspaceId };
-  const [feedbackSource, survey] = await Promise.all([
-    getFeedbackSourceWithMappingsById(feedbackSourceId, workspaceId),
-    getSurvey(surveyId),
-  ]);
-  // Gone, moved, or not a survey source: nothing a retry would change, so the job completes.
-  if (!feedbackSource || survey?.workspaceId !== workspaceId || feedbackSource.type !== "formbricks_survey") {
-    logger.warn(
-      ids,
-      "Historical feedback import: source or survey not found in the workspace, nothing imported"
-    );
-    return;
-  }
+  const target = await loadImportTarget({ feedbackSourceId, surveyId, workspaceId }, ids);
+  if (!target) return;
+  const { feedbackSource, survey } = target;
 
   const key = createCacheKey.feedbackSource.importProgress(jobId);
   const saved = await readProgress(key, ids);
@@ -104,5 +159,9 @@ export const processFeedbackSourceImportJob: JobHandler<TFeedbackSourceImportJob
     }
 
     if (isStopping?.()) return putJobBackFirst();
+    // Yield only with the cursor stored: a run that can't resume would start over and never finish.
+    if (stored.ok && Date.now() - startedAt >= FEEDBACK_SOURCE_IMPORT_SLICE_MS) {
+      return putJobBackLater(FEEDBACK_SOURCE_IMPORT_YIELD_DELAY_MS);
+    }
   }
 };

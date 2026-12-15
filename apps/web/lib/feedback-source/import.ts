@@ -76,8 +76,12 @@ export type TImportPage = {
   next: TResponseCursor | null;
 };
 
+/** Only a source fed by Formbricks surveys has past responses to import. */
+export const isFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMappings): boolean =>
+  feedbackSource.type === "formbricks_survey";
+
 const assertFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMappings): void => {
-  if (feedbackSource.type !== "formbricks_survey") {
+  if (!isFormbricksSurveySource(feedbackSource)) {
     throw new InvalidInputError("Historical import is only supported for Formbricks feedbackSources");
   }
 };

@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ErrorCode } from "@formbricks/cache";
-import { putJobBackFirst } from "@formbricks/jobs";
+import { putJobBackFirst, putJobBackLater } from "@formbricks/jobs";
 import type { JobExecutionContext, TFeedbackSourceImportJobData } from "@formbricks/jobs";
 import type { TFeedbackSourceWithMappings } from "@formbricks/types/feedback-source";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TResponseCursor } from "../response/pagination";
-import { FEEDBACK_SOURCE_IMPORT_PROGRESS_TTL_MS, processFeedbackSourceImportJob } from "./import-job";
+import {
+  FEEDBACK_SOURCE_IMPORT_PROGRESS_TTL_MS,
+  FEEDBACK_SOURCE_IMPORT_SLICE_MS,
+  processFeedbackSourceImportJob,
+} from "./import-job";
 
 const { store, mockCacheSet } = vi.hoisted(() => {
   const store = new Map<string, { value: string; ttlMs?: number }>();
@@ -38,6 +42,7 @@ vi.mock("./reconcile", () => ({ reconcileFeedbackRecords: vi.fn() }));
 vi.mock("./transform", () => ({ transformResponseToFeedbackRecords: vi.fn() }));
 vi.mock("./service", () => ({ getFeedbackSourceWithMappingsById: vi.fn() }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: vi.fn() }));
+vi.mock("@/lib/survey/visibility/outbound", () => ({ findNotWorkspaceVisibleSurveyIds: vi.fn() }));
 vi.mock("@formbricks/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
@@ -47,6 +52,7 @@ const { reconcileFeedbackRecords } = vi.mocked(await import("./reconcile"));
 const { transformResponseToFeedbackRecords } = vi.mocked(await import("./transform"));
 const { getFeedbackSourceWithMappingsById } = vi.mocked(await import("./service"));
 const { getSurvey } = vi.mocked(await import("@/lib/survey/service"));
+const { findNotWorkspaceVisibleSurveyIds } = vi.mocked(await import("@/lib/survey/visibility/outbound"));
 const { logger } = await import("@formbricks/logger");
 
 const WORKSPACE_ID = "cm8cmpnjj000108jfdr9wksp1";
@@ -129,7 +135,11 @@ const cursorsRead = () => getResponses.mock.calls.map((call) => call[4]);
 describe("processFeedbackSourceImportJob", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.restoreAllMocks();
+    // `clearAllMocks` keeps a test's own `mockResolvedValue`; reset restores the in-memory `set`.
+    mockCacheSet.mockReset();
     store.clear();
+    findNotWorkspaceVisibleSurveyIds.mockResolvedValue([]);
     getFeedbackSourceWithMappingsById.mockResolvedValue(feedbackSource);
     getSurvey.mockResolvedValue(survey);
     transformResponseToFeedbackRecords.mockReturnValue([{ field: "record" }] as never);
@@ -259,7 +269,10 @@ describe("processFeedbackSourceImportJob", () => {
     expect(logger.warn).toHaveBeenCalled();
   });
 
-  test("keeps importing when Redis can't store progress", async () => {
+  test("keeps importing when Redis can't store progress, past its time slice too", async () => {
+    // A run that yielded without a stored cursor would start over each time and never finish.
+    let now = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => (now += FEEDBACK_SOURCE_IMPORT_SLICE_MS));
     mockCacheSet.mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
 
     const outcome = await processFeedbackSourceImportJob(data, context());
@@ -277,6 +290,10 @@ describe("processFeedbackSourceImportJob", () => {
       () => getSurvey.mockResolvedValue({ ...survey, workspaceId: OTHER_WORKSPACE_ID }),
     ],
     [
+      "the survey is no longer visible to the whole workspace",
+      () => findNotWorkspaceVisibleSurveyIds.mockResolvedValue([SURVEY_ID]),
+    ],
+    [
       "the source does not import surveys",
       () => getFeedbackSourceWithMappingsById.mockResolvedValue({ ...feedbackSource, type: "csv" }),
     ],
@@ -289,5 +306,24 @@ describe("processFeedbackSourceImportJob", () => {
     expect(getFeedbackSourceWithMappingsById).toHaveBeenCalledWith(FEEDBACK_SOURCE_ID, WORKSPACE_ID);
     expect(getResponses).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalled();
+  });
+
+  test("yields the queue once a slice of time is used up, and the next run continues from there", async () => {
+    let now = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    reconcileFeedbackRecords.mockImplementation(async (records: unknown[]) => {
+      now += FEEDBACK_SOURCE_IMPORT_SLICE_MS;
+      return { created: records.length, reconciled: 0, superseded: 0, failures: [] };
+    });
+
+    const outcome = await processFeedbackSourceImportJob(data, context());
+
+    // Behind the jobs already waiting, so a long import doesn't hold the shared queue's slot.
+    expect(outcome).toEqual(putJobBackLater(expect.any(Number) as number));
+    expect(getResponses).toHaveBeenCalledTimes(1);
+
+    getResponses.mockClear();
+    await processFeedbackSourceImportJob(data, context());
+    expect(cursorsRead()[0]).toEqual({ id: "r49", createdAt: rows[49].createdAt });
   });
 });
