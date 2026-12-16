@@ -2,17 +2,32 @@
 import { PRIORITY_BY_SEVERITY } from "./linear-issues.mjs";
 
 // Older supported release lines the gate reads: still in range on them is named in the backport
-// sub-ticket's text as information, never labelled or held. When a new minor ships, edit this list:
-// add the newly deployed minor's predecessor and drop lines that left support (6.0 leaves 21 Dec 2026;
-// 5.4 left 26 Nov 2026 and is not read).
-const OLDER_SUPPORTED_LINES = ["release/6.1", "release/6.0"];
+// sub-ticket's text as information, never labelled or held. `supportedUntil` is the last day (UTC) the
+// line gets fixes, from its changelog entry in docs/platform/changelog.mdx; null means no end is known.
+// A line past its date is not read (supportedOlderLines), so the list never has to be edited on the day.
+// When a new minor ships, add the newly deployed minor's predecessor (5.4 left 26 Nov 2026).
+const OLDER_SUPPORTED_LINES = [
+  { branch: "release/6.1", supportedUntil: "2027-01-19" },
+  { branch: "release/6.0", supportedUntil: "2026-12-21" },
+];
+
+// The branches still in support on `now`'s UTC date: read up to and on the end date, not after.
+function supportedOlderLines(lines, now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
+  return lines
+    .filter(({ supportedUntil }) => supportedUntil === null || today <= supportedUntil)
+    .map(({ branch }) => branch);
+}
 
 // The repositories this job syncs: every one that has Dependabot alerts, in one place.
 //  - `bareTitlePrefix`: tickets are titled `[Dependabot #N]` (formbricks/formbricks, whose tickets predate
 //    the other repositories); every other repository is `[Dependabot <name>#N]`.
-//  - `releaseGate: { olderLines }`: the repository releases from `release/X.Y` branches whose root
-//    pnpm-lock.yaml the gate can read with the automatic token, so it must be public; `olderLines` are the
-//    older supported branches to name in the sub-ticket's text. Not gated: ee, hub and taxonomy release
+//  - `releaseGate: { olderLines, backportLabel, deployedImage }`: the repository releases from
+//    `release/X.Y` branches whose root pnpm-lock.yaml the gate can read with the automatic token, so it must
+//    be public; `olderLines` are the older supported lines to name in the sub-ticket's text.
+//    `backportLabel` puts the `backport-X.Y` label on the sub-ticket: that label is the security backport
+//    scope of formbricks/formbricks, so no other repository sets it. `deployedImage` says the branch
+//    builds an image the scanners watch, which the sub-ticket's text then explains. Not gated: ee, hub and taxonomy release
 //    from `main`; ios, android and flutter have a release branch for their latest tag but no root
 //    pnpm-lock.yaml (Package.resolved, Gradle, pubspec.lock), where the gate would fail closed daily;
 //    react-native fits the gate (release/3.3 has the lockfile) but is not enabled yet.
@@ -24,7 +39,7 @@ const REPOSITORIES = [
   {
     repo: "formbricks/formbricks",
     bareTitlePrefix: true,
-    releaseGate: { olderLines: OLDER_SUPPORTED_LINES },
+    releaseGate: { olderLines: OLDER_SUPPORTED_LINES, backportLabel: true, deployedImage: true },
   },
   { repo: "formbricks/ee" },
   { repo: "formbricks/hub" },
@@ -33,7 +48,8 @@ const REPOSITORIES = [
   { repo: "formbricks/ios" },
   { repo: "formbricks/android" },
   { repo: "formbricks/flutter" },
-  // An SDK: no deployed image, so the latest release line is the one that holds tickets; no older lines.
+  // An SDK: no deployed image and no `backport-X.Y` label, so the latest release line is the one that
+  // holds tickets, under a `Backport to js release/X.Y: <package>` sub-ticket; no older lines.
   { repo: "formbricks/js", releaseGate: { olderLines: [] } },
   { repo: "formbricks/react-native" },
 ];
@@ -44,7 +60,18 @@ const REPOSITORIES = [
 const PENDING_ACCESS = new Set([]);
 
 // The part of every title prefix of one repository before its number, for the Linear `startsWith` filter.
-const ticketStemFor = (config) => `[Dependabot ${config.bareTitlePrefix ? "" : config.repo.split("/")[1]}#`;
+const shortName = (config) => config.repo.split("/")[1];
+
+const ticketStemFor = (config) => `[Dependabot ${config.bareTitlePrefix ? "" : shortName(config)}#`;
+
+// How the gate shapes this repository's backport sub-ticket (see PRODUCT_BACKPORT in release-line-gate).
+function backportShapeFor(config) {
+  return {
+    repoName: config.bareTitlePrefix ? null : shortName(config),
+    label: config.releaseGate?.backportLabel === true,
+    deployedImage: config.releaseGate?.deployedImage === true,
+  };
+}
 
 // `[Dependabot #12]` for formbricks/formbricks, `[Dependabot ee#12]` for the rest. The closing `]` keeps
 // #1 from matching #10.
@@ -89,4 +116,13 @@ function buildIssue(alert, config) {
   return { titlePrefix, title, description, priority };
 }
 
-export { OLDER_SUPPORTED_LINES, REPOSITORIES, PENDING_ACCESS, ticketStemFor, titlePrefixFor, buildIssue };
+export {
+  OLDER_SUPPORTED_LINES,
+  REPOSITORIES,
+  PENDING_ACCESS,
+  supportedOlderLines,
+  backportShapeFor,
+  ticketStemFor,
+  titlePrefixFor,
+  buildIssue,
+};

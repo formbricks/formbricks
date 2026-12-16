@@ -18,7 +18,9 @@
 // package there at its upstream severity. So a FIXED critical/high runtime npm
 // alert whose branch lockfile still resolves a vulnerable version gets one
 // sub-ticket under its Dependabot ticket: `Backport to release/X.Y: <package>`,
-// with the `backport-X.Y` label, in Todo. The parent stays open while that
+// with the `backport-X.Y` label, in Todo (another gated repository: its name in
+// the title, `Backport to js release/X.Y: <package>`, and no label, which is
+// formbricks/formbricks' backport scope). The parent stays open while that
 // branch is still vulnerable. The sub-ticket closes through its backport PR
 // (`Fixes`), or the sync closes it once the branch's lockfile is clean; the
 // parent closes on the first sync after that.
@@ -54,7 +56,9 @@ import { pathToFileURL } from "node:url";
 import {
   PENDING_ACCESS,
   REPOSITORIES,
+  backportShapeFor,
   buildIssue,
+  supportedOlderLines,
   ticketStemFor,
   titlePrefixFor,
 } from "./dependabot-repos.mjs";
@@ -75,6 +79,7 @@ import {
 import {
   FETCH_TIMEOUT_MS,
   GITHUB_API_ORIGIN,
+  PRODUCT_BACKPORT,
   backportChildFor,
   backportDescription,
   backportLabelFor,
@@ -86,7 +91,9 @@ import {
   releaseLineHold,
 } from "./release-line-gate.mjs";
 
-const DRY_RUN = process.argv.includes("--dry-run");
+// Dry run is an explicit option on every pass (`{ dryRun }`), read from the command line in main only,
+// so importing this module never decides it and tests can turn it on.
+const dryRunFromArgv = () => process.argv.includes("--dry-run");
 
 function requireEnv(name, ...fallbacks) {
   for (const key of [name, ...fallbacks]) {
@@ -127,9 +134,10 @@ async function fetchAllAlerts(repo, token) {
       },
     });
     if (!res.ok) {
-      const body = await res.text();
+      // The body is logged: whatever it echoes, the token never reaches the log.
+      const body = (await res.text()).slice(0, 500).replaceAll(token, "***");
       throw Object.assign(
-        new Error(`GitHub API ${res.status} fetching Dependabot alerts for ${repo}: ${body.slice(0, 500)}`),
+        new Error(`GitHub API ${res.status} fetching Dependabot alerts for ${repo}: ${body}`),
         { status: res.status }
       );
     }
@@ -142,25 +150,26 @@ async function fetchAllAlerts(repo, token) {
 
 /**
  * Creates the backport sub-ticket under the Dependabot ticket: `Backport to release/X.Y: <package>`, in
- * Todo, with the `backport-X.Y` label. One request, so a failure leaves no half-created ticket; the next
- * run finds a created one by its label or title (backportChildFor) and never creates a second.
+ * Todo, with the `backport-X.Y` label where the repository's gate sets one (`shape.label`; only
+ * formbricks/formbricks). One request, so a failure leaves no half-created ticket; the next run finds a
+ * created one by its label or title (backportChildFor) and never creates a second.
  * With no such label in Linear the sub-ticket is created without it.
  */
-async function createBackportTicket(linearKey, existing, alert, hold, titlePrefix, older = []) {
-  const title = backportTitleFor(hold.branch, hold.pkg);
+async function createBackportTicket(linearKey, existing, alert, hold, titlePrefix, { older, shape, dryRun }) {
+  const title = backportTitleFor(hold.branch, hold.pkg, shape.repoName);
   const where = `${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch}`;
-  if (DRY_RUN) {
+  if (dryRun) {
     console.log(`would create backport ${title} under ${titlePrefix} (${where})`);
     return;
   }
-  const label = backportLabelFor(hold.branch);
-  const labelId = await findLabelId(linearKey, label);
-  if (!labelId)
+  const label = shape.label ? backportLabelFor(hold.branch) : null;
+  const labelId = label ? await findLabelId(linearKey, label) : null;
+  if (label && !labelId)
     console.log(`       ${titlePrefix}: no "${label}" label in Linear; creating the backport without it`);
   const severity = alert.security_vulnerability?.severity;
   const result = await createIssue(linearKey, {
     title,
-    description: backportDescription(alert, hold, existing, older),
+    description: backportDescription(alert, hold, existing, older, shape),
     priority: PRIORITY_BY_SEVERITY[severity] ?? 3,
     stateId: LINEAR_TODO_STATE_ID,
     labelIds: labelId ? [labelId] : [],
@@ -171,11 +180,11 @@ async function createBackportTicket(linearKey, existing, alert, hold, titlePrefi
 
 // Holds a ticket open for the release line: create its backport sub-ticket when missing. An existing one
 // is left alone, open or closed: a ticket a person closed is never reopened, and one backport is enough.
-async function holdForBackport(linearKey, existing, alert, hold, titlePrefix, older = []) {
-  const child = backportChildFor(await loadChildren(linearKey, existing.id), hold.branch);
+async function holdForBackport(linearKey, existing, alert, hold, titlePrefix, gate) {
+  const child = backportChildFor(await loadChildren(linearKey, existing.id), hold.branch, gate.shape);
   const where = `${hold.pkg} ${hold.versions.join(", ")} on ${hold.branch}`;
   if (!child) {
-    await createBackportTicket(linearKey, existing, alert, hold, titlePrefix, older);
+    await createBackportTicket(linearKey, existing, alert, hold, titlePrefix, gate);
     return;
   }
   const name = child.identifier ?? child.title;
@@ -187,10 +196,10 @@ async function holdForBackport(linearKey, existing, alert, hold, titlePrefix, ol
 
 // Closes the open backport sub-ticket for a branch whose lockfile is clean now, when its PR did not close
 // it through `Fixes`.
-async function closeBackportIfOpen(linearKey, existing, branch, doneState) {
-  const child = backportChildFor(await loadChildren(linearKey, existing.id), branch);
+async function closeBackportIfOpen(linearKey, existing, branch, doneState, { shape, dryRun }) {
+  const child = backportChildFor(await loadChildren(linearKey, existing.id), branch, shape);
   if (!child || isClosedState(child.state)) return;
-  if (DRY_RUN) {
+  if (dryRun) {
     console.log(`would close backport ${child.identifier ?? child.title} (${branch} is clean)`);
     return;
   }
@@ -205,7 +214,12 @@ async function closeBackportIfOpen(linearKey, existing, branch, doneState) {
  * vulnerability is still live without an active ticket — reopen it to Triage rather than skipping.
  * Active matches are left untouched so re-runs don't churn. Returns what it did, for the tally.
  */
-async function syncOpenAlert(linearKey, issue, find = (prefix) => findIssue(linearKey, prefix)) {
+async function syncOpenAlert(
+  linearKey,
+  issue,
+  find = (prefix) => findIssue(linearKey, prefix),
+  { dryRun = false } = {}
+) {
   const existing = await find(issue.titlePrefix);
   const isClosed = existing && isClosedState(existing.state);
 
@@ -213,7 +227,7 @@ async function syncOpenAlert(linearKey, issue, find = (prefix) => findIssue(line
     console.log(`skip   ${issue.titlePrefix} (already in Linear)`);
     return "skipped";
   }
-  if (DRY_RUN) {
+  if (dryRun) {
     if (isClosed) {
       console.log(`would reopen ${issue.titlePrefix} (alert open; was "${existing.state.name}")`);
       return "reopened";
@@ -245,21 +259,24 @@ async function closeResolvedAlert(
   titlePrefix,
   doneState,
   releaseLine,
-  find = (prefix) => findIssue(linearKey, prefix)
+  find = (prefix) => findIssue(linearKey, prefix),
+  { dryRun = false } = {}
 ) {
   const existing = await find(titlePrefix);
   if (!existing) return null; // never synced, nothing to close
   if (isClosedState(existing.state)) return null;
   const hold = releaseLineHold(alert, releaseLine);
+  // A release line loaded without a shape is formbricks/formbricks' (syncRepository always sets one).
+  const shape = releaseLine?.backport ?? PRODUCT_BACKPORT;
   if (hold) {
     const older = olderLineExposures(alert, releaseLine);
-    await holdForBackport(linearKey, existing, alert, hold, titlePrefix, older);
+    await holdForBackport(linearKey, existing, alert, hold, titlePrefix, { older, shape, dryRun });
     return "held";
   }
   if (releaseLine && gatedAlert(alert)) {
-    await closeBackportIfOpen(linearKey, existing, releaseLine.branch, doneState);
+    await closeBackportIfOpen(linearKey, existing, releaseLine.branch, doneState, { shape, dryRun });
   }
-  if (DRY_RUN) {
+  if (dryRun) {
     console.log(`would close ${titlePrefix} (alert ${alert.state}; was "${existing.state.name}")`);
     return "closed";
   }
@@ -274,7 +291,15 @@ async function closeResolvedAlert(
  * never stops new alerts from being ticketed. On that failure nothing is closed: closing unchecked is
  * what the gate exists to stop.
  */
-async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, config, find = undefined) {
+async function reconcileResolved(
+  linearKey,
+  resolvedAlerts,
+  loadLine,
+  counts,
+  config,
+  find = undefined,
+  options = {}
+) {
   let releaseLine;
   try {
     releaseLine = await loadLine();
@@ -288,7 +313,15 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, co
   for (const alert of resolvedAlerts) {
     const titlePrefix = titlePrefixFor(config, alert.number);
     try {
-      const outcome = await closeResolvedAlert(linearKey, alert, titlePrefix, doneState, releaseLine, find);
+      const outcome = await closeResolvedAlert(
+        linearKey,
+        alert,
+        titlePrefix,
+        doneState,
+        releaseLine,
+        find,
+        options
+      );
       if (outcome) counts[outcome] += 1;
     } catch (err) {
       counts.failed += 1;
@@ -311,14 +344,16 @@ const accessDenied = (err) => err.status === 403 || err.status === 404;
 
 /**
  * Syncs one repository. A repository the token cannot read is a failure (or `pending` while it is on
- * PENDING_ACCESS) and never throws, so the others still run. Returns its counts.
+ * PENDING_ACCESS) and never throws, so the others still run. Returns its counts. `dryRun` logs what
+ * would be written and sends no Linear mutation; `now` is the clock that decides which older lines are
+ * still supported.
  */
-async function syncRepository(config, linearKey, ghToken) {
+async function syncRepository(config, linearKey, ghToken, { dryRun = false, now = new Date() } = {}) {
   const { repo } = config;
   const counts = emptyCounts();
   console.log(`::group::${repo}`);
   try {
-    console.log(`Fetching Dependabot alerts for ${repo}${DRY_RUN ? " (dry run)" : ""}…`);
+    console.log(`Fetching Dependabot alerts for ${repo}${dryRun ? " (dry run)" : ""}…`);
     let alerts;
     try {
       alerts = await fetchAllAlerts(repo, ghToken);
@@ -349,7 +384,7 @@ async function syncRepository(config, linearKey, ghToken) {
     for (const alert of openAlerts) {
       const titlePrefix = titlePrefixFor(config, alert.number);
       try {
-        counts[await syncOpenAlert(linearKey, buildIssue(alert, config), find)] += 1;
+        counts[await syncOpenAlert(linearKey, buildIssue(alert, config), find, { dryRun })] += 1;
       } catch (err) {
         counts.failed += 1;
         console.error(`error  ${titlePrefix}: ${err.message}`);
@@ -360,14 +395,19 @@ async function syncRepository(config, linearKey, ghToken) {
       linearKey,
       resolvedAlerts,
       config.releaseGate
-        ? () => loadReleaseLine(repo, process.env.GITHUB_TOKEN, config.releaseGate.olderLines)
+        ? async () => {
+            const olderLines = supportedOlderLines(config.releaseGate.olderLines, now);
+            const line = await loadReleaseLine(repo, process.env.GITHUB_TOKEN, olderLines);
+            return line && { ...line, backport: backportShapeFor(config) };
+          }
         : async () => {
             console.log("Release-line gate off: not configured for this repository.");
             return null;
           },
       counts,
       config,
-      find
+      find,
+      { dryRun }
     );
     return counts;
   } finally {
@@ -383,12 +423,12 @@ const formatCounts = (c) =>
  * next still runs; each repository's counts are logged as it finishes, so a timeout leaves a record.
  * Returns the summed counts.
  */
-async function syncAll(repositories, linearKey, ghToken) {
+async function syncAll(repositories, linearKey, ghToken, options = {}) {
   const total = emptyCounts();
   for (const config of repositories) {
     let counts;
     try {
-      counts = await syncRepository(config, linearKey, ghToken);
+      counts = await syncRepository(config, linearKey, ghToken, options);
     } catch (err) {
       counts = { ...emptyCounts(), failed: 1 };
       console.error(`error  ${config.repo}: ${err.message}`);
@@ -403,8 +443,9 @@ async function main() {
   const ghToken = requireEnv("DEPENDABOT_ALERTS_TOKEN");
   const linearKey = requireEnv("LINEAR_API_KEY", "LINEAR_ACCESS_KEY");
 
-  const total = await syncAll(REPOSITORIES, linearKey, ghToken);
-  console.log(`Done. ${formatCounts(total)}${DRY_RUN ? " (dry run)" : ""}`);
+  const dryRun = dryRunFromArgv();
+  const total = await syncAll(REPOSITORIES, linearKey, ghToken, { dryRun });
+  console.log(`Done. ${formatCounts(total)}${dryRun ? " (dry run)" : ""}`);
   if (total.failed > 0) process.exit(1);
 }
 
@@ -421,7 +462,13 @@ export {
   loadReleaseLine,
 } from "./release-line-gate.mjs";
 
-export { OLDER_SUPPORTED_LINES, REPOSITORIES, titlePrefixFor, buildIssue } from "./dependabot-repos.mjs";
+export {
+  OLDER_SUPPORTED_LINES,
+  REPOSITORIES,
+  supportedOlderLines,
+  titlePrefixFor,
+  buildIssue,
+} from "./dependabot-repos.mjs";
 
 // Shared by the container scanner; importing this module must never start a sync.
 export {
@@ -432,6 +479,7 @@ export {
   LINEAR_TEAM_ID,
   LINEAR_TRIAGE_STATE_ID,
   LINEAR_TODO_STATE_ID,
+  loadChildren,
   loadTicketIndex,
   fetchAllAlerts,
   syncRepository,

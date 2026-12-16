@@ -155,8 +155,17 @@ export function olderLineExposures(alert, releaseLine) {
 
 export const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
 
+// How one repository's backport sub-ticket is shaped. `backport-X.Y` labels are the security backport
+// scope of formbricks/formbricks, so only that repository gets one (`label`), and only its sub-ticket
+// speaks of the deployed image. Every other repository carries its short name (`repoName`) in the title
+// and text. formbricks/formbricks titles stay `Backport to release/X.Y: <package>`: existing sub-tickets
+// are matched by that title.
+/** @type {Readonly<{ repoName: string | null, label: boolean, deployedImage: boolean }>} */
+export const PRODUCT_BACKPORT = Object.freeze({ repoName: null, label: true, deployedImage: true });
+
 export const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
-export const backportTitleFor = (branch, pkg) => `Backport to ${branch}: ${pkg}`;
+const backportStem = (branch, repoName) => ["Backport to", repoName, `${branch}:`].filter(Boolean).join(" ");
+export const backportTitleFor = (branch, pkg, repoName = null) => `${backportStem(branch, repoName)} ${pkg}`;
 
 function olderLinesInfo(older) {
   if (older.length === 0) return null;
@@ -180,12 +189,23 @@ function advisoryLine(alert, hold) {
   return `- **Advisory covers:** ${parts.join("; ")}`;
 }
 
-export function backportDescription(alert, hold, parent, older = []) {
+// Why the bump matters and how it ships: the deployed image for the product, the next release for an SDK.
+function bumpReason(hold, shape) {
+  if (shape.deployedImage) {
+    return `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`;
+  }
+  return `Bump \`${hold.pkg}\` on \`${hold.branch}\`. The latest \`${shape.repoName ?? "repository"}\` release was built from this branch, and the next release from it resolves the vulnerable version until the bump lands. This ticket has no \`backport-X.Y\` label: that label is the security backport scope of formbricks/formbricks.`;
+}
+
+export function backportDescription(alert, hold, parent, older = [], shape = PRODUCT_BACKPORT) {
   const vuln = alert.security_vulnerability ?? {};
   const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
   const parentLink = parent.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
+  const intro = shape.repoName
+    ? `Backport for ${parentLink} in the \`${shape.repoName}\` repository`
+    : `Hygiene backport for ${parentLink}`;
   return [
-    `Hygiene backport for ${parentLink}: the Dependabot alert is fixed on \`main\`, but \`${hold.branch}\` (latest release ${hold.tag}) still resolves a vulnerable version.`,
+    `${intro}: the Dependabot alert is fixed on \`main\`, but \`${hold.branch}\` (latest release ${hold.tag}) still resolves a vulnerable version.`,
     "",
     `- **Package:** \`${hold.pkg}\``,
     `- **Still resolved on \`${hold.branch}\`:** ${versions}`,
@@ -193,7 +213,7 @@ export function backportDescription(alert, hold, parent, older = []) {
     `- **Upstream severity:** ${vuln.severity}`,
     olderLinesInfo(older),
     "",
-    `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`,
+    bumpReason(hold, shape),
     "",
     `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; ${parentLink} then closes too.`,
   ]
@@ -202,12 +222,14 @@ export function backportDescription(alert, hold, parent, older = []) {
 }
 
 // The sub-issue that backports this line under the Dependabot ticket: an open one first, matched by its
-// `backport-X.Y` label or its title, so a re-run after a partial failure never creates a second one.
-export function backportChildFor(children, branch) {
-  const label = backportLabelFor(branch);
-  const prefix = `Backport to ${branch}:`;
+// title or, where the repository's sub-tickets carry one, its `backport-X.Y` label, so a re-run after a
+// partial failure never creates a second one.
+export function backportChildFor(children, branch, shape = PRODUCT_BACKPORT) {
+  const label = shape.label ? backportLabelFor(branch) : null;
+  const prefix = backportStem(branch, shape.repoName);
   const matching = (children ?? []).filter(
-    (child) => child.labels?.nodes?.some((node) => node.name === label) || child.title?.startsWith(prefix)
+    (child) =>
+      (label && child.labels?.nodes?.some((node) => node.name === label)) || child.title?.startsWith(prefix)
   );
   return matching.find((child) => !isClosedState(child.state)) ?? matching[0] ?? null;
 }
