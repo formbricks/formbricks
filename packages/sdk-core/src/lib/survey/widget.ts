@@ -442,7 +442,6 @@ export const receiveSurveyCallback = (message: {
   else if (message.type === "survey.responseCreated") show.onResponseCreated(responseId);
   else if (!show.isFinished) {
     show.isFinished = true;
-    closedShows.delete(message.id);
     show.onFinished(responseId);
   }
 };
@@ -467,8 +466,9 @@ export const receiveSurveyEnd = (message: {
   const show = openShows.get(message.id);
   if (!show) return;
   openShows.delete(message.id);
-  // A failed show never reached the respondent, so nothing can finish on it.
-  if (message.type === "survey.closed" && !show.isFinished) rememberClosedShow(message.id, show);
+  // A failed show never reached the respondent, so nothing can finish on it. A finished one is kept too:
+  // its display can still return late, since the renderer doesn't wait for it before the response.
+  if (message.type === "survey.closed") rememberClosedShow(message.id, show);
   if (message.type === "survey.failed") {
     Logger.getInstance().warn(
       `Survey "${show.surveyId}" could not be shown: ${typeof message.reason === "string" ? message.reason : "unknown reason"}`

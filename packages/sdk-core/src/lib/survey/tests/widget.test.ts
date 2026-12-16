@@ -430,6 +430,26 @@ describe("a callback that arrives after survey.closed", () => {
     expect(savedUserData(harness).displays.map(({ surveyId }) => surveyId)).toEqual(["survey-1"]);
   });
 
+  // The renderer doesn't wait for the display before it sends the response, so a slow display can
+  // return after the respondent finished and the ending card closed the survey.
+  test("a survey.displayCreated after survey.finished and survey.closed still counts the display", async () => {
+    const harness = await setUp([makeSurvey({ displayOption: "displayOnce" })]);
+    await track(harness);
+    const id = harness.showIdOf("survey-1");
+
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    harness.receive({ type: "survey.closed", id });
+    await harness.settle();
+    harness.receive({ type: "survey.displayCreated", id });
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    await harness.settle();
+    await track(harness);
+
+    expect(savedUserData(harness).displays.map(({ surveyId }) => surveyId)).toEqual(["survey-1"]);
+    expect(harness.events("formbricks_response_submitted")).toHaveLength(1);
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+  });
+
   test("a late callback for the last show leaves the next show alone", async () => {
     const harness = await setUpUntilResponded();
     const firstId = await showThenClose(harness);
