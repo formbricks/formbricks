@@ -708,6 +708,7 @@ const parsedEnv = createEnv({
     HTTPS_PROXY: z.url().optional(),
     HUB_API_URL: z.url(),
     HUB_API_KEY: z.string().trim().min(1),
+    TAXONOMY_ORGANIZATION_POLICY_TOKEN: ZOptionalNonEmptyString,
     IMPRINT_URL: z
       .url()
       .optional()
@@ -961,6 +962,7 @@ const parsedEnv = createEnv({
     HTTPS_PROXY: process.env.HTTPS_PROXY,
     HUB_API_URL: process.env.HUB_API_URL,
     HUB_API_KEY: process.env.HUB_API_KEY,
+    TAXONOMY_ORGANIZATION_POLICY_TOKEN: process.env.TAXONOMY_ORGANIZATION_POLICY_TOKEN,
     IMPRINT_URL: process.env.IMPRINT_URL,
     IMPRINT_ADDRESS: process.env.IMPRINT_ADDRESS,
     INVITE_DISABLED: process.env.INVITE_DISABLED,

@@ -199,6 +199,33 @@ bundled Docker Compose or Helm assets, the following variables apply:
 | HUB_API_URL      | Base URL the Formbricks app uses to call Hub. With the bundled Docker stack, keep this at `http://hub:8080` unless Hub runs elsewhere.             | required | `http://hub:8080` (bundled Docker), `http://localhost:8080` (local dev) |
 | HUB_DATABASE_URL | PostgreSQL connection URL for Hub. Omit to use the same database as Formbricks.    | optional | Same as Formbricks `DATABASE_URL` (shared database) |
 
+#### Hub 0.15 taxonomy policy callback
+
+`GET /api/v1/hub/taxonomy-policy` lets Hub read the current owning organization's AI opt-in and the
+6.2 Topics entitlement (`feedbackDirectories`). It authenticates a dedicated machine token before any
+lookup, returns `enabled: false` for missing/archived datasets or disabled/unlicensed organizations,
+and never caches responses. It does not change the existing 6.2 Topics license policy or introduce the
+6.3 Topic add-on.
+
+| Variable | Description | Required | Default |
+| --- | --- | --- | --- |
+| TAXONOMY_ORGANIZATION_POLICY_TOKEN | Dedicated random secret shared by the web app and Hub API/worker. Do not reuse Hub API or taxonomy service tokens. | optional for the web app; required when upgrading taxonomy to Hub 0.15 | unset |
+
+Deploy this callback-capable 6.2 image and the matching token before Hub 0.15. Configure Hub's
+`TAXONOMY_ORGANIZATION_POLICY_URL` with the internal Formbricks URL ending in
+`/api/v1/hub/taxonomy-policy`, and set the same token on both API and worker. In Helm, supply web
+`deployment.env` and Hub `hub.env` through Secret references. The existing chart passes these values
+through without requiring a chart upgrade. Docker Compose forwards the dedicated token to web and
+Hub. For development, set a private host address reachable from the Hub containers;
+`host.docker.internal` is not an accepted plain-HTTP policy host. Plain HTTP callbacks
+must use an internal service name or private/loopback address; use HTTPS for a public callback.
+
+Missing/invalid callback credentials do not authorize work. A missing web token returns 503;
+unavailable policy or an unknown dataset pauses Hub processing rather than bypassing organization
+AI opt-in. Verify the callback, Hub schema/River migrations, and active-history preflight before
+starting new processing. This backport has no database migration and does not upgrade bundled Hub
+or taxonomy images automatically.
+
 #### SpiceDB Authorization
 
 These variables define the supported SpiceDB client contract. Formbricks v6 requires SpiceDB by default

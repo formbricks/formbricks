@@ -6,6 +6,9 @@ x-hub-runtime-environment: &hub-runtime-environment
   TAXONOMY_SERVICE_URL: ${TAXONOMY_SERVICE_URL:-}
   TAXONOMY_SERVICE_TOKEN: ${TAXONOMY_SERVICE_TOKEN:-}
   HUB_INTERNAL_API_TOKEN: ${HUB_INTERNAL_API_TOKEN:-}
+  # Hub 0.15 requires the callback-capable web image and this dedicated shared token.
+  TAXONOMY_ORGANIZATION_POLICY_URL: ${TAXONOMY_ORGANIZATION_POLICY_URL:-http://formbricks:3000/api/v1/hub/taxonomy-policy}
+  TAXONOMY_ORGANIZATION_POLICY_TOKEN: ${TAXONOMY_ORGANIZATION_POLICY_TOKEN:-}
 
 x-environment: &environment
   environment: &app-environment
@@ -47,6 +50,7 @@ x-environment: &environment
 
     # Formbricks Hub (port 8080): API key required. Use e.g. openssl rand -hex 32
     HUB_API_KEY: ${HUB_API_KEY:-}
+    TAXONOMY_ORGANIZATION_POLICY_TOKEN: ${TAXONOMY_ORGANIZATION_POLICY_TOKEN:-}
 
     # Taxonomy service credentials are consumed by Hub/taxonomy only. Keep these
     # empty here so a shared docker/.env file cannot leak them into the web app.

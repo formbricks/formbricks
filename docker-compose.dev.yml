@@ -244,6 +244,9 @@ services:
     volumes: *hub-volumes
     environment: &hub-runtime-environment
       API_KEY: ${HUB_API_KEY:-dev-api-key}
+      # For Hub 0.15, set a private host address reachable from these containers.
+      TAXONOMY_ORGANIZATION_POLICY_URL: ${TAXONOMY_ORGANIZATION_POLICY_URL:-}
+      TAXONOMY_ORGANIZATION_POLICY_TOKEN: ${TAXONOMY_ORGANIZATION_POLICY_TOKEN:-}
       DATABASE_URL: ${HUB_DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/hub?sslmode=disable}
       # Explicit Postgres env so migrations and any libpq fallback use the service host, not localhost
       PGHOST: postgres
