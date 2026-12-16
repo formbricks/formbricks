@@ -81,6 +81,7 @@ const globalForAuthorization = globalThis as unknown as {
   formbricksAuthorizationContext: AsyncLocalStorage<TAuthorizationContext> | undefined;
   formbricksAuthorizationPageSurfaceSlot: (() => TPageSurfaceSlot) | undefined;
   formbricksMcpReachOutcomes: AsyncLocalStorage<TMcpReachOutcome> | undefined;
+  formbricksAuthorizationDecisionMemo: (() => Map<string, Promise<boolean>>) | undefined;
 };
 
 const authorizationContext =
@@ -107,6 +108,17 @@ const getPageSurfaceSlot =
   reactCache((): TPageSurfaceSlot => ({ context: null }));
 
 globalForAuthorization.formbricksAuthorizationPageSurfaceSlot = getPageSurfaceSlot;
+
+/**
+ * One `can()` decision memo per React request scope (ENG-7991), keyed by actor, action and resource.
+ * Like the page slot it lives only as long as one render pass, and never across requests: a stale
+ * decision would be a security bug, the same reason `resolvers.ts` never caches across requests.
+ */
+const getDecisionMemoSlot =
+  globalForAuthorization.formbricksAuthorizationDecisionMemo ??
+  reactCache((): Map<string, Promise<boolean>> => new Map());
+
+globalForAuthorization.formbricksAuthorizationDecisionMemo = getDecisionMemoSlot;
 
 /**
  * Whether React is holding a request scope we can hang the `page` surface on.
@@ -233,6 +245,22 @@ export const withAuthorizationSurface = async <T>(
 export const recordAuthorizationCheckIssued = (): void => {
   const context = getActiveContext();
   if (context) context.checksIssued += 1;
+};
+
+/**
+ * The current request's `can()` decision memo, or `null` when decisions must not be memoized:
+ *
+ * - Outside a React request scope (scripts, tests, route handlers), where `cache()` does not memoize,
+ *   so behaviour stays exactly as it was.
+ * - Inside an explicit `AsyncLocalStorage` boundary (API, MCP, feedback gateway). Those surfaces are
+ *   where grants are written, and an MCP check records its grant's reach on every call
+ *   (`runRecordingMcpReach`), which a memoized answer would skip. Only the server render (`page`, or
+ *   no surface at all) memoizes, and nothing on that path changes a grant.
+ */
+export const getRequestDecisionMemo = (): Map<string, Promise<boolean>> | null => {
+  if (authorizationContext.getStore()) return null;
+  const memo = getDecisionMemoSlot();
+  return memo === getDecisionMemoSlot() ? memo : null;
 };
 
 /** The number of central authorization operations in the current surface, or `null` outside one. */
