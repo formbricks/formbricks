@@ -428,6 +428,10 @@ const GOOGLE_TOKENINFO_URL = "https://www.googleapis.com/oauth2/v1/tokeninfo";
 /**
  * Verifies that the access token is still valid and not revoked (e.g. user removed app access).
  * Returns true if token is valid, false if invalid/revoked.
+ *
+ * A check that times out rejects instead: a refresh would save the integration as this caller loaded
+ * it, which could undo a mapping change or a disconnect saved meanwhile, and a hung Google would likely
+ * hang the refresh too.
  */
 const isAccessTokenValid = async (accessToken: string): Promise<boolean> => {
   try {
@@ -435,7 +439,8 @@ const isAccessTokenValid = async (accessToken: string): Promise<boolean> => {
       signal: AbortSignal.timeout(GOOGLE_REQUEST_TIMEOUT_MS),
     });
     return res.ok;
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") throw error;
     return false;
   }
 };

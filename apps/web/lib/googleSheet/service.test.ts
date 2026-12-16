@@ -11,6 +11,7 @@ import {
   GOOGLE_SHEET_INTEGRATION_INSUFFICIENT_SCOPES,
   GOOGLE_SHEET_INTEGRATION_INVALID_GRANT,
 } from "@/lib/googleSheet/constants";
+import { createOrUpdateIntegration } from "@/lib/integration/service";
 
 vi.mock("@/lib/integration/service", () => ({ createOrUpdateIntegration: vi.fn() }));
 
@@ -81,6 +82,9 @@ const sheetsMock = vi.hoisted(() => ({
 
 const spreadsheetsGetMock = vi.hoisted(() => vi.fn());
 const googleClientOptions = vi.hoisted(() => ({ oAuth2: vi.fn(), sheets: vi.fn() }));
+const refreshAccessTokenMock = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ credentials: { access_token: "refreshed-token", expiry_date: 0 } })
+);
 
 vi.mock("googleapis", () => ({
   google: {
@@ -90,6 +94,7 @@ vi.mock("googleapis", () => ({
           googleClientOptions.oAuth2(options);
         }
         setCredentials() {}
+        refreshAccessToken = refreshAccessTokenMock;
       },
     },
     sheets: (options: unknown) => {
@@ -283,6 +288,22 @@ describe("writeData", () => {
     expect(googleClientOptions.sheets).toHaveBeenCalledWith(
       expect.objectContaining({ timeout: GOOGLE_REQUEST_TIMEOUT_MS })
     );
+  });
+
+  // ENG-3765: a refresh saves the integration as this job loaded it, so a timed-out check must not start
+  // one: it could put back a mapping or a connection the owner changed meanwhile.
+  test("fails the write when the token check times out, without refreshing or saving the integration", async () => {
+    refreshAccessTokenMock.mockClear();
+    vi.mocked(createOrUpdateIntegration).mockClear();
+    vi.mocked(fetch).mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError"));
+
+    await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"])).rejects.toThrow(
+      "The operation timed out."
+    );
+
+    expect(refreshAccessTokenMock).not.toHaveBeenCalled();
+    expect(createOrUpdateIntegration).not.toHaveBeenCalled();
+    expect(sheetsMock.append).not.toHaveBeenCalled();
   });
 
   test("resolves only after both writes have completed", async () => {
