@@ -16,7 +16,7 @@ import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/
  * first read-only scope family. Same shape as the ENG-6581 dashboards suite, with one difference that
  * matters: there is no `audience:write`, so a client holding only write scopes gains nothing.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in.
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`).
  */
 const runResourceGrant = () => grantAudienceScope.run!(migrationContext);
 const runClientGrant = () => grantAudienceScopeToClients.run!(migrationContext);

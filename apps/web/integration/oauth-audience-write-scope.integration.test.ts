@@ -15,7 +15,7 @@ import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/
  * write scope the contact tools added to the once read-only `audience` family. Same shape as the ENG-6581
  * dashboards suite: write goes only to clients that hold a write scope.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in.
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`).
  */
 const runResourceGrant = () => grantAudienceWriteScope.run!(migrationContext);
 const runClientGrant = () => grantAudienceWriteScopeToClients.run!(migrationContext);

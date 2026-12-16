@@ -72,8 +72,7 @@ describe("management response creates with an already-claimed display (ENG-2241)
   test("v2 answers the uniform display not-found and leaves the display with its response", async () => {
     const { workspaceId, surveyId, claimedDisplayId, ownerId } = await seed();
 
-    // Parsed with the route's own schema, so the fixture is the shape the route would hand over (this
-    // directory is outside the typecheck).
+    // Parsed with the route's own schema, so the fixture is the shape the route would hand over.
     const result = await createV2ManagementResponse(
       workspaceId,
       ZV2ManagementResponseInput.parse({ surveyId, displayId: claimedDisplayId, finished: true, data: {} })

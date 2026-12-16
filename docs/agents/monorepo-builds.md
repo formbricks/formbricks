@@ -57,8 +57,9 @@ union equals the original configuration plus every `.next/types` validation file
 SDK globals and test matchers stay visible to each scope; the two explicit negative compile tests run
 in every scope. Assign a new source directory to a scope when extending the original configuration.
 
-`apps/web/integration/` is a sixth source scope with its own `integration/tsconfig.json`, kept out of
-`apps/web/tsconfig.json` so `next build` never sees it. Type-aware lint finds that tsconfig too. Three
+`apps/web/integration/` is the sixth source scope. `apps/web/tsconfig.json` keeps excluding it so
+`next build` never sees it, so type-aware lint and editors find it through `integration/tsconfig.json`,
+which extends the app's for the `@/` mapping. Keep its `include` in step with the scope's. Three
 integration files type against the Boolean-`emailVerified` test client that
 `integration/gen-boolean-client.mjs` generates into the gitignored `packages/database/generated/prisma-test`,
 so both `@formbricks/web#typecheck` and `//#lint:code` depend on the `@formbricks/web#integration:client`

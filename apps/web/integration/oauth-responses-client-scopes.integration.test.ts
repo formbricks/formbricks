@@ -16,7 +16,7 @@ import { eng3470GrantResponsesScopesToClients } from "../../../packages/database
  * the consent prompt for one, so widening it would grant respondent data silently), and must not touch
  * `clientCredentialsScopes`.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in, the same shape
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`), the same shape
  * the ENG-2862 suite uses.
  */
 const runGrant = () => eng3470GrantResponsesScopesToClients.run!(migrationContext);

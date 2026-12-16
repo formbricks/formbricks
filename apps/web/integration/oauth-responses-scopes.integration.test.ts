@@ -23,7 +23,7 @@ import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/
  * broken `UPDATE`, and the sibling seed test only proves the *literal lists* agree, not that an already
  * upgraded row is repaired.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in, the same shape
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`), the same shape
  * the credential-backfill and repair-account-issuer tests use.
  */
 const runGrant = () => eng2862GrantResponsesScopes.run!(migrationContext);

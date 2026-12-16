@@ -108,8 +108,7 @@ describe("management response creates on a saturated pool (ENG-3722)", () => {
     const { workspaceId, surveyId, quotaId, contactId } = await seed();
     const loggedError = vi.spyOn(logger, "error");
 
-    // Parsed with the route's own schema, so the fixture is the shape the route would hand over (this
-    // directory is outside the typecheck).
+    // Parsed with the route's own schema, so the fixture is the shape the route would hand over.
     const result = await createV2ManagementResponse(
       workspaceId,
       ZV2ManagementResponseInput.parse({ surveyId, userId: USER_ID, finished: false, data: {} })

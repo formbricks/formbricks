@@ -13,7 +13,7 @@ import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/
  * the write scope the contact directory tools added to the once read-only `organization` family. Same
  * shape as the `audience:write` suite: write goes only to clients that hold a write scope.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in.
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`).
  */
 const runResourceGrant = () => grantOrganizationWriteScope.run!(migrationContext);
 const runClientGrant = () => grantOrganizationWriteScopeToClients.run!(migrationContext);

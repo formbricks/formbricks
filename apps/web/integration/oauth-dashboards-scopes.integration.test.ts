@@ -19,7 +19,7 @@ import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/
  * Both failures they prevent are silent — a resource row that intersects the scopes away, or a client
  * registration that makes `/authorize` answer `invalid_scope` — so only a real `UPDATE` can show them.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in, the same shape the
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`), the same shape the
  * ENG-2862 and ENG-3470 suites use.
  */
 const runResourceGrant = () => grantDashboardsScopes.run!(migrationContext);

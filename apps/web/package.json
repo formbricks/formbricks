@@ -18,7 +18,7 @@
     "test:coverage": "dotenv -e ../../.env -- vitest run --coverage",
     "formbricks-file:schema": "vitest run --project unit modules/survey/formbricks-file/envelope.test.ts --update",
     "integration:client": "node integration/gen-boolean-client.mjs",
-    "test:integration": "node integration/gen-boolean-client.mjs && dotenv -e ../../.env -- vitest run --config vitest.integration.config.mts",
+    "test:integration": "pnpm integration:client && dotenv -e ../../.env -- vitest run --config vitest.integration.config.mts",
     "generate-api-specs": "./scripts/openapi/generate.sh",
     "merge-client-endpoints": "tsx ./scripts/openapi/merge-client-endpoints.ts",
     "generate-and-merge-api-specs": "pnpm run generate-api-specs && pnpm run merge-client-endpoints",
