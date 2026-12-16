@@ -26,6 +26,19 @@ vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({
   retainKitReferencedFiles: vi.fn(async () => new Set()),
 }));
 
+// The audit store is configured only where the audit test turns it on: without it, an erasure request
+// refuses to run while audit rows exist, as on a deployment with no audit store.
+const auditBucket = vi.hoisted(() => ({ value: undefined as string | undefined }));
+vi.mock("@/lib/constants", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/constants")>();
+  return {
+    ...actual,
+    get EMAIL_SEND_AUDIT_BUCKET() {
+      return auditBucket.value;
+    },
+  };
+});
+
 // Keep the real erasure write, but let a test fail one call to prove the transaction rolls back.
 vi.mock("@/modules/email/lib/email-audit-maintenance", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/email/lib/email-audit-maintenance")>();
@@ -328,15 +341,22 @@ describe("survey reset (real Postgres)", () => {
       actorKind: "system",
       responseId,
     });
+    auditBucket.value = "test-email-audit-bucket";
     await prisma.outboundEmailAudit.createMany({
       data: [auditFor(responseIds[0]), auditFor(responseIds[2]), auditFor(otherResponse.id)],
     });
 
-    await deleteResponsesAndDisplaysForSurvey(surveyId);
-
-    const audits = await prisma.outboundEmailAudit.findMany({
-      select: { responseId: true, erasureRequestedAt: true },
-    });
+    let audits: { responseId: string | null; erasureRequestedAt: Date | null }[];
+    try {
+      await deleteResponsesAndDisplaysForSurvey(surveyId);
+      audits = await prisma.outboundEmailAudit.findMany({
+        select: { responseId: true, erasureRequestedAt: true },
+      });
+    } finally {
+      // resetDb does not truncate the audit table.
+      await prisma.outboundEmailAudit.deleteMany();
+      auditBucket.value = undefined;
+    }
     const requested = (responseId: string) =>
       audits.find((audit) => audit.responseId === responseId)?.erasureRequestedAt;
     expect(requested(responseIds[0])).toBeInstanceOf(Date);
