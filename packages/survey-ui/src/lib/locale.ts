@@ -90,6 +90,9 @@ const subscribe = (listener: () => void): (() => void) => {
   };
 };
 
+/** How many mounted date questions listen for registrations. For tests. */
+export const countDateFnsLocaleListeners = (): number => listeners.size;
+
 /**
  * What the date question shows for a locale's registry entry: the locale once loaded, English once it
  * failed, and, while it is still on its way (a mid-survey language switch), the locale shown last

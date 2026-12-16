@@ -4,7 +4,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { de, enUS, es, fr, it as itLocale } from "date-fns/locale";
 import { describe, expect, test } from "vitest";
-import { registerDateFnsLocale, useDateFnsLocale } from "./locale";
+import { countDateFnsLocaleListeners, registerDateFnsLocale, useDateFnsLocale } from "./locale";
 
 // Only English is bundled (ENG-7994): the date question renders through this hook, which has to re-render
 // when an on-demand locale lands and must not flash English while a newly chosen one is on its way. The
@@ -55,13 +55,15 @@ describe("useDateFnsLocale", () => {
     expect(result.current).toBe(itLocale);
   });
 
+  // Read off the listener set: an unmounted hook cannot render again, so its output would pass whether
+  // or not the subscription leaked.
   test("stops listening once unmounted", () => {
-    const { result, unmount } = renderHook(() => useDateFnsLocale("ro-RO"));
-    const shownBeforeUnmount = result.current;
+    const listenersBefore = countDateFnsLocaleListeners();
+    const { unmount } = renderHook(() => useDateFnsLocale("ro-RO"));
+    expect(countDateFnsLocaleListeners()).toBe(listenersBefore + 1);
+
     unmount();
 
-    act(() => registerDateFnsLocale("ro", null));
-
-    expect(result.current).toBe(shownBeforeUnmount);
+    expect(countDateFnsLocaleListeners()).toBe(listenersBefore);
   });
 });
