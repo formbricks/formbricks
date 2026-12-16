@@ -33,6 +33,30 @@ describe("useDraftTranslations", () => {
     expect(result.current[0]).toEqual({ headline: "", subheader: "Untertitel" });
   });
 
+  test("drafts survive the editor handing over a new survey object while the modal is open (ENG-8257)", () => {
+    const { result, rerender } = renderDrafts({ open: true, strings: surveyStrings(), languageCode: "ar" });
+    // Translate with AI answered.
+    act(() => result.current[1]((drafts) => ({ ...drafts, headline: "مرحبا", subheader: "عنوان فرعي" })));
+
+    // The draft autosave adopted the private segment: same strings, new objects.
+    rerender({ open: true, strings: surveyStrings(), languageCode: "ar" });
+
+    expect(result.current[0]).toEqual({ headline: "مرحبا", subheader: "عنوان فرعي" });
+  });
+
+  test("a string the survey gains while the modal is open gets a draft, and the others are kept", () => {
+    const { result, rerender } = renderDrafts({ open: true, strings: surveyStrings(), languageCode: "ar" });
+    act(() => result.current[1]((drafts) => ({ ...drafts, headline: "مرحبا" })));
+
+    rerender({
+      open: true,
+      strings: [...surveyStrings(), translatableString("button", { ar: "التالي" })],
+      languageCode: "ar",
+    });
+
+    expect(result.current[0]).toEqual({ headline: "مرحبا", subheader: "", button: "التالي" });
+  });
+
   test("reopening the modal starts again from the survey, dropping drafts that were never saved", () => {
     const { result, rerender } = renderDrafts({ open: true, strings: surveyStrings(), languageCode: "ar" });
     act(() => result.current[1]((drafts) => ({ ...drafts, headline: "مرحبا" })));
