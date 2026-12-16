@@ -8,6 +8,7 @@ import {
   setupDashboard,
   waitForOutboxDelivered,
 } from "./utils/dashboards";
+import { createHubRecords, deleteHubTenant, isHubAndCubeReachable } from "./utils/hub";
 
 // ENG-6896 user stories, "Dashboard viewer role": a Dashboard viewer lands on the dashboards of the
 // workspaces its teams can access, is kept out of the rest of the product, reads charts and cannot edit a
@@ -78,6 +79,13 @@ test.describe("Dashboard viewer", () => {
 // ENG-7472 / ENG-7478 / ENG-7484 (Dashboard Access Control): a team dashboard limit, a page team limit and
 // a dataset's Dashboard Viewer access narrow what a Dashboard Viewer sees; an owner checks it with View as.
 test.describe("Dashboard Viewer access", () => {
+  let seededDatasetId: string | undefined;
+
+  test.afterEach(async () => {
+    if (seededDatasetId) await deleteHubTenant(seededDatasetId);
+    seededDatasetId = undefined;
+  });
+
   test("a viewer sees only what their limits and attributes allow, and an owner views as them", async ({
     page,
     users,
@@ -138,6 +146,23 @@ test.describe("Dashboard Viewer access", () => {
         attributeKeyId: region.id,
       },
     });
+    // With a live record check, an empty dataset replaces the restricted view with the no-match
+    // screen. Give the viewer a matching record so the locked chips stay visible after that check.
+    if (await isHubAndCubeReachable()) {
+      seededDatasetId = setup.feedbackDirectoryId;
+      await createHubRecords([
+        {
+          tenant_id: seededDatasetId,
+          submission_id: "web-response",
+          source_type: "formbricks",
+          source_id: setup.dashboardId,
+          source_name: "Web",
+          field_id: "rating",
+          field_type: "rating",
+          value_number: 4,
+        },
+      ]);
+    }
     for (const id of [setup.dashboardId, hidden.id, setup.teamId, managers.id]) {
       await waitForOutboxDelivered(id);
     }
