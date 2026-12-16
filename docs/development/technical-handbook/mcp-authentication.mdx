@@ -43,6 +43,11 @@ Fetching a URL a caller chose is an SSRF and DoS surface, so four things bound i
   revalidated with `ETag` after 60 minutes. If the origin is down the client is refused; stale copies are
   not served.
 
+CIMD needs outbound `https` from every replica to the vendors' hosts (`claude.ai`, `chatgpt.com`,
+`vscode.dev`, plus any listed in `MCP_CIMD_ALLOWED_CLIENT_IDS`). The transport connects directly and ignores
+`HTTPS_PROXY`, and it fails closed: if a document can't be fetched, that client's authorization is refused
+until it can. An instance without that egress should expect Claude and ChatGPT to fail where DCR used to work.
+
 A CIMD client has no owner and is stored like an anonymous one, so the cleanup job below also removes it
 after 7 days without consent; it is fetched again on its next authorization. The consent page shows the
 `client_id` host next to the redirect host, so the user sees who is asking. Better Auth matches a

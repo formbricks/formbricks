@@ -22,7 +22,7 @@ import { createExactAllowlist } from "./mcp-exact-allowlist";
  * (Claude Code, VS Code) receive their code.
  *
  * The documents below were read from the vendors on 2026-12-16 and each registers through the real plugin
- * (mcp-cimd-real-documents.test.ts keeps a copy). Cursor (`https://cursor.com/oauth/mcp-client.json`) and
+ * (the fixtures in mcp-cimd-test-utils.ts keep a copy). Cursor (`https://cursor.com/oauth/mcp-client.json`) and
  * Grok (`https://grok.com/oauth/mcp-client.json`) publish documents too, but each lists a redirect on
  * another origin (Cursor's names grok.com and www.cursor.com; Grok's names console.x.ai), which origin
  * binding refuses. They are not listed, and an operator cannot add them.

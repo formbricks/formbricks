@@ -707,7 +707,6 @@ describe("consent → token with PKCE and the MCP audience", () => {
     expect([claims.aud].flat()).toContain(resource);
     expect(claims.azp).toBe(clientId);
 
-    // A wrong verifier does not get a token for the same code.
     expect(transport.calls.every((url) => url === clientId)).toBe(true);
   });
 });
