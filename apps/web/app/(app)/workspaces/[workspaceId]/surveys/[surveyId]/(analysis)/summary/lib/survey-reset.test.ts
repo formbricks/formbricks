@@ -38,29 +38,20 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 const makeResetTx = ({
   survey = resetSurveyRow([fileUploadElement]),
   batches,
-  remaining = [],
   tenants = ["dir-a", "dir-b"],
 }: {
   survey?: TResetSurveyRow | null;
-  /** What each `DELETE` batch returns, in order; once they run out, a batch is empty. */
+  /** What each batch picks, in order; once they run out, a batch picks nothing. */
   batches: TDeletedRow[][];
-  /** What each "any response left past the cursor?" check answers, in order; then `false`. */
-  remaining?: boolean[];
   tenants?: string[];
 }) => {
-  const batchQueue = batches.map((batch) =>
-    batch.map((row) => ({ createdAt: "2026-01-01 00:00:00", ...row }))
-  );
-  const remainingQueue = [...remaining];
-  let surveyRead = false;
-  const queryRaw = vi.fn(async (strings: TemplateStringsArray) => {
-    if (!surveyRead) {
-      surveyRead = true;
-      return survey ? [survey] : [];
-    }
-    if (strings.join("?").includes("EXISTS")) return [{ remaining: remainingQueue.shift() ?? false }];
-    return batchQueue.shift() ?? [];
-  });
+  const queryRaw = vi.fn().mockResolvedValueOnce(survey ? [survey] : []);
+  for (const batch of batches) {
+    queryRaw.mockResolvedValueOnce(
+      batch.map((row) => ({ createdAt: "2026-01-01 00:00:00", deleted: true, ...row }))
+    );
+  }
+  queryRaw.mockResolvedValue([]);
   let nextId = 0;
   return {
     $queryRaw: queryRaw,
@@ -113,27 +104,31 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
         ? { data: { [fileUploadElement.id]: [scopedUrl(fileUploadElement.id, "a.png")] } }
         : {}),
     }));
-    const secondBatch = [{ id: "late-1", data: { [fileUploadElement.id]: [storageUrl("flat.png")] } }];
+    const secondBatch = [
+      {
+        id: "late-1",
+        createdAt: "2026-01-01 00:01:00",
+        data: { [fileUploadElement.id]: [storageUrl("flat.png")] },
+      },
+    ];
     const tx = makeResetTx({ batches: [firstBatch, secondBatch] });
 
     await expect(runReset(tx)).resolves.toEqual({ deletedResponsesCount: 501, deletedDisplaysCount: 2 });
 
     // KEY SHARE, not UPDATE: it waits for a workspace/organization/survey delete but never for a response
-    // insert. Then batched DELETEs whose RETURNING rows are the whole cleanup set, until one is empty
-    // and no response is left past the cursor.
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(5);
+    // insert. Then batched DELETEs whose rows are the whole cleanup set, until the keyset picks nothing.
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(4);
     expect(queryText(tx, 0)).toContain("FOR KEY SHARE OF s");
     expect(queryText(tx, 0)).not.toContain("FOR UPDATE");
     for (const call of [1, 2, 3]) {
       expect(queryText(tx, call)).toMatch(
-        /DELETE FROM "Response"[\s\S]*ORDER BY "created_at", "id"[\s\S]*LIMIT \?[\s\S]*ORDER BY "created_at", "id"/
+        /WITH picked AS MATERIALIZED[\s\S]*ORDER BY "created_at", "id"[\s\S]*LIMIT \?[\s\S]*DELETE FROM "Response" r USING picked p/
       );
     }
-    expect(queryText(tx, 4)).toContain("EXISTS");
     // Keyset paging: the first batch starts at the beginning, each later one after the last row returned.
     expect(cursorValues(tx, 1)).toEqual([]);
     expect(cursorValues(tx, 2)).toEqual(["2026-01-01 00:00:49", "response-499"]);
-    expect(cursorValues(tx, 3)).toEqual(["2026-01-01 00:00:00", "late-1"]);
+    expect(cursorValues(tx, 3)).toEqual(["2026-01-01 00:01:00", "late-1"]);
 
     const deletedIds = [...firstBatch, ...secondBatch].map((row) => row.id);
     expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith({ responseIds: deletedIds }, tx);
@@ -164,20 +159,26 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
     const tx = makeResetTx({ batches: [deletedRows(2, "a"), deletedRows(1, "b")] });
 
     await expect(runReset(tx)).resolves.toMatchObject({ deletedResponsesCount: 3 });
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(5);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(4);
   });
 
-  test("keeps deleting after an empty batch while responses remain past the cursor", async () => {
-    // A concurrent delete took every row the second batch picked; more are left behind them.
+  test("passes over a picked row a concurrent delete already took, and pages past it", async () => {
     const tx = makeResetTx({
-      batches: [deletedRows(2, "a"), [], deletedRows(1, "b")],
-      remaining: [true],
+      batches: [
+        [
+          { id: "a-0", data: {} },
+          { id: "gone", createdAt: "2026-01-01 00:00:05", deleted: false, data: null },
+        ],
+        [{ id: "b-0", createdAt: "2026-01-01 00:00:09", data: {} }],
+      ],
     });
 
-    await expect(runReset(tx)).resolves.toMatchObject({ deletedResponsesCount: 3 });
-    // survey, a, empty, check (true), b, empty, check (false)
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(7);
-    expect(cursorValues(tx, 4)).toEqual(cursorValues(tx, 2));
+    await expect(runReset(tx)).resolves.toMatchObject({ deletedResponsesCount: 2 });
+
+    expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith({ responseIds: ["a-0", "b-0"] }, tx);
+    expect(queuedHubRows(tx).flatMap((row) => row.responseIds)).toEqual(["a-0", "b-0"]);
+    // The cursor is the last row picked, taken or not.
+    expect(cursorValues(tx, 2)).toEqual(["2026-01-01 00:00:05", "gone"]);
   });
 
   test("drains the queued files only after the transaction commits", async () => {

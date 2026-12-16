@@ -48,9 +48,9 @@ type TResetSurvey = {
  *
  * The responses go in batches, paged by a `(createdAt, id)` keyset on `@@index([surveyId, createdAt, id])`:
  * the rows earlier batches deleted stay in that index until the transaction commits, so re-reading from
- * the start would walk past all of them on every batch. A batch that comes back short or empty because a
- * concurrent delete took its rows is not the end: the reset stops only once no response is left past the
- * cursor. A response committed behind the cursor survives the reset, untouched.
+ * the start would walk past all of them on every batch. It stops once the keyset picks nothing. Keyset
+ * paging means a response that lands behind the cursor while the reset runs survives it untouched: one
+ * committed with an earlier `createdAt`, or one whose `createdAt` an update moves back before it is picked.
  *
  * The survey is held `FOR KEY SHARE` first. That conflicts with the `FOR UPDATE` a workspace,
  * organization or survey delete takes on its surveys before it marks the audit and cascades the
@@ -80,31 +80,29 @@ const deleteResetResponses = async (
     const afterCursor = cursor
       ? Prisma.sql`AND ("created_at", "id") > (${cursor.createdAt}::timestamp(3), ${cursor.id})`
       : Prisma.empty;
-    // Sorted by the database, so the last row is the cursor under the same collation the keyset uses.
-    const batch = await tx.$queryRaw<(TResetCursor & { data: unknown })[]>`
-      WITH deleted AS (
-        DELETE FROM "Response"
-        WHERE "id" IN (
-          SELECT "id" FROM "Response"
-          WHERE "surveyId" = ${surveyId} ${afterCursor}
-          ORDER BY "created_at", "id"
-          LIMIT ${RESET_DELETE_BATCH_SIZE}
-        )
-        RETURNING "id", "data", "created_at"
+    // `picked` is the keyset page as ordered by the index, and the cursor is its last row: not the
+    // `RETURNING` values, which a concurrent update of `created_at` can move ahead and so skip rows. A
+    // picked row a concurrent delete already took comes back with `deleted` false and is passed over.
+    const batch = await tx.$queryRaw<(TResetCursor & { data: unknown; deleted: boolean })[]>`
+      WITH picked AS MATERIALIZED (
+        SELECT "id", "created_at" FROM "Response"
+        WHERE "surveyId" = ${surveyId} ${afterCursor}
+        ORDER BY "created_at", "id"
+        LIMIT ${RESET_DELETE_BATCH_SIZE}
+      ),
+      deleted AS (
+        DELETE FROM "Response" r USING picked p WHERE r."id" = p."id"
+        RETURNING r."id", r."data"
       )
-      SELECT "id", "data", "created_at"::text AS "createdAt" FROM deleted ORDER BY "created_at", "id"
+      SELECT p."id", p."created_at"::text AS "createdAt", d."data", d."id" IS NOT NULL AS "deleted"
+      FROM picked p LEFT JOIN deleted d ON d."id" = p."id"
+      ORDER BY p."created_at", p."id"
     `;
     const last = batch.at(-1);
-    if (!last) {
-      // Empty also when a concurrent delete removed every row this batch picked: look past them.
-      const [{ remaining }] = await tx.$queryRaw<{ remaining: boolean }[]>`
-        SELECT EXISTS (SELECT 1 FROM "Response" WHERE "surveyId" = ${surveyId} ${afterCursor}) AS "remaining"
-      `;
-      if (remaining) continue;
-      break;
-    }
+    if (!last) break;
     cursor = { createdAt: last.createdAt, id: last.id };
-    for (const { id, data } of batch) {
+    for (const { id, data, deleted } of batch) {
+      if (!deleted) continue;
       responseIds.push(id);
       // One push per URL: spreading into one call throws past ~125k arguments, and forged answers can
       // carry 10,000 URLs each.

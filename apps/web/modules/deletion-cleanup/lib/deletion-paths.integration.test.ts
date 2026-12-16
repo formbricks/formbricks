@@ -362,6 +362,43 @@ describe("survey reset (real Postgres)", () => {
     expect(queued.flatMap((row) => row.responseIds).sort()).toEqual([...allIds].sort());
   });
 
+  test("deletes every response even when a concurrent update moves one of its batch's createdAt forward", async () => {
+    const { surveyId } = await setup(600);
+    // The first row the keyset picks: createMany gave every row the same createdAt, so the lowest id.
+    const [first] = await prisma.response.findMany({
+      where: { surveyId },
+      orderBy: { id: "asc" },
+      take: 1,
+      select: { id: true },
+    });
+    let releaseUpdate = () => {};
+    const updateReleased = new Promise<void>((resolve) => (releaseUpdate = resolve));
+    let signalUpdated = () => {};
+    const updated = new Promise<void>((resolve) => (signalUpdated = resolve));
+    // Holds the row with its createdAt moved far ahead (the v2 management API can write it), so the
+    // reset's first batch waits on it and then deletes it with the new value.
+    const mover = prisma.$transaction(
+      async (tx) => {
+        await tx.response.update({ where: { id: first.id }, data: { createdAt: new Date("2100-01-01") } });
+        signalUpdated();
+        await updateReleased;
+      },
+      { timeout: 15_000 }
+    );
+    await updated;
+
+    const reset = deleteResponsesAndDisplaysForSurvey(surveyId);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    } finally {
+      releaseUpdate();
+    }
+    await mover;
+
+    await expect(reset).resolves.toMatchObject({ deletedResponsesCount: 600 });
+    expect(await prisma.response.count({ where: { surveyId } })).toBe(0);
+  });
+
   test("marks the email audit of exactly the responses it deleted", async () => {
     const { surveyId, otherSurveyId, responseIds } = await setup(3);
     const [otherResponse] = await prisma.response.findMany({
