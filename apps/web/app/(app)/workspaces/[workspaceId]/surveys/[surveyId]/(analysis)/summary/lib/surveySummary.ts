@@ -1250,8 +1250,10 @@ export const getSurveySummary = reactCache(
 
       // ENG-3754: each batch is folded into the summary and let go, so memory holds one batch, the
       // counts and the samples, never every response. A filtered summary counts each batch's displays
-      // before the next fetch: the count is one row per matching response, so the batch counts add up
-      // to the same total as one query over every id.
+      // right after reading that batch, before the next fetch: the count is one row per matching
+      // response, so the batch counts add up to one query over every id. The rule: a display counts
+      // when its response was read into this summary. A response deleted mid-read stays counted, as
+      // it already does in the numerators.
       const isNotShown = createNotShownLookup(survey);
       const meta = createMetaAccumulator(survey);
       const dropOff = createDropOffAccumulator(survey, elements, isNotShown);

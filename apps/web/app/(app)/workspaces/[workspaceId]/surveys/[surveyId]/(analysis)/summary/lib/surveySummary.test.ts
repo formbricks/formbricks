@@ -1795,15 +1795,26 @@ describe("getResponsesForSummary", () => {
       ttc: {},
       finished: true,
     }));
-    vi.mocked(prisma.response.findMany).mockImplementation(createInMemoryResponseFindMany(rows) as never);
-    vi.mocked(getDisplayCountBySurveyId).mockImplementation(
-      async (_surveyId, filters) => (filters?.responseIds?.length ?? 0) * 2
-    );
+    // Records when each fetch starts and each count finishes, so the test fails if the ids are
+    // kept and counted later.
+    const events: string[] = [];
+    const findMany = createInMemoryResponseFindMany(rows);
+    const trackedFindMany: typeof findMany = async (args) => {
+      events.push("fetch");
+      return findMany(args);
+    };
+    vi.mocked(prisma.response.findMany).mockImplementation(trackedFindMany as never);
+    vi.mocked(getDisplayCountBySurveyId).mockImplementation(async (_surveyId, filters) => {
+      await Promise.resolve();
+      events.push("count done");
+      return (filters?.responseIds?.length ?? 0) * 2;
+    });
     vi.mocked(getQuotasSummary).mockResolvedValue([]);
     const createdAt = { min: new Date(start), max: new Date(start + 10_000_000) };
 
     const result = await getSurveySummary("survey-1", { finished: true, createdAt });
 
+    expect(events).toEqual(["fetch", "count done", "fetch", "count done"]);
     const calls = vi.mocked(getDisplayCountBySurveyId).mock.calls;
     expect(calls.map(([, filters]) => filters?.responseIds?.length)).toEqual([5000, 100]);
     expect(calls.every(([, filters]) => filters?.createdAt === createdAt)).toBe(true);
