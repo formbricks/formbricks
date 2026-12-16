@@ -5,11 +5,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { OutcomeBatchError } from "../lib/client";
+import { OutcomeBatchError, type setResponsesOutcomeBatch } from "../lib/client";
 import { useSetResponsesOutcome } from "./use-set-responses-outcome";
 
 const client = vi.hoisted(() => ({
-  setResponsesOutcomeBatch: vi.fn(),
+  setResponsesOutcomeBatch: vi.fn<typeof setResponsesOutcomeBatch>(),
 }));
 
 vi.mock("../lib/client", async (importOriginal) => ({

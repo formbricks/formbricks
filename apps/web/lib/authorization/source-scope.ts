@@ -218,6 +218,8 @@ const resolveResourceScope = async (resource: TAuthorizationResource): Promise<T
         : null;
     }
   }
+  // A type this switch doesn't know has no scope, which denies, as an unknown resource does.
+  return null;
 };
 
 /**

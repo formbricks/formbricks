@@ -28,6 +28,7 @@ import {
   getSegmentInWorkspace,
   getSegmentsByIds,
   hasReachablePrivateSegment,
+  lockSegmentsNestingSegmentInItsScope,
 } from "@/modules/ee/contacts/segments/lib/segments";
 
 /** The batched lookup's arguments, as the code under test builds them. */
@@ -51,6 +52,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   getSegmentInWorkspace: vi.fn(),
   getSegmentsByIds: vi.fn(),
   hasReachablePrivateSegment: vi.fn(),
+  lockSegmentsNestingSegmentInItsScope: vi.fn(),
 }));
 
 describe("checkForRecursiveSegmentFilter", () => {
@@ -1110,6 +1112,24 @@ describe("segment filter edit locks (ENG-7746)", () => {
     await lockSegmentForFilterEdit(tx, { segmentId: "s1", scopeId: "dir1", filters: nestsSegment("s2") });
     expect(calls[0]).toContain("pg_advisory_xact_lock");
     expect(calls[1]).toContain("FOR UPDATE");
-    expect(calls[2]).toContain("FOR KEY SHARE");
+    expect(calls.at(-1)).toContain("FOR KEY SHARE");
+  });
+
+  // ENG-7797: in a v3 edit's order, the segments that nest it are locked after the segment and before the
+  // segments it nests, so a survey attached to one of them meanwhile is seen by the write's re-check.
+  test("a filter edit locks the segments that nest it between its own row and the segments it nests", async () => {
+    const { calls, tx } = makeTx();
+    vi.mocked(lockSegmentsNestingSegmentInItsScope).mockImplementation(async () => {
+      calls.push("nesting-segments");
+      return [];
+    });
+
+    await lockSegmentForFilterEdit(tx, { segmentId: "s1", scopeId: "dir1", filters: nestsSegment("s2") });
+
+    expect(lockSegmentsNestingSegmentInItsScope).toHaveBeenCalledWith(tx, "s1");
+    expect(calls).toHaveLength(4);
+    expect(calls[1]).toContain("FOR UPDATE");
+    expect(calls[2]).toBe("nesting-segments");
+    expect(calls[3]).toContain("FOR KEY SHARE");
   });
 });

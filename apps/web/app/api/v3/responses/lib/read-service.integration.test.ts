@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { encodeKeysetCursor } from "@/app/api/v3/lib/keyset-cursor";
 import { resetDb } from "@/integration/reset-db";
 import { RESPONSE_COUNT_CAP } from "@/lib/response/count-cap";
@@ -46,7 +47,22 @@ const seedWorkspace = async (label: string) => {
     data: {
       name: `${label} Survey`,
       workspaceId: workspace.id,
-      blocks: [{ id: "blk", name: "Block", elements: [{ id: "q1", type: "openText", required: false }] }],
+      blocks: [
+        {
+          id: "blk",
+          name: "Block",
+          elements: [
+            {
+              id: "q1",
+              type: TSurveyElementTypeEnum.OpenText,
+              headline: { default: "Question" },
+              required: false,
+              inputType: "text",
+              charLimit: { enabled: false },
+            },
+          ],
+        },
+      ],
     },
   });
 

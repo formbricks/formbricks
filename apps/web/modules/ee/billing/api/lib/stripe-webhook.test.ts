@@ -68,6 +68,24 @@ const buildSetupCheckoutEvent = () => ({
   },
 });
 
+test("logs a signature failure without copying the provider's error message into logs", async () => {
+  const providerMessage = "invalid signature from request";
+  mocks.getStripeClient.mockReturnValue(stripeClient);
+  mocks.getStripeWebhookSecret.mockReturnValue("whsec_test");
+  mocks.constructEvent.mockImplementationOnce(() => {
+    throw new Error(providerMessage);
+  });
+
+  const result = await webhookHandler("body", "sig");
+
+  expect(result.status).toBe(400);
+  expect(mocks.loggerError).toHaveBeenCalledExactlyOnceWith(
+    { errName: "Error", errStack: expect.any(String) },
+    "Error in Stripe webhook handler"
+  );
+  expect(JSON.stringify(mocks.loggerError.mock.calls)).not.toContain(providerMessage);
+});
+
 describe("webhookHandler setup checkout upgrade", () => {
   beforeEach(() => {
     vi.clearAllMocks();

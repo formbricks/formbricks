@@ -106,7 +106,9 @@ describe("brand kit email sources", () => {
       "clkit00000000000000000000",
     ]);
 
-    expect([...usable.keys()].sort()).toEqual([germany.defaultBrandKitId, everywhere.id].sort());
+    expect([...usable.keys()].sort((a, b) => a.localeCompare(b))).toEqual(
+      [germany.defaultBrandKitId, everywhere.id].sort((a, b) => String(a).localeCompare(String(b)))
+    );
     expect(usable.get(germany.defaultBrandKitId!)?.email.footer).toBeNull();
   });
 });

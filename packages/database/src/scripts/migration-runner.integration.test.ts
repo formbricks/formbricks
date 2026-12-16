@@ -80,8 +80,10 @@ test.skipIf(!connection).each(["finishes", "throws"])(
   async (outcome) => {
     const aStarted = deferred();
     const releaseA = deferred();
+    let aSignal: AbortSignal | undefined;
     const runnerA = runDataMigration(
-      migration(async () => {
+      migration(async ({ signal }) => {
+        aSignal = signal;
         aStarted.resolve();
         await releaseA.promise;
         if (outcome === "throws") throw new Error("chunk failed after the takeover");
@@ -94,8 +96,13 @@ test.skipIf(!connection).each(["finishes", "throws"])(
     await runDataMigration(migration(() => Promise.resolve()));
     expect(await status()).toBe("applied");
 
+    // Release A only once its lock is marked lost, so it fails on the lost lock, not on a query racing
+    // its terminated connection.
+    await vi.waitFor(() => expect(aSignal?.aborted).toBe(true));
     releaseA.resolve();
-    await expect(runnerA).rejects.toThrow();
+    await expect(runnerA).rejects.toThrow(
+      outcome === "throws" ? "chunk failed after the takeover" : `Data migration ${ID} lost its lock.`
+    );
     expect(await status()).toBe("applied");
   },
   30_000

@@ -42,13 +42,17 @@ describe("User State Expiry Check Listener", () => {
     // Fast-forward time by 1 minute (60,000 ms)
     vi.advanceTimersByTime(60_000);
 
-    // Ensure config.update was called with extended expiry time
-    expect(mockConfig.update).toHaveBeenCalledWith({
-      user: {
-        data: { userId: mockUserId },
-        expiresAt: expect.any(Date) as Date,
+    // Ensure config.update was called with extended expiry time, kept in memory (not persisted) until
+    // pagehide saves it (ENG-3777)
+    expect(mockConfig.update).toHaveBeenCalledWith(
+      {
+        user: {
+          data: { userId: mockUserId },
+          expiresAt: expect.any(Date) as Date,
+        },
       },
-    });
+      false
+    );
   });
 
   test("should not update user state expiry if userId does not exist", () => {

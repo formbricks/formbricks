@@ -54,7 +54,7 @@ type Story = StoryObj<StoryProps>;
 
 // Interactive component wrapper to show current value
 const SliderWithValue = (args: StoryProps) => {
-  const [value, setValue] = useState(args.value || [50]);
+  const [value, setValue] = useState(args.value ?? [50]);
 
   return (
     <div className="w-80 space-y-4">

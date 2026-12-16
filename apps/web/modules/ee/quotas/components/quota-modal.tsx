@@ -97,9 +97,9 @@ export const QuotaModal = ({
   const defaultValues = useMemo(() => {
     const firstElement = elements[0];
     return {
-      name: quota?.name || "",
-      limit: quota?.limit || 1,
-      logic: quota?.logic || {
+      name: quota?.name ?? "",
+      limit: quota?.limit ?? 1,
+      logic: quota?.logic ?? {
         connector: "and",
         conditions: [
           {
@@ -109,9 +109,9 @@ export const QuotaModal = ({
           },
         ],
       },
-      action: quota?.action || "endSurvey",
-      endingCardId: quota?.endingCardId || survey.endings[0]?.id || null,
-      countPartialSubmissions: quota?.countPartialSubmissions || false,
+      action: quota?.action ?? "endSurvey",
+      endingCardId: quota?.endingCardId ?? survey.endings[0]?.id ?? null,
+      countPartialSubmissions: quota?.countPartialSubmissions ?? false,
       surveyId: survey.id,
     };
   }, [quota, survey, elements, t]);
@@ -195,6 +195,7 @@ export const QuotaModal = ({
       limit: data.limit,
       logic: data.logic,
       action: data.action,
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty ending ID is saved as no ending, as quota.ts does
       endingCardId: data.endingCardId || null,
       countPartialSubmissions: data.countPartialSubmissions,
       surveyId: survey.id,
@@ -378,7 +379,7 @@ export const QuotaModal = ({
                               <FormControl>
                                 <EndingCardSelector
                                   survey={survey}
-                                  value={endingCardField.value || ""}
+                                  value={endingCardField.value ?? ""}
                                   onChange={(value) => {
                                     form.setValue("endingCardId", value, {
                                       shouldDirty: true,
@@ -428,7 +429,7 @@ export const QuotaModal = ({
               <div className="flex w-full justify-between gap-2">
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="secondary"
                   onClick={() => {
                     if (quota) {
                       setQuotaToDelete(quota);
@@ -440,7 +441,7 @@ export const QuotaModal = ({
                   {t("common.delete")}
                 </Button>
                 <div className="flex gap-2">
-                  <Button type="button" variant="outline" onClick={handleClose} disabled={isSubmitting}>
+                  <Button type="button" variant="secondary" onClick={handleClose} disabled={isSubmitting}>
                     {t("common.cancel")}
                   </Button>
                   <Button type="submit" loading={isSubmitting} disabled={isSubmitting || !isDirty}>

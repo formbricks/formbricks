@@ -245,7 +245,7 @@ export const FlowOutlineRow = ({
             {icon}
           </span>
           <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
-          {(readOnlyLabel || actions) && (
+          {(Boolean(readOnlyLabel) || Boolean(actions)) && (
             // Clicks and keys here act on the control, never open or close the row.
             // eslint-disable-next-line jsx-a11y/no-static-element-interactions
             <div

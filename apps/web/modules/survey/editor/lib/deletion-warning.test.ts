@@ -12,7 +12,7 @@ const t = ((key: string) => {
 describe("describeDeletionWarning", () => {
   test("a question a rule uses keeps the logic title and text", () => {
     expect(describeDeletionWarning("logic", t)).toEqual({
-      title: "Logic Inconsistency",
+      title: "Logic inconsistency",
       body: "Elements from this block are used in a logic rule, are you sure you want to delete it?",
     });
   });
@@ -32,6 +32,6 @@ describe("describeDeletionWarning", () => {
   });
 
   test("without a known use it falls back to the logic warning", () => {
-    expect(describeDeletionWarning(undefined, t).title).toBe("Logic Inconsistency");
+    expect(describeDeletionWarning(undefined, t).title).toBe("Logic inconsistency");
   });
 });

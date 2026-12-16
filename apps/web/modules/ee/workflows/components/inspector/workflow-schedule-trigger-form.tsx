@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { TimeZoneCombobox } from "@/modules/ui/components/time-zone-combobox";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface WorkflowScheduleTriggerFormProps {
   node: TWorkflowScheduleTriggerNode;
@@ -170,19 +171,19 @@ export const WorkflowScheduleTriggerForm = ({
                 {getWeekdayOptions(locale).map((day) => {
                   const isChosen = schedule.days.includes(day.value);
                   return (
-                    <Button
-                      key={day.value}
-                      type="button"
-                      size="sm"
-                      variant={isChosen ? "default" : "outline"}
-                      className="h-9 flex-1 px-0 text-xs"
-                      aria-pressed={isChosen}
-                      aria-label={day.long}
-                      title={day.long}
-                      disabled={!isEditable}
-                      onClick={() => toggleDay(day.value)}>
-                      {day.short}
-                    </Button>
+                    <TooltipRenderer key={day.value} tooltipContent={day.long} triggerClass="flex flex-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isChosen ? "default" : "outline"}
+                        className="h-9 flex-1 px-0 text-xs"
+                        aria-pressed={isChosen}
+                        aria-label={day.long}
+                        disabled={!isEditable}
+                        onClick={() => toggleDay(day.value)}>
+                        {day.short}
+                      </Button>
+                    </TooltipRenderer>
                   );
                 })}
               </fieldset>

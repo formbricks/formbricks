@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { DatabaseError, ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { lookupAuthorizedOrganizationIds } from "@/lib/authorization/resource-list";
 import { getOrganizationsByUserId } from "./organization";
 
@@ -81,14 +81,16 @@ describe("Organization", () => {
       await expect(getOrganizationsByUserId("user1")).rejects.toThrow(unknownError);
     });
 
-    test("should validate inputs correctly", async () => {
-      await expect(getOrganizationsByUserId("")).rejects.toThrow();
+    test("rejects a missing userId", async () => {
+      await expect(
+        getOrganizationsByUserId(null as unknown as Parameters<typeof getOrganizationsByUserId>[0])
+      ).rejects.toThrow(ValidationError);
     });
 
     test("should validate userId input with invalid type", async () => {
       await expect(
         getOrganizationsByUserId(123 as unknown as Parameters<typeof getOrganizationsByUserId>[0])
-      ).rejects.toThrow();
+      ).rejects.toThrow(ValidationError);
     });
   });
 });

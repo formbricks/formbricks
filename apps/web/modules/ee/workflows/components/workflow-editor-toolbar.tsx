@@ -12,7 +12,7 @@ import {
   workflowAtom,
 } from "@/modules/ee/workflows/state/editor";
 import { Button } from "@/modules/ui/components/button";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 /**
  * The right side of the Editor / Runs tab row: the autosave status, then Undo and Redo. They sit here,
@@ -47,7 +47,7 @@ export const WorkflowEditorToolbar = ({ isReadOnly }: Readonly<{ isReadOnly: boo
       {isEditTab || hasSaveFailed ? status : null}
       {isEditTab && canEditDefinition && !isReadOnly ? (
         <div className="flex items-center">
-          <InfoTooltipRenderer tooltipContent={t("workspace.workflows.undo")}>
+          <TooltipRenderer tooltipContent={t("workspace.workflows.undo")}>
             <Button
               type="button"
               variant="ghost"
@@ -58,8 +58,8 @@ export const WorkflowEditorToolbar = ({ isReadOnly }: Readonly<{ isReadOnly: boo
               onClick={history.undo}>
               <Undo2Icon />
             </Button>
-          </InfoTooltipRenderer>
-          <InfoTooltipRenderer tooltipContent={t("workspace.workflows.redo")}>
+          </TooltipRenderer>
+          <TooltipRenderer tooltipContent={t("workspace.workflows.redo")}>
             <Button
               type="button"
               variant="ghost"
@@ -70,7 +70,7 @@ export const WorkflowEditorToolbar = ({ isReadOnly }: Readonly<{ isReadOnly: boo
               onClick={history.redo}>
               <Redo2Icon />
             </Button>
-          </InfoTooltipRenderer>
+          </TooltipRenderer>
         </div>
       ) : null}
     </div>

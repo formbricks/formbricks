@@ -84,7 +84,7 @@ export const FormTargetField = ({
   const [isEditingFixed, setIsEditingFixed] = useState(false);
   const [draftFixedValue, setDraftFixedValue] = useState("");
 
-  const hasMapping = Boolean(mapping?.sourceFieldId || mapping?.staticValue);
+  const hasMapping = Boolean(mapping?.sourceFieldId) || Boolean(mapping?.staticValue);
   const isEnum = field.type === "enum" && Boolean(field.enumValues?.length);
   const isTimestamp = field.type === "timestamp";
 

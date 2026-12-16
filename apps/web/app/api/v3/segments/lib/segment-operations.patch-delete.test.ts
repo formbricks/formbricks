@@ -271,6 +271,13 @@ describe("patchV3Segment", () => {
     expect(lockSegmentsNestingSegment).toHaveBeenCalledWith(tx, segmentId, directoryId);
     expect(getSurveyIdsTargetedThroughNesting).toHaveBeenNthCalledWith(2, segmentId, tx);
     expect(hasUnwritableTargetedSurveys).toHaveBeenCalledTimes(2);
+    // ENG-7797: the re-check's survey lookups read through the write's transaction too.
+    expect(hasUnwritableTargetedSurveys).toHaveBeenNthCalledWith(
+      2,
+      [surveyId, "clsv0000000000000000000009"],
+      expect.anything(),
+      tx
+    );
     expect(vi.mocked(lockSegmentsNestingSegment).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(getSurveyIdsTargetedThroughNesting).mock.invocationCallOrder[1]
     );

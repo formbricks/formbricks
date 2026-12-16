@@ -49,7 +49,6 @@ export const LockFiltersButton = ({
           description={t("workspace.analysis.dashboards.unlock_filters_confirm_body")}
           body={null}
           buttonText={t("workspace.analysis.dashboards.unlock_filters")}
-          buttonVariant="destructive"
           onConfirm={() => {
             setIsConfirmingUnlock(false);
             onClick();

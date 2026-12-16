@@ -47,9 +47,9 @@ vi.mock("./utils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./utils")>();
   return {
     ...actual,
-    calculateTtcTotal: vi.fn((ttc) => ({
+    calculateTtcTotal: vi.fn((ttc: Record<string, number>) => ({
       ...ttc,
-      _total: Object.values(ttc as Record<string, number>).reduce((a, b) => a + b, 0),
+      _total: Object.values(ttc).reduce((a, b) => a + b, 0),
     })),
     extractSurveyDetails: vi.fn(() => ({
       metaDataFields: [],
@@ -470,33 +470,6 @@ describe("updateResponse", () => {
     test("should handle empty existing TTC", async () => {
       const currentResponse = createMockCurrentResponse({
         ttc: {},
-      });
-
-      const responseInput = createMockResponseInput({
-        ttc: { element1: 1000 },
-        finished: false,
-      });
-
-      vi.mocked(prisma.response.findUnique).mockResolvedValue(currentResponse);
-      vi.mocked(prisma.response.update).mockResolvedValue({
-        ...currentResponse,
-        ttc: { element1: 1000 },
-      });
-
-      await updateResponse(mockResponseId, responseInput);
-
-      expect(prisma.response.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            ttc: { element1: 1000 },
-          }),
-        })
-      );
-    });
-
-    test("should handle null existing TTC", async () => {
-      const currentResponse = createMockCurrentResponse({
-        ttc: null,
       });
 
       const responseInput = createMockResponseInput({

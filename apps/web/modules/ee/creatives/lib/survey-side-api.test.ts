@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { V3ApiError } from "@/modules/api/lib/v3-client";
 import type { TSurveyLinkedCreative } from "./survey-side";
 import {
   MAX_LINKED_CREATIVE_PAGES,
@@ -81,6 +82,6 @@ describe("pauseSurveyCreatives", () => {
       )
     );
 
-    await expect(pauseSurveyCreatives({ workspaceId: "ws", surveyId: "sv" })).rejects.toThrow();
+    await expect(pauseSurveyCreatives({ workspaceId: "ws", surveyId: "sv" })).rejects.toThrow(V3ApiError);
   });
 });

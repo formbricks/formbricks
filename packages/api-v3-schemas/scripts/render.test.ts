@@ -1,9 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import type { JsonObject } from "../src/testing/json";
 import { renderZodModule } from "./render";
@@ -60,30 +58,40 @@ describe("renderZodModule resolvers", () => {
  * is given an empty config name. The explicit, non-existent `configFile` is what stops both; this runs
  * the renderer, in a child process so the working directory is real, from a directory holding a config
  * and an `index.mjs` that both throw.
+ *
+ * One child covers both cases, and it is plain `node` (which strips `render.ts`'s types itself) rather
+ * than tsx: every cold start of the child reloads hey-api, and under the packages job's CPU contention
+ * each one costs several seconds (ENG-7840).
  */
-test("no config or module in the working directory is ever executed", () => {
+test("no config or module in the working directory is ever executed, and an rc file is refused", () => {
   const directory = mkdtempSync(join(tmpdir(), "api-v3-schemas-render-"));
   try {
     writeFileSync(join(directory, "openapi-ts.config.mjs"), 'throw new Error("stray config executed");\n');
     // c12 imports the working directory as a module when it is handed an empty config name.
     writeFileSync(join(directory, "index.mjs"), 'throw new Error("stray index executed");\n');
-    const renderModule = fileURLToPath(new URL("./render.ts", import.meta.url));
-    const tsxCli = createRequire(import.meta.url).resolve("tsx/cli");
-    const script = join(directory, "run.mts");
+    const renderModule = new URL("./render.ts", import.meta.url).href;
+    const script = join(directory, "run.mjs");
     writeFileSync(
       script,
-      `import { renderZodModule } from ${JSON.stringify(renderModule)};
-const out = await renderZodModule({ openapi: "3.1.1", info: { title: "t", version: "1" }, paths: {}, components: { schemas: { A: { type: "string" } } } }, "// h");
-process.stdout.write(out.includes("zA") ? "ok" : "missing");\n`
+      `import { writeFileSync } from "node:fs";
+import { renderZodModule } from ${JSON.stringify(renderModule)};
+const document = { openapi: "3.1.1", info: { title: "t", version: "1" }, paths: {}, components: { schemas: { A: { type: "string" } } } };
+const out = await renderZodModule(document, "// h");
+const results = { render: out.includes("zA") ? "ok" : "missing" };
+// The rc file is read regardless of \`configFile\`, so the renderer refuses to run beside one.
+writeFileSync(".openapi-tsrc", "parser.filters.schemas.exclude=A\\n");
+try {
+  await renderZodModule(document, "// h");
+  results.besideRcFile = "no error thrown";
+} catch (error) {
+  results.besideRcFile = error instanceof Error ? error.message : String(error);
+}
+process.stdout.write(JSON.stringify(results));\n`
     );
-    const output = execFileSync(process.execPath, [tsxCli, script], { cwd: directory, encoding: "utf8" });
-    expect(output).toBe("ok");
-
-    // The rc file is read regardless of `configFile`, so the renderer refuses to run beside one.
-    writeFileSync(join(directory, ".openapi-tsrc"), "parser.filters.schemas.exclude=A\n");
-    expect(() =>
-      execFileSync(process.execPath, [tsxCli, script], { cwd: directory, encoding: "utf8", stdio: "pipe" })
-    ).toThrow(/Refusing to generate/);
+    const output = execFileSync(process.execPath, [script], { cwd: directory, encoding: "utf8" });
+    const results = JSON.parse(output) as { render: string; besideRcFile: string };
+    expect(results.render).toBe("ok");
+    expect(results.besideRcFile).toMatch(/Refusing to generate/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

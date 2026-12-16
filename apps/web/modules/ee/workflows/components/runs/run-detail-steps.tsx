@@ -324,6 +324,7 @@ const CreateInviteBody = ({
 }) => {
   const { t, i18n } = useTranslation();
   // Read by its id: the survey's name, or its id when it can't be read (deleted, or not visible).
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty survey ID means there is no survey to load
   const surveyName = useWorkflowSurvey(row.surveyId || null).survey?.name ?? row.surveyId;
   const { organization } = useOrganization();
   const timeZone = getReportingTimeZone(organization?.displayTimeZone);

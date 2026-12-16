@@ -7,10 +7,7 @@ describe("Error types and utilities", () => {
       const data = { test: "value" };
       const result = ok(data);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(data);
-      }
+      expect(result).toEqual({ ok: true, data });
     });
 
     test("should work with different data types", () => {
@@ -19,15 +16,10 @@ describe("Error types and utilities", () => {
       const arrayResult = ok([1, 2, 3]);
       const nullResult = ok(null);
 
-      expect(stringResult.ok).toBe(true);
-      expect(numberResult.ok).toBe(true);
-      expect(arrayResult.ok).toBe(true);
-      expect(nullResult.ok).toBe(true);
-
-      if (stringResult.ok) expect(stringResult.data).toBe("test string");
-      if (numberResult.ok) expect(numberResult.data).toBe(42);
-      if (arrayResult.ok) expect(arrayResult.data).toEqual([1, 2, 3]);
-      if (nullResult.ok) expect(nullResult.data).toBe(null);
+      expect(stringResult).toEqual({ ok: true, data: "test string" });
+      expect(numberResult).toEqual({ ok: true, data: 42 });
+      expect(arrayResult).toEqual({ ok: true, data: [1, 2, 3] });
+      expect(nullResult).toEqual({ ok: true, data: null });
     });
   });
 
@@ -36,10 +28,7 @@ describe("Error types and utilities", () => {
       const error: CacheError = { code: ErrorCode.Unknown };
       const result = err(error);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual(error);
-      }
+      expect(result).toEqual({ ok: false, error });
     });
 
     test("should work with different error types", () => {
@@ -49,11 +38,8 @@ describe("Error types and utilities", () => {
       const cacheResult = err(cacheError);
       const redisResult = err(redisError);
 
-      expect(cacheResult.ok).toBe(false);
-      expect(redisResult.ok).toBe(false);
-
-      if (!cacheResult.ok) expect(cacheResult.error.code).toBe(ErrorCode.CacheValidationError);
-      if (!redisResult.ok) expect(redisResult.error.code).toBe(ErrorCode.RedisOperationError);
+      expect(cacheResult).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
+      expect(redisResult).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
     });
   });
 
@@ -62,16 +48,8 @@ describe("Error types and utilities", () => {
       const successResult: Result<string, CacheError> = ok("success");
       const errorResult: Result<string, CacheError> = err({ code: ErrorCode.Unknown });
 
-      // TypeScript should narrow types correctly
-      if (successResult.ok) {
-        expect(typeof successResult.data).toBe("string");
-        expect(successResult.data).toBe("success");
-      }
-
-      if (!errorResult.ok) {
-        expect(typeof errorResult.error.code).toBe("string");
-        expect(errorResult.error.code).toBe(ErrorCode.Unknown);
-      }
+      expect(successResult).toEqual({ ok: true, data: "success" });
+      expect(errorResult).toEqual({ ok: false, error: { code: ErrorCode.Unknown } });
     });
   });
 
@@ -124,16 +102,17 @@ describe("Error types and utilities", () => {
         throw new CacheErrorClass(ErrorCode.CacheCorruptionError, "Data corrupted");
       }).toThrow("Data corrupted");
 
-      try {
+      const throwConnectionError = () => {
         throw new CacheErrorClass(ErrorCode.RedisConnectionError, "Connection failed");
-      } catch (error) {
-        expect(error).toBeInstanceOf(CacheErrorClass);
-        expect(error).toBeInstanceOf(Error);
-        if (error instanceof CacheErrorClass) {
-          expect(error.code).toBe(ErrorCode.RedisConnectionError);
-          expect(error.message).toBe("Connection failed");
-        }
-      }
+      };
+      expect(throwConnectionError).toThrow(CacheErrorClass);
+      expect(throwConnectionError).toThrow(
+        expect.objectContaining({
+          name: "CacheError",
+          code: ErrorCode.RedisConnectionError,
+          message: "Connection failed",
+        })
+      );
     });
 
     describe("fromCacheError static method", () => {

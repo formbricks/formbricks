@@ -234,6 +234,16 @@ kubectl exec -n formbricks deployment/formbricks -- formbricks-authzed upgrade c
 Replace the namespace and deployment name if you override them. These commands execute inside the existing
 application pod and do not require exposing PostgreSQL or SpiceDB.
 
+When the pre-upgrade check blocks, its hook Job fails on its first attempt and stays in the namespace until the
+next upgrade replaces it, so you can read the reason:
+
+```bash
+kubectl logs -n formbricks job/formbricks-authzed-initialize
+```
+
+Helm 3 and Helm 4.1.1 or later fail the upgrade as soon as a hook Job fails. Helm 4.0.x and 4.1.0 wait for
+the full `--timeout` instead, so upgrade Helm before you upgrade Formbricks.
+
 ## Upgrade an existing installation to v6
 
 Formbricks v6 has no legacy authorization fallback. Follow the

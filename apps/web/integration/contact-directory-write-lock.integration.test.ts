@@ -47,7 +47,9 @@ describe("writes and a directory removal", () => {
   };
 
   test("a key create that starts during the removal waits for it, then creates nothing", async () => {
-    const outcome = await duringRemoval(() => createKeyV1(workspaceId, { key: "plan", type: "custom" }));
+    const outcome = await duringRemoval(() =>
+      createKeyV1(workspaceId, { key: "plan", type: "custom", workspaceId })
+    );
 
     expect(outcome.status).toBe("rejected");
     if (outcome.status === "rejected") expect(outcome.reason).toBeInstanceOf(ContactDirectoryMissingError);

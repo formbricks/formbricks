@@ -72,7 +72,7 @@ export const SendTestRequestSection = ({
 
   return (
     <section className="flex flex-col gap-2">
-      <TooltipProvider delayDuration={80}>
+      <TooltipProvider>
         <Tooltip open={blocker ? undefined : false}>
           <TooltipTrigger asChild>
             {/* aria-disabled, not disabled, while something is missing: the button stays focusable, so

@@ -1,15 +1,12 @@
 import "server-only";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
-import { logger } from "@formbricks/logger";
 import type { TCustomCssCompiled } from "@formbricks/types/custom-css";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TAuthorizationActor } from "@/lib/authorization";
-import { cache } from "@/lib/cache";
-import { getWorkspaceStateCacheKeys } from "@/lib/cache/workspace-state-keys";
-import { loggableError } from "@/lib/utils/loggable-error";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
 import { toBrandKitEmail } from "../email-style";
@@ -163,16 +160,7 @@ export const setWorkspaceDefaultBrandKit = async (
     return current;
   });
 
-  try {
-    const result = await cache.del(getWorkspaceStateCacheKeys(workspaceId));
-    if (!result.ok)
-      logger.warn({ workspaceId }, "Could not invalidate the workspace state after a kit change");
-  } catch (error) {
-    logger.warn(
-      { err: loggableError(error), workspaceId },
-      "Could not invalidate the workspace state after a kit change"
-    );
-  }
+  await invalidateWorkspaceStates([workspaceId], "kit change", { workspaceId });
 
   return { organizationId: workspace.organizationId, previousBrandKitId: workspace.defaultBrandKitId };
 };

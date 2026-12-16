@@ -109,8 +109,8 @@ const readCurrentAttributes = async (
   storedAttributes ? toContactAttributes(storedAttributes) : getContactAttributes(contactId);
 
 /** `email` or `userId` as text, or null when the payload leaves it out. */
-const toOptionalString = (value: unknown): string | null =>
-  value === null || value === undefined ? null : String(value);
+const toOptionalString = (value: string | number | boolean | undefined): string | null =>
+  value === undefined ? null : String(value);
 
 /**
  * The attributes to write once the identity rules ran: an email or userId another contact already
@@ -144,8 +144,8 @@ const resolveIdentityAttributes = ({
   const emailWasSubmitted = "email" in contactAttributesParam;
   const userIdWasSubmitted = "userId" in contactAttributesParam;
 
-  const submittedEmail = emailWasSubmitted ? emailValue?.trim() || "" : null;
-  const submittedUserId = userIdWasSubmitted ? userIdValue?.trim() || "" : null;
+  const submittedEmail = emailWasSubmitted ? (emailValue?.trim() ?? "") : null;
+  const submittedUserId = userIdWasSubmitted ? (userIdValue?.trim() ?? "") : null;
 
   const currentEmail = currentAttributes.email || "";
   const currentUserId = currentAttributes.userId || "";
@@ -359,7 +359,11 @@ const assertNoNullByte = (key: string, value: unknown): void => {
 };
 
 /** A raced key vanished before the re-read; retried once. */
-class RacedKeyVanishedError extends Error {}
+class RacedKeyVanishedError extends Error {
+  constructor() {
+    super("A raced attribute key vanished before the re-read");
+  }
+}
 
 const NEW_KEYS_MAX_ATTEMPTS = 2;
 
