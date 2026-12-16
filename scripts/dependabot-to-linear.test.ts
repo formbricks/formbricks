@@ -243,6 +243,17 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations).toHaveLength(0);
   });
 
+  test.each([
+    ["open", { id: "t", name: "In Review", type: "started" }],
+    ["canceled", CANCELED],
+  ])("Hazel's %s backport under an archived ticket still counts, by its title", async (_name, state) => {
+    const hazel = backport({ title: hazelTitle(1005), description: "Hazel's text", state });
+    const mutations = stubLinear({ tickets: { 1005: null }, backports: [[hazel]] });
+
+    expect(await reconcile([alert()])).toEqual(newCounts());
+    expect(mutations).toHaveLength(0);
+  });
+
   test("a backport under an unrelated ticket, or for another line, is not the package's", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005) },

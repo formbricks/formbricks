@@ -172,6 +172,19 @@ async function findLabelId(apiKey, name) {
   return usable[0]?.id ?? null;
 }
 
+// Several labels by name, each looked up once per run through `cache`. Returns the ids found and the
+// names Linear has no usable label for.
+async function findLabelIds(apiKey, names, cache = new Map()) {
+  const ids = [];
+  const missing = [];
+  for (const name of names) {
+    if (!cache.has(name)) cache.set(name, await findLabelId(apiKey, name));
+    if (cache.get(name)) ids.push(cache.get(name));
+    else missing.push(name);
+  }
+  return { ids, missing };
+}
+
 export {
   LINEAR_TEAM_ID,
   LINEAR_TRIAGE_STATE_ID,
@@ -184,4 +197,5 @@ export {
   setIssueState,
   createIssue,
   findLabelId,
+  findLabelIds,
 };

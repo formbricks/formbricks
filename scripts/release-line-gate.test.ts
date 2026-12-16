@@ -438,13 +438,27 @@ describe("backport sub-ticket", () => {
       null
     );
     expect(single).toContain("- **Dependabot alerts:** #1005");
-    expect(backportAlertNumbers(body)).toEqual([1001, 1005]);
-    expect(backportAlertNumbers(single)).toEqual([1005]);
+    expect(backportAlertNumbers({ description: body })).toEqual([1001, 1005]);
+    expect(backportAlertNumbers({ description: single })).toEqual([1005]);
   });
 
   test("backportAlertNumbers reads nothing from a description without the alerts line", () => {
-    expect(backportAlertNumbers("- **Package:** `tar`\n- **Still resolved:** 7.4.3")).toEqual([]);
-    expect(backportAlertNumbers(undefined)).toEqual([]);
+    expect(
+      backportAlertNumbers({ description: "- **Package:** `tar`\n- **Still resolved:** 7.4.3" })
+    ).toEqual([]);
+    expect(backportAlertNumbers({ description: undefined })).toEqual([]);
+  });
+
+  test("backportAlertNumbers also reads the alerts the parent title names", () => {
+    expect(
+      backportAlertNumbers({ title: "Backport to release/6.2: [Dependabot #1005] cross-spawn — ReDoS" })
+    ).toEqual([1005]);
+    expect(
+      backportAlertNumbers({
+        title: "Backport to release/6.2: [Dependabot #1025, #1026] ws — DoS",
+        description: "- **Dependabot alerts:** #1025",
+      })
+    ).toEqual([1025, 1026]);
   });
 });
 

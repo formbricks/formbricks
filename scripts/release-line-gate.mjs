@@ -208,9 +208,12 @@ function advisoryLine(alert, hold) {
 // The Dependabot alert numbers a backport ticket was created for, read back from its description. The
 // gate keys "a person already decided" on these, not on the ticket's parent: a closed backport must not
 // stand in for a later advisory on the same package, and a backport without a parent is still decided.
-export function backportAlertNumbers(description) {
+// The title adds the alerts its parent names, `[Dependabot #N]` or `[Dependabot #N, #M]`: the only link
+// Hazel's backports have to the alerts, and one that survives the parent being archived.
+export function backportAlertNumbers({ title = "", description }) {
   const line = /Dependabot alerts:\*\*([^\n]*)/.exec(description ?? "")?.[1] ?? "";
-  return (line.match(/\d+/g) ?? []).map(Number);
+  const titled = /\[Dependabot (#[\d, #]+)\]/.exec(title)?.[1] ?? "";
+  return [...new Set(`${line} ${titled}`.match(/\d+/g) ?? [])].map(Number);
 }
 
 export function backportDescription(alert, hold, parent, alertNumbers = [alert.number]) {

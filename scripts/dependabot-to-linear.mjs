@@ -38,7 +38,7 @@ import {
   PRIORITY_BY_SEVERITY,
   createIssue,
   findIssue,
-  findLabelId,
+  findLabelIds,
   linearRequest,
   loadBackportTickets,
   resolveDoneStateId,
@@ -198,19 +198,6 @@ function backportParent(group, tickets) {
 
 const TODO = { name: "Todo", type: "unstarted" };
 
-// The labels Hazel puts on a backport sub-ticket: the line's `backport-X.Y`, `security`, and the severity.
-// A label missing in Linear is logged and left out.
-async function backportLabelIds(linearKey, branch, severity, title) {
-  const names = [backportLabelFor(branch), "security", severity[0].toUpperCase() + severity.slice(1)];
-  const ids = [];
-  for (const name of names) {
-    const id = await findLabelId(linearKey, name);
-    if (id) ids.push(id);
-    else console.log(`       ${title}: no "${name}" label in Linear; creating the backport without it`);
-  }
-  return ids;
-}
-
 /**
  * Creates the package's backport sub-ticket for the line in the shape Hazel gives one at triage:
  * `Backport to release/X.Y: <parent title>`, in Todo, size S, labelled `backport-X.Y`, `security` and the
@@ -219,7 +206,7 @@ async function backportLabelIds(linearKey, branch, severity, title) {
  * creates a second. Without any Dependabot ticket (all archived) the package stands in for the parent
  * title, and the sub-ticket has no parent.
  */
-async function createBackportTicket(linearKey, group, parent) {
+async function createBackportTicket(linearKey, group, parent, labelCache) {
   const { alert } = group.holds[0];
   const hold = mergedHold(group.holds);
   const title = backportTitleFor(group.branch, parent?.title ?? group.pkg);
@@ -231,7 +218,10 @@ async function createBackportTicket(linearKey, group, parent) {
     return { id: null, identifier: "(new)", title, description: "", state: TODO, parent: parentRef };
   }
   const severity = alert.security_vulnerability.severity;
-  const labelIds = await backportLabelIds(linearKey, group.branch, severity, title);
+  // Hazel's labels: the line's `backport-X.Y`, `security` and the severity. A missing one is left out.
+  const names = [backportLabelFor(group.branch), "security", severity[0].toUpperCase() + severity.slice(1)];
+  const { ids: labelIds, missing } = await findLabelIds(linearKey, names, labelCache);
+  if (missing.length) console.log(`       ${title}: no ${missing.join(", ")} label in Linear; left out`);
   if (!parent)
     console.log(`warn   ${title}: no Dependabot ticket to hang it under; created without a parent`);
   const alertNumbers = group.holds.map((held) => held.alert.number).sort((a, b) => a - b);
@@ -269,7 +259,7 @@ function packageBackports(group, ctx) {
     .filter((ticket) => isBackportFor(ticket, group.branch))
     .map((ticket) => {
       const parentNumber = parentAlert.get(ticket.parent?.id);
-      const covers = new Set(backportAlertNumbers(ticket.description));
+      const covers = new Set(backportAlertNumbers(ticket));
       if (parentNumber !== undefined) covers.add(parentNumber);
       return { ticket, covers };
     })
@@ -322,7 +312,8 @@ async function syncBackport(linearKey, group, ctx) {
     return;
   }
   const pending = { ...group, holds: uncovered };
-  const created = await createBackportTicket(linearKey, pending, backportParent(pending, ctx.tickets));
+  const parent = backportParent(pending, ctx.tickets);
+  const created = await createBackportTicket(linearKey, pending, parent, ctx.labels);
   ctx.backports.push(created);
   ctx.counts.backportsOpened += 1;
   hold(uncovered, `backport ${created.identifier}`);
@@ -378,7 +369,7 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts) {
     return;
   }
   const tickets = await findTickets(linearKey, resolvedAlerts, counts);
-  const ctx = { tickets, backports, doneState: { id: null }, held: new Map(), counts };
+  const ctx = { tickets, backports, doneState: { id: null }, held: new Map(), labels: new Map(), counts };
   for (const group of releaseLineGroups(resolvedAlerts, releaseLine).values()) {
     try {
       await syncBackport(linearKey, group, ctx);
