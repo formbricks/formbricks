@@ -61,4 +61,31 @@ if render --set migration.enabled=false >/dev/null 2>&1; then
   fail "Expected no migration Job when disabled"
 fi
 
+# Explicit migration mounts reach both database clients without inheriting web mounts.
+ca_args=(
+  --set 'migration.extraVolumes[0].name=database-ca'
+  --set 'migration.extraVolumes[0].configMap.name=database-ca'
+  --set 'migration.extraVolumeMounts[0].name=database-ca'
+  --set 'migration.extraVolumeMounts[0].mountPath=/etc/database-ca'
+  --set 'migration.extraVolumeMounts[0].readOnly=true'
+)
+ca_render="$(render "${ca_args[@]}")"
+[[ "$(grep -c 'mountPath: /etc/database-ca' <<<"${ca_render}")" == 2 ]] \
+  || fail "Expected the CA in the database readiness and migration containers"
+[[ "$(grep -c 'readOnly: true' <<<"${ca_render}")" == 2 ]] \
+  || fail "Expected both CA mounts to be read-only"
+grep -q '^      volumes:$' <<<"${ca_render}" || fail "Expected the CA volume"
+
+# Hub's marker fallback uses the same application URL, so it needs that CA too.
+hub_render="$(helm template qa "${CHART_DIR}" \
+  --set formbricks.webappUrl=https://qa.example.com \
+  --show-only templates/hub-deployment.yaml \
+  --set 'hub.extraVolumes[0].name=hub-existing' \
+  --set 'hub.extraVolumes[0].emptyDir.medium=Memory' \
+  "${ca_args[@]}")"
+hub_wait="$(sed -n '/^        - name: wait-for-formbricks-migration$/,/^        - name: hub-migrate$/p' <<<"${hub_render}")"
+grep -q 'mountPath: /etc/database-ca' <<<"${hub_wait}" || fail "Expected the CA in Hub's marker wait"
+grep -q 'name: hub-existing' <<<"${hub_render}" || fail "Expected existing Hub volumes to remain"
+grep -q 'name: database-ca' <<<"${hub_render}" || fail "Expected the migration CA volume in Hub"
+
 printf '%s\n' 'Migration Job compatibility checks passed'

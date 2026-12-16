@@ -2,6 +2,7 @@
 {{- fail "hub.enabled=false is not supported in Formbricks 5; Hub is mandatory." }}
 {{- end }}
 {{- include "formbricks.validateHubEmbeddingsRuntime" . }}
+{{- $migrationWaitEnabled := and (ne .Values.upgrade.mode "online") .Values.migration.enabled .Values.hub.migration.waitForFormbricksMigration.enabled }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -52,12 +53,12 @@ spec:
       imagePullSecrets:
         {{- toYaml .Values.deployment.imagePullSecrets | nindent 8 }}
       {{- end }}
-      {{- if and (ne .Values.upgrade.mode "online") .Values.migration.enabled .Values.hub.migration.waitForFormbricksMigration.enabled }}
+      {{- if $migrationWaitEnabled }}
       serviceAccountName: {{ include "formbricks.hubMigrationWaitServiceAccountName" . }}
       automountServiceAccountToken: true
       {{- end }}
       initContainers:
-        {{- if and (ne .Values.upgrade.mode "online") .Values.migration.enabled .Values.hub.migration.waitForFormbricksMigration.enabled }}
+        {{- if $migrationWaitEnabled }}
         - name: wait-for-formbricks-migration
           image: {{ include "formbricks.deploymentImage" . }}
           imagePullPolicy: {{ .Values.deployment.image.pullPolicy }}
@@ -375,6 +376,10 @@ spec:
               value: {{ .Values.hub.migration.waitForFormbricksMigration.missingJobMaxAttempts | quote }}
             - name: FORMBRICKS_MIGRATION_WAIT_INTERVAL_SECONDS
               value: {{ .Values.hub.migration.waitForFormbricksMigration.intervalSeconds | quote }}
+          {{- with .Values.migration.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.migration.resources }}
           resources:
             {{- toYaml .Values.migration.resources | nindent 12 }}
@@ -459,7 +464,14 @@ spec:
               port: 8080
             failureThreshold: 30
             periodSeconds: 10
-      {{- with .Values.hub.extraVolumes }}
+      {{- if or .Values.hub.extraVolumes (and $migrationWaitEnabled .Values.migration.extraVolumes) }}
       volumes:
+        {{- with .Values.hub.extraVolumes }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $migrationWaitEnabled }}
+        {{- with .Values.migration.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- end }}
       {{- end }}
