@@ -42,7 +42,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 /** One record Hub rejected for a reason other than "already exists", with its index in the input. */
 export type TReconcileFailure = {
   index: number;
-  error: { status?: number; message?: string; detail?: string };
+  error: { status?: number; code?: string; message?: string; detail?: string };
 };
 
 export type TReconcileResult = {
@@ -86,6 +86,25 @@ export const isTransientReconcileFailure = ({ error }: TReconcileFailure): boole
   if (error.status === undefined) return false;
   if (error.status === 0) return !isHubNotConfigured(error);
   return TRANSIENT_STATUSES.has(error.status);
+};
+
+/** Hub's answer when it rate-limits a request. */
+const RATE_LIMITED_STATUS = 429;
+
+/**
+ * True when a later import run should re-send the record: everything `isTransientReconcileFailure` accepts, plus
+ * the two failures the SDK has already retried in-request — a 429, and a 409 `tenant_write_conflict` from a
+ * tenant purge, which Hub says to retry unchanged.
+ *
+ * The response pipeline does not use this: it re-sends within seconds, while the SDK's own retries are still
+ * fresh, so another immediate attempt rarely helps. The background import (ENG-7975) retries the whole job after
+ * a queue backoff instead, and checkpointing past these records would mean nothing ever re-sends them.
+ */
+export const isRetryableOnLaterImportRun = (failure: TReconcileFailure): boolean => {
+  const { status, code } = failure.error;
+  if (status === RATE_LIMITED_STATUS) return true;
+  if (status === CONFLICT_STATUS && code === TENANT_WRITE_CONFLICT_CODE) return true;
+  return isTransientReconcileFailure(failure);
 };
 
 export type TReconcileOptions = {
@@ -278,6 +297,7 @@ const partitionBatchOutcomes = (
         index,
         error: {
           status: error.status,
+          code: error.code,
           message: error.message,
           detail: error.detail,
         },

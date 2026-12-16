@@ -26,8 +26,8 @@ vi.mock("@/lib/feedback-source/transform", () => ({
 }));
 
 vi.mock("@/lib/feedback-source/reconcile", async (importOriginal) => ({
-  isTransientReconcileFailure: (await importOriginal<typeof import("@/lib/feedback-source/reconcile")>())
-    .isTransientReconcileFailure,
+  isRetryableOnLaterImportRun: (await importOriginal<typeof import("@/lib/feedback-source/reconcile")>())
+    .isRetryableOnLaterImportRun,
   reconcileFeedbackRecords: async (records: unknown[]) => {
     const change = betweenPages;
     betweenPages = undefined;

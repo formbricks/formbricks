@@ -8,7 +8,7 @@ import {
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TResponseCursor } from "../response/pagination";
 import { getResponses } from "../response/service";
-import { isTransientReconcileFailure, reconcileFeedbackRecords } from "./reconcile";
+import { isRetryableOnLaterImportRun, reconcileFeedbackRecords } from "./reconcile";
 import { transformResponseToFeedbackRecords } from "./transform";
 import { getErrorMessage } from "./utils";
 
@@ -71,7 +71,7 @@ const processBatch = async (
     // Superseded records are successes too: Hub holds a *newer* value, so it is already correct.
     successes = reconciled.created + reconciled.reconciled + reconciled.superseded;
     failures = reconciled.failures.length;
-    retryableFailures = reconciled.failures.filter(isTransientReconcileFailure).length;
+    retryableFailures = reconciled.failures.filter(isRetryableOnLaterImportRun).length;
   }
 
   // Approximate, and only ever about mapping: how many (response x mapping) pairs produced no

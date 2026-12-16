@@ -41,8 +41,8 @@ vi.mock("@/lib/cache", () => ({
 vi.mock("../response/service", () => ({ getResponses: vi.fn() }));
 vi.mock("./reconcile", async (importOriginal) => ({
   // The real classifier, so a page's retryable failures are told apart as the job sees them.
-  isTransientReconcileFailure: (await importOriginal<typeof import("./reconcile")>())
-    .isTransientReconcileFailure,
+  isRetryableOnLaterImportRun: (await importOriginal<typeof import("./reconcile")>())
+    .isRetryableOnLaterImportRun,
   reconcileFeedbackRecords: vi.fn(),
 }));
 vi.mock("./transform", () => ({ transformResponseToFeedbackRecords: vi.fn() }));
@@ -313,6 +313,22 @@ describe("processFeedbackSourceImportJob", () => {
 
     expect(JSON.parse(store.get(PROGRESS_KEY)!.value).cursor.id).toBe("r99");
     expect(logger.info).not.toHaveBeenCalledWith(expect.anything(), "Historical feedback import finished");
+  });
+
+  // The SDK has already retried both in-request; checkpointing past them would mean no attempt ever re-sends them.
+  test.each([
+    ["a 429 the SDK gave up on", { status: 429, message: "Rate limited" }],
+    ["a tenant purge in progress", { status: 409, code: "tenant_write_conflict", message: "Conflict" }],
+  ])("a page with %s fails the run before it is checkpointed", async (_label, error) => {
+    reconcileFeedbackRecords
+      .mockResolvedValueOnce({ created: 50, reconciled: 0, superseded: 0, failures: [] })
+      .mockResolvedValueOnce({ created: 49, reconciled: 0, superseded: 0, failures: [{ index: 3, error }] });
+
+    await expect(processFeedbackSourceImportJob(data, context())).rejects.toThrow(
+      FeedbackSourceImportRetryableError
+    );
+
+    expect(JSON.parse(store.get(PROGRESS_KEY)!.value).cursor.id).toBe("r49");
   });
 
   test("permanent record failures are counted and the import goes on to finish", async () => {

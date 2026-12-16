@@ -15,8 +15,8 @@ vi.mock("@/modules/hub", () => ({
 }));
 vi.mock("./reconcile", async (importOriginal) => ({
   // The real classifier, so a page's retryable failures are told apart as the job sees them.
-  isTransientReconcileFailure: (await importOriginal<typeof import("./reconcile")>())
-    .isTransientReconcileFailure,
+  isRetryableOnLaterImportRun: (await importOriginal<typeof import("./reconcile")>())
+    .isRetryableOnLaterImportRun,
   reconcileFeedbackRecords: vi.fn(),
 }));
 
