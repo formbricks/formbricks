@@ -85,6 +85,7 @@ export const FeedbackRecordCard = ({
   const sentiment = record.sentiment ? sentimentBadge(record.sentiment, t) : null;
   const emotions = record.emotions?.filter(Boolean) ?? [];
   const sourceName =
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty source name falls back to the source type
     record.source_name || record.source_type || t("workspace.unify.taxonomy_feedback_source_fallback");
 
   const collectedAt = record.collected_at ? new Date(record.collected_at) : null;
@@ -96,6 +97,7 @@ export const FeedbackRecordCard = ({
       <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-xs">
         <div className="flex items-start justify-between gap-2">
           <p className="min-w-0 truncate text-xs font-semibold tracking-wide text-slate-400 uppercase">
+            {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty field label falls back to the field ID */}
             {record.field_label || record.field_id}
           </p>
           {showTranslatedBadge && <TranslatedBadge langKey={langKey} original={original} locale={locale} />}

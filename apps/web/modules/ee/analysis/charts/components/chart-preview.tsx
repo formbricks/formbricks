@@ -70,6 +70,7 @@ export function ChartPreview({
     if (error || chartData?.error) {
       return (
         <div className="flex h-full min-h-48 items-center justify-center px-6 text-center text-sm text-red-600">
+          {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty error string falls back to the chart data's error */}
           {error || chartData?.error}
         </div>
       );

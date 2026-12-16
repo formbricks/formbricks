@@ -380,6 +380,7 @@ export const getFilteredMockResponses = (
             return response.data?.[key] !== "skipped";
         }
       }
+      return false;
     });
   }
 

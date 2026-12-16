@@ -574,7 +574,7 @@ describe("AI organization service", () => {
 
     test.each(LEAKY_AI_ERRORS)("a streamed generation whose completion fails with %s", async (_, build) => {
       const error = build();
-      mocks.streamObject.mockReturnValueOnce(streamResult(Promise.reject(error)));
+      mocks.streamObject.mockResolvedValueOnce(streamResult(Promise.reject(error)));
 
       const result = await streamOrganizationAIObject(streamInput());
 
@@ -585,7 +585,7 @@ describe("AI organization service", () => {
     test("keeps the provider status and the retry outcome in the log", async () => {
       mocks.generateObject.mockRejectedValueOnce(buildRetryError());
 
-      await expect(generateOrganizationAIObject(objectInput())).rejects.toThrow();
+      await expect(generateOrganizationAIObject(objectInput())).rejects.toThrow(/Failed after 3 attempts/);
 
       expect(mocks.loggerError.mock.calls[0][0]).toMatchObject({
         statusCode: 500,
@@ -603,7 +603,7 @@ describe("AI organization service", () => {
       // doing exactly what the button offers.
       const abortError = new Error("The operation was aborted");
       abortError.name = "AbortError";
-      mocks.streamObject.mockReturnValueOnce(streamResult(Promise.reject(abortError)));
+      mocks.streamObject.mockResolvedValueOnce(streamResult(Promise.reject(abortError)));
 
       const result = await streamOrganizationAIObject(streamInput());
 
@@ -616,7 +616,7 @@ describe("AI organization service", () => {
       const abortError = new Error("The operation was aborted");
       abortError.name = "AbortError";
       const wrapped = new Error("stream failed", { cause: abortError });
-      mocks.streamObject.mockReturnValueOnce(streamResult(Promise.reject(wrapped)));
+      mocks.streamObject.mockResolvedValueOnce(streamResult(Promise.reject(wrapped)));
 
       const result = await streamOrganizationAIObject(streamInput());
 
@@ -632,7 +632,7 @@ describe("AI organization service", () => {
         isRetryable: true,
         retryAfterSeconds: 30,
       });
-      mocks.streamObject.mockReturnValueOnce(streamResult(Promise.reject(quotaError)));
+      mocks.streamObject.mockResolvedValueOnce(streamResult(Promise.reject(quotaError)));
 
       const result = await streamOrganizationAIObject(streamInput());
 

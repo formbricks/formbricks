@@ -370,6 +370,15 @@ describe("bulkUpsertV3Contacts", () => {
     expect(auditLog.newObject).toBeUndefined();
   });
 
+  test("a refusal of the batch it has no answer for answers 500", async () => {
+    vi.mocked(upsertDirectoryContactsBulk).mockResolvedValue({
+      ok: false,
+      refusal: { reason: "bogus" },
+    } as unknown as Awaited<ReturnType<typeof upsertDirectoryContactsBulk>>);
+
+    expect((await upsert([{ email: "ada@example.com" }])).status).toBe(500);
+  });
+
   test("a refused key no row names points at the first row", async () => {
     vi.mocked(upsertDirectoryContactsBulk).mockResolvedValue({
       ok: false,

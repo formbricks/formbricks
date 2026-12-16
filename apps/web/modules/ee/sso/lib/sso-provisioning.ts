@@ -79,8 +79,8 @@ const validateSsoInviteToken = async (
     // Resolve against WEBAPP_URL so a root-relative callback (e.g. `/auth/signup?token=…`) parses
     // instead of throwing — a bare `new URL()` would reject it.
     const url = new URL(callbackUrl, WEBAPP_URL);
-    inviteToken = url.searchParams.get("token") || "";
-    const source = url.searchParams.get("source") || "";
+    inviteToken = url.searchParams.get("token") ?? "";
+    const source = url.searchParams.get("source") ?? "";
     if (source === "signin" && !inviteToken) return "signin_without_invite_token";
   } catch {
     return "invite_token_validation_error";
@@ -504,6 +504,7 @@ export const provisionSsoUserMemberships = async ({
   // it has been since the migration; the default-organization path find-or-creates it instead.
   let assignment: TDefaultOrganizationAssignment | null = null;
   if (useDefaultOrganization) {
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the email's local part
     assignment = await ensureDefaultOrganization(name || email.split("@")[0]);
   } else if (organizationId) {
     assignment = { organizationId, role: "member" };

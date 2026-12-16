@@ -202,7 +202,7 @@ export function AddExistingChartsDialog({
             aiUnavailableReason={aiUnavailableReason}
           />
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isAdding}>
+            <Button variant="secondary" onClick={() => handleOpenChange(false)} disabled={isAdding}>
               {t("common.cancel")}
             </Button>
             <Button onClick={handleAdd} loading={isAdding} disabled={selectedCharts.length === 0 || isAdding}>

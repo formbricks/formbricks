@@ -53,7 +53,7 @@ const goneResponse = (
     {
       code: "gone",
       message,
-      details: details || {},
+      details: details ?? {},
     },
     {
       status: 410,
@@ -77,7 +77,7 @@ const badRequestResponse = (
     {
       code: "bad_request",
       message,
-      details: details || {},
+      details: details ?? {},
     },
     {
       status: 400,
@@ -293,7 +293,7 @@ const conflictResponse = (
     {
       code: "conflict",
       message,
-      details: details || {},
+      details: details ?? {},
     },
     {
       status: 409,

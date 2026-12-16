@@ -68,7 +68,7 @@ test.describe("Feedback sources page", () => {
     await test.step("delete it", async () => {
       await sourceRow().getByRole("button", { name: "Open options" }).click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Delete source", exact: true }).click();
 
       await expect(page.getByText("Feedback source deleted successfully")).toBeVisible();
       await expect.poll(storedSource).toBeNull();

@@ -12,6 +12,11 @@ import * as workspaceStateModule from "@/lib/workspace/state";
 
 // 1) Mock all the imported dependencies
 
+const saveConfig = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/common/config", () => ({
+  Config: { getInstance: () => ({ save: saveConfig }) },
+}));
+
 vi.mock("@/lib/workspace/state", () => ({
   addWorkspaceStateExpiryCheckListener: vi.fn(),
   clearWorkspaceStateExpiryCheckListener: vi.fn(),
@@ -83,6 +88,21 @@ describe("event-listeners file", () => {
     expect(window.addEventListener).toHaveBeenCalledWith("beforeunload", expect.any(Function));
   });
 
+  test("addCleanupEventListeners saves the config kept in memory on 'pagehide'", () => {
+    removeCleanupEventListeners();
+    addCleanupEventListeners();
+
+    const pagehide = (window.addEventListener as unknown as Mock).mock.calls.find(
+      ([type]) => type === "pagehide"
+    )?.[1] as (() => void) | undefined;
+    expect(pagehide).toBeDefined();
+    expect(saveConfig).not.toHaveBeenCalled();
+
+    pagehide?.();
+
+    expect(saveConfig).toHaveBeenCalledTimes(1);
+  });
+
   test("addCleanupEventListeners does nothing if already added once", () => {
     // Call it once
     addCleanupEventListeners();
@@ -101,6 +121,22 @@ describe("event-listeners file", () => {
     removeCleanupEventListeners();
 
     expect(window.removeEventListener).toHaveBeenCalledWith("beforeunload", expect.any(Function));
+  });
+
+  test("removeCleanupEventListeners removes the very listeners it added", () => {
+    removeCleanupEventListeners();
+    addCleanupEventListeners();
+    removeCleanupEventListeners();
+
+    const listenerFor = (fn: unknown, type: string): unknown =>
+      (fn as Mock<(type: string, listener: () => void) => void>).mock.calls.find(([t]) => t === type)?.[1];
+
+    for (const type of ["beforeunload", "pagehide"]) {
+      const added = listenerFor(window.addEventListener, type);
+      const removed = listenerFor(window.removeEventListener, type);
+      expect(added).toBeDefined();
+      expect(removed).toBe(added);
+    }
   });
 
   test("removeCleanupEventListeners does nothing if not added", () => {

@@ -39,16 +39,10 @@ describe("workspace lib", () => {
       expect(data).toEqual({ name: "Workspace 1" });
     });
 
-    test("throws DatabaseError on Prisma error", async () => {
-      vi.mocked(prisma.workspace.update).mockRejectedValueOnce(
-        new (class extends Error {
-          constructor() {
-            super();
-            this.message = "fail";
-          }
-        })()
-      );
-      await expect(updateWorkspace("p1", { name: "Workspace 1" })).rejects.toThrow();
+    test("rethrows an error that is not a known Prisma request error unchanged", async () => {
+      const error = new Error("fail");
+      vi.mocked(prisma.workspace.update).mockRejectedValueOnce(error);
+      await expect(updateWorkspace("p1", { name: "Workspace 1" })).rejects.toBe(error);
     });
 
     test("throws DatabaseError on PrismaClientKnownRequestError", async () => {

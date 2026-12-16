@@ -359,7 +359,7 @@ export const SurveysList = ({
         isLoading={listFilters !== null && isLoading && surveys.length === 0}
         hasFilters={hasFilters}
         onClearFilters={tableState.clearFilters}
-        hasNextPage={listFilters !== null && Boolean(hasNextPage)}
+        hasNextPage={listFilters !== null && hasNextPage}
         isFetchingNextPage={isFetchingNextPage}
         onLoadMore={() => void fetchNextPage()}
         columnOrder={columnState.columnOrder}

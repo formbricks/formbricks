@@ -595,7 +595,7 @@ export const FeedbackRecordFormDrawer = ({
           <SheetFooter className="mt-2 sm:justify-between">
             {canDelete && recordId ? (
               <Button
-                variant="destructive"
+                variant="secondary"
                 onClick={() => setIsDeleteDialogOpen(true)}
                 disabled={isLoadingRecord || isDeleting}>
                 {t("common.delete")}
@@ -603,7 +603,7 @@ export const FeedbackRecordFormDrawer = ({
             ) : (
               <span />
             )}
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isDeleting}>
+            <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={isDeleting}>
               {t("common.close")}
             </Button>
           </SheetFooter>
@@ -613,7 +613,7 @@ export const FeedbackRecordFormDrawer = ({
       <DeleteDialog
         open={isDeleteDialogOpen}
         setOpen={setIsDeleteDialogOpen}
-        deleteWhat={t("workspace.unify.delete_feedback_record")}
+        deleteWhat={t("common.mid_sentence.feedback_record")}
         text={t("workspace.unify.delete_feedback_record_confirmation")}
         onDelete={handleDelete}
         isDeleting={isDeleting}

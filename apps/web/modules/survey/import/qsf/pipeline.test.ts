@@ -2,6 +2,7 @@ import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { AIOutputTokenLimitError } from "@formbricks/ai";
 import { prepareV3SurveyCreateInput } from "@/app/api/v3/surveys/prepare";
+import { toError } from "@/lib/utils/to-error";
 import type { TSurveyImportDraft } from "../core/draft";
 import { SurveyImportFailedError, SurveyImportInputError, SurveyImportTimeoutError } from "../core/errors";
 import { checkImportDraft } from "../core/final-gate";
@@ -21,7 +22,7 @@ import { prepareQsfImport } from "./prepare";
 const mocks = vi.hoisted(() => ({
   generateOrganizationAIObject: vi.fn(),
   getExternalUrlsPermission: vi.fn(),
-  checkImportDraft: vi.fn(),
+  checkImportDraft: vi.fn<typeof import("../core/final-gate").checkImportDraft>(),
   realCheckImportDraft: undefined as unknown as typeof import("../core/final-gate").checkImportDraft,
 }));
 
@@ -271,7 +272,7 @@ describe("runQsfImport on recorded plans", () => {
     "%s becomes a draft the create accepts, with its report",
     async (fixture) => {
       answerFrom(fixture);
-      const onProgress = vi.fn();
+      const onProgress = vi.fn<TRunQsfImportParams["onProgress"]>();
 
       const result = await run(fixture, { onProgress });
 
@@ -564,7 +565,9 @@ describe("runQsfImport on recorded plans", () => {
     controller.abort();
     const onProgress = vi.fn();
 
-    await expect(run("simple.qsf", { signal: controller.signal, onProgress })).rejects.toThrow();
+    await expect(run("simple.qsf", { signal: controller.signal, onProgress })).rejects.toThrow(
+      "This operation was aborted"
+    );
     expect(onProgress).not.toHaveBeenCalled();
     expect(mocks.generateOrganizationAIObject).not.toHaveBeenCalled();
   });
@@ -574,7 +577,7 @@ describe("runQsfImport on recorded plans", () => {
     mocks.generateOrganizationAIObject.mockImplementation(
       (request: Parameters<TQsfPlanGenerate>[0]) =>
         new Promise((_resolve, reject) => {
-          request.abortSignal.addEventListener("abort", () => reject(request.abortSignal.reason), {
+          request.abortSignal.addEventListener("abort", () => reject(toError(request.abortSignal.reason)), {
             once: true,
           });
           controller.abort(new DOMException("Stopped", "AbortError"));

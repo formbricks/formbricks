@@ -203,7 +203,7 @@ export const TopicEditDialog = ({
               ref={submitRef}
               type="submit"
               disabled={!node || !labelValid || !destinationValid}>
-              {selection.action === "remove" ? actions.remove.label : t("common.save_changes")}
+              {selection.action === "remove" ? actions.remove.label : t("common.save")}
             </Button>
           </DialogFooter>
         </form>

@@ -57,7 +57,7 @@ export const TopicRefreshDialog = ({
           <p>{t("workspace.unify.topic_management.refresh_dialog_estimate", { duration })}</p>
         </DialogBody>
         <DialogFooter>
-          <Button type="button" variant="ghost" disabled={isStarting} onClick={onClose}>
+          <Button type="button" variant="secondary" disabled={isStarting} onClick={onClose}>
             {t("common.cancel")}
           </Button>
           <Button type="button" variant="ai-primary" loading={isStarting} onClick={onConfirm}>

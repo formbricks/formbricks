@@ -5,7 +5,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { createId } from "@paralleldrive/cuid2";
 import { PlusIcon } from "lucide-react";
-import { type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   TSurveyElement,
@@ -53,13 +53,12 @@ export const RankingElementForm = ({
   localSurvey,
   selectedLanguageCode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   lock = NO_ELEMENT_LOCK,
   onSetOptionHidden,
 }: RankingElementFormProps): JSX.Element => {
   const { t } = useTranslation();
-  const lastChoiceRef = useRef<HTMLInputElement>(null);
   const [isInvalidValue, setIsInvalidValue] = useState<string | null>(null);
 
   const surveyLanguageCodes = extractLanguageCodes(localSurvey.languages);
@@ -147,12 +146,6 @@ export const RankingElementForm = ({
       ...(nextShuffleOption && { shuffleOption: nextShuffleOption }),
     });
   };
-
-  useEffect(() => {
-    if (lastChoiceRef.current) {
-      lastChoiceRef.current?.focus();
-    }
-  }, [element.choices?.length]);
 
   const [parent] = useAutoAnimate();
 

@@ -16,7 +16,7 @@ export const nodeAutoInstrumentationConfig: InstrumentationConfigMap = {
   },
   "@opentelemetry/instrumentation-http": {
     ignoreIncomingRequestHook: (req) => {
-      const pathname = new URL(req.url || "/", "http://localhost").pathname;
+      const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
       return (
         pathname === "/health" ||
         pathname === "/api/v2/health" ||

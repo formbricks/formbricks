@@ -105,6 +105,7 @@ export const CssCodeField = ({
     if (!selection || !textareaRef.current) return;
     pendingSelection.current = null;
     textareaRef.current.setSelectionRange(selection[0], selection[1]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the pending selection is applied once the new value is rendered
   }, [value]);
 
   const applyEdit = (edit: TCodeEdit) => {

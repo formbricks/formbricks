@@ -32,11 +32,11 @@ const describeEditorProblems = async (page: Page): Promise<string> => {
 };
 
 // The editor button that activates a survey: "Activate", "Schedule survey" once a publish date is set,
-// or the CX editor's "Save & Close".
+// or the CX editor's "Save & close".
 const ACTIVATION_TRIGGERS = {
   activate: "Activate",
   schedule: "Schedule survey",
-  saveAndClose: "Save & Close",
+  saveAndClose: "Save & close",
 } as const;
 
 /**

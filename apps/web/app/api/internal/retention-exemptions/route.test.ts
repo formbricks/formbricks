@@ -113,7 +113,7 @@ const post = (body: unknown) =>
 /** Status, headers and body, so two refusals can be compared byte for byte. */
 const snapshot = async (response: Response) => ({
   status: response.status,
-  headers: Object.fromEntries([...response.headers.entries()].sort()),
+  headers: Object.fromEntries([...response.headers.entries()].sort(([a], [b]) => a.localeCompare(b))),
   body: await response.text(),
 });
 

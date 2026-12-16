@@ -47,11 +47,7 @@ describe("Config", () => {
     getItemMock.mockReturnValueOnce(JSON.stringify(mockConfig));
 
     const result = configInstance.loadFromLocalStorage();
-    expect(result.ok).toBe(true);
-
-    if (result.ok) {
-      expect(result.data).toEqual(mockConfig);
-    }
+    expect(result).toEqual({ ok: true, data: mockConfig });
 
     expect(getItemMock).toHaveBeenCalledWith(JS_LOCAL_STORAGE_KEY);
   });
@@ -60,10 +56,7 @@ describe("Config", () => {
     getItemMock.mockReturnValueOnce(null);
 
     const result = configInstance.loadFromLocalStorage();
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toBe("No or invalid config in local storage");
-    }
+    expect(result).toMatchObject({ ok: false, error: { message: "No or invalid config in local storage" } });
 
     expect(getItemMock).toHaveBeenCalledWith(JS_LOCAL_STORAGE_KEY);
   });
@@ -73,10 +66,7 @@ describe("Config", () => {
     getItemMock.mockReturnValueOnce(null);
 
     const result = configInstance.loadFromLocalStorage();
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toBe("No or invalid config in local storage");
-    }
+    expect(result).toMatchObject({ ok: false, error: { message: "No or invalid config in local storage" } });
 
     expect(getItemMock).toHaveBeenCalledWith(JS_LOCAL_STORAGE_KEY);
   });
@@ -107,6 +97,100 @@ describe("Config", () => {
 
     configInstance.update({ status: { value: "success", expiresAt: null } } as unknown as TConfigUpdateInput);
     expect(setItemMock).toHaveBeenCalledWith(JS_LOCAL_STORAGE_KEY, expect.any(String));
+  });
+
+  describe("writes only what changed", () => {
+    // A fresh singleton, so the constructor loads what `getItem` returns.
+    const loadFresh = (saved: TConfig): Config => {
+      Reflect.set(Config, "instance", null);
+      getItemMock.mockReturnValueOnce(JSON.stringify(saved));
+      return Config.getInstance();
+    };
+
+    test("update() with the config as it was loaded writes nothing", () => {
+      const config = loadFresh(mockConfig);
+
+      config.update({ ...config.get() });
+
+      expect(setItemMock).not.toHaveBeenCalled();
+    });
+
+    test("update() writes once per change, not again for the same value", () => {
+      const config = loadFresh(mockConfig);
+      const status = {
+        value: "error",
+        expiresAt: "2100-01-01T00:00:00.000Z",
+      } as unknown as TConfig["status"];
+
+      config.update({ ...config.get(), status });
+      config.update({ ...config.get(), status });
+
+      expect(setItemMock).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(setItemMock.mock.calls[0][1] as string)).toEqual({ ...mockConfig, status });
+    });
+
+    test("update(…, false) changes the config in memory only; save() writes it once", () => {
+      const config = loadFresh(mockConfig);
+      const user = {
+        ...mockConfig.user,
+        expiresAt: "2100-01-01T00:00:00.000Z",
+      } as unknown as TConfig["user"];
+
+      config.update({ ...config.get(), user }, false);
+
+      expect(config.get().user).toEqual(user);
+      expect(setItemMock).not.toHaveBeenCalled();
+
+      config.save();
+      config.save();
+
+      expect(setItemMock).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(setItemMock.mock.calls[0][1] as string)).toEqual({ ...mockConfig, user });
+    });
+
+    test("save(true) writes even a config this instance already saved", () => {
+      // Another tab may have written since: an identity reset must still reach storage.
+      const config = loadFresh(mockConfig);
+
+      config.save(true);
+
+      expect(setItemMock).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(setItemMock.mock.calls[0][1] as string)).toEqual(mockConfig);
+    });
+
+    test("a forced write that fails is tried again by the next save()", () => {
+      const config = loadFresh(mockConfig);
+      setItemMock.mockImplementationOnce(() => {
+        throw new Error("QuotaExceededError");
+      });
+
+      config.save(true);
+      config.save();
+
+      expect(setItemMock).toHaveBeenCalledTimes(2);
+    });
+
+    test("save() writes nothing once the config was reset", () => {
+      const config = loadFresh(mockConfig);
+      config.resetConfig();
+
+      config.save();
+
+      expect(setItemMock).not.toHaveBeenCalled();
+    });
+
+    test("a write that fails is tried again on the next save()", () => {
+      const config = loadFresh(mockConfig);
+      const status = { value: "error", expiresAt: null } as unknown as TConfig["status"];
+      setItemMock.mockImplementationOnce(() => {
+        throw new Error("QuotaExceededError");
+      });
+
+      config.update({ ...config.get(), status });
+      config.save();
+
+      expect(setItemMock).toHaveBeenCalledTimes(2);
+    });
   });
 
   test("resetConfig() clears config and AsyncStorage", () => {

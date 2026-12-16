@@ -13,7 +13,7 @@ const LANGUAGE = {
   updatedAt: "2026-10-01T10:00:00.000Z",
 };
 
-const sentBody = () => JSON.parse(vi.mocked(global.fetch).mock.calls[0][1]?.body as string);
+const sentBody = (): unknown => JSON.parse(vi.mocked(global.fetch).mock.calls[0][1]?.body as string);
 
 describe("languages API client", () => {
   beforeEach(() => {

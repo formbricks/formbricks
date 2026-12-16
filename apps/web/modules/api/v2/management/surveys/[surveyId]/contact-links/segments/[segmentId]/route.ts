@@ -15,7 +15,7 @@ import {
   ZContactLinksBySegmentQuery,
 } from "@/modules/api/v2/management/surveys/[surveyId]/contact-links/segments/[segmentId]/types/contact";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
-import { getContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
+import { buildContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 
 export const GET = async (
@@ -84,8 +84,8 @@ export const GET = async (
         params.surveyId,
         params.segmentId,
         await resolveSurveyActorContext({ type: "apiKey", id: authentication.apiKeyId }, organizationId),
-        query?.limit || 10,
-        query?.skip || 0,
+        query?.limit ?? 10,
+        query?.skip ?? 0,
         query?.attributeKeys
       );
 
@@ -93,7 +93,7 @@ export const GET = async (
         return handleApiError(request, contactsResult.error as ApiErrorResponseV2);
       }
 
-      const { data: contacts, meta } = contactsResult.data;
+      const { data: contacts, meta, survey } = contactsResult.data;
 
       // Calculate expiration date based on expirationDays
       let expiresAt: string | null = null;
@@ -101,33 +101,26 @@ export const GET = async (
         expiresAt = calculateExpirationDate(query.expirationDays);
       }
 
-      // Generate survey links for each contact
-      const contactLinks = await Promise.all(
-        contacts.map(async (contact) => {
-          const { contactId, attributes } = contact;
+      const contactLinks = contacts.map((contact) => {
+        const { contactId, attributes } = contact;
 
-          const surveyUrlResult = await getContactSurveyLink(
-            contactId,
-            params.surveyId,
-            query?.expirationDays || undefined
+        const surveyUrlResult = buildContactSurveyLink(contactId, survey, query?.expirationDays ?? undefined);
+
+        if (!surveyUrlResult.ok) {
+          logger.error(
+            { error: surveyUrlResult.error, contactId: contactId, surveyId: params.surveyId },
+            "Failed to generate survey URL for contact"
           );
+          return null;
+        }
 
-          if (!surveyUrlResult.ok) {
-            logger.error(
-              { error: surveyUrlResult.error, contactId: contactId, surveyId: params.surveyId },
-              "Failed to generate survey URL for contact"
-            );
-            return null;
-          }
-
-          return {
-            contactId,
-            attributes,
-            surveyUrl: surveyUrlResult.data,
-            expiresAt,
-          };
-        })
-      );
+        return {
+          contactId,
+          attributes,
+          surveyUrl: surveyUrlResult.data,
+          expiresAt,
+        };
+      });
 
       const filteredContactLinks = contactLinks.filter(Boolean);
       return responses.successResponse({

@@ -58,7 +58,10 @@ import type { TRevealRequest } from "@/modules/survey/editor/components/block-ca
 import { CollapsiblePreviewPanel } from "@/modules/survey/editor/components/collapsible-preview-panel";
 import { EditorErrorBadge } from "@/modules/survey/editor/components/editor-error-badge";
 import { EditorIssueBar } from "@/modules/survey/editor/components/editor-issue-bar";
-import { EditorIssuesProvider } from "@/modules/survey/editor/components/editor-issues-context";
+import {
+  EditorIssuesProvider,
+  EditorValidationPassProvider,
+} from "@/modules/survey/editor/components/editor-issues-context";
 import { ElementsView } from "@/modules/survey/editor/components/elements-view";
 import { EMBEDDED_DATA_CARD_ID } from "@/modules/survey/editor/components/embedded-data-card";
 import { FlowView } from "@/modules/survey/editor/components/flow-view";
@@ -87,6 +90,7 @@ import {
   getIssueSummaryLabel,
   mergeRepeatedIssues,
 } from "@/modules/survey/editor/lib/issue-summary";
+import { type TManualSave, getPersistedSurvey } from "@/modules/survey/editor/lib/persisted-survey";
 import { scrollElementCardIntoView } from "@/modules/survey/editor/lib/utils";
 import {
   type TEditorIssue,
@@ -203,14 +207,14 @@ export const SurveyEditor = ({
   isFormbricksCloud,
   isUnsplashConfigured,
   isQuotasAllowed,
-  isCxMode = false,
+  isCxMode,
   surveySchedulingConfig,
   locale,
   workspacePermission,
   canManageWorkspace,
   mailFrom,
-  isSurveyFollowUpsAllowed = false,
-  isWorkflowsAllowed = false,
+  isSurveyFollowUpsAllowed,
+  isWorkflowsAllowed,
   userEmail,
   teamMemberDetails,
   isStorageConfigured,
@@ -341,6 +345,19 @@ export const SurveyEditor = ({
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
   /** A manual save or publish is in flight; its response replaces the editor's survey when it lands. */
   const [isSurveyWritePending, setIsSurveyWritePending] = useState(false);
+  // ENG-7503. "Changes saved." shows when the save answers, but `survey` only follows once the refresh
+  // that save starts has landed, so every reader of the stored survey takes the save's own answer until
+  // then. The ref names the server survey when the answer lands, not when Save was clicked.
+  const [lastManualSave, setLastManualSave] = useState<TManualSave | null>(null);
+  const serverSurveyRef = useRef(survey);
+  useEffect(() => {
+    serverSurveyRef.current = survey;
+  }, [survey]);
+  const handleManualSave = useCallback(
+    (savedSurvey: TSurvey) => setLastManualSave({ serverSurvey: serverSurveyRef.current, savedSurvey }),
+    []
+  );
+  const persistedSurvey = getPersistedSurvey(survey, lastManualSave);
 
   /** A translations upload created a workspace language; put it in the picker without waiting for a tab switch. */
   const handleWorkspaceLanguageCreated = (language: Language) => {
@@ -531,8 +548,9 @@ export const SurveyEditor = ({
       setIssueReport({ ...current, issues: mergedIssues, flaggedPlaces });
     } else {
       setIssueReport({ issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus });
-      setValidationPass((count) => count + 1);
     }
+    // Every refusal is a new pass, merged or not, so a folded card or rule with a problem opens again.
+    setValidationPass((count) => count + 1);
     setSummaryFocusRequest((count) => count + 1);
   }, []);
   const clearIssues = useCallback(() => {
@@ -682,6 +700,7 @@ export const SurveyEditor = ({
         onVisibilityChanged={handleVisibilityChanged}
         onVisibilityNotEnabled={handleVisibilityNotEnabled}
         onWritePendingChange={setIsSurveyWritePending}
+        onManualSave={handleManualSave}
         surveyAccess={surveyAccess}
         ownerName={ownerName}
         customCssValidationStatus={surveyCustomCssValidation.status}
@@ -717,7 +736,7 @@ export const SurveyEditor = ({
             <ElementsView
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurveyNonNull}
-              persistedSurvey={survey}
+              persistedSurvey={persistedSurvey}
               activeElementId={activeElementId}
               setActiveElementId={setActiveElementId}
               workspace={localWorkspace}
@@ -772,14 +791,14 @@ export const SurveyEditor = ({
               setAppearance={setStylingAppearance}
               customCssEditor={liveCustomCssEditor}
               customCssValidation={surveyCustomCssValidation}
-              savedCustomCss={survey.customCss ?? null}
+              savedCustomCss={persistedSurvey.customCss ?? null}
             />
           )}
 
           {activeView === "language" && (
             <LanguageView
               localSurvey={localSurvey}
-              persistedSurvey={survey}
+              persistedSurvey={persistedSurvey}
               responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
               workspaceLanguages={localWorkspaceLanguages}
@@ -868,7 +887,9 @@ export const SurveyEditor = ({
   return (
     <FeatureUpsellProvider value={featureUpsell}>
       <EditorIssuesProvider value={issues}>
-        <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+        <EditorValidationPassProvider value={validationPass}>
+          <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+        </EditorValidationPassProvider>
       </EditorIssuesProvider>
     </FeatureUpsellProvider>
   );

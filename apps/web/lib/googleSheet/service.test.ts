@@ -323,7 +323,9 @@ describe("writeData", () => {
         .slice(1)
         .map((row) =>
           Object.fromEntries(
-            sheet[0].map((label, index) => [label, row[index] ?? ""]).filter(([, value]) => value !== "")
+            sheet[0]
+              .map((label, index): [string, string] => [label, row[index] ?? ""])
+              .filter(([, value]) => value !== "")
           )
         );
 
@@ -393,6 +395,31 @@ describe("writeData", () => {
       expect(sheetsMock.update).not.toHaveBeenCalled();
       expect(sheetsMock.append).toHaveBeenCalledWith(
         expect.objectContaining({ requestBody: { values: [["a", "b"]] } }),
+        expect.any(Function)
+      );
+    });
+    test("reads number and boolean header cells as their text, and other cells as empty", async () => {
+      sheetsMock.get.mockImplementation(
+        (
+          _params: unknown,
+          callback: (err: Error | null, res?: { data: { values?: unknown[][] } }) => void
+        ) => {
+          setTimeout(() => callback(null, { data: { values: [["Q1", 5, true, { note: "x" }]] } }), 0);
+        }
+      );
+      sheetsMock.update.mockImplementation(respondAsync(null));
+      sheetsMock.append.mockImplementation(respondAsync(null));
+
+      // "Q2" is new, so the header row is rewritten from the cells as read: the object cell must come back
+      // empty rather than as "[object Object]".
+      await writeData(authorizedIntegration, "sheet1", ["c", "b", "a", "d"], ["true", "5", "Q1", "Q2"]);
+
+      expect(sheetsMock.update).toHaveBeenCalledWith(
+        expect.objectContaining({ requestBody: { values: [["Q1", "5", "true", "", "Q2"]] } }),
+        expect.any(Function)
+      );
+      expect(sheetsMock.append).toHaveBeenCalledWith(
+        expect.objectContaining({ requestBody: { values: [["a", "b", "c", "", "d"]] } }),
         expect.any(Function)
       );
     });

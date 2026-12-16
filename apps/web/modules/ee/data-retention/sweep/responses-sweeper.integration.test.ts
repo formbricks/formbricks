@@ -347,11 +347,15 @@ describe("responses sweeper (real Postgres)", () => {
       where: { action: "notified" },
       include: { run: true },
     });
-    expect(notified.map((item) => [item.run.entity, item.targetId]).sort()).toEqual(
+    expect(
+      notified
+        .map((item) => [item.run.entity, item.targetId])
+        .sort((a, b) => a.join().localeCompare(b.join()))
+    ).toEqual(
       [
         ["responses", surveyId],
         ["surveys", stale],
-      ].sort()
+      ].sort((a, b) => a.join().localeCompare(b.join()))
     );
   });
 

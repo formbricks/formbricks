@@ -41,7 +41,7 @@ export const DeleteChartDialog = ({
   if (dashboards.length === 0) {
     return (
       <DeleteDialog
-        deleteWhat={t("common.chart")}
+        deleteWhat={t("common.mid_sentence.chart")}
         open={open}
         setOpen={setOpen}
         onDelete={onDelete}
@@ -74,7 +74,7 @@ export const DeleteChartDialog = ({
           </ul>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
+          <Button variant="secondary" onClick={() => setOpen(false)}>
             {t("common.close")}
           </Button>
         </DialogFooter>

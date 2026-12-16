@@ -113,7 +113,7 @@ test.describe("Account settings", () => {
     });
 
     await test.step("rename yourself", async () => {
-      // `load`: a value filled before hydration is reset by it, leaving the form clean and Update disabled.
+      // `load`: a value filled before hydration is reset by it, leaving the form clean and Save disabled.
       await page.goto("/account/settings/profile", { waitUntil: "load" });
       const nameInput = page.getByRole("textbox", { name: "Full name" });
       await expect(nameInput).toHaveValue(name);
@@ -121,7 +121,7 @@ test.describe("Account settings", () => {
       await nameInput.fill(`Renamed ${run}`);
       // The form reloads the page once the name is saved; wait for that before the next step fills it in.
       const reloaded = page.waitForEvent("load");
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await reloaded;
 
       await expect(page.getByRole("textbox", { name: "Full name" })).toHaveValue(`Renamed ${run}`);
@@ -131,13 +131,13 @@ test.describe("Account settings", () => {
     await test.step("change the email address, confirmed with the password", async () => {
       const newEmail = `account-changed-${run}@example.com`;
       await page.getByRole("textbox", { name: "Email" }).fill(newEmail);
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
 
       // The fixture's password is the user's original name.
       await page.getByPlaceholder("*******").fill(name);
       // With verification on, the form reloads the page once the link is sent; let it finish before leaving.
       const reloaded = page.waitForEvent("load");
-      await page.getByRole("button", { name: "Confirm" }).click();
+      await page.getByRole("button", { name: "Change email" }).click();
       await reloaded;
 
       // Email verification is on in the E2E stack: a link goes to the new address, and nothing changes until it

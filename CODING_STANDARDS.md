@@ -15,9 +15,9 @@ and exceptions. A warning is still actionable when CI does not block it.
 
 Static `unstable_cache` imports from `next/cache` are lint errors, and so are React component props that
 are not read-only (`formbricks/prefer-read-only-props`). `pnpm workflow:check` enforces explicit
-permission maps, called workflows included, that every local `workflow_call` caller grants the scopes the
-called jobs ask for, and runner hardening first for literal `ubuntu-*` runner labels, including version and
-architecture pins. Reviewers still judge whether requested token permissions are minimal and whether
+permission maps, called workflows included, write scopes only on jobs (never in the workflow-level map),
+that every local `workflow_call` caller grants the scopes the called jobs ask for, and runner hardening
+first for literal `ubuntu-*` runner labels, including version and architecture pins. Reviewers still judge whether requested token permissions are minimal and whether
 runner choices outside this check need hardening.
 
 `formbricks/no-tsx-unit-test` fails a `*.test.tsx`, `*.spec.tsx`, `*.test.jsx` or `*.spec.jsx` file,

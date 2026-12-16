@@ -19,6 +19,8 @@ import {
   MAX_SEGMENT_SURVEYS,
   TBaseFilters,
 } from "@formbricks/types/segment";
+import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
 import { TSurvey, TSurveyCreateInput, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
 import { getActionClasses } from "@/lib/actionClass/service";
@@ -177,7 +179,7 @@ beforeEach(() => {
   // each test's own fixture for what got persisted.
   vi.mocked(prisma.survey.findUniqueOrThrow).mockImplementation((async () => {
     for (const result of [...vi.mocked(prisma.survey.update).mock.results].reverse()) {
-      const value = result.value instanceof Promise ? await result.value : result.value;
+      const value: unknown = result.value instanceof Promise ? await result.value : result.value;
       if (value) return value;
     }
     return undefined;
@@ -586,6 +588,7 @@ describe("Tests for updateSurvey", () => {
       expect(updateArg?.where).toEqual({
         id: updateSurveyInput.id,
         workspaceId: mockSurveyOutput.workspaceId,
+        purgingAt: null,
         updatedAt: mockSurveyOutput.updatedAt,
       });
     });
@@ -1877,7 +1880,7 @@ describe("Tests for updateSurvey", () => {
 
         const queries = vi.mocked(prisma.$queryRaw).mock;
         const surveyLockedAt = queries.calls
-          .map((call, index) => [String((call[0] as unknown as string[]).join("")), index] as const)
+          .map((call, index) => [(call[0] as unknown as string[]).join(""), index] as const)
           .filter(([sql]) => sql.includes("FOR UPDATE"))
           .map(([, index]) => queries.invocationCallOrder[index]);
         expect(surveyLockedAt).toHaveLength(1);
@@ -2115,8 +2118,21 @@ describe("Tests for updateSurvey", () => {
       // still stored: a partial update that omits blocks leaves them untouched in the database
       // (see the `updatedSurvey.blocks?.length` guard above), so its empty payload must not be read
       // as "this survey has no questions".
-      const persistedBlocks = [
-        { id: "persisted-block", name: "Persisted", elements: [{ id: "el-persisted", type: "openText" }] },
+      const persistedBlocks: TSurveyBlock[] = [
+        {
+          id: "persisted-block",
+          name: "Persisted",
+          elements: [
+            {
+              id: "el-persisted",
+              type: TSurveyElementTypeEnum.OpenText,
+              headline: { default: "Persisted" },
+              required: false,
+              inputType: "text",
+              charLimit: { enabled: false },
+            },
+          ],
+        },
       ];
 
       test("reconciles against the persisted blocks, not the caller's payload", async () => {
@@ -2805,8 +2821,9 @@ describe("Tests for createSurvey", () => {
     // mock has to answer that read too. Echoing whatever the test made `survey.create` resolve to
     // keeps each test's own fixture the single source of truth for the created shape.
     prisma.survey.findUniqueOrThrow.mockImplementation((async () => {
-      const created = prisma.survey.create.mock.results.at(-1)?.value;
-      return created instanceof Promise ? await created : created;
+      const created: unknown = prisma.survey.create.mock.results.at(-1)?.value;
+      const value: unknown = created instanceof Promise ? await created : created;
+      return value;
     }) as never);
   });
 
@@ -4121,6 +4138,7 @@ describe("updateSurveyDraftAction", () => {
             workspaceId: mockDraftSurveyOutput.workspaceId,
             status: "draft",
             archivedAt: null,
+            purgingAt: null,
           },
         })
       );
@@ -4153,9 +4171,29 @@ describe("updateSurveyDraftAction", () => {
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: updateSurveyInput.id, workspaceId: mockSurveyOutput.workspaceId },
+          where: { id: updateSurveyInput.id, workspaceId: mockSurveyOutput.workspaceId, purgingAt: null },
         })
       );
+    });
+
+    // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
+    test("answers a save that misses a survey being deleted as not found", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
+      vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({ purgingAt: new Date() });
+      prisma.survey.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+          code: PrismaErrorType.RecordNotFound,
+          clientVersion: "0.0.1",
+        })
+      );
+
+      await expect(updateSurvey({ ...updateSurveyInput, status: "draft" })).rejects.toBeInstanceOf(
+        ResourceNotFoundError
+      );
+      expect(prisma.survey.findUnique).toHaveBeenLastCalledWith({
+        where: { id: updateSurveyInput.id, workspaceId: mockSurveyOutput.workspaceId },
+        select: { purgingAt: true },
+      });
     });
 
     test("keeps a P2025 on the validated path a database error", async () => {
@@ -4268,20 +4306,29 @@ describe("updateSurveyDraftAction", () => {
     test(
       "should reject publishing survey with incomplete translations",
       async () => {
+        // The stored survey exists, so the save reaches validation instead of failing on the lookup.
+        prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
         // Create a draft with missing translations
         const incompleteSurvey = {
           ...updateSurveyInput,
+          blocks: [],
           questions: [
             {
               id: "q1",
               type: TSurveyQuestionTypeEnum.OpenText,
-              // Missing headline
+              required: false,
+              inputType: "text",
+              charLimit: { enabled: false },
+              // A translation but no default one: the only thing wrong with this question.
+              headline: { de: "Frage" },
             },
           ],
         } as unknown as TSurvey;
 
         // Expect validation error (skipValidation = false)
-        await expect(updateSurveyInternal(incompleteSurvey, false)).rejects.toThrow();
+        await expect(updateSurveyInternal(incompleteSurvey, false)).rejects.toThrow(
+          "questions.0.headlineI18n string must have a 'default' key"
+        );
       },
       SURVEY_SERVICE_TEST_TIMEOUT_MS
     );

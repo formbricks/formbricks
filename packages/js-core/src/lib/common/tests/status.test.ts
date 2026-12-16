@@ -9,10 +9,7 @@ describe("checkSetup()", () => {
 
   test("returns err if not setup", () => {
     const res = checkSetup();
-    expect(res.ok).toBe(false);
-    if (!res.ok) {
-      expect(res.error.code).toBe("not_setup");
-    }
+    expect(res).toMatchObject({ ok: false, error: { code: "not_setup" } });
   });
 
   test("returns ok if setup", () => {

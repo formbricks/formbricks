@@ -66,7 +66,7 @@ describe("sanitizeQsfTexts", () => {
       }
     }
 
-    await expect(sanitizeQsfTexts(survey, controller.signal)).rejects.toThrow();
+    await expect(sanitizeQsfTexts(survey, controller.signal)).rejects.toThrow("This operation was aborted");
   });
 
   test(

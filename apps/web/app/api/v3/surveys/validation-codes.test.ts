@@ -96,7 +96,7 @@ describe("v3 document validation of question and answer codes", () => {
           },
         ],
       })
-    ).toThrow();
+    ).toThrow("Unsupported field 'code' for element type 'cta'");
   });
 
   test("a coded survey is valid", () => {

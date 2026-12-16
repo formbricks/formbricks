@@ -198,6 +198,15 @@ describe("survey/action.ts", () => {
   });
 
   describe("trackCodeAction", () => {
+    test("answers invalid_code instead of throwing when a saved config has no action classes", async () => {
+      // A config saved by an older SDK is parsed from localStorage without validation.
+      mockConfig.get.mockReturnValue({ workspace: { data: {} } });
+
+      const result = await trackCodeAction("any_code");
+
+      expect(result).toMatchObject({ ok: false, error: { code: "invalid_code" } });
+    });
+
     test("returns error for unknown action code", async () => {
       mockConfig.get.mockReturnValue({
         workspace: {
@@ -209,12 +218,13 @@ describe("survey/action.ts", () => {
 
       const result = await trackCodeAction("unknown_code");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("invalid_code");
-        expect(result.error.message).toContain("unknown_code");
-        expect(result.error.message).toContain("is unknown");
-      }
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: "invalid_code",
+          message: expect.stringMatching(/unknown_code.*is unknown/s) as string,
+        },
+      });
     });
 
     test("tracks action when code is valid", async () => {

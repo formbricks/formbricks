@@ -18,6 +18,7 @@ import { type TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
 import { getPickerBrandKits, withBrandKitLook } from "@/modules/brand-kits/lib/picker";
 import { brandKitEditorPath } from "@/modules/brand-kits/lib/routes";
 import { Button } from "@/modules/ui/components/button";
+import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling-preview-survey";
 
 interface WorkspaceBrandKitCardProps {
@@ -107,13 +108,11 @@ export const WorkspaceBrandKitCard = ({
         {canEditBrandKits && (
           <div className="min-w-0">
             <Button asChild variant="outline" size="sm" className="max-w-full">
-              <Link
-                href={brandKitEditorPath(workspace.organizationId, selected.id)}
-                title={t("workspace.look.edit_brand_kit", { name: selected.name })}>
+              <Link href={brandKitEditorPath(workspace.organizationId, selected.id)}>
                 <ExternalLinkIcon />
-                <span className="truncate">
+                <TruncationTooltip className="truncate">
                   {t("workspace.look.edit_brand_kit", { name: selected.name })}
-                </span>
+                </TruncationTooltip>
               </Link>
             </Button>
           </div>

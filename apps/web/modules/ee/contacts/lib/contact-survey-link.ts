@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { logger } from "@formbricks/logger";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { symmetricDecrypt, symmetricEncrypt } from "@/lib/crypto";
 import { getPublicDomain } from "@/lib/getPublicUrl";
@@ -19,18 +20,19 @@ import { getSurvey } from "@/modules/survey/lib/survey";
  */
 export const CONTACT_SURVEY_LINK_PURPOSE = "contact_survey_link";
 
+const missingEncryptionKeyError = () =>
+  err({
+    type: "internal_server_error" as const,
+    message: "Encryption key not found - cannot create personalized survey link",
+  });
+
 // Creates an encrypted personalized survey link for a contact
 export const getContactSurveyLink = async (
   contactId: string,
   surveyId: string,
   expirationDays?: number
 ): Promise<Result<string, ApiErrorResponseV2>> => {
-  if (!ENCRYPTION_KEY) {
-    return err({
-      type: "internal_server_error",
-      message: "Encryption key not found - cannot create personalized survey link",
-    });
-  }
+  if (!ENCRYPTION_KEY) return missingEncryptionKeyError();
 
   const survey = await getSurvey(surveyId);
   if (!survey) {
@@ -41,6 +43,21 @@ export const getContactSurveyLink = async (
     });
   }
 
+  return buildContactSurveyLink(contactId, survey, expirationDays);
+};
+
+/**
+ * Builds a contact's personal link from a survey the caller already loaded, without touching the
+ * database. Bulk callers load the survey once and call this per contact (ENG-3796).
+ */
+export const buildContactSurveyLink = (
+  contactId: string,
+  survey: Pick<TSurvey, "id" | "singleUse">,
+  expirationDays?: number
+): Result<string, ApiErrorResponseV2> => {
+  if (!ENCRYPTION_KEY) return missingEncryptionKeyError();
+
+  const surveyId = survey.id;
   const { enabled: isSingleUseEnabled, isEncrypted: isSingleUseEncrypted } = survey.singleUse ?? {};
 
   // Encrypt the contact and survey IDs

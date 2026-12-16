@@ -105,7 +105,9 @@ describe("scanTopLevelKeys", () => {
         );
         const json = `${outer}{${members.join(",")}}${outer}`;
 
-        expect(() => JSON.parse(json)).not.toThrow();
+        expect(() => {
+          JSON.parse(json);
+        }).not.toThrow();
         expect(scanTopLevelKeys(json)).toEqual(entries.map(({ key }) => key));
       }),
       { numRuns: 2000 }

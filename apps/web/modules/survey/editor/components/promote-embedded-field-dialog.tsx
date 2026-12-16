@@ -111,6 +111,7 @@ export const PromoteEmbeddedFieldDialog = ({
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="promote-embedded-field-key">{t("common.key")}</Label>
+              <p className="text-xs text-slate-500">{t("workspace.embedded_data.key_hint")}</p>
               <Input
                 id="promote-embedded-field-key"
                 ref={keyInputRef}
@@ -129,7 +130,6 @@ export const PromoteEmbeddedFieldDialog = ({
                   setKeyError(null);
                 }}
               />
-              <p className="text-xs text-slate-500">{t("workspace.embedded_data.key_hint")}</p>
               {keyError && (
                 <p id="promote-embedded-field-key-error" className="text-sm text-red-500">
                   {keyError}

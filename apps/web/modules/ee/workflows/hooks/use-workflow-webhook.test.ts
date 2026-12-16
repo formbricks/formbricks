@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { useWorkflowWebhook, useWorkflowWebhookMutations } from "./use-workflow-webhook";
 
 function createWrapper(queryClient: QueryClient) {
@@ -122,7 +123,7 @@ describe("useWorkflowWebhookMutations", () => {
     });
     const fetchMock = vi.mocked(global.fetch);
     fetchMock.mockImplementation((input, init) => {
-      if (String(input).endsWith("/webhook/regenerate")) return Promise.resolve(webhookResponse());
+      if (requestUrl(input).endsWith("/webhook/regenerate")) return Promise.resolve(webhookResponse());
       // The reread never answers; only its deadline ends it.
       return new Promise((_resolve, reject) => {
         init?.signal?.addEventListener("abort", () => reject(new DOMException("timed out", "TimeoutError")));

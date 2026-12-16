@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
+import type { TWidgetLayout } from "@formbricks/types/analysis";
 import { requireDashboardsAccess } from "@/app/api/v3/lib/dashboards-access";
 import { problemForbidden } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
@@ -56,7 +57,7 @@ const context = {
 
 const layout = { x: 4, y: 0, w: 4, h: 4 };
 
-const widgetRow = (overrides: { chartId?: string; layout?: unknown } = {}) => ({
+const widgetRow = (overrides: { chartId?: string; layout?: TWidgetLayout } = {}) => ({
   id: WIDGET_ID,
   pageId: PAGE_ID,
   kind: "chart" as const,
@@ -383,6 +384,13 @@ describe("updateV3DashboardWidget", () => {
       expect(auditLog).toEqual({});
     }
   );
+
+  test("answers 500 for a refusal kind it has no answer for", async () => {
+    vi.mocked(updateWidgetRow).mockResolvedValueOnce({ kind: "bogus" } as unknown as Awaited<
+      ReturnType<typeof updateWidgetRow>
+    >);
+    expect((await update({ layout }, freshAuditLog())).status).toBe(500);
+  });
 
   test("answers a repoint racing another widget onto the same chart (unique violation) as 409", async () => {
     vi.mocked(updateWidgetRow).mockRejectedValueOnce(prismaError("P2002"));

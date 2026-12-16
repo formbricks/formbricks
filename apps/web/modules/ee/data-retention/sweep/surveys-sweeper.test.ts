@@ -196,9 +196,9 @@ describe("createSurveysSweeper", () => {
 
   test("refuses a policy with no conditions instead of reading every survey as due", async () => {
     database();
-    await expect(
-      createSurveysSweeper()(context({ policy: { ...POLICY, conditions: [] } }))
-    ).rejects.toThrow();
+    await expect(createSurveysSweeper()(context({ policy: { ...POLICY, conditions: [] } }))).rejects.toThrow(
+      "The surveys policy needs at least one condition"
+    );
   });
 
   test("tells a survey's recipient when it will be archived and purged, voided by any later activity", async () => {
