@@ -1,6 +1,6 @@
 // Linear GraphQL helpers for the Dependabot-to-Linear sync: issue lookup, pagination, workflow states,
 // issue creation and label lookup. Shared with the container scanner through dependabot-to-linear.mjs.
-import { FETCH_TIMEOUT_MS } from "./release-line-gate.mjs";
+import { FETCH_TIMEOUT_MS, isClosedState } from "./release-line-gate.mjs";
 
 const LINEAR_TEAM_ID = "272e6dd2-fcab-4270-be37-1626dce35d2c"; // Engineering
 const LINEAR_TRIAGE_STATE_ID = "724f5409-72a6-44ba-a0ad-7f94e025d52f"; // Triage
@@ -84,6 +84,14 @@ async function loadChildren(apiKey, issueId) {
 // budget one by one. `stem` is `[Dependabot #` or `[Dependabot ee#`; the key is the full `[Dependabot ee#12]`.
 const TICKET_PREFIX = /^\[Dependabot [^\]#]*#\d+\]/;
 
+// When several tickets carry one alert's prefix, the sync acts on an open one before a closed one, and on
+// the newest within each: a closed duplicate must not hide the ticket people are working on.
+const isBetterMatch = (candidate, current) => {
+  const closed = isClosedState(candidate.state);
+  if (closed !== isClosedState(current.state)) return !closed;
+  return (candidate.createdAt ?? "") > (current.createdAt ?? "");
+};
+
 async function loadTicketIndex(apiKey, stem) {
   const index = new Map();
   let after = null;
@@ -92,7 +100,7 @@ async function loadTicketIndex(apiKey, stem) {
       apiKey,
       `query TicketIndex($teamId: ID!, $stem: String!, $after: String) {
         issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after) {
-          nodes { id identifier url title state { id name type } }
+          nodes { id identifier url title createdAt state { id name type } }
           pageInfo { hasNextPage endCursor }
         }
       }`,
@@ -100,7 +108,7 @@ async function loadTicketIndex(apiKey, stem) {
     );
     for (const { title, ...issue } of data.issues.nodes) {
       const key = TICKET_PREFIX.exec(title)?.[0];
-      if (key && !index.has(key)) index.set(key, issue);
+      if (key && (!index.has(key) || isBetterMatch(issue, index.get(key)))) index.set(key, issue);
     }
     after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
   } while (after);
