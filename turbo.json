@@ -271,6 +271,7 @@
     "@formbricks/web#integration:client": {
       "cache": false,
       "dependsOn": ["@formbricks/database#generate"],
+      "env": ["DATABASE_URL"],
       "outputs": []
     },
     "@formbricks/web#test": {
