@@ -13,6 +13,8 @@ import {
   ResourceNotFoundError,
   TooManyRequestsError,
 } from "@formbricks/types/errors";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { can } from "@/lib/authorization";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
@@ -274,21 +276,37 @@ describe("getSurveyCount", () => {
   });
 });
 
+const mockSourceBlocks: TSurveyBlock[] = [
+  {
+    id: "block1",
+    name: "Block 1",
+    elements: [
+      {
+        id: "q1",
+        type: TSurveyElementTypeEnum.OpenText,
+        headline: { default: "Question 1" },
+        required: true,
+        inputType: "text",
+        charLimit: { enabled: false },
+      },
+    ],
+  },
+];
+
 const mockExistingSurveyDetails = {
   name: "Original Survey",
   // A legacy survey type the database can still hold
   type: "web" as unknown as TSurvey["type"],
   languages: [{ default: true, enabled: true, language: { code: "en", alias: "English" } }],
-  welcomeCard: { enabled: true, headline: { default: "Welcome!" } },
-  blocks: [
-    {
-      id: "block1",
-      name: "Block 1",
-      elements: [{ id: "q1", type: "openText", headline: { default: "Question 1" } }],
-    },
-  ],
+  welcomeCard: {
+    enabled: true,
+    headline: { default: "Welcome!" },
+    timeToFinish: false,
+    showResponseCount: false,
+  },
+  blocks: mockSourceBlocks,
   questions: [],
-  endings: [{ type: "default", headline: { default: "Thanks!" } }],
+  endings: [{ id: "ending1", type: "endScreen" as const, headline: { default: "Thanks!" } }],
   // ENG-3228: the copy plans its Embedded Data off the source's ROWS, so this relation is what
   // decides which fields the duplicate gets and who owns each one — since ENG-2404 it is all there is.
   embeddedDataLinks: [
@@ -318,9 +336,9 @@ const mockExistingSurveyDetails = {
     },
   ],
   surveyClosedMessage: { enabled: false },
-  singleUse: { enabled: false },
+  singleUse: { enabled: false, isEncrypted: false },
   workspaceOverwrites: null,
-  styling: { theme: {} },
+  styling: { brandColor: { light: "#64748b" } },
   brandKit: { id: "kit_source", name: "Source kit" },
   segment: null,
   followUps: [{ name: "Follow Up 1", trigger: {}, action: {} }],
@@ -1387,6 +1405,31 @@ describe("copySurveyToOtherWorkspace", () => {
         }),
       })
     );
+  });
+
+  test("creates a copy without inline triggers with an explicit SQL NULL (Prisma.DbNull)", async () => {
+    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue({
+      ...mockExistingSurveyDetails,
+      inlineTriggers: null,
+    });
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+    const data = vi.mocked(prisma.survey.create).mock.calls[0][0].data;
+    expect(data.inlineTriggers).toBe(Prisma.DbNull);
+  });
+
+  test("copies the source's inline triggers", async () => {
+    const inlineTriggers = { codeConfig: { identifier: "checkout" } };
+    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue({
+      ...mockExistingSurveyDetails,
+      inlineTriggers,
+    });
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+    const data = vi.mocked(prisma.survey.create).mock.calls[0][0].data;
+    expect(data.inlineTriggers).toEqual(inlineTriggers);
   });
 
   test("should copy recontact options (displayOption, recontactDays, displayLimit)", async () => {
