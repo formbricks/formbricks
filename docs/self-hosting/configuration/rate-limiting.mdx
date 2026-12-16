@@ -51,7 +51,11 @@ These limits are enforced at the gateway layer in Formbricks v5 and later. The a
 these routes only when `ENVOY_RATE_LIMITING_ENABLED=1` is set. The Helm chart sets it when `envoy.enabled` and the Envoy
 policies are on, and clears it again if the v1 management, webhook or client route or policy is turned off. Without it,
 the application applies its own limit (`api.v1`: 100 requests per minute per API key) to API-key
-`/api/v1/management/*` and `/api/v1/webhooks/*` requests and its client limits to the v1 client routes.
+`/api/v1/management/*` and `/api/v1/webhooks/*` requests, its `storage.delete` limit (5 per minute per API key) to
+API-key `DELETE /storage/...` requests, and its client limits to the v1 client routes.
+
+Envoy identifies the API key by the `x-api-key` header. A key sent as `Authorization: Bearer` reaches no Envoy counter,
+so the application applies the same per-key limits to it even when `ENVOY_RATE_LIMITING_ENABLED=1` is set.
 
 
 | **Route Group**                                                          | **Limit**    | **Window** | **Identifier** |
