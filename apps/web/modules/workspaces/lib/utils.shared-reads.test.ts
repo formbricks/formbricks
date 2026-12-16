@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
@@ -21,7 +22,6 @@ import { getWorkspaceAuth, getWorkspaceLayoutData } from "./utils";
 // The access gates one by one are covered in utils.test.ts.
 
 const mocks = vi.hoisted(() => ({
-  workspaceFindUnique: vi.fn(),
   // Stands in for React's per-request `cache()` store: cleared before each test, so a test is one request.
   requestCache: new Map<unknown, Map<string, unknown>>(),
 }));
@@ -44,7 +44,6 @@ vi.mock("react", () => ({
       return calls.get(key);
     },
 }));
-vi.mock("@formbricks/database", () => ({ prisma: { workspace: { findUnique: mocks.workspaceFindUnique } } }));
 vi.mock("@/lib/workspace/service", () => ({ getWorkspace: vi.fn() }));
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
 vi.mock("@/lib/workspace/auth", () => ({ canUserNavigateWorkspace: vi.fn() }));
@@ -64,6 +63,9 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getAccessControlPermiss
 vi.mock("@/modules/ee/license-check/lib/license", () => ({ getEnterpriseLicense: vi.fn() }));
 vi.mock("@/modules/ee/teams/lib/roles", () => ({ getWorkspacePermissionByUserId: vi.fn() }));
 
+// The shared database mock resets it before each test.
+const workspaceFindUnique = vi.mocked(prisma.workspace.findUnique, { partial: true });
+
 // Real cuid2s, because getWorkspaceLayoutData validates them.
 const workspaceId = "cl9ebqhxk00003b600tymydho";
 const organizationId = "cl9ebqhxk00013b60vqhmydho";
@@ -71,9 +73,7 @@ const userId = "cl9ebqhxk00023b60kzlmydho";
 const billingFallbackPath = `/organizations/${organizationId}/settings/enterprise`;
 
 const primeRequest = (role: TOrganizationRole) => {
-  mocks.workspaceFindUnique.mockResolvedValue(
-    workspaceRelationRow({ workspaceId, organizationId, userId, role })
-  );
+  workspaceFindUnique.mockResolvedValue(workspaceRelationRow({ workspaceId, organizationId, userId, role }));
   vi.mocked(getSession).mockResolvedValue({ user: { id: userId }, expires: new Date(0).toISOString() });
   vi.mocked(getUser, { partial: true }).mockResolvedValue({ id: userId });
   vi.mocked(canUserNavigateWorkspace).mockResolvedValue(true);
@@ -103,7 +103,7 @@ describe("getWorkspaceAuth after the workspace layout in the same request (ENG-7
     const layout = await getWorkspaceLayoutData(workspaceId, userId);
     const auth = await getWorkspaceAuth(workspaceId);
 
-    expect(mocks.workspaceFindUnique).toHaveBeenCalledTimes(1);
+    expect(workspaceFindUnique).toHaveBeenCalledTimes(1);
     expectNoSeparateLoaders();
     expect(auth.workspace).toEqual(layout.workspace);
     expect(auth.currentUserMembership).toEqual(layout.membership);
@@ -154,14 +154,14 @@ describe("getWorkspaceAuth without the workspace layout (ENG-7993)", () => {
 
     const auth = await getWorkspaceAuth(workspaceId);
 
-    expect(mocks.workspaceFindUnique).toHaveBeenCalledTimes(1);
+    expect(workspaceFindUnique).toHaveBeenCalledTimes(1);
     expectNoSeparateLoaders();
     expect(auth.organization).toMatchObject({ id: organizationId });
   });
 
   test("still 404s for an organization member without a membership row", async () => {
     primeRequest("member");
-    mocks.workspaceFindUnique.mockResolvedValue(
+    workspaceFindUnique.mockResolvedValue(
       workspaceRelationRow({ workspaceId, organizationId, userId, role: null })
     );
 

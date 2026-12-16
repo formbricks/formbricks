@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getMonthlyOrganizationResponseCount } from "@/lib/organization/service";
@@ -10,7 +11,7 @@ import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils
 import { getWorkspacePermissionByUserId } from "@/modules/ee/teams/lib/roles";
 import { getWorkspaceLayoutData, workspaceIdLayoutChecks } from "./utils";
 
-const mocks = vi.hoisted(() => ({ isFormbricksCloud: false, workspaceFindUnique: vi.fn() }));
+const mocks = vi.hoisted(() => ({ isFormbricksCloud: false }));
 
 // The layout helpers, split from utils.test.ts. Everything they touch is stubbed. `redirect` is a no-op
 // spy; `notFound` throws, as the real one does, so a 404 ends the helper instead of falling through.
@@ -30,7 +31,6 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 vi.mock("@/lib/workspace/service", () => ({ getWorkspace: vi.fn() }));
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
 vi.mock("@/lib/workspace/auth", () => ({ canUserNavigateWorkspace: vi.fn() }));
-vi.mock("@formbricks/database", () => ({ prisma: { workspace: { findUnique: mocks.workspaceFindUnique } } }));
 vi.mock("@/lib/user/service", () => ({ getUser: vi.fn() }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getAccessControlPermission: vi.fn() }));
 vi.mock("@/modules/ee/license-check/lib/license", () => ({ getEnterpriseLicense: vi.fn() }));
@@ -44,6 +44,9 @@ vi.mock("@/modules/ee/analysis/lib/dashboard-viewer-access", () => ({
   getDashboardViewerWorkspaceState: vi.fn(async () => "none"),
 }));
 vi.mock("@/modules/ee/teams/lib/roles", () => ({ getWorkspacePermissionByUserId: vi.fn() }));
+
+// The shared database mock resets it before each test.
+const workspaceFindUnique = vi.mocked(prisma.workspace.findUnique, { partial: true });
 
 // The layout helpers gate navigation rather than data, so unlike getWorkspaceAuth they must keep
 // admitting the billing role — that is how it reaches the billing screens. These ids are real
@@ -72,7 +75,7 @@ describe("layout navigation gates (ENG-1737)", () => {
     });
     vi.mocked(getUser).mockResolvedValue({ id: layoutUserId } as Awaited<ReturnType<typeof getUser>>);
     vi.mocked(canUserNavigateWorkspace).mockResolvedValue(true);
-    mocks.workspaceFindUnique.mockResolvedValue({ organization: organizationRelation });
+    workspaceFindUnique.mockResolvedValue({ organization: organizationRelation });
   });
 
   describe("workspaceIdLayoutChecks", () => {
@@ -104,7 +107,7 @@ describe("layout navigation gates (ENG-1737)", () => {
     // Existence is answered before access, so a missing workspace 404s without an access decision —
     // matching getWorkspaceAuth.
     test("404s for a workspace that does not exist", async () => {
-      mocks.workspaceFindUnique.mockResolvedValue(null);
+      workspaceFindUnique.mockResolvedValue(null);
 
       await expect(workspaceIdLayoutChecks(layoutWorkspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
       expect(canUserNavigateWorkspace).not.toHaveBeenCalled();
@@ -122,7 +125,7 @@ describe("layout navigation gates (ENG-1737)", () => {
 
   describe("getWorkspaceLayoutData", () => {
     beforeEach(() => {
-      mocks.workspaceFindUnique.mockResolvedValue({
+      workspaceFindUnique.mockResolvedValue({
         id: layoutWorkspaceId,
         defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
         organizationId: layoutOrganizationId,
@@ -164,7 +167,7 @@ describe("layout navigation gates (ENG-1737)", () => {
       "renders the shell for a Dashboard viewer whose team is granted the workspace (%s)",
       async (state) => {
         vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
-        mocks.workspaceFindUnique.mockResolvedValue({
+        workspaceFindUnique.mockResolvedValue({
           id: layoutWorkspaceId,
           defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
           organizationId: layoutOrganizationId,
@@ -185,7 +188,7 @@ describe("layout navigation gates (ENG-1737)", () => {
       mocks.isFormbricksCloud = true;
       try {
         vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
-        mocks.workspaceFindUnique.mockResolvedValue({
+        workspaceFindUnique.mockResolvedValue({
           id: layoutWorkspaceId,
           defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
           organizationId: layoutOrganizationId,
@@ -216,7 +219,7 @@ describe("layout navigation gates (ENG-1737)", () => {
     });
 
     const mockOrganizationBilling = (billing: Record<string, unknown>) =>
-      mocks.workspaceFindUnique.mockResolvedValue({
+      workspaceFindUnique.mockResolvedValue({
         id: layoutWorkspaceId,
         defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
         organizationId: layoutOrganizationId,
@@ -280,7 +283,7 @@ describe("layout navigation gates (ENG-1737)", () => {
 
     test("404s for a Dashboard viewer none of whose teams is granted the workspace", async () => {
       vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
-      mocks.workspaceFindUnique.mockResolvedValue({
+      workspaceFindUnique.mockResolvedValue({
         id: layoutWorkspaceId,
         defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
         organizationId: layoutOrganizationId,
@@ -294,7 +297,7 @@ describe("layout navigation gates (ENG-1737)", () => {
     });
 
     test("404s for a workspace that does not exist", async () => {
-      mocks.workspaceFindUnique.mockResolvedValue(null);
+      workspaceFindUnique.mockResolvedValue(null);
 
       await expect(getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId)).rejects.toThrow("NEXT_NOT_FOUND");
       expect(canUserNavigateWorkspace).not.toHaveBeenCalled();
