@@ -23,6 +23,7 @@ const setTestEnv = (overrides: Record<string, string | undefined> = {}) => {
     AUTHZED_SYSTEM_KEY: undefined,
     AUTHZED_TOKEN: undefined,
     MCP_OAUTH_JWKS_URL: undefined,
+    MCP_CIMD_ALLOWED_CLIENT_IDS: undefined,
     MCP_DCR_ALLOWED_REDIRECT_URIS: undefined,
     AI_TIMEOUT_MULTIPLIER: undefined,
     SES_CONFIGURATION_SET: undefined,
@@ -456,6 +457,53 @@ describe("env", () => {
     setTestEnv({ MCP_DCR_ALLOWED_REDIRECT_URIS: value });
 
     await expect(import("./env")).rejects.toThrow("MCP_DCR_ALLOWED_REDIRECT_URIS");
+  });
+
+  test.each(["", "  ", " , "])("treats a blank MCP_CIMD_ALLOWED_CLIENT_IDS (%j) as unset", async (value) => {
+    setTestEnv({ MCP_CIMD_ALLOWED_CLIENT_IDS: value });
+
+    const { env } = await import("./env");
+
+    expect(env.MCP_CIMD_ALLOWED_CLIENT_IDS).toBeUndefined();
+  });
+
+  test("parses MCP_CIMD_ALLOWED_CLIENT_IDS as a trimmed comma-separated list", async () => {
+    setTestEnv({
+      MCP_CIMD_ALLOWED_CLIENT_IDS:
+        " https://client.example.com/oauth/client.json ,https://other.example.org/clients/app,",
+    });
+
+    const { env } = await import("./env");
+
+    expect(env.MCP_CIMD_ALLOWED_CLIENT_IDS).toEqual([
+      "https://client.example.com/oauth/client.json",
+      "https://other.example.org/clients/app",
+    ]);
+  });
+
+  test.each([
+    "http://client.example.com/client.json",
+    "https://*.example.com/client.json",
+    "https://client.example.com/*",
+    "https://client.example.com/client.json#frag",
+    "https://client.example.com/client.json#",
+    "https://client.example.com",
+    "https://client.example.com/",
+    "https://CLIENT.example.com/client.json",
+    "https://client.example.com:443/client.json",
+    "https://client.example.com/a/../client.json",
+    "https://localhost:8443/client.json",
+    "https://127.0.0.1/client.json",
+    "https://[::1]/client.json",
+    "https://app.localhost/client.json",
+    "https://user:pass@client.example.com/client.json",
+    "com.example.app:/callback",
+    "not a url",
+    "https://client.example.com/ok,http://evil.example.com/client.json",
+  ])("rejects an unsafe MCP_CIMD_ALLOWED_CLIENT_IDS value %s", async (value) => {
+    setTestEnv({ MCP_CIMD_ALLOWED_CLIENT_IDS: value });
+
+    await expect(import("./env")).rejects.toThrow("MCP_CIMD_ALLOWED_CLIENT_IDS");
   });
 
   test.each(["true", "1"])("accepts enabled AuthZed boolean value %s", async (enabled) => {
