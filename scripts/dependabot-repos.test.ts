@@ -3,7 +3,6 @@ import {
   LINEAR_TODO_STATE_ID,
   OLDER_SUPPORTED_LINES,
   REPOSITORIES,
-  backportChildFor,
   buildIssue,
   fetchAllAlerts,
   loadTicketIndex,
@@ -108,7 +107,7 @@ describe("syncing every repository", () => {
   const config = (repo: string) => REPOSITORIES.find((c) => c.repo === repo)!;
 
   // In-memory Linear: `startsWith` filter as the real API applies it, pagination by 250.
-  const linearWith = (titles: string[]) => {
+  const linearWith = (titles: string[], backports: unknown[] = []) => {
     const created: string[] = [];
     const labelQueries: string[] = [];
     const createInputs: Record<string, unknown>[] = [];
@@ -133,16 +132,14 @@ describe("syncing every repository", () => {
           },
         });
       }
-      if (query.includes("query BackportChildren")) {
+      if (query.includes("query BackportTickets")) {
         return json({
-          data: {
-            issue: { children: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } },
-          },
+          data: { issues: { nodes: backports, pageInfo: { hasNextPage: false, endCursor: null } } },
         });
       }
       if (query.includes("query Label")) {
         labelQueries.push(variables.name);
-        return json({ data: { issueLabels: { nodes: [{ id: "label-id", team: null }] } } });
+        return json({ data: { issueLabels: { nodes: [{ id: `label:${variables.name}`, team: null }] } } });
       }
       if (query.includes("mutation CreateIssue")) {
         created.push(variables.input.title);
@@ -298,23 +295,24 @@ describe("syncing every repository", () => {
     vi.unstubAllEnvs();
   };
 
-  test("js is gated on its latest release branch, and its sub-ticket names js and carries no label", async () => {
+  test("js is gated on its latest release branch, and its sub-ticket carries no backport label", async () => {
     const linear = linearWith(["[Dependabot js#7] ws — x"]);
     const gated = stubGated("js", "5.3.0", linear);
 
     const counts = await syncRepository(config(gated.repo), "lin", "gh");
 
-    expect(counts).toMatchObject({ held: 1, failed: 0 });
+    expect(counts).toMatchObject({ held: 1, backportsOpened: 1, failed: 0 });
     expect(gated.branches()).toEqual(["release/5.3"]);
-    expect(linear.created).toEqual(["Backport to js release/5.3: ws"]);
-    expect(linear.labelQueries).toEqual([]);
+    expect(linear.created).toEqual(["Backport to release/5.3: [Dependabot js#7] ws — x"]);
+    expect(linear.labelQueries).toEqual(["security", "High"]);
     expect(linear.createInputs[0]).toMatchObject({
       parentId: "id-0",
       stateId: LINEAR_TODO_STATE_ID,
-      labelIds: [],
+      labelIds: ["label:security", "label:High"],
     });
     const description = String(linear.createInputs[0].description);
     expect(description).toContain("in the `js` repository");
+    expect(description).toContain("- **Dependabot alerts:** js#7");
     expect(description).toContain("`release/5.3` (latest release 5.3.0) still resolves a vulnerable version");
     expect(description).toContain("The latest `js` release was built from this branch");
     expect(description).not.toMatch(/deployed image|Inspector|Oneleet|Hygiene/i);
@@ -329,11 +327,13 @@ describe("syncing every repository", () => {
       now: new Date("2026-12-21T12:00:00Z"),
     });
 
-    expect(counts).toMatchObject({ held: 1, failed: 0 });
+    expect(counts).toMatchObject({ held: 1, backportsOpened: 1, failed: 0 });
     expect(gated.branches()).toEqual(["release/6.2", "release/6.1", "release/6.0"]);
-    expect(linear.created).toEqual(["Backport to release/6.2: ws"]);
-    expect(linear.labelQueries).toEqual(["backport-6.2"]);
-    expect(linear.createInputs[0]).toMatchObject({ labelIds: ["label-id"] });
+    expect(linear.created).toEqual(["Backport to release/6.2: [Dependabot #7] ws — x"]);
+    expect(linear.labelQueries).toEqual(["backport-6.2", "security", "High"]);
+    expect(linear.createInputs[0]).toMatchObject({
+      labelIds: ["label:backport-6.2", "label:security", "label:High"],
+    });
     const description = String(linear.createInputs[0].description);
     expect(description).toContain("Hygiene backport for [ENG-0]");
     expect(description).toContain("Image scanners (AWS Inspector, Oneleet)");
@@ -350,19 +350,31 @@ describe("syncing every repository", () => {
     unstubGated();
   });
 
-  test("a js sub-ticket is found by its title, never by a product backport label", async () => {
-    const titled = { id: "titled", title: "Backport to js release/5.3: ws", state: { type: "unstarted" } };
-    const labelled = {
-      id: "labelled",
-      title: "Something else",
-      state: { type: "unstarted" },
-      labels: { nodes: [{ name: "backport-5.3" }] },
+  test("a js backport is matched by its js alert, never by a formbricks alert with the same number", async () => {
+    const todo = { id: "t", name: "Todo", type: "unstarted" };
+    const sameNumber = {
+      id: "b-formbricks",
+      identifier: "ENG-50",
+      title: "Backport to release/5.3: [Dependabot #7] ws — formbricks",
+      description: "- **Dependabot alerts:** #7",
+      state: todo,
+      parent: null,
     };
-    const js = { repoName: "js", label: false, deployedImage: false };
+    const linear = linearWith(["[Dependabot js#7] ws — x"], [sameNumber]);
+    stubGated("js", "5.3.0", linear);
 
-    expect(backportChildFor([labelled, titled], "release/5.3", js)?.id).toBe("titled");
-    expect(backportChildFor([labelled], "release/5.3", js)).toBeNull();
-    expect(backportChildFor([titled], "release/5.3")).toBeNull();
+    await syncRepository(config("formbricks/js"), "lin", "gh");
+    expect(linear.created).toEqual(["Backport to release/5.3: [Dependabot js#7] ws — x"]);
+    unstubGated();
+
+    const own = { ...sameNumber, id: "b-js", title: "Backport to release/5.3: [Dependabot js#7] ws — x" };
+    const again = linearWith(["[Dependabot js#7] ws — x"], [own]);
+    stubGated("js", "5.3.0", again);
+
+    const counts = await syncRepository(config("formbricks/js"), "lin", "gh");
+    expect(counts).toMatchObject({ held: 1, backportsOpened: 0, failed: 0 });
+    expect(again.created).toEqual([]);
+    unstubGated();
   });
 
   test("a repository without a release gate closes as before and does not read branches", async () => {

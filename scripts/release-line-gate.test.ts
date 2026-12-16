@@ -1,74 +1,18 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { alert, lockfile, releaseLine } from "./dependabot-to-linear.fixtures";
 import {
-  backportChildFor,
+  backportAlertRefs,
   backportDescription,
   backportLabelFor,
   backportTitleFor,
   isInVulnerableRange,
   loadReleaseLine,
   lockfileVersions,
-  olderLineExposures,
+  mergedHold,
   releaseBranchFor,
+  releaseLineGroups,
   releaseLineHold,
 } from "./release-line-gate.mjs";
-
-const lockfile = `overrides:
-  cross-spawn@7: 7.1.2
-  dompurify: 3.5.0
-
-packages:
-
-  '@scope/pkg@1.2.3':
-    resolution: {integrity: sha512-a}
-
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-b}
-
-  cross-spawn-extra@7.0.1:
-    resolution: {integrity: sha512-c}
-
-  dompurify@3.5.0:
-    resolution: {integrity: sha512-d}
-
-snapshots:
-
-  '@scope/pkg@1.2.3(react@19.0.0)':
-    dependencies:
-      cross-spawn: 7.0.6
-
-  cross-spawn@7.0.6:
-    dependencies:
-      which: 2.0.2
-`;
-
-const alert = (overrides: Record<string, unknown> = {}) => ({
-  number: 1005,
-  state: "fixed",
-  dependency: {
-    scope: "runtime",
-    manifest_path: "pnpm-lock.yaml",
-    package: { name: "cross-spawn", ecosystem: "npm" },
-  },
-  security_vulnerability: {
-    severity: "critical",
-    vulnerable_version_range: ">= 7.0.0, < 7.1.0",
-    first_patched_version: { identifier: "7.1.0" },
-  },
-  ...overrides,
-});
-
-const releaseLine = {
-  branch: "release/6.2",
-  tag: "6.2.7",
-  lockfile,
-  olderFailed: 0,
-  older: [] as { branch: string; lockfile: string }[],
-};
-const olderLockfile = (version: string) => lockfile.replaceAll("7.0.6", version);
-const withOlder = (...lines: [string, string][]) => ({
-  ...releaseLine,
-  older: lines.map(([branch, version]) => ({ branch, lockfile: olderLockfile(version) })),
-});
 
 describe("releaseBranchFor", () => {
   test("maps a stable tag to its release branch", () => {
@@ -260,6 +204,82 @@ describe("releaseLineHold", () => {
   });
 });
 
+describe("releaseLineGroups", () => {
+  const tar = (overrides: Record<string, unknown> = {}) =>
+    alert({
+      dependency: { ...alert().dependency, package: { name: "dompurify", ecosystem: "npm" } },
+      ...overrides,
+    });
+
+  test("groups the checked alerts by package, most severe first, then lowest number", () => {
+    const high = { severity: "high", vulnerable_version_range: "< 7.0.7" };
+    const groups = releaseLineGroups(
+      [
+        alert({ number: 1003, security_vulnerability: high }),
+        alert({ number: 1002 }),
+        alert({ number: 1001 }),
+        tar({
+          number: 1004,
+          security_vulnerability: { severity: "high", vulnerable_version_range: "< 3.0.0" },
+        }),
+        alert({ number: 1006, state: "dismissed" }),
+        alert({ number: 1007, security_vulnerability: { severity: "medium" } }),
+      ],
+      releaseLine
+    );
+
+    expect([...groups.keys()]).toEqual(["cross-spawn", "dompurify"]);
+    expect(groups.get("cross-spawn")?.holds.map(({ alert: held }) => held.number)).toEqual([
+      1001, 1002, 1003,
+    ]);
+    expect(groups.get("dompurify")).toEqual({
+      pkg: "dompurify",
+      branch: "release/6.2",
+      alerts: ["#1004"],
+      holds: [],
+    });
+    expect(groups.get("cross-spawn")?.alerts).toEqual(["#1003", "#1002", "#1001"]);
+  });
+
+  test("keys a group's alerts by the repository's alert reference", () => {
+    const groups = releaseLineGroups([alert()], releaseLine, (number: number) => `js#${number}`);
+    expect(groups.get("cross-spawn")?.alerts).toEqual(["js#1005"]);
+  });
+
+  test("is empty when the gate is off", () => {
+    expect(releaseLineGroups([alert()], null).size).toBe(0);
+  });
+
+  test("merges the holds' versions and ranges without duplicates", () => {
+    const hold = (versions: string[], range: string) => ({
+      alert: alert(),
+      hold: {
+        branch: "release/6.2",
+        tag: "6.2.7",
+        pkg: "cross-spawn",
+        versions,
+        ranges: [{ range, patched: "x" }],
+      },
+    });
+    expect(
+      mergedHold([
+        hold(["7.0.6"], "< 7.1.0"),
+        hold(["7.0.6", "7.0.5"], "< 7.0.7"),
+        hold(["7.0.5"], "< 7.1.0"),
+      ])
+    ).toEqual({
+      branch: "release/6.2",
+      tag: "6.2.7",
+      pkg: "cross-spawn",
+      versions: ["7.0.6", "7.0.5"],
+      ranges: [
+        { range: "< 7.1.0", patched: "x" },
+        { range: "< 7.0.7", patched: "x" },
+      ],
+    });
+  });
+});
+
 describe("backport sub-ticket", () => {
   test("names the backport label and title after the branch", () => {
     expect(backportLabelFor("release/6.2")).toBe("backport-6.2");
@@ -361,58 +381,52 @@ describe("backport sub-ticket", () => {
     expect(body).toContain("`>= 6.0.0, < 8.0.0` (patched in 8.0.0)");
   });
 
-  test("olderLineExposures names every older line still in range and none that are clean", () => {
-    const line = withOlder(["release/6.1", "7.0.6"], ["release/6.0", "7.1.2"]);
-    expect(olderLineExposures(alert(), line)).toEqual([
-      { branch: "release/6.1", pkg: "cross-spawn", versions: ["7.0.6"] },
-    ]);
-    expect(olderLineExposures(alert({ state: "dismissed" }), line)).toEqual([]);
-    expect(olderLineExposures(alert(), null)).toEqual([]);
+  test("the description lists every alert when one sub-ticket covers several", () => {
+    const hold = { branch: "release/6.2", tag: "6.2.7", pkg: "cross-spawn", versions: ["7.0.6"], ranges: [] };
+    const body = backportDescription(
+      alert(),
+      { ...hold, ranges: [{ range: "< 7.1.0", patched: "7.1.0" }] },
+      null,
+      { alertRefs: ["#1001", "#1005"] }
+    );
+    expect(body).toContain("Hygiene backport for the Dependabot ticket:");
+    expect(body).toContain("- **Dependabot alerts:** #1001, #1005");
+    const single = backportDescription(
+      alert(),
+      { ...hold, ranges: [{ range: "< 7.1.0", patched: "7.1.0" }] },
+      null
+    );
+    expect(single).toContain("- **Dependabot alerts:** #1005");
+    expect(backportAlertRefs({ description: body })).toEqual(["#1001", "#1005"]);
+    expect(backportAlertRefs({ description: single })).toEqual(["#1005"]);
   });
 
-  test("the description names older supported lines still in range as information only", () => {
-    const hold = releaseLineHold(alert(), releaseLine);
-    const body = backportDescription(alert(), hold, { identifier: "ENG-1005", url: "u" }, [
-      { branch: "release/6.1", pkg: "cross-spawn", versions: ["7.0.6"] },
-    ]);
-    expect(body).toContain("Still in range on older supported lines (information only; no label):");
-    expect(body).toContain("`release/6.1` (`7.0.6`)");
-    expect(body).toContain("security owner's call");
+  test("backportAlertRefs reads nothing from a description without the alerts line", () => {
+    expect(backportAlertRefs({ description: "- **Package:** `tar`\n- **Still resolved:** 7.4.3" })).toEqual(
+      []
+    );
+    expect(backportAlertRefs({ description: undefined })).toEqual([]);
   });
 
-  const child = (overrides: Record<string, unknown> = {}) => ({
-    id: "child-id",
-    identifier: "ENG-2000",
-    title: "Backport to release/6.2: cross-spawn",
-    state: { id: "s", name: "Todo", type: "unstarted" },
-    labels: { nodes: [] as { name: string }[] },
-    ...overrides,
+  test("backportAlertRefs also reads the alerts the parent title names", () => {
+    expect(
+      backportAlertRefs({ title: "Backport to release/6.2: [Dependabot #1005] cross-spawn — ReDoS" })
+    ).toEqual(["#1005"]);
+    expect(
+      backportAlertRefs({
+        title: "Backport to release/6.2: [Dependabot #1025, #1026] ws — DoS",
+        description: "- **Dependabot alerts:** #1025",
+      })
+    ).toEqual(["#1025", "#1026"]);
   });
 
-  test("finds a backport child by label or title, preferring an open one", () => {
-    const closed = child({
-      id: "closed",
-      state: { id: "c", name: "Done", type: "completed" },
-      labels: { nodes: [{ name: "backport-6.2" }] },
-    });
-    const open = child({
-      id: "open",
-      title: "Renamed in triage",
-      labels: { nodes: [{ name: "backport-6.2" }] },
-    });
-    expect(backportChildFor([closed, open], "release/6.2")?.id).toBe("open");
-    expect(backportChildFor([closed], "release/6.2")?.id).toBe("closed");
-    expect(backportChildFor([child()], "release/6.2")?.id).toBe("child-id");
-  });
-
-  test("does not take another line's child, including release/6.10 for release/6.1", () => {
-    const other = child({
-      title: "Backport to release/6.10: cross-spawn",
-      labels: { nodes: [{ name: "backport-6.10" }] },
-    });
-    expect(backportChildFor([other], "release/6.1")).toBeNull();
-    expect(backportChildFor([], "release/6.2")).toBeNull();
-    expect(backportChildFor(undefined, "release/6.2")).toBeNull();
+  test("backportAlertRefs keeps the repository in a reference, so js#3 is not #3", () => {
+    expect(
+      backportAlertRefs({
+        title: "Backport to release/5.3: [Dependabot js#3] tar — traversal",
+        description: "- **Dependabot alerts:** js#3, js#14",
+      })
+    ).toEqual(["js#3", "js#14"]);
   });
 });
 
@@ -429,24 +443,18 @@ describe("loadReleaseLine with the network stubbed", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toEqual(releaseLine);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[2][0]).toBe(
       "https://api.github.com/repos/formbricks/formbricks/contents/pnpm-lock.yaml?ref=release%2F6.2"
     );
   });
 
-  test("loadReleaseLine turns the gate off without a token or a release branch; a 404 on the latest release fails", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(loadReleaseLine("formbricks/ee", undefined)).resolves.toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-
+  test("loadReleaseLine turns the gate off only for a tag that is not SemVer or a missing release branch", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({}, 404))
+      vi.fn(async () => json({ tag_name: "nightly" }))
     );
-    // A 404 on the latest release is a token that cannot read the repository: it fails, it does not
-    // switch the gate off.
-    await expect(loadReleaseLine("formbricks/ee", "token")).rejects.toThrow("GitHub API 404");
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toBeNull();
 
     vi.stubGlobal(
       "fetch",
@@ -454,7 +462,24 @@ describe("loadReleaseLine with the network stubbed", () => {
         url.endsWith("/releases/latest") ? json({ tag_name: "1.4.0" }) : json({}, 404)
       )
     );
-    await expect(loadReleaseLine("formbricks/ee", "token")).resolves.toBeNull();
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toBeNull();
+  });
+
+  test("loadReleaseLine fails without a token, before any request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(loadReleaseLine("formbricks/formbricks", undefined)).rejects.toThrow(
+      "GITHUB_TOKEN is not set"
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("loadReleaseLine fails when the latest release cannot be read, 404 included", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({}, 404))
+    );
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow("GitHub API 404");
   });
 
   test("loadReleaseLine fails when the release branch exists without the lockfile", async () => {
@@ -471,44 +496,5 @@ describe("loadReleaseLine with the network stubbed", () => {
       vi.fn(async () => json({}, 500))
     );
     await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow("GitHub API 500");
-  });
-
-  test("loadReleaseLine reads the older branches, skips a missing one, and drops the deployed one", async () => {
-    const fetchMock = vi.fn(async (url: string) => {
-      if (url.endsWith("/releases/latest")) return json({ tag_name: "6.2.7" });
-      if (url.endsWith("/branches/release%2F6.0")) return json({}, 404);
-      if (url.includes("/branches/")) return json({});
-      return new Response(lockfile);
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const line = await loadReleaseLine("formbricks/formbricks", "token", [
-      "release/6.2",
-      "release/6.1",
-      "release/6.0",
-    ]);
-
-    expect(line?.older.map((o: { branch: string }) => o.branch)).toEqual(["release/6.1"]);
-    const urls = fetchMock.mock.calls.map((c) => c[0]);
-    expect(urls.filter((u) => u.includes("/contents/"))).toHaveLength(2);
-  });
-
-  test("an error reading an older branch is counted and does not stop the deployed line", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string) => {
-        if (url.endsWith("/releases/latest")) return json({ tag_name: "6.2.7" });
-        if (url.endsWith("/branches/release%2F6.1")) return json({}, 502);
-        return url.includes("/branches/") ? json({}) : new Response(lockfile);
-      })
-    );
-
-    const line = await loadReleaseLine("formbricks/formbricks", "token", ["release/6.1", "release/6.0"]);
-
-    expect(line?.olderFailed).toBe(1);
-    expect(line?.older.map((o: { branch: string }) => o.branch)).toEqual(["release/6.0"]);
-    expect(line?.branch).toBe("release/6.2");
-    error.mockRestore();
   });
 });

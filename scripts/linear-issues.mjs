@@ -1,6 +1,7 @@
-// Linear GraphQL helpers for the Dependabot-to-Linear sync: issue lookup, pagination, workflow states,
-// issue creation and label lookup. Shared with the container scanner through dependabot-to-linear.mjs.
-import { FETCH_TIMEOUT_MS, isClosedState } from "./release-line-gate.mjs";
+// Linear GraphQL helpers for the Dependabot-to-Linear sync: ticket index, backport sub-ticket index,
+// workflow states, issue creation and label lookup. Shared with the container scanner through
+// dependabot-to-linear.mjs.
+import { BACKPORT_TITLE_STEM, FETCH_TIMEOUT_MS, isClosedState } from "./release-line-gate.mjs";
 
 const LINEAR_TEAM_ID = "272e6dd2-fcab-4270-be37-1626dce35d2c"; // Engineering
 const LINEAR_TRIAGE_STATE_ID = "724f5409-72a6-44ba-a0ad-7f94e025d52f"; // Triage
@@ -38,50 +39,10 @@ async function linearRequest(apiKey, query, variables) {
   return json.data;
 }
 
-// Returns the matching issue (id, workflow state) for a `[Dependabot #N]` prefix, or null. Used by
-// both passes: the create pass skips when non-null, the reconcile pass inspects the state before
-// closing. Sub-issues are read separately (loadChildren), only for a ticket the gate has to touch.
-async function findIssue(apiKey, titlePrefix) {
-  const data = await linearRequest(
-    apiKey,
-    `query ExistingIssue($teamId: ID!, $prefix: String!) {
-      issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
-        nodes { id identifier url state { id name type } }
-      }
-    }`,
-    { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
-  );
-  return data.issues.nodes[0] ?? null;
-}
-
-// Sub-issues of a Dependabot ticket, read only when the gate has to create or close a backport
-// sub-ticket: most resolved alerts belong to tickets already closed, and never get here. Paginated;
-// `first: 50` and `labels(first: 20)` keep the query well under Linear's 10,000-point complexity cap.
-async function loadChildren(apiKey, issueId) {
-  const children = [];
-  let after = null;
-  do {
-    const data = await linearRequest(
-      apiKey,
-      `query BackportChildren($id: String!, $after: String) {
-        issue(id: $id) {
-          children(first: 50, after: $after) {
-            nodes { id identifier title state { id name type } labels(first: 20) { nodes { name } } }
-            pageInfo { hasNextPage endCursor }
-          }
-        }
-      }`,
-      { id: issueId, after }
-    );
-    children.push(...data.issue.children.nodes);
-    after = data.issue.children.pageInfo.hasNextPage ? data.issue.children.pageInfo.endCursor : null;
-  } while (after);
-  return children;
-}
-
 // Every ticket of one repository's alerts, keyed by its title prefix, read in a few pages instead of one
-// ExistingIssue query per alert: ~1,600 alerts across the repositories would take most of the job's time
-// budget one by one. `stem` is `[Dependabot #` or `[Dependabot ee#`; the key is the full `[Dependabot ee#12]`.
+// query per alert: ~1,600 alerts across the repositories would take most of the job's time budget one by
+// one. `stem` is `[Dependabot #` or `[Dependabot ee#`; the key is the full `[Dependabot ee#12]`, so `#1`
+// never matches `#10`. Archived tickets are left out: one is never reopened, closed or given a backport.
 const TICKET_PREFIX = /^\[Dependabot [^\]#]*#\d+\]/;
 
 // When several tickets carry one alert's prefix, the sync acts on an open one before a closed one, and on
@@ -100,19 +61,43 @@ async function loadTicketIndex(apiKey, stem) {
       apiKey,
       `query TicketIndex($teamId: ID!, $stem: String!, $after: String) {
         issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after) {
-          nodes { id identifier url title createdAt state { id name type } }
+          nodes { id identifier url title priority createdAt state { id name type } }
           pageInfo { hasNextPage endCursor }
         }
       }`,
       { teamId: LINEAR_TEAM_ID, stem, after }
     );
-    for (const { title, ...issue } of data.issues.nodes) {
-      const key = TICKET_PREFIX.exec(title)?.[0];
+    for (const issue of data.issues.nodes) {
+      const key = TICKET_PREFIX.exec(issue.title)?.[0];
       if (key && (!index.has(key) || isBetterMatch(issue, index.get(key)))) index.set(key, issue);
     }
     after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
   } while (after);
   return index;
+}
+
+// Every `Backport to release/…` ticket of the team, open, closed or archived, with its parent and its
+// description (which names the alerts it covers): one paginated read per run, so the gate can find a
+// package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
+// these fields stays well under Linear's 10,000-point complexity cap.
+async function loadBackportTickets(apiKey) {
+  const tickets = [];
+  let after = null;
+  do {
+    const data = await linearRequest(
+      apiKey,
+      `query BackportTickets($teamId: ID!, $stem: String!, $after: String) {
+        issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after, includeArchived: true) {
+          nodes { id identifier url title description state { id name type } parent { id } }
+          pageInfo { hasNextPage endCursor }
+        }
+      }`,
+      { teamId: LINEAR_TEAM_ID, stem: BACKPORT_TITLE_STEM, after }
+    );
+    tickets.push(...data.issues.nodes);
+    after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
+  } while (after);
+  return tickets;
 }
 
 // Resolve the team's target "done" state dynamically rather than hardcoding an
@@ -182,7 +167,7 @@ async function createIssue(
     `mutation CreateIssue($input: IssueCreateInput!) {
       issueCreate(input: $input) {
         success
-        issue { identifier url }
+        issue { id identifier url }
       }
     }`,
     { input }
@@ -193,6 +178,7 @@ async function createIssue(
   return data.issueCreate.issue;
 }
 
+// Team labels and workspace labels (no team) both apply to an Engineering issue.
 async function findLabelId(apiKey, name) {
   const data = await linearRequest(
     apiKey,
@@ -207,17 +193,30 @@ async function findLabelId(apiKey, name) {
   return usable[0]?.id ?? null;
 }
 
+// Several labels by name, each looked up once per run through `cache`. Returns the ids found and the
+// names Linear has no usable label for.
+async function findLabelIds(apiKey, names, cache = new Map()) {
+  const ids = [];
+  const missing = [];
+  for (const name of names) {
+    if (!cache.has(name)) cache.set(name, await findLabelId(apiKey, name));
+    if (cache.get(name)) ids.push(cache.get(name));
+    else missing.push(name);
+  }
+  return { ids, missing };
+}
+
 export {
   LINEAR_TEAM_ID,
   LINEAR_TRIAGE_STATE_ID,
   LINEAR_TODO_STATE_ID,
   PRIORITY_BY_SEVERITY,
   linearRequest,
-  findIssue,
-  loadChildren,
   loadTicketIndex,
+  loadBackportTickets,
   resolveDoneStateId,
   setIssueState,
   createIssue,
   findLabelId,
+  findLabelIds,
 };

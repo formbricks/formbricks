@@ -1,5 +1,7 @@
-// Repositories synced by the Dependabot-to-Linear job, their ticket prefixes and the ticket they file.
+// Repositories synced by the Dependabot-to-Linear job, their ticket prefixes, the ticket they file, and
+// reading their alerts from GitHub.
 import { PRIORITY_BY_SEVERITY } from "./linear-issues.mjs";
+import { FETCH_TIMEOUT_MS, GITHUB_API_ORIGIN } from "./release-line-gate.mjs";
 
 // Older supported release lines the gate reads: still in range on them is named in the backport
 // sub-ticket's text as information, never labelled or held. `supportedUntil` is the last day (UTC) the
@@ -49,7 +51,7 @@ const REPOSITORIES = [
   { repo: "formbricks/android" },
   { repo: "formbricks/flutter" },
   // An SDK: no deployed image and no `backport-X.Y` label, so the latest release line is the one that
-  // holds tickets, under a `Backport to js release/X.Y: <package>` sub-ticket; no older lines.
+  // holds tickets, under a `Backport to release/X.Y: <parent title>` sub-ticket; no older lines.
   { repo: "formbricks/js", releaseGate: { olderLines: [] } },
   { repo: "formbricks/react-native" },
 ];
@@ -73,10 +75,14 @@ function backportShapeFor(config) {
   };
 }
 
+// An alert's reference, `#12` for formbricks/formbricks and `ee#12` for the rest: alert numbers repeat
+// across repositories, so the gate keys backport coverage on this, not on the number.
+const alertRefFor = (config, number) => `${config.bareTitlePrefix ? "" : shortName(config)}#${number}`;
+
 // `[Dependabot #12]` for formbricks/formbricks, `[Dependabot ee#12]` for the rest. The closing `]` keeps
 // #1 from matching #10.
 function titlePrefixFor(config, number) {
-  return `${ticketStemFor(config)}${number}]`;
+  return `[Dependabot ${alertRefFor(config, number)}]`;
 }
 
 function buildIssue(alert, config) {
@@ -116,6 +122,47 @@ function buildIssue(alert, config) {
   return { titlePrefix, title, description, priority };
 }
 
+// The alerts endpoint uses cursor pagination; the next page is the `rel="next"` URL of the Link header.
+function parseNextLink(linkHeader) {
+  if (!linkHeader) return null;
+  for (const part of linkHeader.split(",")) {
+    const match = part.match(/<([^>]+)>\s*;\s*rel="next"/);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+// Every alert (all states) in one paginated walk, partitioned in code, so both passes work off one snapshot.
+async function fetchAllAlerts(repo, token) {
+  const alerts = [];
+  let url = `${GITHUB_API_ORIGIN}/repos/${repo}/dependabot/alerts?per_page=100`;
+  while (url) {
+    // The token goes only to api.github.com, even if a Link header says otherwise.
+    if (!url.startsWith(`${GITHUB_API_ORIGIN}/`))
+      throw new Error(`Refusing to follow a non-GitHub-API link for ${repo}`);
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "formbricks-dependabot-to-linear",
+      },
+    });
+    if (!res.ok) {
+      // The body is logged: whatever it echoes, the token never reaches the log.
+      const body = (await res.text()).slice(0, 500).replaceAll(token, "***");
+      throw Object.assign(
+        new Error(`GitHub API ${res.status} fetching Dependabot alerts for ${repo}: ${body}`),
+        { status: res.status }
+      );
+    }
+    alerts.push(...(await res.json()));
+    url = parseNextLink(res.headers.get("link"));
+  }
+  return alerts;
+}
+
 export {
   OLDER_SUPPORTED_LINES,
   REPOSITORIES,
@@ -123,6 +170,8 @@ export {
   supportedOlderLines,
   backportShapeFor,
   ticketStemFor,
+  alertRefFor,
   titlePrefixFor,
   buildIssue,
+  fetchAllAlerts,
 };

@@ -142,30 +142,87 @@ export function releaseLineHold(alert, releaseLine) {
 /**
  * The older supported lines whose lockfile still resolves a vulnerable version. They are only named in
  * the backport sub-ticket's text as information: no label, no sub-ticket, no hold. Returns
- * `{ branch, pkg, versions }[]`.
+ * `{ branch, versions }[]`.
  */
 export function olderLineExposures(alert, releaseLine) {
   const gated = releaseLine && gatedAlert(alert);
   if (!gated) return [];
-  return releaseLine.older.flatMap(({ branch, lockfile }) => {
+  return (releaseLine.older ?? []).flatMap(({ branch, lockfile }) => {
     const versions = vulnerableVersions(gated, lockfile);
-    return versions ? [{ branch, pkg: gated.pkg, versions }] : [];
+    return versions ? [{ branch, versions }] : [];
   });
 }
 
 export const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
 
+export const BACKPORT_TITLE_STEM = "Backport to release/";
+export const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
+// Hazel names a backport sub-ticket after its parent: `Backport to release/X.Y: <parent title>`. The
+// factory's backport lane reads the line from that title and the fix from the parent. With no parent,
+// the package stands in for the parent title.
+export const backportTitleFor = (branch, subject) => `Backport to ${branch}: ${subject}`;
+export const isBackportFor = (ticket, branch) => ticket.title.startsWith(`Backport to ${branch}: `);
+
+const SEVERITY_RANK = { critical: 0, high: 1 };
+
+/**
+ * Groups the fixed alerts the gate checks by package: a line gets one backport sub-ticket per package,
+ * however many alerts name it (a single `tar` bump fixes all sixteen of its alerts). Returns a Map from
+ * package to `{ pkg, branch, alerts, holds }`: `alerts` holds every checked alert's reference (`#12`,
+ * `js#12`: numbers repeat across repositories), `holds` is
+ * `[{ alert, hold }]` for the alerts the branch still resolves, most severe first, then lowest alert number. A package checked and found clean has no holds.
+ */
+export function releaseLineGroups(alerts, releaseLine, refFor = (number) => `#${number}`) {
+  const groups = new Map();
+  if (!releaseLine) return groups;
+  for (const alert of alerts) {
+    const gated = gatedAlert(alert);
+    if (!gated) continue;
+    if (!groups.has(gated.pkg))
+      groups.set(gated.pkg, { pkg: gated.pkg, branch: releaseLine.branch, alerts: [], holds: [] });
+    groups.get(gated.pkg).alerts.push(refFor(alert.number));
+    const hold = releaseLineHold(alert, releaseLine);
+    if (hold) groups.get(gated.pkg).holds.push({ alert, hold });
+  }
+  for (const group of groups.values()) {
+    group.holds.sort(
+      (a, b) =>
+        SEVERITY_RANK[a.alert.security_vulnerability.severity] -
+          SEVERITY_RANK[b.alert.security_vulnerability.severity] || a.alert.number - b.alert.number
+    );
+  }
+  return groups;
+}
+
+// One hold for the whole group: every version the branch still resolves and every advisory range they
+// match, deduplicated, so the sub-ticket's text covers all of the package's alerts.
+export function mergedHold(holds) {
+  const versions = [...new Set(holds.flatMap(({ hold }) => hold.versions))];
+  const ranges = [];
+  for (const { hold } of holds) {
+    for (const range of hold.ranges) {
+      if (!ranges.some((known) => known.range === range.range)) ranges.push(range);
+    }
+  }
+  return { ...holds[0].hold, versions, ranges };
+}
+
+// The older lines still in range for any of the group's alerts, one entry per line with every version.
+export function mergedOlderExposures(holds, releaseLine) {
+  const byBranch = new Map();
+  for (const { alert } of holds) {
+    for (const { branch, versions } of olderLineExposures(alert, releaseLine)) {
+      byBranch.set(branch, [...new Set([...(byBranch.get(branch) ?? []), ...versions])]);
+    }
+  }
+  return [...byBranch].map(([branch, versions]) => ({ branch, versions }));
+}
+
 // How one repository's backport sub-ticket is shaped. `backport-X.Y` labels are the security backport
-// scope of formbricks/formbricks, so only that repository gets one (`label`), and only its sub-ticket
-// speaks of the deployed image. Every other repository carries its short name (`repoName`) in the title
-// and text. formbricks/formbricks titles stay `Backport to release/X.Y: <package>`: existing sub-tickets
-// are matched by that title.
+// scope of formbricks/formbricks, so only that repository's sub-ticket gets one (`label`), and only it
+// speaks of the deployed image. Every other repository is named (`repoName`) in the text.
 /** @type {Readonly<{ repoName: string | null, label: boolean, deployedImage: boolean }>} */
 export const PRODUCT_BACKPORT = Object.freeze({ repoName: null, label: true, deployedImage: true });
-
-export const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
-const backportStem = (branch, repoName) => ["Backport to", repoName, `${branch}:`].filter(Boolean).join(" ");
-export const backportTitleFor = (branch, pkg, repoName = null) => `${backportStem(branch, repoName)} ${pkg}`;
 
 function olderLinesInfo(older) {
   if (older.length === 0) return null;
@@ -173,6 +230,14 @@ function olderLinesInfo(older) {
     ({ branch, versions }) => `\`${branch}\` (${versions.map((v) => "`" + v + "`").join(", ")})`
   );
   return `- **Still in range on older supported lines (information only; no label):** ${named.join(", ")}. A \`backport-X.Y\` label for those lines is the security owner's call.`;
+}
+
+// Why the bump matters and how it ships: the deployed image for the product, the next release for an SDK.
+function bumpReason(hold, shape) {
+  if (shape.deployedImage) {
+    return `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`;
+  }
+  return `Bump \`${hold.pkg}\` on \`${hold.branch}\`. The latest \`${shape.repoName ?? "repository"}\` release was built from this branch, and the next release from it resolves the vulnerable version until the bump lands. This ticket has no \`backport-X.Y\` label: that label is the security backport scope of formbricks/formbricks.`;
 }
 
 function advisoryLine(alert, hold) {
@@ -189,18 +254,27 @@ function advisoryLine(alert, hold) {
   return `- **Advisory covers:** ${parts.join("; ")}`;
 }
 
-// Why the bump matters and how it ships: the deployed image for the product, the next release for an SDK.
-function bumpReason(hold, shape) {
-  if (shape.deployedImage) {
-    return `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`;
-  }
-  return `Bump \`${hold.pkg}\` on \`${hold.branch}\`. The latest \`${shape.repoName ?? "repository"}\` release was built from this branch, and the next release from it resolves the vulnerable version until the bump lands. This ticket has no \`backport-X.Y\` label: that label is the security backport scope of formbricks/formbricks.`;
+// A Dependabot alert reference: `#12` in formbricks/formbricks, `js#12` elsewhere (numbers repeat across
+// repositories). Lowercase, as the repositories' short names are.
+const ALERT_REF = /[a-z0-9-]*#\d+/g;
+
+// The Dependabot alerts a backport ticket was created for, as references, read back from its description.
+// The gate keys "a person already decided" on these, not on the ticket's parent: a closed backport must
+// not stand in for a later advisory on the same package, and a backport without a parent is still
+// decided. The title adds the alerts its parent names, `[Dependabot #N]`, `[Dependabot js#N]` or
+// `[Dependabot #N, #M]`: the only link Hazel's backports have to the alerts, and one that survives the
+// parent being archived.
+export function backportAlertRefs({ title = "", description }) {
+  const line = /Dependabot alerts:\*\*([^\n]*)/.exec(description ?? "")?.[1] ?? "";
+  const titled = /\[Dependabot ([^\]]+)\]/.exec(title)?.[1] ?? "";
+  return [...new Set(`${line} ${titled}`.match(ALERT_REF) ?? [])];
 }
 
-export function backportDescription(alert, hold, parent, older = [], shape = PRODUCT_BACKPORT) {
+export function backportDescription(alert, hold, parent, options = {}) {
+  const { alertRefs = [`#${alert.number}`], older = [], shape = PRODUCT_BACKPORT } = options;
   const vuln = alert.security_vulnerability ?? {};
   const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
-  const parentLink = parent.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
+  const parentLink = parent?.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
   const intro = shape.repoName
     ? `Backport for ${parentLink} in the \`${shape.repoName}\` repository`
     : `Hygiene backport for ${parentLink}`;
@@ -208,6 +282,7 @@ export function backportDescription(alert, hold, parent, older = [], shape = PRO
     `${intro}: the Dependabot alert is fixed on \`main\`, but \`${hold.branch}\` (latest release ${hold.tag}) still resolves a vulnerable version.`,
     "",
     `- **Package:** \`${hold.pkg}\``,
+    `- **Dependabot alerts:** ${alertRefs.join(", ")}`,
     `- **Still resolved on \`${hold.branch}\`:** ${versions}`,
     advisoryLine(alert, hold),
     `- **Upstream severity:** ${vuln.severity}`,
@@ -215,23 +290,10 @@ export function backportDescription(alert, hold, parent, older = [], shape = PRO
     "",
     bumpReason(hold, shape),
     "",
-    `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; ${parentLink} then closes too.`,
+    `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; the Dependabot tickets it holds then close too.`,
   ]
     .filter((line) => line !== null)
     .join("\n");
-}
-
-// The sub-issue that backports this line under the Dependabot ticket: an open one first, matched by its
-// title or, where the repository's sub-tickets carry one, its `backport-X.Y` label, so a re-run after a
-// partial failure never creates a second one.
-export function backportChildFor(children, branch, shape = PRODUCT_BACKPORT) {
-  const label = shape.label ? backportLabelFor(branch) : null;
-  const prefix = backportStem(branch, shape.repoName);
-  const matching = (children ?? []).filter(
-    (child) =>
-      (label && child.labels?.nodes?.some((node) => node.name === label)) || child.title?.startsWith(prefix)
-  );
-  return matching.find((child) => !isClosedState(child.state)) ?? matching[0] ?? null;
 }
 
 async function githubRequest(token, path, accept = "application/vnd.github+json") {
@@ -266,19 +328,16 @@ async function readBranchLockfile(repo, token, branch) {
 
 /**
  * The branch behind the latest stable release and its lockfile, plus the lockfile of each older
- * supported branch that exists (for the sub-ticket's text only), or null when the gate cannot apply:
- * no token, no release, a tag that is not SemVer, or no such branch (repositories that release from
- * main). Each case logs its reason. An API failure, or a branch without the lockfile, throws instead
- * (see readBranchLockfile).
+ * supported branch that exists (for the sub-ticket's text only), or null when the repository releases
+ * from main: a latest release whose tag is not SemVer, or no such branch. Each case logs its reason. A
+ * missing token, a missing release, any other API failure, or a branch without the lockfile throws
+ * instead (see readBranchLockfile). An older line that fails to load is counted in `olderFailed`.
  */
 export async function loadReleaseLine(repo, token, olderBranches = []) {
-  if (!token) {
-    console.log("Release-line gate off: GITHUB_TOKEN is not set.");
-    return null;
-  }
+  if (!token) throw new Error("GITHUB_TOKEN is not set, so the release line cannot be read");
   const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
-  // Only repositories configured with a release gate get here, and each has published releases, so a 404
-  // means the token cannot read the repository: fail closed instead of switching the gate off quietly.
+  // Only repositories with a release gate get here, and each has published releases, so a 404 means the
+  // token cannot read the repository.
   if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
   const tag = (await latest.json()).tag_name;
   const branch = releaseBranchFor(tag);
@@ -295,16 +354,13 @@ export async function loadReleaseLine(repo, token, olderBranches = []) {
   const older = [];
   let olderFailed = 0;
   for (const olderBranch of olderBranches.filter((name) => name !== branch)) {
-    // Older lines are information only in the sub-ticket text, so an error reading one must not stop
-    // the deployed line's gate: it is logged and counted as a failure (the run stays red) and the
-    // other lines still load.
+    // Older lines are information only in the sub-ticket text, so an error reading one must not stop the
+    // deployed line's gate: it is logged and counted as a failure (the run stays red), and the other
+    // lines still load.
     try {
       const olderLockfile = await readBranchLockfile(repo, token, olderBranch);
-      if (olderLockfile === null) {
-        console.log(`Older line skipped: no ${olderBranch} branch.`);
-      } else {
-        older.push({ branch: olderBranch, lockfile: olderLockfile });
-      }
+      if (olderLockfile === null) console.log(`Older line skipped: no ${olderBranch} branch.`);
+      else older.push({ branch: olderBranch, lockfile: olderLockfile });
     } catch (err) {
       olderFailed += 1;
       console.error(`error  older line ${olderBranch}: ${err.message}; not named this run`);
