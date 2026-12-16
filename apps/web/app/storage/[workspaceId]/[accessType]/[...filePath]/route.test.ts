@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { TooManyRequestsError } from "@formbricks/types/errors";
 import { DELETE, GET } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -144,7 +145,7 @@ describe("storage route", () => {
     });
 
     test("is limited by the app when the key came as a Bearer token", async () => {
-      mocks.applyRateLimit.mockRejectedValue(new Error("Rate limit exceeded"));
+      mocks.applyRateLimit.mockRejectedValue(new TooManyRequestsError("Rate limit exceeded"));
 
       const response = await deleteWith({ authorization: "Bearer fbk_test" });
 

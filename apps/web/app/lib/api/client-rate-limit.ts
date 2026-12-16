@@ -3,24 +3,20 @@ import { TooManyRequestsError } from "@formbricks/types/errors";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { responses } from "@/app/lib/api/response";
 import { ENVOY_RATE_LIMITING_ENABLED } from "@/lib/constants";
+import { getApiKeyHeader } from "@/modules/api/lib/api-key-header";
 import {
   type TEnvoyRateLimitAuthType,
   isRouteRateLimitedByEnvoy,
 } from "@/modules/core/rate-limit/envoy-rate-limit-coverage";
-
-/**
- * Envoy keys its API-key limits on the `x-api-key` header alone. A key the app read from
- * `Authorization: Bearer` (also when `x-api-key` is blank) reached no Envoy counter, so the app counts it.
- */
-const hasEnvoyApiKeyHeader = (request: NextRequest): boolean =>
-  Boolean(request.headers.get("x-api-key")?.trim());
 
 export const isRequestRateLimitedByEnvoy = (
   request: NextRequest,
   authType: TEnvoyRateLimitAuthType
 ): boolean =>
   ENVOY_RATE_LIMITING_ENABLED &&
-  (authType !== "apiKey" || hasEnvoyApiKeyHeader(request)) &&
+  // Envoy keys its API-key limits on `x-api-key` alone: a key the app read from `Authorization: Bearer`
+  // reached no Envoy counter, so the app counts it.
+  (authType !== "apiKey" || getApiKeyHeader(request.headers) !== null) &&
   isRouteRateLimitedByEnvoy({
     pathname: request.nextUrl.pathname,
     method: request.method,
