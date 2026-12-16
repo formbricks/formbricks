@@ -3,10 +3,12 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/testing";
 
 /*
- * apps/web turns `vitest/no-conditional-expect` on path by path (ENG-7405). ENG-7985 turns it on for
- * the tests outside `modules/`, `lib/`, `app/api/v3/` and `app/api/internal/`: the rest of `app/`,
- * `integration/`, `scripts/`, `lingodotdev/` and the root-level tests. An `expect` inside a `catch` or
- * an `if` can be skipped, so the test passes without asserting anything.
+ * apps/web turns `vitest/no-conditional-expect` on path by path (ENG-7405). ENG-7984 turns it on for
+ * the tests under `app/api/v3/` and `app/api/internal/`, except six tests directly in
+ * `app/api/v3/surveys/` that still have a backlog (ENG-8249). ENG-7985 turns it on for the rest of
+ * `app/`, `integration/`, `scripts/`, `lingodotdev/` and the root-level tests; `lib/` and `modules/`
+ * are still to do. An `expect` inside a `catch` or an `if` can be skipped, so the test passes without
+ * asserting anything.
  */
 
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
@@ -24,6 +26,23 @@ test("throws", () => {
 
 // The path each fixture sits at and the severity it reports at.
 const cases: Record<string, { file: string; severity: "error" | undefined }> = {
+  "app/api/v3, nested": { file: "app/api/v3/creatives/no-conditional-expect.test.ts", severity: "error" },
+  "app/api/internal, nested": {
+    file: "app/api/internal/heic-conversions/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "app/api/v3/surveys, a subdirectory": {
+    file: "app/api/v3/surveys/generate/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "app/api/v3/surveys, directly in it": {
+    file: "app/api/v3/surveys/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "app/api/v3/surveys, a backlog file (ENG-8249)": {
+    file: "app/api/v3/surveys/schemas.test.ts",
+    severity: undefined,
+  },
   "app/api/v1": { file: "app/api/v1/management/no-conditional-expect.test.ts", severity: "error" },
   "app/api/v2": { file: "app/api/v2/no-conditional-expect.test.ts", severity: "error" },
   "app/(app)": { file: "app/(app)/workspaces/no-conditional-expect.test.tsx", severity: "error" },
@@ -32,22 +51,14 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
   "scripts/": { file: "scripts/no-conditional-expect.test.ts", severity: "error" },
   "lingodotdev/": { file: "lingodotdev/no-conditional-expect.test.ts", severity: "error" },
   "root-level test": { file: "no-conditional-expect.test.ts", severity: "error" },
-  "app/api/v3 (another piece, ENG-7984)": {
-    file: "app/api/v3/creatives/no-conditional-expect.test.ts",
-    severity: undefined,
-  },
-  "app/api/internal (another piece, ENG-7984)": {
-    file: "app/api/internal/heic-conversions/no-conditional-expect.test.ts",
-    severity: undefined,
-  },
-  "lib/ (another piece, ENG-7986)": { file: "lib/no-conditional-expect.test.ts", severity: undefined },
-  "modules/ (other pieces)": { file: "modules/survey/no-conditional-expect.test.ts", severity: undefined },
+  "lib/ (not yet, ENG-7986)": { file: "lib/no-conditional-expect.test.ts", severity: undefined },
+  "modules (not yet)": { file: "modules/survey/no-conditional-expect.test.ts", severity: undefined },
   "source file (the rule is test-only)": { file: "app/lib/no-conditional-expect.ts", severity: undefined },
 };
 
 let results: Record<string, FixtureDiagnostic[]>;
 
-describe("vitest/no-conditional-expect in the rest of apps/web (ENG-7985)", () => {
+describe("vitest/no-conditional-expect in apps/web", () => {
   beforeAll(() => {
     results = lintFixtures(
       webDir,

@@ -193,6 +193,9 @@ export default defineConfig(
         rules: {
           // runtime-only env read in integration/gen-boolean-client.mjs; hashing it in turbo.json is tracked separately (ENG-1682)
           "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
+          // Backlog: an `expect` in a `catch` or an `if` can be skipped. Every other workspace enforces
+          // it; apps/web turns it on path by path (ENG-7405).
+          "vitest/no-conditional-expect": "off", // 902
           /*
            * React Compiler-era react-hooks rules (ENG-2366), implemented natively by oxlint under
            * `react/`. Each carries the strongest severity its remaining violation count allows, on the
@@ -349,11 +352,15 @@ export default defineConfig(
           },
           {
             // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
-            // anything (ENG-7405). On for the tests outside modules/, lib/, app/api/v3/ and
-            // app/api/internal/ (ENG-7985); those directories are ENG-7984, ENG-7986 to ENG-7989 and
-            // ENG-7992.
+            // anything (ENG-7405). On for every test outside modules/ and lib/ (ENG-7984, ENG-7985), except
+            // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). lib/ and modules/
+            // are ENG-7986 to ENG-7989 and ENG-7992.
             files: TEST_FILES,
-            excludeFiles: ["modules/**", "lib/**", "app/api/v3/**", "app/api/internal/**"],
+            excludeFiles: [
+              "modules/**",
+              "lib/**",
+              "app/api/v3/surveys/{parse-v3-surveys-list-query,prepare,reference-validation,schemas,serializers,targeting}.test.ts",
+            ],
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {

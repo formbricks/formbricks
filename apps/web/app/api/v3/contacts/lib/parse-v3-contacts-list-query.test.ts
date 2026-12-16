@@ -98,7 +98,7 @@ describe("parseV3ContactsListQuery", () => {
   ] as [string, [string, string][], string][])("rejects %s", (_label, entries, name) => {
     const result = parseV3ContactsListQuery(params(entries));
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.invalid_params.map((p) => p.name)).toContain(name);
+    expect(!result.ok && result.invalid_params.map((p) => p.name)).toContain(name);
   });
 
   test("rejects an inverted createdAt range", () => {
@@ -192,15 +192,12 @@ describe("resolveV3ContactAttributeFilters", () => {
     "accepts the string operator %s",
     (operator) => {
       const resolved = resolve([[`filter[attribute.plan][${operator}]`, "pro"]]);
-      expect(resolved.ok).toBe(true);
-      if (resolved.ok) {
-        expect(resolved.filters[0]).toMatchObject({
-          attributeKeyId: "clak0000000000000000000001",
-          dataType: "string",
-          operator,
-          values: operator === "isSet" || operator === "isNotSet" ? [] : ["pro"],
-        });
-      }
+      expect(resolved.ok && resolved.filters[0]).toMatchObject({
+        attributeKeyId: "clak0000000000000000000001",
+        dataType: "string",
+        operator,
+        values: operator === "isSet" || operator === "isNotSet" ? [] : ["pro"],
+      });
     }
   );
 
@@ -252,7 +249,7 @@ describe("resolveV3ContactAttributeFilters", () => {
   ])("rejects %s", (_label, param, value) => {
     const resolved = resolve([[param, value]]);
     expect(resolved.ok).toBe(false);
-    if (!resolved.ok) expect(resolved.invalid_params[0].name).toBe(param);
+    expect(!resolved.ok && resolved.invalid_params[0].name).toBe(param);
   });
 
   test.each([
