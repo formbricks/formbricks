@@ -1960,6 +1960,11 @@ paths:
                       - attributes
               required:
                 - contacts
+              anyOf:
+                - required:
+                    - workspaceId
+                - required:
+                    - environmentId
       responses:
         "200":
           description: Contacts uploaded successfully.
@@ -2078,6 +2083,11 @@ paths:
                     type: string
               required:
                 - attributes
+              anyOf:
+                - required:
+                    - workspaceId
+                - required:
+                    - environmentId
       responses:
         "201":
           description: Contact created successfully.
@@ -3048,6 +3058,11 @@ paths:
                 - source
                 - triggers
                 - surveyIds
+              anyOf:
+                - required:
+                    - workspaceId
+                - required:
+                    - environmentId
       responses:
         "201":
           description: Webhook created successfully.
@@ -4941,6 +4956,11 @@ components:
         - name
         - description
       description: Input data for creating or updating a contact attribute
+      anyOf:
+        - required:
+            - workspaceId
+        - required:
+            - environmentId
     contactAttributeKeyId:
       type: string
       format: cuid2

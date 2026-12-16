@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
-import { TContactCreateRequest } from "@/modules/ee/contacts/types/contact";
+import { TContactCreateRequest } from "@/modules/ee/contacts/types/contact-api-requests";
 import { createContact } from "./contact";
 
 // Mock prisma

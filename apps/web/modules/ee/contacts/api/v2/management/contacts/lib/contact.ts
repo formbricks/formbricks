@@ -9,7 +9,7 @@ import {
   type TDirectoryContactWriteRefusal,
   createDirectoryContact,
 } from "@/modules/ee/contacts/lib/directory-contact-writes";
-import { TContactCreateRequest, TContactResponse } from "@/modules/ee/contacts/types/contact";
+import { TContactCreateRequest, TContactResponse } from "@/modules/ee/contacts/types/contact-api-requests";
 
 /** A refusal of the shared create, in the error shapes this route has always answered with. */
 const toApiError = (refusal: TDirectoryContactWriteRefusal): ApiErrorResponseV2 => {

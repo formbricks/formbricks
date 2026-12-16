@@ -13,7 +13,7 @@ import {
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { CONTACTS_OLDEST_FIRST, groupContactsByIdentity } from "@/modules/ee/contacts/lib/contact-identity";
 import { lockUniqueValues } from "@/modules/ee/contacts/lib/directory-contact-writes";
-import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
+import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact-api-requests";
 import {
   collectValuesByKey,
   newKeysRefusal,

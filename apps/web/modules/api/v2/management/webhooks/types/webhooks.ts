@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { ZWebhook } from "@formbricks/database/zod/webhooks";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
+import {
+  refineWorkspaceIdOrAlias,
+  workspaceIdOrAliasOpenApiMeta,
+} from "@/modules/api/v2/types/workspace-id-alias";
 
 export const ZGetWebhooksFilter = ZGetFilter.extend({
   surveyIds: z.array(z.cuid2()).optional(),
@@ -49,14 +53,7 @@ export const ZWebhookCreateInput = ZWebhook.pick({
         "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
     }),
   })
-  .superRefine((data, ctx) => {
-    if (!data.workspaceId && !data.environmentId) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Either workspaceId or environmentId must be provided",
-        path: ["workspaceId"],
-      });
-    }
-  });
+  .superRefine(refineWorkspaceIdOrAlias)
+  .meta(workspaceIdOrAliasOpenApiMeta);
 
 export type TWebhookCreateInput = z.infer<typeof ZWebhookCreateInput>;

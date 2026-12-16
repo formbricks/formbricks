@@ -1,6 +1,6 @@
 import { ZodOpenApiOperationObject, ZodOpenApiPathsObject } from "zod-openapi";
 import { makePartialSchema, responseSchema } from "@/modules/api/v2/types/openapi-response";
-import { ZContactCreateRequest, ZContactResponse } from "@/modules/ee/contacts/types/contact";
+import { ZContactCreateRequest, ZContactResponse } from "@/modules/ee/contacts/types/contact-api-requests";
 
 export const createContactEndpoint: ZodOpenApiOperationObject = {
   operationId: "createContact",

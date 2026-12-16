@@ -6,7 +6,10 @@ import { responses } from "@/modules/api/v2/lib/response";
 import { formatZodError, handleApiError } from "@/modules/api/v2/lib/utils";
 import { resolveBodyIdsV2 } from "@/modules/api/v2/management/lib/workspace-resolver";
 import { createContact } from "@/modules/ee/contacts/api/v2/management/contacts/lib/contact";
-import { ZContactCreateRequest, getContactCreateRequestSchema } from "@/modules/ee/contacts/types/contact";
+import {
+  ZContactCreateRequest,
+  getContactCreateRequestSchema,
+} from "@/modules/ee/contacts/types/contact-api-requests";
 import { checkContactDirectoryApiV2 } from "@/modules/ee/license-check/lib/contacts-api-guard";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ZodOpenApiOperationObject, ZodOpenApiPathsObject } from "zod-openapi";
-import { ZContactBulkUploadRequest } from "@/modules/ee/contacts/types/contact";
+import { ZContactBulkUploadRequest } from "@/modules/ee/contacts/types/contact-api-requests";
 
 const bulkContactEndpoint: ZodOpenApiOperationObject = {
   operationId: "uploadBulkContacts",

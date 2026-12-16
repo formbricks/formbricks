@@ -3,6 +3,10 @@ import { ZContactAttributeKey } from "@formbricks/database/zod/contact-attribute
 import { isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
 import {
+  refineWorkspaceIdOrAlias,
+  workspaceIdOrAliasOpenApiMeta,
+} from "@/modules/api/v2/types/workspace-id-alias";
+import {
   getReservedFutureDefaultAttributeKeyIssue,
   isReservedFutureDefaultAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
@@ -43,13 +47,7 @@ export const ZContactAttributeKeyInput = ZContactAttributeKey.pick({
     }),
   })
   .superRefine((data, ctx) => {
-    if (!data.workspaceId && !data.environmentId) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Either workspaceId or environmentId must be provided",
-        path: ["workspaceId"],
-      });
-    }
+    refineWorkspaceIdOrAlias(data, ctx);
 
     // Enforce safe identifier format for key
     if (!isSafeIdentifier(data.key)) {
@@ -70,6 +68,7 @@ export const ZContactAttributeKeyInput = ZContactAttributeKey.pick({
     }
   })
   .meta({
+    ...workspaceIdOrAliasOpenApiMeta,
     id: "contactAttributeKeyInput",
     description: "Input data for creating or updating a contact attribute",
   });

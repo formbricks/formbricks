@@ -4,7 +4,7 @@ import type { TContactAttributeDataType } from "@formbricks/types/contact-attrib
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import { prepareLenientAttributeColumns } from "@/modules/ee/contacts/lib/attribute-storage";
 import { pickContactForRow } from "@/modules/ee/contacts/lib/contact-identity";
-import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
+import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact-api-requests";
 import type { TAttributeKeyUpsert, TAttributeUpsertData } from "./directory-contact-bulk-sql";
 import type {
   TBulkContactAudit,

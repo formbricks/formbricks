@@ -11,7 +11,7 @@ import {
   type TBulkContactValueIssue,
   upsertDirectoryContactsBulk,
 } from "@/modules/ee/contacts/lib/directory-contact-bulk-upsert";
-import { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact";
+import { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact-api-requests";
 
 /** A human-readable error for values an existing key's type can't store. */
 const invalidValuesIssue = ({ key, dataType, values }: TBulkContactValueIssue): string => {
