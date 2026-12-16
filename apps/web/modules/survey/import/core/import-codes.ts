@@ -190,12 +190,15 @@ class ImportCodeAssigner<TBlock extends { elements: TSurveyImportDraftElement[] 
       this.fileAnswerCodes.set(answerKey(element.id, key, option.id), value);
       return { ...option, code };
     });
-    return { ...element, [key]: this.withoutOtherTextClash(element.id, key, coded) };
+    // Only a multi select exports a column per option, next to Other's text column.
+    const checked =
+      element.type === "multipleChoiceMulti" ? this.withoutOtherTextClash(element.id, key, coded) : coded;
+    return { ...element, [key]: checked };
   }
 
   /**
-   * Options without a file code equal to Other's code plus `_text`: a multi-select export would give
-   * both the option and Other's text the same column. `validateSurveyCodes` checks only across questions.
+   * Options without a file code equal to Other's code plus `_text`: the export would give both the
+   * option and Other's text the same column. `validateSurveyCodes` checks only across questions.
    */
   private withoutOtherTextClash<T extends { id: string; code?: string }>(
     elementId: string,

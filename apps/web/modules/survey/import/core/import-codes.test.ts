@@ -208,6 +208,18 @@ describe("applyImportCodes", () => {
     ]);
   });
 
+  test("a single select keeps an option code equal to Other's code plus _text: it exports no column per option", () => {
+    const single = {
+      ...multi("e1", ["c1", "other"]),
+      type: "multipleChoiceSingle",
+    } as TSurveyImportDraftElement;
+    const { blocks, issues } = apply([single], { e1: source("R1", "Q1", { c1: "1_text", other: "1" }) });
+
+    const choices = (blocks[0].elements[0] as { choices: TDraftChoice[] }).choices;
+    expect(choices.map((option) => option.code)).toEqual(["1_text", "1"]);
+    expect(issues).toEqual([]);
+  });
+
   test("the final gate drops a file code the survey's code checks refuse, refills it and reports it", () => {
     // q2's options make export columns q2_1 and q2_2: a later question labelled Q2_1 would repeat one.
     const { blocks, issues } = apply([multi("e1", ["c1", "c2"]), openText("e2")], {
