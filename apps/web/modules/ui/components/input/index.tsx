@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { replayValueTypedBeforeHydration } from "./replay-typed-value";
+import { useTypedValueReplay } from "@/modules/ui/lib/replay-typed-value";
 
 export interface InputProps extends Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
@@ -14,12 +14,7 @@ export interface InputProps extends Omit<
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(({ className, isInvalid, ...props }, ref) => {
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  React.useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
-  const replayOnMount = React.useEffectEvent(() => {
-    if (inputRef.current) replayValueTypedBeforeHydration(inputRef.current, props.value);
-  });
-  React.useEffect(() => replayOnMount(), []);
+  const inputRef = useTypedValueReplay(ref, props.value);
 
   return (
     <input
