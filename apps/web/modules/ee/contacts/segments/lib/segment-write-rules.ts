@@ -43,7 +43,7 @@ export type TSegmentWriteActor = Readonly<{
 
 /** The message the server actions refused an invalid filter tree with: its first custom issue. */
 const invalidFiltersMessage = (issues: { code: string; message: string }[]) =>
-  issues.find((issue) => issue.code === "custom")?.message || "Invalid filters";
+  issues.find((issue) => issue.code === "custom")?.message ?? "Invalid filters";
 
 /**
  * ENG-7269: whether any of `surveyIds` (the surveys a segment write targets: the ones it is connected to,

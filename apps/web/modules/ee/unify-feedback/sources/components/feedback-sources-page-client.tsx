@@ -130,7 +130,7 @@ export function FeedbackSourcesSection({
         fieldMappings:
           data.type !== "formbricks_survey" && data.fieldMappings?.length
             ? data.fieldMappings.map((m) => ({
-                sourceFieldId: m.sourceFieldId || "",
+                sourceFieldId: m.sourceFieldId ?? "",
                 targetFieldId: m.targetFieldId as THubTargetField,
                 staticValue: m.staticValue,
               }))
@@ -164,7 +164,7 @@ export function FeedbackSourcesSection({
         formbricksMappings: data.surveyMappings?.length ? data.surveyMappings : undefined,
         fieldMappings: data.fieldMappings?.length
           ? data.fieldMappings.map((m) => ({
-              sourceFieldId: m.sourceFieldId || "",
+              sourceFieldId: m.sourceFieldId ?? "",
               targetFieldId: m.targetFieldId as THubTargetField,
               staticValue: m.staticValue,
             }))

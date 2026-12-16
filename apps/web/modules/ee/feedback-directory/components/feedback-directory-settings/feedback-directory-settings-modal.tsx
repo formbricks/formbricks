@@ -482,6 +482,7 @@ export const FeedbackDirectorySettingsModal = ({
             <DialogBody className="space-y-3">
               <p className="text-sm text-slate-700">
                 {t("workspace.settings.feedback_directories.grant_workspace_access_warning", {
+                  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an emptied name field falls back to the saved name
                   directoryName: form.watch("name") || directory?.name || "",
                 })}
               </p>

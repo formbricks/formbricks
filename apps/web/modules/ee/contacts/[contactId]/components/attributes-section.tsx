@@ -39,10 +39,12 @@ export const AttributesSection = async ({
 
   const systemAttributes = attributesWithKeyInfo
     .filter((attr) => attr.type === "default")
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an attribute with an empty name sorts by its key
     .sort((a, b) => (a.name || a.key).localeCompare(b.name || b.key));
 
   const customAttributes = attributesWithKeyInfo
     .filter((attr) => attr.type === "custom")
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an attribute with an empty name sorts by its key
     .sort((a, b) => (a.name || a.key).localeCompare(b.name || b.key));
 
   const renderAttributeValue = (attr: (typeof attributesWithKeyInfo)[number]) => {
@@ -66,6 +68,7 @@ export const AttributesSection = async ({
         <div key={attr.key}>
           <dt className="flex items-center gap-2 text-sm font-medium text-slate-500">
             <span className="text-slate-400">{getContactAttributeDataTypeIcon(attr.dataType)}</span>
+            {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an attribute with an empty name shows its key */}
             <span>{attr.name || attr.key}</span>
           </dt>
           <dd className="ph-no-capture mt-1 text-sm text-slate-900">{renderAttributeValue(attr)}</dd>
@@ -88,6 +91,7 @@ export const AttributesSection = async ({
             <div key={attr.key}>
               <dt className="flex items-center gap-2 text-sm font-medium text-slate-500">
                 <span className="text-slate-400">{getContactAttributeDataTypeIcon(attr.dataType)}</span>
+                {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an attribute with an empty name shows its key */}
                 <span>{attr.name || attr.key}</span>
               </dt>
               <dd className="mt-1 text-sm text-slate-900">{renderAttributeValue(attr)}</dd>

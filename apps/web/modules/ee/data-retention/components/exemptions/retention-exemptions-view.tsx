@@ -74,6 +74,7 @@ const getExemptionColumns = ({
     hideBelow: "lg",
     headerClassName: "whitespace-nowrap",
     cellClassName: "whitespace-nowrap",
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a creator with an empty name shows the dash
     cell: (exemption) => exemption.createdBy?.name || "—",
   },
   ...(canManage
