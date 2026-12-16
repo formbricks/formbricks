@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { LINEAR_TODO_STATE_ID, closeResolvedAlert, reconcileResolved } from "./dependabot-to-linear.mjs";
+import { LINEAR_TODO_STATE_ID, reconcileResolved } from "./dependabot-to-linear.mjs";
 
 const lockfile = `overrides:
   cross-spawn@7: 7.1.2
@@ -47,90 +47,133 @@ const alert = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const releaseLine = { branch: "release/6.2", tag: "6.2.7", lockfile };
+const cleanLine = { ...releaseLine, lockfile: lockfile.replaceAll("7.0.6", "7.1.2") };
 
-describe("with the network stubbed", () => {
-  afterEach(() => vi.unstubAllGlobals());
+const OPEN = { id: "s", name: "In Review", type: "started" };
+const DONE = { id: "d", name: "Done", type: "completed" };
+const CANCELED = { id: "c", name: "Canceled", type: "canceled" };
 
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+type Ticket = { id: string; identifier: string; url: string; state: typeof OPEN };
+type Backport = {
+  id: string;
+  identifier: string;
+  title: string;
+  state: typeof OPEN;
+  parent: { id: string } | null;
+};
 
-  // Routes Linear GraphQL calls by operation name and records the mutations.
-  const stubLinear = (
-    issue: unknown,
-    { labels = [{ id: "label-id", team: null }], failCreate = false } = {}
-  ) => {
-    const mutations: { query: string; variables: Record<string, unknown> }[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_url: string, init: RequestInit) => {
-        const { query, variables } = JSON.parse(init.body as string);
-        if (query.includes("query ExistingIssue"))
-          return json({ data: { issues: { nodes: issue ? [issue] : [] } } });
-        if (query.includes("query BackportChildren")) {
-          const nodes = (issue as { children?: { nodes?: unknown[] } } | null)?.children?.nodes ?? [];
-          return json({
-            data: {
-              issue: { children: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } },
-            },
-          });
-        }
-        if (query.includes("query Label")) return json({ data: { issueLabels: { nodes: labels } } });
-        if (query.includes("query TeamStates")) {
-          return json({
-            data: { team: { states: { nodes: [{ id: "done-id", name: "Done", type: "completed" }] } } },
-          });
-        }
-        mutations.push({ query, variables });
-        if (failCreate && query.includes("mutation CreateIssue")) {
-          return json({ errors: [{ message: "boom" }] });
-        }
-        if (query.includes("mutation CreateIssue")) {
-          return json({
-            data: {
-              issueCreate: { success: true, issue: { identifier: "ENG-2000", url: "https://linear.app/b" } },
-            },
-          });
-        }
+const ticket = (number: number, state = OPEN): Ticket => ({
+  id: `issue-${number}`,
+  identifier: `ENG-${number}`,
+  url: `https://linear.app/formbricks/issue/ENG-${number}`,
+  state,
+});
+const backport = (overrides: Partial<Backport> = {}): Backport => ({
+  id: "backport-id",
+  identifier: "ENG-2000",
+  title: "Backport to release/6.2: cross-spawn",
+  state: { id: "t", name: "Todo", type: "unstarted" },
+  parent: { id: "issue-1005" },
+  ...overrides,
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+type Stub = {
+  tickets?: Record<number, Ticket | null | "fail">;
+  backports?: Backport[][];
+  labels?: unknown[];
+  failCreate?: boolean;
+  failBackports?: boolean;
+};
+
+// Routes Linear GraphQL calls by operation name and records the mutations. `backports` is a list of pages.
+const stubLinear = ({
+  tickets = {},
+  backports = [[]],
+  labels = [{ id: "label-id", team: null }],
+  failCreate = false,
+  failBackports = false,
+}: Stub) => {
+  const mutations: { name: string; variables: Record<string, unknown> }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string);
+      if (query.includes("query ExistingIssue")) {
+        const number = Number(/#(\d+)\]/.exec(variables.prefix)?.[1]);
+        const found = tickets[number];
+        if (found === "fail") return json({ errors: [{ message: "lookup boom" }] });
+        return json({ data: { issues: { nodes: found ? [found] : [] } } });
+      }
+      if (query.includes("query BackportTickets")) {
+        if (failBackports) return json({ errors: [{ message: "backports boom" }] });
+        const page = variables.after ? Number(variables.after) : 0;
+        const hasNextPage = page + 1 < backports.length;
         return json({
           data: {
-            issueUpdate: { success: true, issue: { identifier: "ENG-1", url: "https://linear.app/x" } },
+            issues: {
+              nodes: backports[page],
+              pageInfo: { hasNextPage, endCursor: hasNextPage ? String(page + 1) : null },
+            },
           },
         });
-      })
-    );
-    return mutations;
-  };
+      }
+      if (query.includes("query Label")) return json({ data: { issueLabels: { nodes: labels } } });
+      if (query.includes("query TeamStates")) {
+        return json({
+          data: { team: { states: { nodes: [{ id: "done-id", name: "Done", type: "completed" }] } } },
+        });
+      }
+      const name = /mutation (\w+)/.exec(query)?.[1] ?? "unknown";
+      mutations.push({ name, variables });
+      if (name === "CreateIssue") {
+        if (failCreate) return json({ errors: [{ message: "create boom" }] });
+        return json({
+          data: {
+            issueCreate: {
+              success: true,
+              issue: { id: "new-id", identifier: "ENG-3000", url: "https://linear.app/b" },
+            },
+          },
+        });
+      }
+      return json({
+        data: { issueUpdate: { success: true, issue: { identifier: "ENG-1", url: "https://linear.app/x" } } },
+      });
+    })
+  );
+  return mutations;
+};
 
-  const child = (overrides: Record<string, unknown> = {}) => ({
-    id: "child-id",
-    identifier: "ENG-2000",
-    title: "Backport to release/6.2: cross-spawn",
-    state: { id: "s", name: "Todo", type: "unstarted" },
-    labels: { nodes: [{ name: "backport-6.2" }] },
-    ...overrides,
-  });
-  const openIssue = (children: unknown[] = []) => ({
-    id: "issue-id",
-    identifier: "ENG-1005",
-    url: "https://linear.app/formbricks/issue/ENG-1005",
-    state: { id: "s", name: "In Review", type: "started" },
-    children: { nodes: children },
-  });
-  const mutationNames = (mutations: { query: string }[]) =>
-    mutations.map((m) => m.query.match(/mutation (\w+)/)?.[1]);
-  const run = (line: typeof releaseLine | null = releaseLine, input = alert()) =>
-    closeResolvedAlert("key", input, "[Dependabot #1005]", { id: null }, line);
+const newCounts = () => ({ closed: 0, held: 0, backportsOpened: 0, backportsClosed: 0, failed: 0 });
 
-  test("a held alert gets one backport sub-ticket in Todo under the ticket", async () => {
-    const mutations = stubLinear(openIssue());
+const reconcile = async (alerts: unknown[], line: typeof releaseLine | null = releaseLine) => {
+  const counts = newCounts();
+  await reconcileResolved("key", alerts, async () => line, counts);
+  return counts;
+};
 
-    await expect(run()).resolves.toBe("held");
+const created = (mutations: { name: string; variables: Record<string, unknown> }[]) =>
+  mutations.filter((m) => m.name === "CreateIssue").map((m) => m.variables.input as Record<string, unknown>);
+const closedIds = (mutations: { name: string; variables: Record<string, unknown> }[]) =>
+  mutations.filter((m) => m.name === "SetIssueState").map((m) => m.variables.id);
 
-    expect(mutationNames(mutations)).toEqual(["CreateIssue"]);
-    const input = mutations[0].variables.input as Record<string, unknown>;
+describe("reconcileResolved with Linear stubbed", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("a held alert gets one backport sub-ticket in Todo under its open ticket, which stays open", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) } });
+
+    const counts = await reconcile([alert()]);
+
+    expect(counts).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(mutations.map((m) => m.name)).toEqual(["CreateIssue"]);
+    const [input] = created(mutations);
     expect(input).toMatchObject({
       title: "Backport to release/6.2: cross-spawn",
-      parentId: "issue-id",
+      parentId: "issue-1005",
       stateId: LINEAR_TODO_STATE_ID,
       labelIds: ["label-id"],
       priority: 1,
@@ -138,113 +181,196 @@ describe("with the network stubbed", () => {
     expect(String(input.description)).toContain(
       "[ENG-1005](https://linear.app/formbricks/issue/ENG-1005): the Dependabot alert is fixed on `main`"
     );
-    expect(String(input.description)).toContain("`cross-spawn`");
     expect(String(input.description)).toContain("`7.0.6`");
     expect(String(input.description)).toContain("`>= 7.0.0, < 7.1.0` (patched in 7.1.0)");
   });
 
-  test("a backport sub-ticket already there is held without a write", async () => {
-    const mutations = stubLinear(openIssue([child()]));
+  test("a closed ticket still gets the backport sub-ticket, and is not reopened", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005, DONE) } });
 
-    await expect(run()).resolves.toBe("held");
-    expect(mutations).toHaveLength(0);
+    const counts = await reconcile([alert()]);
+
+    expect(counts).toEqual({ ...newCounts(), backportsOpened: 1 });
+    expect(mutations.map((m) => m.name)).toEqual(["CreateIssue"]);
+    expect(created(mutations)[0]).toMatchObject({ parentId: "issue-1005", stateId: LINEAR_TODO_STATE_ID });
   });
 
-  test("a backport sub-ticket is found by its title when the label is missing", async () => {
-    const mutations = stubLinear(openIssue([child({ labels: { nodes: [] } })]));
+  test("several alerts on one package get one sub-ticket, under the open ticket of the most severe", async () => {
+    const mutations = stubLinear({
+      tickets: { 1001: ticket(1001, DONE), 1002: ticket(1002), 1003: ticket(1003) },
+    });
+    const high = { severity: "high", vulnerable_version_range: "< 7.0.7", first_patched_version: null };
 
-    await expect(run()).resolves.toBe("held");
-    expect(mutations).toHaveLength(0);
+    const counts = await reconcile([
+      alert({ number: 1001 }),
+      alert({ number: 1002 }),
+      alert({ number: 1003, security_vulnerability: high }),
+    ]);
+
+    expect(counts).toEqual({ ...newCounts(), held: 2, backportsOpened: 1 });
+    const inputs = created(mutations);
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toMatchObject({ parentId: "issue-1002", priority: 1 });
+    expect(String(inputs[0].description)).toContain("- **Dependabot alerts:** #1001, #1002, #1003");
+    expect(String(inputs[0].description)).toContain("`< 7.0.7` (patched in none)");
+    expect(closedIds(mutations)).toEqual([]);
   });
 
-  test("a closed backport sub-ticket is not reopened and no second one is created", async () => {
-    const mutations = stubLinear(openIssue([child({ state: { id: "c", name: "Done", type: "completed" } })]));
-
-    await expect(run()).resolves.toBe("held");
-    expect(mutations).toHaveLength(0);
-  });
-
-  test("with no usable backport label the sub-ticket is still created and found next run", async () => {
-    const mutations = stubLinear(openIssue(), {
-      labels: [{ id: "x", team: { id: "another-team" } }] as never,
+  test("an open sub-ticket is found by its title under any parent and holds without a write", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      backports: [[backport({ parent: { id: "issue-900" } })]],
     });
 
-    await expect(run()).resolves.toBe("held");
-    expect(mutationNames(mutations)).toEqual(["CreateIssue"]);
-    expect(mutations[0].variables.input).toMatchObject({ labelIds: [] });
-
-    const retry = stubLinear(openIssue([child({ labels: { nodes: [] } })]));
-    await expect(run()).resolves.toBe("held");
-    expect(retry).toHaveLength(0);
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1 });
+    expect(mutations).toHaveLength(0);
   });
 
-  test("a failed sub-ticket creation is retried by the next run", async () => {
-    stubLinear(openIssue(), { failCreate: true });
-    await expect(run()).rejects.toThrow("Linear API error");
+  test("backport tickets are read across pages", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      backports: [[backport({ id: "other", title: "Backport to release/6.2: tar" })], [backport()]],
+    });
 
-    const retry = stubLinear(openIssue());
-    await expect(run()).resolves.toBe("held");
-    expect(mutationNames(retry)).toEqual(["CreateIssue"]);
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1 });
+    expect(mutations).toHaveLength(0);
   });
 
-  test("a clean branch closes the open backport sub-ticket, then the parent", async () => {
-    const mutations = stubLinear(openIssue([child()]));
-    const patched = { ...releaseLine, lockfile: lockfile.replaceAll("7.0.6", "7.1.2") };
+  test.each([
+    ["canceled", CANCELED],
+    ["done", DONE],
+  ])("a sub-ticket a person %s is not recreated, and the tickets it held close", async (_name, state) => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      backports: [[backport({ state })]],
+    });
 
-    await expect(run(patched)).resolves.toBe("closed");
-    expect(mutationNames(mutations)).toEqual(["SetIssueState", "SetIssueState"]);
-    expect(mutations[0].variables).toEqual({ id: "child-id", stateId: "done-id" });
-    expect(mutations[1].variables).toEqual({ id: "issue-id", stateId: "done-id" });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), closed: 1 });
+    expect(mutations.map((m) => m.name)).toEqual(["SetIssueState"]);
+    expect(closedIds(mutations)).toEqual(["issue-1005"]);
   });
 
-  test("a clean branch with the sub-ticket already closed closes only the parent", async () => {
-    const mutations = stubLinear(openIssue([child({ state: { id: "c", name: "Done", type: "completed" } })]));
-    const patched = { ...releaseLine, lockfile: lockfile.replaceAll("7.0.6", "7.1.2") };
+  test("a closed sub-ticket under an unrelated, older ticket does not stop a new one", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      backports: [[backport({ state: DONE, parent: { id: "issue-900" } })]],
+    });
 
-    await expect(run(patched)).resolves.toBe("closed");
-    expect(mutationNames(mutations)).toEqual(["SetIssueState"]);
-    expect(mutations[0].variables).toEqual({ id: "issue-id", stateId: "done-id" });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(mutations)).toHaveLength(1);
+  });
+
+  test("a clean branch closes the open sub-ticket first, then the ticket", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[backport()]] });
+
+    expect(await reconcile([alert()], cleanLine)).toEqual({ ...newCounts(), closed: 1, backportsClosed: 1 });
+    expect(closedIds(mutations)).toEqual(["backport-id", "issue-1005"]);
+  });
+
+  test("a clean branch closes the open sub-ticket of a ticket someone already closed", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005, CANCELED) }, backports: [[backport()]] });
+
+    expect(await reconcile([alert()], cleanLine)).toEqual({ ...newCounts(), backportsClosed: 1 });
+    expect(closedIds(mutations)).toEqual(["backport-id"]);
+  });
+
+  test("an open sub-ticket for an older line keeps its ticket open and is left alone", async () => {
+    const older = backport({
+      id: "older",
+      identifier: "ENG-1900",
+      title: "Backport to release/6.1: cross-spawn",
+    });
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[older]] });
+
+    expect(await reconcile([alert()], cleanLine)).toEqual({ ...newCounts(), held: 1 });
+    expect(mutations).toHaveLength(0);
+  });
+
+  test("a package the gate did not check keeps its open sub-ticket", async () => {
+    const tar = backport({ title: "Backport to release/6.2: tar", parent: { id: "issue-777" } });
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[tar]] });
+
+    expect(await reconcile([alert({ state: "dismissed" })], cleanLine)).toEqual({
+      ...newCounts(),
+      closed: 1,
+    });
+    expect(closedIds(mutations)).toEqual(["issue-1005"]);
   });
 
   test.each([
     ["the gate is off", null, alert()],
     ["the alert was dismissed", releaseLine, alert({ state: "dismissed" })],
+    ["the alert is medium", releaseLine, alert({ security_vulnerability: { severity: "medium" } })],
   ])("closes as before when %s", async (_name, line, input) => {
-    const mutations = stubLinear(openIssue());
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) } });
 
-    await expect(run(line, input)).resolves.toBe("closed");
-    expect(mutations).toHaveLength(1);
-    expect(mutations[0].variables).toMatchObject({ stateId: "done-id" });
+    expect(await reconcile([input], line)).toEqual({ ...newCounts(), closed: 1 });
+    expect(mutations).toEqual([
+      { name: "SetIssueState", variables: { id: "issue-1005", stateId: "done-id" } },
+    ]);
+  });
+
+  test("a ticket already closed with nothing to backport is left alone", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005, CANCELED) } });
+
+    expect(await reconcile([alert()], cleanLine)).toEqual(newCounts());
+    expect(mutations).toHaveLength(0);
   });
 
   test("a failed release-line read closes nothing and counts one failure", async () => {
-    const mutations = stubLinear(openIssue());
-    const counts = { closed: 0, held: 0, failed: 0 };
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) } });
+    const counts = newCounts();
 
     await reconcileResolved(
       "key",
-      [alert(), alert({ state: "dismissed" })],
+      [alert(), alert({ number: 1006, state: "dismissed" })],
       () => Promise.reject(new Error("GitHub API 503")),
       counts
     );
 
-    expect(counts).toEqual({ closed: 0, held: 0, failed: 1 });
+    expect(counts).toEqual({ ...newCounts(), failed: 1 });
     expect(mutations).toHaveLength(0);
   });
 
-  test("the reconcile pass counts held and closed tickets", async () => {
-    stubLinear(openIssue());
-    const counts = { closed: 0, held: 0, failed: 0 };
+  test("a failed backport-ticket read closes nothing and counts one failure", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, failBackports: true });
 
-    await reconcileResolved("key", [alert(), alert({ state: "dismissed" })], async () => releaseLine, counts);
-
-    expect(counts).toEqual({ closed: 1, held: 1, failed: 0 });
+    expect(await reconcile([alert(), alert({ number: 1006, state: "dismissed" })])).toEqual({
+      ...newCounts(),
+      failed: 1,
+    });
+    expect(mutations).toHaveLength(0);
   });
 
-  test("a ticket someone already closed is left alone and gets no backport", async () => {
-    const mutations = stubLinear({ ...openIssue(), state: { id: "c", name: "Canceled", type: "canceled" } });
+  test("a failed creation keeps the ticket open and is retried by the next run", async () => {
+    stubLinear({ tickets: { 1005: ticket(1005) }, failCreate: true });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, failed: 1 });
 
-    await expect(run()).resolves.toBeNull();
+    const retry = stubLinear({ tickets: { 1005: ticket(1005) } });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(retry)).toHaveLength(1);
+  });
+
+  test("a failed ticket lookup creates no backport for the package and closes nothing for that alert", async () => {
+    const mutations = stubLinear({ tickets: { 1001: "fail", 1002: ticket(1002) } });
+
+    const counts = await reconcile([alert({ number: 1001 }), alert({ number: 1002 })]);
+
+    expect(counts).toEqual({ ...newCounts(), held: 1, failed: 1 });
     expect(mutations).toHaveLength(0);
+  });
+
+  test("with no usable backport label the sub-ticket is still created, then found by title", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      labels: [{ id: "x", team: { id: "another-team" } }],
+    });
+
+    await reconcile([alert()]);
+    expect(created(mutations)[0]).toMatchObject({ labelIds: [] });
+
+    const retry = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[backport()]] });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1 });
+    expect(retry).toHaveLength(0);
   });
 });

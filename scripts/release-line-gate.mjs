@@ -140,8 +140,51 @@ export function releaseLineHold(alert, releaseLine) {
 
 export const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
 
+export const BACKPORT_TITLE_STEM = "Backport to release/";
 export const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
 export const backportTitleFor = (branch, pkg) => `Backport to ${branch}: ${pkg}`;
+
+const SEVERITY_RANK = { critical: 0, high: 1 };
+
+/**
+ * Groups the fixed alerts the gate checks by package: a line gets one backport sub-ticket per package,
+ * however many alerts name it (a single `tar` bump fixes all sixteen of its alerts). Returns a Map from
+ * package to `{ pkg, branch, holds }`, where `holds` is `[{ alert, hold }]` for the alerts the branch still
+ * resolves, most severe first, then lowest alert number. A package checked and found clean has no holds.
+ */
+export function releaseLineGroups(alerts, releaseLine) {
+  const groups = new Map();
+  if (!releaseLine) return groups;
+  for (const alert of alerts) {
+    const gated = gatedAlert(alert);
+    if (!gated) continue;
+    if (!groups.has(gated.pkg))
+      groups.set(gated.pkg, { pkg: gated.pkg, branch: releaseLine.branch, holds: [] });
+    const hold = releaseLineHold(alert, releaseLine);
+    if (hold) groups.get(gated.pkg).holds.push({ alert, hold });
+  }
+  for (const group of groups.values()) {
+    group.holds.sort(
+      (a, b) =>
+        SEVERITY_RANK[a.alert.security_vulnerability.severity] -
+          SEVERITY_RANK[b.alert.security_vulnerability.severity] || a.alert.number - b.alert.number
+    );
+  }
+  return groups;
+}
+
+// One hold for the whole group: every version the branch still resolves and every advisory range they
+// match, deduplicated, so the sub-ticket's text covers all of the package's alerts.
+export function mergedHold(holds) {
+  const versions = [...new Set(holds.flatMap(({ hold }) => hold.versions))];
+  const ranges = [];
+  for (const { hold } of holds) {
+    for (const range of hold.ranges) {
+      if (!ranges.some((known) => known.range === range.range)) ranges.push(range);
+    }
+  }
+  return { ...holds[0].hold, versions, ranges };
+}
 
 function advisoryLine(alert, hold) {
   const vuln = alert.security_vulnerability ?? {};
@@ -157,33 +200,25 @@ function advisoryLine(alert, hold) {
   return `- **Advisory covers:** ${parts.join("; ")}`;
 }
 
-export function backportDescription(alert, hold, parent) {
+export function backportDescription(alert, hold, parent, alertNumbers = [alert.number]) {
   const vuln = alert.security_vulnerability ?? {};
   const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
-  const parentLink = parent.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
+  const parentLink = parent?.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
   return [
     `Hygiene backport for ${parentLink}: the Dependabot alert is fixed on \`main\`, but \`${hold.branch}\` (latest release ${hold.tag}) still resolves a vulnerable version.`,
     "",
     `- **Package:** \`${hold.pkg}\``,
+    alertNumbers.length > 1 ? `- **Dependabot alerts:** #${alertNumbers.join(", #")}` : null,
     `- **Still resolved on \`${hold.branch}\`:** ${versions}`,
     advisoryLine(alert, hold),
     `- **Upstream severity:** ${vuln.severity}`,
     "",
     `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`,
     "",
-    `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; ${parentLink} then closes too.`,
-  ].join("\n");
-}
-
-// The sub-issue that backports this line under the Dependabot ticket: an open one first, matched by its
-// `backport-X.Y` label or its title, so a re-run after a partial failure never creates a second one.
-export function backportChildFor(children, branch) {
-  const label = backportLabelFor(branch);
-  const prefix = `Backport to ${branch}:`;
-  const matching = (children ?? []).filter(
-    (child) => child.labels?.nodes?.some((node) => node.name === label) || child.title?.startsWith(prefix)
-  );
-  return matching.find((child) => !isClosedState(child.state)) ?? matching[0] ?? null;
+    `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; the Dependabot tickets it holds then close too.`,
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
 }
 
 async function githubRequest(token, path, accept = "application/vnd.github+json") {
@@ -200,21 +235,15 @@ async function githubRequest(token, path, accept = "application/vnd.github+json"
 }
 
 /**
- * The branch behind the latest stable release and its lockfile, or null when the gate cannot apply:
- * no token, no release, a tag that is not SemVer, or no such branch (repositories that release from
- * main). Each case logs its reason. An API failure, or a branch without the lockfile, throws instead: closing tickets with the gate silently off is the failure this
- * gate exists to stop.
+ * The branch behind the latest stable release and its lockfile, or null when the repository releases
+ * from main: a latest release whose tag is not SemVer, or no such branch. Each case logs its reason. A
+ * missing token, a missing release, any other API failure, or a branch without the lockfile throws
+ * instead: closing tickets with the gate silently off is the failure this gate exists to stop.
  */
 export async function loadReleaseLine(repo, token) {
-  if (!token) {
-    console.log("Release-line gate off: GITHUB_TOKEN is not set.");
-    return null;
-  }
+  if (!token) throw new Error("GITHUB_TOKEN is not set, so the release line cannot be read");
   const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
-  if (latest.status === 404) {
-    console.log("Release-line gate off: no published release (or the token cannot read this repository).");
-    return null;
-  }
+  // formbricks/formbricks always has a published release, so a 404 means the token cannot read it.
   if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
   const tag = (await latest.json()).tag_name;
   const branch = releaseBranchFor(tag);

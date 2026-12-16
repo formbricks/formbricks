@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
-  backportChildFor,
   backportDescription,
   backportLabelFor,
   backportTitleFor,
   isInVulnerableRange,
   loadReleaseLine,
   lockfileVersions,
+  mergedHold,
   releaseBranchFor,
+  releaseLineGroups,
   releaseLineHold,
 } from "./release-line-gate.mjs";
 
@@ -248,6 +249,71 @@ describe("releaseLineHold", () => {
   });
 });
 
+describe("releaseLineGroups", () => {
+  const tar = (overrides: Record<string, unknown> = {}) =>
+    alert({
+      dependency: { ...alert().dependency, package: { name: "dompurify", ecosystem: "npm" } },
+      ...overrides,
+    });
+
+  test("groups the checked alerts by package, most severe first, then lowest number", () => {
+    const high = { severity: "high", vulnerable_version_range: "< 7.0.7" };
+    const groups = releaseLineGroups(
+      [
+        alert({ number: 1003, security_vulnerability: high }),
+        alert({ number: 1002 }),
+        alert({ number: 1001 }),
+        tar({
+          number: 1004,
+          security_vulnerability: { severity: "high", vulnerable_version_range: "< 3.0.0" },
+        }),
+        alert({ number: 1006, state: "dismissed" }),
+        alert({ number: 1007, security_vulnerability: { severity: "medium" } }),
+      ],
+      releaseLine
+    );
+
+    expect([...groups.keys()]).toEqual(["cross-spawn", "dompurify"]);
+    expect(groups.get("cross-spawn")?.holds.map(({ alert: held }) => held.number)).toEqual([
+      1001, 1002, 1003,
+    ]);
+    expect(groups.get("dompurify")).toEqual({ pkg: "dompurify", branch: "release/6.2", holds: [] });
+  });
+
+  test("is empty when the gate is off", () => {
+    expect(releaseLineGroups([alert()], null).size).toBe(0);
+  });
+
+  test("merges the holds' versions and ranges without duplicates", () => {
+    const hold = (versions: string[], range: string) => ({
+      alert: alert(),
+      hold: {
+        branch: "release/6.2",
+        tag: "6.2.7",
+        pkg: "cross-spawn",
+        versions,
+        ranges: [{ range, patched: "x" }],
+      },
+    });
+    expect(
+      mergedHold([
+        hold(["7.0.6"], "< 7.1.0"),
+        hold(["7.0.6", "7.0.5"], "< 7.0.7"),
+        hold(["7.0.5"], "< 7.1.0"),
+      ])
+    ).toEqual({
+      branch: "release/6.2",
+      tag: "6.2.7",
+      pkg: "cross-spawn",
+      versions: ["7.0.6", "7.0.5"],
+      ranges: [
+        { range: "< 7.1.0", patched: "x" },
+        { range: "< 7.0.7", patched: "x" },
+      ],
+    });
+  });
+});
+
 describe("backport sub-ticket", () => {
   test("names the backport label and title after the branch", () => {
     expect(backportLabelFor("release/6.2")).toBe("backport-6.2");
@@ -349,39 +415,19 @@ describe("backport sub-ticket", () => {
     expect(body).toContain("`>= 6.0.0, < 8.0.0` (patched in 8.0.0)");
   });
 
-  const child = (overrides: Record<string, unknown> = {}) => ({
-    id: "child-id",
-    identifier: "ENG-2000",
-    title: "Backport to release/6.2: cross-spawn",
-    state: { id: "s", name: "Todo", type: "unstarted" },
-    labels: { nodes: [] as { name: string }[] },
-    ...overrides,
-  });
-
-  test("finds a backport child by label or title, preferring an open one", () => {
-    const closed = child({
-      id: "closed",
-      state: { id: "c", name: "Done", type: "completed" },
-      labels: { nodes: [{ name: "backport-6.2" }] },
-    });
-    const open = child({
-      id: "open",
-      title: "Renamed in triage",
-      labels: { nodes: [{ name: "backport-6.2" }] },
-    });
-    expect(backportChildFor([closed, open], "release/6.2")?.id).toBe("open");
-    expect(backportChildFor([closed], "release/6.2")?.id).toBe("closed");
-    expect(backportChildFor([child()], "release/6.2")?.id).toBe("child-id");
-  });
-
-  test("does not take another line's child, including release/6.10 for release/6.1", () => {
-    const other = child({
-      title: "Backport to release/6.10: cross-spawn",
-      labels: { nodes: [{ name: "backport-6.10" }] },
-    });
-    expect(backportChildFor([other], "release/6.1")).toBeNull();
-    expect(backportChildFor([], "release/6.2")).toBeNull();
-    expect(backportChildFor(undefined, "release/6.2")).toBeNull();
+  test("the description lists every alert when one sub-ticket covers several", () => {
+    const hold = { branch: "release/6.2", tag: "6.2.7", pkg: "cross-spawn", versions: ["7.0.6"], ranges: [] };
+    const body = backportDescription(
+      alert(),
+      { ...hold, ranges: [{ range: "< 7.1.0", patched: "7.1.0" }] },
+      null,
+      [1001, 1005]
+    );
+    expect(body).toContain("Hygiene backport for the Dependabot ticket:");
+    expect(body).toContain("- **Dependabot alerts:** #1001, #1005");
+    expect(
+      backportDescription(alert(), { ...hold, ranges: [{ range: "< 7.1.0", patched: "7.1.0" }] }, null)
+    ).not.toContain("Dependabot alerts:");
   });
 });
 
@@ -403,17 +449,12 @@ describe("loadReleaseLine with the network stubbed", () => {
     );
   });
 
-  test("loadReleaseLine turns the gate off without a token, a release or a release branch", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(loadReleaseLine("formbricks/ee", undefined)).resolves.toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-
+  test("loadReleaseLine turns the gate off only for a tag that is not SemVer or a missing release branch", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({}, 404))
+      vi.fn(async () => json({ tag_name: "nightly" }))
     );
-    await expect(loadReleaseLine("formbricks/ee", "token")).resolves.toBeNull();
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toBeNull();
 
     vi.stubGlobal(
       "fetch",
@@ -421,7 +462,24 @@ describe("loadReleaseLine with the network stubbed", () => {
         url.endsWith("/releases/latest") ? json({ tag_name: "1.4.0" }) : json({}, 404)
       )
     );
-    await expect(loadReleaseLine("formbricks/ee", "token")).resolves.toBeNull();
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toBeNull();
+  });
+
+  test("loadReleaseLine fails without a token, before any request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(loadReleaseLine("formbricks/formbricks", undefined)).rejects.toThrow(
+      "GITHUB_TOKEN is not set"
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("loadReleaseLine fails when the latest release cannot be read, 404 included", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({}, 404))
+    );
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow("GitHub API 404");
   });
 
   test("loadReleaseLine fails when the release branch exists without the lockfile", async () => {
