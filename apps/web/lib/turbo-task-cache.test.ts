@@ -169,10 +169,11 @@ describe("turbo.json task caching policy", () => {
     ["db:start", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
     ["@formbricks/database#db:start", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
     ["db:push", ["SHADOW_DATABASE_URL"]],
-  ])("%s passes through the credentials its scripts read", (taskName, names) => {
+  ])("%s passes through the credential(s) that used to be global", (taskName, names) => {
     // Uncached tasks, so pass-through rather than env: a credential has no business in a task hash.
-    // These scripts also load ../../.env through dotenv; the pass-through keeps a shell-exported value
-    // (CI, a migration-only role) reaching them under strict env mode.
+    // The pass-through keeps a shell-exported value (CI, a migration-only role) reaching them under
+    // strict env mode. Most of these scripts also load ../../.env through dotenv; db:migrate:deploy
+    // does not, and its DATABASE_URL fallback and ENCRYPTION_KEY were never declared on it.
     expect(turboJson.tasks[taskName]?.passThroughEnv, `${taskName} passThroughEnv`).toEqual(
       expect.arrayContaining(names)
     );

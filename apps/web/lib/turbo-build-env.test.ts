@@ -188,6 +188,35 @@ describe("web build env stays in sync with next.config.mjs", () => {
       ).toContain(name);
     }
 
+    // A `pkg#build` entry in the root turbo.json, or `build` in a package turbo.json, replaces the
+    // shared task for that package, so a credential re-added there escapes the check above.
+    const buildOverrides: [string, TaskConfig | undefined][] = [
+      ...Object.entries(rootTasks).filter(([name]) => name.endsWith("#build")),
+      ...fs
+        .readdirSync(path.join(repoRoot, "apps"), { withFileTypes: true })
+        .concat(fs.readdirSync(path.join(repoRoot, "packages"), { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => path.join(entry.parentPath, entry.name, "turbo.json"))
+        .filter((filePath) => fs.existsSync(filePath))
+        .map((filePath): [string, TaskConfig | undefined] => [
+          path.relative(repoRoot, filePath),
+          readTasks(filePath).build,
+        ]),
+    ];
+    const credentialOwners = new Set([
+      "@formbricks/web#build",
+      "@formbricks/database#build",
+      path.join("apps", "web", "turbo.json"),
+    ]);
+    for (const [owner, task] of buildOverrides) {
+      if (credentialOwners.has(owner)) continue;
+      const declared = [...(task?.env ?? []), ...(task?.passThroughEnv ?? [])];
+      expect(
+        SHARED_BUILD_CREDENTIALS.filter((name) => declared.includes(name)),
+        `${owner} hands credential-bearing var(s) to a package build (ENG-2322)`
+      ).toEqual([]);
+    }
+
     for (const taskName of ["@formbricks/database#build", "@formbricks/database#generate"]) {
       expect(
         rootTasks[taskName]?.env,
