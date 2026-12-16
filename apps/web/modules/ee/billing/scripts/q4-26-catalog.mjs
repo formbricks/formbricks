@@ -59,6 +59,7 @@ const KNOWN = [
   "cleanup-rehearsal",
   "contract-products",
   "refresh-subscriptions",
+  "refresh-products",
 ];
 const unknown = args.filter((a) => !KNOWN.includes(a.replace(/^--/, "").split("=")[0]));
 if (unknown.length) {
@@ -72,6 +73,10 @@ const REHEARSAL = flag("rehearsal");
 const CLEANUP = flag("cleanup-rehearsal");
 const SKIP_LEGACY = flag("skip-legacy") || REHEARSAL;
 const REFRESH = flag("refresh-subscriptions");
+// Only check subscribers of these products, found through their prices instead of a scan of every
+// subscription. Live has over 50,000; scanning them all hits the account's rate limit, which the app
+// in production shares.
+const REFRESH_PRODUCTS = (option("refresh-products") ?? "").split(",").filter(Boolean);
 const CONTRACT_PRODUCTS = (option("contract-products") ?? "").split(",").filter(Boolean);
 
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -85,7 +90,8 @@ if ((REHEARSAL || CLEANUP) && LIVE) {
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
   httpClient: Stripe.createFetchHttpClient(),
-  maxNetworkRetries: 2,
+  // The refresh runs many requests at once; retries absorb Stripe's 429s.
+  maxNetworkRetries: 5,
 });
 
 // ---------------------------------------------------------------------------------------------------
@@ -185,9 +191,27 @@ const licensed = (interval, amount) => ({
 });
 
 const PRICES = [
-  { key: "q4_26_free_monthly", product: "q4_26_free", interval: "monthly", kind: "base", ...licensed("month", 0) },
-  { key: "q4_26_pro_monthly", product: "q4_26_pro", interval: "monthly", kind: "base", ...licensed("month", 7900) },
-  { key: "q4_26_pro_yearly", product: "q4_26_pro", interval: "yearly", kind: "base", ...licensed("year", 70800) },
+  {
+    key: "q4_26_free_monthly",
+    product: "q4_26_free",
+    interval: "monthly",
+    kind: "base",
+    ...licensed("month", 0),
+  },
+  {
+    key: "q4_26_pro_monthly",
+    product: "q4_26_pro",
+    interval: "monthly",
+    kind: "base",
+    ...licensed("month", 7900),
+  },
+  {
+    key: "q4_26_pro_yearly",
+    product: "q4_26_pro",
+    interval: "yearly",
+    kind: "base",
+    ...licensed("year", 70800),
+  },
   {
     key: "q4_26_pro_responses_monthly",
     product: "q4_26_pro",
@@ -201,11 +225,41 @@ const PRICES = [
       { up_to: "inf", unit_amount_decimal: "4.9" },
     ],
   },
-  { key: "q4_26_pro_workspace_monthly", product: "q4_26_pro_workspace", interval: "monthly", kind: "workspaces", ...licensed("month", 4900) },
-  { key: "q4_26_pro_workspace_yearly", product: "q4_26_pro_workspace", interval: "yearly", kind: "workspaces", ...licensed("year", 58800) },
-  { key: "q4_26_contract_monthly", product: "q4_26_contract", interval: "monthly", kind: "contract", ...licensed("month", 0) },
-  { key: "q4_26_contract_yearly", product: "q4_26_contract", interval: "yearly", kind: "contract", ...licensed("year", 0) },
-  { key: "q4_26_pro_license_yearly", product: "q4_26_pro_license", interval: "yearly", kind: "license", ...licensed("year", 286800) },
+  {
+    key: "q4_26_pro_workspace_monthly",
+    product: "q4_26_pro_workspace",
+    interval: "monthly",
+    kind: "workspaces",
+    ...licensed("month", 4900),
+  },
+  {
+    key: "q4_26_pro_workspace_yearly",
+    product: "q4_26_pro_workspace",
+    interval: "yearly",
+    kind: "workspaces",
+    ...licensed("year", 58800),
+  },
+  {
+    key: "q4_26_contract_monthly",
+    product: "q4_26_contract",
+    interval: "monthly",
+    kind: "contract",
+    ...licensed("month", 0),
+  },
+  {
+    key: "q4_26_contract_yearly",
+    product: "q4_26_contract",
+    interval: "yearly",
+    kind: "contract",
+    ...licensed("year", 0),
+  },
+  {
+    key: "q4_26_pro_license_yearly",
+    product: "q4_26_pro_license",
+    interval: "yearly",
+    kind: "license",
+    ...licensed("year", 286800),
+  },
   {
     key: "q4_26_pro_license_workspace_yearly",
     product: "q4_26_pro_license_workspace",
@@ -227,11 +281,20 @@ const LEGACY_RULES = [
   {
     add: "uploads-1gb",
     because: "workspace limit above 1",
-    when: (keys) => [...keys].some((k) => /^workspace-limit-(\d+|unlimited)$/.test(k) && k !== "workspace-limit-1"),
+    when: (keys) =>
+      [...keys].some((k) => /^workspace-limit-(\d+|unlimited)$/.test(k) && k !== "workspace-limit-1"),
   },
   { add: "brand-kits", because: "has custom-css", when: (keys) => keys.has("custom-css") },
-  { add: "ai-smart-tools", because: "has the old key ai-smart-tool", when: (keys) => keys.has("ai-smart-tool") },
-  { add: "bulk-invite", because: "has the old key bulk-invite-team", when: (keys) => keys.has("bulk-invite-team") },
+  {
+    add: "ai-smart-tools",
+    because: "has the old key ai-smart-tool",
+    when: (keys) => keys.has("ai-smart-tool"),
+  },
+  {
+    add: "bulk-invite",
+    because: "has the old key bulk-invite-team",
+    when: (keys) => keys.has("bulk-invite-team"),
+  },
 ];
 
 // ---------------------------------------------------------------------------------------------------
@@ -260,7 +323,22 @@ const act = async (tag, text, fn, placeholder) => {
   return result;
 };
 
-const all = (list) => list.autoPagingToArray({ limit: 10000 });
+/** Every item of a list. autoPagingToArray stops at 10,000, and live has more subscriptions than that. */
+const all = async (list) => {
+  const items = [];
+  for await (const item of list) items.push(item);
+  return items;
+};
+
+/** Runs `fn` over `items`, `concurrency` at a time. */
+const inParallel = async (items, concurrency, fn) => {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await fn(items[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+};
+const REFRESH_CONCURRENCY = 2;
 const productFeatureKeys = async (productId) =>
   new Map(
     (await all(stripe.products.listFeatures(productId, { limit: 100 }))).map((pf) => [
@@ -280,10 +358,14 @@ async function checkAccount() {
     (await stripe.products.list({ limit: 1 })).data[0] ??
     (await stripe.entitlements.features.list({ limit: 1 })).data[0] ??
     (await stripe.prices.list({ limit: 1 })).data[0];
-  if (!probe) throw new Error("Cannot tell live from test mode: the account has no products, features or prices.");
+  if (!probe)
+    throw new Error("Cannot tell live from test mode: the account has no products, features or prices.");
   const livemode = probe.livemode;
   line("", `${account?.settings?.dashboard?.display_name ?? "(name not readable)"} ${account?.id ?? ""}`);
-  line("", `${livemode ? "LIVE" : "test"} mode, ${APPLY ? "APPLY" : "dry run"}${REHEARSAL ? ", rehearsal" : ""}`);
+  line(
+    "",
+    `${livemode ? "LIVE" : "test"} mode, ${APPLY ? "APPLY" : "dry run"}${REHEARSAL ? ", rehearsal" : ""}`
+  );
   if (livemode && !LIVE) throw new Error("This is a live-mode key. Pass --live to run against live.");
   if (!livemode && LIVE) throw new Error("--live was passed, but this key is test mode.");
 }
@@ -293,16 +375,21 @@ async function ensureFeatures() {
   const existing = new Map(
     (await all(stripe.entitlements.features.list({ limit: 100 }))).map((f) => [f.lookup_key, f])
   );
-  const inactive = await all(stripe.entitlements.features.list({ limit: 100, archived: true })).catch(() => []);
+  const inactive = await all(stripe.entitlements.features.list({ limit: 100, archived: true })).catch(
+    () => []
+  );
   for (const f of inactive) if (!existing.has(f.lookup_key)) existing.set(f.lookup_key, f);
 
   const ids = new Map();
   for (const [key, name] of Object.entries(FEATURES)) {
     const feature = existing.get(key);
     if (!feature) {
-      const created = await act("CREATE", `feature ${key} ("${name}")`, () =>
-        stripe.entitlements.features.create({ lookup_key: key, name })
-      , { id: `<new feature ${key}>` });
+      const created = await act(
+        "CREATE",
+        `feature ${key} ("${name}")`,
+        () => stripe.entitlements.features.create({ lookup_key: key, name }),
+        { id: `<new feature ${key}>` }
+      );
       ids.set(key, created.id);
     } else if (!feature.active) {
       await act("UPDATE", `feature ${key}: reactivate`, () =>
@@ -329,24 +416,40 @@ async function ensureProducts(featureIds) {
   for (const spec of PRODUCTS) {
     const id = `${NS}${spec.id}`;
     const metadata = { formbricks_catalog: CATALOG, formbricks_catalog_plan: spec.plan };
-    const product = await stripe.products.retrieve(id).catch((e) => (e.statusCode === 404 ? null : Promise.reject(e)));
+    const product = await stripe.products
+      .retrieve(id)
+      .catch((e) => (e.statusCode === 404 ? null : Promise.reject(e)));
 
     if (!product) {
       await act("CREATE", `product ${id} "${spec.name}"`, () =>
-        stripe.products.create({ id, name: spec.name, description: spec.description, tax_code: TAX_CODE, metadata })
+        stripe.products.create({
+          id,
+          name: spec.name,
+          description: spec.description,
+          tax_code: TAX_CODE,
+          metadata,
+        })
       );
     } else {
       if (!product.active) problem(`product ${id} is archived; reactivate it by hand if that is intended`);
       if (product.metadata.formbricks_plan) {
-        problem(`product ${id} carries formbricks_plan=${product.metadata.formbricks_plan}; the app would read it as a legacy plan`);
+        problem(
+          `product ${id} carries formbricks_plan=${product.metadata.formbricks_plan}; the app would read it as a legacy plan`
+        );
       }
       const missing = Object.entries(metadata).filter(([k, v]) => product.metadata[k] !== v);
-      const conflicting = missing.filter(([k]) => product.metadata[k] !== undefined && product.metadata[k] !== "");
+      const conflicting = missing.filter(
+        ([k]) => product.metadata[k] !== undefined && product.metadata[k] !== ""
+      );
       if (conflicting.length) {
-        problem(`product ${id} has ${conflicting.map(([k]) => `${k}=${product.metadata[k]}`).join(", ")}; expected ${conflicting.map(([k, v]) => `${k}=${v}`).join(", ")}`);
+        problem(
+          `product ${id} has ${conflicting.map(([k]) => `${k}=${product.metadata[k]}`).join(", ")}; expected ${conflicting.map(([k, v]) => `${k}=${v}`).join(", ")}`
+        );
       } else if (missing.length) {
-        await act("UPDATE", `product ${id}: add tags ${missing.map(([k, v]) => `${k}=${v}`).join(", ")}`, () =>
-          stripe.products.update(id, { metadata: Object.fromEntries(missing) })
+        await act(
+          "UPDATE",
+          `product ${id}: add tags ${missing.map(([k, v]) => `${k}=${v}`).join(", ")}`,
+          () => stripe.products.update(id, { metadata: Object.fromEntries(missing) })
         );
       } else {
         ok(`product ${id}`);
@@ -420,24 +523,32 @@ async function ensurePrices(meterId) {
     const productId = typeof price.product === "string" ? price.product : price.product.id;
     if (productId !== product) differences.push(`product ${productId}`);
     if (price.currency !== "usd") differences.push(`currency ${price.currency}`);
-    if (price.recurring?.interval !== recurring.interval) differences.push(`interval ${price.recurring?.interval}`);
-    if (price.recurring?.usage_type !== recurring.usage_type) differences.push(`usage ${price.recurring?.usage_type}`);
-    if (recurring.meter && price.recurring?.meter !== recurring.meter) differences.push(`meter ${price.recurring?.meter}`);
+    if (price.recurring?.interval !== recurring.interval)
+      differences.push(`interval ${price.recurring?.interval}`);
+    if (price.recurring?.usage_type !== recurring.usage_type)
+      differences.push(`usage ${price.recurring?.usage_type}`);
+    if (recurring.meter && price.recurring?.meter !== recurring.meter)
+      differences.push(`meter ${price.recurring?.meter}`);
     if (spec.billing_scheme === "tiered") {
-      if (price.tiers_mode !== spec.tiers_mode || !sameTiers(price.tiers, spec.tiers)) differences.push("tiers");
+      if (price.tiers_mode !== spec.tiers_mode || !sameTiers(price.tiers, spec.tiers))
+        differences.push("tiers");
     } else if (price.unit_amount !== spec.unit_amount) {
       differences.push(`amount ${price.unit_amount}`);
     }
     if (!price.active) differences.push("archived");
     if (differences.length) {
-      problem(`price ${key} (${price.id}) differs: ${differences.join(", ")}. Prices cannot be edited; decide by hand.`);
+      problem(
+        `price ${key} (${price.id}) differs: ${differences.join(", ")}. Prices cannot be edited; decide by hand.`
+      );
       continue;
     }
 
     const missingTags = Object.entries(metadata).filter(([k, v]) => price.metadata[k] !== v);
     if (missingTags.length) {
-      await act("UPDATE", `price ${key}: set tags ${missingTags.map(([k, v]) => `${k}=${v}`).join(", ")}`, () =>
-        stripe.prices.update(price.id, { metadata: Object.fromEntries(missingTags) })
+      await act(
+        "UPDATE",
+        `price ${key}: set tags ${missingTags.map(([k, v]) => `${k}=${v}`).join(", ")}`,
+        () => stripe.prices.update(price.id, { metadata: Object.fromEntries(missingTags) })
       );
     } else {
       ok(`price ${key}`);
@@ -460,7 +571,10 @@ async function ensureProLicenseLink(priceIds) {
     });
     const hasWorkspaces = (optionalItems ?? []).some((i) => i.price === workspacePrice);
     if (hasWorkspaces) ok(`link ${link.url}`);
-    else problem(`link ${link.url} exists without the optional extra workspaces; add them in the Dashboard or archive the link and run again`);
+    else
+      problem(
+        `link ${link.url} exists without the optional extra workspaces; add them in the Dashboard or archive the link and run again`
+      );
     return;
   }
   const metadata = { formbricks_catalog: CATALOG, formbricks_catalog_plan: "pro_license" };
@@ -471,7 +585,11 @@ async function ensureProLicenseLink(priceIds) {
       stripe.paymentLinks.create({
         line_items: [{ price: priceIds.get("q4_26_pro_license_yearly"), quantity: 1 }],
         optional_items: [
-          { price: workspacePrice, quantity: 1, adjustable_quantity: { enabled: true, minimum: 1, maximum: 50 } },
+          {
+            price: workspacePrice,
+            quantity: 1,
+            adjustable_quantity: { enabled: true, minimum: 1, maximum: 50 },
+          },
         ],
         metadata,
         subscription_data: { metadata },
@@ -506,7 +624,8 @@ async function backfillLegacy(featureIds) {
 async function activeSubscriptionCount(productId) {
   const prices = await all(stripe.prices.list({ product: productId, limit: 100 }));
   let count = 0;
-  for (const price of prices) {
+  // One-time prices cannot carry subscriptions, and Stripe rejects them as a subscription filter.
+  for (const price of prices.filter((p) => p.type === "recurring")) {
     for (const status of ["active", "trialing", "past_due"]) {
       count += (await all(stripe.subscriptions.list({ price: price.id, status, limit: 100 }))).length;
     }
@@ -518,7 +637,10 @@ async function contracts(featureIds) {
   section("Contracts");
   const products = await all(stripe.products.list({ limit: 100, active: true }));
   const custom = products.filter((p) => p.metadata.formbricks_plan === "custom");
-  line("", "Products tagged formbricks_plan=custom. Sales confirms which are real deals; only those get `contract`.");
+  line(
+    "",
+    "Products tagged formbricks_plan=custom. Sales confirms which are real deals; only those get `contract`."
+  );
   for (const product of custom) {
     const hasContract = (await productFeatureKeys(product.id)).has("contract");
     const subs = await activeSubscriptionCount(product.id);
@@ -549,7 +671,9 @@ const refreshItem = (subscription) => {
   const licensedItems = subscription.items.data.filter((i) => i.price.recurring?.usage_type !== "metered");
   return (
     licensedItems.find((i) => i.price.metadata.formbricks_price_kind === "base") ??
-    licensedItems.find((i) => !["workspaces", "responses"].includes(i.price.metadata.formbricks_price_kind)) ??
+    licensedItems.find(
+      (i) => !["workspaces", "responses"].includes(i.price.metadata.formbricks_price_kind)
+    ) ??
     null
   );
 };
@@ -559,7 +683,8 @@ async function refreshSubscriptions() {
   line("", "Stripe only applies a product's new features on a subscription change or renewal.");
   const featureCache = new Map();
   const featuresOf = async (productId) => {
-    if (!featureCache.has(productId)) featureCache.set(productId, new Set((await productFeatureKeys(productId)).keys()));
+    if (!featureCache.has(productId))
+      featureCache.set(productId, new Set((await productFeatureKeys(productId)).keys()));
     return featureCache.get(productId);
   };
   const productCache = new Map();
@@ -570,61 +695,112 @@ async function refreshSubscriptions() {
 
   let stale = 0;
   let checked = 0;
-  for (const status of SUBSCRIBED) {
-    for (const subscription of await all(stripe.subscriptions.list({ status, limit: 100 }))) {
-      const products = [...new Set(subscription.items.data.map((i) => i.price.product))];
-      const ours = [];
-      for (const id of products) if (isFormbricksProduct(await productOf(id))) ours.push(id);
-      if (!ours.length) continue;
-      checked += 1;
-      const expected = new Set();
-      for (const id of ours) for (const key of await featuresOf(id)) expected.add(key);
-      const held = new Set(
-        (await all(stripe.entitlements.activeEntitlements.list({ customer: subscription.customer, limit: 100 }))).map(
-          (e) => e.lookup_key
-        )
+  let refreshed = 0;
+  const subscriptions = [];
+  if (REFRESH_PRODUCTS.length) {
+    const seen = new Set();
+    for (const productId of REFRESH_PRODUCTS) {
+      const product = await productOf(productId);
+      const prices = (await all(stripe.prices.list({ product: productId, limit: 100 }))).filter(
+        (p) => p.type === "recurring"
       );
-      const missing = [...expected].filter((k) => !held.has(k)).sort();
-      if (!missing.length) continue;
-      stale += 1;
-      const label = `${subscription.id} (${status}, ${ours.map((id) => productCache.get(id).name).join(" + ")}) lacks ${missing.join(", ")}`;
-      const item = refreshItem(subscription);
-      if (!REFRESH) {
-        line("STALE", `${label}${item ? "" : "  [only metered items: needs renewal]"}`);
-        continue;
-      }
-      if (!item) {
-        problem(`${label}: only metered items, cannot refresh; it updates at renewal`);
-        continue;
-      }
-      const quantity = item.quantity ?? 1;
-      await act("REFRESH", `${label}: item ${item.id} quantity ${quantity} -> ${quantity + 1} -> ${quantity}`, async () => {
-        const update = (q) =>
-          stripe.subscriptions.update(subscription.id, {
-            items: [{ id: item.id, quantity: q }],
-            proration_behavior: "none",
-          });
-        await update(quantity + 1);
-        await update(quantity);
-      });
-      if (APPLY) {
-        // Stripe applies the change a few seconds later; give it up to 30s.
-        let still = missing;
-        for (let attempt = 0; attempt < 10 && still.length; attempt += 1) {
-          await new Promise((resolve) => setTimeout(resolve, 3000));
-          const after = new Set(
-            (
-              await all(stripe.entitlements.activeEntitlements.list({ customer: subscription.customer, limit: 100 }))
-            ).map((e) => e.lookup_key)
-          );
-          still = missing.filter((k) => !after.has(k));
+      let count = 0;
+      for (const price of prices) {
+        for (const status of SUBSCRIBED) {
+          for (const subscription of await all(
+            stripe.subscriptions.list({ price: price.id, status, limit: 100 })
+          )) {
+            if (seen.has(subscription.id)) continue;
+            seen.add(subscription.id);
+            subscriptions.push({ status, subscription });
+            count += 1;
+          }
         }
-        if (still.length) problem(`${subscription.id} still lacks ${still.join(", ")} 30s after the refresh`);
+      }
+      line("", `${productId} "${product.name}": ${count} subscription(s)`);
+    }
+  } else {
+    for (const status of SUBSCRIBED) {
+      for (const subscription of await all(stripe.subscriptions.list({ status, limit: 100 }))) {
+        subscriptions.push({ status, subscription });
       }
     }
   }
-  line("", `${checked} Formbricks subscription(s) checked, ${stale} missing a feature`);
-  if (stale && !REFRESH) line("", "Run with --refresh-subscriptions --apply to push them now, or they update at renewal.");
+  line("", `${subscriptions.length} subscription(s) to check, ${REFRESH_CONCURRENCY} at a time`);
+
+  // Checked by a later dry run (`0 missing a feature`), not here: Stripe applies the change a few
+  // seconds after the update, and waiting for each subscription would take hours on live.
+  const refresh = async ({ status, subscription }) => {
+    const products = [...new Set(subscription.items.data.map((i) => i.price.product))];
+    const ours = [];
+    for (const id of products) if (isFormbricksProduct(await productOf(id))) ours.push(id);
+    if (!ours.length) return;
+    checked += 1;
+    const expected = new Set();
+    for (const id of ours) for (const key of await featuresOf(id)) expected.add(key);
+    const held = new Set(
+      (
+        await all(
+          stripe.entitlements.activeEntitlements.list({ customer: subscription.customer, limit: 100 })
+        )
+      ).map((e) => e.lookup_key)
+    );
+    const missing = [...expected].filter((k) => !held.has(k)).sort();
+    if (!missing.length) return;
+    stale += 1;
+    const label = `${subscription.id} (${status}, ${ours.map((id) => productCache.get(id).name).join(" + ")}) lacks ${missing.join(", ")}`;
+    const item = refreshItem(subscription);
+    if (!REFRESH) {
+      line("STALE", `${label}${item ? "" : "  [only metered items: needs renewal]"}`);
+      return;
+    }
+    if (!item) {
+      problem(`${label}: only metered items, cannot refresh; it updates at renewal`);
+      return;
+    }
+    const quantity = item.quantity ?? 1;
+    const update = (q) =>
+      stripe.subscriptions.update(subscription.id, {
+        items: [{ id: item.id, quantity: q }],
+        proration_behavior: "none",
+      });
+    await act(
+      "REFRESH",
+      `${label}: item ${item.id} quantity ${quantity} -> ${quantity + 1} -> ${quantity}`,
+      async () => {
+        await update(quantity + 1);
+        // Never leave a customer on the raised quantity: they would be billed for it at renewal.
+        for (let attempt = 1; ; attempt += 1) {
+          try {
+            await update(quantity);
+            break;
+          } catch (error) {
+            if (attempt >= 5) {
+              throw new Error(
+                `QUANTITY LEFT AT ${quantity + 1} on item ${item.id}, set it back to ${quantity}: ${error.message}`
+              );
+            }
+            await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+          }
+        }
+        refreshed += 1;
+      }
+    );
+  };
+
+  await inParallel(subscriptions, REFRESH_CONCURRENCY, async (entry) => {
+    try {
+      await refresh(entry);
+    } catch (error) {
+      problem(`${entry.subscription.id}: ${error.message}`);
+    }
+  });
+  line(
+    "",
+    `${checked} Formbricks subscription(s) checked, ${stale} missing a feature${APPLY && REFRESH ? `, ${refreshed} refreshed` : ""}`
+  );
+  if (stale && !REFRESH)
+    line("", "Run with --refresh-subscriptions --apply to push them now, or they update at renewal.");
 }
 
 async function cleanupRehearsal() {
@@ -636,7 +812,9 @@ async function cleanupRehearsal() {
     (l) => l.metadata.formbricks_catalog === "Q4_26_REHEARSAL"
   );
   for (const link of links) {
-    await act("ARCHIVE", `payment link ${link.id}`, () => stripe.paymentLinks.update(link.id, { active: false }));
+    await act("ARCHIVE", `payment link ${link.id}`, () =>
+      stripe.paymentLinks.update(link.id, { active: false })
+    );
   }
   for (const product of products) {
     for (const price of await all(stripe.prices.list({ product: product.id, active: true, limit: 100 }))) {
@@ -644,7 +822,9 @@ async function cleanupRehearsal() {
         stripe.prices.update(price.id, { active: false })
       );
     }
-    await act("ARCHIVE", `product ${product.id}`, () => stripe.products.update(product.id, { active: false }));
+    await act("ARCHIVE", `product ${product.id}`, () =>
+      stripe.products.update(product.id, { active: false })
+    );
   }
   if (!products.length && !links.length) ok("nothing to archive");
 }
@@ -662,7 +842,8 @@ try {
     const priceIds = await ensurePrices(meterId);
     await ensureProLicenseLink(priceIds);
     if (!SKIP_LEGACY) await backfillLegacy(featureIds);
-    if (!REHEARSAL) await contracts(featureIds);
+    // The contract report counts every custom subscriber (over 40,000 on live); skip it on a targeted refresh.
+    if (!REHEARSAL && !REFRESH_PRODUCTS.length) await contracts(featureIds);
     if (!REHEARSAL) await refreshSubscriptions();
   }
 } catch (error) {
