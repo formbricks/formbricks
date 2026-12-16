@@ -114,6 +114,41 @@ describe("stripComments", () => {
     expect(result).not.toContain('t("comment.key")');
     expect(result).not.toContain("Comment after URL");
   });
+
+  test("keeps a translation call after a protocol-relative URL in a string", () => {
+    const content = `<a href="//example.com">{t("common.save")}</a>`;
+    expect(stripComments(content)).toBe(content);
+  });
+
+  test("keeps comment markers inside strings and template literals", () => {
+    const content = `const a = "/* not a comment */"; const b = '// nor this'; const c = \`// or \\\` this\`; t("k.k");`;
+    expect(stripComments(content)).toBe(content);
+  });
+
+  test("still strips a comment after an escaped quote in a string", () => {
+    const content = `const a = "say \\"hi\\""; // t("comment.key")\nt("valid.key");`;
+    const result = stripComments(content);
+    expect(result).not.toContain("comment.key");
+    expect(result).toContain('t("valid.key")');
+  });
+
+  test("ends a quoted string at the line end, so a stray apostrophe cannot hide the next line's comment", () => {
+    const content = `<p>Don't</p>\n// t("comment.key")\nt("valid.key");`;
+    const result = stripComments(content);
+    expect(result).not.toContain("comment.key");
+    expect(result).toContain('t("valid.key")');
+  });
+
+  test("drops an unterminated block comment to the end", () => {
+    expect(stripComments('t("valid.key"); /* t("comment.key")')).toBe('t("valid.key"); ');
+  });
+
+  test("runs in linear time on input built to make a backtracking regex explode", () => {
+    const hostile = `/*${"a/*".repeat(200_000)}`;
+    const started = performance.now();
+    expect(stripComments(hostile)).toBe("");
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
 });
 
 describe("extractKeysFromContent", () => {

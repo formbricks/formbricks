@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
-import { extractKeysFromContent } from "@formbricks/i18n-utils/extract-keys";
+import { extractKeysFromContent, stripComments } from "@formbricks/i18n-utils/extract-keys";
 import {
   LINK_SURVEY_KEYS,
   LOCALES_DIR,
@@ -23,8 +23,9 @@ const TEST_FILE = /\.(?:test|spec)\.tsx?$/;
 // `import … from "x"`, `export … from "x"` and `import("x")`; enough to follow the app's own modules.
 const IMPORT_SPECIFIER =
   /(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
-// The directive must open the module, after comments at most.
-const USE_CLIENT = /^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*["']use client["']/;
+/** Whether the module opens with the `"use client"` directive, after comments at most. */
+const isClientModule = (source: string): boolean =>
+  /^["']use client["']/.test(stripComments(source).trimStart());
 const RESOLVE_SUFFIXES = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
 
 /** The app source file an `@/` or relative import points at, or `undefined` for a package import. */
@@ -51,7 +52,7 @@ const collectLinkSurveyClientModules = (entries: string[]): Set<string> => {
   while (queue.length > 0) {
     const { file, inClient } = queue.pop()!;
     const source = readFileSync(file, "utf-8");
-    const isClient = inClient || USE_CLIENT.test(source);
+    const isClient = inClient || isClientModule(source);
     const reached = visited.get(file);
     if (reached === true || (reached === false && !isClient)) continue;
     visited.set(file, isClient);

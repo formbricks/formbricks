@@ -21,21 +21,60 @@ const I18N_KEY_BLOCK_PATTERN = /i18nKey\s*=\s*\{(?<block>[\s\S]*?)\}/g;
 const STRING_LITERAL_PATTERN = /["'](?<key>[^"']+)["']/g;
 
 /**
- * Remove comments from content to avoid detecting translation keys in comments
- * This function carefully preserves // in URLs and strings while removing actual comments
+ * Remove `//` and `/* *\/` comments, so a translation call inside one is not counted as used.
+ *
+ * One left-to-right pass, linear in the input (regexes here backtracked polynomially, and read `//`
+ * inside a string as a comment). It skips over string and template literals so that comment markers
+ * inside them survive: `<a href="//x">{t("k")}</a>` keeps its call. A `"` or `'` string ends at the line
+ * end too, so a stray apostrophe in JSX text cannot swallow the comments on later lines. A `//` right
+ * after `:` is kept, so a bare URL in JSX text (`https://…`) stays as well.
  */
 export function stripComments(content: string): string {
-  // Remove multi-line comments (/* ... */) first
-  let result = content.replaceAll(/\/\*[\s\S]*?\*\//g, "");
+  let result = "";
+  let copiedUpTo = 0;
+  let i = 0;
 
-  // Remove single-line comments, but be careful not to match:
-  // - https:// or http:// in URLs
-  // - // inside strings
-  // This regex matches // that is NOT preceded by : (to avoid https://)
-  // and removes everything after it until end of line
-  result = result.replaceAll(/(?<!:)\/\/.*$/gm, "");
+  while (i < content.length) {
+    const char = content[i];
+    const next = content[i + 1];
 
-  return result;
+    if (char === '"' || char === "'" || char === "`") {
+      i = skipStringLiteral(content, i);
+    } else if (char === "/" && next === "*") {
+      const end = content.indexOf("*/", i + 2);
+      result += content.slice(copiedUpTo, i);
+      i = end === -1 ? content.length : end + 2;
+      copiedUpTo = i;
+    } else if (char === "/" && next === "/" && content[i - 1] !== ":") {
+      const end = content.indexOf("\n", i + 2);
+      result += content.slice(copiedUpTo, i);
+      i = end === -1 ? content.length : end;
+      copiedUpTo = i;
+    } else {
+      i += 1;
+    }
+  }
+
+  return result + content.slice(copiedUpTo);
+}
+
+/** The index just past the string or template literal opening at `start`. */
+function skipStringLiteral(content: string, start: number): number {
+  const quote = content[start];
+  let i = start + 1;
+  while (i < content.length) {
+    const char = content[i];
+    if (char === "\\") {
+      i += 2;
+    } else if (char === quote) {
+      return i + 1;
+    } else if (char === "\n" && quote !== "`") {
+      return i;
+    } else {
+      i += 1;
+    }
+  }
+  return i;
 }
 
 /**
