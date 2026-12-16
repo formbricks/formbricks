@@ -10,8 +10,8 @@
  * Parsing (rather than a prefix test) normalizes obfuscated schemes such as `java\tscript:`, which a
  * `startsWith` check would wave through. Kept local rather than imported from `@formbricks/types`
  * because this package deliberately carries no dependency on it — the same reason `isSafeMediaUrl`
- * lives here. Keep the scheme list in sync with `SAFE_LINK_VALIDATORS` in
- * `packages/types/common.ts`.
+ * lives here. `packages/surveys/src/lib/safe-link-url-parity.test.ts` holds the scheme list equal to
+ * `SAFE_LINK_VALIDATORS` in `packages/types/common.ts`.
  */
 export const isSafeLinkUrl = (url: string): boolean => {
   try {

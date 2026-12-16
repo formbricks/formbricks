@@ -280,7 +280,7 @@ type TSafeLinkValidator = (url: string) => string | null;
 // The write-time scheme allowlist: `http`/`https` for web links, plus `mailto` and `tel`, which are
 // legitimate link targets and cannot execute script. The render-time gate in
 // `packages/survey-ui/src/lib/url.ts` mirrors the same four protocols; that package cannot import this
-// one, so keep the two lists in sync.
+// one, so `packages/surveys/src/lib/safe-link-url-parity.test.ts` holds the two lists equal.
 const SAFE_LINK_VALIDATORS = new Map<string, TSafeLinkValidator>([
   ["http:", getWebUrlIssue],
   ["https:", getWebUrlIssue],
