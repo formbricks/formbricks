@@ -10,7 +10,6 @@ import {
   clearWorkspaceStateExpiryCheckListener,
   fetchWorkspaceState,
 } from "@/lib/workspace/state";
-import type { TWorkspaceState } from "@/types/config";
 
 // Mock the ApiClient so we can control workspace.getWorkspaceState
 vi.mock("@/lib/common/api", () => ({
@@ -81,13 +80,10 @@ describe("environment/state.ts", () => {
         workspaceId: "env_123",
       });
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        const val: TWorkspaceState = result.data;
-        expect(val.data).toEqual({ foo: "bar" });
-        expect(val.expiresAt).toBeInstanceOf(Date);
-      }
+      expect(result).toMatchObject({
+        ok: true,
+        data: { data: { foo: "bar" }, expiresAt: expect.any(Date) as Date },
+      });
     });
 
     test("keeps how far the device clock is behind the server's with the state it fetched", async () => {
@@ -122,12 +118,10 @@ describe("environment/state.ts", () => {
         appUrl: "https://fake.host",
         workspaceId: "env_123",
       });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(mockError.code);
-        expect(result.error.status).toBe(mockError.status);
-        expect(result.error.responseMessage).toBe(mockError.message);
-      }
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: mockError.code, status: mockError.status, responseMessage: mockError.message },
+      });
     });
 
     test("returns err(...) on network error catch", async () => {
@@ -147,12 +141,14 @@ describe("environment/state.ts", () => {
         appUrl: "https://fake.host",
         workspaceId: "env_123",
       });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(mockNetworkError.code);
-        expect(result.error.message).toBe(mockNetworkError.message);
-        expect(result.error.responseMessage).toBe(mockNetworkError.responseMessage);
-      }
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: mockNetworkError.code,
+          message: mockNetworkError.message,
+          responseMessage: mockNetworkError.responseMessage,
+        },
+      });
     });
   });
 
