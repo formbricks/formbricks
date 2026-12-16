@@ -509,22 +509,22 @@ const buildNotionPayloadProperties = (
   mapping.forEach((map) => {
     if (map.element.id === "metadata") {
       properties[map.column.name] = {
-        [map.column.type]: getValue(map.column.type, convertMetaObjectToString(data.response.meta)) || null,
+        [map.column.type]: getNotionValue(map.column.type, convertMetaObjectToString(data.response.meta)),
       };
     } else if (map.element.id === "createdAt") {
       properties[map.column.name] = {
-        [map.column.type]: getValue(map.column.type, data.response.createdAt) || null,
+        [map.column.type]: getNotionValue(map.column.type, data.response.createdAt),
       };
     } else if (map.element.id.startsWith(NOTION_PERSON_ATTRIBUTE_PREFIX)) {
       const attributeKey = map.element.id.slice(NOTION_PERSON_ATTRIBUTE_PREFIX.length);
       const value = data.response.contactAttributes?.[attributeKey];
       properties[map.column.name] = {
-        [map.column.type]: getValue(map.column.type, value) || null,
+        [map.column.type]: getNotionValue(map.column.type, value),
       };
     } else {
       const value = normalizedResponses[map.element.id];
       properties[map.column.name] = {
-        [map.column.type]: getValue(map.column.type, value) || null,
+        [map.column.type]: getNotionValue(map.column.type, value),
       };
     }
   });
@@ -646,6 +646,11 @@ const getUrlValue = (value: TNotionValueInput) => {
   }
   return content;
 };
+
+// Notion gets null for every falsy value, as it always has: an empty string, but also 0 and false.
+const getNotionValue = (colType: string, value: TNotionValueInput) =>
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- "", 0 and false go to Notion as null too
+  getValue(colType, value) || null;
 
 const getValue = (colType: string, value: TNotionValueInput) => {
   try {

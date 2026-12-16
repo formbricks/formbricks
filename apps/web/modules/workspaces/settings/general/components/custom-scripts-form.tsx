@@ -47,6 +47,7 @@ export const CustomScriptsForm: React.FC<CustomScriptsFormProps> = ({ workspace,
   const updateCustomScripts: SubmitHandler<TCustomScriptsFormValues> = async (data) => {
     try {
       const updated = await patchWorkspaceSettings(workspace.id, {
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an emptied field clears the scripts
         customHeadScripts: data.customHeadScripts || null,
       });
       toast.success(t("workspace.general.custom_scripts_updated_successfully"));

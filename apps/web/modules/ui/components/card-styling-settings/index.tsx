@@ -131,7 +131,7 @@ export const CardStylingSettings = ({
               name="cardBackgroundColor.light"
               label={t("workspace.surveys.edit.card_background_color")}
               description={t("workspace.surveys.edit.card_background_color_description")}
-              fallbackColor={STYLE_DEFAULTS.cardBackgroundColor?.light || "#ffffff"}
+              fallbackColor={STYLE_DEFAULTS.cardBackgroundColor?.light ?? "#ffffff"}
               containerClass={embedded ? undefined : "max-w-xs"}
             />
           )}
@@ -142,7 +142,7 @@ export const CardStylingSettings = ({
               name="cardBorderColor.light"
               label={t("workspace.surveys.edit.card_border_color")}
               description={t("workspace.surveys.edit.card_border_color_description")}
-              fallbackColor={STYLE_DEFAULTS.cardBorderColor?.light || "#f8fafc"}
+              fallbackColor={STYLE_DEFAULTS.cardBorderColor?.light ?? "#f8fafc"}
               containerClass={embedded ? undefined : "max-w-xs"}
             />
           )}

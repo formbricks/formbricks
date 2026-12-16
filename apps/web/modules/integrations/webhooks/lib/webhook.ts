@@ -69,7 +69,7 @@ export const updateWebhook = async (
         name: webhookInput.name,
         url: webhookInput.url,
         triggers: webhookInput.triggers,
-        surveyIds: webhookInput.surveyIds || [],
+        surveyIds: webhookInput.surveyIds ?? [],
       },
     });
 
@@ -117,7 +117,7 @@ export const createWebhook = async (
     const webhook = await prisma.webhook.create({
       data: {
         ...webhookInput,
-        surveyIds: webhookInput.surveyIds || [],
+        surveyIds: webhookInput.surveyIds ?? [],
         secret: signingSecret,
         workspace: {
           connect: {

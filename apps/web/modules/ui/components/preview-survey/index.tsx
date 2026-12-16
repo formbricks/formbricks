@@ -134,8 +134,8 @@ export const PreviewSurvey = ({
   const ContentRef = useRef<HTMLDivElement | null>(null);
   const { workspaceOverwrites } = survey || {};
 
-  const { placement: surveyPlacement } = workspaceOverwrites || {};
-  const { clickOutsideClose: surveyClickOutsideClose } = workspaceOverwrites || {};
+  const { placement: surveyPlacement } = workspaceOverwrites ?? {};
+  const { clickOutsideClose: surveyClickOutsideClose } = workspaceOverwrites ?? {};
 
   const {
     enabledLanguages,
@@ -146,7 +146,7 @@ export const PreviewSurvey = ({
   } = usePreviewLanguage({ languages: survey.languages, languageCode, setLanguageCode });
 
   const placement = mirrorPlacementForDir(
-    surveyPlacement || workspace.placement,
+    surveyPlacement ?? workspace.placement,
     isRTLLanguage(jsSurvey, previewLanguageCode) ? "rtl" : "ltr"
   );
   const {

@@ -17,11 +17,12 @@ import {
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TUserLocale } from "@formbricks/types/user";
-import { DEFAULT_LOCALE, IMPRINT_ADDRESS, IMPRINT_URL, PRIVACY_URL, TERMS_URL } from "@/lib/constants";
+import { DEFAULT_LOCALE } from "@/lib/constants";
 import { type TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
 import { type TServerEmbeddedValuesSurvey, buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
 import { RECALL_MAX_INSERTED_LENGTH, parseRecallInfoIntoHtml } from "@/lib/utils/recall";
 import { getTranslate } from "@/lingodotdev/server";
+import { legalProps } from "@/modules/email/lib/legal-props";
 import { displayEmbeddedValue } from "@/modules/embedded-data/lib/value-display";
 import { resolveStorageUrl } from "@/modules/storage/utils";
 
@@ -352,10 +353,7 @@ export const buildSurveyResponseEmailHtml = async ({
     hideLogo,
     emailStyle,
     t,
-    privacyUrl: PRIVACY_URL || undefined,
-    termsUrl: TERMS_URL || undefined,
-    imprintUrl: IMPRINT_URL || undefined,
-    imprintAddress: IMPRINT_ADDRESS || undefined,
+    ...legalProps,
   });
 };
 
@@ -394,10 +392,7 @@ export const buildWorkflowEmailHtml = async ({
     hideLogo,
     emailStyle,
     t,
-    privacyUrl: PRIVACY_URL || undefined,
-    termsUrl: TERMS_URL || undefined,
-    imprintUrl: IMPRINT_URL || undefined,
-    imprintAddress: IMPRINT_ADDRESS || undefined,
+    ...legalProps,
   });
 };
 

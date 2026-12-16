@@ -180,6 +180,7 @@ export const OTPInput = ({
           )}
           value={digit}
           tabIndex={idx === tabbableIndex ? 0 : -1}
+          // eslint-disable-next-line typescript/prefer-nullish-coalescing -- false leaves the attribute off
           aria-invalid={ariaInvalid || undefined}
           aria-describedby={ariaDescribedBy}
           onChange={(e) => inputOnChange(e, idx)}

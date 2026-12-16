@@ -68,6 +68,7 @@ export const WebhookModal = ({
     },
   ];
 
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the generic label too
   const webhookName = webhook.name || t("common.webhook"); // NOSONAR // We want to check for empty strings
 
   const handleTabClick = (index: number) => {

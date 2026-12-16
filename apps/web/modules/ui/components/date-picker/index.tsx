@@ -89,6 +89,7 @@ export const DatePicker = ({
             variant="outline"
             disabled={disabled}
             aria-describedby={ariaDescribedBy}
+            // eslint-disable-next-line typescript/prefer-nullish-coalescing -- false leaves the attribute off
             aria-invalid={isInvalid || ariaInvalid || undefined}
             className={cn(
               "w-[280px] justify-start bg-white text-left font-normal",
