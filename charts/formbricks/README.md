@@ -41,7 +41,8 @@ Gateway CRDs. The optional safe-upgrade policy remains disabled by default becau
 
 All examples enable Formbricks rate-limit policies. Bundled-controller examples use a dedicated external
 Redis/Valkey backend; `envoyRedis.enabled=true` installs a bundled Valkey instead. Replace
-`redis.example.internal:6379` with your backend and set `maxmemory-policy noeviction`. A shared controller
+`redis.example.internal:6379` with your backend, cap its memory with `maxmemory` and set
+`maxmemory-policy allkeys-lru`, so a full store keeps counting. A shared controller
 must supply a compatible Redis backend itself. Configure the public ingress or load balancer to send traffic
 to the Envoy proxy before exposing the app. The shared controller's `controllerName` must own the named
 GatewayClass. If the class needs proxy settings, point

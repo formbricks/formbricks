@@ -995,7 +995,7 @@ envoyRedis:
   # also set envoy.config.envoyGateway.rateLimit.backend.redis.url.
   fullnameOverride: "formbricks-envoy-redis"
   # If you point Envoy rate limiting at an external Redis/Valkey instance instead,
-  # configure that deployment separately with `maxmemory-policy noeviction`.
+  # cap its memory with `maxmemory` and set `maxmemory-policy allkeys-lru`, as below.
   # Pinned by digest like the application's Valkey. The Valkey chart has no digest key and prints
   # `registry/repository:tag`, so the digest rides on the tag. Bump both with the chart version.
   image:
