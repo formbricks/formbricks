@@ -8,6 +8,7 @@ import {
   updateFeedbackRecord,
 } from "@/modules/hub";
 import type { FeedbackRecordCreateParams, FeedbackRecordUpdateParams } from "@/modules/hub/types";
+import { isHubNotConfigured } from "@/modules/hub/utils";
 
 /** Hub returns this when (tenant_id, submission_id, field_id) already exists. It is terminal. */
 const CONFLICT_STATUS = 409;
@@ -64,6 +65,27 @@ export type TReconcileResult = {
    * spam that made a single handled Hub outage look like an unhandled fault.
    */
   failures: TReconcileFailure[];
+};
+
+/**
+ * Statuses where Hub may well accept the same record a moment later.
+ *
+ * 429 is left out on purpose: the SDK already re-sends a POST on 429, honouring `Retry-After`.
+ */
+const TRANSIENT_STATUSES = new Set([408, 500, 502, 503, 504]);
+
+/**
+ * True when re-sending the record could succeed. The response pipeline re-sends these itself (ENG-3884); the
+ * background import fails its job before the page is checkpointed, so the queue retry re-sends them (ENG-7975).
+ *
+ * Status 0 is a failure without an HTTP answer — connection refused or reset, a timeout — except for the
+ * unconfigured-Hub sentinel, which no retry fixes. A record with no status at all comes from reconcile's own
+ * checks (e.g. a conflict not visible in the tenant), which a re-send would not change either.
+ */
+export const isTransientReconcileFailure = ({ error }: TReconcileFailure): boolean => {
+  if (error.status === undefined) return false;
+  if (error.status === 0) return !isHubNotConfigured(error);
+  return TRANSIENT_STATUSES.has(error.status);
 };
 
 export type TReconcileOptions = {

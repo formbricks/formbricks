@@ -8,7 +8,7 @@ import {
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TResponseCursor } from "../response/pagination";
 import { getResponses } from "../response/service";
-import { reconcileFeedbackRecords } from "./reconcile";
+import { isTransientReconcileFailure, reconcileFeedbackRecords } from "./reconcile";
 import { transformResponseToFeedbackRecords } from "./transform";
 import { getErrorMessage } from "./utils";
 
@@ -16,15 +16,27 @@ const IMPORT_BATCH_SIZE = 50;
 
 export type TImportResult = { successes: number; failures: number; skipped: number };
 
+type TImportPageOutcome = {
+  /** Every failure counts here, permanent and retryable alike. */
+  result: TImportResult;
+  /**
+   * How many of `result.failures` Hub may accept on a re-send: a 5xx, a timeout or a network error. The
+   * request import reports them like any failure; the background job fails its run on them instead, before
+   * the page is checkpointed, so the queue retry imports the page again.
+   */
+  retryableFailures: number;
+};
+
 const processBatch = async (
   responses: Awaited<ReturnType<typeof getResponses>>,
   survey: TSurvey,
   mappings: TFeedbackSourceFormbricksMapping[],
   tenantId: string,
   snapshotAt: Date
-): Promise<TImportResult> => {
+): Promise<TImportPageOutcome> => {
   let successes = 0;
   let failures = 0;
+  let retryableFailures = 0;
   // Only this survey's mappings count towards the expectation. `transformResponseToFeedbackRecords`
   // filters on `m.surveyId === survey.id`, so counting every mapping the source holds would report
   // the other surveys' mappings as `skipped` records that were never expected in the first place.
@@ -59,6 +71,7 @@ const processBatch = async (
     // Superseded records are successes too: Hub holds a *newer* value, so it is already correct.
     successes = reconciled.created + reconciled.reconciled + reconciled.superseded;
     failures = reconciled.failures.length;
+    retryableFailures = reconciled.failures.filter(isTransientReconcileFailure).length;
   }
 
   // Approximate, and only ever about mapping: how many (response x mapping) pairs produced no
@@ -67,11 +80,10 @@ const processBatch = async (
   // and even go negative for them. Pre-existing (unchanged by ENG-2058) and only ever a reporting
   // number, never a control-flow input.
   const unmappedSkipped = expectedRecords - allRecords.length;
-  return { successes, failures, skipped: unmappedSkipped };
+  return { result: { successes, failures, skipped: unmappedSkipped }, retryableFailures };
 };
 
-export type TImportPage = {
-  result: TImportResult;
+export type TImportPage = TImportPageOutcome & {
   /** Where the next page starts, or `null` when this page was the last. */
   next: TResponseCursor | null;
 };
@@ -120,13 +132,13 @@ export const importHistoricalResponsePage = async (
   // and one created mid-import pushed a read one back into the next page.
   const responses = await getResponses(survey.id, IMPORT_BATCH_SIZE, 0, filterCriteria, cursor);
   const last = responses.at(-1);
-  if (!last) return { result: { successes: 0, failures: 0, skipped: 0 }, next: null };
+  if (!last) return { result: { successes: 0, failures: 0, skipped: 0 }, retryableFailures: 0, next: null };
 
   // Low quality responses have no Feedback Records (ENG-4026). Filtered here, after the page is read, rather
   // than in the query: the filter criteria can only select an outcome, not exclude one. Paging still runs
   // over the whole page, so a page of nothing but Low quality responses does not end the import.
   const publishable = responses.filter((response) => response.outcome !== "lowQuality");
-  const result = await processBatch(
+  const outcome = await processBatch(
     publishable,
     survey,
     feedbackSource.formbricksMappings,
@@ -136,7 +148,7 @@ export const importHistoricalResponsePage = async (
 
   // From the whole page, Low quality responses included, so the next page starts where this one ended.
   const next = responses.length < IMPORT_BATCH_SIZE ? null : { id: last.id, createdAt: last.createdAt };
-  return { result, next };
+  return { ...outcome, next };
 };
 
 /** Imports every past response of the survey into the source, page by page, inside the caller. */

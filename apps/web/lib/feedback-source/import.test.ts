@@ -13,7 +13,10 @@ vi.mock("../response/service", () => ({
 vi.mock("@/modules/hub", () => ({
   createFeedbackRecordsBatch: vi.fn(),
 }));
-vi.mock("./reconcile", () => ({
+vi.mock("./reconcile", async (importOriginal) => ({
+  // The real classifier, so a page's retryable failures are told apart as the job sees them.
+  isTransientReconcileFailure: (await importOriginal<typeof import("./reconcile")>())
+    .isTransientReconcileFailure,
   reconcileFeedbackRecords: vi.fn(),
 }));
 

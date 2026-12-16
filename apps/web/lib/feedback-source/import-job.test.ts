@@ -8,6 +8,7 @@ import type { TResponseCursor } from "../response/pagination";
 import {
   FEEDBACK_SOURCE_IMPORT_PROGRESS_TTL_MS,
   FEEDBACK_SOURCE_IMPORT_SLICE_MS,
+  FeedbackSourceImportRetryableError,
   processFeedbackSourceImportJob,
 } from "./import-job";
 
@@ -38,7 +39,12 @@ vi.mock("@/lib/cache", () => ({
 }));
 
 vi.mock("../response/service", () => ({ getResponses: vi.fn() }));
-vi.mock("./reconcile", () => ({ reconcileFeedbackRecords: vi.fn() }));
+vi.mock("./reconcile", async (importOriginal) => ({
+  // The real classifier, so a page's retryable failures are told apart as the job sees them.
+  isTransientReconcileFailure: (await importOriginal<typeof import("./reconcile")>())
+    .isTransientReconcileFailure,
+  reconcileFeedbackRecords: vi.fn(),
+}));
 vi.mock("./transform", () => ({ transformResponseToFeedbackRecords: vi.fn() }));
 vi.mock("./service", () => ({ getFeedbackSourceWithMappingsById: vi.fn() }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: vi.fn() }));
@@ -258,6 +264,74 @@ describe("processFeedbackSourceImportJob", () => {
     await processFeedbackSourceImportJob(data, { ...context(), attempt: 2 });
 
     expect(cursorsRead()[0]).toEqual({ id: "r49", createdAt: rows[49].createdAt });
+  });
+
+  test("a page Hub failed transiently fails the run before it is checkpointed, and the retry imports it again", async () => {
+    reconcileFeedbackRecords
+      .mockResolvedValueOnce({ created: 50, reconciled: 0, superseded: 0, failures: [] })
+      .mockResolvedValueOnce({
+        created: 49,
+        reconciled: 0,
+        superseded: 0,
+        failures: [{ index: 3, error: { status: 503, message: "unavailable" } }],
+      });
+    await expect(processFeedbackSourceImportJob(data, context())).rejects.toThrow(
+      FeedbackSourceImportRetryableError
+    );
+
+    // The cursor and totals stay at page 1: page 2's counts are not added and the cursor does not move past it.
+    expect(JSON.parse(store.get(PROGRESS_KEY)!.value)).toEqual({
+      cursor: { id: "r49", createdAt: rows[49].createdAt.toISOString() },
+      totals: { successes: 50, failures: 0, skipped: 0 },
+    });
+
+    getResponses.mockClear();
+    await processFeedbackSourceImportJob(data, { ...context(), attempt: 2 });
+
+    expect(cursorsRead()[0]).toEqual({ id: "r49", createdAt: rows[49].createdAt });
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ successes: 120, failures: 0 }),
+      "Historical feedback import finished"
+    );
+  });
+
+  test("a transient failure on the last page keeps the progress, so the import is not reported finished", async () => {
+    reconcileFeedbackRecords.mockImplementation(async (records: unknown[]) =>
+      records.length < 50
+        ? {
+            created: records.length - 1,
+            reconciled: 0,
+            superseded: 0,
+            failures: [{ index: 0, error: { status: 0, message: "fetch failed" } }],
+          }
+        : { created: records.length, reconciled: 0, superseded: 0, failures: [] }
+    );
+
+    await expect(processFeedbackSourceImportJob(data, context())).rejects.toThrow(
+      FeedbackSourceImportRetryableError
+    );
+
+    expect(JSON.parse(store.get(PROGRESS_KEY)!.value).cursor.id).toBe("r99");
+    expect(logger.info).not.toHaveBeenCalledWith(expect.anything(), "Historical feedback import finished");
+  });
+
+  test("permanent record failures are counted and the import goes on to finish", async () => {
+    reconcileFeedbackRecords.mockImplementation(async (records: unknown[]) => ({
+      created: records.length - 1,
+      reconciled: 0,
+      superseded: 0,
+      failures: [{ index: 0, error: { status: 400, message: "invalid record" } }],
+    }));
+
+    const outcome = await processFeedbackSourceImportJob(data, context());
+
+    expect(outcome).toBeUndefined();
+    expect(getResponses).toHaveBeenCalledTimes(3);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ successes: 117, failures: 3 }),
+      "Historical feedback import finished"
+    );
+    expect(store.has(PROGRESS_KEY)).toBe(false);
   });
 
   test("starts over when the stored progress is unreadable", async () => {

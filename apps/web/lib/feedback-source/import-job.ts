@@ -40,6 +40,14 @@ export const FEEDBACK_SOURCE_IMPORT_SLICE_MS = 30_000;
 /** The pause before a yielded import runs again: just enough to let the waiting jobs go first. */
 const FEEDBACK_SOURCE_IMPORT_YIELD_DELAY_MS = 1_000;
 
+/** Thrown when Hub fails a page transiently, so the queue retries the run from the last completed page. */
+export class FeedbackSourceImportRetryableError extends Error {
+  constructor(readonly retryableFailures: number) {
+    super(`Hub failed ${retryableFailures} record(s) of the page transiently`);
+    this.name = "FeedbackSourceImportRetryableError";
+  }
+}
+
 const ZImportProgress = z.object({
   cursor: z.object({ id: z.string().min(1), createdAt: z.coerce.date() }),
   totals: z.object({
@@ -71,6 +79,28 @@ const readProgress = async (key: CacheKey, ids: TLogIds): Promise<TImportProgres
     return null;
   }
   return parsed.data;
+};
+
+/**
+ * Fails the run on a page Hub failed transiently (a 5xx, a timeout, a network error), before the page counts
+ * or is checkpointed: the stored cursor stays at the last completed page, so the queue retry imports this one
+ * again, and its records that did land become a PATCH through reconcile. Permanent failures (a 4xx, a
+ * reconcile check) don't stop the import: they are counted, since a retry wouldn't fix them.
+ */
+const throwOnRetryableFailures = (retryableFailures: number, ids: TLogIds & { attempt: number }): void => {
+  if (retryableFailures === 0) return;
+  logger.warn(
+    { ...ids, retryableFailures },
+    "Historical feedback import: Hub failed transiently, retrying the page"
+  );
+  throw new FeedbackSourceImportRetryableError(retryableFailures);
+};
+
+const forgetProgress = async (key: CacheKey, ids: TLogIds): Promise<void> => {
+  const deleted = await cache.del([key]);
+  if (!deleted.ok) {
+    logger.warn({ ...ids, code: deleted.error.code }, "Historical feedback import: progress not deleted");
+  }
 };
 
 /**
@@ -110,7 +140,9 @@ const loadImportTarget = async (
  * After each page it stores the cursor and running totals in Redis under the job's id. A retried job (its
  * id stays the same) or one handed over by a stopping process reads them and continues with the next page,
  * so a restart loses at most the page in flight, and that page is safe to repeat: reconcile turns an
- * already-created record into a PATCH. Without Redis the import still runs; it just can't resume.
+ * already-created record into a PATCH. A page Hub failed transiently (a 5xx, a timeout, a network error)
+ * fails the run before it is checkpointed, so the queue retry imports it again; once the attempts run out,
+ * the job fails rather than finishing with records missing. Without Redis the import still runs; it just can't resume.
  *
  * A stopping process finishes the page it is on and puts the job back first (ADR 0088). A run that has
  * imported for `FEEDBACK_SOURCE_IMPORT_SLICE_MS` puts its job back behind the waiting jobs instead, so the
@@ -141,14 +173,12 @@ export const processFeedbackSourceImportJob: JobHandler<TFeedbackSourceImportJob
 
   while (true) {
     const page = await importHistoricalResponsePage(feedbackSource, survey, cursor);
+    throwOnRetryableFailures(page.retryableFailures, { ...ids, attempt });
     addImportResult(totals, page.result);
 
     if (!page.next) {
       logger.info({ ...ids, ...totals }, "Historical feedback import finished");
-      const deleted = await cache.del([key]);
-      if (!deleted.ok) {
-        logger.warn({ ...ids, code: deleted.error.code }, "Historical feedback import: progress not deleted");
-      }
+      await forgetProgress(key, ids);
       return;
     }
 
