@@ -80,8 +80,8 @@ export function assertV3SurveyPrecondition(
 }
 
 /**
- * A P2025 from the survey UPDATE means the row no longer matched its `where`: the survey is gone, it was
- * archived under us, or — under a precondition, or for a targeting write (`expectedSegmentId`), which also
+ * A P2025 from the survey UPDATE means the row no longer matched its `where`: the survey is gone or being
+ * deleted, it was archived under us, or — under a precondition, or for a targeting write (`expectedSegmentId`), which also
  * matches the `updatedAt` and segment as read — it moved on. One cheap re-read tells them apart.
  * Scoped by workspace even though the caller is already authorized for this id — an unscoped
  * findUnique-by-id is the shape that gets copy-pasted somewhere it is not safe.
@@ -95,10 +95,11 @@ export async function resolveUpdateMiss(
 ): Promise<Error> {
   const row = await prisma.survey.findFirst({
     where: { id: currentSurvey.id, workspaceId: currentSurvey.workspaceId },
-    select: { updatedAt: true, archivedAt: true },
+    select: { updatedAt: true, archivedAt: true, purgingAt: true },
   });
 
-  if (!row) {
+  // A survey being deleted (`purgingAt` set) is as good as gone: its rows already go in batches.
+  if (!row || row.purgingAt) {
     return new ResourceNotFoundError("Survey", currentSurvey.id);
   }
   if (row.archivedAt) {

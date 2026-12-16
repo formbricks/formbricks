@@ -58,7 +58,7 @@ export const MatrixElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   lock = NO_ELEMENT_LOCK,
   onSetOptionHidden,

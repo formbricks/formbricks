@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { type TAuthzedRelationship, getAuthzedClient } from "./client";
+import { type TAuthzedClient, type TAuthzedRelationship, getAuthzedClient } from "./client";
 import { isAuthzedEnabled } from "./config";
 import {
   SURVEY_VISIBILITY_LOCK_PREFIX,
@@ -12,9 +12,9 @@ import {
 import { surveyRelationshipsMatch } from "./survey-relationships";
 
 const client = {
-  deleteRelationships: vi.fn(),
-  readRelationships: vi.fn(),
-  writeRelationships: vi.fn(),
+  deleteRelationships: vi.fn<TAuthzedClient["deleteRelationships"]>(),
+  readRelationships: vi.fn<TAuthzedClient["readRelationships"]>(),
+  writeRelationships: vi.fn<TAuthzedClient["writeRelationships"]>(),
 };
 
 const tx = {

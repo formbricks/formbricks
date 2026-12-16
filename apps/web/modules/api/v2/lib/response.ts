@@ -183,7 +183,7 @@ const payloadTooLargeResponse = ({
 };
 
 const unprocessableEntityResponse = ({
-  details = [],
+  details,
   cors = false,
   cache = "private, no-store",
 }: {

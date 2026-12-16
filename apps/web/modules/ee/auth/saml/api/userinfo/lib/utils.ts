@@ -2,7 +2,7 @@ import { responses } from "@/app/lib/api/response";
 
 export const extractAuthToken = (req: Request) => {
   const authHeader = req.headers.get("authorization");
-  const parts = (authHeader || "").split(" ");
+  const parts = (authHeader ?? "").split(" ");
   if (parts.length > 1) return parts[1];
 
   // check for query param

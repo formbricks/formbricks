@@ -36,7 +36,7 @@ export function StackedCardsContainer({
   styling,
   setBlockId,
   shouldResetBlockId = true,
-  fullSizeCards = false,
+  fullSizeCards,
   placement = "bottomRight",
   hasError,
 }: Readonly<StackedCardsContainerProps>) {

@@ -48,7 +48,7 @@ export const DeleteTeam = ({ teamId, onDelete, isOwnerOrManager }: DeleteTeamPro
           tooltipContent={t("workspace.settings.teams.team_deletion_not_allowed")}
           className="w-auto">
           <Button
-            variant="destructive"
+            variant="secondary"
             type="button"
             id="deleteTeamButton"
             className="w-auto"
@@ -63,7 +63,7 @@ export const DeleteTeam = ({ teamId, onDelete, isOwnerOrManager }: DeleteTeamPro
         <DeleteDialog
           open={isDeleteDialogOpen}
           setOpen={setIsDeleteDialogOpen}
-          deleteWhat={t("common.team")}
+          deleteWhat={t("common.mid_sentence.team")}
           text={t("workspace.settings.teams.are_you_sure_you_want_to_delete_this_team")}
           onDelete={handleDeleteTeam}
           isDeleting={isDeleting}

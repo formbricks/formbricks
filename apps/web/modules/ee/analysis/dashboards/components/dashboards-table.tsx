@@ -109,6 +109,7 @@ export const DashboardsTable = ({ workspaceId, isReadOnly }: Readonly<Dashboards
                   <div className="text-slate-900">{dashboard.widgetCount}</div>
                 </div>
                 <div className="col-span-1 my-auto hidden text-center text-sm whitespace-nowrap text-slate-500 sm:block">
+                  {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- a creator with an empty name shows the dash */}
                   <div className="text-slate-900">{dashboard.creator?.name || "-"}</div>
                 </div>
                 <div className="col-span-1 my-auto hidden text-center text-sm whitespace-normal text-slate-500 sm:block">

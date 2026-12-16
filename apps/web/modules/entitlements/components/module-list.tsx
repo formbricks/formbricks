@@ -97,7 +97,7 @@ const getModuleListColumns = (
     align: "right",
     cell: ({ module, included }) =>
       !included && canRequestFeature ? (
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="secondary" size="sm">
           <Link href={getRequestFeatureUrl({ module, deployment })} target="_blank" rel="noopener noreferrer">
             {t("workspace.settings.feature_access.request_feature")}
             <ArrowUpRightIcon aria-hidden="true" />

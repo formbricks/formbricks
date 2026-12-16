@@ -28,7 +28,7 @@ import { type TPreparedDocumentImport, prepareDocumentImport } from "./prepare";
 
 const mocks = vi.hoisted(() => ({
   generateOrganizationAIObject: vi.fn(),
-  checkImportDraft: vi.fn(),
+  checkImportDraft: vi.fn<typeof import("../core/final-gate").checkImportDraft>(),
   realCheckImportDraft: undefined as unknown as typeof import("../core/final-gate").checkImportDraft,
 }));
 
@@ -197,7 +197,7 @@ describe("runDocumentImport, on files shaped like the ones it was built for", ()
   );
 
   test("reports its stages, the source, and the tokens its calls used", async () => {
-    const onProgress = vi.fn();
+    const onProgress = vi.fn<TRunDocumentImportParams["onProgress"]>();
     const result = await run(
       prepareFixture("library-short.xlsx"),
       recordedDocumentGenerate(loadRecordedDocumentPlan("library-short.xlsx")),
@@ -759,7 +759,7 @@ describe("runDocumentImport: the final gate", () => {
   });
 
   test("a draft whose every element the create refuses leaves no question to import", async () => {
-    mocks.checkImportDraft.mockImplementation((document: TSurveyImportDraft) =>
+    mocks.checkImportDraft.mockImplementation((document) =>
       document.blocks.flatMap((block, blockIndex) =>
         block.elements.map((_element, index) => ({
           name: `blocks.${blockIndex}.elements.${index}`,
@@ -1022,7 +1022,7 @@ describe("runDocumentImport: cancellation and time", () => {
 
   test("a Stop while the model plans ends the import before anything is assembled", async () => {
     const controller = new AbortController();
-    const onProgress = vi.fn();
+    const onProgress = vi.fn<TRunDocumentImportParams["onProgress"]>();
     const generate = recordedDocumentGenerate(plan(), () => {
       controller.abort(new Error("Stopped"));
       return undefined;

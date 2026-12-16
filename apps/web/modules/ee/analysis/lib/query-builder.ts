@@ -219,7 +219,7 @@ function toFilterRow(f: TMemberFilter): FilterRow | null {
     id: crypto.randomUUID(),
     field: f.member,
     operator: f.operator,
-    values: f.values || null,
+    values: f.values ?? null,
   };
 }
 
@@ -431,8 +431,8 @@ export function hasIncompleteFilterRow(nodes: FilterNode[]): boolean {
  */
 export function parseQueryToState(query: TChartQuery): Partial<ChartBuilderState> {
   const state: Partial<ChartBuilderState> = {
-    selectedMeasures: query.measures || [],
-    selectedDimensions: query.dimensions || [],
+    selectedMeasures: query.measures ?? [],
+    selectedDimensions: query.dimensions ?? [],
     filters: [],
     filterLogic: "and",
     timeDimension: null,

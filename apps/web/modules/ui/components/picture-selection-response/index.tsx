@@ -38,6 +38,7 @@ export const PictureSelectionResponse = ({
               <div className="relative h-10 w-16">
                 <Image
                   src={choiceImageMapping[id]}
+                  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a URL ending in a slash gets the generic alt text
                   alt={choiceImageMapping[id].split("/").pop() || "Image"}
                   fill
                   style={{ objectFit: "cover" }}

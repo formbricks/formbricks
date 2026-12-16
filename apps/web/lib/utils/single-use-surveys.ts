@@ -148,7 +148,8 @@ export const generateSurveySingleUseLinkParams = (
   // ZSurveySingleUseLinksBody already refuses the combination.
   const suId = isEncrypted
     ? generateSurveySingleUseId(true)
-    : singleUseId?.trim() || generateSurveySingleUseId(false);
+    : // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a blank custom id gets a generated one
+      singleUseId?.trim() || generateSurveySingleUseId(false);
 
   // Signed in both modes since ENG-2758. Before that the encrypted branch returned the ciphertext
   // alone and discarded `surveyId`, so an encrypted link was bound to nothing and any survey on the

@@ -57,6 +57,7 @@ interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
 
 const CardTitle = React.forwardRef<HTMLParagraphElement, CardTitleProps>(
   ({ className, children, as: Heading = "h3", ...props }, ref) => {
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- empty or false children show the hidden label too
     const headingContent = children || <span className="sr-only">Title</span>;
 
     return (

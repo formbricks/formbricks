@@ -394,10 +394,10 @@ export const ManageTranslationsModal = ({
         </DialogBody>
 
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={handleCancel}>
+          <Button variant="secondary" onClick={handleCancel}>
             {t("common.cancel")}
           </Button>
-          <Button size="sm" onClick={handleSave} disabled={isTranslating}>
+          <Button onClick={handleSave} disabled={isTranslating}>
             {t("common.save")}
           </Button>
         </DialogFooter>

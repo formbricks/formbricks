@@ -108,7 +108,7 @@ export const AttributeFieldRow = ({
         name={`attributes.${index}.value`}
         render={({ field: valueField }) => {
           const selectedKey = attributeKeys.find((ak) => ak.key === watchedAttributes[index]?.key);
-          const dataType = selectedKey?.dataType || "string";
+          const dataType = selectedKey?.dataType ?? "string";
 
           const renderValueInput = () => {
             if (dataType === "date") {

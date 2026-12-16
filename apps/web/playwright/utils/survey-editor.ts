@@ -102,7 +102,7 @@ export const addOtherChoice = async (page: Page) => {
 };
 
 /**
- * Add an element to the survey via the editor's "Add Block" collapsible.
+ * Add an element to the survey via the editor's "Add block" collapsible.
  *
  * Every step asserts the state it depends on, which is what replaced the spec-wide `slowMo: 150`:
  * the collapsible animates open and shut (`animate-collapsible-down`/`-up`) while the new element

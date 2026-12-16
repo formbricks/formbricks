@@ -1,5 +1,8 @@
 import type { Prisma } from "@formbricks/database/prisma";
 
+/** New creative links and survey saves must check this in the locked read or the write itself. */
+export const getSurveyNotDeletingWhere = () => ({ purgingAt: null }) satisfies Prisma.SurveyWhereInput;
+
 /**
  * The surveys the archive purge may delete at `cutoff` (now minus the retention window): archived before
  * it, and not held by a retention exemption that lasted past it, on either policy. An exemption's end is

@@ -1,7 +1,11 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
-import type { TDashboardWidgetKind, TWidgetLayout } from "@formbricks/types/analysis";
+import type {
+  TDashboardWidgetContent,
+  TDashboardWidgetKind,
+  TWidgetLayout,
+} from "@formbricks/types/analysis";
 import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { parseWidgetContent } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
@@ -172,7 +176,7 @@ type TPlannedWidget = TReplaceWidgetInput & {
   kind: TDashboardWidgetKind;
   chartId?: string;
   /** The content to write: `undefined` keeps an existing block's content. */
-  nextContent?: unknown;
+  nextContent?: TDashboardWidgetContent | null;
 };
 
 type TCurrentWidget = TCurrent["widgets"][number];
@@ -209,7 +213,7 @@ const planWidget = (
       reason: "The widget's page is not a page this save keeps.",
     };
   }
-  let nextContent: unknown = undefined;
+  let nextContent: TDashboardWidgetContent | null | undefined = undefined;
   if (widget.content !== undefined || !existing) {
     const parsed = parseWidgetContent(kind, widget.content, workspaceId);
     if (!parsed.ok) return { kind: "invalidWidget", index, name: "content", reason: parsed.reason };

@@ -5,6 +5,7 @@ import {
   computeFilterFingerprint,
   decodeKeysetCursor,
 } from "@/app/api/v3/lib/keyset-cursor";
+import { readTrimmedQueryParam } from "@/app/api/v3/lib/query-params";
 import { zPostgresText } from "@/lib/utils/postgres-text";
 
 /**
@@ -142,9 +143,6 @@ const ZFixedQuery = z.object({
 const issuesToInvalidParams = (error: z.ZodError): TV3InvalidParam[] =>
   error.issues.map((issue) => ({ name: issue.path.join(".") || "query", reason: issue.message }));
 
-const singleOrUndefined = (searchParams: URLSearchParams, key: string): string | undefined =>
-  searchParams.get(key)?.trim() || undefined;
-
 /** Collects the attribute filters, or reports why a `filter[...]` key is not one. */
 const collectAttributeFilters = (
   searchParams: URLSearchParams
@@ -222,12 +220,12 @@ export function parseV3ContactsListQuery(searchParams: URLSearchParams): TV3Cont
 
   const parsed = ZFixedQuery.safeParse({
     limit: searchParams.get("limit") ?? undefined,
-    cursor: singleOrUndefined(searchParams, "cursor"),
-    includeTotalCount: singleOrUndefined(searchParams, "includeTotalCount"),
+    cursor: readTrimmedQueryParam(searchParams, "cursor"),
+    includeTotalCount: readTrimmedQueryParam(searchParams, "includeTotalCount"),
     search: searchParams.get("search") ?? undefined,
-    sortBy: singleOrUndefined(searchParams, "sortBy"),
-    [CREATED_AT_GTE]: singleOrUndefined(searchParams, CREATED_AT_GTE),
-    [CREATED_AT_LTE]: singleOrUndefined(searchParams, CREATED_AT_LTE),
+    sortBy: readTrimmedQueryParam(searchParams, "sortBy"),
+    [CREATED_AT_GTE]: readTrimmedQueryParam(searchParams, CREATED_AT_GTE),
+    [CREATED_AT_LTE]: readTrimmedQueryParam(searchParams, CREATED_AT_LTE),
   });
 
   if (!parsed.success) {

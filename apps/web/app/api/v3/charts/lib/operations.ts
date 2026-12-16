@@ -247,7 +247,7 @@ const chartUpdateOf = (
       dataset,
     });
     if (!validated.ok) return { ok: false, issues: validated.issues };
-    data.query = validated.query as TChartWrite["query"];
+    data.query = validated.query;
   }
   return { ok: true, data };
 };

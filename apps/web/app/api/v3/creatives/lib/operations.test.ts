@@ -1547,7 +1547,9 @@ describe("pauseV3SurveyCreatives", () => {
     expect(response.status).toBe(200);
     expect(zPausedCreatives.safeParse(data).error?.issues ?? []).toEqual([]);
     expect(data.paused).toBe(2);
-    expect([...data.creativeIds].sort()).toEqual([first.id, second.id].sort());
+    expect([...data.creativeIds].sort((a: string, b: string) => a.localeCompare(b))).toEqual(
+      [first.id, second.id].sort((a: string, b: string) => a.localeCompare(b))
+    );
     expect(store.get(first.id)?.status).toBe("paused");
     expect(store.get(draft.id)?.status).toBe("draft");
     expect(pauseSurveyCreativeRecords).toHaveBeenCalledOnce();

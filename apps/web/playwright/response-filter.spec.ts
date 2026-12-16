@@ -80,7 +80,7 @@ test.describe("Response filtering by reserved fields @slow", () => {
     await expect(page.getByText(BARE_ANSWER).first()).toBeVisible();
 
     await test.step("UTM Source is newsletter → only the campaign response remains", async () => {
-      await addAdvancedRule(page, { property: "UTM Source", operator: "is", value: "newsletter" });
+      await addAdvancedRule(page, { property: "UTM source", operator: "is", value: "newsletter" });
 
       // Positive first: once the expected row has re-rendered, the absence check is meaningful
       // (an empty still-loading table would satisfy toHaveCount(0) immediately).
@@ -91,7 +91,7 @@ test.describe("Response filtering by reserved fields @slow", () => {
 
     await test.step("UTM Source is not set → only the bare response remains", async () => {
       await clearAllFilters(page);
-      await addAdvancedRule(page, { property: "UTM Source", operator: "is not set" });
+      await addAdvancedRule(page, { property: "UTM source", operator: "is not set" });
 
       await expect(page.getByText(BARE_ANSWER).first()).toBeVisible();
       await expect(page.getByText(CAMPAIGN_ANSWER)).toHaveCount(0);

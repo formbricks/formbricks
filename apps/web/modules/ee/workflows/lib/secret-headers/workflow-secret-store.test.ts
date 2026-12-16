@@ -138,7 +138,11 @@ describe("workflowSecretStore", () => {
     const where = prismaMock.workflowSecret.deleteMany.mock.calls[0][0].where;
     expect(where.workflowId).toBe("wf_1");
     expect(where.workspaceId).toBe("ws_1");
-    expect([...where.id.notIn].sort()).toEqual(["sec_draft", "sec_kept", "sec_old"]);
+    expect([...where.id.notIn].sort((a: string, b: string) => a.localeCompare(b))).toEqual([
+      "sec_draft",
+      "sec_kept",
+      "sec_old",
+    ]);
   });
 });
 

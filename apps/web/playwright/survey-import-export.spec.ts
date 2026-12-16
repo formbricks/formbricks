@@ -5,6 +5,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type Page } from "playwright";
 import { prisma } from "@formbricks/database";
+import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
 import { seedPublishedSurvey } from "./utils/seed";
@@ -38,7 +40,7 @@ const headlinesOf = (blocks: unknown, englishKey: "default" | "en-US" = "default
 
 /** Opens Import survey from the New survey menu and hands it a file. */
 const importFile = async (page: Page, filePath: string) => {
-  await page.getByRole("button", { name: "New Survey" }).click();
+  await page.getByRole("button", { name: "New survey" }).click();
   await page.getByTestId("import-survey-menu-item").click();
   const dialog = page.getByRole("dialog", { name: "Import a survey" });
   await dialog.getByLabel(/Drop a file here or click to choose one/).setInputFiles(filePath);
@@ -81,14 +83,14 @@ test.describe("Survey import and export", () => {
 
     // A draft (a live survey can only be saved as new, not updated) with one question in English and
     // German. The German language does not exist in workspace B yet, so the import has to create it.
-    const blocks = [
+    const blocks: TSurveyBlock[] = [
       {
         id: createId(),
         name: "Block 1",
         elements: [
           {
             id: createId(),
-            type: "openText",
+            type: TSurveyElementTypeEnum.OpenText,
             headline: { default: headline, "de-DE": germanHeadline },
             required: true,
             inputType: "text",
