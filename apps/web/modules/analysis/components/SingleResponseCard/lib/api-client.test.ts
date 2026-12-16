@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import { addResponseTag, createTag, deleteResponse, getResponseCard, removeResponseTag } from "./api-client";
+import {
+  addResponseTag,
+  batchDeleteResponses,
+  createTag,
+  deleteResponse,
+  getResponseCard,
+  removeResponseTag,
+} from "./api-client";
 
 const RESPONSE_ID = "clresp1111111111111111111";
 const TAG_ID = "cltag11111111111111111111";
@@ -66,6 +73,17 @@ describe("response card API client", () => {
       `${RESPONSES}/${RESPONSE_ID}`,
       `${RESPONSES}/${RESPONSE_ID}?decrementQuotas=true`,
     ]);
+  });
+
+  test("POSTs a batch of ids to v3 batch-delete, scoped to the workspace, and returns the count", async () => {
+    const batchDeletePath = `/api/v3/responses/batch-delete?workspaceId=${WORKSPACE_ID}`;
+    routeFetch({ [`POST ${batchDeletePath}`]: [json({ data: { deleted: 2 } })] });
+
+    expect(await batchDeleteResponses(WORKSPACE_ID, ["r1", "r2"])).toEqual({ deleted: 2 });
+    expect(sentRequest()[0]).toBe(batchDeletePath);
+    expect(requestJsonBody(sentRequest()[1])).toEqual({ ids: ["r1", "r2"] });
+    // No client deadline: the server answers after the commit and its own cleanup budget.
+    expect(sentRequest()[1]?.signal).toBeUndefined();
   });
 
   test("POSTs a new tag with its workspace", async () => {

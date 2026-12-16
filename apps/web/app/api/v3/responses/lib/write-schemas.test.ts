@@ -399,9 +399,7 @@ describe("the other element-keyed maps carry the same key cap", () => {
 
     expect(at.success).toBe(true);
     expect(over.success).toBe(false);
-    if (!over.success) {
-      expect(over.error.issues[0].path).toEqual([field]);
-    }
+    expect(over.error?.issues[0].path).toEqual([field]);
   });
 });
 
@@ -577,11 +575,9 @@ describe("the route schemas match the contract", () => {
     ["batchSetResponsesOutcomeV3", "query", ZV3BatchSetResponsesOutcomeQuery],
   ] as const)("%s %s parameters match the contract, closed", (operationId, location, schema) => {
     const spec = parametersAsObjectSchema(bundle, operationId, location);
-    expect(spec).toBeDefined();
-    if (spec)
-      expect(diffAgainstSpec(bundle, spec, schema)).toEqual([
-        { path: "$", attr: "closed", spec: false, zod: true },
-      ]);
+    expect(spec && diffAgainstSpec(bundle, spec, schema)).toEqual([
+      { path: "$", attr: "closed", spec: false, zod: true },
+    ]);
   });
 
   const components = new Map<string, z.ZodType>([

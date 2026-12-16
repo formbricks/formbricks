@@ -171,14 +171,12 @@ describe("parity with Better Auth's verify (ADR 0065)", () => {
       const accepted = res.status === 200;
       expect({ offset, accepted }).toEqual({ offset, accepted: Math.abs(offset) <= 1 });
       // A refusal is the wrong-code answer, never an endpoint failure.
-      if (!accepted) {
-        const { code: errorCode } = (await res.json()) as { code?: string };
-        expect({ offset, status: res.status, errorCode }).toEqual({
-          offset,
-          status: 401,
-          errorCode: "INVALID_CODE",
-        });
-      }
+      const errorCode = accepted ? undefined : ((await res.json()) as { code?: string }).code;
+      expect({ offset, status: res.status, errorCode }).toEqual(
+        accepted
+          ? { offset, status: 200, errorCode: undefined }
+          : { offset, status: 401, errorCode: "INVALID_CODE" }
+      );
       expect({ offset, found }).toEqual({ offset, found: primitive });
       expect({ offset, primitive }).toEqual({ offset, primitive: accepted });
     }

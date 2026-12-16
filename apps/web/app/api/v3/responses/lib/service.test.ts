@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import {
+  BATCH_DELETE_DRAIN_WAIT_MS,
   deleteScopedResponse,
   deleteScopedResponses,
   getResponseWorkspaceId,
@@ -639,6 +640,22 @@ describe("deleteScopedResponses", () => {
     mockDrain.mockRejectedValue(new Error("storage down"));
 
     await expect(deleteScopedResponses(BATCH_IDS, SCOPE)).resolves.toMatchObject({ deleted: 1 });
+  });
+
+  test("answers once the cleanup wait runs out, leaving a stalled drain's rows to the drain job", async () => {
+    vi.useFakeTimers();
+    try {
+      runBatch([row({ data: { screenshots: ["https://s/a.png"] } })]);
+      // Storage accepted the connection and never answers.
+      mockDrain.mockReturnValue(new Promise(() => {}));
+
+      const result = deleteScopedResponses(BATCH_IDS, SCOPE);
+      await vi.advanceTimersByTimeAsync(BATCH_DELETE_DRAIN_WAIT_MS);
+
+      await expect(result).resolves.toMatchObject({ deleted: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("rolls back with nothing deleted when queueing the cleanup fails", async () => {
