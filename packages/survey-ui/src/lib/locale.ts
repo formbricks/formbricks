@@ -92,7 +92,7 @@ const subscribe = (listener: () => void): (() => void) => {
 
 /**
  * What the date question shows for a locale's registry entry: the locale once loaded, English once it
- * failed, and, while it is still on its way (a mid-survey language switch), the locale shown before
+ * failed, and, while it is still on its way (a mid-survey language switch), the locale shown last
  * rather than a flash of English, the way the survey's labels keep their language until the new strings
  * land.
  */
@@ -104,17 +104,22 @@ export function pickShownDateFnsLocale(
   return entry ?? enUS;
 }
 
+/**
+ * The locale a date question last rendered with a settled entry, shared by every date question so one
+ * mounted while a language switch is in flight (switched on the welcome card, then Next) shows it too.
+ */
+let lastShownDateFnsLocale: Locale | undefined;
+
 /** The date-fns locale for a code (see `pickShownDateFnsLocale`), re-rendering when it arrives. */
 export function useDateFnsLocale(localeCode?: string): Locale | undefined {
   const key = localeCode ? getDateFnsLocaleKey(localeCode) : undefined;
   const getEntry = () => (key ? dateFnsLocales.get(key) : undefined);
   const entry = React.useSyncExternalStore(subscribe, getEntry, getEntry);
-  const [lastShown, setLastShown] = React.useState<Locale | undefined>(undefined);
+  const shown = pickShownDateFnsLocale(entry, lastShownDateFnsLocale);
 
-  const shown = pickShownDateFnsLocale(entry, lastShown);
-  // Remembered only once settled, so a pending switch falls back to it. Updating state during render is
-  // React's pattern for state derived from earlier renders, and settles in one extra pass.
-  if (key && entry !== undefined && shown !== lastShown) setLastShown(shown);
+  React.useEffect(() => {
+    if (key && entry !== undefined) lastShownDateFnsLocale = shown;
+  }, [key, entry, shown]);
 
   return key ? shown : undefined;
 }

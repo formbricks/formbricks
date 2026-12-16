@@ -8,7 +8,7 @@ import {
   resolveSurveyRuntimeBundle,
 } from "@formbricks/i18n-utils/survey-runtime-languages";
 import enUSTranslations from "../../locales/en-US.json";
-import { hasDateFnsLocaleLoaded, loadDateFnsLocale } from "./date-fns-locale-loader";
+import { hasDateFnsLocaleSettled, loadDateFnsLocale } from "./date-fns-locale-loader";
 
 /**
  * Map any requested language tag to the bundle we actually ship, then English.
@@ -134,7 +134,7 @@ const hasStringsLoaded = (code: string): boolean => {
 
 /** Whether the strings and date locale for a language are already in memory — no fetch, no await. */
 export const hasLanguageLoaded = (code: string): boolean =>
-  hasStringsLoaded(code) && hasDateFnsLocaleLoaded(code);
+  hasStringsLoaded(code) && hasDateFnsLocaleSettled(code);
 
 /**
  * The tag to hand `i18n.changeLanguage` for a survey language: the bundle `loadLanguage` fetched for it.

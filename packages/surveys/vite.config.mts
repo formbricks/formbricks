@@ -2,7 +2,6 @@ import preact from "@preact/preset-vite";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { visualizer } from "rollup-plugin-visualizer";
@@ -88,43 +87,20 @@ const computeLocalesHash = (): string => computeDirHash(localesDir, (name) => na
  */
 const computeFontsHash = (): string => computeDirHash(fontsDir, (name) => name.endsWith(".woff2"));
 
-/**
- * The `date-fns` package survey-ui renders the date question with. surveys has no dependency of its own
- * on it (pnpm keeps it out of reach), so it is resolved from survey-ui, which is also where the bundle's
- * own copy comes from.
- */
-const dateFnsDir = dirname(
-  createRequire(resolve(__dirname, "../survey-ui/package.json")).resolve("date-fns/package.json")
-);
-
-/**
- * Cache-busting token for the on-demand date-fns locales, injected as `__FB_DATE_FNS_LOCALES_HASH__`:
- * the built files change only with the date-fns version or the locale list, so the URL changes with them.
- */
-const computeDateFnsLocalesHash = (): string => {
-  const { version } = JSON.parse(readFileSync(resolve(dateFnsDir, "package.json"), "utf8")) as {
-    version: string;
-  };
-  return createHash("sha256")
-    .update(version)
-    .update(ON_DEMAND_DATE_FNS_LOCALE_KEYS.join(","))
-    .digest("hex")
-    .slice(0, 12);
-};
+const dateFnsLocalesOutDir = resolve(__dirname, "../../apps/web/public/js/date-fns-locales");
 
 /**
  * Builds each non-English date-fns locale into `apps/web/public/js/date-fns-locales/<key>.js`, an ES
  * module whose default export is the locale, for `loadDateFnsLocale` to import on demand (ENG-7994).
- * Only `enUS` stays in the bundle.
+ * Only `enUS` stays in the bundle. Runs before the bundle build, which hashes the result (below).
  *
  * One build per locale, so each file is self-contained: a shared chunk would be a second URL, and a
  * locale file cached under an old `?v=` could then point at a chunk a newer build no longer ships. The
  * directory is replaced, like the locale JSON, so a dropped locale does not outlive its build; it is
  * declared in turbo.json beside them.
  */
-const buildDateFnsLocalesPlugin = (): Plugin => {
+const buildDateFnsLocales = async (): Promise<void> => {
   const entryId = "\0virtual:date-fns-locale-entry";
-  const outDir = resolve(__dirname, "../../apps/web/public/js/date-fns-locales");
   const buildLocale = (key: string) =>
     build({
       configFile: false,
@@ -133,14 +109,11 @@ const buildDateFnsLocalesPlugin = (): Plugin => {
         {
           name: "formbricks:date-fns-locale-entry",
           resolveId: (source) => (source === entryId ? entryId : null),
-          load: (id) =>
-            id === entryId
-              ? `export { ${key} as default } from ${JSON.stringify(resolve(dateFnsDir, "locale.js"))};`
-              : null,
+          load: (id) => (id === entryId ? `export { ${key} as default } from "date-fns/locale";` : null),
         },
       ],
       build: {
-        outDir,
+        outDir: dateFnsLocalesOutDir,
         emptyOutDir: false,
         copyPublicDir: false,
         modulePreload: false,
@@ -152,18 +125,28 @@ const buildDateFnsLocalesPlugin = (): Plugin => {
       },
     });
 
-  return {
-    name: "formbricks:build-date-fns-locales",
-    apply: "build",
-    async closeBundle() {
-      await rm(outDir, { recursive: true, force: true });
-      await Promise.all(ON_DEMAND_DATE_FNS_LOCALE_KEYS.map(buildLocale));
-    },
-  };
+  await rm(dateFnsLocalesOutDir, { recursive: true, force: true });
+  await Promise.all(ON_DEMAND_DATE_FNS_LOCALE_KEYS.map(buildLocale));
 };
 
-const config = ({ mode }) => {
+/**
+ * Content hash of the built date-fns locale files, injected as `__FB_DATE_FNS_LOCALES_HASH__` and
+ * appended to each import as `?v=`, so a new bundle never imports a month-old cached file: whatever
+ * changes them (date-fns, the build tooling, the entry), the URL moves with their bytes.
+ */
+const computeDateFnsLocalesHash = (): string =>
+  computeDirHash(dateFnsLocalesOutDir, (name) => name.endsWith(".js"));
+
+const config = async ({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+
+  // Check if we're building the UMD bundle (separate build step)
+  const isUmdBuild = process.env.BUILD_UMD === "true";
+
+  // The UMD bundle is the one served from /js, so its build publishes the date-fns locales it imports.
+  // Other builds and the tests never import them, and get a placeholder token.
+  const publishesDateFnsLocales = command === "build" && isUmdBuild;
+  if (publishesDateFnsLocales) await buildDateFnsLocales();
 
   // Shared configuration
   const sharedConfig = {
@@ -179,13 +162,12 @@ const config = ({ mode }) => {
       "process.env.NODE_ENV": JSON.stringify(mode),
       __FB_LOCALES_HASH__: JSON.stringify(computeLocalesHash()),
       __FB_FONTS_HASH__: JSON.stringify(computeFontsHash()),
-      __FB_DATE_FNS_LOCALES_HASH__: JSON.stringify(computeDateFnsLocalesHash()),
+      __FB_DATE_FNS_LOCALES_HASH__: JSON.stringify(
+        publishesDateFnsLocales ? computeDateFnsLocalesHash() : "dev"
+      ),
     },
     plugins: [preact(), tsconfigPaths()],
   };
-
-  // Check if we're building the UMD bundle (separate build step)
-  const isUmdBuild = process.env.BUILD_UMD === "true";
 
   if (isUmdBuild) {
     // UMD build for browser script tag usage (main entry only)
@@ -213,7 +195,6 @@ const config = ({ mode }) => {
           localesDir,
           fontsDir,
         }),
-        buildDateFnsLocalesPlugin(),
       ],
     });
   }

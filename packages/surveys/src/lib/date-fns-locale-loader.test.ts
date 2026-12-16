@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { getDateFnsLocale } from "@formbricks/survey-ui";
-import { hasDateFnsLocaleLoaded, loadDateFnsLocale, setDateFnsLocaleBaseUrl } from "./date-fns-locale-loader";
+import {
+  hasDateFnsLocaleSettled,
+  loadDateFnsLocale,
+  setDateFnsLocaleBaseUrl,
+} from "./date-fns-locale-loader";
 
 // Only English is bundled (ENG-7994); every other date-fns locale is an ES module beside the renderer,
 // imported when a survey language needs it. The registry it fills is module-global, so each test uses
@@ -35,7 +39,7 @@ describe("loadDateFnsLocale", () => {
     ["zh-Hans", "zhCN"],
     ["zh-Hant", "zhTW"],
   ])("%s imports %s.js from the deployment's appUrl, cache-busted", async (code, key) => {
-    expect(hasDateFnsLocaleLoaded(code)).toBe(false);
+    expect(hasDateFnsLocaleSettled(code)).toBe(false);
 
     await loadDateFnsLocale(code, importLocale);
 
@@ -44,7 +48,7 @@ describe("loadDateFnsLocale", () => {
       new RegExp(String.raw`^${appUrl}/js/date-fns-locales/${key}\.js\?v=.+`)
     );
     expect(getDateFnsLocale(code).code).toBe(key);
-    expect(hasDateFnsLocaleLoaded(code)).toBe(true);
+    expect(hasDateFnsLocaleSettled(code)).toBe(true);
   });
 
   test("English, its variants and unknown codes never cost a request", async () => {
@@ -53,7 +57,7 @@ describe("loadDateFnsLocale", () => {
     await loadDateFnsLocale("xx-XX", importLocale);
 
     expect(importLocale).not.toHaveBeenCalled();
-    expect(hasDateFnsLocaleLoaded("en-GB")).toBe(true);
+    expect(hasDateFnsLocaleSettled("en-GB")).toBe(true);
     expect(getDateFnsLocale("xx-XX").code).toBe("en-US");
   });
 
@@ -70,7 +74,7 @@ describe("loadDateFnsLocale", () => {
     await expect(loadDateFnsLocale("ja", importLocale)).resolves.toBeUndefined();
     expect(getDateFnsLocale("ja").code).toBe("en-US");
     // Settled: the survey renders in English instead of waiting.
-    expect(hasDateFnsLocaleLoaded("ja")).toBe(true);
+    expect(hasDateFnsLocaleSettled("ja")).toBe(true);
 
     await loadDateFnsLocale("ja", importLocale);
     expect(importLocale).toHaveBeenCalledTimes(2);
@@ -83,7 +87,7 @@ describe("loadDateFnsLocale", () => {
     await loadDateFnsLocale("ro", importLocale);
 
     expect(getDateFnsLocale("ro").code).toBe("en-US");
-    expect(hasDateFnsLocaleLoaded("ro")).toBe(true);
+    expect(hasDateFnsLocaleSettled("ro")).toBe(true);
   });
 
   // The preview and editor render on the app's own origin and pass no appUrl.

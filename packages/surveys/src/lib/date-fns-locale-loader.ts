@@ -1,4 +1,5 @@
 import {
+  type TDateFnsLocaleKey,
   getDateFnsLocaleKey,
   isDateFnsLocaleLoaded,
   isDateFnsLocaleSettled,
@@ -36,7 +37,7 @@ type TImportModule = (url: string) => Promise<{ default?: TDateFnsLocale }>;
 const importModule: TImportModule = (url) => import(/* @vite-ignore */ url);
 
 /** In-flight imports, keyed by locale, so concurrent callers share one request. */
-const pendingLoads = new Map<string, Promise<void>>();
+const pendingLoads = new Map<TDateFnsLocaleKey, Promise<void>>();
 
 /**
  * Ensure the date-fns locale for a survey language is in memory, importing it on the first ask.
@@ -57,15 +58,23 @@ export const loadDateFnsLocale = async (
   if (pending) return pending;
 
   const load = (async () => {
+    let locale: TDateFnsLocale | undefined;
     try {
-      const module = await importLocale(`${dateFnsLocaleBaseUrl}/${key}.js?v=${dateFnsLocalesVersion}`);
-      if (!module.default) throw new Error("no default export");
-      registerDateFnsLocale(key, module.default);
+      ({ default: locale } = await importLocale(
+        `${dateFnsLocaleBaseUrl}/${key}.js?v=${dateFnsLocalesVersion}`
+      ));
     } catch {
-      registerDateFnsLocale(key, null);
-      console.warn(`[formbricks] Could not load the date locale "${key}". Falling back to English.`);
+      // Every way the import can fail lands here and is expected: a network error, a 404, a CORS or CSP
+      // refusal (all a TypeError) or a file that does not parse (SyntaxError). None may stop the survey
+      // from rendering, so all of them fall back to English rather than propagate.
     } finally {
       pendingLoads.delete(key);
+    }
+
+    registerDateFnsLocale(key, locale ?? null);
+    if (!locale) {
+      // The survey still renders; this is the only trace of why its dates are in English.
+      console.warn(`[formbricks] Could not load the date locale "${key}". Falling back to English.`);
     }
   })();
 
@@ -74,4 +83,4 @@ export const loadDateFnsLocale = async (
 };
 
 /** Whether the date question can render a survey language without waiting: loaded, or failed to load. */
-export const hasDateFnsLocaleLoaded = (code: string): boolean => isDateFnsLocaleSettled(code);
+export const hasDateFnsLocaleSettled = (code: string): boolean => isDateFnsLocaleSettled(code);

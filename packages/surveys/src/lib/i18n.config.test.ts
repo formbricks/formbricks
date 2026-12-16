@@ -4,7 +4,7 @@ import {
   DEFAULT_SURVEY_LANGUAGE_CODE,
   SURVEY_RUNTIME_LANGUAGE_CODES,
 } from "@formbricks/i18n-utils/survey-runtime-languages";
-import { hasDateFnsLocaleLoaded, loadDateFnsLocale } from "./date-fns-locale-loader";
+import { hasDateFnsLocaleSettled, loadDateFnsLocale } from "./date-fns-locale-loader";
 import i18n, {
   hasLanguageLoaded,
   loadLanguage,
@@ -17,7 +17,7 @@ import i18n, {
 // date-fns-locale-loader.test.ts, so here it only has to be asked for and answer.
 vi.mock("./date-fns-locale-loader", () => ({
   loadDateFnsLocale: vi.fn(async () => undefined),
-  hasDateFnsLocaleLoaded: vi.fn(() => true),
+  hasDateFnsLocaleSettled: vi.fn(() => true),
 }));
 
 // Locks down the locale-to-bundle fallback contract (ENG-1067). Bundles are keyed by each language's
@@ -268,7 +268,7 @@ describe("hasLanguageLoaded", () => {
   // ENG-7994: the date question's locale is part of a language being ready, or the provider would paint a
   // date picker in English and swap.
   test("is false until the language's date locale is in memory too", () => {
-    vi.mocked(hasDateFnsLocaleLoaded).mockReturnValueOnce(false);
+    vi.mocked(hasDateFnsLocaleSettled).mockReturnValueOnce(false);
     expect(hasLanguageLoaded("en-US")).toBe(false);
     expect(hasLanguageLoaded("en-US")).toBe(true);
   });
