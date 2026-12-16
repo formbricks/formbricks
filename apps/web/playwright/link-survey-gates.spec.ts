@@ -64,16 +64,21 @@ test.describe("Link survey gates", () => {
           verifications.push(request);
       };
       page.on("request", onRequest);
-      await expect(async () => {
-        if (verifications.length === 0) {
-          await firstDigit.click({ timeout: 3_000 });
-          await page.keyboard.type("9999");
-        }
-        await expect.poll(() => verifications.length, { timeout: 5_000 }).toBeGreaterThan(0);
-      }).toPass({ timeout: 30_000 });
-      page.off("request", onRequest);
+      try {
+        await expect(async () => {
+          if (verifications.length === 0) {
+            await firstDigit.click({ timeout: 3_000 });
+            await page.keyboard.type("9999");
+          }
+          await expect.poll(() => verifications.length, { timeout: 5_000 }).toBeGreaterThan(0);
+        }).toPass({ timeout: 30_000 });
+      } finally {
+        page.off("request", onRequest);
+      }
+      // One check only: a retype never follows a sent one, so the survey's wrong-PIN budget isn't spent.
       expect(verifications).toHaveLength(1);
       const verification = await verifications[0].response();
+      expect(verification, "The PIN check got no response").not.toBeNull();
       expect(verification?.status()).toBeGreaterThanOrEqual(400);
       await expect(answerBox(page, question)).toHaveCount(0);
 
