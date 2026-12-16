@@ -30,7 +30,7 @@ export const splitPastedInput = (
 /** The "Add …" entry for typed text; it never reaches `onChange` as such, only the text does. */
 export type TCreateOption = { value: string; isCreate: true };
 
-/** Offer the typed text as a value unless it is already chosen or matches a suggestion. */
+/** Selected values ignore case, but a suggestion only supplies the spelling typed if it matches exactly. */
 export const getCreateCandidate = (
   inputValue: string,
   selected: readonly { value: string }[],
@@ -39,7 +39,7 @@ export const getCreateCandidate = (
   const text = inputValue.trim();
   if (text === "") return null;
   const needle = text.toLowerCase();
-  const taken = [...selected.map((s) => s.value), ...selectableOptions.map((o) => o.label)];
-  if (taken.some((existing) => existing.toLowerCase() === needle)) return null;
+  if (selected.some(({ value }) => value.toLowerCase() === needle)) return null;
+  if (selectableOptions.some(({ label }) => label === text)) return null;
   return { value: text, isCreate: true };
 };

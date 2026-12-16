@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { splitPastedInput, splitTypedInput } from "./typed-input";
+import { getCreateCandidate, splitPastedInput, splitTypedInput } from "./typed-input";
 
 describe("splitTypedInput (ENG-7248)", () => {
   test("a typed comma or semicolon ends a value", () => {
@@ -29,5 +29,17 @@ describe("splitPastedInput", () => {
 
   test("leaves a paste without a separator as text", () => {
     expect(splitPastedInput("", "Denmark")).toBeNull();
+  });
+});
+
+describe("getCreateCandidate", () => {
+  test("offers Add for a different casing of a suggestion, but not an exact match", () => {
+    const suggestions = [{ label: "Sweden" }];
+    expect(getCreateCandidate("Sweden", [], suggestions)).toBeNull();
+    expect(getCreateCandidate("sweden", [], suggestions)).toEqual({ value: "sweden", isCreate: true });
+  });
+
+  test("does not offer a second spelling of a selected value", () => {
+    expect(getCreateCandidate("sweden", [{ value: "Sweden" }], [])).toBeNull();
   });
 });
