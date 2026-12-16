@@ -26,7 +26,7 @@ describe("ZV3WorkspaceListQuery", () => {
   test("defaults, coerces, and accepts limit + cursor", () => {
     const dflt = ZV3WorkspaceListQuery.safeParse({ workspaceId: "clseedworkspace000000000" });
     expect(dflt.success).toBe(true);
-    if (dflt.success) expect(dflt.data.limit).toBe(50);
+    expect(dflt.data?.limit).toBe(50);
 
     const parsed = ZV3WorkspaceListQuery.safeParse({
       workspaceId: "clseedworkspace000000000",
@@ -34,10 +34,8 @@ describe("ZV3WorkspaceListQuery", () => {
       cursor: "abc",
     });
     expect(parsed.success).toBe(true);
-    if (parsed.success) {
-      expect(parsed.data.limit).toBe(25);
-      expect(parsed.data.cursor).toBe("abc");
-    }
+    expect(parsed.data?.limit).toBe(25);
+    expect(parsed.data?.cursor).toBe("abc");
   });
 
   test("rejects an out-of-range limit", () => {
@@ -62,6 +60,6 @@ describe("ZV3WorkspaceListQuery", () => {
     });
 
     expect(result.success).toBe(true);
-    if (result.success) expect(result.data.limit).toBe(250);
+    expect(result.data?.limit).toBe(250);
   });
 });

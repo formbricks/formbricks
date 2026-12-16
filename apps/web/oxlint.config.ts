@@ -336,6 +336,14 @@ export default defineConfig(
             rules: { "eslint/no-shadow": "error" },
           },
           {
+            // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
+            // anything (ENG-7405). On for the app/api/v3 and app/api/internal tests (ENG-7984), except
+            // the tests directly in app/api/v3/surveys/, which still have 195 sites.
+            files: ["app/api/v3/**", "app/api/internal/**"],
+            excludeFiles: ["app/api/v3/surveys/*.test.ts"],
+            rules: { "vitest/no-conditional-expect": "error" },
+          },
+          {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint
             // points tests at the jest/vitest-aware variant, which oxlint does not implement.
             files: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "vitestSetup.ts", "**/test-utils.ts"],

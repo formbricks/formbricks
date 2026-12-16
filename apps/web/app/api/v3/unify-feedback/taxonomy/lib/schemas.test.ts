@@ -83,7 +83,7 @@ describe("ZNodeRecordsQuery", () => {
     const result = ZNodeRecordsQuery.safeParse({ workspaceId, directoryId, limit: 100 });
 
     expect(result.success).toBe(true);
-    if (result.success) expect(result.data.limit).toBe(100);
+    expect(result.data?.limit).toBe(100);
     expect(ZNodeRecordsQuery.safeParse({ workspaceId, directoryId, limit: 101 }).success).toBe(false);
   });
 
