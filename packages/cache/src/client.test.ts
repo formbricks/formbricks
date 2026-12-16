@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import type { RedisClient } from "@/types/client";
 import { ErrorCode } from "@/types/error";
 import { createRedisClientFromEnv, getCacheService, resetCacheFactory } from "./client";
+import { CacheService } from "./service";
 
 // Mock the redis module
 vi.mock("redis", () => ({
@@ -106,12 +107,7 @@ describe("@formbricks/cache factory", () => {
     test("should return error when REDIS_URL is not set", async () => {
       const result = await createRedisClientFromEnv();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisConfigurationError);
-        expect(typeof result.error).toBe("object");
-        expect(result.error).toHaveProperty("code");
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisConfigurationError } });
     });
 
     test("should create client when REDIS_URL is set", async () => {
@@ -130,10 +126,7 @@ describe("@formbricks/cache factory", () => {
 
       const result = await createRedisClientFromEnv();
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(mockClient);
-      }
+      expect(result).toEqual({ ok: true, data: mockClient });
 
       expect(mockCreateClient).toHaveBeenCalledWith({
         url: "redis://localhost:6379",
@@ -169,12 +162,7 @@ describe("@formbricks/cache factory", () => {
 
       const result = await createRedisClientFromEnv();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisConnectionError);
-        expect(typeof result.error).toBe("object");
-        expect(result.error).toHaveProperty("code");
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
 
       // Verify client was created and connect was attempted
       expect(mockCreateClient).toHaveBeenCalledWith({
@@ -197,12 +185,7 @@ describe("@formbricks/cache factory", () => {
 
       const result = await getCacheService();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisConfigurationError);
-        expect(typeof result.error).toBe("object");
-        expect(result.error).toHaveProperty("code");
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisConfigurationError } });
     });
 
     test("should create cache service successfully with valid environment", async () => {
@@ -221,10 +204,7 @@ describe("@formbricks/cache factory", () => {
 
       const result = await getCacheService();
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeDefined();
-      }
+      expect(result).toEqual({ ok: true, data: expect.any(CacheService) as CacheService });
     });
 
     test("should handle concurrent initialization safely", async () => {
@@ -248,13 +228,10 @@ describe("@formbricks/cache factory", () => {
       const results = await Promise.all(promises);
 
       // All should succeed and return the same instance
-      results.forEach((result) => {
-        expect(result.ok).toBe(true);
-      });
-      if (results[0].ok && results[1].ok && results[2].ok) {
-        expect(results[0].data).toBe(results[1].data);
-        expect(results[1].data).toBe(results[2].data);
-      }
+      const instances = results.map((result) => (result.ok ? result.data : result.error));
+      expect(instances[0]).toBeInstanceOf(CacheService);
+      expect(instances[1]).toBe(instances[0]);
+      expect(instances[2]).toBe(instances[0]);
 
       // Only one client should have been created
       expect(mockCreateClient).toHaveBeenCalledTimes(1);
@@ -378,14 +355,7 @@ describe("@formbricks/cache factory", () => {
 
       // Call should fail
       const result = await getCacheService();
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        // The error should be a simple error object from createRedisClientFromEnv
-        expect(result.error.code).toBe(ErrorCode.RedisConnectionError);
-        expect(typeof result.error).toBe("object");
-        expect(result.error).toHaveProperty("code");
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
 
       expect(mockClient.connect).toHaveBeenCalledTimes(1);
     });
@@ -407,13 +377,7 @@ describe("@formbricks/cache factory", () => {
 
       // Call should fail with connection error
       const result = await getCacheService();
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        // The error should be a simple error object from createRedisClientFromEnv
-        expect(result.error.code).toBe(ErrorCode.RedisConnectionError);
-        expect(typeof result.error).toBe("object");
-        expect(result.error).toHaveProperty("code");
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
       await vi.waitFor(() =>
         expect(logger.error).toHaveBeenCalledWith(
           { name: "AggregateError", causes: [{ name: "Error", code: "ECONNRESET" }] },

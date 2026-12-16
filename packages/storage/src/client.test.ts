@@ -58,11 +58,7 @@ describe("client.ts", () => {
         forcePathStyle: mockConstants.S3_FORCE_PATH_STYLE,
       });
 
-      expect(client.ok).toBe(true);
-
-      if (client.ok) {
-        expect(client.data).toBeDefined();
-      }
+      expect(client).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should create S3 client with endpoint URL", async () => {
@@ -87,11 +83,7 @@ describe("client.ts", () => {
         forcePathStyle: true,
       });
 
-      expect(client.ok).toBe(true);
-
-      if (client.ok) {
-        expect(client.data).toBeDefined();
-      }
+      expect(client).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should create S3 client when access key is missing (IAM role authentication)", async () => {
@@ -111,10 +103,7 @@ describe("client.ts", () => {
         forcePathStyle: mockConstants.S3_FORCE_PATH_STYLE,
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeDefined();
-      }
+      expect(result).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should create S3 client when secret key is missing (IAM role authentication)", async () => {
@@ -134,10 +123,7 @@ describe("client.ts", () => {
         forcePathStyle: mockConstants.S3_FORCE_PATH_STYLE,
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeDefined();
-      }
+      expect(result).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should create S3 client when both credentials are missing (IAM role authentication)", async () => {
@@ -158,10 +144,7 @@ describe("client.ts", () => {
         forcePathStyle: mockConstants.S3_FORCE_PATH_STYLE,
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeDefined();
-      }
+      expect(result).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should create S3 client when credentials are empty strings (IAM role authentication)", async () => {
@@ -182,10 +165,7 @@ describe("client.ts", () => {
         forcePathStyle: mockConstants.S3_FORCE_PATH_STYLE,
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeDefined();
-      }
+      expect(result).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should create S3 client when mixed empty and undefined credentials (IAM role authentication)", async () => {
@@ -206,10 +186,7 @@ describe("client.ts", () => {
         forcePathStyle: mockConstants.S3_FORCE_PATH_STYLE,
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeDefined();
-      }
+      expect(result).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should create S3 client when region is missing (uses AWS SDK defaults)", async () => {
@@ -232,10 +209,7 @@ describe("client.ts", () => {
         forcePathStyle: mockConstants.S3_FORCE_PATH_STYLE,
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeDefined();
-      }
+      expect(result).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should create S3 client with only bucket name (minimal config for IAM roles)", async () => {
@@ -258,10 +232,7 @@ describe("client.ts", () => {
         forcePathStyle: false,
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeDefined();
-      }
+      expect(result).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should return error when bucket name is missing", async () => {
@@ -275,10 +246,7 @@ describe("client.ts", () => {
 
       const result = createS3ClientFromEnv();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should handle empty endpoint URL", async () => {
@@ -302,10 +270,7 @@ describe("client.ts", () => {
         forcePathStyle: mockConstants.S3_FORCE_PATH_STYLE,
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeDefined();
-      }
+      expect(result).toEqual({ ok: true, data: expect.anything() as unknown });
     });
 
     test("should return unknown error when S3Client constructor throws", async () => {
@@ -323,10 +288,7 @@ describe("client.ts", () => {
 
       const result = createS3ClientFromEnv();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "unknown" } });
     });
   });
 
