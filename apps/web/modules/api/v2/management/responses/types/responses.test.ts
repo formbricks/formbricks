@@ -42,6 +42,13 @@ describe("ZResponseOutput", () => {
     },
   };
 
+  test("documents meta as open, since reads return the stored column as it is", () => {
+    const { schema } = createSchema(ZResponseOutput, { io: "output" });
+    const meta = (schema as { properties: Record<string, { additionalProperties?: unknown }> }).properties
+      .meta;
+    expect(meta.additionalProperties).not.toBe(false);
+  });
+
   test("accepts what the API returns for a stored response", () => {
     expect(ZResponseOutput.partial().safeParse(storedResponse).success).toBe(true);
   });

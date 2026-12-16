@@ -24,7 +24,8 @@ export type TGetUsersFilter = z.infer<typeof ZGetUsersFilter>;
 const requestNameOpenApiMeta = {
   override: { pattern: String.raw`^\s*[\p{L}\p{M},.&()\d'-][\p{L}\p{M} ',.&()\d-]*\s*$` },
 };
-// `canAssignOrganizationRole` refuses dashboard_viewer to API keys (403), so the request enum leaves it out.
+// `assertCanAssignRole` never enables dashboard_viewer on the `managementApi` channel, so the route answers 403
+// for it; the request enum leaves it out.
 const requestRoleOpenApiMeta = {
   override: { enum: ZUser.shape.role.options.filter((role) => role !== "dashboard_viewer") },
 };

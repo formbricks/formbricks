@@ -35,10 +35,16 @@ describe("refineWorkspaceIdOrAlias", () => {
     expect(ZBody.safeParse(body).success).toBe(true);
   });
 
-  test.each([null, 7, ""])("discards a %j alias rather than coercing it", (environmentId) => {
+  test.each([7, ""])("discards a %j alias rather than coercing it", (environmentId) => {
     const result = ZBody.safeParse({ workspaceId: "clxx1234567890abcdefghijk", environmentId });
     expect(result.success).toBe(true);
-    expect(result.data?.environmentId ?? undefined).toBeUndefined();
+    expect(result.data?.environmentId).toBeUndefined();
+  });
+
+  test("keeps a null alias as null, which reads as absent", () => {
+    const result = ZBody.safeParse({ workspaceId: "clxx1234567890abcdefghijk", environmentId: null });
+    expect(result.success).toBe(true);
+    expect(result.data?.environmentId).toBeNull();
   });
 
   test.each([null, 7, ""])("rejects a body whose only ID is a %j alias", (environmentId) => {

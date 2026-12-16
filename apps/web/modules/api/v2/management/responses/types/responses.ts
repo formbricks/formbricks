@@ -42,7 +42,9 @@ export type TGetResponsesFilter = z.infer<typeof ZGetResponsesFilter>;
  */
 export const ZResponseOutput = ZResponse.extend({
   endingId: z.string().nullable().describe("The ID of the ending"),
-  meta: ZResponseMeta.describe("The meta data of the response"),
+  // Loose: reads return the stored Json column as it is, and older rows may carry keys the schema has since lost.
+  // oxlint-disable-next-line formbricks/no-loose-schema -- documents a read for OpenAPI only; never parses a write
+  meta: ZResponseMeta.loose().describe("The meta data of the response"),
 });
 
 export const ZResponseInput = ZResponse.pick({

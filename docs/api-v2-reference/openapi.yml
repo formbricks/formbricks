@@ -911,7 +911,7 @@ paths:
                               type: string
                             openedByCreativeName:
                               type: string
-                          additionalProperties: false
+                          additionalProperties: {}
                           description: The meta data of the response
                         contactAttributes:
                           anyOf:
@@ -1290,7 +1290,7 @@ paths:
                             type: string
                           openedByCreativeName:
                             type: string
-                        additionalProperties: false
+                        additionalProperties: {}
                         description: The meta data of the response
                       contactAttributes:
                         anyOf:
@@ -1528,7 +1528,7 @@ paths:
                             type: string
                           openedByCreativeName:
                             type: string
-                        additionalProperties: false
+                        additionalProperties: {}
                         description: The meta data of the response
                       contactAttributes:
                         anyOf:
@@ -1774,7 +1774,7 @@ paths:
                             type: string
                           openedByCreativeName:
                             type: string
-                        additionalProperties: false
+                        additionalProperties: {}
                         description: The meta data of the response
                       contactAttributes:
                         anyOf:
@@ -2011,7 +2011,7 @@ paths:
                             type: string
                           openedByCreativeName:
                             type: string
-                        additionalProperties: false
+                        additionalProperties: {}
                         description: The meta data of the response
                       contactAttributes:
                         anyOf:
@@ -6074,7 +6074,7 @@ components:
               type: string
             openedByCreativeName:
               type: string
-          additionalProperties: false
+          additionalProperties: {}
           description: The meta data of the response
         contactAttributes:
           anyOf:
