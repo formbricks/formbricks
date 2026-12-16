@@ -736,11 +736,10 @@ const getIsQuotasEnabledForWorkspace = async (workspaceId: string): Promise<bool
 };
 
 /**
- * ENG-6934: the blocks a save writes, when the quotas' matrix conditions have to follow a row or column
- * reorder in them: the save writes blocks with a matrix element and the workspace is licensed for quotas,
- * as every other quota write is. Resolved outside the transaction.
+ * ENG-6934: the blocks to sync into the quotas' matrix conditions, or undefined when the save writes no
+ * matrix element or the workspace isn't licensed for quotas. Resolved outside the transaction.
  */
-const getQuotaMatrixBlocks = async (
+const blocksNeedingQuotaMatrixSync = async (
   blocks: unknown,
   workspaceId: string
 ): Promise<readonly unknown[] | undefined> =>
@@ -1563,7 +1562,7 @@ export const updateSurveyInternal = async (
 
     data = buildSurveyWriteData({ data, updatedSurvey, currentSurvey, customCssWrite });
 
-    const quotaMatrixBlocks = await getQuotaMatrixBlocks(data.blocks, currentSurvey.workspaceId);
+    const quotaMatrixBlocks = await blocksNeedingQuotaMatrixSync(data.blocks, currentSurvey.workspaceId);
 
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {

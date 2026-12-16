@@ -79,6 +79,7 @@ describe("getUserLocale", () => {
   });
 
   test("returns undefined for a stored locale the app does not support, so callers fall back", async () => {
+    // Typed `string`, not a locale literal: the column only holds supported locales, and this row is a corrupt one.
     const unsupportedLocale: string = "xx-XX";
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ locale: unsupportedLocale } as Awaited<
       ReturnType<typeof prisma.user.findUnique>
