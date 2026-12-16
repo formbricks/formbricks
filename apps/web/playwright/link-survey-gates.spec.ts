@@ -1,4 +1,4 @@
-import { type Request, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { createUserWithApiKey } from "./utils/api-key";
@@ -56,30 +56,12 @@ test.describe("Link survey gates", () => {
     const firstDigit = page.getByRole("textbox", { name: "Digit 1 of 4" });
 
     await test.step("a wrong PIN is refused, and so is a response posted without one", async () => {
-      // The gate is server-rendered, so its boxes show before they hydrate, and digits typed into them
-      // before that never reach React: no check is sent. Retyped until one is, then read its answer.
-      const verifications: Request[] = [];
-      const onRequest = (request: Request) => {
-        if (request.url().includes("/api/internal/link-survey-pin-verifications"))
-          verifications.push(request);
-      };
-      page.on("request", onRequest);
-      try {
-        await expect(async () => {
-          if (verifications.length === 0) {
-            await firstDigit.click({ timeout: 3_000 });
-            await page.keyboard.type("9999");
-          }
-          await expect.poll(() => verifications.length, { timeout: 5_000 }).toBeGreaterThan(0);
-        }).toPass({ timeout: 30_000 });
-      } finally {
-        page.off("request", onRequest);
-      }
-      // One check only: a retype never follows a sent one, so the survey's wrong-PIN budget isn't spent.
-      expect(verifications).toHaveLength(1);
-      const verification = await verifications[0].response();
-      expect(verification, "The PIN check got no response").not.toBeNull();
-      expect(verification?.status()).toBeGreaterThanOrEqual(400);
+      const verification = page.waitForResponse((response) =>
+        response.url().includes("/api/internal/link-survey-pin-verifications")
+      );
+      await firstDigit.click();
+      await page.keyboard.type("9999");
+      expect((await verification).status()).toBeGreaterThanOrEqual(400);
       await expect(answerBox(page, question)).toHaveCount(0);
 
       expect(

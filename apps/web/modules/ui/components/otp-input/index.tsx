@@ -1,9 +1,10 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Input } from "@/modules/ui/components/input";
 import { getPastedCode } from "./pasted-code";
 import { getTabbableIndex } from "./tabbable-index";
+import { useCodeTypedBeforeHydration } from "./typed-before-hydration";
 
 export type OTPInputProps = {
   readonly value: string;
@@ -31,6 +32,10 @@ export const OTPInput = ({
   "aria-describedby": ariaDescribedBy,
 }: OTPInputProps) => {
   const { t } = useTranslation();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useCodeTypedBeforeHydration(containerRef, value, valueLength, onChange);
+
   const valueItems = useMemo(() => {
     const valueArray = value.split("");
     const items: Array<string> = [];
@@ -164,7 +169,7 @@ export const OTPInput = ({
     // which overflows the auth card below 375px and by 56px on a 320px screen (ENG-2428).
     // Kept as a flex row of direct children because the focus handlers walk
     // nextElementSibling/previousElementSibling.
-    <div className={cn("flex w-full justify-center gap-1.5 sm:gap-2", containerClassName)}>
+    <div ref={containerRef} className={cn("flex w-full justify-center gap-1.5 sm:gap-2", containerClassName)}>
       {valueItems.map((digit, idx) => (
         <Input
           key={idx}
