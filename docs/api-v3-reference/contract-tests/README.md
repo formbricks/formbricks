@@ -76,8 +76,10 @@ Three things to know before reading the result:
   `contact-attribute-keys` and `segments` (the Contacts entitlement), are entitlement-gated. Without
   `ENTERPRISE_LICENSE_KEY` they answer a documented 403, so the run stays green but tests those
   operations shallowly. A licence is necessary but not sufficient: it also has to _grant_ the
-  feature. CI's key grants `contacts` and not `workflows` (ENG-2553), so the 13 workflow operations
-  are shallow there too — the job's post-boot probe says which state you are in on every run.
+  feature. Trusted CI uses the staging `DEVELOPMENT_LICENSE_KEY` when configured and supported
+  by the checked-out app. The Workflows probe then requires HTTP 200. Older heads and runs
+  without that secret use the existing `ENTERPRISE_LICENSE_KEY` when available (ENG-2553).
+  In this fallback mode and on forks, a Workflows 403 produces a warning.
 - **Chart and dashboard endpoints need the Dashboards feature.** `db:seed:contract` seeds a Feedback
   Dataset assigned to the seed workspace, charts, dashboards and widgets — one disposable victim per
   mutating operation, with layouts and the save's `expectedUpdatedAt` pinned so each answers its success

@@ -10,6 +10,7 @@ import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 const StylingAppearanceContext = createContext<TStylingAppearance>("light");
 
@@ -78,20 +79,25 @@ export const PreviewAppearanceSwitch = ({
           ["dark", MoonIcon, t("workspace.look.appearance_dark")],
         ] as const
       ).map(([value, Icon, label]) => (
-        <button
-          key={value}
-          type="button"
-          aria-label={label}
-          aria-pressed={appearance === value}
-          title={label}
-          className={cn(
-            "flex cursor-pointer items-center justify-center rounded-full text-slate-700",
-            optionClassName,
-            appearance === value && "bg-slate-200"
-          )}
-          onClick={() => onChange(value)}>
-          <Icon className="size-4" aria-hidden />
-        </button>
+        <TooltipProvider key={value}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={label}
+                aria-pressed={appearance === value}
+                className={cn(
+                  "flex cursor-pointer items-center justify-center rounded-full text-slate-700",
+                  optionClassName,
+                  appearance === value && "bg-slate-200"
+                )}
+                onClick={() => onChange(value)}>
+                <Icon className="size-4" aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       ))}
     </div>
   );

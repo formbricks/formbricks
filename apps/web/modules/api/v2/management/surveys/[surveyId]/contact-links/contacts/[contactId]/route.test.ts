@@ -31,7 +31,7 @@ const authentication = { apiKeyId: "key-1", type: "apiKey" };
 /** A key's permission, as `can` answers it: "read" holds read actions only, "write" holds both. */
 const grant = (level: "read" | "write") =>
   vi.mocked(can).mockImplementation(async (_actor, action) => {
-    const name = String(action);
+    const name = action;
     return name.endsWith(".read") || level === "write";
   });
 

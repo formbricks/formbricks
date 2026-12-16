@@ -116,9 +116,9 @@ export const sanitizeChartDisplay = (
 
   return {
     ...rest,
-    ...keepIf(supportsBarOrientation(chartType), "barOrientation", barOrientation || undefined),
-    ...keepIf(supportsPieDisplay(chartType), "pieDisplay", pieDisplay || undefined),
-    ...keepIf(supportsAreaDisplay(chartType), "areaDisplay", areaDisplay || undefined),
+    ...keepIf(supportsBarOrientation(chartType), "barOrientation", barOrientation ?? undefined),
+    ...keepIf(supportsPieDisplay(chartType), "pieDisplay", pieDisplay ?? undefined),
+    ...keepIf(supportsAreaDisplay(chartType), "areaDisplay", areaDisplay ?? undefined),
     ...(supportsMatrixDisplay(chartType) ? pickMatrixDisplay(config ?? {}) : {}),
     ...keepIf(supportsBarLayout(chartType), "stacked", stacked),
     ...keepIf(supportsEmptyValues(chartType), "showEmptyValues", showEmptyValues),

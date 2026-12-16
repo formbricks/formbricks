@@ -32,7 +32,7 @@ export const CalElementForm = ({
   updateElement,
   isInvalid,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: CalElementFormProps): JSX.Element => {
   const surveyLanguageCodes = extractLanguageCodes(localSurvey.languages);

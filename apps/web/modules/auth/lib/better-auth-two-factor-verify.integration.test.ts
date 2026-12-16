@@ -66,7 +66,7 @@ describe("reused authenticator codes (ENG-7599)", () => {
       verifyTotp(second, codeAt(secret)),
     ]);
 
-    expect(results.map((res) => res.status).sort()).toEqual([200, 401]);
+    expect(results.map((res) => res.status).sort((a, b) => a - b)).toEqual([200, 401]);
     expect(await prisma.session.count()).toBe(1);
   });
 
@@ -85,7 +85,7 @@ describe("reused authenticator codes (ENG-7599)", () => {
     ]);
 
     // Both decrypted the same codes, so the other loses the compare-and-swap: refused, never a 500.
-    expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+    expect(results.map((res) => res.status).sort((a, b) => a - b)).toEqual([200, 409]);
     expect(await prisma.session.count()).toBe(1);
     const { backupCodes: left } = await auth.api.viewBackupCodes({ body: { userId } });
     expect(left).toHaveLength(backupCodes.length - 1);

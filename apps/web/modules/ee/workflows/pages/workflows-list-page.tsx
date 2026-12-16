@@ -11,12 +11,12 @@ import { removeStaleFilterStorage } from "@/lib/stale-filter-storage";
 import { timeSince } from "@/lib/time";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Button } from "@/modules/ui/components/button";
+import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
 import { WorkflowListActions } from "../components/workflow-list-actions";
-import { WorkflowStatusPill } from "../components/workflow-status-pill";
 import { WorkflowTriggerTypeIcon } from "../components/workflow-trigger-type-icon";
 import { WorkflowsEmptyState } from "../components/workflows-empty-state";
 import { useTrackWorkflowListFilters } from "../hooks/use-track-workflow-list-filters";
@@ -79,7 +79,7 @@ const getWorkflowColumns = ({
     id: "status",
     header: t("common.status"),
     size: 140,
-    cell: ({ row }) => <WorkflowStatusPill status={row.original.status} />,
+    cell: ({ row }) => <StatusBadge status={row.original.status} />,
   },
   {
     id: "runs",
@@ -286,7 +286,7 @@ export const WorkflowsListPage = ({
           onClearFilters={tableState.clearFilters}
           onRowClick={(row) => router.push(`/workspaces/${workspaceId}/workflows/${row.original.id}`)}
           emptyContent={<WorkflowsEmptyState filtered={false} />}
-          hasNextPage={statusIn !== null && Boolean(hasNextPage)}
+          hasNextPage={statusIn !== null && hasNextPage}
           isFetchingNextPage={isFetchingNextPage}
           onLoadMore={() => void fetchNextPage()}
         />

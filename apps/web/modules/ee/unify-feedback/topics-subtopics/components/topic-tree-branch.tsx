@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TopicTreeZodType } from "@formbricks/api-v3-schemas";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import type { TTopicTreeView } from "../lib/topic-presentation";
 import type { TTopicEditSelection } from "./topic-edit-dialog";
 import { TopicRowMenu } from "./topic-row-menu";
@@ -70,14 +71,15 @@ const TopicTreeRow = (props: Readonly<TBranchProps & { id: string }>) => {
           onClick={() => onToggle(id)}>
           <ChevronRightIcon className={cn(isOpen && "rotate-90")} />
         </Button>
-        <Button
-          variant="ghost"
-          className="h-auto min-w-0 flex-1 justify-start py-1 text-left whitespace-normal"
-          aria-pressed={selected}
-          title={model.paths.get(id)}
-          onClick={() => onSelect(id)}>
-          <span className="break-words">{node.label}</span>
-        </Button>
+        <TooltipRenderer tooltipContent={model.paths.get(id)} triggerClass="flex min-w-0 flex-1">
+          <Button
+            variant="ghost"
+            className="h-auto min-w-0 flex-1 justify-start py-1 text-left whitespace-normal"
+            aria-pressed={selected}
+            onClick={() => onSelect(id)}>
+            <span className="break-words">{node.label}</span>
+          </Button>
+        </TooltipRenderer>
         {!preview && (
           <span className="shrink-0 text-xs text-slate-500">
             {recordCounts?.get(id)?.toLocaleString() ?? "—"}

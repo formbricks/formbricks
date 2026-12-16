@@ -99,6 +99,7 @@ export const isSecureWebhookCall = (req: Request, allowPlainHttp: boolean): bool
   if (allowPlainHttp || LOCAL_HOSTNAMES.has(url.hostname)) return true;
 
   const forwarded = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty forwarded protocol falls back to the URL's
   const scheme = forwarded || url.protocol.replace(/:$/, "");
   return scheme === "https";
 };

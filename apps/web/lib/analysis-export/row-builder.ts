@@ -831,7 +831,7 @@ export const createAnalysisRowBuilder = ({
   const { claim, claimEmbedded } = createNameRegistry();
   const responseColumns = buildResponseColumns({
     fields,
-    isVerifyEmailEnabled: !!inputSurvey.isVerifyEmailEnabled,
+    isVerifyEmailEnabled: inputSurvey.isVerifyEmailEnabled,
     isQuotasAllowed,
     timeZone,
     claim,

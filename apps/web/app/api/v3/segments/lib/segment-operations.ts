@@ -205,7 +205,11 @@ const targetsUnwritableSurveys = async (
   client?: Prisma.TransactionClient
 ): Promise<boolean> => {
   const nestingSurveyIds = filtersChange ? await getSurveyIdsTargetedThroughNesting(stored.id, client) : [];
-  return hasUnwritableTargetedSurveys([...new Set([...stored.surveys, ...nestingSurveyIds])], writer);
+  const targeted = [...new Set([...stored.surveys, ...nestingSurveyIds])];
+  // ENG-7797: under the write's locks the survey lookups read through its transaction too.
+  return client
+    ? hasUnwritableTargetedSurveys(targeted, writer, client)
+    : hasUnwritableTargetedSurveys(targeted, writer);
 };
 
 /** ADR 0035: a 409 naming the current `updatedAt` when the caller's precondition no longer holds. */

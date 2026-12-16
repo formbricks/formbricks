@@ -276,8 +276,8 @@ describe("getConditionOperatorOptions", () => {
   });
 
   test("a boolean field gets equality only", () => {
-    expect(operatorsFor("is_trial").toSorted()).toStrictEqual(
-      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted()
+    expect(operatorsFor("is_trial").toSorted((a, b) => String(a).localeCompare(String(b)))).toStrictEqual(
+      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted((a: string, b: string) => a.localeCompare(b))
     );
   });
 
@@ -557,8 +557,12 @@ describe("a calculated true/false field (ENG-6973)", () => {
   test("a condition on it compares by True / False, with no free text", () => {
     const variableCondition = condition({ type: "variable", value: "qualified" });
 
-    expect(operatorValues(getConditionOperatorOptions(variableCondition, withBoolean, t)).toSorted()).toEqual(
-      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted()
+    expect(
+      operatorValues(getConditionOperatorOptions(variableCondition, withBoolean, t)).toSorted((a, b) =>
+        String(a).localeCompare(String(b))
+      )
+    ).toEqual(
+      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted((a: string, b: string) => a.localeCompare(b))
     );
     const props = getMatchValueProps(variableCondition, withBoolean, t);
     expect(props.showInput).toBe(false);
@@ -650,6 +654,40 @@ describe("getMatchValueProps for an element operand", () => {
               shuffleOption: "none",
             },
             {
+              id: "q_retired",
+              type: TSurveyElementTypeEnum.MultipleChoiceMulti,
+              headline: { default: "Pick some" },
+              required: false,
+              choices: [
+                { id: "r1", label: { default: "Alpha" } },
+                { id: "r2", label: { default: "Beta" }, hidden: true },
+              ],
+              shuffleOption: "none",
+            },
+            {
+              id: "q_pictures",
+              type: TSurveyElementTypeEnum.PictureSelection,
+              headline: { default: "Pick a picture" },
+              required: false,
+              allowMulti: false,
+              choices: [
+                { id: "p1", imageUrl: "https://example.com/1.png" },
+                { id: "p2", imageUrl: "https://example.com/2.png", hidden: true },
+              ],
+            },
+            {
+              id: "q_grid",
+              type: TSurveyElementTypeEnum.Matrix,
+              headline: { default: "Rate each" },
+              required: false,
+              rows: [{ id: "row1", label: { default: "Speed" } }],
+              columns: [
+                { id: "col1", label: { default: "Good" } },
+                { id: "col2", label: { default: "Bad" }, hidden: true },
+              ],
+              shuffleOption: "none",
+            },
+            {
               id: "q_when",
               type: TSurveyElementTypeEnum.Date,
               headline: { default: "When?" },
@@ -705,6 +743,45 @@ describe("getMatchValueProps for an element operand", () => {
     expect(groupNamed(propsForElement("q_choice").options, "common.choices")?.options).toEqual([
       { label: "Alpha", value: "c1", meta: { type: "static" } },
       { label: "Beta", value: "c2", meta: { type: "static" } },
+    ]);
+  });
+
+  test("a Hidden choice stays in the list, marked Hidden, with its id, order and label (ENG-7035)", () => {
+    // No respondent can pick a Hidden option, so a condition on it looks like any other but matches
+    // nobody. It stays listed, not dropped: a condition saved before the option was hidden still has
+    // to show its value. Only the badge tells it apart; `meta.type` is what gets stored.
+    expect(groupNamed(propsForElement("q_retired").options, "common.choices")?.options).toEqual([
+      { label: "Alpha", value: "r1", meta: { type: "static" } },
+      { label: "Beta", value: "r2", meta: { type: "static", badge: "common.hidden" } },
+    ]);
+  });
+
+  test("unhiding the choice drops the badge and leaves the option as it was", () => {
+    const unhidden = withElements();
+    const retired = unhidden.blocks[0].elements.find((element) => element.id === "q_retired");
+    if (retired?.type !== TSurveyElementTypeEnum.MultipleChoiceMulti) throw new Error("fixture changed");
+    retired.choices[1].hidden = false;
+
+    const props = getMatchValueProps(condition({ type: "element", value: "q_retired" }), unhidden, t);
+    expect(groupNamed(props.options, "common.choices")?.options).toEqual([
+      { label: "Alpha", value: "r1", meta: { type: "static" } },
+      { label: "Beta", value: "r2", meta: { type: "static" } },
+    ]);
+  });
+
+  test("a Hidden picture choice and a Hidden matrix column are marked the same way", () => {
+    // Hidden applies to every item a respondent picks from (ZOptionVisibility), so the other two
+    // static value lists mark it too.
+    const pictures = groupNamed(propsForElement("q_pictures").options, "common.choices")?.options;
+    expect(pictures?.map((option) => [option.value, option.meta])).toEqual([
+      ["p1", { type: "static" }],
+      ["p2", { type: "static", badge: "common.hidden" }],
+    ]);
+
+    const columns = groupNamed(propsForElement("q_grid").options, "common.choices")?.options;
+    expect(columns).toEqual([
+      { label: "Good", value: "0", meta: { type: "static" } },
+      { label: "Bad", value: "1", meta: { type: "static", badge: "common.hidden" } },
     ]);
   });
 });

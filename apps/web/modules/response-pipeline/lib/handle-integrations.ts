@@ -138,7 +138,7 @@ const processDataForIntegration = async (
   }
   if (includeContactAttributes && data.response.contactAttributes) {
     Object.entries(data.response.contactAttributes).forEach(([key, value]) => {
-      responses.push(String(value));
+      responses.push(value);
       elements.push(`person.${key}`);
     });
   }

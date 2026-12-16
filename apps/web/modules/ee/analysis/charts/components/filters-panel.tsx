@@ -82,9 +82,10 @@ const isBooleanPick = (field: string, operator: string): boolean =>
   isExactMatchOperator(operator) && getFilterFieldType(field) === "boolean";
 
 /**
- * Chart filters drawn with the same `ConditionsEditor` as survey logic and quotas: connector
- * gutter, per-row menu (add below, remove, duplicate, create group), nested groups. Only the value
- * control is chart-specific — date picker, stored-value lookup, or a plain input.
+ * Chart filters drawn with the same `ConditionsEditor` as survey logic and quotas, led by "Where"
+ * (a filter, not a rule): and/or select, per-row remove and menu (add below, duplicate, create group),
+ * nested groups. Only the value control is chart-specific — date picker, stored-value lookup, or a
+ * plain input.
  */
 export function FiltersPanel({
   filters,
@@ -267,6 +268,8 @@ export function FiltersPanel({
     getDefaultOperator: () => "equals",
     formatLeftOperandValue: (condition) => condition.leftOperand.value,
     renderValueInput,
+    leftOperandPlaceholder: t("workspace.analysis.charts.field"),
+    leftOperandSearchPlaceholder: t("common.search_fields"),
   };
 
   const callbacks: TConditionsEditorCallbacks = {
@@ -291,6 +294,7 @@ export function FiltersPanel({
         conditions={toConditionGroup(shownFilters, filterLogic)}
         config={config}
         callbacks={callbacks}
+        lead="where"
       />
     </div>
   );

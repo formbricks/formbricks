@@ -236,6 +236,12 @@ vi.mock("@/modules/response-pipeline/lib/process-response-pipeline-job", () => (
   processResponsePipelineJob: mockProcessResponsePipelineJob,
 }));
 
+// The real module pulls in the workflow runner's module graph, which dominated the cold first import of
+// `lib/jobs/recurring-registrations` and timed out the first test on a loaded runner (ENG-7835).
+vi.mock("@/modules/ee/workflows/lib/runner/deliver-http-request-job", () => ({
+  processWorkflowHttpRequestDeliveryJob: vi.fn(),
+}));
+
 vi.mock("@/modules/survey/scheduling/lib/process-survey-scheduling-job", () => ({
   processSurveySchedulingJob: mockProcessSurveySchedulingJob,
 }));

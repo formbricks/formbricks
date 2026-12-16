@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { type TResponseFilterCriteria } from "@formbricks/types/responses";
 import { type TSurvey } from "@formbricks/types/surveys/types";
+import { OptionsType } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/response-filter-options";
 import { getFormattedFilters } from "@/app/lib/surveys/surveys";
 import { resetDb } from "@/integration/reset-db";
 import { applyIngestContractToResponseData } from "@/lib/response/ingest";
@@ -100,12 +101,12 @@ const filterCriteria = (
       responseStatuses: [],
       filter: [
         {
-          elementType: { type: "Hidden Fields", label: "Flag", id: STORAGE_KEY },
+          elementType: { type: OptionsType.HIDDEN_FIELDS, label: "Flag", id: STORAGE_KEY },
           filterType: { filterValue, filterComboBoxValue },
         },
       ],
     },
-    {}
+    { from: undefined }
   );
 
 const findResponseIds = async (survey: TSurvey, filterValue: string, value: string): Promise<string[]> => {

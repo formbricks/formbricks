@@ -65,7 +65,7 @@ export const ArchiveFeedbackDirectory = ({
           tooltipContent={t("workspace.settings.feedback_directories.archive_not_allowed")}
           className="w-auto">
           <Button
-            variant="destructive"
+            variant="secondary"
             type="button"
             className="w-auto"
             disabled={!isOwnerOrManager}
@@ -81,7 +81,9 @@ export const ArchiveFeedbackDirectory = ({
             <DialogHeader>
               <div className="flex items-center gap-2">
                 <CircleAlert className="size-4" />
-                <DialogTitle>{t("workspace.settings.feedback_directories.archive_directory")}</DialogTitle>
+                <DialogTitle>
+                  {t("workspace.settings.feedback_directories.archive_directory_question")}
+                </DialogTitle>
               </div>
             </DialogHeader>
 
@@ -96,7 +98,7 @@ export const ArchiveFeedbackDirectory = ({
                 disabled={isArchiving}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="destructive" onClick={handleArchive} loading={isArchiving}>
+              <Button onClick={handleArchive} loading={isArchiving}>
                 {t("workspace.settings.feedback_directories.archive")}
               </Button>
             </DialogFooter>

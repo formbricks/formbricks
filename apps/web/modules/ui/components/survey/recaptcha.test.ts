@@ -73,7 +73,9 @@ describe("loadRecaptchaScript", () => {
 
     const appendChildSpy = vi.spyOn(document.head, "appendChild").mockImplementation((element: Node) => {
       const script = element as HTMLScriptElement;
-      setTimeout(() => script.onload?.(new Event("load")), 0);
+      setTimeout(() => {
+        script.onload?.(new Event("load"));
+      }, 0);
       return element;
     });
 
@@ -86,7 +88,9 @@ describe("loadRecaptchaScript", () => {
 
     vi.spyOn(document.head, "appendChild").mockImplementation((element: Node) => {
       const script = element as HTMLScriptElement;
-      setTimeout(() => script.onerror?.(new Event("error")), 0);
+      setTimeout(() => {
+        script.onerror?.(new Event("error"));
+      }, 0);
       return element;
     });
 

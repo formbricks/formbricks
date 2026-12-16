@@ -79,7 +79,6 @@ export const EmailTab = ({ surveyId, email }: EmailTabProps) => {
             onRetry={() => void emailEmbed.refetch()}
           />
           <Button
-            title={t("workspace.surveys.share.send_email.send_preview_email")}
             aria-label={t("workspace.surveys.share.send_email.send_preview_email")}
             onClick={() => sendPreviewEmail()}
             className="shrink-0">
@@ -101,7 +100,6 @@ export const EmailTab = ({ surveyId, email }: EmailTabProps) => {
             {emailHtml}
           </CodeBlock>
           <Button
-            title={t("workspace.surveys.share.send_email.copy_embed_code")}
             aria-label={t("workspace.surveys.share.send_email.copy_embed_code")}
             onClick={async () => {
               if (await copyToClipboard(emailHtml)) {

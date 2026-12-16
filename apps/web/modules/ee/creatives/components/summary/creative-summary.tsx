@@ -23,12 +23,12 @@ import { useCreativeStatusChange } from "../../hooks/use-creative-status-change"
 import { useCreativeStats } from "../../hooks/use-creative-summary";
 import type { TCreativeResource } from "../../lib/editor-form";
 import { getCreativeEditPath } from "../../lib/paths";
-import { getSummaryStatusControl, isWaitingForStart } from "../../lib/summary";
+import { canChangeCreativeStatus } from "../../lib/summary";
 import { getUiLocale } from "../../lib/ui-locale";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
 import { CreativeSummaryStatsSkeleton } from "../skeletons";
-import { CreativeStatusDropdown } from "./creative-status-dropdown";
+import { CreativeStatusAction } from "./creative-status-action";
 import { CreativeSummaryStats } from "./creative-summary-stats";
 import { StatsRangeFilter } from "./stats-range-filter";
 
@@ -55,7 +55,7 @@ const CreativeFacts = ({ creative }: Readonly<{ creative: TCreativeResource }>) 
           <span className="truncate">{destination.url}</span>
         </span>
       )}
-      {(schedule.startAt || schedule.endAt) && (
+      {(Boolean(schedule.startAt) || Boolean(schedule.endAt)) && (
         <span className="inline-flex items-center gap-1.5">
           <CalendarClockIcon className="size-4 text-slate-400" aria-hidden="true" />
           {schedule.startAt ? formatAt(schedule.startAt) : t("workspace.creatives.editor.starts_placeholder")}
@@ -98,7 +98,7 @@ export const CreativeSummary = ({
     }
   };
 
-  const statusControl = getSummaryStatusControl(creative, isReadOnly);
+  const canChangeStatus = canChangeCreativeStatus(creative, isReadOnly);
   const state = { status: creative.displayStatus, reason: creative.displayStatusReason };
 
   let body: ReactNode;
@@ -126,22 +126,17 @@ export const CreativeSummary = ({
             <span className="min-w-0 truncate">
               {creative.name || t("workspace.creatives.untitled_creative")}
             </span>
+            <CreativeStatusPill state={state} size="normal" />
           </span>
         }
         cta={
           <div className="flex shrink-0 items-center gap-x-1.5">
-            {statusControl.kind === "select" ? (
-              <CreativeStatusDropdown
-                value={statusControl.value}
-                options={statusControl.options}
-                state={state}
-                // oxlint-disable-next-line react/purity -- the label reflects the clock as of this render, on purpose
-                isWaitingForStart={isWaitingForStart(creative.schedule, new Date())}
-                disabled={statusChange.isPending}
+            {canChangeStatus && (
+              <CreativeStatusAction
+                creative={creative}
+                loading={statusChange.isPending}
                 onChange={statusChange.changeStatus}
               />
-            ) : (
-              <CreativeStatusPill state={state} />
             )}
             <IconBar
               actions={[

@@ -30,7 +30,7 @@ export const SurveyBgSelectorTab = ({
   bg,
   workspaceId,
   isUnsplashConfigured,
-  isStorageConfigured = true,
+  isStorageConfigured,
   imageUpload,
 }: SurveyBgSelectorTabProps) => {
   const [activeTab, setActiveTab] = useState(bgType || "color");

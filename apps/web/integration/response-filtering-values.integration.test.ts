@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { type TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
+import { type TResponse } from "@formbricks/types/responses";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import { resetDb } from "@/integration/reset-db";
 import { type TResponseFilteringValues, getSurveyFilteringValues } from "@/lib/response/filtering-values";
@@ -98,7 +99,8 @@ const readEveryResponse = async (survey: TSurvey) => {
       contactAttributes: true,
     },
   });
-  const rows = responses as unknown as TEmbeddedValueResponse[];
+  const rows = responses as unknown as (TEmbeddedValueResponse &
+    Pick<TResponse, "contactAttributes" | "data" | "meta">)[];
   return {
     contactAttributes: getResponseContactAttributes(rows),
     meta: getResponseMeta(rows),
