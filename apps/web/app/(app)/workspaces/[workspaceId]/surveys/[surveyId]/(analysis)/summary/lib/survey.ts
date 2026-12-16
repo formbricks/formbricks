@@ -25,6 +25,13 @@ const SURVEY_RESET_TRANSACTION_TIMEOUT_MS = 120_000;
  */
 const RESET_DELETE_BATCH_SIZE = 500;
 
+/**
+ * A response's position in the reset's keyset order. `createdAt` is the column's text form: a
+ * `timestamp(3)` read back as text and bound with a cast round-trips exactly, whatever the session's time
+ * zone (the driver adapter relabels timestamps, see `lib/utils/database-clock.ts`).
+ */
+type TResetCursor = { createdAt: string; id: string };
+
 type TResetSurvey = {
   workspaceId: string;
   organizationId: string;
@@ -39,8 +46,11 @@ type TResetSurvey = {
  * (and cleaned up) by it or survives it, files included. The audit is matched by id because
  * `OutboundEmailAudit.responseId` has no foreign key, so it outlives the row.
  *
- * The responses go in batches, until a batch deletes nothing: a batch can come back short when a
- * concurrent delete removed some of the rows it picked, so a short batch is not the last one.
+ * The responses go in batches, paged by a `(createdAt, id)` keyset on `@@index([surveyId, createdAt, id])`:
+ * the rows earlier batches deleted stay in that index until the transaction commits, so re-reading from
+ * the start would walk past all of them on every batch. A batch that comes back short or empty because a
+ * concurrent delete took its rows is not the end: the reset stops only once no response is left past the
+ * cursor. A response committed behind the cursor survives the reset, untouched.
  *
  * The survey is held `FOR KEY SHARE` first. That conflicts with the `FOR UPDATE` a workspace,
  * organization or survey delete takes on its surveys before it marks the audit and cascades the
@@ -65,15 +75,35 @@ const deleteResetResponses = async (
 
   const responseIds: string[] = [];
   const fileUrls: string[] = [];
+  let cursor: TResetCursor | undefined;
   for (;;) {
-    const batch = await tx.$queryRaw<{ id: string; data: unknown }[]>`
-      DELETE FROM "Response"
-      WHERE "id" IN (
-        SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${RESET_DELETE_BATCH_SIZE}
+    const afterCursor = cursor
+      ? Prisma.sql`AND ("created_at", "id") > (${cursor.createdAt}::timestamp(3), ${cursor.id})`
+      : Prisma.empty;
+    // Sorted by the database, so the last row is the cursor under the same collation the keyset uses.
+    const batch = await tx.$queryRaw<(TResetCursor & { data: unknown })[]>`
+      WITH deleted AS (
+        DELETE FROM "Response"
+        WHERE "id" IN (
+          SELECT "id" FROM "Response"
+          WHERE "surveyId" = ${surveyId} ${afterCursor}
+          ORDER BY "created_at", "id"
+          LIMIT ${RESET_DELETE_BATCH_SIZE}
+        )
+        RETURNING "id", "data", "created_at"
       )
-      RETURNING "id", "data"
+      SELECT "id", "data", "created_at"::text AS "createdAt" FROM deleted ORDER BY "created_at", "id"
     `;
-    if (batch.length === 0) break;
+    const last = batch.at(-1);
+    if (!last) {
+      // Empty also when a concurrent delete removed every row this batch picked: look past them.
+      const [{ remaining }] = await tx.$queryRaw<{ remaining: boolean }[]>`
+        SELECT EXISTS (SELECT 1 FROM "Response" WHERE "surveyId" = ${surveyId} ${afterCursor}) AS "remaining"
+      `;
+      if (remaining) continue;
+      break;
+    }
+    cursor = { createdAt: last.createdAt, id: last.id };
     for (const { id, data } of batch) {
       responseIds.push(id);
       // One push per URL: spreading into one call throws past ~125k arguments, and forged answers can

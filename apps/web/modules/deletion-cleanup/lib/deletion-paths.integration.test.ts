@@ -331,6 +331,37 @@ describe("survey reset (real Postgres)", () => {
     expect(await prisma.response.count({ where: { surveyId: otherSurveyId } })).toBe(2);
   });
 
+  test("deletes a survey larger than one batch, ties on createdAt included", async () => {
+    // One createMany: every row gets the same createdAt, so the keyset pages on the id alone; the other
+    // half are spread over time so the cursor crosses timestamps too.
+    const { surveyId, otherSurveyId, responseIds } = await setup(600);
+    const base = Date.now() - 3_600_000;
+    await prisma.response.createMany({
+      data: Array.from({ length: 601 }, (_, index) => ({
+        surveyId,
+        data: {},
+        finished: true,
+        createdAt: new Date(base + Math.floor(index / 3) * 1000),
+      })),
+    });
+    const allIds = (await prisma.response.findMany({ where: { surveyId }, select: { id: true } })).map(
+      ({ id }) => id
+    );
+    expect(allIds).toHaveLength(1201);
+    expect(responseIds).toHaveLength(600);
+
+    await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).resolves.toEqual({
+      deletedResponsesCount: 1201,
+      deletedDisplaysCount: 0,
+    });
+
+    expect(await prisma.response.count({ where: { surveyId } })).toBe(0);
+    expect(await prisma.response.count({ where: { surveyId: otherSurveyId } })).toBe(2);
+    const queued = (await cleanupRows()).filter((row) => row.kind === "hubResponses");
+    expect(queued).toHaveLength(13);
+    expect(queued.flatMap((row) => row.responseIds).sort()).toEqual([...allIds].sort());
+  });
+
   test("marks the email audit of exactly the responses it deleted", async () => {
     const { surveyId, otherSurveyId, responseIds } = await setup(3);
     const [otherResponse] = await prisma.response.findMany({

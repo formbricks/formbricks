@@ -269,10 +269,7 @@ export const enqueueOrganizationDeletionCleanups = async (
 };
 
 /** Every feedback directory of the organisation: a Hub tenant that may hold the deleted data's records. */
-export const readHubTenantIds = async (
-  tx: Prisma.TransactionClient,
-  organizationId: string
-): Promise<string[]> =>
+const readHubTenantIds = async (tx: Prisma.TransactionClient, organizationId: string): Promise<string[]> =>
   (
     await tx.feedbackDirectory.findMany({
       where: { organizationId },

@@ -48,8 +48,11 @@ export const storageUrl = (fileName: string) =>
 export const scopedUrl = (elementId: string, fileName: string, survey = surveyId) =>
   storageUrl(`surveys/${survey}/elements/${elementId}/${fileName}`);
 
-/** One row as the reset's `DELETE … RETURNING "id", "data"` returns it. */
-export type TDeletedRow = { id: string; data: unknown };
+/**
+ * One row as a reset batch returns it. `createdAt` is the keyset text form; a test that doesn't look at
+ * the cursor leaves it out and `makeResetTx` fills one in.
+ */
+export type TDeletedRow = { id: string; data: unknown; createdAt?: string };
 
 export const deletedRows = (count: number, prefix = "response"): TDeletedRow[] =>
   Array.from({ length: count }, (_, index) => ({ id: `${prefix}-${index}`, data: {} }));

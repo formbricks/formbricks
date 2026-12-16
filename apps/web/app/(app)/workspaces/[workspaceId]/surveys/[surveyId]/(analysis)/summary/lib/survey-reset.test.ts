@@ -38,15 +38,29 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 const makeResetTx = ({
   survey = resetSurveyRow([fileUploadElement]),
   batches,
+  remaining = [],
   tenants = ["dir-a", "dir-b"],
 }: {
   survey?: TResetSurveyRow | null;
+  /** What each `DELETE` batch returns, in order; once they run out, a batch is empty. */
   batches: TDeletedRow[][];
+  /** What each "any response left past the cursor?" check answers, in order; then `false`. */
+  remaining?: boolean[];
   tenants?: string[];
 }) => {
-  const queryRaw = vi.fn().mockResolvedValueOnce(survey ? [survey] : []);
-  for (const batch of batches) queryRaw.mockResolvedValueOnce(batch);
-  queryRaw.mockResolvedValue([]);
+  const batchQueue = batches.map((batch) =>
+    batch.map((row) => ({ createdAt: "2026-01-01 00:00:00", ...row }))
+  );
+  const remainingQueue = [...remaining];
+  let surveyRead = false;
+  const queryRaw = vi.fn(async (strings: TemplateStringsArray) => {
+    if (!surveyRead) {
+      surveyRead = true;
+      return survey ? [survey] : [];
+    }
+    if (strings.join("?").includes("EXISTS")) return [{ remaining: remainingQueue.shift() ?? false }];
+    return batchQueue.shift() ?? [];
+  });
   let nextId = 0;
   return {
     $queryRaw: queryRaw,
@@ -70,6 +84,10 @@ const runReset = (tx: TResetTx) => {
 const queryText = (tx: TResetTx, call: number) =>
   (tx.$queryRaw.mock.calls[call][0] as unknown as string[]).join("?");
 
+/** The keyset predicate a batch ran with: its bound values, or `[]` for the first batch. */
+const cursorValues = (tx: TResetTx, call: number) =>
+  ((tx.$queryRaw.mock.calls[call] as unknown[])[2] as Prisma.Sql).values;
+
 const queuedFileKeys = (tx: TResetTx) =>
   tx.deletionCleanup.createManyAndReturn.mock.calls.flatMap(([{ data }]) =>
     (data as { fileKeys: string[] }[]).flatMap((row) => row.fileKeys)
@@ -88,26 +106,34 @@ beforeEach(() => {
 
 describe("deleteResponsesAndDisplaysForSurvey", () => {
   test("deletes in batches, then marks the audit and queues file and Hub cleanup for exactly the deleted rows", async () => {
-    const firstBatch = deletedRows(500).map((row, index) =>
-      index === 0
-        ? { ...row, data: { [fileUploadElement.id]: [scopedUrl(fileUploadElement.id, "a.png")] } }
-        : row
-    );
+    const firstBatch = deletedRows(500).map((row, index) => ({
+      ...row,
+      createdAt: `2026-01-01 00:00:${String(Math.floor(index / 10)).padStart(2, "0")}`,
+      ...(index === 0
+        ? { data: { [fileUploadElement.id]: [scopedUrl(fileUploadElement.id, "a.png")] } }
+        : {}),
+    }));
     const secondBatch = [{ id: "late-1", data: { [fileUploadElement.id]: [storageUrl("flat.png")] } }];
     const tx = makeResetTx({ batches: [firstBatch, secondBatch] });
 
     await expect(runReset(tx)).resolves.toEqual({ deletedResponsesCount: 501, deletedDisplaysCount: 2 });
 
     // KEY SHARE, not UPDATE: it waits for a workspace/organization/survey delete but never for a response
-    // insert. Then batched DELETEs whose RETURNING rows are the whole cleanup set, until one is empty.
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(4);
+    // insert. Then batched DELETEs whose RETURNING rows are the whole cleanup set, until one is empty
+    // and no response is left past the cursor.
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(5);
     expect(queryText(tx, 0)).toContain("FOR KEY SHARE OF s");
     expect(queryText(tx, 0)).not.toContain("FOR UPDATE");
     for (const call of [1, 2, 3]) {
       expect(queryText(tx, call)).toMatch(
-        /DELETE FROM "Response"[\s\S]*LIMIT \?[\s\S]*RETURNING "id", "data"/
+        /DELETE FROM "Response"[\s\S]*ORDER BY "created_at", "id"[\s\S]*LIMIT \?[\s\S]*ORDER BY "created_at", "id"/
       );
     }
+    expect(queryText(tx, 4)).toContain("EXISTS");
+    // Keyset paging: the first batch starts at the beginning, each later one after the last row returned.
+    expect(cursorValues(tx, 1)).toEqual([]);
+    expect(cursorValues(tx, 2)).toEqual(["2026-01-01 00:00:49", "response-499"]);
+    expect(cursorValues(tx, 3)).toEqual(["2026-01-01 00:00:00", "late-1"]);
 
     const deletedIds = [...firstBatch, ...secondBatch].map((row) => row.id);
     expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith({ responseIds: deletedIds }, tx);
@@ -138,7 +164,20 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
     const tx = makeResetTx({ batches: [deletedRows(2, "a"), deletedRows(1, "b")] });
 
     await expect(runReset(tx)).resolves.toMatchObject({ deletedResponsesCount: 3 });
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(4);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(5);
+  });
+
+  test("keeps deleting after an empty batch while responses remain past the cursor", async () => {
+    // A concurrent delete took every row the second batch picked; more are left behind them.
+    const tx = makeResetTx({
+      batches: [deletedRows(2, "a"), [], deletedRows(1, "b")],
+      remaining: [true],
+    });
+
+    await expect(runReset(tx)).resolves.toMatchObject({ deletedResponsesCount: 3 });
+    // survey, a, empty, check (true), b, empty, check (false)
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(7);
+    expect(cursorValues(tx, 4)).toEqual(cursorValues(tx, 2));
   });
 
   test("drains the queued files only after the transaction commits", async () => {
