@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { DashboardViewAsContext } from "./dashboard-view-as";
 import { useDashboardEmbeddedFields } from "./use-dashboard-embedded-fields";
 
 const DASHBOARD_ID = "cldb000000000000000000001";
@@ -51,6 +52,26 @@ describe("useDashboardEmbeddedFields", () => {
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(`/api/v3/dashboards/${DASHBOARD_ID}/filter-fields`);
+  });
+
+  test("reads filter fields as the member chosen by the server page", async () => {
+    fetchMock.mockResolvedValueOnce(fieldsResponse());
+    const withMember = ({ children }: Readonly<{ children: ReactNode }>) =>
+      createElement(
+        wrapper,
+        null,
+        createElement(DashboardViewAsContext.Provider, { value: "chosen" }, children)
+      );
+
+    renderHook(() => useDashboardEmbeddedFields({ dashboardId: DASHBOARD_ID, datasetIds: ["ds1"] }), {
+      wrapper: withMember,
+    });
+
+    await waitFor(() =>
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `/api/v3/dashboards/${DASHBOARD_ID}/filter-fields?viewAs=chosen`
+      )
+    );
   });
 
   test("asks nothing for a dashboard without charts", () => {

@@ -45,17 +45,8 @@ const DASHBOARDS_PATH = "/api/v3/dashboards";
 /** The query parameter View as (ENG-7484) is carried in, on the dashboard page and on its reads. */
 export const VIEW_AS_PARAM = "viewAs";
 
-/**
- * The member an Owner or Manager is viewing the dashboard as, from the page's URL, or `null`. Only the
- * dashboard reads carry it; the server refuses it on anything else. Starting or stopping View as reloads
- * the page, so no read cached for one viewer is ever shown for another.
- */
-export const getViewAsUserId = (): string | null =>
-  typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(VIEW_AS_PARAM);
-
 /** `url` with the page's View as member, if any. */
-const withViewAs = (url: string): string => {
-  const viewAs = getViewAsUserId();
+const withViewAs = (url: string, viewAs?: string | null): string => {
   if (!viewAs) return url;
   return `${url}${url.includes("?") ? "&" : "?"}${VIEW_AS_PARAM}=${encodeURIComponent(viewAs)}`;
 };
@@ -237,12 +228,14 @@ const dashboardReadParams = (
  */
 export const getDashboardChartData = async ({
   dashboardId,
+  viewAs,
   chartId,
   dateRange,
   filters,
   signal,
 }: {
   dashboardId: string;
+  viewAs?: string | null;
   chartId: string;
   dateRange?: TChartDateRangeInput;
   filters?: readonly TDashboardFilterState[];
@@ -250,9 +243,8 @@ export const getDashboardChartData = async ({
 }): Promise<TAppDashboardChartData> => {
   const search = dashboardReadParams(dateRange, filters).toString();
   const base = `${dashboardPath(dashboardId)}/charts/${encodeURIComponent(chartId)}/data`;
-  const data = await getApiData<TV3DashboardChartData>(withViewAs(search ? `${base}?${search}` : base), {
-    signal,
-  });
+  const url = withViewAs(search ? `${base}?${search}` : base, viewAs);
+  const data = await getApiData<TV3DashboardChartData>(url, { signal });
   return { ...toAppChartData(data), unfilterableFilters: data.unfilterableFilters };
 };
 
@@ -262,6 +254,7 @@ export const getDashboardChartData = async ({
  */
 export const listDashboardFilterValues = async ({
   dashboardId,
+  viewAs,
   field,
   operator,
   dateRange,
@@ -270,6 +263,7 @@ export const listDashboardFilterValues = async ({
   signal,
 }: {
   dashboardId: string;
+  viewAs?: string | null;
   field: string;
   operator: TDashboardFilter["operator"];
   dateRange?: TChartDateRangeInput;
@@ -281,7 +275,9 @@ export const listDashboardFilterValues = async ({
   if (search) params.set("search", search);
   const query = params.toString();
   const base = `${dashboardPath(dashboardId)}/filters/f1/values`;
-  return getApiData<TV3DashboardFilterValues>(withViewAs(query ? `${base}?${query}` : base), { signal });
+  return getApiData<TV3DashboardFilterValues>(withViewAs(query ? `${base}?${query}` : base, viewAs), {
+    signal,
+  });
 };
 
 /**
@@ -290,9 +286,12 @@ export const listDashboardFilterValues = async ({
  */
 export const listDashboardFilterFields = async (
   dashboardId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  viewAs?: string | null
 ): Promise<TV3DashboardFilterFields> =>
-  getApiData<TV3DashboardFilterFields>(withViewAs(`${dashboardPath(dashboardId)}/filter-fields`), { signal });
+  getApiData<TV3DashboardFilterFields>(withViewAs(`${dashboardPath(dashboardId)}/filter-fields`, viewAs), {
+    signal,
+  });
 
 /** A saved chart's rows, for its own date range or a requested one that narrows it. */
 export const getChartData = async ({
@@ -456,14 +455,15 @@ export const listDashboards = async ({
   return { data: page.data.map(toAppDashboardListItem), meta: page.meta };
 };
 
-export const getDashboard = async (dashboardId: string, signal?: AbortSignal): Promise<TAppDashboard> =>
+export const getDashboard = async (
+  dashboardId: string,
+  signal?: AbortSignal,
+  viewAs?: string | null
+): Promise<TAppDashboard> =>
   toAppDashboard(
-    await getApiData<TV3DashboardResource>(
-      withViewAs(`${DASHBOARDS_PATH}/${encodeURIComponent(dashboardId)}`),
-      {
-        signal,
-      }
-    )
+    await getApiData<TV3DashboardResource>(withViewAs(dashboardPath(dashboardId), viewAs), {
+      signal,
+    })
   );
 
 const dashboardPath = (dashboardId: string) => `${DASHBOARDS_PATH}/${encodeURIComponent(dashboardId)}`;

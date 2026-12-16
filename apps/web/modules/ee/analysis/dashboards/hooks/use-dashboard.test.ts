@@ -28,6 +28,18 @@ describe("useDashboard", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
+  });
+
+  test("reads as oneself when a shared link carries an unapproved View as member", async () => {
+    window.history.replaceState(null, "", "/?viewAs=someone");
+    fetchMock.mockResolvedValueOnce(Response.json({ data: { id: DASHBOARD_ID, widgets: [] } }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    const { result } = renderHook(() => useDashboard(DASHBOARD_ID), { wrapper: wrapperFor(queryClient) });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/v3/dashboards/${DASHBOARD_ID}`);
   });
 
   test("reads the dashboard under its detail key, so a write to it can invalidate exactly that", async () => {

@@ -54,9 +54,11 @@ describe("useChartData", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
   });
 
-  test("reads the chart for its own range when the dashboard sets none", async () => {
+  test("reads the chart for its own range and ignores View as from a shared link", async () => {
+    window.history.replaceState(null, "", "/?viewAs=someone");
     fetchMock.mockResolvedValueOnce(dataResponse());
 
     const { result } = renderHook(read(null), { wrapper });

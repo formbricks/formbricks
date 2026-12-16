@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { DashboardViewAsContext } from "./dashboard-view-as";
 import { useDashboardViewerAccessMatch } from "./use-dashboard-viewer-access-match";
 
 const DASHBOARD_ID = "cldb000000000000000000001";
@@ -47,11 +48,16 @@ describe("useDashboardViewerAccessMatch", () => {
   });
 
   test("turns a restricted read unmatched when no record matches, as the View as member", async () => {
-    window.history.replaceState(null, "", `/?viewAs=${VIEWED_AS}`);
+    const withMember = ({ children }: Readonly<{ children: ReactNode }>) =>
+      createElement(
+        wrapper,
+        null,
+        createElement(DashboardViewAsContext.Provider, { value: VIEWED_AS }, children)
+      );
     fetchMock.mockResolvedValue(Response.json({ data: { status: "unmatched" } }));
     const { result } = renderHook(
       () => useDashboardViewerAccessMatch({ dashboardId: DASHBOARD_ID, status: "restricted" }),
-      { wrapper }
+      { wrapper: withMember }
     );
     expect(result.current.isUnmatched).toBe(false);
     await waitFor(() => expect(result.current.isUnmatched).toBe(true));
@@ -60,13 +66,15 @@ describe("useDashboardViewerAccessMatch", () => {
     );
   });
 
-  test("keeps the charts when a record matches", async () => {
+  test("checks the reader's own records despite a shared View as link", async () => {
+    window.history.replaceState(null, "", "/?viewAs=someone");
     fetchMock.mockResolvedValue(Response.json({ data: { status: "restricted" } }));
     const { result } = renderHook(
       () => useDashboardViewerAccessMatch({ dashboardId: DASHBOARD_ID, status: "restricted" }),
       { wrapper }
     );
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/internal/dashboards/${DASHBOARD_ID}/viewer-access`);
     expect(result.current.isUnmatched).toBe(false);
   });
 

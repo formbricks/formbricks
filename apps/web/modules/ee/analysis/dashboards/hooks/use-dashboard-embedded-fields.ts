@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import type { TDatasetFieldsStatus } from "@/modules/ee/analysis/charts/hooks/chart-field-catalog-query";
 import { listDashboardFilterFields } from "@/modules/ee/analysis/lib/api-client";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import { dashboardKeys } from "@/modules/ee/analysis/lib/query";
+import { DashboardViewAsContext } from "./dashboard-view-as";
 
 export type TDashboardEmbeddedFields = TDatasetFieldsStatus & {
   embeddedFields: TEmbeddedChartField[];
@@ -37,10 +38,11 @@ export const useDashboardEmbeddedFields = ({
   datasetIds: readonly string[];
   enabled?: boolean;
 }>): TDashboardEmbeddedFields => {
+  const viewAs = useContext(DashboardViewAsContext);
   const uniqueIds = useMemo(() => [...new Set(datasetIds)].sort((a, b) => a.localeCompare(b)), [datasetIds]);
   const query = useQuery({
-    queryKey: dashboardKeys.filterFields(dashboardId, uniqueIds),
-    queryFn: ({ signal }) => listDashboardFilterFields(dashboardId, signal),
+    queryKey: dashboardKeys.forViewer(dashboardKeys.filterFields(dashboardId, uniqueIds), viewAs),
+    queryFn: ({ signal }) => listDashboardFilterFields(dashboardId, signal, viewAs),
     // A dashboard without charts has no dataset to offer keys from.
     enabled: enabled && dashboardId.length > 0 && uniqueIds.length > 0,
     staleTime: FILTER_FIELDS_STALE_MS,
