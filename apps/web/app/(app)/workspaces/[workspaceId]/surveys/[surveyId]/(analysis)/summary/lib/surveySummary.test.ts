@@ -1668,6 +1668,64 @@ describe("getResponsesForSummary", () => {
     expect(result.meta.totalResponses).toBe(5100);
   });
 
+  // ENG-3754: the summary folds each batch in before it fetches the next, so it never holds every
+  // response. A response's answers throw if read once a later batch has been fetched.
+  test("getSurveySummary reads each batch's responses before it fetches the next batch", async () => {
+    const openText = {
+      id: "q1",
+      type: TSurveyElementTypeEnum.OpenText,
+      headline: { default: "Tell us more" },
+      required: false,
+      inputType: "text",
+      charLimit: { enabled: false },
+    } as unknown as TSurveyElement;
+    vi.mocked(getSurvey).mockResolvedValue({
+      ...mockBaseSurvey,
+      blocks: [{ id: "blk", name: "Block", elements: [openText] }] as unknown as TSurvey["blocks"],
+    });
+
+    let fetchCount = 0;
+    const fetchedIn = new WeakMap<object, number>();
+    const start = Date.UTC(2026, 0, 1);
+    const rows = Array.from({ length: 5100 }, (_, i) => ({
+      id: `response-${String(i).padStart(4, "0")}`,
+      createdAt: new Date(start + i * 1000),
+      data: new Proxy<Record<string, unknown>>(
+        { q1: `answer ${i}` },
+        {
+          get: (target, key, receiver) => {
+            if ((fetchedIn.get(receiver) ?? fetchCount) < fetchCount) {
+              throw new Error("read a response after the next batch was fetched");
+            }
+            return Reflect.get(target, key, receiver) as unknown;
+          },
+        }
+      ),
+      updatedAt: new Date(start),
+      contact: null,
+      contactAttributes: {},
+      language: "en",
+      ttc: {},
+      finished: true,
+    }));
+    const findMany = createInMemoryResponseFindMany(rows);
+    const trackedFindMany: typeof findMany = async (args) => {
+      const batch = await findMany(args);
+      fetchCount++;
+      batch.forEach((row) => fetchedIn.set(row.data, fetchCount));
+      return batch;
+    };
+    vi.mocked(prisma.response.findMany).mockImplementation(trackedFindMany as never);
+    vi.mocked(getDisplayCountBySurveyId).mockResolvedValue(5100);
+    vi.mocked(getQuotasSummary).mockResolvedValue([]);
+
+    const result = await getSurveySummary(mockSurveyId);
+
+    expect(fetchCount).toBe(2);
+    expect(result.meta.totalResponses).toBe(5100);
+    expect(result.summary[0]).toMatchObject({ responseCount: 5100 });
+  });
+
   test("getResponsesForSummary applies cursor-based pagination without replacing the filter", async () => {
     const mockSurvey = { id: "survey-1" } as unknown as TSurvey;
     const mockResponse = {
@@ -1714,6 +1772,43 @@ describe("getResponsesForSummary", () => {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       })
     );
+  });
+  // ENG-3754: a filtered summary counts each batch's displays before it fetches the next batch, so it
+  // never holds every matching id. The display count is one row per response, so the counts add up.
+  test("getSurveySummary counts a filtered summary's displays one batch at a time", async () => {
+    vi.mocked(getSurvey).mockResolvedValue({
+      id: "survey-1",
+      blocks: [],
+      questions: [],
+      welcomeCard: { enabled: false } as unknown as TSurvey["welcomeCard"],
+      languages: [],
+    } as unknown as TSurvey);
+    const start = Date.UTC(2026, 0, 1);
+    const rows = Array.from({ length: 5100 }, (_, i) => ({
+      id: `response-${String(i).padStart(4, "0")}`,
+      createdAt: new Date(start + i * 1000),
+      data: {},
+      updatedAt: new Date(start),
+      contact: null,
+      contactAttributes: {},
+      language: "en",
+      ttc: {},
+      finished: true,
+    }));
+    vi.mocked(prisma.response.findMany).mockImplementation(createInMemoryResponseFindMany(rows) as never);
+    vi.mocked(getDisplayCountBySurveyId).mockImplementation(
+      async (_surveyId, filters) => (filters?.responseIds?.length ?? 0) * 2
+    );
+    vi.mocked(getQuotasSummary).mockResolvedValue([]);
+    const createdAt = { min: new Date(start), max: new Date(start + 10_000_000) };
+
+    const result = await getSurveySummary("survey-1", { finished: true, createdAt });
+
+    const calls = vi.mocked(getDisplayCountBySurveyId).mock.calls;
+    expect(calls.map(([, filters]) => filters?.responseIds?.length)).toEqual([5000, 100]);
+    expect(calls.every(([, filters]) => filters?.createdAt === createdAt)).toBe(true);
+    expect(new Set(calls.flatMap(([, filters]) => filters?.responseIds ?? [])).size).toBe(5100);
+    expect(result.meta.displayCount).toBe(10200);
   });
 });
 
