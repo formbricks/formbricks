@@ -718,11 +718,11 @@ describe("readQsf: RecodeValues (ENG-8078)", () => {
     expect(recodes("QID4", "choices")).toEqual([undefined, undefined]);
   });
 
-  test("reads only the file's own recodes, cut short, and none that is not a string or a number", () => {
+  test("reads only the file's own recodes, cut short, and none that is blank or not a string or a number", () => {
     const qsf = buildRecodedQsf();
     const elements = qsf.SurveyElements as { Payload?: Record<string, unknown> }[];
     const payload = elements[0].Payload as Record<string, unknown>;
-    payload.RecodeValues = { "1": { nested: true }, "2": 7, "4": "x".repeat(500) };
+    payload.RecodeValues = { "1": { nested: true }, "2": 7, "4": "x".repeat(500), "5": "  " };
 
     const survey = readQsf(JSON.parse(JSON.stringify(qsf)) as Record<string, unknown>);
 

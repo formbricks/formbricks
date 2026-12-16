@@ -69,6 +69,8 @@ export interface TQsfQuestion {
    * checked, ADR 0106) and the report lines.
    */
   exportTag: string;
+  /** The file gives no `DataExportTag`, so `exportTag` is the QID and no label of the file's. */
+  exportTagMissing?: true;
   /** Global position in flow order, which the assembly keeps. */
   position: number;
   pageId: string;

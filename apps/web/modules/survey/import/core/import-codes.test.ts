@@ -196,6 +196,18 @@ describe("applyImportCodes", () => {
     ]);
   });
 
+  test("an option code equal to Other's code plus _text falls back: the export would name both alike", () => {
+    const { blocks, issues } = apply([multi("e1", ["c1", "c2", "other"])], {
+      e1: source("R1", "Q1", { c1: "1_text", c2: "2", other: "1" }),
+    });
+
+    const choices = (blocks[0].elements[0] as { choices: TDraftChoice[] }).choices;
+    expect(choices.map((option) => option.code)).toEqual(["3", "2", "1"]);
+    expect(issues).toEqual([
+      expect.objectContaining({ questionRef: "R1", params: { values: "1_text", codes: "3" } }),
+    ]);
+  });
+
   test("the final gate drops a file code the survey's code checks refuse, refills it and reports it", () => {
     // q2's options make export columns q2_1 and q2_2: a later question labelled Q2_1 would repeat one.
     const { blocks, issues } = apply([multi("e1", ["c1", "c2"]), openText("e2")], {

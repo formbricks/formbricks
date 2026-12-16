@@ -737,6 +737,13 @@ describe("assembleQsfDraft: question and answer codes from the file (ENG-8078)",
     ]);
   });
 
+  test("an export tag the file sets to the question's own QID is still its label", async () => {
+    const { document, issues } = await assembleBuilt(buildTaggedQsf(["Q1", "QID2"]));
+
+    expect(elements(document).map((draft) => draft.code)).toEqual(["q1", "qid2"]);
+    expect(notKept(issues)).toEqual([]);
+  });
+
   test("a repeated tag keeps its code on the first question; the second falls back and is reported", async () => {
     const { document, issues } = await assembleBuilt(buildTaggedQsf(["Q1", "q1", "Q2"]));
 

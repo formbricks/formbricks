@@ -782,6 +782,7 @@ class QsfReader {
     return {
       ref,
       exportTag: exportTagOf(payload) ?? ref,
+      ...(exportTagOf(payload) === null ? { exportTagMissing: true as const } : {}),
       position,
       pageId,
       qualtricsType: token(own(payload, "QuestionType")) ?? "Unknown",
@@ -841,7 +842,8 @@ class QsfReader {
         key,
         textEntry: isTrue(own(option, "TextEntry")),
         exclusive: isTrue(own(option, "ExclusiveAnswer")),
-        ...(recode === null ? {} : { recode: trimmedHead(recode, MAX_RECODE_CHARS) }),
+        // A blank recode gives no code, like a missing one.
+        ...(recode === null || recode.trim() === "" ? {} : { recode: trimmedHead(recode, MAX_RECODE_CHARS) }),
       });
     }
     return options;

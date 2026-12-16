@@ -406,8 +406,7 @@ class QsfAssembler {
     this.codeSources.set(base.id, {
       questionRef: question.ref,
       questionTag: tag,
-      // A question with no export tag reads as its QID, which is no label of the file's.
-      label: tag === question.ref ? null : tag,
+      label: question.exportTagMissing ? null : tag,
       answerCodes,
     });
     if (planned.leftOut.length > 0) {

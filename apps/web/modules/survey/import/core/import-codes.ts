@@ -190,7 +190,29 @@ class ImportCodeAssigner<TBlock extends { elements: TSurveyImportDraftElement[] 
       this.fileAnswerCodes.set(answerKey(element.id, key, option.id), value);
       return { ...option, code };
     });
-    return { ...element, [key]: coded };
+    return { ...element, [key]: this.withoutOtherTextClash(element.id, key, coded) };
+  }
+
+  /**
+   * Options without a file code equal to Other's code plus `_text`: a multi-select export would give
+   * both the option and Other's text the same column. `validateSurveyCodes` checks only across questions.
+   */
+  private withoutOtherTextClash<T extends { id: string; code?: string }>(
+    elementId: string,
+    key: TAnswerCodeList,
+    options: T[]
+  ): T[] {
+    const otherCode = options.find((option) => option.id === "other")?.code;
+    if (otherCode === undefined) return options;
+    return options.map((option) => {
+      const fileKey = answerKey(elementId, key, option.id);
+      const value = this.fileAnswerCodes.get(fileKey);
+      if (option.code !== `${otherCode}_text` || value === undefined) return option;
+      this.fileAnswerCodes.delete(fileKey);
+      this.note(elementId).values.push({ key, optionId: option.id, value });
+      const { code: _code, ...rest } = option;
+      return rest as T;
+    });
   }
 
   /**
