@@ -193,6 +193,46 @@ describe("survey refinement (blocks model)", () => {
       const stored = withCtaUrl("javascript:alert(1)");
       expect(issuesAgainst(withCtaUrl("javascript:alert(1)"), stored)).toContain(urlPath());
     });
+
+    describe("on a survey stored in the v1 questions model", () => {
+      const withQuestionUrl = (buttonUrl: string, status: TSurvey["status"] = "inProgress") =>
+        ({
+          ...structuredClone(surveyFlowFixture),
+          status,
+          blocks: [],
+          endings: [],
+          questions: [
+            {
+              id: "learn_more",
+              type: "cta",
+              headline: i18n("Learn more"),
+              required: false,
+              buttonExternal: true,
+              buttonUrl,
+              buttonLabel: i18n("Read more"),
+            },
+          ],
+        }) as unknown as TSurvey;
+      const questionUrlIssues = (survey: TSurvey, stored: TSurvey) =>
+        issuesAgainst(survey, stored).filter((path) => path === "questions.0.buttonUrl");
+
+      test("keeps an unchanged stored URL", () => {
+        const stored = withQuestionUrl("mailto:support");
+        expect(questionUrlIssues(withQuestionUrl("mailto:support"), stored)).toEqual([]);
+      });
+
+      test("refuses a changed URL, a draft publish and an unsafe scheme", () => {
+        expect(
+          questionUrlIssues(withQuestionUrl("mailto:help"), withQuestionUrl("mailto:support"))
+        ).toHaveLength(1);
+        expect(
+          questionUrlIssues(withQuestionUrl("mailto:support"), withQuestionUrl("mailto:support", "draft"))
+        ).toHaveLength(1);
+        expect(
+          questionUrlIssues(withQuestionUrl("javascript:alert(1)"), withQuestionUrl("javascript:alert(1)"))
+        ).toHaveLength(1);
+      });
+    });
   });
 
   describe("Maximum ranked (ENG-7428)", () => {

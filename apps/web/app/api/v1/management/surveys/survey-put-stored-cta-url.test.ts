@@ -111,6 +111,39 @@ describe("PUT /api/v1/management/surveys/[surveyId] with a stored CTA URL", () =
     expect(updateSurvey).toHaveBeenCalled();
   });
 
+  test("a survey stored in the v1 questions model keeps its URL on an unrelated change", async () => {
+    vi.mocked(can).mockResolvedValue(true);
+    const { elements } = ctaBlock("mailto:support");
+    vi.mocked(getSurvey).mockResolvedValue({
+      ...storedSurvey,
+      blocks: [],
+      endings: [],
+      questions: [{ ...elements[0], buttonLabel: elements[0].ctaButtonLabel }],
+    } as unknown as TSurvey);
+
+    const { response } = await put({ name: "Renamed" });
+
+    expect(response.status).toBe(200);
+    expect(updateSurvey).toHaveBeenCalled();
+  });
+
+  test("a questions-model survey re-sent with its questions unchanged keeps its URL", async () => {
+    vi.mocked(can).mockResolvedValue(true);
+    const { elements } = ctaBlock("mailto:support");
+    const question = { ...elements[0], buttonLabel: elements[0].ctaButtonLabel };
+    vi.mocked(getSurvey).mockResolvedValue({
+      ...storedSurvey,
+      blocks: [],
+      endings: [],
+      questions: [question],
+    } as unknown as TSurvey);
+
+    const { response } = await put({ questions: [question] });
+
+    expect(response.status).toBe(200);
+    expect(updateSurvey).toHaveBeenCalled();
+  });
+
   test("a changed URL is refused before the write", async () => {
     vi.mocked(can).mockResolvedValue(true);
 

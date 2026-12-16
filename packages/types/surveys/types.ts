@@ -12,6 +12,7 @@ import {
   ZStorageUrl,
   ZSurveyStructureId,
   getZSafeUrl,
+  isSafeLinkUrl,
 } from "../common";
 import { ZContactAttributes } from "../contact-attribute";
 import { ZCustomCssStored } from "../custom-css";
@@ -1916,6 +1917,20 @@ export interface TSurveyRefinementOptions {
   isStoredCtaUrl?: (elementId: string, url: string) => boolean;
 }
 
+/**
+ * The issue with a v1 question's CTA URL, or null. A URL the stored survey already holds on that question
+ * is kept, as for elements (ENG-2586); the legacy question schema has no scheme gate, so it is applied here.
+ */
+const getQuestionCtaUrlIssue = (
+  questionId: string,
+  buttonUrl: string,
+  options: TSurveyRefinementOptions
+): string | null => {
+  if (isSafeLinkUrl(buttonUrl) && options.isStoredCtaUrl?.(questionId, buttonUrl)) return null;
+  const parsed = getZSafeUrl.safeParse(buttonUrl);
+  return parsed.success ? null : parsed.error.issues[0].message;
+};
+
 export const surveyRefinement = (
   rawSurvey: TSurveyInput,
   ctx: z.RefinementCtx,
@@ -2069,9 +2084,8 @@ export const surveyRefinement = (
               path: ["questions", questionIndex, "buttonUrl"],
             });
           } else {
-            const parsedButtonUrl = getZSafeUrl.safeParse(question.buttonUrl);
-            if (!parsedButtonUrl.success) {
-              const errorMessage = parsedButtonUrl.error.issues[0].message;
+            const errorMessage = getQuestionCtaUrlIssue(question.id, question.buttonUrl, options);
+            if (errorMessage) {
               ctx.addIssue({
                 code: "custom",
                 message: `Question ${String(questionIndex + 1)}: ${errorMessage}`,
@@ -2289,20 +2303,24 @@ const getStoredCtaUrl = (element: unknown): [string, string] | null => {
  * save publishes a draft, which still has to be valid in full (ENG-3975).
  */
 export const getStoredCtaUrlCheck = (
-  storedSurvey: { status: string; blocks: readonly unknown[] },
+  storedSurvey: { status: string; blocks: readonly unknown[]; questions?: readonly unknown[] | null },
   nextStatus: string | undefined
 ): TSurveyRefinementOptions["isStoredCtaUrl"] => {
   if (storedSurvey.status === "draft" && nextStatus !== undefined && nextStatus !== "draft") return undefined;
-  const storedUrls = new Map<string, string>();
+  // Elements and v1 questions alike: a survey stored in the questions model keeps its URLs too. Keyed by
+  // id and URL together, so a URL is kept only on an id that already holds it. Elements and questions share
+  // ids on purpose: a v1 PUT turns questions into elements of the same id, which keep the questions' URLs.
+  const storedUrls = new Set<string>();
+  const add = (item: unknown) => {
+    const stored = getStoredCtaUrl(item);
+    if (stored) storedUrls.add(JSON.stringify(stored));
+  };
   for (const block of storedSurvey.blocks) {
     const elements = (block as { elements?: unknown } | null)?.elements;
-    if (!Array.isArray(elements)) continue;
-    for (const element of elements) {
-      const stored = getStoredCtaUrl(element);
-      if (stored) storedUrls.set(...stored);
-    }
+    if (Array.isArray(elements)) elements.forEach(add);
   }
-  return (elementId, url) => storedUrls.get(elementId) === url;
+  storedSurvey.questions?.forEach(add);
+  return (id, url) => storedUrls.has(JSON.stringify([id, url]));
 };
 
 /* eslint-disable sonarjs/cognitive-complexity -- the v1 questions-model validator is frozen: splitting it would re-mark its deprecated TSurveyQuestion* references as new code */
