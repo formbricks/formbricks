@@ -4,9 +4,9 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 
 /*
  * `typescript/prefer-nullish-coalescing` (Sonar S6606) is "off" in apps/web while its backlog stands
- * (ENG-7415). ENG-7970 turns it on for `modules/` directories `account` through `ee`; the rest of
- * `modules/` and apps/web outside it keep the "off" until ENG-7976 and ENG-7977 fix their sites. Tests
- * stay off everywhere, as in `sonarParityTyped()`.
+ * (ENG-7415). ENG-7970 turns it on for `modules/` directories `account` through `ee`, and ENG-7977 for
+ * apps/web outside `modules/`; the rest of `modules/` keeps the "off" until ENG-7976 fixes its sites.
+ * Tests stay off everywhere, as in `sonarParityTyped()`.
  */
 
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
@@ -26,7 +26,19 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
   "modules/ee, nested": { file: "modules/ee/quotas/prefer-nullish-coalescing.tsx", severity: "error" },
   "modules/ee, a test": { file: "modules/ee/prefer-nullish-coalescing.test.ts", severity: undefined },
   "modules/email, after ee": { file: "modules/email/prefer-nullish-coalescing.ts", severity: undefined },
-  "lib/, outside modules": { file: "lib/prefer-nullish-coalescing.ts", severity: undefined },
+  "lib/, outside modules": { file: "lib/prefer-nullish-coalescing.ts", severity: "error" },
+  "app/, nested": { file: "app/api/v3/prefer-nullish-coalescing.ts", severity: "error" },
+  "app/, a test": { file: "app/api/v3/prefer-nullish-coalescing.test.ts", severity: undefined },
+  "scripts/": { file: "scripts/prefer-nullish-coalescing.ts", severity: "error" },
+  "a root instrumentation file": { file: "instrumentation-prefer-nullish-coalescing.ts", severity: "error" },
+  "modules/email, a nested lib/": {
+    file: "modules/email/lib/prefer-nullish-coalescing.ts",
+    severity: undefined,
+  },
+  "modules/email, an instrumentation file": {
+    file: "modules/email/instrumentation-prefer-nullish-coalescing.ts",
+    severity: undefined,
+  },
 };
 
 let results: Record<string, FixtureDiagnostic[]>;

@@ -293,9 +293,13 @@ export default defineConfig(
           },
           {
             // apps/web outside modules/: app/, lib/, lingodotdev/, scripts/ and the root-level source files
-            // (ENG-7977). Same rule and exceptions as the override above. The root files are named: a bare
-            // `*.ts` would match at any depth, modules/ included.
-            files: ["{app,lib,lingodotdev,scripts}/**/*.{ts,tsx,mts,cts}", "instrumentation*.ts", "proxy.ts"],
+            // (ENG-7977). Same rule and exceptions as the override above. The root files carry `./`: a
+            // pattern without a directory matches at any depth, modules/ included.
+            files: [
+              "{app,lib,lingodotdev,scripts}/**/*.{ts,tsx,mts,cts}",
+              "./instrumentation*.ts",
+              "./proxy.ts",
+            ],
             excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
             rules: { "typescript/prefer-nullish-coalescing": "error" },
           },
