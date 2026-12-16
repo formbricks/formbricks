@@ -1,5 +1,6 @@
 import { de, enUS, fr, ptBR } from "date-fns/locale";
 import { describe, expect, test } from "vitest";
+import { ON_DEMAND_DATE_FNS_LOCALE_KEYS } from "./date-fns-locale-keys";
 import {
   getDateFnsLocale,
   getDateFnsLocaleKey,
@@ -170,5 +171,32 @@ describe("pickShownDateFnsLocale", () => {
   test("keeps the locale shown before while the next one is on its way, English on the first render", () => {
     expect(pickShownDateFnsLocale(undefined, fr)).toBe(fr);
     expect(pickShownDateFnsLocale(undefined, undefined)).toBe(enUS);
+  });
+});
+
+// The build publishes one file per key in ON_DEMAND_DATE_FNS_LOCALE_KEYS. A key no code maps to is a file
+// nobody loads; a mapped key missing from the list is a locale the build never publishes.
+describe("ON_DEMAND_DATE_FNS_LOCALE_KEYS", () => {
+  const mappedCodes = [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "hi",
+    "it",
+    "ja",
+    "nl",
+    "pt-PT",
+    "pt",
+    "ro",
+    "ru",
+    "uz",
+    "zh-Hans",
+    "zh-Hant",
+  ];
+
+  test("is exactly the non-English locales the mapping produces", () => {
+    const mappedKeys = new Set(mappedCodes.map((code) => getDateFnsLocaleKey(code)));
+    expect([...mappedKeys].sort()).toEqual([...ON_DEMAND_DATE_FNS_LOCALE_KEYS].sort());
   });
 });

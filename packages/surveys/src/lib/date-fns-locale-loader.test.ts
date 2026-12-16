@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { getDateFnsLocale } from "@formbricks/survey-ui";
 import {
+  DATE_FNS_LOCALE_TIMEOUT_MS,
   hasDateFnsLocaleSettled,
   loadDateFnsLocale,
   setDateFnsLocaleBaseUrl,
@@ -28,6 +29,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -97,5 +99,48 @@ describe("loadDateFnsLocale", () => {
     await loadDateFnsLocale("ru", importLocale);
 
     expect(requestedUrls()[0]).toMatch(/^\/js\/date-fns-locales\/ru\.js\?v=/);
+  });
+
+  // The survey holds its first paint on this load, so a request that never completes must not hold it
+  // forever: past the deadline the survey renders, its dates in English.
+  test("a stalled import settles to English at the deadline, and a late arrival still registers", async () => {
+    vi.useFakeTimers();
+    let arrive: (value: { default: TLocale }) => void = () => undefined;
+    importLocale.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          arrive = resolve;
+        })
+    );
+
+    const load = loadDateFnsLocale("hi-IN", importLocale);
+    expect(hasDateFnsLocaleSettled("hi-IN")).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(DATE_FNS_LOCALE_TIMEOUT_MS);
+    await expect(load).resolves.toBeUndefined();
+    expect(hasDateFnsLocaleSettled("hi-IN")).toBe(true);
+    expect(getDateFnsLocale("hi-IN").code).toBe("en-US");
+    vi.useRealTimers();
+
+    arrive({ default: fakeLocale("hi") });
+    await vi.waitFor(() => expect(getDateFnsLocale("hi-IN").code).toBe("hi"));
+  });
+
+  test("an import within the deadline is not cut short", async () => {
+    vi.useFakeTimers();
+    importLocale.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve({ default: fakeLocale("nl") }), DATE_FNS_LOCALE_TIMEOUT_MS - 1);
+        })
+    );
+
+    const load = loadDateFnsLocale("nl-NL", importLocale);
+    await vi.advanceTimersByTimeAsync(DATE_FNS_LOCALE_TIMEOUT_MS - 1);
+    await load;
+    vi.useRealTimers();
+
+    expect(getDateFnsLocale("nl-NL").code).toBe("nl");
+    expect(console.warn).not.toHaveBeenCalled();
   });
 });

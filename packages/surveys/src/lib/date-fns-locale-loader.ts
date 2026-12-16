@@ -40,15 +40,38 @@ const importModule: TImportModule = (url) => import(/* @vite-ignore */ url);
 const pendingLoads = new Map<TDateFnsLocaleKey, Promise<void>>();
 
 /**
+ * How long the first paint waits for a locale before rendering English. The survey holds its first paint
+ * on `loadLanguage`, so a request the server accepts but never finishes would otherwise keep every
+ * survey in that language blank, date question or not.
+ */
+export const DATE_FNS_LOCALE_TIMEOUT_MS = 4000;
+
+const importOrUndefined = async (
+  importLocale: TImportModule,
+  url: string
+): Promise<TDateFnsLocale | undefined> => {
+  try {
+    return (await importLocale(url)).default;
+  } catch {
+    // Every way the import can fail lands here and is expected: a network error, a 404, a CORS or CSP
+    // refusal (all a TypeError) or a file that does not parse (SyntaxError). None may stop the survey
+    // from rendering, so all of them fall back to English rather than propagate.
+    return undefined;
+  }
+};
+
+/**
  * Ensure the date-fns locale for a survey language is in memory, importing it on the first ask.
  *
- * Resolves rather than rejects: on a failed import the locale is recorded as failed, and the date
- * question renders in English, as it does for a language date-fns has no locale for. A later call
- * tries again.
+ * Resolves rather than rejects, and within `timeoutMs`: on a failed or stalled import the locale is
+ * recorded as failed, and the date question renders in English, as it does for a language date-fns has
+ * no locale for. A stalled import that completes later still registers its locale, and the date question
+ * re-renders in it. A later call after a failure tries again.
  */
 export const loadDateFnsLocale = async (
   code: string,
-  importLocale: TImportModule = importModule
+  importLocale: TImportModule = importModule,
+  timeoutMs: number = DATE_FNS_LOCALE_TIMEOUT_MS
 ): Promise<void> => {
   if (isDateFnsLocaleLoaded(code)) return;
   if (!dateFnsLocaleBaseUrl) return;
@@ -57,22 +80,29 @@ export const loadDateFnsLocale = async (
   const pending = pendingLoads.get(key);
   if (pending) return pending;
 
+  const imported = importOrUndefined(
+    importLocale,
+    `${dateFnsLocaleBaseUrl}/${key}.js?v=${dateFnsLocalesVersion}`
+  );
   const load = (async () => {
-    let locale: TDateFnsLocale | undefined;
-    try {
-      ({ default: locale } = await importLocale(
-        `${dateFnsLocaleBaseUrl}/${key}.js?v=${dateFnsLocalesVersion}`
-      ));
-    } catch {
-      // Every way the import can fail lands here and is expected: a network error, a 404, a CORS or CSP
-      // refusal (all a TypeError) or a file that does not parse (SyntaxError). None may stop the survey
-      // from rendering, so all of them fall back to English rather than propagate.
-    } finally {
-      pendingLoads.delete(key);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), timeoutMs);
+    });
+    const locale = await Promise.race([imported, timedOut]);
+    clearTimeout(timer);
+    pendingLoads.delete(key);
+
+    if (locale === "timeout") {
+      // Late, not failed: the date question re-renders in the locale if it still arrives.
+      void imported.then((lateLocale) => {
+        if (lateLocale) registerDateFnsLocale(key, lateLocale);
+      });
     }
 
-    registerDateFnsLocale(key, locale ?? null);
-    if (!locale) {
+    const loaded = locale === "timeout" ? undefined : locale;
+    registerDateFnsLocale(key, loaded ?? null);
+    if (!loaded) {
       // The survey still renders; this is the only trace of why its dates are in English.
       console.warn(`[formbricks] Could not load the date locale "${key}". Falling back to English.`);
     }
