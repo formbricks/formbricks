@@ -99,7 +99,7 @@ export const SignupForm = ({
     if (oauthError !== SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE) return;
     if (lastToastedOauthError.current === oauthError) return;
     lastToastedOauthError.current = oauthError;
-    toast.error(t("auth.signup.company_email_required"));
+    toast.error(t("auth.signup.email_domain_not_allowed"));
   }, [oauthError, t]);
 
   const returnToUrl = useMemo(() => {

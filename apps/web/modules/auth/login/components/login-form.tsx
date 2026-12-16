@@ -99,6 +99,11 @@ export const LoginForm = ({
           title: t("auth.login.oauth_account_not_linked_title"),
           description: t("auth.login.oauth_account_not_linked_description"),
         };
+      case "signup_domain_blocked":
+        return {
+          title: t("auth.login.oauth_signup_not_allowed_title"),
+          description: t("auth.signup.email_domain_not_allowed"),
+        };
       case "signup_not_allowed":
         return {
           title: t("auth.login.oauth_signup_not_allowed_title"),
