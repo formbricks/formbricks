@@ -361,8 +361,9 @@ type TWorkspaceDeletionDbClient = Prisma.TransactionClient;
 const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId: string) => {
   // The row lock first: a kit save naming this workspace's files waits for it, or this waits for that save.
   await db.$queryRaw`SELECT "id" FROM "Workspace" WHERE "id" = ${workspaceId} FOR UPDATE`;
-  // Lock the surveys before marking the email audit for erasure: a survey reset locks its survey row
-  // first and then updates the audit rows, so this keeps the lock order workspace -> survey -> audit.
+  // Lock the surveys before marking the email audit and cascading their responses: a survey reset holds
+  // its survey FOR KEY SHARE before it deletes responses and marks their audit, so the two serialize on
+  // the survey row instead of deadlocking on response and audit rows taken in opposite orders.
   const surveys = await db.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "Survey" WHERE "workspaceId" = ${workspaceId} ORDER BY "id" FOR UPDATE
   `;

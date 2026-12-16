@@ -74,20 +74,25 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
 
     const makeResetTx = ({
       deletedIds,
-      survey = { workspaceId, workspace: { organizationId: "org-reset" } },
+      survey = { workspaceId, organizationId: "org-reset" },
       tenants = [{ id: "dir-a" }, { id: "dir-b" }],
     }: {
       deletedIds: string[];
-      survey?: { workspaceId: string; workspace: { organizationId: string } } | null;
+      survey?: { workspaceId: string; organizationId: string } | null;
       tenants?: { id: string }[];
     }) => ({
-      $queryRaw: vi.fn().mockResolvedValue(deletedIds.map((id) => ({ id }))),
-      survey: { findUnique: vi.fn().mockResolvedValue(survey) },
+      $queryRaw: vi
+        .fn()
+        .mockResolvedValueOnce(survey ? [survey] : [])
+        .mockResolvedValueOnce(deletedIds.map((id) => ({ id }))),
       feedbackDirectory: { findMany: vi.fn().mockResolvedValue(tenants) },
       response: { findMany: vi.fn(), deleteMany: vi.fn() },
       display: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       deletionCleanup: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     });
+
+    const queryText = (tx: ReturnType<typeof makeResetTx>, call: number) =>
+      (tx.$queryRaw.mock.calls[call][0] as unknown as string[]).join("?");
 
     test("deletes with RETURNING, then marks the audit and queues chunked Hub cleanup for exactly those ids", async () => {
       const deletedIds = Array.from({ length: 1001 }, (_, index) => `response-${index}`);
@@ -99,11 +104,12 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
         deletedDisplaysCount: 0,
       });
 
-      // One statement, no lock on the survey: the RETURNING ids are the whole cleanup set.
-      expect(tx.$queryRaw).toHaveBeenCalledOnce();
-      const deleteQuery = (tx.$queryRaw.mock.calls[0][0] as unknown as string[]).join("?");
-      expect(deleteQuery).toMatch(/DELETE FROM "Response" WHERE "surveyId" = \? RETURNING "id"/);
-      expect(deleteQuery).not.toContain("FOR UPDATE");
+      // KEY SHARE, not UPDATE: it waits for a workspace/organization/survey delete but never for a
+      // response insert. Then one DELETE whose RETURNING ids are the whole cleanup set.
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(queryText(tx, 0)).toContain("FOR KEY SHARE OF s");
+      expect(queryText(tx, 0)).not.toContain("FOR UPDATE");
+      expect(queryText(tx, 1)).toMatch(/DELETE FROM "Response" WHERE "surveyId" = \? RETURNING "id"/);
       expect(tx.response.findMany).not.toHaveBeenCalled();
       expect(tx.response.deleteMany).not.toHaveBeenCalled();
 
@@ -167,9 +173,22 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
       expect(requestEmailAuditErasureRequired).not.toHaveBeenCalled();
-      expect(tx.survey.findUnique).not.toHaveBeenCalled();
+      expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
       expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
       expect(tx.display.deleteMany).toHaveBeenCalledWith({ where: { surveyId } });
+    });
+
+    test("deletes nothing when the survey is already gone", async () => {
+      const tx = makeResetTx({ deletedIds: [], survey: null });
+      vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
+
+      await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).resolves.toEqual({
+        deletedResponsesCount: 0,
+        deletedDisplaysCount: 0,
+      });
+
+      expect(tx.$queryRaw).toHaveBeenCalledOnce();
+      expect(requestEmailAuditErasureRequired).not.toHaveBeenCalled();
     });
 
     test("runs the reset on its own execution budget rather than the client default (ENG-3285)", async () => {

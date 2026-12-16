@@ -18,14 +18,31 @@ import {
  */
 const SURVEY_RESET_TRANSACTION_TIMEOUT_MS = 120_000;
 
+type TResetSurvey = { workspaceId: string; organizationId: string };
+
 /**
  * Delete every response of the survey, then mark their email audit for erasure and queue their Hub
- * cleanup from the ids the `DELETE` itself returned. The deleted set, the marked set and the queued set
- * are therefore one snapshot, with no lock held on the survey: a response submitted while the reset runs
- * is either deleted (and cleaned up) by it or survives it. The audit is matched by id because
- * `OutboundEmailAudit.responseId` has no foreign key, so it outlives the row.
+ * cleanup from the ids the `DELETE` itself returned. The deleted, marked and queued sets are therefore
+ * one snapshot: a response submitted while the reset runs is either deleted (and cleaned up) by it or
+ * survives it. The audit is matched by id because `OutboundEmailAudit.responseId` has no foreign key, so
+ * it outlives the row.
+ *
+ * The survey is held `FOR KEY SHARE` first. That conflicts with the `FOR UPDATE` a workspace,
+ * organization or survey delete takes on its surveys before it marks the audit and cascades the
+ * responses, so those serialize against the reset instead of deadlocking on response then audit rows
+ * held in opposite orders. It does not conflict with a response insert (whose foreign key takes the same
+ * lock) or a survey edit, so live submissions are not held up for the reset's duration.
  */
 const deleteResetResponses = async (tx: Prisma.TransactionClient, surveyId: string): Promise<number> => {
+  const [survey] = await tx.$queryRaw<TResetSurvey[]>`
+    SELECT s."workspaceId", w."organizationId"
+    FROM "Survey" s
+    JOIN "Workspace" w ON w."id" = s."workspaceId"
+    WHERE s."id" = ${surveyId}
+    FOR KEY SHARE OF s
+  `;
+  if (!survey) return 0;
+
   const deleted = await tx.$queryRaw<{ id: string }[]>`
     DELETE FROM "Response" WHERE "surveyId" = ${surveyId} RETURNING "id"
   `;
@@ -34,20 +51,13 @@ const deleteResetResponses = async (tx: Prisma.TransactionClient, surveyId: stri
 
   await requestEmailAuditErasureRequired({ responseIds }, tx);
 
-  const survey = await tx.survey.findUnique({
-    where: { id: surveyId },
-    select: { workspaceId: true, workspace: { select: { organizationId: true } } },
+  await enqueueSurveyResponsesHubCleanups(tx, {
+    organizationId: survey.organizationId,
+    workspaceId: survey.workspaceId,
+    surveyId,
+    responseIds,
+    tenantIds: await readHubTenantIds(tx, survey.organizationId),
   });
-  if (survey) {
-    const { organizationId } = survey.workspace;
-    await enqueueSurveyResponsesHubCleanups(tx, {
-      organizationId,
-      workspaceId: survey.workspaceId,
-      surveyId,
-      responseIds,
-      tenantIds: await readHubTenantIds(tx, organizationId),
-    });
-  }
   return deleted.length;
 };
 

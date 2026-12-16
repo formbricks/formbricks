@@ -344,6 +344,56 @@ describe("survey reset (real Postgres)", () => {
     expect(requested(otherResponse.id)).toBeNull();
   });
 
+  test("waits for a delete holding the survey FOR UPDATE, and does not block a response insert", async () => {
+    const { surveyId } = await setup(2);
+    let releaseLock = () => {};
+    const lockReleased = new Promise<void>((resolve) => (releaseLock = resolve));
+    let signalLocked = () => {};
+    const locked = new Promise<void>((resolve) => (signalLocked = resolve));
+    // Stands in for a workspace or organization delete, which locks its surveys FOR UPDATE before it
+    // marks the audit and cascades the responses.
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
+        signalLocked();
+        await lockReleased;
+      },
+      { timeout: 15_000 }
+    );
+    await locked;
+
+    let resetDone = false;
+    const reset = deleteResponsesAndDisplaysForSurvey(surveyId).then((result) => {
+      resetDone = true;
+      return result;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(resetDone).toBe(false);
+
+    releaseLock();
+    await holder;
+    await expect(reset).resolves.toEqual({ deletedResponsesCount: 2, deletedDisplaysCount: 0 });
+
+    // The reset's KEY SHARE is compatible with the KEY SHARE a response insert's foreign key takes.
+    let releaseReset = () => {};
+    const resetHeld = new Promise<void>((resolve) => (releaseReset = resolve));
+    let signalShared = () => {};
+    const shared = new Promise<void>((resolve) => (signalShared = resolve));
+    const keyShare = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR KEY SHARE`;
+        signalShared();
+        await resetHeld;
+      },
+      { timeout: 15_000 }
+    );
+    await shared;
+    await createResponse(surveyId);
+    releaseReset();
+    await keyShare;
+    expect(await prisma.response.count({ where: { surveyId } })).toBe(1);
+  });
+
   test("a failed transaction rolls the reset back and queues nothing", async () => {
     const { surveyId } = await setup(2);
     vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit unavailable"));
