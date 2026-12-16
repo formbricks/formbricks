@@ -8,7 +8,7 @@ import { isFirstServer, noteFirstOrigin } from "@/lib/common/setup-origin";
 import { type TSetupTarget, setupFromSavedState, stopRecovery } from "@/lib/common/setup-refresh";
 import { getIsSetup, setIsSetup } from "@/lib/common/status";
 import { filterSurveys, isNowExpired } from "@/lib/common/utils";
-import { closeSurvey, forgetClosedShows } from "@/lib/survey/widget";
+import { closeSurvey, forgetClosedShows, hasOpenShows } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID, addUserStateExpiryCheckListener } from "@/lib/user/state";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
@@ -328,10 +328,10 @@ const runSetup = async (
     const refreshed = await setupFromSavedState(target, force || isDebug, () => completeSetup(target));
     if (!refreshed.ok) return refreshed;
   } else {
-    // A late callback for a show closed earlier belongs to the state thrown away, even when a failed
-    // forced refresh already left the SDK not set up. A forced clean start can also find a survey on screen.
+    // Every show from earlier in this run belongs to the state thrown away, even when a failed forced
+    // refresh already left the SDK not set up. An open show means a config is loaded, which closeSurvey reads.
     forgetClosedShows();
-    if (wasSetUp) closeSurvey();
+    if (wasSetUp || hasOpenShows()) closeSurvey();
     await setupFromScratch(target, configInput, usersToCarry(existingConfig, changed, target));
   }
 

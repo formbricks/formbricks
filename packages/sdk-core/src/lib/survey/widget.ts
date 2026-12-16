@@ -482,6 +482,8 @@ export const forgetClosedShows = (): void => {
   closedShows.clear();
 };
 
+export const hasOpenShows = (): boolean => openShows.size > 0;
+
 /** Tells the shell to take every open survey off the screen. */
 export const closeOpenShows = (): void => {
   for (const id of openShows.keys()) sendToShell({ type: "survey.close", id });
