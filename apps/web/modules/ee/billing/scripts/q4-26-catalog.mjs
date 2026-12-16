@@ -60,6 +60,8 @@ const KNOWN = [
   "contract-products",
   "refresh-subscriptions",
   "refresh-products",
+  "refresh-rate",
+  "refresh-limit",
 ];
 const unknown = args.filter((a) => !KNOWN.includes(a.replace(/^--/, "").split("=")[0]));
 if (unknown.length) {
@@ -78,6 +80,11 @@ const REFRESH = flag("refresh-subscriptions");
 // in production shares.
 const REFRESH_PRODUCTS = (option("refresh-products") ?? "").split(",").filter(Boolean);
 const CONTRACT_PRODUCTS = (option("contract-products") ?? "").split(",").filter(Boolean);
+// Start at most this many subscriptions per second. Each refresh fires two webhooks, and the app's
+// handler calls Stripe again for each, all on the account's shared rate limit.
+const REFRESH_RATE = Number(option("refresh-rate") ?? 0);
+// Only the first N subscriptions found: a pilot before the full run.
+const REFRESH_LIMIT = Number(option("refresh-limit") ?? 0);
 
 if (!process.env.STRIPE_SECRET_KEY) {
   console.error("Set STRIPE_SECRET_KEY.");
@@ -726,7 +733,23 @@ async function refreshSubscriptions() {
       }
     }
   }
-  line("", `${subscriptions.length} subscription(s) to check, ${REFRESH_CONCURRENCY} at a time`);
+  if (REFRESH_LIMIT > 0) subscriptions.splice(REFRESH_LIMIT);
+  line(
+    "",
+    `${subscriptions.length} subscription(s) to check, ${REFRESH_CONCURRENCY} at a time` +
+      (REFRESH_RATE > 0 ? `, at most ${REFRESH_RATE}/s` : "")
+  );
+
+  let nextSlot = Date.now();
+  const pace = async () => {
+    if (!(REFRESH_RATE > 0)) return;
+    const now = Date.now();
+    const wait = nextSlot - now;
+    nextSlot = Math.max(now, nextSlot) + 1000 / REFRESH_RATE;
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  };
+  let done = 0;
+  const startedAt = Date.now();
 
   // Checked by a later dry run (`0 missing a feature`), not here: Stripe applies the change a few
   // seconds after the update, and waiting for each subscription would take hours on live.
@@ -789,10 +812,19 @@ async function refreshSubscriptions() {
   };
 
   await inParallel(subscriptions, REFRESH_CONCURRENCY, async (entry) => {
+    await pace();
     try {
       await refresh(entry);
     } catch (error) {
       problem(`${entry.subscription.id}: ${error.message}`);
+    }
+    done += 1;
+    if (done % 1000 === 0) {
+      const minutes = Math.round((Date.now() - startedAt) / 60000);
+      line(
+        "",
+        `progress: ${done}/${subscriptions.length} after ${minutes} min, ${refreshed} refreshed, ${problems.length} problem(s)`
+      );
     }
   });
   line(
