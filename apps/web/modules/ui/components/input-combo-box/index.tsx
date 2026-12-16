@@ -203,7 +203,7 @@ function getOptionKeywords(option: TComboboxOption): string[] {
 }
 
 function hasOptionDetails(option: TComboboxOption): boolean {
-  return Boolean(option.meta?.hint || option.meta?.badge);
+  return Boolean(option.meta?.hint) || Boolean(option.meta?.badge);
 }
 
 function getOptionItemClassName(wrap = false): string {

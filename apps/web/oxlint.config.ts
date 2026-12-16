@@ -275,16 +275,16 @@ export default defineConfig(
               "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
               // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
               // backlog, counted outside tests on 2026-12-09 (ENG-7882).
-              // 361, S6606 (ENG-7415). modules/ account to ee (ENG-7970) and apps/web outside modules/ (ENG-7977)
-              // enforce it in the overrides below.
+              // 361, S6606 (ENG-7415). Everything but modules/survey enforces it in the overrides below
+              // (ENG-7970, ENG-7976, ENG-7977).
               "typescript/prefer-nullish-coalescing": "off",
             },
           },
           {
             // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
             // ENG-7970). A site where the wider fallback is meant keeps `||` with an inline disable and its
-            // reason. The rest of modules/ and apps/web outside it are ENG-7976 and ENG-7977; the last of
-            // the three removes the "off" above and these overrides.
+            // reason. modules/survey (ENG-8248) is still to do; the last piece removes the "off" above and these
+            // overrides.
             files: [
               "modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,ee}/**/*.{ts,tsx}",
             ],
@@ -292,8 +292,17 @@ export default defineConfig(
             rules: { "typescript/prefer-nullish-coalescing": "error" },
           },
           {
+            // The same rule for modules/ email through workspaces, upsell included (ENG-7976). survey/ is
+            // left out: it still has 55 sites (ENG-8248).
+            files: [
+              "modules/{email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey-invites,traefik-auth,ui,upsell,workspaces}/**/*.{ts,tsx}",
+            ],
+            excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
+            rules: { "typescript/prefer-nullish-coalescing": "error" },
+          },
+          {
             // apps/web outside modules/: app/, lib/, lingodotdev/, scripts/ and the root-level source files
-            // (ENG-7977). Same rule and exceptions as the override above. The root files carry `./`: a
+            // (ENG-7977). Same rule and exceptions as the overrides above. The root files carry `./`: a
             // pattern without a directory matches at any depth, modules/ included.
             files: [
               "{app,lib,lingodotdev,scripts}/**/*.{ts,tsx,mts,cts}",

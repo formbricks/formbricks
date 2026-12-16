@@ -12,7 +12,9 @@ const buildForwardedRequestUrl = (request: NextRequest, forwardedUri: string): U
     return new URL(forwardedUri);
   }
 
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty header falls back too
   const proto = request.headers.get("x-forwarded-proto") || "https";
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty header falls back too
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "traefik-auth.local";
   const normalizedUri = forwardedUri.startsWith("/") ? forwardedUri : `/${forwardedUri}`;
 

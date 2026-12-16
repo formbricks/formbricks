@@ -69,6 +69,7 @@ export const getPreviewPageUrl = (
   value: string | undefined
 ): string | undefined => {
   if (!hasPageUrlField) return undefined;
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a blank URL counts as none
   return value?.trim() || undefined;
 };
 

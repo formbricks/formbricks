@@ -153,6 +153,7 @@ export function ConditionsEditor({
     // it until one is picked.
     const hasField = condition.leftOperand.value !== "";
     const quotaError =
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty message falls back to the operand's
       quotaErrors?.logic?.conditions?.[index]?.message ||
       quotaErrors?.logic?.conditions?.[index]?.rightOperand?.message;
 

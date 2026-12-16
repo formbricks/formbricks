@@ -37,8 +37,8 @@ interface StatusActionButtonProps {
  */
 export const StatusActionButton = ({
   actions,
-  disabled,
-  loading,
+  disabled = false,
+  loading = false,
   size = "default",
 }: Readonly<StatusActionButtonProps>) => {
   const { t } = useTranslation();
