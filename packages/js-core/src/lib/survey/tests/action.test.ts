@@ -218,12 +218,13 @@ describe("survey/action.ts", () => {
 
       const result = await trackCodeAction("unknown_code");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("invalid_code");
-        expect(result.error.message).toContain("unknown_code");
-        expect(result.error.message).toContain("is unknown");
-      }
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: "invalid_code",
+          message: expect.stringMatching(/unknown_code.*is unknown/s) as string,
+        },
+      });
     });
 
     test("tracks action when code is valid", async () => {

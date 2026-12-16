@@ -468,19 +468,13 @@ describe("ResponseQueue", () => {
   test("sendResponse returns err if createResponse fails", async () => {
     apiMock.createResponse.mockResolvedValue({ ok: false, error: { code: "internal_server_error" } });
     const result = await queue.sendResponse(responseUpdate);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe("internal_server_error");
-    }
+    expect(result).toMatchObject({ ok: false, error: { code: "internal_server_error" } });
   });
 
   test("sendResponse handles unexpected errors", async () => {
     apiMock.createResponse.mockRejectedValue(new Error("Unexpected error"));
     const result = await queue.sendResponse(responseUpdate);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe("internal_server_error");
-    }
+    expect(result).toMatchObject({ ok: false, error: { code: "internal_server_error" } });
   });
 
   test("updateSurveyState updates surveyState", () => {
