@@ -510,11 +510,18 @@ describe("Organization Service", () => {
       vi.mocked(drainDeletionCleanups).mockResolvedValue({ done: 0, again: 0, failed: 0 });
     });
 
-    test("locks workspaces and surveys before marking the email audit for erasure", async () => {
+    test("locks the organization, then workspaces and surveys, before marking the email audit for erasure", async () => {
       const order: string[] = [];
       const tx = {
-        $queryRaw: vi.fn().mockImplementation(async () => {
-          order.push("lock");
+        $queryRaw: vi.fn().mockImplementation(async (strings: TemplateStringsArray) => {
+          const sql = strings.join("?");
+          order.push(
+            sql.includes('FROM "Organization"')
+              ? "organization"
+              : sql.includes('FROM "Workspace"')
+                ? "workspaces"
+                : "surveys"
+          );
           return [];
         }),
         organization: {
@@ -537,7 +544,9 @@ describe("Organization Service", () => {
 
       await deleteOrganization("org1");
 
-      expect(order).toEqual(["lock", "lock", "audit"]);
+      // Knowledge-graph reassignment locks the organization before its workspaces; the same order here
+      // keeps the two from deadlocking.
+      expect(order).toEqual(["organization", "workspaces", "surveys", "audit"]);
     });
 
     test("does not delete the organization when the audit erasure request fails", async () => {

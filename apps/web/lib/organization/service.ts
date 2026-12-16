@@ -332,7 +332,9 @@ export const deleteOrganization = async (organizationId: string) => {
   try {
     const { deletedOrganization, drainNowIds } = await prisma.$transaction(
       async (tx) => {
-        // Match the reset's lock order: workspaces, then surveys, then the email audit rows.
+        // The organization first, as knowledge-graph reassignment does before it locks workspaces; then
+        // the reset's order beneath it: workspaces, surveys, the email audit rows.
+        await tx.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
         await tx.$queryRaw`
           SELECT "id" FROM "Workspace" WHERE "organizationId" = ${organizationId} ORDER BY "id" FOR UPDATE
         `;

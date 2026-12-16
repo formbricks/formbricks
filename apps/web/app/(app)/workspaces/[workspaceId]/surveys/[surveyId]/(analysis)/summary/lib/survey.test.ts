@@ -61,7 +61,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
   describe("Happy Path", () => {
     test("Deletes all responses and displays for a survey", async () => {
       // Mock $transaction to return the results directly
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 5 }, { count: 3 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([5, 3]);
 
       const result = await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -88,109 +88,87 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
       );
     });
 
-    test("queues chunked Hub cleanup for every scanned id, reading tenants once inside the transaction", async () => {
-      const idPages = [
-        Array.from({ length: 1000 }, (_, index) => ({
-          id: `response-${index}`,
-          createdAt: scanTimestamp(index),
-        })),
-        [{ id: "response-1000", createdAt: scanTimestamp(1000) }],
-      ];
+    test("queues chunked Hub cleanup for exactly the ids the delete returned, reading tenants once", async () => {
+      const deletedIds = Array.from({ length: 1001 }, (_, index) => ({ id: `response-${index}` }));
       const tx = {
-        $queryRaw: vi.fn().mockResolvedValue([{ workspaceId, organizationId: "org-reset" }]),
+        $queryRaw: vi
+          .fn()
+          .mockResolvedValueOnce([{ workspaceId, organizationId: "org-reset" }])
+          .mockResolvedValueOnce(deletedIds),
         feedbackDirectory: { findMany: vi.fn().mockResolvedValue([{ id: "dir-a" }, { id: "dir-b" }]) },
-        response: {
-          findMany: vi.fn().mockResolvedValueOnce(idPages[0]).mockResolvedValueOnce(idPages[1]),
-          deleteMany: vi.fn().mockResolvedValue({ count: 1001 }),
-        },
+        response: { findMany: vi.fn(), deleteMany: vi.fn() },
         display: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
-        deletionCleanup: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        deletionCleanup: { createMany: vi.fn().mockResolvedValue({ count: 11 }) },
       };
       vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
 
-      await deleteResponsesAndDisplaysForSurvey(surveyId);
+      await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).resolves.toEqual({
+        deletedResponsesCount: 1001,
+        deletedDisplaysCount: 0,
+      });
 
-      const lockQuery = tx.$queryRaw.mock.calls[0][0] as unknown as string[];
-      expect(lockQuery.join("?")).toContain("FOR UPDATE OF s");
+      const [lockQuery, deleteQuery] = tx.$queryRaw.mock.calls.map(([strings]) =>
+        (strings as unknown as string[]).join("?")
+      );
+      expect(lockQuery).toContain("FOR UPDATE OF s");
+      expect(deleteQuery).toMatch(/DELETE FROM "Response" WHERE "surveyId" = \? RETURNING "id"/);
+      // The cleanup set comes from the delete itself: no separate scan, no deleteMany.
+      expect(tx.response.findMany).not.toHaveBeenCalled();
+      expect(tx.response.deleteMany).not.toHaveBeenCalled();
       expect(tx.feedbackDirectory.findMany).toHaveBeenCalledOnce();
       expect(tx.feedbackDirectory.findMany).toHaveBeenCalledWith({
         where: { organizationId: "org-reset" },
         select: { id: true },
         orderBy: { id: "asc" },
       });
-      expect(tx.deletionCleanup.createMany).toHaveBeenCalledTimes(2);
-      const [firstBatch, secondBatch] = tx.deletionCleanup.createMany.mock.calls.map(
-        ([{ data }]) =>
-          data as {
-            tenantIds: string[];
-            responseIds: string[];
-            nextAttemptAt: Date;
-            surveyId: string;
-            workspaceId: string;
-            kind: string;
-          }[]
-      );
-      expect(firstBatch.map((row) => row.responseIds.length)).toEqual(Array(10).fill(100));
-      expect(secondBatch.map((row) => row.responseIds.length)).toEqual([1]);
-      expect([...firstBatch, ...secondBatch].flatMap((row) => row.responseIds).sort()).toEqual(
-        [...idPages[0].map(({ id }) => id), "response-1000"].sort()
-      );
-      expect(
-        [...firstBatch, ...secondBatch].every((row) => row.nextAttemptAt === firstBatch[0].nextAttemptAt)
-      ).toBe(true);
-      expect(firstBatch[0].nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
-      expect(firstBatch[0]).toMatchObject({
+      expect(tx.deletionCleanup.createMany).toHaveBeenCalledOnce();
+      const rows = tx.deletionCleanup.createMany.mock.calls[0][0].data as {
+        tenantIds: string[];
+        responseIds: string[];
+        nextAttemptAt: Date;
+        surveyId: string;
+        workspaceId: string;
+        kind: string;
+      }[];
+      expect(rows.map((row) => row.responseIds.length)).toEqual([...Array(10).fill(100), 1]);
+      expect(rows.flatMap((row) => row.responseIds)).toEqual(deletedIds.map(({ id }) => id));
+      expect(new Set(rows.map((row) => row.nextAttemptAt.getTime())).size).toBe(1);
+      expect(rows[0].nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
+      expect(rows[0]).toMatchObject({
         kind: "hubResponses",
         tenantIds: ["dir-a", "dir-b"],
         surveyId,
         workspaceId,
       });
-      expect(tx.deletionCleanup.createMany.mock.invocationCallOrder[0]).toBeLessThan(
-        tx.response.deleteMany.mock.invocationCallOrder[0]
-      );
       expect(vi.mocked(requestEmailAuditErasureRequired).mock.invocationCallOrder[0]).toBeLessThan(
-        tx.response.deleteMany.mock.invocationCallOrder[0]
+        tx.$queryRaw.mock.invocationCallOrder[1]
       );
-      expect(tx.response.findMany.mock.calls[1][0]).toMatchObject({
-        where: {
-          surveyId,
-          OR: [
-            { createdAt: { gt: scanTimestamp(999) } },
-            { createdAt: scanTimestamp(999), id: { gt: "response-999" } },
-          ],
-        },
-      });
     });
 
-    test("rolls back the reset when the transaction fails after the cleanup was queued", async () => {
+    test("rolls back the reset when the transaction fails before the delete", async () => {
       const tx = {
         $queryRaw: vi.fn().mockResolvedValue([{ workspaceId, organizationId: "org-reset" }]),
         feedbackDirectory: { findMany: vi.fn().mockResolvedValue([{ id: "dir-a" }]) },
-        response: {
-          findMany: vi.fn().mockResolvedValue([{ id: "response-1", createdAt: scanTimestamp(0) }]),
-          deleteMany: vi.fn(),
-        },
+        response: { findMany: vi.fn(), deleteMany: vi.fn() },
         display: { deleteMany: vi.fn() },
-        deletionCleanup: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        deletionCleanup: { createMany: vi.fn() },
       };
       vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
       vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit unavailable"));
 
       await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).rejects.toThrow("audit unavailable");
 
-      expect(tx.deletionCleanup.createMany).toHaveBeenCalled();
+      expect(tx.$queryRaw).toHaveBeenCalledOnce();
+      expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
       expect(tx.response.deleteMany).not.toHaveBeenCalled();
       expect(deleteResponseFileUrls).not.toHaveBeenCalled();
     });
 
-    test("skips scanning responses when the organisation has no feedback directory", async () => {
+    test("deletes without reading ids when the organisation has no feedback directory", async () => {
       const tx = {
         $queryRaw: vi.fn().mockResolvedValue([{ workspaceId, organizationId: "org-reset" }]),
         feedbackDirectory: { findMany: vi.fn().mockResolvedValue([]) },
-        response: {
-          findMany: vi.fn(),
-          deleteMany: vi.fn().mockResolvedValue({ count: 3 }),
-        },
+        response: { findMany: vi.fn(), deleteMany: vi.fn().mockResolvedValue({ count: 3 }) },
         display: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
         deletionCleanup: { createMany: vi.fn() },
       };
@@ -201,13 +179,30 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
         deletedDisplaysCount: 0,
       });
 
-      expect(tx.response.findMany).not.toHaveBeenCalled();
+      expect(tx.$queryRaw).toHaveBeenCalledOnce();
+      expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
+      expect(tx.response.deleteMany).toHaveBeenCalledWith({ where: { surveyId } });
+    });
+
+    test("deletes without reading tenants when the survey is already gone", async () => {
+      const tx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
+        feedbackDirectory: { findMany: vi.fn() },
+        response: { findMany: vi.fn(), deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        display: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        deletionCleanup: { createMany: vi.fn() },
+      };
+      vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
+
+      await deleteResponsesAndDisplaysForSurvey(surveyId);
+
+      expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
       expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
       expect(tx.response.deleteMany).toHaveBeenCalledWith({ where: { surveyId } });
     });
 
     test("runs the reset on its own execution budget rather than the client default (ENG-3285)", async () => {
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 0 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([0, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -217,7 +212,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
 
     test("Handles case with no responses or displays to delete", async () => {
       // Mock $transaction to return zero counts
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 0 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([0, 0]);
 
       const result = await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -240,7 +235,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
         },
         responseWithFiles("response-2", ["file3.png"]),
       ]);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 2 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([2, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -286,7 +281,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
 
       mockSurvey(surveyWithFileUpload);
       mockResponsePages(firstPage, secondPage);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 501 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([501, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -324,7 +319,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
 
       mockSurvey(surveyWithFileUpload);
       mockResponsePages(responses);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 250 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([250, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -352,7 +347,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
           },
         },
       ]);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 1 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([1, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -362,7 +357,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
 
     test("Skips storage cleanup when the survey no longer exists", async () => {
       mockSurvey(null);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 0 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([0, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -381,7 +376,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
           data: { [fileUploadElement.id]: [42, null] as unknown as string[] },
         },
       ]);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 2 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([2, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -395,7 +390,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
         { id: "response-1", createdAt: scanTimestamp(0), data: { [signatureElement.id]: ownSignature } },
         { id: "response-2", createdAt: scanTimestamp(1), data: { [signatureElement.id]: "" } },
       ]);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 2 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([2, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -430,7 +425,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
         // A pasted copy of an own signature URL under another id names another element, so it is refused.
         { id: "response-4", createdAt: scanTimestamp(3), data: { "free-text": ownSignature } },
       ]);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 4 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([4, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -460,7 +455,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
           },
         },
       ]);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 1 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([1, 0]);
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
 
@@ -497,7 +492,7 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
     test("Reports the reset as successful when storage cleanup fails", async () => {
       mockSurvey(surveyWithFileUpload);
       mockResponsePages([responseWithFiles("response-1", ["file1.png"])]);
-      vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 1 }, { count: 0 }]);
+      vi.mocked(prisma.$transaction).mockResolvedValue([1, 0]);
       deleteResponseFileUrls.mockRejectedValue(new Error("storage down"));
       const loggerSpy = vi.spyOn(logger, "error").mockImplementation(() => undefined);
 

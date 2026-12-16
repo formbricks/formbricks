@@ -405,6 +405,8 @@ describe("Response Lib", () => {
           details: [{ field: "survey", issue: "not found" }],
         });
       }
+      expect(prisma.response.delete).toHaveBeenCalledWith({ where: { id: responseId } });
+      expect(deleteDisplay).toHaveBeenCalledWith(response.displayId);
       expect(enqueueResponsesDeletionCleanups).not.toHaveBeenCalled();
       expect(drainDeletionCleanups).not.toHaveBeenCalled();
     });
