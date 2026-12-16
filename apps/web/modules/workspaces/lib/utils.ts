@@ -9,9 +9,8 @@ import { can } from "@/lib/authorization";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getBillingFallbackPath } from "@/lib/membership/navigation";
-import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
 import { getAccessFlags } from "@/lib/membership/utils";
-import { getMonthlyOrganizationResponseCount, getOrganization } from "@/lib/organization/service";
+import { getMonthlyOrganizationResponseCount } from "@/lib/organization/service";
 import { getUser } from "@/lib/user/service";
 import { needsMonthlyResponseCount } from "@/lib/utils/billing";
 import { validateInputs } from "@/lib/utils/validate";
@@ -53,25 +52,27 @@ export const getWorkspaceAuth = reactCache(
 );
 
 const resolveWorkspaceAuth = async (workspaceId: string): Promise<TWorkspaceAuth> => {
-  const [workspace, session] = await Promise.all([getWorkspace(workspaceId), getSession()]);
-
-  // A missing workspace and a workspace this user may not read both 404 (ENG-3974): the page must not
-  // reveal which ids exist, and an error boundary would misreport either as a backend failure.
-  if (!workspace) {
-    return notFound();
-  }
+  const session = await getSession();
 
   if (!session) {
+    // A missing workspace and a workspace this user may not read both 404 (ENG-3974): the page must not
+    // reveal which ids exist, and an error boundary would misreport either as a backend failure. A
+    // missing workspace 404s before the missing session is reported, as it always has.
+    if (!(await getWorkspace(workspaceId))) {
+      return notFound();
+    }
     throw new AuthenticationError(await translateOnError("common.not_authenticated"));
   }
 
-  const organization = await getOrganization(workspace.organizationId);
-
-  if (!organization) {
-    throw new ResourceNotFoundError(await translateOnError("common.organization"), null);
+  // The same request-cached read the workspace layout makes (ENG-7993): on a dashboard page the layout
+  // has already run it, so the workspace, organization and membership cost no further query here. It
+  // carries no access decision; every check below still runs.
+  const relationData = await getWorkspaceWithRelations(workspaceId, session.user.id);
+  if (!relationData) {
+    return notFound();
   }
 
-  const currentUserMembership = await getMembershipByUserIdOrganizationId(session.user.id, organization.id);
+  const { workspace, organization, membership: currentUserMembership } = relationData;
   if (!currentUserMembership) {
     return notFound();
   }
@@ -227,7 +228,9 @@ const resolveWorkspaceIdLayoutChecks = async (workspaceId: string) => {
 };
 
 /**
- * Fetches workspace with related data in a single optimized database query.
+ * Fetches the workspace, its organization and the user's membership in it in one query, memoized for the
+ * request. The workspace layout and getWorkspaceAuth both read through it, so a page under the layout
+ * loads these rows once (ENG-7993). It decides no access: each caller makes its own checks.
  */
 export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, userId: string) => {
   try {
@@ -237,6 +240,7 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         id: true,
         createdAt: true,
         updatedAt: true,
+        legacyEnvironmentId: true,
         name: true,
         organizationId: true,
         languages: true,
@@ -291,11 +295,16 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
       throw new ResourceNotFoundError("OrganizationBilling", data.organization.id);
     }
 
+    // Shaped as `getOrganization` shapes it, so getWorkspaceAuth returns the same organization it did
+    // when it read through that loader: an unset Stripe block is left out rather than `null`.
+    const { stripe, ...billing } = data.organization.billing;
+
     return {
       workspace: {
         id: data.id,
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
+        legacyEnvironmentId: data.legacyEnvironmentId,
         name: data.name,
         organizationId: data.organizationId,
         languages: data.languages,
@@ -320,7 +329,7 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         createdAt: data.organization.createdAt,
         updatedAt: data.organization.updatedAt,
         name: data.organization.name,
-        billing: data.organization.billing,
+        billing: stripe == null ? billing : { ...billing, stripe },
         isAISmartToolsEnabled: data.organization.isAISmartToolsEnabled,
         whitelabel: data.organization.whitelabel,
         displayTimeZone: data.organization.displayTimeZone,

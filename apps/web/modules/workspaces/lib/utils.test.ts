@@ -17,7 +17,12 @@ import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils
 import { getWorkspacePermissionByUserId } from "@/modules/ee/teams/lib/roles";
 import { getWorkspaceAuth, getWorkspaceLayoutData, workspaceIdLayoutChecks } from "./utils";
 
-const mocks = vi.hoisted(() => ({ isFormbricksCloud: false, workspaceFindUnique: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  isFormbricksCloud: false,
+  workspaceFindUnique: vi.fn(),
+  // Stands in for React's per-request `cache()` store: cleared before each test, so a test is one request.
+  requestCache: new Map<unknown, Map<string, unknown>>(),
+}));
 
 // Real getAccessFlags and getTeamPermissionFlags are used on purpose so the tests exercise the
 // actual role -> isBilling mapping (the redirect branch) and the permission -> isReadOnly mapping.
@@ -29,7 +34,19 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_NOT_FOUND");
   }),
 }));
-vi.mock("react", () => ({ cache: (fn: (...args: unknown[]) => unknown) => fn }));
+// A memoizing `cache()`, as React's is within one request: same function and arguments, same promise.
+// It is what lets a test see the layout and the page share one read.
+vi.mock("react", () => ({
+  cache:
+    (fn: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) => {
+      const calls = mocks.requestCache.get(fn) ?? new Map<string, unknown>();
+      mocks.requestCache.set(fn, calls);
+      const key = JSON.stringify(args);
+      if (!calls.has(key)) calls.set(key, fn(...args));
+      return calls.get(key);
+    },
+}));
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
   get IS_FORMBRICKS_CLOUD() {
@@ -61,27 +78,45 @@ const organizationId = "organization-1";
 const userId = "user-1";
 const billingFallbackPath = `/organizations/${organizationId}/settings/enterprise`;
 
+// The row `getWorkspaceWithRelations` reads: the workspace with its organization and the caller's
+// membership, which is the one read the layout and getWorkspaceAuth share.
+const workspaceRelationRow = (
+  role: TOrganizationRole | null,
+  orgId = organizationId,
+  wsId = workspaceId
+) => ({
+  id: wsId,
+  organizationId: orgId,
+  defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
+  organization: {
+    id: orgId,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+    name: "Org",
+    billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
+    isAISmartToolsEnabled: false,
+    whitelabel: null,
+    displayTimeZone: "Europe/Berlin",
+    linkSurveyBranding: true,
+    inAppSurveyBranding: true,
+    memberships: role ? [{ userId, organizationId: orgId, accepted: true, role }] : [],
+  },
+});
+
 const primeAuth = (role: TOrganizationRole) => {
-  vi.mocked(getWorkspace).mockResolvedValue({ id: workspaceId, organizationId } as Awaited<
-    ReturnType<typeof getWorkspace>
-  >);
+  mocks.workspaceFindUnique.mockResolvedValue(workspaceRelationRow(role));
   vi.mocked(getSession).mockResolvedValue({
     user: { id: userId },
     expires: new Date(0).toISOString(),
-  });
-  vi.mocked(getOrganization).mockResolvedValue({ id: organizationId } as Awaited<
-    ReturnType<typeof getOrganization>
-  >);
-  vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValue({
-    role,
-    organizationId,
-    userId,
-    accepted: true,
   });
   vi.mocked(can).mockResolvedValue(true);
   vi.mocked(getWorkspacePermissionByUserId).mockResolvedValue(null);
   vi.mocked(getBillingFallbackPath).mockReturnValue(billingFallbackPath);
 };
+
+beforeEach(() => {
+  mocks.requestCache.clear();
+});
 
 describe("getWorkspaceAuth billing gate (ENG-1763)", () => {
   beforeEach(() => {
@@ -140,24 +175,40 @@ describe("getWorkspaceAuth workspace-access gate + isReadOnly (ENG-1769)", () =>
   });
 
   test("404s when the workspace is missing", async () => {
-    vi.mocked(getWorkspace).mockResolvedValue(null);
+    mocks.workspaceFindUnique.mockResolvedValue(null);
     await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
+    expect(can).not.toHaveBeenCalled();
   });
 
   test("throws AuthenticationError when there is no session", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getWorkspace).mockResolvedValue({ id: workspaceId, organizationId } as Awaited<
+      ReturnType<typeof getWorkspace>
+    >);
     await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow(AuthenticationError);
   });
 
-  test("throws ResourceNotFoundError when the organization is missing", async () => {
-    vi.mocked(getOrganization).mockResolvedValue(null);
+  // Precedence kept from before ENG-7993: a missing workspace 404s even without a session.
+  test("404s for a missing workspace when there is also no session", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  test("throws ResourceNotFoundError when the organization has no billing row", async () => {
+    const row = workspaceRelationRow("member");
+    mocks.workspaceFindUnique.mockResolvedValue({
+      ...row,
+      organization: { ...row.organization, billing: null },
+    });
     await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow(ResourceNotFoundError);
   });
 
   test("404s when the user has no org membership", async () => {
-    vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValue(null);
+    mocks.workspaceFindUnique.mockResolvedValue(workspaceRelationRow(null));
     await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(can).not.toHaveBeenCalled();
   });
 
   // The core fix: an org member with no WorkspaceTeam grant for this workspace
@@ -235,8 +286,108 @@ describe("getWorkspaceAuth workspace-access gate + isReadOnly (ENG-1769)", () =>
     const auth = await getWorkspaceAuth(workspaceId);
     expect(auth.workspace).toMatchObject({ id: workspaceId, organizationId });
     expect(auth.organization).toMatchObject({ id: organizationId });
+    expect(auth.currentUserMembership).toEqual({ userId, organizationId, accepted: true, role: "member" });
     expect(auth.session.user.id).toBe(userId);
     expect(auth.workspacePermission).toBe("read");
+  });
+
+  // Called without the layout (a route handler, another page), it reads what it needs itself.
+  test("reads the workspace, organization and membership in one query when called on its own", async () => {
+    await getWorkspaceAuth(workspaceId);
+
+    expect(mocks.workspaceFindUnique).toHaveBeenCalledTimes(1);
+    expect(getWorkspace).not.toHaveBeenCalled();
+    expect(getOrganization).not.toHaveBeenCalled();
+    expect(getMembershipByUserIdOrganizationId).not.toHaveBeenCalled();
+  });
+});
+
+// ENG-7993: the workspace layout and the page's getWorkspaceAuth run in the same request. The page reuses
+// the layout's request-cached read instead of loading the same rows again through other loaders, and
+// still makes every access decision itself.
+describe("getWorkspaceAuth after the workspace layout in the same request (ENG-7993)", () => {
+  const sharedWorkspaceId = "cl9ebqhxk00003b600tymydho";
+  const sharedOrganizationId = "cl9ebqhxk00013b60vqhmydho";
+  const sharedUserId = "cl9ebqhxk00023b60kzlmydho";
+
+  const primeRequest = (role: TOrganizationRole) => {
+    const row = workspaceRelationRow(role, sharedOrganizationId, sharedWorkspaceId);
+    mocks.workspaceFindUnique.mockResolvedValue({
+      ...row,
+      organization: {
+        ...row.organization,
+        memberships: [{ userId: sharedUserId, organizationId: sharedOrganizationId, accepted: true, role }],
+      },
+    });
+    vi.mocked(getSession).mockResolvedValue({
+      user: { id: sharedUserId },
+      expires: new Date(0).toISOString(),
+    });
+    vi.mocked(getUser).mockResolvedValue({ id: sharedUserId } as Awaited<ReturnType<typeof getUser>>);
+    vi.mocked(canUserNavigateWorkspace).mockResolvedValue(true);
+    vi.mocked(getAccessControlPermission).mockResolvedValue(false);
+    vi.mocked(getEnterpriseLicense).mockResolvedValue({ active: false } as Awaited<
+      ReturnType<typeof getEnterpriseLicense>
+    >);
+    vi.mocked(can).mockResolvedValue(true);
+    vi.mocked(getWorkspacePermissionByUserId).mockResolvedValue("readWrite");
+    vi.mocked(getBillingFallbackPath).mockReturnValue(billingFallbackPath);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(redirect).mockReset();
+  });
+
+  test("reads the workspace, organization and membership once for the layout and the page", async () => {
+    primeRequest("member");
+
+    const layout = await getWorkspaceLayoutData(sharedWorkspaceId, sharedUserId);
+    const auth = await getWorkspaceAuth(sharedWorkspaceId);
+
+    expect(mocks.workspaceFindUnique).toHaveBeenCalledTimes(1);
+    expect(getWorkspace).not.toHaveBeenCalled();
+    expect(getOrganization).not.toHaveBeenCalled();
+    expect(getMembershipByUserIdOrganizationId).not.toHaveBeenCalled();
+    expect(auth.workspace).toEqual(layout.workspace);
+    expect(auth.currentUserMembership).toEqual(layout.membership);
+    expect(auth.isReadOnly).toBe(false);
+  });
+
+  // The layout only asks the navigation question; the page must still ask `workspace.read` itself.
+  test("still denies a member the layout let through when workspace.read is refused", async () => {
+    primeRequest("member");
+    vi.mocked(can).mockResolvedValue(false);
+
+    await getWorkspaceLayoutData(sharedWorkspaceId, sharedUserId);
+    await expect(getWorkspaceAuth(sharedWorkspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
+
+    expect(can).toHaveBeenCalledWith({ type: "user", id: sharedUserId }, "workspace.read", {
+      type: "workspace",
+      id: sharedWorkspaceId,
+    });
+  });
+
+  test("still sends a billing member the layout let through to the billing screens", async () => {
+    primeRequest("billing");
+
+    await getWorkspaceLayoutData(sharedWorkspaceId, sharedUserId);
+    await getWorkspaceAuth(sharedWorkspaceId);
+
+    expect(redirect).toHaveBeenCalledWith(billingFallbackPath);
+  });
+
+  test("still sends a Dashboard viewer the layout let through to the dashboards", async () => {
+    primeRequest("dashboard_viewer");
+    vi.mocked(redirect).mockImplementation(() => {
+      throw new Error("NEXT_REDIRECT");
+    });
+
+    await getWorkspaceLayoutData(sharedWorkspaceId, sharedUserId);
+    await expect(getWorkspaceAuth(sharedWorkspaceId)).rejects.toThrow("NEXT_REDIRECT");
+
+    expect(redirect).toHaveBeenCalledWith(`/workspaces/${sharedWorkspaceId}/dashboards`);
+    expect(can).not.toHaveBeenCalled();
   });
 });
 
