@@ -131,6 +131,8 @@ interface SurveyMenuBarProps {
    * refresh the save starts has landed, so a check that needs the stored survey reads this first.
    */
   onManualSave: (savedSurvey: TSurvey) => void;
+  /** The stored survey as of the latest successful save (`getPersistedSurvey`): the CTA URLs it holds may stay. */
+  persistedSurvey: TSurvey;
   /** Why this user can see the survey; `null` while the gate is off. */
   surveyAccess: TSurveyAccess | null;
   /** The author's display name; `null` when the survey has no owner or the gate is off. */
@@ -207,6 +209,7 @@ export const SurveyMenuBar = ({
   onVisibilityNotEnabled,
   onWritePendingChange,
   onManualSave,
+  persistedSurvey,
   surveyAccess,
   ownerName,
   customCssValidationStatus = "empty",
@@ -367,6 +370,7 @@ export const SurveyMenuBar = ({
         locale,
         // ADR 0069: an unlocked option text the server would refuse is marked on its input before the save.
         publishedLock: { storedSurvey: survey, unlockedOptionTexts },
+        persistedSurvey,
       },
       t
     );

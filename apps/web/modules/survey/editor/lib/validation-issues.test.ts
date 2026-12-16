@@ -1112,6 +1112,14 @@ describe("collectEditorIssues", () => {
         expect.objectContaining({ targetId: "cta1", field: "buttonUrl" }),
       ]);
     });
+
+    // A save just replaced the stored URL; the `survey` prop has not caught up with it yet (ENG-7503).
+    test("checks against the latest successful save, not the stale stored survey", () => {
+      const savedFix = buildSurvey([block([cta("https://example.com/support")])], { status: "inProgress" });
+      expect(
+        collectEditorIssues({ ...ctaContext("mailto:support", "inProgress"), persistedSurvey: savedFix }, t)
+      ).toEqual([expect.objectContaining({ targetId: "cta1", field: "buttonUrl" })]);
+    });
   });
 });
 
