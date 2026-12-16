@@ -150,7 +150,12 @@ test.describe("Dashboard Viewer access", () => {
     await expect(dashboardLink(setup.dashboardName)).toBeVisible();
     await expect(dashboardLink(hidden.name)).toHaveCount(0);
 
-    await page.goto(dashboardUrl(setup.workspaceId, setup.dashboardId));
+    // A shared View as link must load the viewer's own restricted dashboard on the first read.
+    const firstRead = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === `/api/v3/dashboards/${setup.dashboardId}`
+    );
+    await page.goto(`${dashboardUrl(setup.workspaceId, setup.dashboardId)}?viewAs=${viewer.id}`);
+    expect(new URL((await firstRead).url()).searchParams.has("viewAs")).toBe(false);
     await expect(page.getByText(setup.chartName)).toBeVisible();
     await expect(page.getByRole("button", { name: "Managers only" })).toHaveCount(0);
     const chips = filterChips(page);
