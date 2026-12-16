@@ -17,8 +17,7 @@ import {
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { DELETION_CLEANUP_RUN_BUDGET_MS } from "@/modules/deletion-cleanup/lib/constants";
-import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { drainAfterCommit } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import type { TV3ResponsesFilter } from "./parse-v3-responses-list-query";
@@ -206,17 +205,14 @@ export async function deleteScopedResponse(
 
   const { row, drainNowIds } = deleted;
 
-  try {
-    await drainDeletionCleanups({ ids: drainNowIds });
-  } catch (error) {
-    // The row is already gone and the caller's request succeeded; orphaned objects are a
-    // storage-cleanup problem, not a reason to report a failed delete. Logged loudly so it is not
-    // invisible.
+  // The row is already gone and the caller's request succeeded; orphaned objects are a storage-cleanup
+  // problem, not a reason to report a failed delete. Logged loudly so it is not invisible.
+  await drainAfterCommit(drainNowIds, (error) => {
     logger.error(
       { err: loggableError(error), responseId, workspaceId },
       "Deferred v3 response cleanup to the drain job"
     );
-  }
+  });
 
   return row;
 }
@@ -252,7 +248,7 @@ export type TBatchDeleteResult = {
  * transaction (`enqueueResponsesDeletionCleanups`, per survey): a delete that commits always gets its
  * cleanup, retried until done, and one that rolls back queues nothing. The files are drained straight
  * after commit, as before; the Hub records a few minutes later, once any record still on its way has
- * landed. A drain that fails here, or outlasts `BATCH_DELETE_DRAIN_WAIT_MS`, leaves the rest to the drain
+ * landed. A drain that fails here, or outlasts `POST_COMMIT_DRAIN_WAIT_MS`, leaves the rest to the drain
  * job and never fails the request: the rows are already gone.
  */
 export async function deleteScopedResponses(
@@ -287,34 +283,15 @@ export async function deleteScopedResponses(
 
   const { drainNowIds, ...result } = outcome;
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const drain = drainDeletionCleanups({ ids: drainNowIds }).catch((error: unknown) => {
+  await drainAfterCommit(drainNowIds, (error) => {
     logger.error(
-      { err: error, workspaceId, responseCount: result.deleted },
+      { err: loggableError(error), workspaceId, responseCount: result.deleted },
       "Deferred deleted responses' file cleanup to the drain job"
     );
   });
-  try {
-    await Promise.race([
-      drain,
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, BATCH_DELETE_DRAIN_WAIT_MS);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
 
   return result;
 }
-
-/**
- * How long a batch delete waits for its files' cleanup after the commit. The drain's own run budget
- * (`DELETION_CLEANUP_RUN_BUDGET_MS`) only stops it starting another row; it does not interrupt a storage call
- * that hangs, so without this a stalled storage would hold a committed batch's answer open. The drain keeps
- * running past it, and a row it never finishes stays leased in the queue for the drain job to retry.
- */
-export const BATCH_DELETE_DRAIN_WAIT_MS = DELETION_CLEANUP_RUN_BUDGET_MS + 5000;
 
 /**
  * What a v3 read needs off a `Response` row.

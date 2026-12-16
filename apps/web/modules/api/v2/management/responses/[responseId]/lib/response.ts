@@ -15,7 +15,7 @@ import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { deleteDisplay } from "@/modules/api/v2/management/responses/[responseId]/lib/display";
 import { ZResponseUpdateSchema } from "@/modules/api/v2/management/responses/[responseId]/types/responses";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
-import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { drainAfterCommit } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
@@ -135,14 +135,12 @@ export const deleteResponse = async (responseId: string): Promise<Result<Respons
       return err({ type: "not_found", details: [{ field: "survey", issue: "not found" }] });
     }
 
-    try {
-      await drainDeletionCleanups({ ids: drainNowIds });
-    } catch (error) {
+    await drainAfterCommit(drainNowIds, (error) => {
       logger.error(
         { err: loggableError(error), responseId },
         "Deferred deleted response file cleanup to the drain job"
       );
-    }
+    });
 
     return ok(deletedResponse);
   } catch (error) {

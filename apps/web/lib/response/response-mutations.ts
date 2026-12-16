@@ -15,7 +15,7 @@ import {
 import { TTag } from "@formbricks/types/tags";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
-import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { drainAfterCommit } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { reduceQuotaLimits } from "@/modules/ee/quotas/lib/quotas";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
@@ -256,14 +256,12 @@ export const deleteResponse = async (
       return { response, drainNowIds: cleanup.drainNowIds };
     });
 
-    try {
-      await drainDeletionCleanups({ ids: drainNowIds });
-    } catch (error) {
+    await drainAfterCommit(drainNowIds, (error) => {
       logger.error(
         { err: loggableError(error), responseId },
         "Deferred deleted response file cleanup to the drain job"
       );
-    }
+    });
 
     return txResponse;
   } catch (error) {

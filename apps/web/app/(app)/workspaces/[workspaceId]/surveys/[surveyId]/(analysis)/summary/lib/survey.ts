@@ -6,7 +6,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { convertFloatTo2Decimal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/utils";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { drainAfterCommit } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { collectResponseFileUrls, getSurveyUploadElementIds } from "@/modules/storage/utils";
@@ -143,16 +143,14 @@ export const deleteResponsesAndDisplaysForSurvey = async (
   }
 
   const { drainNowIds, ...counts } = result;
-  try {
-    // The files are queued with the delete, so a failure here only leaves them to the drain job's retries:
-    // it must not turn a committed reset into a failed one the caller would retry.
-    await drainDeletionCleanups({ ids: drainNowIds });
-  } catch (error) {
+  // The files are queued with the delete, so a failure here only leaves them to the drain job's retries:
+  // it must not turn a committed reset into a failed one the caller would retry.
+  await drainAfterCommit(drainNowIds, (error) => {
     logger.error(
       { err: loggableError(error), surveyId },
       "Failed to drain a survey reset's file cleanup; the drain job retries it"
     );
-  }
+  });
   return counts;
 };
 

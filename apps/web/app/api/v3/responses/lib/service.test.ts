@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { POST_COMMIT_DRAIN_WAIT_MS } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import {
-  BATCH_DELETE_DRAIN_WAIT_MS,
   deleteScopedResponse,
   deleteScopedResponses,
   getResponseWorkspaceId,
@@ -410,6 +410,23 @@ describe("deleteScopedResponse", () => {
     await expect(deleteScopedResponse(RESPONSE_ID, SCOPE)).resolves.toMatchObject({ id: RESPONSE_ID });
   });
 
+  test("answers once the cleanup wait runs out, leaving a stalled drain's rows to the drain job", async () => {
+    vi.useFakeTimers();
+    try {
+      runTransaction(deletedRow({ data: { screenshots: ["https://s/a.png"] } }));
+      mockEnqueue.mockResolvedValue({ drainNowIds: ["cln-1"] });
+      // Storage accepted the connection and never answers.
+      mockDrain.mockReturnValue(new Promise(() => {}));
+
+      const result = deleteScopedResponse(RESPONSE_ID, SCOPE);
+      await vi.advanceTimersByTimeAsync(POST_COMMIT_DRAIN_WAIT_MS);
+
+      await expect(result).resolves.toMatchObject({ id: RESPONSE_ID });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   /**
    * A scoped delete matching nothing raises P2025, and that has to become the error the shared mapper
    * renders as the *same* 403 a pre-flight rejection produces — otherwise a foreign id is
@@ -650,7 +667,7 @@ describe("deleteScopedResponses", () => {
       mockDrain.mockReturnValue(new Promise(() => {}));
 
       const result = deleteScopedResponses(BATCH_IDS, SCOPE);
-      await vi.advanceTimersByTimeAsync(BATCH_DELETE_DRAIN_WAIT_MS);
+      await vi.advanceTimersByTimeAsync(POST_COMMIT_DRAIN_WAIT_MS);
 
       await expect(result).resolves.toMatchObject({ deleted: 1 });
     } finally {

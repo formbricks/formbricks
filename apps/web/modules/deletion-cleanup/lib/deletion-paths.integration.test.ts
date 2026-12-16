@@ -96,7 +96,8 @@ const waitForLockWait = async (queryText: string) => {
     const [{ waiting }] = await prisma.$queryRaw<{ waiting: boolean }[]>`
       SELECT EXISTS (
         SELECT 1 FROM pg_stat_activity
-        WHERE wait_event_type = 'Lock' AND pid <> pg_backend_pid() AND position(${queryText} in query) > 0
+        WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()
+          AND position(${queryText} in query) > 0
       ) AS "waiting"
     `;
     if (waiting) return;
@@ -407,9 +408,11 @@ describe("survey reset (real Postgres)", () => {
     try {
       // Commit the move only once the reset's first batch waits on the moved row; committed earlier, the
       // reset would simply read the new createdAt and the test could no longer fail.
-      await waitForLockWait('DELETE FROM "Response"');
+      await waitForLockWait("WITH picked AS MATERIALIZED");
     } finally {
       releaseUpdate();
+      // Settled either way, so a failed wait cannot leave either transaction running into the next test.
+      await Promise.allSettled([reset, mover]);
     }
     await mover;
 
