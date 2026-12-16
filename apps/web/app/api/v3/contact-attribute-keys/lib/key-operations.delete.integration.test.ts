@@ -200,14 +200,16 @@ describe("a key delete racing a segment write that adds the key", () => {
           remove(keyAuth("writeA"), layout.directoryD, key.id).then(outcomeOf),
         ]);
 
+        // Whichever side commits, the other is refused.
         const keyStillThere = (await prisma.contactAttributeKey.count({ where: { id: key.id } })) === 1;
-        if (keyStillThere) {
-          expect(deleteOutcome).toEqual({ status: 409, code: "contact_attribute_key_in_use" });
-          expect(segmentOutcome.status).toBe(write === "create" ? 201 : 200);
-        } else {
-          expect(deleteOutcome.status).toBe(204);
-          expect(segmentOutcome.status).toBe(422);
-        }
+        expect({ deleteOutcome, segmentStatus: segmentOutcome.status }).toEqual(
+          keyStillThere
+            ? {
+                deleteOutcome: { status: 409, code: "contact_attribute_key_in_use" },
+                segmentStatus: write === "create" ? 201 : 200,
+              }
+            : { deleteOutcome: { status: 204 }, segmentStatus: 422 }
+        );
       }
     },
     60_000

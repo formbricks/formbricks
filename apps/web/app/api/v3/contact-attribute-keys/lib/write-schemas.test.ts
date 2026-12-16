@@ -55,7 +55,7 @@ describe("ZV3CreateContactAttributeKeyBody", () => {
   ])("refuses %s", (_label, body, at) => {
     const paths = issuePaths(ZV3CreateContactAttributeKeyBody, body);
     expect(paths.length).toBeGreaterThan(0);
-    if (at.length > 0) expect(paths).toContainEqual(at);
+    expect(paths).toContainEqual(at);
   });
 
   test("takes the caps at their boundary", () => {
@@ -86,7 +86,7 @@ describe("ZV3PatchContactAttributeKeyBody", () => {
   ])("refuses %s", (_label, body, at) => {
     const paths = issuePaths(ZV3PatchContactAttributeKeyBody, body);
     expect(paths.length).toBeGreaterThan(0);
-    if (at.length > 0) expect(paths).toContainEqual(at);
+    expect(paths).toContainEqual(at);
   });
 });
 
