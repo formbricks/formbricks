@@ -352,10 +352,13 @@ export default defineConfig(
           },
           {
             // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
-            // anything (ENG-7405). On for the app/api/v3 and app/api/internal tests (ENG-7984), except
-            // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249).
-            files: ["app/api/v3/**", "app/api/internal/**"],
+            // anything (ENG-7405). On for every test outside modules/ and lib/ (ENG-7984, ENG-7985), except
+            // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). lib/ and modules/
+            // are ENG-7986 to ENG-7989 and ENG-7992.
+            files: TEST_FILES,
             excludeFiles: [
+              "modules/**",
+              "lib/**",
               "app/api/v3/surveys/{parse-v3-surveys-list-query,prepare,reference-validation,schemas,serializers,targeting}.test.ts",
             ],
             rules: { "vitest/no-conditional-expect": "error" },
