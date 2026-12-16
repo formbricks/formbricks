@@ -3,7 +3,6 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError } from "@formbricks/types/errors";
 import { convertFloatTo2Decimal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/utils";
-import { CLEANUP_SETTLE_MS } from "@/modules/deletion-cleanup/lib/constants";
 import { enqueueSurveyResponsesHubCleanups, readHubTenantIds } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import {
@@ -48,7 +47,6 @@ const deleteResetResponses = async (
     surveyId,
     responseIds: deleted.map(({ id }) => id),
     tenantIds,
-    nextAttemptAt: new Date(Date.now() + CLEANUP_SETTLE_MS),
   });
   return deleted.length;
 };

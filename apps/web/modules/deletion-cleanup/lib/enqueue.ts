@@ -4,9 +4,9 @@ import { EMAIL_SEND_AUDIT_BUCKET, IS_STORAGE_CONFIGURED } from "@/lib/constants"
 import type { TDeletedSurveyResponses } from "@/lib/response/delete-responses";
 import {
   CLEANUP_SETTLE_MS,
+  DELETION_CLEANUPS_PER_INSERT,
   HUB_RESPONSE_IDS_PER_CLEANUP,
   STORAGE_CLEANUP_CHUNK_SIZE,
-  WORKSPACE_SURVEY_CLEANUPS_PER_INSERT,
 } from "./constants";
 
 export type TSurveyDeletionCleanupInput = {
@@ -127,32 +127,26 @@ export type TSurveyResponsesHubCleanupInput = {
   workspaceId: string;
   surveyId: string;
   responseIds: readonly string[];
-  /** The organisation's feedback directories, read once by the caller before its scan loop. */
+  /** The organisation's feedback directories, read by the caller: without one it skips reading the ids. */
   tenantIds: string[];
-  /** When the rows become due, one settle period after the delete. */
-  nextAttemptAt: Date;
 };
 
 /**
  * Queue the Hub cleanup for responses deleted from a survey that stays (a survey reset): one
- * `hubResponses` row per 100 ids. Call it inside the reset's transaction with the tenants and due time
- * read once for the reset, not per page; email audit and storage are handled by the reset itself.
+ * `hubResponses` row per 100 ids, due after `CLEANUP_SETTLE_MS`, inserted `DELETION_CLEANUPS_PER_INSERT`
+ * rows at a time. Call it inside the reset's transaction with the ids its `DELETE` returned; email audit
+ * and storage are handled by the reset itself.
  */
 export const enqueueSurveyResponsesHubCleanups = async (
   tx: Prisma.TransactionClient,
-  {
-    organizationId,
-    workspaceId,
-    surveyId,
-    responseIds,
-    tenantIds,
-    nextAttemptAt,
-  }: TSurveyResponsesHubCleanupInput
+  { organizationId, workspaceId, surveyId, responseIds, tenantIds }: TSurveyResponsesHubCleanupInput
 ): Promise<void> => {
   if (responseIds.length === 0 || tenantIds.length === 0) return;
-  await tx.deletionCleanup.createMany({
-    data: hubResponseRows({ organizationId, workspaceId, surveyId }, tenantIds, responseIds, nextAttemptAt),
-  });
+  const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
+  await createManyInChunks(
+    tx,
+    hubResponseRows({ organizationId, workspaceId, surveyId }, tenantIds, responseIds, settledAt)
+  );
 };
 
 export type TWorkspaceDeletionCleanupInput = {
@@ -176,18 +170,17 @@ export const enqueueWorkspaceDeletionCleanups = async (
   const tenantIds = await readHubTenantIds(tx, organizationId);
   if (tenantIds.length === 0) return;
   const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
-  for (let i = 0; i < surveyIds.length; i += WORKSPACE_SURVEY_CLEANUPS_PER_INSERT) {
-    await tx.deletionCleanup.createMany({
-      data: surveyIds.slice(i, i + WORKSPACE_SURVEY_CLEANUPS_PER_INSERT).map((surveyId) => ({
-        organizationId,
-        workspaceId,
-        surveyId,
-        kind: "hubSurvey" as const,
-        tenantIds,
-        nextAttemptAt: settledAt,
-      })),
-    });
-  }
+  await createManyInChunks(
+    tx,
+    surveyIds.map((surveyId) => ({
+      organizationId,
+      workspaceId,
+      surveyId,
+      kind: "hubSurvey" as const,
+      tenantIds,
+      nextAttemptAt: settledAt,
+    }))
+  );
 };
 
 export type TResponseFilesDeletionCleanupInput = {
@@ -328,6 +321,16 @@ const storageFileRows = (
     });
   }
   return rows;
+};
+
+/** Insert rows that wait for the drain, `DELETION_CLEANUPS_PER_INSERT` per statement. */
+const createManyInChunks = async (
+  tx: Prisma.TransactionClient,
+  rows: DeletionCleanupCreateManyInput[]
+): Promise<void> => {
+  for (let i = 0; i < rows.length; i += DELETION_CLEANUPS_PER_INSERT) {
+    await tx.deletionCleanup.createMany({ data: rows.slice(i, i + DELETION_CLEANUPS_PER_INSERT) });
+  }
 };
 
 const insertCleanups = async (

@@ -107,7 +107,8 @@ describe("deleting a workspace (real Postgres)", () => {
       expect(row.tenantIds).not.toContain(otherDirectoryId);
       expect(row.nextAttemptAt.getTime()).toBeGreaterThan(settledAfter());
     }
-    expect(rows.map((row) => row.surveyId).sort()).toEqual([...surveyIds].sort());
+    const byId = (a: string, b: string) => a.localeCompare(b);
+    expect(rows.map((row) => row.surveyId).sort(byId)).toEqual([...surveyIds].sort(byId));
   });
 
   test("queues nothing for a workspace without surveys", async () => {

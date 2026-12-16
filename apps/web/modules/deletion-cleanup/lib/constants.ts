@@ -46,8 +46,12 @@ export const HUB_CLEANUP_PAGE_SIZE = 100;
  */
 export const HUB_RESPONSE_IDS_PER_CLEANUP = 100;
 
-/** `hubSurvey` rows per `createMany` for a workspace delete, keeping the statement well under Postgres's bind-parameter limit. */
-export const WORKSPACE_SURVEY_CLEANUPS_PER_INSERT = 1000;
+/**
+ * Cleanup rows per `createMany` when one delete queues an unbounded number of them (a workspace delete's
+ * `hubSurvey` rows, a survey reset's `hubResponses` rows), keeping each statement well under Postgres's
+ * bind-parameter limit.
+ */
+export const DELETION_CLEANUPS_PER_INSERT = 1000;
 
 /** Hub deletes in flight at once. */
 export const HUB_CLEANUP_CONCURRENCY = 8;
