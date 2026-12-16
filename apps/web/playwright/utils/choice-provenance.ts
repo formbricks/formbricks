@@ -75,9 +75,8 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
     if (!heldFirstMultiSave && body?.data?.multi) {
       heldFirstMultiSave = true;
       await firstMultiSaveReleased;
-      // The reload has cancelled this request, so there is nothing left to continue.
-      await route.continue().catch(() => undefined);
-      return;
+      // The reload has cancelled this request. Playwright ignores the browser's refusal to continue a
+      // cancelled request, so any error that still reaches here is a real interception failure.
     }
     await route.continue();
   });
