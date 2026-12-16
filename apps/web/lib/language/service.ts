@@ -1,7 +1,8 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
-import { isUniqueConstraintError } from "@formbricks/database/errors";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { CANONICAL_LANGUAGE_CODES, normalizeLanguageCode } from "@formbricks/i18n-utils";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
@@ -282,7 +283,7 @@ export const deleteLanguage = async (
   } catch (error) {
     // The write-time scope matched nothing: a survey or creative started using the language after the
     // check above.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
       throw new OperationNotAllowedError(
         "This language could not be deleted: a survey or creative may have started using it. Reload and try again."
       );

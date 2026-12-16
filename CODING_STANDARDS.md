@@ -338,10 +338,12 @@ raises them too — but that is a second pair of eyes, and its silence is not a 
   read inactive or deleted rows.
 - `prisma.response.count()` takes a `where` only, never `skip` or `offset`.
 - Prisma errors are classified by the guards in `@formbricks/database/errors`
-  (`isUniqueConstraintError`, `isForeignKeyConstraintError`, `getUniqueConstraintFields`,
-  `prismaErrorMetaIncludes`), never by a local `error.code === "P2002"` or a `meta` read: `error.meta` is not
-  public Prisma API and its shape differs by engine and adapter, so the guards are the one place that reads
-  it. Import Prisma only through `@formbricks/database/prisma`: a second `@prisma/client` copy makes every
+  (`isPrismaKnownRequestError(error, PrismaErrorType.X)`, `isUniqueConstraintError`,
+  `isForeignKeyConstraintError`, `getUniqueConstraintFields`, `prismaErrorMetaIncludes`), never by a
+  standalone `error.code === "P2002"` or a `meta` read: `error.meta` is not public Prisma API and its shape
+  differs by engine and adapter, so the guards are the one place that reads it. A branch on `error.code`
+  inside an `instanceof Prisma.PrismaClientKnownRequestError` block that also handles the other codes may
+  stay. Import Prisma only through `@formbricks/database/prisma`: a second `@prisma/client` copy makes every
   `instanceof` guard answer `false`, and oxlint's `no-restricted-imports` rejects the import outside
   `packages/database`. A package that must stay free of the client (`packages/workflows`) keeps its own
   duck-typed check, since importing the guards would create a build cycle.

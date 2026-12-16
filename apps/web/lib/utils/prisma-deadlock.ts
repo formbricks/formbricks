@@ -1,4 +1,5 @@
 import { isPrismaKnownRequestError } from "@formbricks/database/errors";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 
 /**
@@ -8,7 +9,7 @@ import { logger } from "@formbricks/logger";
  * ENG-2038 (login path) and ENG-2252 (contact identify path).
  */
 export const isDeadlockError = (error: unknown): boolean => {
-  if (isPrismaKnownRequestError(error) && error.code === "P2034") {
+  if (isPrismaKnownRequestError(error, PrismaErrorType.TransactionConflict)) {
     return true;
   }
   const message = error instanceof Error ? error.message : "";

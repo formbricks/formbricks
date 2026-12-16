@@ -1,7 +1,12 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { getUniqueConstraintFields, isUniqueConstraintError } from "@formbricks/database/errors";
+import {
+  getUniqueConstraintFields,
+  isPrismaKnownRequestError,
+  isUniqueConstraintError,
+} from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import type { TCalBookingsByQuestionId } from "@formbricks/types/cal-booking";
 import type { TContactAttributes } from "@formbricks/types/contact-attribute";
@@ -355,9 +360,9 @@ export async function collectReferenceIssues(
  *
  * Mapping the race here, rather than letting it fall through to the generic 500, also keeps the raw
  * error out of the logs: the 500 branch logs it under `err`, and pino's error serializer copies every
- * enumerable property of `meta.driverAdapterError.cause`. `getUniqueConstraintFields` (`@formbricks/database/errors`) warns against
- * surfacing those fields to a response *or a log*, and reading only the structured column list is how
- * this path honours it.
+ * enumerable property of `meta.driverAdapterError.cause`. `getUniqueConstraintFields`
+ * (`@formbricks/database/errors`) warns against surfacing those fields to a response *or a log*, and
+ * reading only the structured column list is how this path honours it.
  */
 function raceIssuesFromUniqueViolation(error: unknown): InvalidParam[] | null {
   if (!isUniqueConstraintError(error)) return null;
@@ -411,7 +416,7 @@ function raceIssuesFromUniqueViolation(error: unknown): InvalidParam[] | null {
  * the response.
  */
 function rethrowScopedNotFound(error: unknown): void {
-  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+  if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
     // No id in the message: it is already correlated by requestId, and the operation keeps it out of
     // the body.
     throw new ResourceNotFoundError("Response", null);
