@@ -35,8 +35,14 @@ describe("refineWorkspaceIdOrAlias", () => {
     expect(ZBody.safeParse(body).success).toBe(true);
   });
 
-  test("rejects a body whose only ID is a non-string alias", () => {
-    expect(ZBody.safeParse({ environmentId: null }).success).toBe(false);
+  test.each([null, 7, ""])("discards a %j alias rather than coercing it", (environmentId) => {
+    const result = ZBody.safeParse({ workspaceId: "clxx1234567890abcdefghijk", environmentId });
+    expect(result.success).toBe(true);
+    expect(result.data?.environmentId ?? undefined).toBeUndefined();
+  });
+
+  test.each([null, 7, ""])("rejects a body whose only ID is a %j alias", (environmentId) => {
+    expect(ZBody.safeParse({ environmentId }).success).toBe(false);
   });
 
   test("rejects a body with neither, on workspaceId", () => {
@@ -58,6 +64,14 @@ describe("workspaceIdOrAliasOpenApiMeta", () => {
       anyOf: [{ required: ["workspaceId"] }, { required: ["environmentId"] }],
     });
     expect(schema).not.toHaveProperty("oneOf");
+  });
+
+  test("documents the alias as a nullable, non-empty string", () => {
+    const { schema } = createSchema(ZBody, { io: "input" });
+    expect((schema as { properties?: Record<string, unknown> }).properties?.environmentId).toMatchObject({
+      anyOf: [{ type: "string", minLength: 1 }, { type: "null" }],
+      deprecated: true,
+    });
   });
 
   test("names any alias pair, such as workspace teams' projectId", () => {

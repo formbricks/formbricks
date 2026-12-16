@@ -782,12 +782,10 @@ paths:
                             - type: "null"
                           description: The ID of the contact
                         endingId:
-                          anyOf:
-                            - type: string
-                              format: cuid2
-                              pattern: ^[0-9a-z]+$
-                            - type: "null"
                           description: The ID of the ending
+                          type:
+                            - string
+                            - "null"
                         data:
                           type: object
                           propertyNames:
@@ -839,13 +837,55 @@ paths:
                         meta:
                           type: object
                           properties:
+                            pagePath:
+                              type: string
+                            pageReferrer:
+                              type: string
+                            utmSource:
+                              type: string
+                            utmMedium:
+                              type: string
+                            utmCampaign:
+                              type: string
+                            utmTerm:
+                              type: string
+                            utmContent:
+                              type: string
+                            screenWidth:
+                              type: number
+                            screenHeight:
+                              type: number
+                            viewportWidth:
+                              type: number
+                            viewportHeight:
+                              type: number
+                            timezone:
+                              type: string
+                            locale:
+                              type: string
+                            visitPagesViewed:
+                              type: number
+                            visitUniquePagesViewed:
+                              type: number
+                            visitTimeOnSite:
+                              type: number
+                            visitEntryReferrer:
+                              type: string
+                            visitUrls:
+                              type: string
+                            choiceIds:
+                              type: object
+                              propertyNames:
+                                type: string
+                              additionalProperties:
+                                type: array
+                                items:
+                                  type:
+                                    - string
+                                    - "null"
                             source:
-                              example: https://example.com
-                              description: The source of the response
                               type: string
                             url:
-                              example: https://example.com
-                              description: The URL of the response
                               type: string
                             userAgent:
                               type: object
@@ -859,18 +899,19 @@ paths:
                               additionalProperties: false
                             country:
                               type: string
+                            latitude:
+                              type: number
+                            longitude:
+                              type: number
                             action:
                               type: string
+                            ipAddress:
+                              type: string
+                            openedByCreativeId:
+                              type: string
+                            openedByCreativeName:
+                              type: string
                           additionalProperties: false
-                          example:
-                            source: https://example.com
-                            url: https://example.com
-                            userAgent:
-                              browser: Chrome
-                              os: Windows
-                              device: Desktop
-                            country: US
-                            action: click
                           description: The meta data of the response
                         contactAttributes:
                           anyOf:
@@ -1120,12 +1161,10 @@ paths:
                           - type: "null"
                         description: The ID of the contact
                       endingId:
-                        anyOf:
-                          - type: string
-                            format: cuid2
-                            pattern: ^[0-9a-z]+$
-                          - type: "null"
                         description: The ID of the ending
+                        type:
+                          - string
+                          - "null"
                       data:
                         type: object
                         propertyNames:
@@ -1177,13 +1216,55 @@ paths:
                       meta:
                         type: object
                         properties:
+                          pagePath:
+                            type: string
+                          pageReferrer:
+                            type: string
+                          utmSource:
+                            type: string
+                          utmMedium:
+                            type: string
+                          utmCampaign:
+                            type: string
+                          utmTerm:
+                            type: string
+                          utmContent:
+                            type: string
+                          screenWidth:
+                            type: number
+                          screenHeight:
+                            type: number
+                          viewportWidth:
+                            type: number
+                          viewportHeight:
+                            type: number
+                          timezone:
+                            type: string
+                          locale:
+                            type: string
+                          visitPagesViewed:
+                            type: number
+                          visitUniquePagesViewed:
+                            type: number
+                          visitTimeOnSite:
+                            type: number
+                          visitEntryReferrer:
+                            type: string
+                          visitUrls:
+                            type: string
+                          choiceIds:
+                            type: object
+                            propertyNames:
+                              type: string
+                            additionalProperties:
+                              type: array
+                              items:
+                                type:
+                                  - string
+                                  - "null"
                           source:
-                            example: https://example.com
-                            description: The source of the response
                             type: string
                           url:
-                            example: https://example.com
-                            description: The URL of the response
                             type: string
                           userAgent:
                             type: object
@@ -1197,18 +1278,19 @@ paths:
                             additionalProperties: false
                           country:
                             type: string
+                          latitude:
+                            type: number
+                          longitude:
+                            type: number
                           action:
                             type: string
+                          ipAddress:
+                            type: string
+                          openedByCreativeId:
+                            type: string
+                          openedByCreativeName:
+                            type: string
                         additionalProperties: false
-                        example:
-                          source: https://example.com
-                          url: https://example.com
-                          userAgent:
-                            browser: Chrome
-                            os: Windows
-                            device: Desktop
-                          country: US
-                          action: click
                         description: The meta data of the response
                       contactAttributes:
                         anyOf:
@@ -1317,12 +1399,10 @@ paths:
                           - type: "null"
                         description: The ID of the contact
                       endingId:
-                        anyOf:
-                          - type: string
-                            format: cuid2
-                            pattern: ^[0-9a-z]+$
-                          - type: "null"
                         description: The ID of the ending
+                        type:
+                          - string
+                          - "null"
                       data:
                         type: object
                         propertyNames:
@@ -1374,13 +1454,55 @@ paths:
                       meta:
                         type: object
                         properties:
+                          pagePath:
+                            type: string
+                          pageReferrer:
+                            type: string
+                          utmSource:
+                            type: string
+                          utmMedium:
+                            type: string
+                          utmCampaign:
+                            type: string
+                          utmTerm:
+                            type: string
+                          utmContent:
+                            type: string
+                          screenWidth:
+                            type: number
+                          screenHeight:
+                            type: number
+                          viewportWidth:
+                            type: number
+                          viewportHeight:
+                            type: number
+                          timezone:
+                            type: string
+                          locale:
+                            type: string
+                          visitPagesViewed:
+                            type: number
+                          visitUniquePagesViewed:
+                            type: number
+                          visitTimeOnSite:
+                            type: number
+                          visitEntryReferrer:
+                            type: string
+                          visitUrls:
+                            type: string
+                          choiceIds:
+                            type: object
+                            propertyNames:
+                              type: string
+                            additionalProperties:
+                              type: array
+                              items:
+                                type:
+                                  - string
+                                  - "null"
                           source:
-                            example: https://example.com
-                            description: The source of the response
                             type: string
                           url:
-                            example: https://example.com
-                            description: The URL of the response
                             type: string
                           userAgent:
                             type: object
@@ -1394,18 +1516,19 @@ paths:
                             additionalProperties: false
                           country:
                             type: string
+                          latitude:
+                            type: number
+                          longitude:
+                            type: number
                           action:
                             type: string
+                          ipAddress:
+                            type: string
+                          openedByCreativeId:
+                            type: string
+                          openedByCreativeName:
+                            type: string
                         additionalProperties: false
-                        example:
-                          source: https://example.com
-                          url: https://example.com
-                          userAgent:
-                            browser: Chrome
-                            os: Windows
-                            device: Desktop
-                          country: US
-                          action: click
                         description: The meta data of the response
                       contactAttributes:
                         anyOf:
@@ -1522,12 +1645,10 @@ paths:
                           - type: "null"
                         description: The ID of the contact
                       endingId:
-                        anyOf:
-                          - type: string
-                            format: cuid2
-                            pattern: ^[0-9a-z]+$
-                          - type: "null"
                         description: The ID of the ending
+                        type:
+                          - string
+                          - "null"
                       data:
                         type: object
                         propertyNames:
@@ -1579,13 +1700,55 @@ paths:
                       meta:
                         type: object
                         properties:
+                          pagePath:
+                            type: string
+                          pageReferrer:
+                            type: string
+                          utmSource:
+                            type: string
+                          utmMedium:
+                            type: string
+                          utmCampaign:
+                            type: string
+                          utmTerm:
+                            type: string
+                          utmContent:
+                            type: string
+                          screenWidth:
+                            type: number
+                          screenHeight:
+                            type: number
+                          viewportWidth:
+                            type: number
+                          viewportHeight:
+                            type: number
+                          timezone:
+                            type: string
+                          locale:
+                            type: string
+                          visitPagesViewed:
+                            type: number
+                          visitUniquePagesViewed:
+                            type: number
+                          visitTimeOnSite:
+                            type: number
+                          visitEntryReferrer:
+                            type: string
+                          visitUrls:
+                            type: string
+                          choiceIds:
+                            type: object
+                            propertyNames:
+                              type: string
+                            additionalProperties:
+                              type: array
+                              items:
+                                type:
+                                  - string
+                                  - "null"
                           source:
-                            example: https://example.com
-                            description: The source of the response
                             type: string
                           url:
-                            example: https://example.com
-                            description: The URL of the response
                             type: string
                           userAgent:
                             type: object
@@ -1599,18 +1762,19 @@ paths:
                             additionalProperties: false
                           country:
                             type: string
+                          latitude:
+                            type: number
+                          longitude:
+                            type: number
                           action:
                             type: string
+                          ipAddress:
+                            type: string
+                          openedByCreativeId:
+                            type: string
+                          openedByCreativeName:
+                            type: string
                         additionalProperties: false
-                        example:
-                          source: https://example.com
-                          url: https://example.com
-                          userAgent:
-                            browser: Chrome
-                            os: Windows
-                            device: Desktop
-                          country: US
-                          action: click
                         description: The meta data of the response
                       contactAttributes:
                         anyOf:
@@ -1718,12 +1882,10 @@ paths:
                           - type: "null"
                         description: The ID of the contact
                       endingId:
-                        anyOf:
-                          - type: string
-                            format: cuid2
-                            pattern: ^[0-9a-z]+$
-                          - type: "null"
                         description: The ID of the ending
+                        type:
+                          - string
+                          - "null"
                       data:
                         type: object
                         propertyNames:
@@ -1775,13 +1937,55 @@ paths:
                       meta:
                         type: object
                         properties:
+                          pagePath:
+                            type: string
+                          pageReferrer:
+                            type: string
+                          utmSource:
+                            type: string
+                          utmMedium:
+                            type: string
+                          utmCampaign:
+                            type: string
+                          utmTerm:
+                            type: string
+                          utmContent:
+                            type: string
+                          screenWidth:
+                            type: number
+                          screenHeight:
+                            type: number
+                          viewportWidth:
+                            type: number
+                          viewportHeight:
+                            type: number
+                          timezone:
+                            type: string
+                          locale:
+                            type: string
+                          visitPagesViewed:
+                            type: number
+                          visitUniquePagesViewed:
+                            type: number
+                          visitTimeOnSite:
+                            type: number
+                          visitEntryReferrer:
+                            type: string
+                          visitUrls:
+                            type: string
+                          choiceIds:
+                            type: object
+                            propertyNames:
+                              type: string
+                            additionalProperties:
+                              type: array
+                              items:
+                                type:
+                                  - string
+                                  - "null"
                           source:
-                            example: https://example.com
-                            description: The source of the response
                             type: string
                           url:
-                            example: https://example.com
-                            description: The URL of the response
                             type: string
                           userAgent:
                             type: object
@@ -1795,18 +1999,19 @@ paths:
                             additionalProperties: false
                           country:
                             type: string
+                          latitude:
+                            type: number
+                          longitude:
+                            type: number
                           action:
                             type: string
+                          ipAddress:
+                            type: string
+                          openedByCreativeId:
+                            type: string
+                          openedByCreativeName:
+                            type: string
                         additionalProperties: false
-                        example:
-                          source: https://example.com
-                          url: https://example.com
-                          userAgent:
-                            browser: Chrome
-                            os: Windows
-                            device: Desktop
-                          country: US
-                          action: click
                         description: The meta data of the response
                       contactAttributes:
                         anyOf:
@@ -1926,8 +2131,12 @@ paths:
                   deprecated: true
                   description: Deprecated alias for workspaceId. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
-                    present.
-                  type: string
+                    present. Ignored when it is null, empty or not a string, so
+                    it must be a non-empty string when sent alone.
+                  anyOf:
+                    - type: string
+                      minLength: 1
+                    - type: "null"
                 contacts:
                   maxItems: 250
                   type: array
@@ -2068,8 +2277,12 @@ paths:
                   deprecated: true
                   description: Deprecated alias for workspaceId. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
-                    present.
-                  type: string
+                    present. Ignored when it is null, empty or not a string, so
+                    it must be a non-empty string when sent alone.
+                  anyOf:
+                    - type: string
+                      minLength: 1
+                    - type: "null"
                 attributes:
                   type: object
                   propertyNames:
@@ -3043,8 +3256,12 @@ paths:
                   deprecated: true
                   description: Deprecated alias for workspaceId. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
-                    present.
-                  type: string
+                    present. Ignored when it is null, empty or not a string, so
+                    it must be a non-empty string when sent alone.
+                  anyOf:
+                    - type: string
+                      minLength: 1
+                    - type: "null"
               required:
                 - name
                 - url
@@ -4500,7 +4717,7 @@ paths:
                 name:
                   type: string
                   minLength: 1
-                  pattern: ^[\p{L}\p{M} ',.&()\d-]+$
+                  pattern: ^\s*[\p{L}\p{M},.&()\d'-][\p{L}\p{M} ',.&()\d-]*\s*$
                   example: John Doe
                   description: The name of the user
                 email:
@@ -4516,7 +4733,6 @@ paths:
                     - owner
                     - manager
                     - member
-                    - dashboard_viewer
                   example: member
                   description: The role of the user in the organization
                 teams:
@@ -4647,7 +4863,9 @@ paths:
                 name:
                   type: string
                   minLength: 1
-                  pattern: ^[\p{L}\p{M} ',.&()\d-]+$
+                  pattern: ^\s*[\p{L}\p{M},.&()\d'-][\p{L}\p{M} ',.&()\d-]*\s*$
+                  example: John Doe
+                  description: The name of the user
                 email:
                   type: string
                   maxLength: 255
@@ -4661,7 +4879,6 @@ paths:
                     - owner
                     - manager
                     - member
-                    - dashboard_viewer
                   example: member
                   description: The role of the user in the organization
                 teams:
@@ -4950,7 +5167,12 @@ components:
           deprecated: true
           description: Deprecated alias for workspaceId. Provide either workspaceId or
             environmentId; workspaceId takes precedence when both are present.
-          type: string
+            Ignored when it is null, empty or not a string, so it must be a
+            non-empty string when sent alone.
+          anyOf:
+            - type: string
+              minLength: 1
+            - type: "null"
       required:
         - key
         - name
@@ -5723,12 +5945,10 @@ components:
             - type: "null"
           description: The ID of the contact
         endingId:
-          anyOf:
-            - type: string
-              format: cuid2
-              pattern: ^[0-9a-z]+$
-            - type: "null"
           description: The ID of the ending
+          type:
+            - string
+            - "null"
         data:
           type: object
           propertyNames:
@@ -5780,13 +6000,55 @@ components:
         meta:
           type: object
           properties:
+            pagePath:
+              type: string
+            pageReferrer:
+              type: string
+            utmSource:
+              type: string
+            utmMedium:
+              type: string
+            utmCampaign:
+              type: string
+            utmTerm:
+              type: string
+            utmContent:
+              type: string
+            screenWidth:
+              type: number
+            screenHeight:
+              type: number
+            viewportWidth:
+              type: number
+            viewportHeight:
+              type: number
+            timezone:
+              type: string
+            locale:
+              type: string
+            visitPagesViewed:
+              type: number
+            visitUniquePagesViewed:
+              type: number
+            visitTimeOnSite:
+              type: number
+            visitEntryReferrer:
+              type: string
+            visitUrls:
+              type: string
+            choiceIds:
+              type: object
+              propertyNames:
+                type: string
+              additionalProperties:
+                type: array
+                items:
+                  type:
+                    - string
+                    - "null"
             source:
-              example: https://example.com
-              description: The source of the response
               type: string
             url:
-              example: https://example.com
-              description: The URL of the response
               type: string
             userAgent:
               type: object
@@ -5800,18 +6062,19 @@ components:
               additionalProperties: false
             country:
               type: string
+            latitude:
+              type: number
+            longitude:
+              type: number
             action:
               type: string
+            ipAddress:
+              type: string
+            openedByCreativeId:
+              type: string
+            openedByCreativeName:
+              type: string
           additionalProperties: false
-          example:
-            source: https://example.com
-            url: https://example.com
-            userAgent:
-              browser: Chrome
-              os: Windows
-              device: Desktop
-            country: US
-            action: click
           description: The meta data of the response
         contactAttributes:
           anyOf:

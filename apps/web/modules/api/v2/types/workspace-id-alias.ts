@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-type TWorkspaceIdOrAlias = { workspaceId?: string; environmentId?: string };
+type TWorkspaceIdOrAlias = { workspaceId?: string; environmentId?: string | null };
 
 /** OpenAPI meta for an object that needs at least one of `fields`; any number of them may be present. */
 export const requireAnyOfOpenApiMeta = (fields: readonly string[]) => ({
@@ -21,10 +21,10 @@ export const workspaceIdOrAliasFields = {
     .describe(
       "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
     ),
-  environmentId: z.string().optional().catch(undefined).meta({
+  environmentId: z.string().min(1).nullish().catch(undefined).meta({
     deprecated: true,
     description:
-      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
+      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present. Ignored when it is null, empty or not a string, so it must be a non-empty string when sent alone.",
   }),
 };
 
