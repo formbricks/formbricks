@@ -217,7 +217,12 @@ describe("Linear reconciliation", () => {
     const backlog = "74fa7d3b-6dba-4dbb-b88a-2febcb0b35bf";
     const [ticket] = findings(repo, [result()]).values();
     const body = description(repo, ticket);
-    const at = (type: string, text = body) => ({ ...existing[0], description: text, state: { type } });
+    const at = (type: string, text = body) => ({
+      ...existing[0],
+      description: text,
+      priority: ticket.priority,
+      state: { type },
+    });
     const [grown] = findings(repo, [
       result("example/server:1", [
         vulnerability,
@@ -225,7 +230,7 @@ describe("Linear reconciliation", () => {
       ]),
     ]).values();
     const grownBody = description(repo, grown);
-    // Canceled with the same findings: no write at all, even when the scanned digests changed.
+    // Canceled with the same findings: no write at all, even when the description would change.
     expect(plannedUpdate(at("canceled"), ticket, `${body}\n`)).toBeNull();
     expect(plannedUpdate(at("canceled"), grown, grownBody)).toEqual({
       description: grownBody,
@@ -237,7 +242,11 @@ describe("Linear reconciliation", () => {
       priority: ticket.priority,
       stateId: backlog,
     });
-    expect(plannedUpdate({ ...at("started"), priority: ticket.priority }, ticket, body)).toBeNull();
+    expect(plannedUpdate(at("started"), ticket, body)).toBeNull();
+    expect(plannedUpdate({ ...at("started"), priority: 3 }, ticket, body)).toEqual({
+      description: body,
+      priority: ticket.priority,
+    });
     expect(plannedUpdate(at("started"), grown, grownBody)).toEqual({
       description: grownBody,
       priority: grown.priority,
