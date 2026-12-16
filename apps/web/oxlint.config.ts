@@ -193,6 +193,9 @@ export default defineConfig(
         rules: {
           // runtime-only env read in integration/gen-boolean-client.mjs; hashing it in turbo.json is tracked separately (ENG-1682)
           "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
+          // Backlog: an `expect` in a `catch` or an `if` can be skipped. Every other workspace enforces
+          // it; apps/web turns it on path by path (ENG-7405).
+          "vitest/no-conditional-expect": "off",
           /*
            * React Compiler-era react-hooks rules (ENG-2366), implemented natively by oxlint under
            * `react/`. Each carries the strongest severity its remaining violation count allows, on the

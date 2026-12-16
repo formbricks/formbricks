@@ -31,10 +31,7 @@ describe("api.ts", () => {
         method: "GET",
         headers: {},
       });
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({ test: "data" });
-      }
+      expect(result).toEqual({ ok: true, data: { test: "data" } });
     });
 
     test("successful POST request with data", async () => {
@@ -55,10 +52,7 @@ describe("api.ts", () => {
         },
         body: JSON.stringify({ input: "data" }),
       });
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({ test: "data" });
-      }
+      expect(result).toEqual({ ok: true, data: { test: "data" } });
     });
 
     test("handles network error", async () => {
@@ -71,10 +65,7 @@ describe("api.ts", () => {
 
       const result = await makeRequest<{ test: string }>("https://example.com", "/api/test", "GET");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(mockError.code);
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: mockError.code } });
     });
 
     test("handles non-OK response", async () => {
@@ -90,15 +81,15 @@ describe("api.ts", () => {
 
       const result = await makeRequest<{ test: string }>("https://example.com", "/api/test", "GET");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          code: "network_error",
-          status: 404,
-          message: "Resource not found",
-          url: expect.any(URL) as URL,
-        });
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+            code: "network_error",
+            status: 404,
+            message: "Resource not found",
+            url: expect.any(URL) as URL,
+        },
+      });
     });
 
     test("handles forbidden response", async () => {
@@ -114,15 +105,15 @@ describe("api.ts", () => {
 
       const result = await makeRequest<{ test: string }>("https://example.com", "/api/test", "GET");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          code: "forbidden",
-          status: 403,
-          message: "Access forbidden",
-          url: expect.any(URL) as URL,
-        });
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+            code: "forbidden",
+            status: 403,
+            message: "Access forbidden",
+            url: expect.any(URL) as URL,
+        },
+      });
     });
 
     test("handles error response with details", async () => {
@@ -139,16 +130,16 @@ describe("api.ts", () => {
 
       const result = await makeRequest<{ test: string }>("https://example.com", "/api/test", "GET");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          code: "network_error",
-          status: 400,
-          message: "Invalid input",
-          url: expect.any(URL) as URL,
-          details: { field: "email", message: "Invalid email format" },
-        });
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+            code: "network_error",
+            status: 400,
+            message: "Invalid input",
+            url: expect.any(URL) as URL,
+            details: { field: "email", message: "Invalid email format" },
+        },
+      });
     });
 
     test("uses debug mode when specified", async () => {
@@ -221,11 +212,13 @@ describe("api.ts", () => {
         }),
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.state.data.userId).toBe("user123");
-        expect(result.data.messages).toEqual(["User updated successfully"]);
-      }
+      expect(result).toMatchObject({
+        ok: true,
+        data: {
+          state: { data: { userId: "user123" } },
+          messages: ["User updated successfully"],
+        },
+      });
     });
 
     test("creates or updates user with error", async () => {
@@ -244,11 +237,10 @@ describe("api.ts", () => {
         attributes: { name: "John", age: "30" },
       });
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("network_error");
-        expect(result.error.message).toBe("Invalid user data");
-      }
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: "network_error", message: "Invalid user data" },
+      });
     });
 
     test("gets workspace state successfully", async () => {
@@ -285,10 +277,7 @@ describe("api.ts", () => {
         headers: {},
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(mockWorkspaceState);
-      }
+      expect(result).toEqual({ ok: true, data: mockWorkspaceState });
     });
 
     test("gets workspace state with error", async () => {
@@ -304,11 +293,10 @@ describe("api.ts", () => {
 
       const result = await apiClient.getWorkspaceState();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("network_error");
-        expect(result.error.message).toBe("Environment not found");
-      }
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: "network_error", message: "Environment not found" },
+      });
     });
   });
 });
