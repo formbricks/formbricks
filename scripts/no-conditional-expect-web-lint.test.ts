@@ -6,8 +6,8 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
  * apps/web turns `vitest/no-conditional-expect` on path by path (ENG-7405). ENG-7984 turns it on for
  * the tests under `app/api/v3/` and `app/api/internal/`, except six tests directly in
  * `app/api/v3/surveys/` that still have a backlog (ENG-8249). ENG-7985 turns it on for the rest of
- * `app/`, `integration/`, `scripts/`, `lingodotdev/` and the root-level tests; `lib/` and `modules/`
- * are still to do. An `expect` inside a `catch` or an `if` can be skipped, so the test passes without
+ * `app/`, `integration/`, `scripts/`, `lingodotdev/` and the root-level tests. ENG-7986 turns it on for
+ * `lib/`, `modules/auth/` and `modules/brand-kits/`; the rest of `modules/` is still to do. An `expect` inside a `catch` or an `if` can be skipped, so the test passes without
  * asserting anything.
  */
 
@@ -51,9 +51,26 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
   "scripts/": { file: "scripts/no-conditional-expect.test.ts", severity: "error" },
   "lingodotdev/": { file: "lingodotdev/no-conditional-expect.test.ts", severity: "error" },
   "root-level test": { file: "no-conditional-expect.test.ts", severity: "error" },
-  "lib/ (not yet, ENG-7986)": { file: "lib/no-conditional-expect.test.ts", severity: undefined },
+  "lib/ (ENG-7986)": { file: "lib/utils/no-conditional-expect.test.ts", severity: "error" },
+  "modules/auth (ENG-7986)": { file: "modules/auth/lib/no-conditional-expect.test.ts", severity: "error" },
+  "modules/brand-kits (ENG-7986)": {
+    file: "modules/brand-kits/lib/no-conditional-expect.test.ts",
+    severity: "error",
+  },
   "modules (not yet)": { file: "modules/survey/no-conditional-expect.test.ts", severity: undefined },
+  "modules, a name that starts with auth (not yet)": {
+    file: "modules/authorization/no-conditional-expect.test.ts",
+    severity: undefined,
+  },
   "source file (the rule is test-only)": { file: "app/lib/no-conditional-expect.ts", severity: undefined },
+  "lib/ source file (the rule is test-only)": {
+    file: "lib/utils/no-conditional-expect.ts",
+    severity: undefined,
+  },
+  "modules/auth source file (the rule is test-only)": {
+    file: "modules/auth/lib/no-conditional-expect.ts",
+    severity: undefined,
+  },
 };
 
 let results: Record<string, FixtureDiagnostic[]>;
