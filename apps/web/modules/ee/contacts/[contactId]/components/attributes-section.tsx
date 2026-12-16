@@ -10,6 +10,11 @@ import { formatAttributeValue } from "@/modules/ee/contacts/lib/format-attribute
 import { getContactAttributeDataTypeIcon } from "@/modules/ee/contacts/utils";
 import { IdBadge } from "@/modules/ui/components/id-badge";
 
+// An attribute with no name, or an empty one, is labelled and sorted by its key.
+const attributeLabel = (attr: { name: string | null; key: string }): string =>
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the key too
+  attr.name || attr.key;
+
 interface AttributesSectionProps {
   contactId: string;
   workspaceId: string;
@@ -39,13 +44,11 @@ export const AttributesSection = async ({
 
   const systemAttributes = attributesWithKeyInfo
     .filter((attr) => attr.type === "default")
-    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an attribute with an empty name sorts by its key
-    .sort((a, b) => (a.name || a.key).localeCompare(b.name || b.key));
+    .sort((a, b) => attributeLabel(a).localeCompare(attributeLabel(b)));
 
   const customAttributes = attributesWithKeyInfo
     .filter((attr) => attr.type === "custom")
-    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an attribute with an empty name sorts by its key
-    .sort((a, b) => (a.name || a.key).localeCompare(b.name || b.key));
+    .sort((a, b) => attributeLabel(a).localeCompare(attributeLabel(b)));
 
   const renderAttributeValue = (attr: (typeof attributesWithKeyInfo)[number]) => {
     if (!attr.value) {
@@ -68,8 +71,7 @@ export const AttributesSection = async ({
         <div key={attr.key}>
           <dt className="flex items-center gap-2 text-sm font-medium text-slate-500">
             <span className="text-slate-400">{getContactAttributeDataTypeIcon(attr.dataType)}</span>
-            {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an attribute with an empty name shows its key */}
-            <span>{attr.name || attr.key}</span>
+            <span>{attributeLabel(attr)}</span>
           </dt>
           <dd className="ph-no-capture mt-1 text-sm text-slate-900">{renderAttributeValue(attr)}</dd>
         </div>
@@ -91,8 +93,7 @@ export const AttributesSection = async ({
             <div key={attr.key}>
               <dt className="flex items-center gap-2 text-sm font-medium text-slate-500">
                 <span className="text-slate-400">{getContactAttributeDataTypeIcon(attr.dataType)}</span>
-                {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an attribute with an empty name shows its key */}
-                <span>{attr.name || attr.key}</span>
+                <span>{attributeLabel(attr)}</span>
               </dt>
               <dd className="mt-1 text-sm text-slate-900">{renderAttributeValue(attr)}</dd>
             </div>

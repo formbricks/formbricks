@@ -195,7 +195,7 @@ export const QuotaModal = ({
       limit: data.limit,
       logic: data.logic,
       action: data.action,
-      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- the ending select leaves an empty string when nothing is picked
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty ending ID is saved as no ending, as quota.ts does
       endingCardId: data.endingCardId || null,
       countPartialSubmissions: data.countPartialSubmissions,
       surveyId: survey.id,
