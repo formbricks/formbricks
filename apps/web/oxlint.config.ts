@@ -348,6 +348,15 @@ export default defineConfig(
             rules: { "eslint/no-shadow": "error" },
           },
           {
+            // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
+            // anything (ENG-7405). On for the tests outside modules/, lib/, app/api/v3/ and
+            // app/api/internal/ (ENG-7985); those directories are ENG-7984, ENG-7986 to ENG-7989 and
+            // ENG-7992.
+            files: TEST_FILES,
+            excludeFiles: ["modules/**", "lib/**", "app/api/v3/**", "app/api/internal/**"],
+            rules: { "vitest/no-conditional-expect": "error" },
+          },
+          {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint
             // points tests at the jest/vitest-aware variant, which oxlint does not implement.
             files: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "vitestSetup.ts", "**/test-utils.ts"],
