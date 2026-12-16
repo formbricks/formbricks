@@ -138,8 +138,10 @@ describe("streamObject", () => {
     const result = await streamObject({ schema, prompt: "Generate", maxOutputTokens: 8192 });
 
     await expect(result.completion).rejects.toBeInstanceOf(AIOutputTokenLimitError);
-    await expect(result.completion).rejects.toMatchObject({
-      details: { maxOutputTokens: 8192, outputTokens: 8192, reasoningTokens: 128 },
+    await expect(result.completion).rejects.toHaveProperty("details", {
+      maxOutputTokens: 8192,
+      outputTokens: 8192,
+      reasoningTokens: 128,
     });
   });
 

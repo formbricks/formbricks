@@ -195,7 +195,7 @@ export default defineConfig(
           "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
           // Backlog: an `expect` in a `catch` or an `if` can be skipped. Every other workspace enforces
           // it; apps/web turns it on path by path (ENG-7405).
-          "vitest/no-conditional-expect": "off",
+          "vitest/no-conditional-expect": "off", // 902
           /*
            * React Compiler-era react-hooks rules (ENG-2366), implemented natively by oxlint under
            * `react/`. Each carries the strongest severity its remaining violation count allows, on the

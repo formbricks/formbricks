@@ -80,10 +80,8 @@ describe("environment/state.ts", () => {
         workspaceId: "env_123",
       });
 
-      expect(result).toMatchObject({
-        ok: true,
-        data: { data: { foo: "bar" }, expiresAt: expect.any(Date) as Date },
-      });
+      expect(result).toMatchObject({ ok: true, data: { expiresAt: expect.any(Date) as Date } });
+      expect(result.ok && result.data.data).toEqual({ foo: "bar" });
     });
 
     test("keeps how far the device clock is behind the server's with the state it fetched", async () => {

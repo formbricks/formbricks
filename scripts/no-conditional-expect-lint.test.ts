@@ -4,17 +4,16 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 
 /*
  * `vitest/no-conditional-expect` is on in every workspace except apps/web, which still carries a
- * backlog and turns it on path by path (ENG-7405). `packages/cache` and `packages/storage` went first
- * (ENG-7979); the rest outside apps/web followed (ENG-7980). An `expect` inside a `catch` or an `if`
- * can be skipped, so the test passes without asserting anything.
+ * backlog and turns it on path by path (ENG-7405). An `expect` inside a `catch` or an `if` can be
+ * skipped, so the test passes without asserting anything.
  */
 
 const dirOf = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 const FILE = "src/no-conditional-expect.test.ts";
 
-// One workspace per lint tier, and apps/web, which still sits on the backlog as a guard that its
-// "off" stays until its own pieces land.
+// Workspaces across the library, react and untyped tiers, and apps/web, which still sits on the
+// backlog as a guard that its "off" stays until its own pieces land.
 const cases: Record<string, { dir: string; severity: "error" | undefined }> = {
   "packages/cache": { dir: dirOf("../packages/cache/"), severity: "error" },
   "packages/storage": { dir: dirOf("../packages/storage/"), severity: "error" },

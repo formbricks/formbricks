@@ -84,10 +84,10 @@ describe("api.ts", () => {
       expect(result).toEqual({
         ok: false,
         error: {
-            code: "network_error",
-            status: 404,
-            message: "Resource not found",
-            url: expect.any(URL) as URL,
+          code: "network_error",
+          status: 404,
+          message: "Resource not found",
+          url: expect.any(URL) as URL,
         },
       });
     });
@@ -108,10 +108,10 @@ describe("api.ts", () => {
       expect(result).toEqual({
         ok: false,
         error: {
-            code: "forbidden",
-            status: 403,
-            message: "Access forbidden",
-            url: expect.any(URL) as URL,
+          code: "forbidden",
+          status: 403,
+          message: "Access forbidden",
+          url: expect.any(URL) as URL,
         },
       });
     });
@@ -133,11 +133,11 @@ describe("api.ts", () => {
       expect(result).toEqual({
         ok: false,
         error: {
-            code: "network_error",
-            status: 400,
-            message: "Invalid input",
-            url: expect.any(URL) as URL,
-            details: { field: "email", message: "Invalid email format" },
+          code: "network_error",
+          status: 400,
+          message: "Invalid input",
+          url: expect.any(URL) as URL,
+          details: { field: "email", message: "Invalid email format" },
         },
       });
     });
