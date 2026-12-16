@@ -361,6 +361,11 @@ export default defineConfig(
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
+            // The same rule for the tests in lib/, modules/auth and modules/brand-kits (ENG-7986).
+            files: ["lib/**", "modules/auth/**", "modules/brand-kits/**"],
+            rules: { "vitest/no-conditional-expect": "error" },
+          },
+          {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint
             // points tests at the jest/vitest-aware variant, which oxlint does not implement.
             files: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "vitestSetup.ts", "**/test-utils.ts"],
