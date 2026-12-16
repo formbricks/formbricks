@@ -55,6 +55,11 @@ migration:
   # Number of retries before marking the job as failed
   backoffLimit: 3
 
+  # Volumes for the migration Job and Hub's Formbricks migration-marker wait.
+  # Use names distinct from hub.extraVolumes. Web-only mounts stay separate.
+  extraVolumes: []
+  extraVolumeMounts: []
+
   # Wait for the effective migration database endpoint before starting migrations.
   # MIGRATE_DATABASE_URL takes precedence over DATABASE_URL, matching the migration runner.
   waitForDatabase:
