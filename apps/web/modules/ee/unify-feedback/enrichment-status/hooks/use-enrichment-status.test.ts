@@ -2,10 +2,14 @@
  * @vitest-environment jsdom
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { ENRICHMENT_POLL_INTERVAL_MS, type TEnrichmentStatusResponse } from "../lib/enrichment";
+import {
+  ENRICHMENT_POLL_INTERVAL_MS,
+  ENRICHMENT_STALL_POLLS,
+  type TEnrichmentStatusResponse,
+} from "../lib/enrichment";
 import { useEnrichmentStatus } from "./use-enrichment-status";
 
 function createWrapper(queryClient: QueryClient) {
@@ -166,6 +170,93 @@ describe("useEnrichmentStatus", () => {
 
     await vi.advanceTimersByTimeAsync(30_000);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  // ENG-8009: a residual that never drains (records that existed before an enrichment was switched on)
+  // kept the five-second poll going for as long as the tab stayed open.
+  describe("when pending stops moving", () => {
+    const pendingResponse = (pending: number) =>
+      jsonResponse({
+        enrichments: [{ kind: "sentiment", eligible: 500, done: 500 - pending, failedTerminal: 0, pending }],
+        unavailable: false,
+      });
+
+    const renderStalledHook = async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const fetchMock = vi.mocked(global.fetch);
+      fetchMock.mockImplementation(async () => pendingResponse(400));
+
+      const rendered = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
+        wrapper: createWrapper(createQueryClient()),
+      });
+      await waitFor(() => expect(rendered.result.current.isSuccess).toBe(true));
+      // The first read plus ENRICHMENT_STALL_POLLS unchanged ones.
+      await vi.advanceTimersByTimeAsync(ENRICHMENT_STALL_POLLS * ENRICHMENT_POLL_INTERVAL_MS + 1000);
+      return { ...rendered, fetchMock };
+    };
+
+    test("stops polling after the stall window of unchanged reads", async () => {
+      const { result, fetchMock } = await renderStalledHook();
+
+      expect(fetchMock).toHaveBeenCalledTimes(ENRICHMENT_STALL_POLLS + 1);
+      await waitFor(() => expect(result.current.isStalled).toBe(true));
+
+      await vi.advanceTimersByTimeAsync(2 * ENRICHMENT_POLL_INTERVAL_MS);
+      expect(fetchMock).toHaveBeenCalledTimes(ENRICHMENT_STALL_POLLS + 1);
+    });
+
+    test("keeps polling while the pending total moves", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const fetchMock = vi.mocked(global.fetch);
+      let pending = 400;
+      fetchMock.mockImplementation(async () => pendingResponse(pending));
+
+      const { result } = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
+        wrapper: createWrapper(createQueryClient()),
+      });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+      // Unchanged for all but the last read of the window, then one change restarts the count.
+      await vi.advanceTimersByTimeAsync((ENRICHMENT_STALL_POLLS - 1) * ENRICHMENT_POLL_INTERVAL_MS + 1000);
+      pending = 399;
+      await vi.advanceTimersByTimeAsync(ENRICHMENT_POLL_INTERVAL_MS);
+      const callsAfterChange = fetchMock.mock.calls.length;
+      expect(callsAfterChange).toBe(ENRICHMENT_STALL_POLLS + 1);
+
+      await vi.advanceTimersByTimeAsync((ENRICHMENT_STALL_POLLS - 1) * ENRICHMENT_POLL_INTERVAL_MS);
+      expect(fetchMock.mock.calls).toHaveLength(callsAfterChange + ENRICHMENT_STALL_POLLS - 1);
+      expect(result.current.isStalled).toBe(false);
+    });
+
+    test("Refresh refetches and resumes polling", async () => {
+      const { result, fetchMock } = await renderStalledHook();
+      await waitFor(() => expect(result.current.isStalled).toBe(true));
+      const stalledCalls = fetchMock.mock.calls.length;
+
+      await act(async () => {
+        result.current.refresh();
+      });
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(stalledCalls + 1));
+      await waitFor(() => expect(result.current.isStalled).toBe(false));
+
+      await vi.advanceTimersByTimeAsync(2 * ENRICHMENT_POLL_INTERVAL_MS + 1000);
+      expect(fetchMock).toHaveBeenCalledTimes(stalledCalls + 3);
+    });
+
+    test("a remount resumes polling", async () => {
+      const { unmount, fetchMock } = await renderStalledHook();
+      unmount();
+      const stalledCalls = fetchMock.mock.calls.length;
+
+      const { result } = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
+        wrapper: createWrapper(createQueryClient()),
+      });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      await vi.advanceTimersByTimeAsync(2 * ENRICHMENT_POLL_INTERVAL_MS + 1000);
+
+      expect(fetchMock).toHaveBeenCalledTimes(stalledCalls + 3);
+      expect(result.current.isStalled).toBe(false);
+    });
   });
 
   test("stays idle (no fetch) when workspaceId is empty", () => {
