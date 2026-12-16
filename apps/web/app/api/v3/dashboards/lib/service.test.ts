@@ -322,7 +322,11 @@ describe("duplicateDashboardRow", () => {
         teamIds: [],
         widgets: [
           expect.objectContaining({ dashboardId: COPY_ID, kind: "chart", chartId: CHART_ID, order: 0 }),
-          expect.objectContaining({ chartId: "clch000000000000000000002", layout: {}, order: 1 }),
+          expect.objectContaining({
+            chartId: "clch000000000000000000002",
+            layout: { x: 0, y: 0, w: 4, h: 4 },
+            order: 1,
+          }),
         ],
       },
       {
