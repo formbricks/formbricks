@@ -5,16 +5,12 @@ const mocks = vi.hoisted(() => ({
   queueAuditEvent: vi.fn(),
   evaluateResponseQuotas: vi.fn(),
   loadQuotaEvaluationContext: vi.fn(),
-  getApiKeyKnowledgeGraphScopes: vi.fn(),
 }));
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: mocks.queueAuditEvent }));
 vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
   evaluateResponseQuotas: mocks.evaluateResponseQuotas,
   loadQuotaEvaluationContext: mocks.loadQuotaEvaluationContext,
-}));
-vi.mock("@/modules/ee/knowledge-graphs/lib/api-key-scopes", () => ({
-  getApiKeyKnowledgeGraphScopes: mocks.getApiKeyKnowledgeGraphScopes,
 }));
 
 describe("API boundary modules", () => {
@@ -32,10 +28,5 @@ describe("API boundary modules", () => {
     const { evaluateResponseQuotas, loadQuotaEvaluationContext } = await import("./quotas-api");
     expect(evaluateResponseQuotas).toBe(mocks.evaluateResponseQuotas);
     expect(loadQuotaEvaluationContext).toBe(mocks.loadQuotaEvaluationContext);
-  });
-
-  test("knowledge-graphs-api re-exports the API-key scope builder", async () => {
-    const { getApiKeyKnowledgeGraphScopes } = await import("./knowledge-graphs-api");
-    expect(getApiKeyKnowledgeGraphScopes).toBe(mocks.getApiKeyKnowledgeGraphScopes);
   });
 });

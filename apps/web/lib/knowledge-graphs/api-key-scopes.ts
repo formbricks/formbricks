@@ -4,6 +4,9 @@ import type { TApiKeyKnowledgeGraphScope, TAuthenticationApiKey } from "@formbri
  * The Knowledge Graph scopes an API key holds, from its organization access (`knowledgeGraphs` read and
  * write, like contact directories). Scope availability only: every operation still checks SpiceDB, where
  * the same flags are the organization's `api_key_knowledge_graph_*` relations.
+ *
+ * Lives in OSS `lib/` rather than behind `license-check`: the API-key auth layer (`modules/api`) calls it,
+ * and it is a pure mapping of access flags, not a licensed feature or an entitlement check.
  */
 export const getApiKeyKnowledgeGraphScopes = (
   authentication: Pick<TAuthenticationApiKey, "organizationAccess">

@@ -253,7 +253,7 @@ reviews:
         breaking-changes table must document it, under "Merge danger" or, on a backport or older
         PR, "Breaking changes". A new optional field or endpoint is additive and stays unticked. Prefer adding to v3 over changing v1.
 
-    - path: "apps/web/{app/api/v2,modules/api/v2}/**"
+    - path: "apps/web/{app/api/v2,modules/api/v2,modules/ee/contacts/api/v2}/**"
       instructions: |
         Public API v2. Route handlers stay thin; logic lives in `apps/web/modules/api/v2/` or, for
         Enterprise contacts endpoints, `apps/web/modules/ee/contacts/api/v2/`. Any change to a request
