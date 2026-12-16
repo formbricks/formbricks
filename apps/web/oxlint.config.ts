@@ -1,7 +1,11 @@
 import { defineConfig } from "oxlint";
 import { compose, denyWarnings, jsPlugins } from "@formbricks/config-oxlint/base";
 import next, { nextCacheRestriction } from "@formbricks/config-oxlint/next";
-import { TEST_FILES, stagedSeverity } from "@formbricks/config-oxlint/sonar-parity";
+import {
+  SONAR_PARITY_TYPED_EXCLUDES,
+  TEST_FILES,
+  stagedSeverity,
+} from "@formbricks/config-oxlint/sonar-parity";
 
 /*
  * Environment access goes through the validated env module (ENG-1685).
@@ -271,9 +275,20 @@ export default defineConfig(
               "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
               // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
               // backlog, counted outside tests on 2026-12-09 (ENG-7882).
-              // 361, S6606 (ENG-7415, parked).
+              // 361, S6606 (ENG-7415). modules/ account to ee enforce it in the override below (ENG-7970).
               "typescript/prefer-nullish-coalescing": "off",
             },
+          },
+          {
+            // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
+            // ENG-7970). A site where the wider fallback is meant keeps `||` with an inline disable and its
+            // reason. The rest of modules/ and apps/web outside it are ENG-7976 and ENG-7977; the last of
+            // the three removes the "off" above and these overrides.
+            files: [
+              "modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,ee}/**/*.{ts,tsx}",
+            ],
+            excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
+            rules: { "typescript/prefer-nullish-coalescing": "error" },
           },
           {
             // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
