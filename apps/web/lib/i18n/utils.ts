@@ -92,7 +92,7 @@ export const getLanguageCode = (surveyLanguages: TSurveyLanguage[], languageCode
   const language = surveyLanguages.find(
     (surveyLanguage) => surveyLanguage.language.code.toLowerCase() === languageCode.toLowerCase()
   );
-  return language?.default ? "default" : language?.language.code || "default";
+  return language?.default ? "default" : (language?.language.code ?? "default");
 };
 
 export const iso639Identifiers = iso639Languages.map((language) => language.code);

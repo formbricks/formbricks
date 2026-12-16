@@ -275,7 +275,8 @@ export default defineConfig(
               "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
               // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
               // backlog, counted outside tests on 2026-12-09 (ENG-7882).
-              // 361, S6606 (ENG-7415). modules/ account to ee enforce it in the override below (ENG-7970).
+              // 361, S6606 (ENG-7415). modules/ account to ee (ENG-7970) and apps/web outside modules/ (ENG-7977)
+              // enforce it in the overrides below.
               "typescript/prefer-nullish-coalescing": "off",
             },
           },
@@ -287,6 +288,14 @@ export default defineConfig(
             files: [
               "modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,ee}/**/*.{ts,tsx}",
             ],
+            excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
+            rules: { "typescript/prefer-nullish-coalescing": "error" },
+          },
+          {
+            // apps/web outside modules/: app/, lib/, lingodotdev/, scripts/ and the root-level source files
+            // (ENG-7977). Same rule and exceptions as the override above. The root files are named: a bare
+            // `*.ts` would match at any depth, modules/ included.
+            files: ["{app,lib,lingodotdev,scripts}/**/*.{ts,tsx,mts,cts}", "instrumentation*.ts", "proxy.ts"],
             excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
             rules: { "typescript/prefer-nullish-coalescing": "error" },
           },

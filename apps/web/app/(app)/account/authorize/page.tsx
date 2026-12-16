@@ -154,7 +154,7 @@ const Page = async ({ searchParams }: Readonly<{ searchParams: Promise<TSearchPa
             <dd className="mt-1 text-slate-600">{clientName}</dd>
           </div>
 
-          {(redirectHost || clientUriHost) && (
+          {(redirectHost ?? clientUriHost) && (
             <div>
               <dt className="font-medium text-slate-900">{t("auth.oauth.redirect_host")}</dt>
               <dd className="mt-1 text-slate-600">{redirectHost ?? clientUriHost}</dd>

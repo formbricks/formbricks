@@ -68,7 +68,7 @@ export const buildPrismaResponseData = (
       },
       contactAttributes: contact.attributes,
     }),
-    ...((meta || responseInput.choiceIds !== undefined) && ({ meta: storedMeta } as Prisma.JsonObject)),
+    ...((meta ?? responseInput.choiceIds !== undefined) && ({ meta: storedMeta } as Prisma.JsonObject)),
     singleUseId,
     ...(variables && { variables }),
     // Any defined list is persisted, empty included: `null` has to keep meaning "no ingest boundary

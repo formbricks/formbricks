@@ -222,7 +222,7 @@ export const PUT = withV1ApiWrapper({
         // fills what is still missing, which a positional fill here would defeat.
         surveyUpdate.blocks = transformQuestionsToBlocksWithoutCodeFill(
           surveyUpdate.questions ?? [],
-          surveyUpdate.endings || result.survey.endings
+          surveyUpdate.endings ?? result.survey.endings
         );
         surveyUpdate.questions = [];
       }

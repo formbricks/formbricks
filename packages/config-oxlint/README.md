@@ -80,8 +80,8 @@ Notes:
   `no-nested-conditional`, `no-nested-template-literals`, `prefer-string-raw`, `prefer-optional-chain`,
   `no-deprecated`, `prefer-nullish-coalescing`, and `vitest/prefer-to-have-length` for tests). They are
   all errors in `pnpm lint` and CI, except `prefer-nullish-coalescing` in apps/web, which is `off` there
-  with its backlog count (ENG-7882) outside the `modules/` directories that already reach zero
-  (ENG-7970). A consumer turning a typed rule on for a subtree reuses `SONAR_PARITY_TYPED_EXCLUDES`. An
+  with its backlog count (ENG-7882) in the `modules/` directories that have not reached zero yet
+  (ENG-7970, ENG-7977). A consumer turning a typed rule on for a subtree reuses `SONAR_PARITY_TYPED_EXCLUDES`. An
   exception takes an inline disable with its reason, or, for an applied data migration, a per-file
   override in `packages/database/oxlint.config.ts`. A rule added with a backlog can start in
   `stagedLinesRules`: `scripts/lint-staged-oxlint.mjs` then fails the commit on it only inside the

@@ -37,6 +37,7 @@ export const ConfirmationPage = () => {
     const storedOrganizationId = globalThis.window.sessionStorage.getItem(
       BILLING_CONFIRMATION_ORGANIZATION_ID_KEY
     );
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty organizationId param falls back to the stored one
     const organizationId = urlOrganizationId || storedOrganizationId;
     if (organizationId) {
       setResolvedOrganizationId(organizationId);
