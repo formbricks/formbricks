@@ -176,11 +176,9 @@ describe("createPrismaPgAdapter", () => {
       "PostgreSQL pool connection failed"
     );
     const logContext = loggerErrorMock.mock.calls[0]?.[0];
-    if (errorCode === undefined) {
-      expect(logContext).not.toHaveProperty("error_code");
-    } else {
-      expect(logContext).toHaveProperty("error_code", errorCode);
-    }
+    // A case without a code logs no `error_code` key at all, not one set to undefined.
+    expect(Object.hasOwn(logContext ?? {}, "error_code")).toBe(errorCode !== undefined);
+    expect(logContext?.error_code).toBe(errorCode);
   });
 
   test("classifies null connection rejections safely", async () => {
