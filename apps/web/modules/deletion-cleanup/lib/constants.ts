@@ -48,7 +48,7 @@ export const HUB_RESPONSE_IDS_PER_CLEANUP = 100;
 
 /**
  * Cleanup rows per `createMany` when one delete queues an unbounded number of them (a workspace delete's
- * `hubSurvey` rows, a survey reset's `hubResponses` rows), keeping each statement well under Postgres's
+ * `hubSurvey` rows, a survey reset's `hubResponses` and `storageFiles` rows), keeping each statement well under Postgres's
  * bind-parameter limit.
  */
 export const DELETION_CLEANUPS_PER_INSERT = 1000;

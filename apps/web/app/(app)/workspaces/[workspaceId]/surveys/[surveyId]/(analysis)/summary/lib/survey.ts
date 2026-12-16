@@ -1,93 +1,111 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
+import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { convertFloatTo2Decimal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/utils";
-import { enqueueSurveyResponsesHubCleanups, readHubTenantIds } from "@/modules/deletion-cleanup/lib/enqueue";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import {
-  collectSurveyResponseFileUrls,
-  deleteSurveyResponseFiles,
-} from "@/modules/storage/lib/survey-response-files";
+import { collectResponseFileUrls, getSurveyUploadElementIds } from "@/modules/storage/utils";
 
 /**
  * Execution budget for a survey reset, which deletes every response (with its cascades) and display of
- * the survey in one batch, so its cost grows with the survey. Prisma's timeout cancels nothing on the
- * server — the statements run to completion either way — so a budget below that only turns a reset
+ * the survey in one transaction, so its cost grows with the survey. Prisma's timeout cancels nothing on
+ * the server — the statements run to completion either way — so a budget below that only turns a reset
  * that was about to commit into a rolled-back failure (ENG-3285). `maxWait` stays the client default.
  */
 const SURVEY_RESET_TRANSACTION_TIMEOUT_MS = 120_000;
 
-type TResetSurvey = { workspaceId: string; organizationId: string };
+/**
+ * Responses deleted per statement. Each statement returns its rows' `data`, where their file URLs live, so
+ * the batch bounds how many answer blobs are held at once; the ids and URLs still add up across batches.
+ */
+const RESET_DELETE_BATCH_SIZE = 500;
+
+type TResetSurvey = {
+  workspaceId: string;
+  organizationId: string;
+  blocks: TSurveyBlock[] | null;
+  questions: Parameters<typeof getSurveyUploadElementIds>[0]["questions"];
+};
 
 /**
- * Delete every response of the survey, then mark their email audit for erasure and queue their Hub
- * cleanup from the ids the `DELETE` itself returned. The deleted, marked and queued sets are therefore
- * one snapshot: a response submitted while the reset runs is either deleted (and cleaned up) by it or
- * survives it. The audit is matched by id because `OutboundEmailAudit.responseId` has no foreign key, so
- * it outlives the row.
+ * Delete every response of the survey, then mark their email audit for erasure and queue their file and
+ * Hub cleanup, all from the rows the `DELETE` statements themselves returned. The deleted, marked and
+ * queued sets are therefore one snapshot: a response submitted while the reset runs is either deleted
+ * (and cleaned up) by it or survives it, files included. The audit is matched by id because
+ * `OutboundEmailAudit.responseId` has no foreign key, so it outlives the row.
+ *
+ * The responses go in batches, until a batch deletes nothing: a batch can come back short when a
+ * concurrent delete removed some of the rows it picked, so a short batch is not the last one.
  *
  * The survey is held `FOR KEY SHARE` first. That conflicts with the `FOR UPDATE` a workspace,
  * organization or survey delete takes on its surveys before it marks the audit and cascades the
  * responses, so those serialize against the reset instead of deadlocking on response then audit rows
- * held in opposite orders. It does not conflict with a response insert (whose foreign key takes the same
- * lock) or a survey edit, so live submissions are not held up for the reset's duration.
+ * held in opposite orders. It does not conflict with a response insert, whose foreign key takes the same
+ * lock, so live submissions are not held up for the reset's duration. A survey save that takes the survey
+ * `FOR UPDATE` does wait for the reset.
  */
-const deleteResetResponses = async (tx: Prisma.TransactionClient, surveyId: string): Promise<number> => {
+const deleteResetResponses = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string
+): Promise<{ deleted: number; drainNowIds: string[] }> => {
   const [survey] = await tx.$queryRaw<TResetSurvey[]>`
-    SELECT s."workspaceId", w."organizationId"
+    SELECT s."workspaceId", w."organizationId", s."blocks", s."questions"
     FROM "Survey" s
     JOIN "Workspace" w ON w."id" = s."workspaceId"
     WHERE s."id" = ${surveyId}
     FOR KEY SHARE OF s
   `;
-  if (!survey) return 0;
+  if (!survey) return { deleted: 0, drainNowIds: [] };
+  const uploadElementIds = getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions });
 
-  const deleted = await tx.$queryRaw<{ id: string }[]>`
-    DELETE FROM "Response" WHERE "surveyId" = ${surveyId} RETURNING "id"
-  `;
-  if (deleted.length === 0) return 0;
-  const responseIds = deleted.map(({ id }) => id);
+  const responseIds: string[] = [];
+  const fileUrls: string[] = [];
+  for (;;) {
+    const batch = await tx.$queryRaw<{ id: string; data: unknown }[]>`
+      DELETE FROM "Response"
+      WHERE "id" IN (
+        SELECT "id" FROM "Response" WHERE "surveyId" = ${surveyId} LIMIT ${RESET_DELETE_BATCH_SIZE}
+      )
+      RETURNING "id", "data"
+    `;
+    if (batch.length === 0) break;
+    for (const { id, data } of batch) {
+      responseIds.push(id);
+      // One push per URL: spreading into one call throws past ~125k arguments, and forged answers can
+      // carry 10,000 URLs each.
+      for (const fileUrl of collectResponseFileUrls(data, uploadElementIds, surveyId)) fileUrls.push(fileUrl);
+    }
+  }
+  if (responseIds.length === 0) return { deleted: 0, drainNowIds: [] };
 
   await requestEmailAuditErasureRequired({ responseIds }, tx);
 
-  await enqueueSurveyResponsesHubCleanups(tx, {
+  const { drainNowIds } = await enqueueResponsesDeletionCleanups(tx, {
     organizationId: survey.organizationId,
     workspaceId: survey.workspaceId,
-    surveyId,
-    responseIds,
-    tenantIds: await readHubTenantIds(tx, survey.organizationId),
+    surveys: [{ surveyId, responseIds, fileUrls }],
   });
-  return deleted.length;
+  return { deleted: responseIds.length, drainNowIds };
 };
 
 export const deleteResponsesAndDisplaysForSurvey = async (
   surveyId: string
 ): Promise<{ deletedResponsesCount: number; deletedDisplaysCount: number }> => {
+  let result: { deletedResponsesCount: number; deletedDisplaysCount: number; drainNowIds: string[] };
   try {
-    // Read the file-upload answers while the responses still exist (see collectSurveyResponseFileUrls).
-    const { fileUrls, workspaceId } = await collectSurveyResponseFileUrls(surveyId);
-
-    // Delete all responses for this survey
-
-    const [deletedResponsesCount, deletedDisplaysCount] = await prisma.$transaction(
+    result = await prisma.$transaction(
       async (tx) => {
-        const deletedResponses = await deleteResetResponses(tx, surveyId);
+        const { deleted, drainNowIds } = await deleteResetResponses(tx, surveyId);
         const deletedDisplays = await tx.display.deleteMany({ where: { surveyId } });
-        return [deletedResponses, deletedDisplays.count] as const;
+        return { deletedResponsesCount: deleted, deletedDisplaysCount: deletedDisplays.count, drainNowIds };
       },
       { timeout: SURVEY_RESET_TRANSACTION_TIMEOUT_MS }
     );
-
-    // Runs after the rows are gone so a storage failure can never delete files whose responses
-    // survived. It logs and swallows storage errors, so cleanup cannot turn a committed reset into a
-    // failed one.
-    await deleteSurveyResponseFiles(fileUrls, workspaceId, surveyId);
-
-    return {
-      deletedResponsesCount,
-      deletedDisplaysCount,
-    };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
@@ -95,6 +113,19 @@ export const deleteResponsesAndDisplaysForSurvey = async (
 
     throw error;
   }
+
+  const { drainNowIds, ...counts } = result;
+  try {
+    // The files are queued with the delete, so a failure here only leaves them to the drain job's retries:
+    // it must not turn a committed reset into a failed one the caller would retry.
+    await drainDeletionCleanups({ ids: drainNowIds });
+  } catch (error) {
+    logger.error(
+      { err: loggableError(error), surveyId },
+      "Failed to drain a survey reset's file cleanup; the drain job retries it"
+    );
+  }
+  return counts;
 };
 
 export const getQuotasSummary = async (surveyId: string) => {

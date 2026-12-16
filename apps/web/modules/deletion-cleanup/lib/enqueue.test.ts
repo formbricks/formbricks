@@ -11,7 +11,6 @@ import {
   enqueueResponseOutcomeCleanups,
   enqueueResponsesDeletionCleanups,
   enqueueSurveyDeletionCleanups,
-  enqueueSurveyResponsesHubCleanups,
   enqueueWorkspaceDeletionCleanups,
 } from "./enqueue";
 
@@ -274,79 +273,35 @@ describe("enqueueResponsesDeletionCleanups", () => {
   });
 });
 
-describe("enqueueSurveyResponsesHubCleanups", () => {
-  const SCOPE = { organizationId: "clorg", workspaceId: "clwsp", surveyId: "clsrv" };
+describe("enqueueResponsesDeletionCleanups for a survey reset", () => {
+  const RESET_SCOPE = { organizationId: "clorg", workspaceId: "clwsp" };
 
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => vi.useRealTimers());
-
-  test("queues one row per 100 ids with the caller's tenants, due one settle period later", async () => {
-    const tx = makeTx(["dir-a", "dir-b"]);
-    const responseIds = Array.from({ length: 205 }, (_, index) => `r${index}`);
-    const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
-
-    await enqueueSurveyResponsesHubCleanups(tx as never, {
-      ...SCOPE,
-      responseIds,
-      tenantIds: ["dir-a", "dir-b"],
-    });
-
-    expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
-    expect(tx.deletionCleanup.createMany).toHaveBeenCalledWith({
-      data: [
-        {
-          ...SCOPE,
-          kind: "hubResponses",
-          tenantIds: ["dir-a", "dir-b"],
-          responseIds: responseIds.slice(0, 100),
-          nextAttemptAt: settledAt,
-        },
-        {
-          ...SCOPE,
-          kind: "hubResponses",
-          tenantIds: ["dir-a", "dir-b"],
-          responseIds: responseIds.slice(100, 200),
-          nextAttemptAt: settledAt,
-        },
-        {
-          ...SCOPE,
-          kind: "hubResponses",
-          tenantIds: ["dir-a", "dir-b"],
-          responseIds: responseIds.slice(200),
-          nextAttemptAt: settledAt,
-        },
-      ],
-    });
-    expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
-  });
-
-  test("splits a large reset's rows across inserts under the bind-parameter limit", async () => {
+  test("splits a large reset's rows across inserts under the bind-parameter limit, draining every file row", async () => {
     const tx = makeTx(["dir-a"]);
+    const rowCount = DELETION_CLEANUPS_PER_INSERT + 1;
     const responseIds = Array.from(
-      { length: (DELETION_CLEANUPS_PER_INSERT + 1) * HUB_RESPONSE_IDS_PER_CLEANUP },
+      { length: rowCount * HUB_RESPONSE_IDS_PER_CLEANUP },
       (_, index) => `r${index}`
     );
+    const fileUrls = urls(rowCount * STORAGE_CLEANUP_CHUNK_SIZE);
 
-    await enqueueSurveyResponsesHubCleanups(tx as never, { ...SCOPE, responseIds, tenantIds: ["dir-a"] });
+    const { drainNowIds } = await enqueueResponsesDeletionCleanups(tx as never, {
+      ...RESET_SCOPE,
+      surveys: [{ surveyId: "clsrv", responseIds, fileUrls }],
+    });
 
-    const inserts = tx.deletionCleanup.createMany.mock.calls.map(
+    const fileInserts = tx.deletionCleanup.createManyAndReturn.mock.calls.map(
+      ([{ data }]) => data as { fileKeys: string[] }[]
+    );
+    expect(fileInserts.map((rows) => rows.length)).toEqual([DELETION_CLEANUPS_PER_INSERT, 1]);
+    expect(fileInserts.flat().flatMap((row) => row.fileKeys)).toEqual(fileUrls);
+    expect(drainNowIds).toHaveLength(rowCount);
+
+    const hubInserts = tx.deletionCleanup.createMany.mock.calls.map(
       ([{ data }]) => data as { responseIds: string[] }[]
     );
-    expect(inserts.map((rows) => rows.length)).toEqual([DELETION_CLEANUPS_PER_INSERT, 1]);
-    expect(inserts.flat().flatMap((row) => row.responseIds)).toEqual(responseIds);
-  });
-
-  test("queues nothing for no response ids or no feedback directory", async () => {
-    const tx = makeTx(["dir-a"]);
-
-    await enqueueSurveyResponsesHubCleanups(tx as never, { ...SCOPE, responseIds: [], tenantIds: ["dir-a"] });
-    expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
-
-    await enqueueSurveyResponsesHubCleanups(tx as never, { ...SCOPE, responseIds: ["r1"], tenantIds: [] });
-    expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
+    expect(hubInserts.map((rows) => rows.length)).toEqual([DELETION_CLEANUPS_PER_INSERT, 1]);
+    expect(hubInserts.flat().flatMap((row) => row.responseIds)).toEqual(responseIds);
   });
 });
 

@@ -6,6 +6,7 @@ import { resetDb } from "@/integration/reset-db";
 import { deleteResponse as deleteV1Response } from "@/lib/response/response-mutations";
 import { deleteResponse as deleteV2Response } from "@/modules/api/v2/management/responses/[responseId]/lib/response";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
+import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
 import { deleteWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import { CLEANUP_SETTLE_MS } from "./constants";
 import { enqueueWorkspaceDeletionCleanups } from "./enqueue";
@@ -28,13 +29,18 @@ vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({
 
 // The audit store is configured only where the audit test turns it on: without it, an erasure request
 // refuses to run while audit rows exist, as on a deployment with no audit store.
+// File storage likewise, only where the storage test turns it on.
 const auditBucket = vi.hoisted(() => ({ value: undefined as string | undefined }));
+const storage = vi.hoisted(() => ({ configured: false }));
 vi.mock("@/lib/constants", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/constants")>();
   return {
     ...actual,
     get EMAIL_SEND_AUDIT_BUCKET() {
       return auditBucket.value;
+    },
+    get IS_STORAGE_CONFIGURED() {
+      return storage.configured;
     },
   };
 });
@@ -120,7 +126,7 @@ describe("deleting a workspace (real Postgres)", () => {
       expect(row.tenantIds).not.toContain(otherDirectoryId);
       expect(row.nextAttemptAt.getTime()).toBeGreaterThan(settledAfter());
     }
-    const byId = (a: string, b: string) => a.localeCompare(b);
+    const byId = (a: string | null, b: string | null) => (a ?? "").localeCompare(b ?? "");
     expect(rows.map((row) => row.surveyId).sort(byId)).toEqual([...surveyIds].sort(byId));
   });
 
@@ -364,7 +370,7 @@ describe("survey reset (real Postgres)", () => {
     expect(requested(otherResponse.id)).toBeNull();
   });
 
-  test("waits for a delete holding the survey FOR UPDATE, and does not block a response insert", async () => {
+  test("waits for a delete holding the survey FOR UPDATE", async () => {
     const { surveyId } = await setup(2);
     let releaseLock = () => {};
     const lockReleased = new Promise<void>((resolve) => (releaseLock = resolve));
@@ -387,31 +393,65 @@ describe("survey reset (real Postgres)", () => {
       resetDone = true;
       return result;
     });
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(resetDone).toBe(false);
-
-    releaseLock();
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(resetDone).toBe(false);
+    } finally {
+      releaseLock();
+    }
     await holder;
     await expect(reset).resolves.toEqual({ deletedResponsesCount: 2, deletedDisplaysCount: 0 });
+  });
 
-    // The reset's KEY SHARE is compatible with the KEY SHARE a response insert's foreign key takes.
+  test("does not block a response submitted while the reset holds the survey", async () => {
+    const { surveyId } = await setup(2);
+    const markAudit = vi.mocked(requestEmailAuditErasureRequired).getMockImplementation();
+    if (!markAudit) throw new Error("the audit mock lost its real implementation");
     let releaseReset = () => {};
-    const resetHeld = new Promise<void>((resolve) => (releaseReset = resolve));
-    let signalShared = () => {};
-    const shared = new Promise<void>((resolve) => (signalShared = resolve));
-    const keyShare = prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR KEY SHARE`;
-        signalShared();
-        await resetHeld;
-      },
-      { timeout: 15_000 }
-    );
-    await shared;
-    await createResponse(surveyId);
-    releaseReset();
-    await keyShare;
+    const resetReleased = new Promise<void>((resolve) => (releaseReset = resolve));
+    let signalHeld = () => {};
+    const held = new Promise<void>((resolve) => (signalHeld = resolve));
+    // Pause the real reset after its deletes, with the survey's KEY SHARE and the deleted rows still held.
+    vi.mocked(requestEmailAuditErasureRequired).mockImplementationOnce(async (...args) => {
+      signalHeld();
+      await resetReleased;
+      return markAudit(...args);
+    });
+
+    const reset = deleteResponsesAndDisplaysForSurvey(surveyId);
+    try {
+      await held;
+      const inserted = createResponse(surveyId).then(() => "inserted");
+      const timedOut = new Promise((resolve) => setTimeout(() => resolve("blocked"), 2_000));
+      await expect(Promise.race([inserted, timedOut])).resolves.toBe("inserted");
+    } finally {
+      releaseReset();
+    }
+
+    await expect(reset).resolves.toEqual({ deletedResponsesCount: 2, deletedDisplaysCount: 0 });
+    // Submitted after the deletes, it survives the reset.
     expect(await prisma.response.count({ where: { surveyId } })).toBe(1);
+  });
+
+  test("queues and drains the files of exactly the responses it deleted", async () => {
+    const { workspaceId, surveyId, otherSurveyId } = await setup(0);
+    const fileUrl = (survey: string, name: string) =>
+      `/storage/${workspaceId}/private/surveys/${survey}/elements/upload/${name}--fid--abc.png`;
+    await createResponse(surveyId, { upload: [fileUrl(surveyId, "own")] });
+    await createResponse(surveyId, { upload: [fileUrl(otherSurveyId, "theirs")] });
+    storage.configured = true;
+    try {
+      await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).resolves.toMatchObject({
+        deletedResponsesCount: 2,
+      });
+    } finally {
+      storage.configured = false;
+    }
+
+    expect(deleteResponseFileUrls).toHaveBeenCalledOnce();
+    expect(deleteResponseFileUrls).toHaveBeenCalledWith([fileUrl(surveyId, "own")], workspaceId);
+    // Drained after commit, so only the Hub rows wait.
+    expect((await cleanupRows()).map((row) => row.kind)).toEqual(["hubResponses"]);
   });
 
   test("a failed transaction rolls the reset back and queues nothing", async () => {

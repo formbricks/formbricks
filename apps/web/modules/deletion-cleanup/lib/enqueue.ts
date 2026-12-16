@@ -122,33 +122,6 @@ export const enqueueResponsesDeletionCleanups = async (
   return insertCleanups(tx, drainNow, drainLater);
 };
 
-export type TSurveyResponsesHubCleanupInput = {
-  organizationId: string;
-  workspaceId: string;
-  surveyId: string;
-  responseIds: readonly string[];
-  /** The organisation's feedback directories, read by the caller: without one it skips reading the ids. */
-  tenantIds: string[];
-};
-
-/**
- * Queue the Hub cleanup for responses deleted from a survey that stays (a survey reset): one
- * `hubResponses` row per 100 ids, due after `CLEANUP_SETTLE_MS`, inserted `DELETION_CLEANUPS_PER_INSERT`
- * rows at a time. Call it inside the reset's transaction with the ids its `DELETE` returned; email audit
- * and storage are handled by the reset itself.
- */
-export const enqueueSurveyResponsesHubCleanups = async (
-  tx: Prisma.TransactionClient,
-  { organizationId, workspaceId, surveyId, responseIds, tenantIds }: TSurveyResponsesHubCleanupInput
-): Promise<void> => {
-  if (responseIds.length === 0 || tenantIds.length === 0) return;
-  const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
-  await createManyInChunks(
-    tx,
-    hubResponseRows({ organizationId, workspaceId, surveyId }, tenantIds, responseIds, settledAt)
-  );
-};
-
 export type TWorkspaceDeletionCleanupInput = {
   organizationId: string;
   workspaceId: string;
@@ -333,15 +306,24 @@ const createManyInChunks = async (
   }
 };
 
+/**
+ * Insert both sets, `DELETION_CLEANUPS_PER_INSERT` rows per statement, returning the ids of the rows to
+ * drain straight after commit. Chunked because a survey reset queues a row per 100 of its responses and
+ * per 100 of their files, which one statement could not bind.
+ */
 const insertCleanups = async (
   tx: Prisma.TransactionClient,
   drainNow: DeletionCleanupCreateManyInput[],
   drainLater: DeletionCleanupCreateManyInput[]
 ): Promise<{ drainNowIds: string[] }> => {
-  const created =
-    drainNow.length > 0
-      ? await tx.deletionCleanup.createManyAndReturn({ data: drainNow, select: { id: true } })
-      : [];
-  if (drainLater.length > 0) await tx.deletionCleanup.createMany({ data: drainLater });
-  return { drainNowIds: created.map((row) => row.id) };
+  const drainNowIds: string[] = [];
+  for (let i = 0; i < drainNow.length; i += DELETION_CLEANUPS_PER_INSERT) {
+    const created = await tx.deletionCleanup.createManyAndReturn({
+      data: drainNow.slice(i, i + DELETION_CLEANUPS_PER_INSERT),
+      select: { id: true },
+    });
+    for (const { id } of created) drainNowIds.push(id);
+  }
+  await createManyInChunks(tx, drainLater);
+  return { drainNowIds };
 };
