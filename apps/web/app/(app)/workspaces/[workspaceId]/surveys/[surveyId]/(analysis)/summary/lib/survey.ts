@@ -18,36 +18,36 @@ import {
  */
 const SURVEY_RESET_TRANSACTION_TIMEOUT_MS = 120_000;
 
-type TLockedResetSurvey = { workspaceId: string; organizationId: string };
-
 /**
- * Delete every response of the survey and queue the Hub cleanup of exactly the rows deleted. The ids come
- * from the `DELETE` itself (`RETURNING`), so the cleanup set and the deleted set are one snapshot: an
- * earlier keyset scan could miss a row whose `createdAt` a concurrent update moved behind its cursor,
- * and `deleteMany` would still delete it. Without a feedback directory there is nothing to clean up in
- * the Hub, so the ids are not read at all.
+ * Delete every response of the survey, then mark their email audit for erasure and queue their Hub
+ * cleanup from the ids the `DELETE` itself returned. The deleted set, the marked set and the queued set
+ * are therefore one snapshot, with no lock held on the survey: a response submitted while the reset runs
+ * is either deleted (and cleaned up) by it or survives it. The audit is matched by id because
+ * `OutboundEmailAudit.responseId` has no foreign key, so it outlives the row.
  */
-const deleteResetResponses = async (
-  tx: Prisma.TransactionClient,
-  surveyId: string,
-  lockedSurvey: TLockedResetSurvey | undefined
-): Promise<number> => {
-  const tenantIds = lockedSurvey ? await readHubTenantIds(tx, lockedSurvey.organizationId) : [];
-  if (!lockedSurvey || tenantIds.length === 0) {
-    const { count } = await tx.response.deleteMany({ where: { surveyId } });
-    return count;
-  }
-
+const deleteResetResponses = async (tx: Prisma.TransactionClient, surveyId: string): Promise<number> => {
   const deleted = await tx.$queryRaw<{ id: string }[]>`
     DELETE FROM "Response" WHERE "surveyId" = ${surveyId} RETURNING "id"
   `;
-  await enqueueSurveyResponsesHubCleanups(tx, {
-    organizationId: lockedSurvey.organizationId,
-    workspaceId: lockedSurvey.workspaceId,
-    surveyId,
-    responseIds: deleted.map(({ id }) => id),
-    tenantIds,
+  if (deleted.length === 0) return 0;
+  const responseIds = deleted.map(({ id }) => id);
+
+  await requestEmailAuditErasureRequired({ responseIds }, tx);
+
+  const survey = await tx.survey.findUnique({
+    where: { id: surveyId },
+    select: { workspaceId: true, workspace: { select: { organizationId: true } } },
   });
+  if (survey) {
+    const { organizationId } = survey.workspace;
+    await enqueueSurveyResponsesHubCleanups(tx, {
+      organizationId,
+      workspaceId: survey.workspaceId,
+      surveyId,
+      responseIds,
+      tenantIds: await readHubTenantIds(tx, organizationId),
+    });
+  }
   return deleted.length;
 };
 
@@ -62,19 +62,7 @@ export const deleteResponsesAndDisplaysForSurvey = async (
 
     const [deletedResponsesCount, deletedDisplaysCount] = await prisma.$transaction(
       async (tx) => {
-        // Lock the survey so no response can be inserted (its foreign key takes a key-share lock on the
-        // survey row) while the reset runs: it stays all-or-nothing over the responses that existed when
-        // it started. Chunked background resets for very large surveys remain a follow-up (ENG-3285).
-        const [lockedSurvey] = await tx.$queryRaw<TLockedResetSurvey[]>`
-          SELECT s."workspaceId", w."organizationId"
-          FROM "Survey" s
-          JOIN "Workspace" w ON w."id" = s."workspaceId"
-          WHERE s."id" = ${surveyId}
-          FOR UPDATE OF s
-        `;
-
-        await requestEmailAuditErasureRequired({ responsesOfSurveyId: surveyId }, tx);
-        const deletedResponses = await deleteResetResponses(tx, surveyId, lockedSurvey);
+        const deletedResponses = await deleteResetResponses(tx, surveyId);
         const deletedDisplays = await tx.display.deleteMany({ where: { surveyId } });
         return [deletedResponses, deletedDisplays.count] as const;
       },

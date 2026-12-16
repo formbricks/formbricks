@@ -312,6 +312,38 @@ describe("survey reset (real Postgres)", () => {
     expect(await prisma.response.count({ where: { surveyId: otherSurveyId } })).toBe(2);
   });
 
+  test("marks the email audit of exactly the responses it deleted", async () => {
+    const { surveyId, otherSurveyId, responseIds } = await setup(3);
+    const [otherResponse] = await prisma.response.findMany({
+      where: { surveyId: otherSurveyId },
+      select: { id: true },
+    });
+    const now = new Date();
+    const auditFor = (responseId: string) => ({
+      expiresAt: new Date(now.getTime() + 86_400_000),
+      contentExpiresAt: new Date(now.getTime() + 86_400_000),
+      environment: "test",
+      emailType: "followUp",
+      trigger: "response",
+      actorKind: "system",
+      responseId,
+    });
+    await prisma.outboundEmailAudit.createMany({
+      data: [auditFor(responseIds[0]), auditFor(responseIds[2]), auditFor(otherResponse.id)],
+    });
+
+    await deleteResponsesAndDisplaysForSurvey(surveyId);
+
+    const audits = await prisma.outboundEmailAudit.findMany({
+      select: { responseId: true, erasureRequestedAt: true },
+    });
+    const requested = (responseId: string) =>
+      audits.find((audit) => audit.responseId === responseId)?.erasureRequestedAt;
+    expect(requested(responseIds[0])).toBeInstanceOf(Date);
+    expect(requested(responseIds[2])).toBeInstanceOf(Date);
+    expect(requested(otherResponse.id)).toBeNull();
+  });
+
   test("a failed transaction rolls the reset back and queues nothing", async () => {
     const { surveyId } = await setup(2);
     vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit unavailable"));
