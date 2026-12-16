@@ -69,7 +69,13 @@ type TAuthorizationContext = {
   mcpCredential?: TAuthorizationMcpCredential;
 };
 
-type TPageSurfaceSlot = { context: TAuthorizationContext | null };
+/**
+ * Everything one React request scope holds: the `page` surface, and the request's `can()` decisions
+ * (ENG-7991) keyed by actor, action and resource. Both last one render pass and never cross requests:
+ * a decision carried into another request would be a stale grant, the reason `resolvers.ts` never
+ * caches across requests either.
+ */
+type TPageSurfaceSlot = { context: TAuthorizationContext | null; decisions: Map<string, Promise<boolean>> };
 
 /**
  * What an MCP tool call learned about its grant's reach (`mcp_reach`): whether a check was denied on it,
@@ -81,7 +87,6 @@ const globalForAuthorization = globalThis as unknown as {
   formbricksAuthorizationContext: AsyncLocalStorage<TAuthorizationContext> | undefined;
   formbricksAuthorizationPageSurfaceSlot: (() => TPageSurfaceSlot) | undefined;
   formbricksMcpReachOutcomes: AsyncLocalStorage<TMcpReachOutcome> | undefined;
-  formbricksAuthorizationDecisionMemo: (() => Map<string, Promise<boolean>>) | undefined;
 };
 
 const authorizationContext =
@@ -105,20 +110,9 @@ globalForAuthorization.formbricksMcpReachOutcomes = mcpReachOutcomes;
  */
 const getPageSurfaceSlot =
   globalForAuthorization.formbricksAuthorizationPageSurfaceSlot ??
-  reactCache((): TPageSurfaceSlot => ({ context: null }));
+  reactCache((): TPageSurfaceSlot => ({ context: null, decisions: new Map() }));
 
 globalForAuthorization.formbricksAuthorizationPageSurfaceSlot = getPageSurfaceSlot;
-
-/**
- * One `can()` decision memo per React request scope (ENG-7991), keyed by actor, action and resource.
- * Like the page slot it lives only as long as one render pass, and never across requests: a stale
- * decision would be a security bug, the same reason `resolvers.ts` never caches across requests.
- */
-const getDecisionMemoSlot =
-  globalForAuthorization.formbricksAuthorizationDecisionMemo ??
-  reactCache((): Map<string, Promise<boolean>> => new Map());
-
-globalForAuthorization.formbricksAuthorizationDecisionMemo = getDecisionMemoSlot;
 
 /**
  * Whether React is holding a request scope we can hang the `page` surface on.
@@ -259,8 +253,8 @@ export const recordAuthorizationCheckIssued = (): void => {
  */
 export const getRequestDecisionMemo = (): Map<string, Promise<boolean>> | null => {
   if (authorizationContext.getStore()) return null;
-  const memo = getDecisionMemoSlot();
-  return memo === getDecisionMemoSlot() ? memo : null;
+  const slot = getPageSurfaceSlot();
+  return hasReactRequestScope(slot) ? slot.decisions : null;
 };
 
 /** The number of central authorization operations in the current surface, or `null` outside one. */

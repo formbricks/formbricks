@@ -1,4 +1,4 @@
-import * as React from "react";
+import { enterRequestScope, leaveRequestScope } from "./__mocks__/react-request-scope";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
 import { can } from ".";
@@ -10,29 +10,8 @@ import { authorizationCoordinator } from "./coordinator";
  * ENG-7991 — `can()` decisions are memoized for one request, keyed by actor, action and resource.
  *
  * Runs in the `rsc` Vitest project for the reason `context.rsc.test.ts` gives: only the react-server
- * build implements `cache`, so only here does a request scope exist to memoize in. The scope is
- * installed the way that file installs it, so React's real `cache` runs.
+ * build implements `cache`, so only here does a request scope exist to memoize in.
  */
-const reactServerInternals = (
-  React as unknown as {
-    __SERVER_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { A: unknown };
-  }
-).__SERVER_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-
-const enterRequestScope = (): void => {
-  const roots = new Map<() => unknown, unknown>();
-  reactServerInternals.A = {
-    getCacheForType<T>(resourceType: () => T): T {
-      if (!roots.has(resourceType)) roots.set(resourceType, resourceType());
-      return roots.get(resourceType) as T;
-    },
-  };
-};
-
-const leaveRequestScope = (): void => {
-  reactServerInternals.A = null;
-};
-
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("./metrics", () => ({ recordAuthorizationChecksPerRequest: vi.fn() }));
 vi.mock("./coordinator", () => ({ authorizationCoordinator: { can: vi.fn() } }));
