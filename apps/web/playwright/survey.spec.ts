@@ -1,9 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Browser, type Locator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
-import { type Prisma } from "@formbricks/database/prisma";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { type TSurveyEnding } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { surveys } from "@/playwright/utils/mock";
 import { test } from "./lib/fixtures";
@@ -343,7 +343,7 @@ test.describe("Answering a survey", () => {
           subheader: i18nValue(KITCHEN_SINK_WELCOME.description),
           timeToFinish: false,
           showResponseCount: false,
-        } as unknown as Prisma.InputJsonValue,
+        },
       },
     });
     const idOf = (type: string) => questions.find((question) => question.type === type)!.id as string;
@@ -612,10 +612,10 @@ const seedTwoLanguageSurvey = async (workspaceId: string, userId: string) => {
     name: "Two languages",
     elements: "none",
     data: {
-      blocks: [nameBlock, planBlock] as unknown as Prisma.InputJsonValue[],
+      blocks: [nameBlock, planBlock],
       endings: [
         { id: createId(), type: "endScreen", headline: { default: "Thanks!", [german.code]: "Danke!" } },
-      ] as unknown as Prisma.InputJsonValue[],
+      ],
       welcomeCard: {
         enabled: true,
         headline: both("welcomeHeadline"),
@@ -623,7 +623,7 @@ const seedTwoLanguageSurvey = async (workspaceId: string, userId: string) => {
         buttonLabel: both("next"),
         timeToFinish: false,
         showResponseCount: false,
-      } as unknown as Prisma.InputJsonValue,
+      },
     },
   });
   const [defaultLanguage, secondLanguage] = await Promise.all(
@@ -877,7 +877,7 @@ test("opens responses and contacts from the summary with the keyboard", async ({
       userId: user.id,
       name: "Visit feedback",
       elements: "none",
-      data: { blocks: [block] as unknown as Prisma.InputJsonValue[] },
+      data: { blocks: [block] },
     }),
     prisma.contact.create({
       data: {
@@ -959,7 +959,9 @@ const seedOverlappingUploadsSurvey = async (workspaceId: string, userId: string)
       },
     ],
   };
-  const endings = [{ id: createId(), type: "endScreen", headline: { default: "Thank you!" } }];
+  const endings: TSurveyEnding[] = [
+    { id: createId(), type: "endScreen", headline: { default: "Thank you!" } },
+  ];
 
   const survey = await seedPublishedSurvey({
     workspaceId,
@@ -967,8 +969,8 @@ const seedOverlappingUploadsSurvey = async (workspaceId: string, userId: string)
     name: "Overlapping uploads",
     elements: "none",
     data: {
-      blocks: [block] as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
+      blocks: [block],
+      endings,
     },
   });
   return { surveyId: survey.id, ...ids };

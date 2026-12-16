@@ -74,7 +74,7 @@ beforeEach(async () => {
   const organization = await prisma.organization.create({
     data: {
       name: "ACME Inc.",
-      billing: { create: { limits: { projects: null, monthly: { responses: null, miu: null } } } },
+      billing: { create: { limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } } } },
     },
   });
   const workspace = await prisma.workspace.create({

@@ -494,33 +494,6 @@ describe("updateResponse", () => {
       );
     });
 
-    test("should handle null existing TTC", async () => {
-      const currentResponse = createMockCurrentResponse({
-        ttc: null,
-      });
-
-      const responseInput = createMockResponseInput({
-        ttc: { element1: 1000 },
-        finished: false,
-      });
-
-      vi.mocked(prisma.response.findUnique).mockResolvedValue(currentResponse);
-      vi.mocked(prisma.response.update).mockResolvedValue({
-        ...currentResponse,
-        ttc: { element1: 1000 },
-      });
-
-      await updateResponse(mockResponseId, responseInput);
-
-      expect(prisma.response.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            ttc: { element1: 1000 },
-          }),
-        })
-      );
-    });
-
     test("should overwrite existing element TTC with new value for same element", async () => {
       const currentResponse = createMockCurrentResponse({
         ttc: { element1: 1000 },

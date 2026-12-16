@@ -19,6 +19,8 @@ import {
   MAX_SEGMENT_SURVEYS,
   TBaseFilters,
 } from "@formbricks/types/segment";
+import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
 import { TSurvey, TSurveyCreateInput, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
 import { getActionClasses } from "@/lib/actionClass/service";
@@ -2116,8 +2118,21 @@ describe("Tests for updateSurvey", () => {
       // still stored: a partial update that omits blocks leaves them untouched in the database
       // (see the `updatedSurvey.blocks?.length` guard above), so its empty payload must not be read
       // as "this survey has no questions".
-      const persistedBlocks = [
-        { id: "persisted-block", name: "Persisted", elements: [{ id: "el-persisted", type: "openText" }] },
+      const persistedBlocks: TSurveyBlock[] = [
+        {
+          id: "persisted-block",
+          name: "Persisted",
+          elements: [
+            {
+              id: "el-persisted",
+              type: TSurveyElementTypeEnum.OpenText,
+              headline: { default: "Persisted" },
+              required: false,
+              inputType: "text",
+              charLimit: { enabled: false },
+            },
+          ],
+        },
       ];
 
       test("reconciles against the persisted blocks, not the caller's payload", async () => {
