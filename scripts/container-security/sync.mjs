@@ -22,9 +22,11 @@ const LINEAR_BACKLOG_STATE_ID = "74fa7d3b-6dba-4dbb-b88a-2febcb0b35bf"; // Backl
 const LINEAR_CANCELED_STATE_ID = "8df294bf-6430-4686-aa12-4161b849e4a1"; // Canceled
 const LINEAR_CONTAINER_SCAN_LABEL_ID = "4a766aa3-2a4a-416f-ba80-834333907cd6"; // container-scan
 
-// A listed finding line as description() writes it. Linear stores the list with `*` bullets and may escape
-// Markdown characters, so both are accepted.
+// A listed finding line as description() writes it. Linear stores the list with `*` bullets, may escape
+// Markdown characters and turns domain-like names into links, e.g. `[golang.org/x/net](<http://golang.org/x/net>)`,
+// so all three are read back.
 const LISTED_FINDING = /^[-*] (?:CRITICAL|HIGH) (\S+ in \S+ \([^)\s]+\)):/gm;
+const MARKDOWN_LINK = /\[([^[\]\n]*)\]\(<?[^\s()<>]*>?\)/g;
 
 const ticketPrefix = (repo, identity) =>
   `[Container ${repo} ${createHash("sha256").update(identity).digest("hex").slice(0, 24)}]`;
@@ -130,7 +132,8 @@ export function description(repo, finding) {
 // The critical/high findings a ticket's description lists.
 export function listedFindings(text) {
   const unescaped = (text ?? "").replaceAll(/\\([!-/:-@[-`{-~])/g, "$1");
-  return new Set([...unescaped.matchAll(LISTED_FINDING)].map((match) => match[1]));
+  const unlinked = unescaped.replaceAll(MARKDOWN_LINK, "$1");
+  return new Set([...unlinked.matchAll(LISTED_FINDING)].map((match) => match[1]));
 }
 
 // A canceled ticket was set aside by a person, so the scan leaves it alone, description included: the

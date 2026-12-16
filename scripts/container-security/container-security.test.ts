@@ -186,11 +186,18 @@ describe("Linear reconciliation", () => {
       "Image repository: `docker.io/example/server`",
       "* CRITICAL CVE-2026-1234 in libssl (debian): example/server:1: 1, fix: not available (linux/amd64)",
       "* HIGH CVE-2026-9999 in lib\\_z (gobinary): example/server:1: v1, fix: 2 (linux/amd64)",
+      "* HIGH CVE-2026-78661 in [golang.org/x/net](<http://golang.org/x/net>) (gobinary): [docker.io/example/server:1:](<http://docker.io/example/server:1:>) v0.58.0, fix: 0.62.0 (linux/amd64)",
+      "* HIGH CVE-2026-84445 in [google.golang.org/grpc](http://google.golang.org/grpc) (gobinary): example/server:1: v1, fix: 2 (linux/amd64)",
       "* Scan failure: manifest not found. Sources: compose.yml#server",
       "Not listed: 3 medium/low/unrated findings. See the scan artifacts.",
     ].join("\n");
     expect(listedFindings(stored)).toEqual(
-      new Set(["CVE-2026-1234 in libssl (debian)", "CVE-2026-9999 in lib_z (gobinary)"])
+      new Set([
+        "CVE-2026-1234 in libssl (debian)",
+        "CVE-2026-9999 in lib_z (gobinary)",
+        "CVE-2026-78661 in golang.org/x/net (gobinary)",
+        "CVE-2026-84445 in google.golang.org/grpc (gobinary)",
+      ])
     );
     expect(listedFindings(undefined)).toEqual(new Set());
   });

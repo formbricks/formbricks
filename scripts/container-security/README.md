@@ -61,6 +61,9 @@ ticket is a person's decision, so the sync leaves it alone, description included
 image gains a critical/high finding (CVE, package and type) that the canceled description doesn't list.
 Canceled scan-failure tickets stay canceled. A canceled description that can't be read back (edited
 by hand, or empty) counts every current finding as new, so the ticket reopens rather than hiding one.
+A canceled ticket does not reopen when a listed finding gets a fix, changes between critical and high, or
+changes version or tag, and a finding added to its description by hand counts as listed: whoever cancels
+a ticket owns rechecking it.
 
 Uses the existing `LINEAR_API_KEY` (or `LINEAR_ACCESS_KEY`) with issue read/write permissions.
 `GITHUB_TOKEN` needs package read only for the scanning job. No additional GitHub alert token is needed.
