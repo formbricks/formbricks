@@ -54,6 +54,7 @@ interface TurboTask {
 
 interface TurboJson {
   globalDependencies?: string[];
+  globalEnv?: string[];
   globalPassThroughEnv?: string[];
   tasks: Record<string, TurboTask>;
 }
@@ -146,17 +147,35 @@ describe("turbo.json task caching policy", () => {
     expect(dbSeed.env).toContain("DATABASE_URL");
   });
 
-  test("SEED_API_KEY is scoped to db:seed rather than globalPassThroughEnv", () => {
-    // A per-run secret (seeded API key) belongs only on the one task that reads it. In global
-    // passThroughEnv it was handed to every package build under strict env mode (ENG-2322).
+  test("no env var is global: each is declared on the tasks that read it", () => {
+    // Env mode is strict, so globalEnv and globalPassThroughEnv reach every task in every package,
+    // builds included. Both lists carried credentials (SEED_API_KEY, and the MIGRATE_ and SHADOW_
+    // database URLs), so a build plugin in any package could read them (ENG-2322).
+    expect(turboJson.globalEnv ?? [], "declare the var on the tasks that read it, not in globalEnv").toEqual(
+      []
+    );
     expect(
       turboJson.globalPassThroughEnv ?? [],
-      "SEED_API_KEY must not be a global passThroughEnv var — declare it on db:seed only"
-    ).not.toContain("SEED_API_KEY");
-    expect(
-      turboJson.tasks["db:seed"]?.passThroughEnv,
-      "db:seed must pass SEED_API_KEY through so strict env mode keeps the opt-in seed key working"
-    ).toContain("SEED_API_KEY");
+      "declare the var on the tasks that read it, not in globalPassThroughEnv"
+    ).toEqual([]);
+  });
+
+  test.each([
+    ["db:seed", ["SEED_API_KEY"]],
+    ["db:migrate:deploy", ["MIGRATE_DATABASE_URL"]],
+    ["db:migrate:dev", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["@formbricks/database#db:migrate:dev", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["db:setup", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["db:start", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["@formbricks/database#db:start", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["db:push", ["SHADOW_DATABASE_URL"]],
+  ])("%s passes through the credentials its scripts read", (taskName, names) => {
+    // Uncached tasks, so pass-through rather than env: a credential has no business in a task hash.
+    // These scripts also load ../../.env through dotenv; the pass-through keeps a shell-exported value
+    // (CI, a migration-only role) reaching them under strict env mode.
+    expect(turboJson.tasks[taskName]?.passThroughEnv, `${taskName} passThroughEnv`).toEqual(
+      expect.arrayContaining(names)
+    );
   });
 
   test("root files that shape build outputs are declared as globalDependencies", () => {

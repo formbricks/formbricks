@@ -9,7 +9,6 @@
     "prisma.config.mjs",
     "turbo.json"
   ],
-  "globalEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"],
   "tasks": {
     "//#lint:code": {
       "cache": false,
@@ -73,12 +72,14 @@
     "@formbricks/database#db:migrate:dev": {
       "cache": false,
       "dependsOn": ["^build"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "@formbricks/database#db:start": {
       "cache": false,
       "dependsOn": ["^build"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "@formbricks/database#generate": {
       "dependsOn": ["^generate"],
@@ -429,15 +430,18 @@
     },
     "db:migrate:deploy": {
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL"]
     },
     "db:migrate:dev": {
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "db:push": {
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["SHADOW_DATABASE_URL"]
     },
     "db:seed": {
       "cache": false,
@@ -448,10 +452,12 @@
     "db:setup": {
       "cache": false,
       "dependsOn": ["@formbricks/logger#build", "@formbricks/database#build"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "db:start": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "db:up": {
       "cache": false,
