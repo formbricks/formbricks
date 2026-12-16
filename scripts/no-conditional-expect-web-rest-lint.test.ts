@@ -32,14 +32,22 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
   "scripts/": { file: "scripts/no-conditional-expect.test.ts", severity: "error" },
   "lingodotdev/": { file: "lingodotdev/no-conditional-expect.test.ts", severity: "error" },
   "root-level test": { file: "no-conditional-expect.test.ts", severity: "error" },
-  "lib/ (not yet, ENG-7986)": { file: "lib/no-conditional-expect.test.ts", severity: undefined },
-  "modules/ (not yet)": { file: "modules/survey/no-conditional-expect.test.ts", severity: undefined },
+  "app/api/v3 (another piece, ENG-7984)": {
+    file: "app/api/v3/creatives/no-conditional-expect.test.ts",
+    severity: undefined,
+  },
+  "app/api/internal (another piece, ENG-7984)": {
+    file: "app/api/internal/heic-conversions/no-conditional-expect.test.ts",
+    severity: undefined,
+  },
+  "lib/ (another piece, ENG-7986)": { file: "lib/no-conditional-expect.test.ts", severity: undefined },
+  "modules/ (other pieces)": { file: "modules/survey/no-conditional-expect.test.ts", severity: undefined },
   "source file (the rule is test-only)": { file: "app/lib/no-conditional-expect.ts", severity: undefined },
 };
 
 let results: Record<string, FixtureDiagnostic[]>;
 
-describe("vitest/no-conditional-expect in apps/web outside modules/ and lib/", () => {
+describe("vitest/no-conditional-expect in the rest of apps/web (ENG-7985)", () => {
   beforeAll(() => {
     results = lintFixtures(
       webDir,
