@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { setScopedResponsesOutcome } from "@/app/api/v3/responses/lib/write-service";
 import { resetDb } from "@/integration/reset-db";
 import { reconcileFeedbackRecords } from "@/lib/feedback-source/reconcile";
@@ -138,8 +139,21 @@ describe("response outcome and the Hub (real Postgres, mocked Hub client)", () =
               id: "block-1",
               name: "Block 1",
               elements: [
-                { id: "el-text", type: "openText", headline: { default: "How can we improve?" } },
-                { id: "el-nps", type: "nps", headline: { default: "How likely to recommend?" } },
+                {
+                  id: "el-text",
+                  type: TSurveyElementTypeEnum.OpenText,
+                  headline: { default: "How can we improve?" },
+                  required: false,
+                  inputType: "text",
+                  charLimit: { enabled: false },
+                },
+                {
+                  id: "el-nps",
+                  type: TSurveyElementTypeEnum.NPS,
+                  headline: { default: "How likely to recommend?" },
+                  required: false,
+                  isColorCodingEnabled: false,
+                },
               ],
             },
           ],

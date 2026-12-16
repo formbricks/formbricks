@@ -24,7 +24,7 @@ export const TabToggle = <T extends string | number>({
   defaultSelected,
   value,
   onChange,
-  disabled,
+  disabled = false,
 }: Readonly<TabToggleProps<T>>) => {
   const [uncontrolledOption, setUncontrolledOption] = useState<T | undefined>(defaultSelected);
   const selectedOption = value ?? uncontrolledOption;

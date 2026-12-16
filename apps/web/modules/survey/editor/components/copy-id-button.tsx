@@ -40,7 +40,7 @@ export const CopyIdButton = ({ id, label }: Readonly<CopyIdButtonProps>) => {
       tooltipContent={
         <span className="flex flex-col">
           <span>{label}</span>
-          <span className="font-mono text-xs text-slate-500">{id}</span>
+          <span className="font-mono text-slate-300">{id}</span>
         </span>
       }>
       <Button

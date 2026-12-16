@@ -134,7 +134,7 @@ describe("countSurveyResponseForPostHog", () => {
 
     expect(results.sort((a, b) => a - b)).toEqual([20, 21]);
     expect(fake.values.get(KEY)).toBe(21);
-    const seeded = await Promise.all(fake.client.set.mock.results.map((result) => result.value));
+    const seeded = await Promise.all(fake.client.set.mock.results.map((result): unknown => result.value));
     expect(seeded.filter((reply) => reply === "OK")).toHaveLength(1);
   });
 

@@ -67,6 +67,7 @@ export const FormbricksProvider = ({
     formbricks.registerRouteChange().catch((error) => {
       console.error("Formbricks route change failed:", error);
     });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new pathname is the route change the SDK is told about
   }, [workspaceId, pathname]);
 
   return null;

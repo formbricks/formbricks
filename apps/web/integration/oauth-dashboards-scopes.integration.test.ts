@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migrations under test (auto-discovered by the migration runner at deploy).
@@ -18,11 +19,11 @@ import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/
  * Both failures they prevent are silent — a resource row that intersects the scopes away, or a client
  * registration that makes `/authorize` answer `invalid_scope` — so only a real `UPDATE` can show them.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in, the same shape the
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`), the same shape the
  * ENG-2862 and ENG-3470 suites use.
  */
-const runResourceGrant = () => grantDashboardsScopes.run!({ prisma, tx: prisma as never });
-const runClientGrant = () => grantDashboardsScopesToClients.run!({ prisma, tx: prisma as never });
+const runResourceGrant = () => grantDashboardsScopes.run!(migrationContext);
+const runClientGrant = () => grantDashboardsScopesToClients.run!(migrationContext);
 
 /** What an upgraded instance holds after ENG-2862 and ENG-3470, before this change. */
 const PRE_ENG6581_SCOPES = [
@@ -83,11 +84,11 @@ describe("ENG-6581 dashboards scope grant on the MCP resource", () => {
     await seedResource(MCP_IDENTIFIER, PRE_ENG6581_SCOPES);
 
     await runResourceGrant();
-    await grantAudienceScope.run!({ prisma, tx: prisma as never });
-    await grantOrganizationScope.run!({ prisma, tx: prisma as never });
-    await grantAudienceWriteScope.run!({ prisma, tx: prisma as never });
-    await grantOrganizationWriteScope.run!({ prisma, tx: prisma as never });
-    await grantKnowledgeGraphScopes.run!({ prisma, tx: prisma as never });
+    await grantAudienceScope.run!(migrationContext);
+    await grantOrganizationScope.run!(migrationContext);
+    await grantAudienceWriteScope.run!(migrationContext);
+    await grantOrganizationWriteScope.run!(migrationContext);
+    await grantKnowledgeGraphScopes.run!(migrationContext);
 
     const allowed = new Set(await resourceScopesOf(MCP_IDENTIFIER));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);

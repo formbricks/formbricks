@@ -588,6 +588,7 @@ const executeSmokeCommand = async (
       });
       return { status: "projected" };
   }
+  throw new Error("Unhandled smoke command", { cause: command satisfies never });
 };
 
 const run = async (): Promise<void> => {

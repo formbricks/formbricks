@@ -56,7 +56,7 @@ export function SaveChartDialog({
           />
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={isSaving}>
             {t("common.cancel")}
           </Button>
           <Button onClick={onSave} loading={isSaving} disabled={!chartName.trim()}>

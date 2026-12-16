@@ -94,7 +94,7 @@ const getFeedbackDirectoryColumns = ({
       <div className="flex justify-end gap-2">
         {/* Never disabled: it is plain navigation with nothing to race. */}
         {!directory.isArchived && viewDataWorkspaceIdByDirectory.has(directory.id) && (
-          <Button size="sm" variant="ghost" asChild>
+          <Button size="sm" variant="secondary" asChild>
             <Link
               href={`/workspaces/${viewDataWorkspaceIdByDirectory.get(directory.id)}/unify/feedback-records`}>
               {t("workspace.settings.feedback_directories.view_data")}

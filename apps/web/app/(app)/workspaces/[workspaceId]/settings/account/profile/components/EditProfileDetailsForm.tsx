@@ -248,7 +248,7 @@ export const EditProfileDetailsForm = ({
           {isPasswordResetEnabled && (
             <div className="mt-4 space-y-2">
               <Label htmlFor="reset-password">{t("auth.forgot-password.reset_password")}</Label>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-xs text-slate-500">
                 {t("auth.forgot-password.reset_password_description")}
               </p>
               <div className="flex items-center justify-between gap-2">
@@ -267,11 +267,12 @@ export const EditProfileDetailsForm = ({
 
           <Button
             type="submit"
+            variant="secondary"
             className="mt-4"
             size="sm"
             loading={isSubmitting}
             disabled={isSubmitting || !isDirty}>
-            {t("common.update")}
+            {t("common.save")}
           </Button>
         </form>
       </FormProvider>

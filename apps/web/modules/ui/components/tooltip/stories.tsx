@@ -4,7 +4,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./inde
 
 interface StoryOptions {
   side: "top" | "right" | "bottom" | "left";
-  delayDuration: number;
   sideOffset: number;
   buttonText: string;
   tooltipText: string;
@@ -56,16 +55,6 @@ const meta: Meta<TooltipStoryProps> = {
       },
       order: 3,
     },
-    delayDuration: {
-      control: { type: "number", min: 0, max: 1000, step: 100 },
-      description: "Delay in milliseconds before tooltip appears",
-      table: {
-        category: "Behavior",
-        type: { summary: "number" },
-        defaultValue: { summary: "700" },
-      },
-      order: 4,
-    },
     sideOffset: {
       control: { type: "number", min: 0, max: 20, step: 1 },
       description: "Distance in pixels from the trigger",
@@ -92,10 +81,10 @@ export default meta;
 type Story = StoryObj<TooltipStoryProps>;
 
 const renderTooltip = (args: TooltipStoryProps) => {
-  const { side, delayDuration, sideOffset, buttonText, tooltipText, className } = args;
+  const { side, sideOffset, buttonText, tooltipText, className } = args;
 
   return (
-    <TooltipProvider delayDuration={delayDuration}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="outline">{buttonText}</Button>
@@ -114,7 +103,6 @@ export const Default: Story = {
     tooltipText: "This is a helpful tooltip",
     buttonText: "Hover me",
     side: "top",
-    delayDuration: 0,
     sideOffset: 4,
     className: "",
   },
@@ -126,7 +114,6 @@ export const WithButton: Story = {
     tooltipText: "Create a new survey to collect responses",
     buttonText: "Create Survey",
     side: "top",
-    delayDuration: 700,
     sideOffset: 4,
     className: "",
   },
@@ -145,7 +132,6 @@ export const BottomPosition: Story = {
     tooltipText: "This tooltip appears below the button",
     buttonText: "Bottom tooltip",
     side: "bottom",
-    delayDuration: 700,
     sideOffset: 8,
     className: "",
   },
@@ -158,25 +144,6 @@ export const BottomPosition: Story = {
   },
 };
 
-export const NoDelay: Story = {
-  render: renderTooltip,
-  args: {
-    tooltipText: "This tooltip shows immediately",
-    buttonText: "Instant tooltip",
-    side: "top",
-    delayDuration: 0,
-    sideOffset: 4,
-    className: "",
-  },
-  parameters: {
-    docs: {
-      description: {
-        story: "Remove delay for immediate tooltip display.",
-      },
-    },
-  },
-};
-
 export const LongContent: Story = {
   render: renderTooltip,
   args: {
@@ -184,7 +151,6 @@ export const LongContent: Story = {
       "This is a very long tooltip content that demonstrates how tooltips handle extended text. It provides comprehensive information that might be needed by users to understand the feature better.",
     buttonText: "Long tooltip",
     side: "top",
-    delayDuration: 700,
     sideOffset: 4,
     className: "",
   },
@@ -203,7 +169,6 @@ export const CustomStyling: Story = {
     tooltipText: "This tooltip has custom styling",
     buttonText: "Custom styling",
     side: "top",
-    delayDuration: 700,
     sideOffset: 4,
     className: "bg-blue-900 text-blue-50 border-blue-700",
   },

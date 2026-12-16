@@ -3,7 +3,13 @@
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import { type TStatusChangeOutcome, type TSummaryStatus, getStatusChangeOutcome } from "../lib/summary";
+import type { TCreativeStatus } from "../lib/display-status";
+import {
+  type TStatusChangeMessage,
+  type TSummaryStatus,
+  getStatusChangeMessage,
+  getStatusChangeOutcome,
+} from "../lib/summary";
 import { useUpdateCreative } from "./use-creative-editor";
 import { useCreativeStatusReasonText } from "./use-creative-status-reason-text";
 
@@ -17,8 +23,10 @@ export const useCreativeStatusChange = (creativeId: string) => {
   const update = useUpdateCreative(creativeId);
   const reasons = useCreativeStatusReasonText();
 
-  const outcomeMessages: Record<TStatusChangeOutcome["message"], string> = {
+  const messages: Record<TStatusChangeMessage, string> = {
     active: t("workspace.creatives.summary.toast_active"),
+    resumed: t("workspace.creatives.summary.toast_resumed"),
+    reopened: t("workspace.creatives.summary.toast_reopened"),
     scheduled: t("workspace.creatives.summary.toast_scheduled"),
     paused: t("workspace.creatives.summary.toast_paused"),
     closed: t("workspace.creatives.summary.toast_closed"),
@@ -28,14 +36,16 @@ export const useCreativeStatusChange = (creativeId: string) => {
     actionMissing: reasons.actionMissing,
   };
 
-  const changeStatus = (status: TSummaryStatus) =>
+  /** `from` is the author's status before the change, for the toast's verb. */
+  const changeStatus = (status: TSummaryStatus, from?: TCreativeStatus) =>
     update.mutate(
       { status },
       {
         onSuccess: (updated) => {
           const outcome = getStatusChangeOutcome(status, updated);
-          if (outcome.kind === "success") toast.success(outcomeMessages[outcome.message]);
-          else toast(outcomeMessages[outcome.message], { duration: 6000 });
+          const message = messages[getStatusChangeMessage(outcome, from)];
+          if (outcome.kind === "success") toast.success(message);
+          else toast(message, { duration: 6000 });
         },
         onError: (error) =>
           toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"))),

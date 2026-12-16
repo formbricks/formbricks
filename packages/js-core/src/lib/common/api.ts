@@ -55,15 +55,7 @@ export class ApiClient {
   private workspaceId: string;
   private isDebug: boolean;
 
-  constructor({
-    appUrl,
-    workspaceId,
-    isDebug = false,
-  }: {
-    appUrl: string;
-    workspaceId: string;
-    isDebug: boolean;
-  }) {
+  constructor({ appUrl, workspaceId, isDebug }: { appUrl: string; workspaceId: string; isDebug: boolean }) {
     this.appUrl = appUrl;
     this.workspaceId = workspaceId;
     this.isDebug = isDebug;

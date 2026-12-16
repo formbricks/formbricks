@@ -83,12 +83,6 @@ export function DimensionsPanel({
       )}
       <div className="space-y-3">
         <Label className="text-sm">{t("workspace.analysis.charts.group_by")}</Label>
-        <MultiSelect
-          options={[...dimensionOptions, ...embeddedOptions]}
-          value={selectedDimensions}
-          onChange={onDimensionsChange}
-          placeholder={t("workspace.analysis.charts.select_dimensions")}
-        />
         {/*
           Helper text, not an alert: it explains the field rather than warning about it, and a
           small Alert truncates to one line — which in a narrow column loses the half that matters.
@@ -98,6 +92,12 @@ export function DimensionsPanel({
             ? t("workspace.analysis.charts.matrix_group_by_description")
             : t("workspace.analysis.charts.group_by_description")}
         </p>
+        <MultiSelect
+          options={[...dimensionOptions, ...embeddedOptions]}
+          value={selectedDimensions}
+          onChange={onDimensionsChange}
+          placeholder={t("workspace.analysis.charts.select_dimensions")}
+        />
         {isMatrix && selectedDimensions.length > 0 && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md bg-slate-50 px-3 py-2 text-xs">
             <dt className="text-slate-500">{t("workspace.analysis.charts.matrix_rows")}</dt>

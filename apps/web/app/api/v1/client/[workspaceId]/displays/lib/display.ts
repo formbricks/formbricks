@@ -41,22 +41,20 @@ export const createDisplay = async (displayInput: TDisplayCreateInput): Promise<
       // Throws for a workspace with no directory, before anything is created.
       const { id: directoryId } = await requireWorkspaceContactDirectory(workspaceId);
       contact = await getContactByUserId(directoryId, userId);
-      if (!contact) {
-        contact = await prisma.contact.create({
-          data: {
-            directoryId,
-            workspaceId,
-            attributes: {
-              create: {
-                attributeKey: {
-                  connect: uniqueAttributeKey(directoryId, "userId"),
-                },
-                value: userId,
+      contact ??= await prisma.contact.create({
+        data: {
+          directoryId,
+          workspaceId,
+          attributes: {
+            create: {
+              attributeKey: {
+                connect: uniqueAttributeKey(directoryId, "userId"),
               },
+              value: userId,
             },
           },
-        });
-      }
+        },
+      });
     }
 
     const display = await prisma.display.create({

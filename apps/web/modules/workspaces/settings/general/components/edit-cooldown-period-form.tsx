@@ -88,11 +88,12 @@ export const EditCooldownPeriodForm: React.FC<EditCooldownPeriodProps> = ({ work
 
           <Button
             type="submit"
+            variant="secondary"
             size="sm"
             className="w-fit"
             loading={isSubmitting}
             disabled={isSubmitting || !isDirty || isReadOnly}>
-            {t("common.update")}
+            {t("common.save")}
           </Button>
         </form>
       </FormProvider>

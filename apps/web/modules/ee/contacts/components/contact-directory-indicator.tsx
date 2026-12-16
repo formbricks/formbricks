@@ -25,7 +25,7 @@ interface ContactDirectoryIndicatorProps {
  * fails to hydrate.
  */
 export const ContactDirectoryIndicator = ({ label, href, className }: ContactDirectoryIndicatorProps) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
         {href ? (

@@ -144,7 +144,7 @@ export const SingleResponseCardMetadata = ({
             items={Object.entries(response.contactAttributes ?? {}).map(([key, value]) => ({
               key,
               label: key,
-              value: String(value),
+              value,
             }))}
           />
         </InfoPopoverButton>

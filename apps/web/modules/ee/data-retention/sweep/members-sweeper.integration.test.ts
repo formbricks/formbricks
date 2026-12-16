@@ -348,7 +348,7 @@ describe("members sweeper (real Postgres)", () => {
       deactivateDueMember(context, coOwner, noticeDueAtOrBefore),
     ]);
 
-    expect(outcomes.sort()).toEqual(["deactivated", "lastOwner"]);
+    expect(outcomes.sort((a, b) => String(a).localeCompare(String(b)))).toEqual(["deactivated", "lastOwner"]);
     expect(
       await prisma.user.count({
         where: { isActive: true, email: { in: ["boss@example.com", "co@example.com"] } },

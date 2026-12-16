@@ -222,6 +222,7 @@ export const PUT = withV1ApiWrapper({
         // fills what is still missing, which a positional fill here would defeat.
         surveyUpdate.blocks = transformQuestionsToBlocksWithoutCodeFill(
           surveyUpdate.questions ?? [],
+          // eslint-disable-next-line typescript/prefer-nullish-coalescing -- the body is not validated yet: a falsy non-array `endings` falls back to the stored ones, so the schema below rejects it with 400
           surveyUpdate.endings || result.survey.endings
         );
         surveyUpdate.questions = [];

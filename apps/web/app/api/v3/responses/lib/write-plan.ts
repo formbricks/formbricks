@@ -5,7 +5,12 @@ import {
   normalizeIngestedValue,
 } from "@formbricks/types/embedded-data-ingest";
 import { RESERVED_FIELD_CATALOG, type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
-import type { TResponseData, TResponseDataValue, TResponseTtc } from "@formbricks/types/responses";
+import type {
+  TResponseData,
+  TResponseDataValue,
+  TResponseTtc,
+  TResponseVariables,
+} from "@formbricks/types/responses";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { TTC_TOTAL_KEY, calculateTtcTotal, clampTtcBuckets } from "@/lib/response/utils";
 import { type TV3AnswerPlan, isPublishableDataKey, publishedDataValue } from "./answers";
@@ -149,7 +154,7 @@ export const planAnswerDataWrite = (
  * What a `Response.variables` entry holds on this path: the ingest contract's stored forms, plus the
  * real boolean of a true/false variable (ENG-6973).
  */
-export type TV3VariableWrites = Record<string, TResponseDataValue | boolean>;
+export type TV3VariableWrites = TResponseVariables;
 
 export type TV3EmbeddedDataPlan = TV3WritePlanIssues & {
   /** Answer-map keys to set — a hidden field is stored in `Response.data` under its storage key. */

@@ -1,6 +1,7 @@
 import { beforeEach, vi } from "vitest";
 import type { TAuthzedBackfillRequest } from "./backfill";
 import type { TAuthzedOrganizationSource } from "./backfill-source";
+import type { TAuthzedClient } from "./client";
 
 export const { readFileSync } = await import("node:fs");
 
@@ -43,7 +44,7 @@ const apply = {
   reconcileTeamWorkspace: vi.fn(),
 };
 
-const readRelationships = vi.fn();
+const readRelationships = vi.fn<TAuthzedClient["readRelationships"]>();
 
 const dependencies = { apply, client: { readRelationships } };
 

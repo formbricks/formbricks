@@ -51,6 +51,7 @@ export const OrganizationBreadcrumb = ({
   // Name comes from context, falling back to the prop when there's no context yet.
   const workspaceContext = useOptionalWorkspaceContext();
   const currentOrganization = workspaceContext?.organization ?? null;
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the next source
   const organizationName = currentOrganization?.name || currentOrganizationName || "";
 
   const organizationSwitcher = useOrganizationSwitcherData({

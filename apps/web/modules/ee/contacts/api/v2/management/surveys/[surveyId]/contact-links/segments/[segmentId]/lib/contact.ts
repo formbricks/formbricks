@@ -91,7 +91,7 @@ export const getContactsInSegment = reactCache(
 
       const allAttributeKeys = contactAttributeKeysResult.data;
 
-      const fieldArray = (attributeKeys || "").split(",").map((field) => field.trim());
+      const fieldArray = (attributeKeys ?? "").split(",").map((field) => field.trim());
       const attributesToInclude = fieldArray.filter((field) => allAttributeKeys.includes(field));
 
       const allowedAttributes = attributesToInclude.slice(0, 20);

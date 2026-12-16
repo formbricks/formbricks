@@ -62,6 +62,7 @@ const buildExportFile = async ({
       };
     }
   }
+  throw new Error("Unhandled export format", { cause: format satisfies never });
 };
 
 /**

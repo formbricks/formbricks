@@ -45,8 +45,8 @@ export const ActionMenuButton = ({
   items,
   variant = "default",
   size,
-  disabled,
-  loading,
+  disabled = false,
+  loading = false,
   align = "end",
   className,
 }: Readonly<ActionMenuButtonProps>) => (

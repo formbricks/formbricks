@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import type { TCreativeDistributionForm, TCreativeEditorForm } from "../../lib/editor-form";
 import { EditorField, EditorPanel, Segmented } from "./editor-primitives";
 import { ScheduleCard } from "./schedule-card";
@@ -72,14 +73,16 @@ const ActionPicker = ({
               className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 py-1 pr-1 pl-3 text-sm text-slate-800">
               <ZapIcon className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">{names.get(actionClassId) ?? actionClassId}</span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 shrink-0 text-slate-500"
-                aria-label={t("workspace.creatives.editor.remove_action")}
-                onClick={() => onChange(actionClassIds.filter((id) => id !== actionClassId))}>
-                <XIcon />
-              </Button>
+              <TooltipRenderer tooltipContent={t("workspace.creatives.editor.remove_action")}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0 text-slate-500"
+                  aria-label={t("workspace.creatives.editor.remove_action")}
+                  onClick={() => onChange(actionClassIds.filter((id) => id !== actionClassId))}>
+                  <XIcon />
+                </Button>
+              </TooltipRenderer>
             </li>
           ))}
         </ul>

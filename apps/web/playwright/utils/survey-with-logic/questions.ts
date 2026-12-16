@@ -37,7 +37,7 @@ export const addLogicSurveyQuestions = async (page: Page, params: CreateSurveyWi
   await fillMatrixLabels(page, "column", params.matrix.columns);
 
   // CTA Question, with an external button
-  await addElement(page, "Statement (Call to Action)");
+  await addElement(page, "Statement (call to action)");
   await fillRichTextEditor(page, "Question*", params.ctaQuestion.question);
   await page.locator("#buttonExternal").check();
   await page.getByRole("textbox", { name: "https://website.com" }).fill("https://example.com");

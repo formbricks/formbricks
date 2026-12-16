@@ -77,7 +77,7 @@ export const ScheduleCard = ({
       {timeZone && (
         // The zone is this browser's, not the visitors': the schedule is a pair of instants, so the
         // creative switches at the same moment everywhere. The chip says whose zone it is; the tooltip why.
-        <TooltipProvider delayDuration={0}>
+        <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
               <button

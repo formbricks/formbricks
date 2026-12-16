@@ -862,13 +862,13 @@ describe("assembleDocumentDraft: questions asked only if", () => {
     expect(blockOf(document, "Q2").block.logic?.map((logic) => jumpTarget(logic.actions[0]))).toEqual(
       run.slice(1)
     );
-    expect(logicIssues(issues).sort()).toEqual(
+    expect(logicIssues(issues).sort((a, b) => a.join().localeCompare(b.join()))).toEqual(
       [
         ["Q2", "logic_imported"],
         ["Q3", "logic_imported"],
         ["Q4", "logic_imported"],
         ["Q4", "logic_not_imported"],
-      ].sort()
+      ].sort((a, b) => a.join().localeCompare(b.join()))
     );
     const ids = document.blocks.flatMap((block) =>
       (block.logic ?? []).flatMap((logic) => {

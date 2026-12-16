@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { Page } from "playwright";
+import { clickUntilVisible } from "./click-until";
 
 const SURVEY_CREATE_API_PATHS = new Set(["/api/v3/surveys", "/api/v3/surveys/templates"]);
 
@@ -46,7 +47,7 @@ export const waitForSurveyEditor = async (
   // A just-created survey the editor refuses renders the 404 page, which would otherwise surface as
   // a bare "Settings not found" timeout. Name it, so the failure points at authorization, not timing.
   const editorReady = page.getByRole("button", {
-    name: options.mode === "cx" ? "Save & Close" : "Settings",
+    name: options.mode === "cx" ? "Save & close" : "Settings",
     exact: true,
   });
   const notFound = page.getByRole("heading", { name: "Page not found" });
@@ -57,13 +58,17 @@ export const waitForSurveyEditor = async (
 };
 
 export const createSurveyFromScratch = async (page: Page, options: { mode?: "cx" } = {}): Promise<string> => {
-  const createResponse = waitForSurveyCreateResponse(page);
   const createSurveyButton = page.getByRole("button", { name: "Create survey", exact: true });
   const startFromScratchButton = page.getByText("Start from scratch", { exact: true }).first();
+  let surveyId: string;
 
   if (await createSurveyButton.isVisible().catch(() => false)) {
-    await createSurveyButton.click();
+    [surveyId] = await Promise.all([waitForSurveyCreateResponse(page), createSurveyButton.click()]);
   } else if (await startFromScratchButton.isVisible().catch(() => false)) {
+    // Armed before the click because this card may create the survey itself. If the click throws, the
+    // rejection when the page closes is handled here, not reported as an unhandled one.
+    const createResponse = waitForSurveyCreateResponse(page);
+    void createResponse.catch(() => undefined);
     await startFromScratchButton.click();
 
     const createSurveyButtonAppeared = await Promise.race([
@@ -77,12 +82,15 @@ export const createSurveyFromScratch = async (page: Page, options: { mode?: "cx"
     if (createSurveyButtonAppeared) {
       await createSurveyButton.click();
     }
+    surveyId = await createResponse;
   } else {
-    await page.getByRole("button", { name: "New Survey" }).click();
-    await page.getByRole("menuitem", { name: "Start from scratch" }).click();
+    // The survey list paints "New survey" before it hydrates, and a click that lands first opens no menu.
+    // Click it until the menu shows, then pick "Start from scratch" once: that is the click that creates.
+    const startFromScratchItem = page.getByRole("menuitem", { name: "Start from scratch" });
+    await clickUntilVisible(page.getByRole("button", { name: "New survey" }), startFromScratchItem);
+    [surveyId] = await Promise.all([waitForSurveyCreateResponse(page), startFromScratchItem.click()]);
   }
 
-  const surveyId = await createResponse;
   await waitForSurveyEditor(page, surveyId, options);
   await expect(page.getByRole("main").getByText("What would you like to know?").first()).toBeVisible();
 

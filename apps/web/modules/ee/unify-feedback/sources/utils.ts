@@ -486,7 +486,7 @@ export const areAllRequiredCsvFieldsMapped = (
   const missing: string[] = [];
   for (const requiredId of CSV_REQUIRED_UI_FIELDS) {
     const mapping = mappings.find((m) => m.targetFieldId === requiredId);
-    const resolved = Boolean(mapping?.sourceFieldId || mapping?.staticValue?.trim());
+    const resolved = Boolean(mapping?.sourceFieldId) || Boolean(mapping?.staticValue?.trim());
     if (!resolved) {
       missing.push(requiredId);
       continue;

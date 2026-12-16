@@ -212,7 +212,7 @@ const validateAndAdjustCsvAttributeTypes = (
   for (const [key, typeInfo] of attributeTypeMap) {
     if (typeInfo.dataType === "string") continue;
 
-    const values = attributeValuesByKey.get(key) || [];
+    const values = attributeValuesByKey.get(key) ?? [];
     const invalidValues = findInvalidValuesForType(values, typeInfo.dataType);
 
     if (invalidValues.length === 0) continue;

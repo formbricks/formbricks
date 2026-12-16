@@ -174,7 +174,9 @@ describe("buildWebhookDeliveryBody dataByQuestionCode", () => {
       if (typeof copy.file === "string") copy.file = `https://cdn.example.com/${copy.file}`;
       return copy;
     });
-    return JSON.parse(buildWebhookDeliveryBody(input));
+    return JSON.parse(buildWebhookDeliveryBody(input)) as {
+      data: { data: Record<string, unknown>; dataByQuestionCode: Record<string, unknown> };
+    };
   };
 
   // A new response column would otherwise appear in every receiver's payload without anyone choosing it.

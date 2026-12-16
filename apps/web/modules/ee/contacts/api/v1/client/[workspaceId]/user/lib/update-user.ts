@@ -209,7 +209,7 @@ const normalizeLanguageAttribute = async (
 
 /** The language echoed to the SDK: a canonical code in its first legacy form, anything else verbatim. */
 const toResponseLanguage = (language: string | undefined): string | undefined => {
-  const storedCanonicalLanguage = language ? normalizeLanguageCode(String(language)) : null;
+  const storedCanonicalLanguage = language ? normalizeLanguageCode(language) : null;
   return storedCanonicalLanguage
     ? (toLegacyLanguageCodes(storedCanonicalLanguage)[0] ?? storedCanonicalLanguage)
     : (language ?? undefined);
@@ -241,9 +241,7 @@ export const updateUser = async (
   let contactData = await getContactWithFullData(directoryId, userId);
 
   // Create contact if doesn't exist
-  if (!contactData) {
-    contactData = await createContact(directoryId, workspaceId, userId);
-  }
+  contactData ??= await createContact(directoryId, workspaceId, userId);
 
   // Process contact attributes efficiently (single pass)
   const contactAttributes = contactData.attributes.reduce(

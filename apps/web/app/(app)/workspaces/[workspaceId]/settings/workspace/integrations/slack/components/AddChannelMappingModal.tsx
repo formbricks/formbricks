@@ -346,7 +346,7 @@ export const AddChannelMappingModal = ({
             ) : (
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => {
                   setOpen(false);
                   resetForm();
@@ -355,7 +355,7 @@ export const AddChannelMappingModal = ({
               </Button>
             )}
             <Button type="submit" loading={isLinkingChannel}>
-              {selectedIntegration ? t("common.update") : t("workspace.integrations.slack.link_channel")}
+              {selectedIntegration ? t("common.save") : t("workspace.integrations.slack.link_channel")}
             </Button>
           </DialogFooter>
         </form>
