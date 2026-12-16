@@ -4,6 +4,7 @@ import { isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
 import {
   refineWorkspaceIdOrAlias,
+  workspaceIdOrAliasFields,
   workspaceIdOrAliasOpenApiMeta,
 } from "@/modules/api/v2/types/workspace-id-alias";
 import {
@@ -35,16 +36,7 @@ export const ZContactAttributeKeyInput = ZContactAttributeKey.pick({
 })
   .extend({
     dataType: ZContactAttributeKey.shape.dataType.optional(),
-    workspaceId: ZContactAttributeKey.shape.workspaceId
-      .optional()
-      .describe(
-        "The ID of the workspace this attribute belongs to. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
-      ),
-    environmentId: z.cuid2().optional().meta({
-      deprecated: true,
-      description:
-        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
-    }),
+    ...workspaceIdOrAliasFields,
   })
   .superRefine((data, ctx) => {
     refineWorkspaceIdOrAlias(data, ctx);
@@ -87,11 +79,7 @@ export const ZContactAttributeKeyCreateInput = ZContactAttributeKey.pick({
       .describe(
         "The ID of the workspace this attribute belongs to. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
       ),
-    environmentId: z.cuid2().optional().meta({
-      deprecated: true,
-      description:
-        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
-    }),
+    environmentId: workspaceIdOrAliasFields.environmentId,
     dataType: ZContactAttributeKey.shape.dataType.optional(),
   })
   .superRefine((data, ctx) => {

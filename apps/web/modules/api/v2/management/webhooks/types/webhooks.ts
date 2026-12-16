@@ -3,6 +3,7 @@ import { ZWebhook } from "@formbricks/database/zod/webhooks";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
 import {
   refineWorkspaceIdOrAlias,
+  workspaceIdOrAliasFields,
   workspaceIdOrAliasOpenApiMeta,
 } from "@/modules/api/v2/types/workspace-id-alias";
 
@@ -41,17 +42,7 @@ export const ZWebhookCreateInput = ZWebhook.pick({
   surveyIds: true,
 })
   .extend({
-    workspaceId: z
-      .cuid2()
-      .optional()
-      .describe(
-        "The ID of the Workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
-      ),
-    environmentId: z.cuid2().optional().meta({
-      deprecated: true,
-      description:
-        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
-    }),
+    ...workspaceIdOrAliasFields,
   })
   .superRefine(refineWorkspaceIdOrAlias)
   .meta(workspaceIdOrAliasOpenApiMeta);

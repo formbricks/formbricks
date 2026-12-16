@@ -22,3 +22,6 @@ export const ZMeResponse = z.object({
   organizationId: z.string(),
   organizationAccess: ZOrganizationAccess,
 });
+
+/** What `GET /me` returns; the route checks its response against it. */
+export type TMeResponse = z.infer<typeof ZMeResponse>;

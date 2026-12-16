@@ -71,6 +71,9 @@ if ! enums_are_fresh; then
       echo "Generating Prisma enums used by the database zod schemas..."
       generate_prisma_enums
     fi
+    # Release it now, as the flock and Perl branches do, so a concurrent run need not wait for this build.
+    rm -f "$lock_file"
+    shlock_acquired=0
   elif command -v perl >/dev/null 2>&1; then
     (
       cd "$PROJECT_ROOT/packages/database"

@@ -1,18 +1,28 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { createSchema } from "zod-openapi";
-import { refineWorkspaceIdOrAlias, workspaceIdOrAliasOpenApiMeta } from "./workspace-id-alias";
+import {
+  refineWorkspaceIdOrAlias,
+  requireAnyOfOpenApiMeta,
+  workspaceIdOrAliasFields,
+  workspaceIdOrAliasOpenApiMeta,
+} from "./workspace-id-alias";
 
 const ZBody = z
-  .object({ workspaceId: z.string().optional(), environmentId: z.string().optional() })
+  .object(workspaceIdOrAliasFields)
   .superRefine(refineWorkspaceIdOrAlias)
   .meta(workspaceIdOrAliasOpenApiMeta);
 
 describe("refineWorkspaceIdOrAlias", () => {
   test.each([
-    ["workspaceId only", { workspaceId: "w" }],
-    ["environmentId only", { environmentId: "e" }],
-    ["both", { workspaceId: "w", environmentId: "e" }],
+    ["workspaceId only", { workspaceId: "clxx1234567890abcdefghijk" }],
+    ["environmentId only", { environmentId: "clxx1234567890abcdefghijk" }],
+    ["both", { workspaceId: "clxx1234567890abcdefghijk", environmentId: "clyy1234567890abcdefghijk" }],
+    // Bodies stripped the alias before it was documented: an unused one must not start failing.
+    [
+      "a valid workspaceId beside a malformed alias",
+      { workspaceId: "clxx1234567890abcdefghijk", environmentId: "Env-1" },
+    ],
   ])("accepts %s", (_, body) => {
     expect(ZBody.safeParse(body).success).toBe(true);
   });
@@ -36,5 +46,14 @@ describe("workspaceIdOrAliasOpenApiMeta", () => {
       anyOf: [{ required: ["workspaceId"] }, { required: ["environmentId"] }],
     });
     expect(schema).not.toHaveProperty("oneOf");
+  });
+
+  test("names any alias pair, such as workspace teams' projectId", () => {
+    const { schema } = createSchema(
+      z
+        .object({ workspaceId: z.string().optional(), projectId: z.string().optional() })
+        .meta(requireAnyOfOpenApiMeta(["workspaceId", "projectId"]))
+    );
+    expect(schema).toMatchObject({ anyOf: [{ required: ["workspaceId"] }, { required: ["projectId"] }] });
   });
 });

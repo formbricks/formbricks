@@ -1928,8 +1928,6 @@ paths:
                     environmentId; workspaceId takes precedence when both are
                     present.
                   type: string
-                  format: cuid2
-                  pattern: ^[0-9a-z]+$
                 contacts:
                   maxItems: 250
                   type: array
@@ -2015,7 +2013,6 @@ paths:
                                   type: string
                               required:
                                 - index
-                                - userId
                               additionalProperties: false
                         required:
                           - skippedContacts
@@ -2073,8 +2070,6 @@ paths:
                     environmentId; workspaceId takes precedence when both are
                     present.
                   type: string
-                  format: cuid2
-                  pattern: ^[0-9a-z]+$
                 attributes:
                   type: object
                   propertyNames:
@@ -3038,7 +3033,7 @@ paths:
                     pattern: ^[0-9a-z]+$
                   description: "The IDs of the surveys "
                 workspaceId:
-                  description: The ID of the Workspace. Provide either workspaceId or
+                  description: The ID of the workspace. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
                     present.
                   type: string
@@ -3050,8 +3045,6 @@ paths:
                     environmentId; workspaceId takes precedence when both are
                     present.
                   type: string
-                  format: cuid2
-                  pattern: ^[0-9a-z]+$
               required:
                 - name
                 - url
@@ -4047,6 +4040,11 @@ paths:
               required:
                 - teamId
                 - permission
+              anyOf:
+                - required:
+                    - workspaceId
+                - required:
+                    - projectId
       responses:
         "201":
           description: Workspace team created successfully.
@@ -4152,6 +4150,11 @@ paths:
               required:
                 - teamId
                 - permission
+              anyOf:
+                - required:
+                    - workspaceId
+                - required:
+                    - projectId
       responses:
         "200":
           description: Workspace team updated successfully.
@@ -4930,9 +4933,8 @@ components:
             - string
             - "null"
         workspaceId:
-          description: The ID of the workspace this attribute belongs to. Provide either
-            workspaceId or environmentId; workspaceId takes precedence when both
-            are present.
+          description: The ID of the workspace. Provide either workspaceId or
+            environmentId; workspaceId takes precedence when both are present.
           type: string
           format: cuid2
           pattern: ^[0-9a-z]+$
@@ -4949,8 +4951,6 @@ components:
           description: Deprecated alias for workspaceId. Provide either workspaceId or
             environmentId; workspaceId takes precedence when both are present.
           type: string
-          format: cuid2
-          pattern: ^[0-9a-z]+$
       required:
         - key
         - name

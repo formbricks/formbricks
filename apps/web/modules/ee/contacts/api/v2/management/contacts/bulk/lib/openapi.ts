@@ -99,7 +99,7 @@ const bulkContactEndpoint: ZodOpenApiOperationObject = {
                 skippedContacts: z.array(
                   z.object({
                     index: z.number(),
-                    userId: z.string(),
+                    userId: z.string().optional(),
                   })
                 ),
               }),

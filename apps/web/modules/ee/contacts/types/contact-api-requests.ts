@@ -3,24 +3,11 @@
 import { z } from "zod";
 import {
   refineWorkspaceIdOrAlias,
+  workspaceIdOrAliasFields,
   workspaceIdOrAliasOpenApiMeta,
 } from "@/modules/api/v2/types/workspace-id-alias";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import { identityKeyLabel } from "./contact";
-
-const workspaceIdFields = {
-  workspaceId: z
-    .cuid2()
-    .optional()
-    .describe(
-      "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
-    ),
-  environmentId: z.cuid2().optional().meta({
-    deprecated: true,
-    description:
-      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",
-  }),
-};
 
 export const ZContactBulkUploadAttribute = z.object({
   attributeKey: z.object({
@@ -110,7 +97,7 @@ const DUPLICATE_IDENTITY_VALUES_PARAM: Record<TContactDirectoryMatchingKey, stri
 const buildContactBulkUploadRequestSchema = (identityKey: TContactDirectoryMatchingKey | null) =>
   z
     .object({
-      ...workspaceIdFields,
+      ...workspaceIdOrAliasFields,
       contacts: z
         .array(ZContactBulkUploadContact)
         .max(250, {
@@ -215,7 +202,7 @@ const ZContactCreateAttributes = z.record(z.string(), z.string());
 /** The create route's body. The identity attribute is checked once the workspace's directory is known. */
 export const ZContactCreateRequest = z
   .object({
-    ...workspaceIdFields,
+    ...workspaceIdOrAliasFields,
     attributes: ZContactCreateAttributes,
   })
   .superRefine(refineWorkspaceIdOrAlias)

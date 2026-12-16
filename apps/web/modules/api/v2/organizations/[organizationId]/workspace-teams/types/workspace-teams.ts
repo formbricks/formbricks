@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ZWorkspaceTeam } from "@formbricks/database/zod/workspace-teams";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
+import { requireAnyOfOpenApiMeta } from "@/modules/api/v2/types/workspace-id-alias";
 
 // Backwards compatibility: accept `projectId` as alias for `workspaceId`
 export const ZGetWorkspaceTeamsFilter = ZGetFilter.extend({
@@ -33,13 +34,15 @@ export const ZWorkspaceTeamInput = ZWorkspaceTeam.pick({
   teamId: true,
   workspaceId: true,
   permission: true,
-}).extend({
-  workspaceId: z.cuid2().optional().describe("The ID of the Workspace"),
-  projectId: z.cuid2().optional().meta({
-    deprecated: true,
-    description: "Deprecated alias for workspaceId.",
-  }),
-});
+})
+  .extend({
+    workspaceId: z.cuid2().optional().describe("The ID of the Workspace"),
+    projectId: z.cuid2().optional().meta({
+      deprecated: true,
+      description: "Deprecated alias for workspaceId.",
+    }),
+  })
+  .meta(requireAnyOfOpenApiMeta(["workspaceId", "projectId"]));
 
 export type TWorkspaceTeamInput = z.infer<typeof ZWorkspaceTeamInput>;
 
