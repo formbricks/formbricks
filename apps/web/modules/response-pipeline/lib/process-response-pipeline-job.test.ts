@@ -568,8 +568,10 @@ describe("processResponsePipelineJob", () => {
     await expect(processResponsePipelineJob(baseData, baseContext)).resolves.toBeUndefined();
     await expect(processResponsePipelineJob(baseData, finalAttemptContext)).resolves.toBeUndefined();
 
-    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([payload]) => payload.webhookMessageId);
-    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]) => options.jobId);
+    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(
+      ([payload]): unknown => payload.webhookMessageId
+    );
+    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]): unknown => options.jobId);
 
     // The exact pre-fan-out derivation, pinned: receivers dedupe on it.
     expect(messageIds).toEqual([
@@ -590,8 +592,10 @@ describe("processResponsePipelineJob", () => {
     await expect(processResponsePipelineJob(baseData, baseContext)).resolves.toBeUndefined();
 
     expect(mockEnqueueWebhookDeliveryJob).toHaveBeenCalledTimes(3);
-    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]) => options.jobId);
-    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([payload]) => payload.webhookMessageId);
+    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]): unknown => options.jobId);
+    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(
+      ([payload]): unknown => payload.webhookMessageId
+    );
     expect(jobIds).toEqual(["whd-job_123-webhook_a", "whd-job_123-webhook_b", "whd-job_123-webhook_c"]);
     expect(new Set(messageIds).size).toBe(3);
   });

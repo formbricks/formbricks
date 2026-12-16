@@ -163,7 +163,7 @@ describe("header rows", () => {
           { name: "", value: "" },
           { name: "", value: "" },
         ]),
-      ].sort()
+      ].sort((a, b) => a - b)
     ).toEqual([0, 2]);
   });
 });

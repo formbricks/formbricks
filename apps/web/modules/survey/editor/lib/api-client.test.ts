@@ -18,7 +18,7 @@ const WORKSPACE_ID = "clwork1111111111111111111";
 const ISO = "2026-10-01T10:00:00.000Z";
 const DATE = new Date(ISO);
 
-const sentBody = () => JSON.parse(vi.mocked(global.fetch).mock.calls[0][1]?.body as string);
+const sentBody = (): unknown => JSON.parse(vi.mocked(global.fetch).mock.calls[0][1]?.body as string);
 
 describe("survey editor API client", () => {
   beforeEach(() => {
@@ -129,7 +129,8 @@ describe("survey editor API client", () => {
 
   test("sends the option texts the editor unlocked with a save, and nothing when there are none (ADR 0069)", async () => {
     const unlocked = [{ elementId: "q1", list: "choices" as const, optionId: "c1", language: "default" }];
-    const lastBody = () => JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)?.[1]?.body as string);
+    const lastBody = (): unknown =>
+      JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)?.[1]?.body as string);
     routeFetch({
       [`PUT /api/internal/surveys/${SAVED_SURVEY_ID}`]: [json({ data: {} }), json({ data: {} })],
     });

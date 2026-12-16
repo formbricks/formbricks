@@ -239,7 +239,7 @@ export const generateOrganizationAIText = async ({
   try {
     return await generateText(options, env, wrapModel);
   } catch (error) {
-    classifyOrganizationAIFailure(error, {
+    return classifyOrganizationAIFailure(error, {
       organizationId,
       aiConfig,
       message: "Failed to generate organization AI text",
@@ -267,7 +267,7 @@ export const generateOrganizationAIObject = async <T = unknown>({
   try {
     return await generateObject<T>(options, env, wrapModel);
   } catch (error) {
-    classifyOrganizationAIFailure(error, {
+    return classifyOrganizationAIFailure(error, {
       organizationId,
       aiConfig,
       message: "Failed to generate organization AI object",

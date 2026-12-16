@@ -40,7 +40,9 @@ export const ConfirmDeleteSegmentModal = ({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("workspace.segments.delete_segment")}</DialogTitle>
+          <DialogTitle>
+            {t("common.delete_what_question", { deleteWhat: t("common.mid_sentence.segment") })}
+          </DialogTitle>
           <DialogDescription>{t("workspace.general.this_action_cannot_be_undone")}</DialogDescription>
         </DialogHeader>
 
@@ -65,7 +67,7 @@ export const ConfirmDeleteSegmentModal = ({
             {t("common.cancel")}
           </Button>
           <Button variant="destructive" onClick={handleDelete} disabled={allSurveys.length > 0}>
-            {t("common.delete")}
+            {t("common.delete_what", { deleteWhat: t("common.mid_sentence.segment") })}
           </Button>
         </DialogFooter>
       </DialogContent>

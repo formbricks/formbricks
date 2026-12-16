@@ -335,7 +335,8 @@ describe("embeddedFields entries (ENG-6930)", () => {
 // A client shows the `confirm` description when it asks the user, so it must name the step being agreed to:
 // archiving, sharing or merging is not a deletion.
 describe("confirm names the action it agrees to", () => {
-  const confirmDescription = (schema: z.ZodObject) => schema.shape.confirm.description ?? "";
+  const confirmDescription = (schema: z.ZodObject<{ confirm: z.ZodType }>) =>
+    schema.shape.confirm.description ?? "";
 
   test.each([
     ["archive_survey", surveyAndFeedbackSchemas.ZMcpArchiveSurveyInput, "archiving this survey"],

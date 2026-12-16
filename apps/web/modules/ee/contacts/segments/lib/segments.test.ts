@@ -11,6 +11,7 @@ import {
   ValidationError,
 } from "@formbricks/types/errors";
 import {
+  TBaseFilter,
   TBaseFilters,
   TEvaluateSegmentUserData,
   TSegmentCreateInput,
@@ -140,6 +141,18 @@ const mockSegmentPrisma = {
   isPrivate: false,
   surveys: [{ id: surveyId, name: "Test Survey", status: "inProgress" }],
 };
+
+// An attribute filter the segment types accept, under the given filter id.
+const planFilter = (id: string): TBaseFilter => ({
+  id,
+  connector: null,
+  resource: {
+    id: createId(),
+    root: { type: "attribute", contactAttributeKey: "plan" },
+    qualifier: { operator: "equals" },
+    value: "premium",
+  },
+});
 
 const mockSegment: TSegmentWithDirectory = {
   ...mockSegmentPrisma,
@@ -586,6 +599,21 @@ describe("Segment Service Tests", () => {
         where: { workspaceId: "ws_1", id: { in: ["survey_restricted"] }, AND: [visible] },
         select: { id: true },
       });
+    });
+
+    test("reads through a transaction it is given (ENG-7797)", async () => {
+      const tx = { survey: { findMany: vi.fn().mockResolvedValue([{ id: "survey_known" }]) } };
+
+      await expect(
+        getExistingWorkspaceSurveyIds(
+          "ws_tx",
+          ["survey_known"],
+          ALL_SEGMENT_SURVEY_REFS,
+          tx as unknown as Prisma.TransactionClient
+        )
+      ).resolves.toEqual(new Set(["survey_known"]));
+      expect(tx.survey.findMany).toHaveBeenCalledOnce();
+      expect(prisma.survey.findMany).not.toHaveBeenCalled();
     });
 
     test("short-circuits to an empty set without querying when no ids are given", async () => {
@@ -1115,7 +1143,8 @@ describe("Segment Service Tests", () => {
     });
 
     test("should throw ValidationError if filters are invalid", async () => {
-      const invalidFilterSegment = { ...mockSegmentPrisma, filters: "invalid" };
+      // Typed as a filter, but its id is no cuid2, so the stored filters fail to parse.
+      const invalidFilterSegment = { ...mockSegmentPrisma, filters: [planFilter("not a filter id")] };
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(invalidFilterSegment);
       await expect(cloneSegment(segmentId, surveyId, surveyWorkspaceId)).rejects.toThrow(ValidationError);
     });
@@ -1312,7 +1341,7 @@ describe("Segment Service Tests", () => {
     test("refuses emptying a private segment another segment nests (ENG-7269)", async () => {
       vi.mocked(prisma.segment.findFirst).mockResolvedValue({
         ...privateSegmentPrisma,
-        filters: [{ id: "f1" }],
+        filters: [planFilter("f1")],
       });
       vi.mocked(prisma.$queryRaw).mockResolvedValue([{ nested: true }]);
 
@@ -1883,6 +1912,29 @@ describe("Segment Service Tests", () => {
       });
     });
 
+    // ENG-7797: a write's re-check under its locks reads through its transaction, never the global client.
+    test("reads the directory and the surveys through a transaction it is given", async () => {
+      const tx = {
+        workspace: { findUnique: vi.fn().mockResolvedValue({ contactDirectory: { id: directoryId } }) },
+        survey: { findMany: vi.fn().mockResolvedValue([{ id: "s-other" }]) },
+      };
+
+      await expect(
+        getOtherWorkspaceSurveyIds(workspaceId, ["s-other"], tx as unknown as Prisma.TransactionClient)
+      ).resolves.toEqual(["s-other"]);
+      expect(tx.workspace.findUnique).toHaveBeenCalledWith({
+        where: { id: workspaceId },
+        select: { contactDirectory: { select: { id: true } } },
+      });
+      expect(tx.survey.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ workspace: { contactDirectoryId: directoryId } }),
+        })
+      );
+      expect(getWorkspaceContactDirectory).not.toHaveBeenCalled();
+      expect(prisma.survey.findMany).not.toHaveBeenCalled();
+    });
+
     test("asks nothing for no ids or a workspace with no directory", async () => {
       await expect(getOtherWorkspaceSurveyIds(workspaceId, [])).resolves.toEqual([]);
       vi.mocked(getWorkspaceContactDirectory).mockResolvedValue(null);
@@ -2114,7 +2166,7 @@ describe("Segment Service Tests", () => {
 
     test("should evaluate segment 'userIsIn' correctly (true)", async () => {
       const otherSegmentId = "other-segment-id";
-      const otherSegmentFilters = [
+      const otherSegmentFilters: TBaseFilters = [
         {
           id: createId(),
           connector: null,
@@ -2162,7 +2214,7 @@ describe("Segment Service Tests", () => {
 
     test("should evaluate segment 'userIsNotIn' correctly (true)", async () => {
       const otherSegmentId = "other-segment-id-2";
-      const otherSegmentFilters = [
+      const otherSegmentFilters: TBaseFilters = [
         {
           id: createId(),
           connector: null,

@@ -40,7 +40,7 @@ vi.mock("@formbricks/database", () => ({
 
 // Mock React cache
 vi.mock("react", () => ({
-  cache: vi.fn((fn) => fn),
+  cache: vi.fn(<T>(fn: T) => fn),
 }));
 
 describe("data", () => {

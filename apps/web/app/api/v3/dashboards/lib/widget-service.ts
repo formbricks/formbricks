@@ -1,7 +1,12 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { type TDashboardWidgetKind, type TWidgetLayout, ZWidgetLayout } from "@formbricks/types/analysis";
+import {
+  type TDashboardWidgetContent,
+  type TDashboardWidgetKind,
+  type TWidgetLayout,
+  ZWidgetLayout,
+} from "@formbricks/types/analysis";
 import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import {
   DEFAULT_IMAGE_CONTENT,
@@ -154,8 +159,9 @@ export const planNewWidget = ({
 };
 
 /** Stored JSON for a block's content: `null` becomes the database NULL a chart or separator holds. */
-export const toContentInput = (content: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull =>
-  content ?? Prisma.DbNull;
+export const toContentInput = (
+  content: TDashboardWidgetContent | null | undefined
+): TDashboardWidgetContent | typeof Prisma.DbNull => content ?? Prisma.DbNull;
 
 /**
  * Put a widget on a dashboard page — the first page when `pageId` is omitted. A chart (`chartId`) appears
@@ -175,7 +181,7 @@ export const addWidgetRow = ({
   pageId?: string;
   kind: TDashboardWidgetKind;
   chartId?: string;
-  content: unknown;
+  content: TDashboardWidgetContent | null;
   size: TWidgetLayout;
   layout?: TWidgetLayout;
 }): Promise<TWidgetWriteResult> =>
@@ -243,7 +249,10 @@ const checkWidgetChange = (
   current: { kind: TDashboardWidgetKind; content: unknown },
   { chartId, content }: { chartId?: string; content?: unknown },
   workspaceId: string
-): { kind: "invalidWidget"; name: string; reason: string } | { kind: "content"; content: unknown } | null => {
+):
+  | { kind: "invalidWidget"; name: string; reason: string }
+  | { kind: "content"; content: TDashboardWidgetContent | null }
+  | null => {
   if (chartId && current.kind !== "chart") {
     return { kind: "invalidWidget", name: "chartId", reason: `A ${current.kind} widget shows no chart.` };
   }

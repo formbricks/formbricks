@@ -5,7 +5,7 @@ import { getResponseCountBySurveyId } from "@/modules/survey/lib/response";
 import { getLinkSurveyResponseCount } from "./response-count";
 
 vi.mock("server-only", () => ({}));
-vi.mock("react", () => ({ cache: vi.fn((fn) => fn) }));
+vi.mock("react", () => ({ cache: vi.fn(<T>(fn: T) => fn) }));
 vi.mock("@/lib/cache", () => ({ cache: { withCache: vi.fn() } }));
 vi.mock("@/modules/survey/lib/response", () => ({ getResponseCountBySurveyId: vi.fn() }));
 

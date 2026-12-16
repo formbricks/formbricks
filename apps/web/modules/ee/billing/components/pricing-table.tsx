@@ -24,6 +24,7 @@ import {
 } from "@/lib/churn-survey";
 import { cn } from "@/lib/cn";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
+import { actionToast } from "@/modules/ui/components/action-toast";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
@@ -541,15 +542,10 @@ export const PricingTable = ({
         // Preserve the URL's session_id and the upgrade intent: this completed setup checkout may
         // still need finalization. Its webhook only saves the card. Reload explicitly resumes the
         // same checkout, whose finalization already handles an applied upgrade without charging twice.
-        toast.error(
-          <div className="flex flex-col gap-2">
-            <span>{t("common.something_went_wrong")}</span>
-            <Button variant="secondary" size="sm" onClick={() => globalThis.window.location.reload()}>
-              {t("common.reload_page")}
-            </Button>
-          </div>,
-          { duration: Infinity }
-        );
+        actionToast.error(t("common.something_went_wrong"), {
+          duration: Infinity,
+          action: { label: t("common.reload_page"), onClick: () => globalThis.window.location.reload() },
+        });
       } else if (outcome.status === "failed") {
         settleWithoutReload(outcome.message ?? t("common.something_went_wrong_please_try_again"));
       } else if (outcome.status === "pending") {
@@ -573,24 +569,12 @@ export const PricingTable = ({
         ? t("workspace.settings.billing.payment_error_requires_action")
         : t("workspace.settings.billing.payment_error_failed_invoice");
 
-    const toastId = toast.error(
-      <div>
-        <div className="font-medium">{paymentErrorMessage}</div>
-        <div className="mt-2 text-sm">
-          <Trans
-            i18nKey="workspace.settings.billing.payment_error_contact_support"
-            components={{
-              // eslint-disable-next-line jsx-a11y/anchor-has-content -- Trans injects the link text
-              supportLink: <a href="mailto:hola@formbricks.com" className="font-medium underline" />,
-            }}
-          />
-        </div>
-      </div>,
-      {
-        duration: 10000,
-        icon: "⚠️",
-      }
-    );
+    // One line: what went wrong, and the way to support as the toast's action.
+    const toastId = actionToast.error(paymentErrorMessage, {
+      duration: 10000,
+      icon: "⚠️",
+      action: { label: t("workspace.settings.billing.email_support"), href: "mailto:hola@formbricks.com" },
+    });
 
     return () => {
       toast.dismiss(toastId);
@@ -1609,7 +1593,7 @@ export const PricingTable = ({
               : t("workspace.settings.billing.confirm_free_downgrade_ends_current_plan_body")
           }
           buttonText={t("workspace.settings.billing.downgrade_to_free")}
-          buttonVariant="destructive"
+          buttonVariant="default"
           cancelButtonText={t("common.cancel")}
           onConfirm={() => {
             setIsHobbyDowngradeConfirmOpen(false);

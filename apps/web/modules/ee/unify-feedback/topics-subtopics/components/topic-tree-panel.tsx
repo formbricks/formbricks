@@ -6,8 +6,8 @@ import { useTranslation } from "react-i18next";
 import type { TopicTreeZodType } from "@formbricks/api-v3-schemas";
 import { Button } from "@/modules/ui/components/button";
 import { EmptyState } from "@/modules/ui/components/empty-state";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { SearchBar } from "@/modules/ui/components/search-bar";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { topicActions } from "../lib/topic-copy";
 import { buildTopicTreeView } from "../lib/topic-presentation";
 import { type TTopicEditSelection } from "./topic-edit-dialog";
@@ -59,8 +59,7 @@ export const TopicTreePanel = ({
               : t("workspace.unify.taxonomy_title")}
           </h2>
           {canWrite && onEdit && (
-            <InfoTooltipRenderer
-              delayDuration={0}
+            <TooltipRenderer
               shouldRender={Boolean(lockedReason)}
               tooltipContent={lockedReason}
               triggerClass="inline-flex">
@@ -73,7 +72,7 @@ export const TopicTreePanel = ({
                 <PlusIcon />
                 {actions.add.label}
               </Button>
-            </InfoTooltipRenderer>
+            </TooltipRenderer>
           )}
         </div>
         <SearchBar

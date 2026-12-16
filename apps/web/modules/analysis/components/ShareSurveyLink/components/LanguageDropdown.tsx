@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 interface LanguageDropdownProps {
   readonly survey: TSurvey;
@@ -28,14 +29,18 @@ export const LanguageDropdown = ({ survey, setLanguage, locale }: LanguageDropdo
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="secondary"
-          title={t("common.select_language")}
-          aria-label={t("common.select_language")}>
-          <Languages className="size-5" />
-        </Button>
-      </DropdownMenuTrigger>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button variant="secondary" aria-label={t("common.select_language")}>
+                <Languages className="size-5" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{t("common.select_language")}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
       <DropdownMenuContent
         className="max-h-64 max-w-48 overflow-auto bg-slate-900 p-1 text-sm text-white"
         align="start">

@@ -133,10 +133,9 @@ const closedInviteDecision = (
 };
 
 export const decideSurveyInviteAccess = (input: TSurveyInviteGateInput): TSurveyInviteAccess => {
-  const refusal =
-    (input.intent === "create" && createCallRefusal(input)) ||
-    (input.intent === "update" && updateCallRefusal(input)) ||
-    null;
+  let refusal: TSurveyInviteAccess | null = null;
+  if (input.intent === "create") refusal = createCallRefusal(input);
+  else if (input.intent === "update") refusal = updateCallRefusal(input);
   if (refusal) return refusal;
 
   const { invite, survey, now } = input;

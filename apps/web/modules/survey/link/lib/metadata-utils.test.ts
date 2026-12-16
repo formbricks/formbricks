@@ -34,12 +34,12 @@ vi.mock("@/lib/styling/constants", () => ({
 
 // Mock recall utility
 vi.mock("@/lib/utils/recall", () => ({
-  recallToHeadline: vi.fn((headline) => headline),
+  recallToHeadline: vi.fn(<T>(headline: T) => headline),
 }));
 
 // Mock text content extraction
 vi.mock("@formbricks/types/surveys/validation", () => ({
-  getTextContent: vi.fn((text) => text),
+  getTextContent: vi.fn(<T>(text: T) => text),
 }));
 
 describe("Metadata Utils", () => {

@@ -359,6 +359,7 @@ export const updateResponseWithQuotaEvaluation = async (
       responseId: response.id,
       data: response.data,
       variables: response.variables,
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language is the default language too
       language: response.language || "default",
       responseFinished: response.finished,
       // The row just written, so `reserved` quota operands resolve (ENG-1840).

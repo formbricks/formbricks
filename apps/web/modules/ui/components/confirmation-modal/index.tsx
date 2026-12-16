@@ -50,7 +50,8 @@ export const ConfirmationModal = ({
   body,
   buttonText,
   isButtonDisabled = false,
-  buttonVariant = "destructive",
+  // Red is for the confirm step of a delete only; a delete call site passes "destructive".
+  buttonVariant = "default",
   buttonLoading = false,
   closeOnOutsideClick = true,
   hideCloseButton,
@@ -99,7 +100,8 @@ export const ConfirmationModal = ({
   );
 
   const renderCancelButton = () => (
-    <Button variant="ghost" onClick={handleCancelAction}>
+    <Button variant="secondary" onClick={handleCancelAction}>
+      {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back to the default */}
       {cancelButtonText || t("common.cancel")}
     </Button>
   );

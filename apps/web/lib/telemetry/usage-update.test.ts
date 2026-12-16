@@ -3,6 +3,7 @@ import { type CacheService, getCacheService } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { IntegrationType, type Organization } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { env } from "@/lib/env";
 import { sendTelemetryEvents } from "./usage-update";
 
 // Mock dependencies
@@ -142,6 +143,17 @@ describe("sendTelemetryEvents", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  test("a development key never reports customer usage", async () => {
+    const key = env.ENTERPRISE_LICENSE_KEY;
+    try {
+      Object.assign(env, { ENTERPRISE_LICENSE_KEY: "dev_" + "a".repeat(64) });
+      await sendTelemetryEvents();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      Object.assign(env, { ENTERPRISE_LICENSE_KEY: key });
+    }
   });
 
   test("should send telemetry successfully when conditions are met", async () => {

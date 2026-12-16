@@ -32,7 +32,7 @@ export const RecordTopicAssignments = ({
 
   return (
     // Opens at once on hover, in the dark info tooltip used for explanations across the app.
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider>
       <Tooltip open={open} onOpenChange={setOpen}>
         <TooltipTrigger asChild>
           <Button

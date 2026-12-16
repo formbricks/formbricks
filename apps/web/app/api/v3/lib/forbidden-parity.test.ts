@@ -17,7 +17,7 @@ import { problemForbidden } from "@/app/api/v3/lib/response";
  */
 const wire = async (res: Response) => ({
   status: res.status,
-  headers: Object.fromEntries([...res.headers.entries()].sort()),
+  headers: Object.fromEntries([...res.headers.entries()].sort(([a], [b]) => a.localeCompare(b))),
   body: await res.json(),
 });
 

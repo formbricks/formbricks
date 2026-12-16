@@ -33,7 +33,7 @@ test.each(["SIGTERM", "SIGINT"])(
         if (name === "node:http") return { createServer: () => server };
         if (name === "node:fs") return { readFileSync: () => '{"config":{}}' };
         if (name === "next/dist/server/lib/start-server") return { getRequestHandlers: () => handlersReady };
-        return require(name);
+        return require(name) as unknown;
       },
     });
     await Promise.resolve();

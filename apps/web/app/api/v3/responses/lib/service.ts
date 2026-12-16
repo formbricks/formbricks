@@ -92,7 +92,7 @@ export async function getResponseWorkspaceId(responseId: string): Promise<string
 
     return response?.survey.workspaceId ?? null;
   } catch (error) {
-    rethrowScopedPrismaError(error);
+    return rethrowScopedPrismaError(error);
   }
 }
 

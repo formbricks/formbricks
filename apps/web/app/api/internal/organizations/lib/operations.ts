@@ -249,7 +249,7 @@ export async function createOrganizationOperation({
       ...user.notificationSettings,
       alert: { ...user.notificationSettings?.alert },
       unsubscribedOrganizationIds: Array.from(
-        new Set([...(user.notificationSettings?.unsubscribedOrganizationIds || []), organization.id]) // NOSONAR // We want to check for empty strings too
+        new Set([...(user.notificationSettings?.unsubscribedOrganizationIds ?? []), organization.id])
       ),
     };
     await updateUser(user.id, { notificationSettings: updatedNotificationSettings });

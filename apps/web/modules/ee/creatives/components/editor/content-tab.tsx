@@ -435,6 +435,9 @@ const BannerContent = ({
           label={t("workspace.creatives.editor.accessible_name")}
           htmlFor={`${ids}-accessible-name`}
           hint={t("common.optional")}>
+          <p id={`${ids}-accessible-name-description`} className="text-xs text-slate-500">
+            {t("workspace.creatives.editor.accessible_name_description")}
+          </p>
           <Input
             id={`${ids}-accessible-name`}
             placeholder={t("workspace.creatives.editor.accessible_name_default")}
@@ -443,9 +446,6 @@ const BannerContent = ({
             value={content.accessibleName}
             onChange={(event) => setForm(updateBanner({ accessibleName: event.target.value }))}
           />
-          <p id={`${ids}-accessible-name-description`} className="text-xs text-slate-500">
-            {t("workspace.creatives.editor.accessible_name_description")}
-          </p>
         </EditorField>
       </EditorPanel>
 
