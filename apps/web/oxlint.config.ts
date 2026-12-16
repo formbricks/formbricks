@@ -1,5 +1,5 @@
 import { defineConfig } from "oxlint";
-import { compose, denyWarnings, jsPlugins } from "@formbricks/config-oxlint/base";
+import { compose, denyWarnings, jsPlugins, prismaClientRestriction } from "@formbricks/config-oxlint/base";
 import next, { nextCacheRestriction } from "@formbricks/config-oxlint/next";
 import {
   SONAR_PARITY_TYPED_EXCLUDES,
@@ -397,7 +397,12 @@ export default defineConfig(
             // code takes the generated schemas from the package root.
             files: ["**/*.{ts,tsx,mts,mjs,js}"],
             excludeFiles: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "integration/**", "scripts/**"],
-            rules: { "no-restricted-imports": ["error", { paths: SERVED_CODE_RESTRICTED_IMPORTS }] },
+            rules: {
+              "no-restricted-imports": [
+                "error",
+                { paths: SERVED_CODE_RESTRICTED_IMPORTS, patterns: [prismaClientRestriction] },
+              ],
+            },
           },
           {
             // The contact directory save is internal to the directory service (ENG-7746): everything
@@ -417,6 +422,7 @@ export default defineConfig(
                 {
                   paths: SERVED_CODE_RESTRICTED_IMPORTS,
                   patterns: [
+                    prismaClientRestriction,
                     {
                       group: ["**/directory-save"],
                       message:
