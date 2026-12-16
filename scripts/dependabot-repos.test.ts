@@ -3,17 +3,36 @@ import {
   LINEAR_TODO_STATE_ID,
   OLDER_SUPPORTED_LINES,
   REPOSITORIES,
+  backportChildFor,
   buildIssue,
   fetchAllAlerts,
   loadTicketIndex,
+  supportedOlderLines,
   syncAll,
   syncRepository,
   titlePrefixFor,
 } from "./dependabot-to-linear.mjs";
 
 describe("older supported lines list", () => {
-  test("names 6.1 and 6.0, without out-of-support 5.4", () => {
-    expect(OLDER_SUPPORTED_LINES).toEqual(["release/6.1", "release/6.0"]);
+  test("names 6.1 and 6.0 with their end dates, without out-of-support 5.4", () => {
+    expect(OLDER_SUPPORTED_LINES).toEqual([
+      { branch: "release/6.1", supportedUntil: "2027-01-19" },
+      { branch: "release/6.0", supportedUntil: "2026-12-21" },
+    ]);
+  });
+
+  test.each([
+    ["the day before its end date", "2026-12-20T23:59:59Z", ["release/6.1", "release/6.0"]],
+    ["on its end date", "2026-12-21T23:59:59Z", ["release/6.1", "release/6.0"]],
+    ["the day after its end date", "2026-12-22T00:00:00Z", ["release/6.1"]],
+    ["after every end date", "2027-01-20T00:00:00Z", []],
+  ])("a line is read %s", (_name, now, branches) => {
+    expect(supportedOlderLines(OLDER_SUPPORTED_LINES, new Date(now))).toEqual(branches);
+  });
+
+  test("a line with no known end date is always read", () => {
+    const lines = [{ branch: "release/9.9", supportedUntil: null }];
+    expect(supportedOlderLines(lines, new Date("2099-01-01T00:00:00Z"))).toEqual(["release/9.9"]);
   });
 });
 
@@ -28,14 +47,24 @@ describe("repositories and ticket titles", () => {
     expect(titlePrefixFor(byRepo("formbricks/react-native"), 9)).toBe("[Dependabot react-native#9]");
   });
 
-  test("the list holds the repositories with Dependabot, once, without infra and license-app", () => {
+  test("the list holds exactly the ten synced repositories, without infra and license-app", () => {
     const names = REPOSITORIES.map((c) => c.repo);
-    expect(new Set(names).size).toBe(names.length);
+    expect(names).toEqual(
+      [
+        "formbricks",
+        "ee",
+        "hub",
+        "taxonomy",
+        "gitops",
+        "ios",
+        "android",
+        "flutter",
+        "js",
+        "react-native",
+      ].map((name) => `formbricks/${name}`)
+    );
     expect(names).not.toContain("formbricks/infra");
     expect(names).not.toContain("formbricks/license-app");
-    expect(names).toEqual(
-      expect.arrayContaining(["formbricks/formbricks", "formbricks/ee", "formbricks/hub"])
-    );
     // Only public repositories can be gated: the automatic token reads nothing private.
     expect(REPOSITORIES.filter((c) => c.releaseGate).map((c) => c.repo)).toEqual([
       "formbricks/formbricks",
@@ -43,6 +72,10 @@ describe("repositories and ticket titles", () => {
     ]);
     expect(byRepo("formbricks/formbricks").releaseGate?.olderLines).toBe(OLDER_SUPPORTED_LINES);
     expect(byRepo("formbricks/js").releaseGate?.olderLines).toEqual([]);
+    // `backport-X.Y` is formbricks/formbricks' security backport scope: no other gate sets the label.
+    expect(REPOSITORIES.filter((c) => c.releaseGate?.backportLabel).map((c) => c.repo)).toEqual([
+      "formbricks/formbricks",
+    ]);
   });
 
   test("the ticket names the repository and links the alert there", () => {
@@ -77,6 +110,7 @@ describe("syncing every repository", () => {
   // In-memory Linear: `startsWith` filter as the real API applies it, pagination by 250.
   const linearWith = (titles: string[]) => {
     const created: string[] = [];
+    const labelQueries: string[] = [];
     const createInputs: Record<string, unknown>[] = [];
     const issues = titles.map((title, i) => ({
       id: `id-${i}`,
@@ -106,7 +140,10 @@ describe("syncing every repository", () => {
           },
         });
       }
-      if (query.includes("query Label")) return json({ data: { issueLabels: { nodes: [] } } });
+      if (query.includes("query Label")) {
+        labelQueries.push(variables.name);
+        return json({ data: { issueLabels: { nodes: [{ id: "label-id", team: null }] } } });
+      }
       if (query.includes("mutation CreateIssue")) {
         created.push(variables.input.title);
         createInputs.push(variables.input);
@@ -114,7 +151,7 @@ describe("syncing every repository", () => {
       }
       throw new Error(`unexpected Linear call: ${query.slice(0, 40)}`);
     };
-    return { created, createInputs, fetchLinear };
+    return { created, createInputs, labelQueries, fetchLinear };
   };
 
   const dependabotAlert = (number: number, state = "open") => ({
@@ -208,6 +245,26 @@ describe("syncing every repository", () => {
     log.mockRestore();
   });
 
+  test.each([500, 403])("a GitHub %i body that echoes the token is logged without it", async (status) => {
+    const linear = linearWith([]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ message: "Bad credentials: Bearer secret-gh-token" }, status))
+    );
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const counts = await syncRepository(config("formbricks/hub"), "lin", "secret-gh-token");
+
+    expect(counts).toMatchObject({ failed: 1 });
+    expect(linear.created).toEqual([]);
+    expect(String(errors.mock.calls[0][0])).toContain(`GitHub API ${status}`);
+    expect(String(errors.mock.calls[0][0])).toContain("Bad credentials");
+    expect(JSON.stringify([errors.mock.calls, log.mock.calls])).not.toContain("secret-gh-token");
+    log.mockRestore();
+    errors.mockRestore();
+  });
+
   test("a Link header that points elsewhere is not followed with the token", async () => {
     vi.stubGlobal(
       "fetch",
@@ -216,12 +273,8 @@ describe("syncing every repository", () => {
     await expect(fetchAllAlerts("formbricks/hub", "token")).rejects.toThrow("non-GitHub-API link");
   });
 
-  test("js is gated on its latest release branch, gets a backport sub-ticket, and reads no older lines", async () => {
-    const linear = linearWith(["[Dependabot js#7] ws — x"]);
-    const jsAlert = {
-      ...dependabotAlert(7, "fixed"),
-      security_vulnerability: { severity: "high", vulnerable_version_range: "< 8.0.0" },
-    };
+  // One fixed alert on a gated repository whose release branches all still resolve ws 7.5.0.
+  const stubGated = (repo: string, tag: string, linear: ReturnType<typeof linearWith>) => {
     const urls: string[] = [];
     vi.stubEnv("GITHUB_TOKEN", "automatic");
     vi.stubGlobal(
@@ -229,30 +282,87 @@ describe("syncing every repository", () => {
       vi.fn(async (url: string, init: RequestInit) => {
         if (url.startsWith("https://api.linear.app")) return linear.fetchLinear(init);
         urls.push(url);
-        if (url.includes("/dependabot/alerts")) return json([jsAlert]);
-        if (url.endsWith("/releases/latest")) return json({ tag_name: "5.3.0" });
+        if (url.includes("/dependabot/alerts")) return json([dependabotAlert(7, "fixed")]);
+        if (url.endsWith("/releases/latest")) return json({ tag_name: tag });
         if (url.includes("/branches/")) return json({});
         return new Response("packages:\n\n  ws@7.5.0:\n    resolution: {}\n");
       })
     );
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const branches = () =>
+      urls.filter((u) => u.includes("/branches/")).map((u) => decodeURIComponent(u.split("/branches/")[1]));
+    return { repo: `formbricks/${repo}`, branches };
+  };
+  const unstubGated = () => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  };
 
-    const counts = await syncRepository(config("formbricks/js"), "lin", "gh");
+  test("js is gated on its latest release branch, and its sub-ticket names js and carries no label", async () => {
+    const linear = linearWith(["[Dependabot js#7] ws — x"]);
+    const gated = stubGated("js", "5.3.0", linear);
+
+    const counts = await syncRepository(config(gated.repo), "lin", "gh");
 
     expect(counts).toMatchObject({ held: 1, failed: 0 });
-    expect(urls.filter((u) => u.includes("/branches/"))).toEqual([
-      "https://api.github.com/repos/formbricks/js/branches/release%2F5.3",
-    ]);
-    expect(linear.created).toEqual(["Backport to release/5.3: ws"]);
+    expect(gated.branches()).toEqual(["release/5.3"]);
+    expect(linear.created).toEqual(["Backport to js release/5.3: ws"]);
+    expect(linear.labelQueries).toEqual([]);
     expect(linear.createInputs[0]).toMatchObject({
       parentId: "id-0",
       stateId: LINEAR_TODO_STATE_ID,
+      labelIds: [],
     });
-    expect(String(linear.createInputs[0].description)).toContain(
-      "`release/5.3` (latest release 5.3.0) still resolves a vulnerable version"
-    );
-    log.mockRestore();
-    vi.unstubAllEnvs();
+    const description = String(linear.createInputs[0].description);
+    expect(description).toContain("in the `js` repository");
+    expect(description).toContain("`release/5.3` (latest release 5.3.0) still resolves a vulnerable version");
+    expect(description).toContain("The latest `js` release was built from this branch");
+    expect(description).not.toMatch(/deployed image|Inspector|Oneleet|Hygiene/i);
+    unstubGated();
+  });
+
+  test("formbricks keeps its bare sub-ticket title, the backport label and the deployed-image text", async () => {
+    const linear = linearWith(["[Dependabot #7] ws — x"]);
+    const gated = stubGated("formbricks", "6.2.7", linear);
+
+    const counts = await syncRepository(config(gated.repo), "lin", "gh", {
+      now: new Date("2026-12-21T12:00:00Z"),
+    });
+
+    expect(counts).toMatchObject({ held: 1, failed: 0 });
+    expect(gated.branches()).toEqual(["release/6.2", "release/6.1", "release/6.0"]);
+    expect(linear.created).toEqual(["Backport to release/6.2: ws"]);
+    expect(linear.labelQueries).toEqual(["backport-6.2"]);
+    expect(linear.createInputs[0]).toMatchObject({ labelIds: ["label-id"] });
+    const description = String(linear.createInputs[0].description);
+    expect(description).toContain("Hygiene backport for [ENG-0]");
+    expect(description).toContain("Image scanners (AWS Inspector, Oneleet)");
+    expect(description).toContain("deployed image");
+    unstubGated();
+  });
+
+  test("a line past its end date is not read by the sync", async () => {
+    const gated = stubGated("formbricks", "6.2.7", linearWith(["[Dependabot #7] ws — x"]));
+
+    await syncRepository(config(gated.repo), "lin", "gh", { now: new Date("2026-12-22T00:00:00Z") });
+
+    expect(gated.branches()).toEqual(["release/6.2", "release/6.1"]);
+    unstubGated();
+  });
+
+  test("a js sub-ticket is found by its title, never by a product backport label", async () => {
+    const titled = { id: "titled", title: "Backport to js release/5.3: ws", state: { type: "unstarted" } };
+    const labelled = {
+      id: "labelled",
+      title: "Something else",
+      state: { type: "unstarted" },
+      labels: { nodes: [{ name: "backport-5.3" }] },
+    };
+    const js = { repoName: "js", label: false, deployedImage: false };
+
+    expect(backportChildFor([labelled, titled], "release/5.3", js)?.id).toBe("titled");
+    expect(backportChildFor([labelled], "release/5.3", js)).toBeNull();
+    expect(backportChildFor([titled], "release/5.3")).toBeNull();
   });
 
   test("a repository without a release gate closes as before and does not read branches", async () => {

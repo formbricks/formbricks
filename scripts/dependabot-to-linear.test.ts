@@ -3,7 +3,10 @@ import {
   LINEAR_TODO_STATE_ID,
   REPOSITORIES,
   closeResolvedAlert,
+  loadChildren,
+  loadTicketIndex,
   reconcileResolved,
+  syncOpenAlert,
 } from "./dependabot-to-linear.mjs";
 
 const lockfile = `overrides:
@@ -131,8 +134,91 @@ describe("with the network stubbed", () => {
   });
   const mutationNames = (mutations: { query: string }[]) =>
     mutations.map((m) => m.query.match(/mutation (\w+)/)?.[1]);
-  const run = (line: typeof releaseLine | null = releaseLine, input = alert()) =>
-    closeResolvedAlert("key", input, "[Dependabot #1005]", { id: null }, line);
+  const run = (line: typeof releaseLine | null = releaseLine, input = alert(), options = {}) =>
+    closeResolvedAlert("key", input, "[Dependabot #1005]", { id: null }, line, undefined, options);
+
+  // ---- dry run: logs what it would write and sends no Linear mutation ----
+  const dry = { dryRun: true };
+  const closedIssue = { ...openIssue(), state: { id: "c", name: "Done", type: "completed" } };
+  const newIssue = { titlePrefix: "[Dependabot #1005]", title: "[Dependabot #1005] ws — S", priority: 2 };
+  const cleanLine = { ...releaseLine, lockfile: lockfile.replaceAll("7.0.6", "7.1.2") };
+  const logged = async (act: () => Promise<unknown>) => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const outcome = await act();
+    const lines = log.mock.calls.map((call) => String(call[0]));
+    log.mockRestore();
+    return { outcome, lines };
+  };
+
+  test.each([
+    ["create", null, "created", 'would create "[Dependabot #1005] ws — S" [priority 2]'],
+    ["reopen", closedIssue, "reopened", 'would reopen [Dependabot #1005] (alert open; was "Done")'],
+  ])("a dry run of the create pass sends no mutation on %s", async (_name, existing, outcome, line) => {
+    const mutations = stubLinear(existing);
+
+    const result = await logged(() => syncOpenAlert("key", newIssue, undefined, dry));
+
+    expect(result).toEqual({ outcome, lines: [line] });
+    expect(mutations).toHaveLength(0);
+  });
+
+  test.each([
+    [
+      "close",
+      () => run(null, alert({ state: "dismissed" }), dry),
+      [],
+      "closed",
+      ['would close [Dependabot #1005] (alert dismissed; was "In Review")'],
+    ],
+    [
+      "backport create",
+      () => run(releaseLine, alert(), dry),
+      [],
+      "held",
+      [
+        "would create backport Backport to release/6.2: cross-spawn under [Dependabot #1005] (cross-spawn 7.0.6 on release/6.2)",
+      ],
+    ],
+    [
+      "backport close",
+      () => run(cleanLine, alert(), dry),
+      [child()],
+      "closed",
+      [
+        "would close backport ENG-2000 (release/6.2 is clean)",
+        'would close [Dependabot #1005] (alert fixed; was "In Review")',
+      ],
+    ],
+  ])(
+    "a dry run of the reconcile pass sends no mutation on %s",
+    async (_name, act, children, outcome, lines) => {
+      const mutations = stubLinear(openIssue(children));
+
+      await expect(logged(act)).resolves.toEqual({ outcome, lines });
+      expect(mutations).toHaveLength(0);
+    }
+  );
+
+  test("the reconcile pass hands dry run down to every alert", async () => {
+    const mutations = stubLinear(openIssue());
+    const counts = { closed: 0, held: 0, failed: 0 };
+
+    const { lines } = await logged(() =>
+      reconcileResolved(
+        "key",
+        [alert(), alert({ state: "dismissed" })],
+        async () => releaseLine,
+        counts,
+        formbricks,
+        undefined,
+        dry
+      )
+    );
+
+    expect(counts).toEqual({ closed: 1, held: 1, failed: 0 });
+    expect(lines.every((line) => line.startsWith("would "))).toBe(true);
+    expect(mutations).toHaveLength(0);
+  });
 
   test("a held alert gets one backport sub-ticket in Todo under the ticket", async () => {
     const mutations = stubLinear(openIssue());
@@ -266,6 +352,65 @@ describe("with the network stubbed", () => {
 
     await expect(run()).resolves.toBeNull();
     expect(mutations).toHaveLength(0);
+  });
+
+  // ---- Linear reads ----
+  test("of several tickets for one alert, the index keeps an open one, then the newest", async () => {
+    const node = (id: string, title: string, type: string, createdAt: string) => ({
+      id,
+      identifier: id,
+      url: "u",
+      title,
+      createdAt,
+      state: { id: "s", name: type, type },
+    });
+    const nodes = [
+      node("closed-new", "[Dependabot ee#1] ws", "completed", "2026-12-10T00:00:00.000Z"),
+      node("open-old", "[Dependabot ee#1] ws", "started", "2026-01-01T00:00:00.000Z"),
+      node("open-new", "[Dependabot ee#1] ws", "triage", "2026-06-01T00:00:00.000Z"),
+      node("open-mid", "[Dependabot ee#1] ws", "unstarted", "2026-03-01T00:00:00.000Z"),
+      node("done-old", "[Dependabot ee#2] ws", "canceled", "2026-01-01T00:00:00.000Z"),
+      node("done-new", "[Dependabot ee#2] ws", "completed", "2026-02-01T00:00:00.000Z"),
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({ data: { issues: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } } })
+      )
+    );
+
+    const index = await loadTicketIndex("lin", "[Dependabot ee#");
+
+    expect(index.get("[Dependabot ee#1]")?.id).toBe("open-new");
+    expect(index.get("[Dependabot ee#2]")?.id).toBe("done-new");
+  });
+
+  test("the sub-ticket read follows hasNextPage to a second page", async () => {
+    const cursors: unknown[] = [];
+    const page = (ids: string[], endCursor: string | null) =>
+      json({
+        data: {
+          issue: {
+            children: {
+              nodes: ids.map((id) => ({ id })),
+              pageInfo: { hasNextPage: endCursor !== null, endCursor },
+            },
+          },
+        },
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const { variables } = JSON.parse(init.body as string);
+        cursors.push(variables.after);
+        return variables.after === "cursor-1" ? page(["c"], null) : page(["a", "b"], "cursor-1");
+      })
+    );
+
+    const children = await loadChildren("lin", "issue-id");
+
+    expect(children.map((c: { id: string }) => c.id)).toEqual(["a", "b", "c"]);
+    expect(cursors).toEqual([null, "cursor-1"]);
   });
 
   // ---- older supported lines: information only ----
