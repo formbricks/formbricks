@@ -46,6 +46,7 @@ import {
 } from "./linear-issues.mjs";
 import {
   FETCH_TIMEOUT_MS,
+  backportAlertNumbers,
   backportDescription,
   backportLabelFor,
   backportTitleFor,
@@ -178,7 +179,7 @@ async function findTickets(linearKey, alerts, counts) {
   for (const alert of alerts) {
     const titlePrefix = `[Dependabot #${alert.number}]`;
     try {
-      tickets.set(alert.number, await findIssue(linearKey, titlePrefix));
+      tickets.set(alert.number, await findIssue(linearKey, titlePrefix, { includeArchived: true }));
     } catch (err) {
       counts.failed += 1;
       console.error(`error  ${titlePrefix}: ${err.message}`);
@@ -211,7 +212,7 @@ async function createBackportTicket(linearKey, group, parent) {
   const parentRef = parent ? { id: parent.id } : null;
   if (DRY_RUN) {
     console.log(`would create backport ${title}${under} (${where})`);
-    return { id: null, identifier: "(new)", title, state: TODO, parent: parentRef };
+    return { id: null, identifier: "(new)", title, description: "", state: TODO, parent: parentRef };
   }
   const label = backportLabelFor(group.branch);
   const labelId = await findLabelId(linearKey, label);
@@ -227,7 +228,7 @@ async function createBackportTicket(linearKey, group, parent) {
     parentId: parent?.id,
   });
   console.log(`backport ${result.identifier} ${result.url}${under} (${where})`);
-  return { ...result, title, state: TODO, parent: parentRef };
+  return { ...result, title, description: "", state: TODO, parent: parentRef };
 }
 
 async function closeTicket(linearKey, ticket, doneState, why) {
@@ -246,9 +247,10 @@ async function closeTicket(linearKey, ticket, doneState, why) {
  * whatever state its parent is in:
  * - branch clean: an open sub-ticket is closed (its PR did not close it through `Fixes`);
  * - branch vulnerable, sub-ticket open: the held alerts' tickets stay open;
- * - branch vulnerable, a sub-ticket under one of those tickets was closed by a person: no second one, and
- *   the tickets close, so a canceled backport cannot hold them open forever;
- * - otherwise one is created, under an open ticket when there is one.
+ * - branch vulnerable, the alerts were covered by a backport that is now closed (a person canceled it, or
+ *   its PR closed it): no second one for them, and their tickets close, so a canceled backport cannot
+ *   hold them open forever;
+ * - otherwise one is created for the alerts no backport covered yet, under an open ticket when there is one.
  */
 async function syncBackport(linearKey, group, ctx) {
   const title = backportTitleFor(group.branch, group.pkg);
@@ -261,29 +263,32 @@ async function syncBackport(linearKey, group, ctx) {
     ctx.counts.backportsClosed += 1;
     return;
   }
-  const alertNumbers = group.holds.map(({ alert }) => alert.number);
-  const holdAll = (note) => alertNumbers.forEach((number) => ctx.held.set(number, note));
+  const hold = (holds, note) => holds.forEach(({ alert }) => ctx.held.set(alert.number, note));
   if (open) {
-    holdAll(`backport ${open.identifier}`);
+    hold(group.holds, `backport ${open.identifier}`);
     return;
   }
-  const parentIds = new Set(alertNumbers.map((number) => ctx.tickets.get(number)?.id).filter(Boolean));
-  const decided = named.find((ticket) => parentIds.has(ticket.parent?.id));
-  if (decided) {
-    const versions = mergedHold(group.holds).versions.join(", ");
+  const covered = new Map();
+  for (const ticket of named) {
+    for (const number of backportAlertNumbers(ticket.description)) covered.set(number, ticket);
+  }
+  const uncovered = group.holds.filter(({ alert }) => !covered.has(alert.number));
+  for (const { alert } of group.holds.filter(({ alert: held }) => covered.has(held.number))) {
+    const decided = covered.get(alert.number);
     console.log(
-      `skip   ${title}: ${decided.identifier} is ${decided.state.name}, so no second backport (${group.branch} still resolves ${versions})`
+      `skip   ${title} for [Dependabot #${alert.number}]: ${decided.identifier} is ${decided.state.name}, so no second backport (${group.branch} still resolves it)`
     );
+  }
+  if (uncovered.length === 0) return;
+  if (uncovered.some(({ alert }) => !ctx.tickets.has(alert.number))) {
+    hold(uncovered, "a ticket lookup failed; the backport is created next run");
     return;
   }
-  if (alertNumbers.some((number) => !ctx.tickets.has(number))) {
-    holdAll("a ticket lookup failed; the backport is created next run");
-    return;
-  }
-  const created = await createBackportTicket(linearKey, group, backportParent(group, ctx.tickets));
+  const pending = { ...group, holds: uncovered };
+  const created = await createBackportTicket(linearKey, pending, backportParent(pending, ctx.tickets));
   ctx.backports.push(created);
   ctx.counts.backportsOpened += 1;
-  holdAll(`backport ${created.identifier}`);
+  hold(uncovered, `backport ${created.identifier}`);
 }
 
 // A Dependabot ticket stays open while any backport sub-ticket under it is open, on any line: one opened

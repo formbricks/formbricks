@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
+  backportAlertNumbers,
   backportDescription,
   backportLabelFor,
   backportTitleFor,
@@ -425,9 +426,19 @@ describe("backport sub-ticket", () => {
     );
     expect(body).toContain("Hygiene backport for the Dependabot ticket:");
     expect(body).toContain("- **Dependabot alerts:** #1001, #1005");
-    expect(
-      backportDescription(alert(), { ...hold, ranges: [{ range: "< 7.1.0", patched: "7.1.0" }] }, null)
-    ).not.toContain("Dependabot alerts:");
+    const single = backportDescription(
+      alert(),
+      { ...hold, ranges: [{ range: "< 7.1.0", patched: "7.1.0" }] },
+      null
+    );
+    expect(single).toContain("- **Dependabot alerts:** #1005");
+    expect(backportAlertNumbers(body)).toEqual([1001, 1005]);
+    expect(backportAlertNumbers(single)).toEqual([1005]);
+  });
+
+  test("backportAlertNumbers reads nothing from a description without the alerts line", () => {
+    expect(backportAlertNumbers("- **Package:** `tar`\n- **Still resolved:** 7.4.3")).toEqual([]);
+    expect(backportAlertNumbers(undefined)).toEqual([]);
   });
 });
 

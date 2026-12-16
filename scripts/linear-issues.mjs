@@ -41,23 +41,25 @@ async function linearRequest(apiKey, query, variables) {
 
 // Returns the matching issue (id, workflow state) for a `[Dependabot #N]` prefix, or null. Used by
 // both passes: the create pass skips when non-null, the reconcile pass inspects the state before
-// closing.
-async function findIssue(apiKey, titlePrefix) {
+// closing. The reconcile pass also reads archived issues: Linear archives closed ones after a while, and
+// the gate still needs them as the parent of a backport.
+async function findIssue(apiKey, titlePrefix, { includeArchived = false } = {}) {
   const data = await linearRequest(
     apiKey,
-    `query ExistingIssue($teamId: ID!, $prefix: String!) {
-      issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
+    `query ExistingIssue($teamId: ID!, $prefix: String!, $includeArchived: Boolean) {
+      issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1, includeArchived: $includeArchived) {
         nodes { id identifier url state { id name type } }
       }
     }`,
-    { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
+    { teamId: LINEAR_TEAM_ID, prefix: titlePrefix, includeArchived }
   );
   return data.issues.nodes[0] ?? null;
 }
 
-// Every `Backport to release/…` ticket of the team, open or closed, with its parent: one paginated read
-// per run, so the gate can find a package's backport whatever state its Dependabot ticket is in. A few
-// pages at most; `first: 250` with these fields stays well under Linear's 10,000-point complexity cap.
+// Every `Backport to release/…` ticket of the team, open, closed or archived, with its parent and its
+// description (which names the alerts it covers): one paginated read per run, so the gate can find a
+// package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
+// these fields stays well under Linear's 10,000-point complexity cap.
 async function loadBackportTickets(apiKey) {
   const tickets = [];
   let after = null;
@@ -65,8 +67,8 @@ async function loadBackportTickets(apiKey) {
     const data = await linearRequest(
       apiKey,
       `query BackportTickets($teamId: ID!, $stem: String!, $after: String) {
-        issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after) {
-          nodes { id identifier url title state { id name type } parent { id } }
+        issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after, includeArchived: true) {
+          nodes { id identifier url title description state { id name type } parent { id } }
           pageInfo { hasNextPage endCursor }
         }
       }`,

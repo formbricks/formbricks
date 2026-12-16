@@ -58,6 +58,7 @@ type Backport = {
   id: string;
   identifier: string;
   title: string;
+  description: string;
   state: typeof OPEN;
   parent: { id: string } | null;
 };
@@ -72,6 +73,7 @@ const backport = (overrides: Partial<Backport> = {}): Backport => ({
   id: "backport-id",
   identifier: "ENG-2000",
   title: "Backport to release/6.2: cross-spawn",
+  description: "- **Package:** `cross-spawn`\n- **Dependabot alerts:** #1005",
   state: { id: "t", name: "Todo", type: "unstarted" },
   parent: { id: "issue-1005" },
   ...overrides,
@@ -97,17 +99,20 @@ const stubLinear = ({
   failBackports = false,
 }: Stub) => {
   const mutations: { name: string; variables: Record<string, unknown> }[] = [];
+  lookups.length = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string);
       if (query.includes("query ExistingIssue")) {
+        lookups.push(variables);
         const number = Number(/#(\d+)\]/.exec(variables.prefix)?.[1]);
         const found = tickets[number];
         if (found === "fail") return json({ errors: [{ message: "lookup boom" }] });
         return json({ data: { issues: { nodes: found ? [found] : [] } } });
       }
       if (query.includes("query BackportTickets")) {
+        if (!query.includes("includeArchived: true")) throw new Error("backport read skips archived tickets");
         if (failBackports) return json({ errors: [{ message: "backports boom" }] });
         const page = variables.after ? Number(variables.after) : 0;
         const hasNextPage = page + 1 < backports.length;
@@ -146,6 +151,8 @@ const stubLinear = ({
   );
   return mutations;
 };
+
+const lookups: Record<string, unknown>[] = [];
 
 const newCounts = () => ({ closed: 0, held: 0, backportsOpened: 0, backportsClosed: 0, failed: 0 });
 
@@ -250,14 +257,39 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(closedIds(mutations)).toEqual(["issue-1005"]);
   });
 
-  test("a closed sub-ticket under an unrelated, older ticket does not stop a new one", async () => {
+  test("a closed sub-ticket for older alerts does not cover a new advisory on the same package", async () => {
     const mutations = stubLinear({
-      tickets: { 1005: ticket(1005) },
-      backports: [[backport({ state: DONE, parent: { id: "issue-900" } })]],
+      tickets: { 1005: ticket(1005), 1100: ticket(1100) },
+      backports: [[backport({ state: DONE })]],
     });
 
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
-    expect(created(mutations)).toHaveLength(1);
+    const counts = await reconcile([alert(), alert({ number: 1100 })]);
+
+    expect(counts).toEqual({ ...newCounts(), closed: 1, held: 1, backportsOpened: 1 });
+    const [input] = created(mutations);
+    expect(input).toMatchObject({ parentId: "issue-1100" });
+    expect(String(input.description)).toContain("- **Dependabot alerts:** #1100");
+    expect(closedIds(mutations)).toEqual(["issue-1005"]);
+  });
+
+  test("a canceled sub-ticket without a parent is not recreated", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: null },
+      backports: [[backport({ state: CANCELED, parent: null })]],
+    });
+
+    expect(await reconcile([alert()])).toEqual(newCounts());
+    expect(mutations).toHaveLength(0);
+  });
+
+  test("the reconcile pass looks up Dependabot tickets including archived ones", async () => {
+    stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[backport()]] });
+
+    await reconcile([alert()]);
+
+    expect(lookups).toEqual([
+      expect.objectContaining({ prefix: "[Dependabot #1005]", includeArchived: true }),
+    ]);
   });
 
   test("a clean branch closes the open sub-ticket first, then the ticket", async () => {

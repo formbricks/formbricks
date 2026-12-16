@@ -200,6 +200,14 @@ function advisoryLine(alert, hold) {
   return `- **Advisory covers:** ${parts.join("; ")}`;
 }
 
+// The Dependabot alert numbers a backport ticket was created for, read back from its description. The
+// gate keys "a person already decided" on these, not on the ticket's parent: a closed backport must not
+// stand in for a later advisory on the same package, and a backport without a parent is still decided.
+export function backportAlertNumbers(description) {
+  const line = /Dependabot alerts:\*\*([^\n]*)/.exec(description ?? "")?.[1] ?? "";
+  return (line.match(/\d+/g) ?? []).map(Number);
+}
+
 export function backportDescription(alert, hold, parent, alertNumbers = [alert.number]) {
   const vuln = alert.security_vulnerability ?? {};
   const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
@@ -208,7 +216,7 @@ export function backportDescription(alert, hold, parent, alertNumbers = [alert.n
     `Hygiene backport for ${parentLink}: the Dependabot alert is fixed on \`main\`, but \`${hold.branch}\` (latest release ${hold.tag}) still resolves a vulnerable version.`,
     "",
     `- **Package:** \`${hold.pkg}\``,
-    alertNumbers.length > 1 ? `- **Dependabot alerts:** #${alertNumbers.join(", #")}` : null,
+    `- **Dependabot alerts:** #${alertNumbers.join(", #")}`,
     `- **Still resolved on \`${hold.branch}\`:** ${versions}`,
     advisoryLine(alert, hold),
     `- **Upstream severity:** ${vuln.severity}`,
@@ -216,9 +224,7 @@ export function backportDescription(alert, hold, parent, alertNumbers = [alert.n
     `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`,
     "",
     `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; the Dependabot tickets it holds then close too.`,
-  ]
-    .filter((line) => line !== null)
-    .join("\n");
+  ].join("\n");
 }
 
 async function githubRequest(token, path, accept = "application/vnd.github+json") {
