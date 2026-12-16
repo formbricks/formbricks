@@ -11,8 +11,8 @@ export const requireAnyOfOpenApiMeta = (fields: readonly string[]) => ({
  * The `workspaceId` field of a v2 request body and its deprecated `environmentId` alias. Each is optional
  * on its own; pair them with `refineWorkspaceIdOrAlias` and `workspaceIdOrAliasOpenApiMeta`.
  *
- * The alias is a plain string: bodies stripped it before it was documented, so an unused alias beside a
- * valid `workspaceId` must not start failing validation. `resolveBodyIdsV2` looks up whichever ID wins.
+ * Bodies stripped the alias before it was documented, so no value of it may start failing validation: a
+ * non-string reads as absent. `resolveBodyIdsV2` has already looked up whichever ID wins.
  */
 export const workspaceIdOrAliasFields = {
   workspaceId: z
@@ -21,7 +21,7 @@ export const workspaceIdOrAliasFields = {
     .describe(
       "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
     ),
-  environmentId: z.string().optional().meta({
+  environmentId: z.string().optional().catch(undefined).meta({
     deprecated: true,
     description:
       "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present.",

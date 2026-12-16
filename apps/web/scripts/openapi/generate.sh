@@ -72,8 +72,8 @@ if ! enums_are_fresh; then
       generate_prisma_enums
     fi
     # Release it now, as the flock and Perl branches do, so a concurrent run need not wait for this build.
-    rm -f "$lock_file"
     shlock_acquired=0
+    rm -f "$lock_file"
   elif command -v perl >/dev/null 2>&1; then
     (
       cd "$PROJECT_ROOT/packages/database"

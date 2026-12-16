@@ -23,8 +23,20 @@ describe("refineWorkspaceIdOrAlias", () => {
       "a valid workspaceId beside a malformed alias",
       { workspaceId: "clxx1234567890abcdefghijk", environmentId: "Env-1" },
     ],
+    [
+      "a valid workspaceId beside a null alias",
+      { workspaceId: "clxx1234567890abcdefghijk", environmentId: null },
+    ],
+    [
+      "a valid workspaceId beside a numeric alias",
+      { workspaceId: "clxx1234567890abcdefghijk", environmentId: 7 },
+    ],
   ])("accepts %s", (_, body) => {
     expect(ZBody.safeParse(body).success).toBe(true);
+  });
+
+  test("rejects a body whose only ID is a non-string alias", () => {
+    expect(ZBody.safeParse({ environmentId: null }).success).toBe(false);
   });
 
   test("rejects a body with neither, on workspaceId", () => {
