@@ -32,7 +32,7 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   getOrganizationWorkspacesLimit: vi.fn(async () => 3),
 }));
 
-const SECRETS = ["cus_viewer_secret", "sub_viewer_secret", "price_viewer_secret", "987654"];
+const SECRETS = ["cus_viewer_secret", "sub_viewer_secret", "evt_viewer_secret", "987654"];
 
 let organizationId = "";
 let viewerId = "";
@@ -48,7 +48,7 @@ beforeAll(async () => {
           stripeCustomerId: SECRETS[0],
           limits: { workspaces: 7, monthly: { responses: 987_654, workflowRuns: null } },
           usageCycleAnchor: new Date("2026-01-01"),
-          stripe: { subscriptionId: SECRETS[1], priceId: SECRETS[2] },
+          stripe: { subscriptionId: SECRETS[1], lastSyncedEventId: SECRETS[2] },
         },
       },
     },

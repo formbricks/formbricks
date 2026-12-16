@@ -37,7 +37,7 @@ test.describe("Integrations", () => {
           },
           data: [
             {
-              createdAt: new Date().toISOString(),
+              createdAt: new Date(),
               elementIds: [],
               elements: "All questions",
               surveyId: survey.id,

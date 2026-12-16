@@ -735,6 +735,18 @@ const getIsQuotasEnabledForWorkspace = async (workspaceId: string): Promise<bool
   return organization ? getIsQuotasEnabled(organization.id) : false;
 };
 
+/**
+ * ENG-6934: the blocks to sync into the quotas' matrix conditions, or undefined when the save writes no
+ * matrix element or the workspace isn't licensed for quotas. Resolved outside the transaction.
+ */
+const blocksNeedingQuotaMatrixSync = async (
+  blocks: unknown,
+  workspaceId: string
+): Promise<readonly unknown[] | undefined> =>
+  Array.isArray(blocks) && hasMatrixElement(blocks) && (await getIsQuotasEnabledForWorkspace(workspaceId))
+    ? blocks
+    : undefined;
+
 /** Every segment id named by a (possibly half-built) filter tree, read without assuming its shape. */
 const collectReferencedSegmentIds = (node: unknown, found: Set<string> = new Set()): Set<string> => {
   // Iterative: the draft save bounds the tree's arrays, but not a chain of `resource` objects, and a
@@ -1550,12 +1562,7 @@ export const updateSurveyInternal = async (
 
     data = buildSurveyWriteData({ data, updatedSurvey, currentSurvey, customCssWrite });
 
-    // ENG-6934: the quotas' matrix conditions follow a row or column reorder only where quotas are
-    // licensed, as every other quota write is. The license is resolved here, outside the transaction.
-    const syncsQuotaMatrix =
-      Array.isArray(data.blocks) &&
-      hasMatrixElement(data.blocks) &&
-      (await getIsQuotasEnabledForWorkspace(currentSurvey.workspaceId));
+    const quotaMatrixBlocks = await blocksNeedingQuotaMatrixSync(data.blocks, currentSurvey.workspaceId);
 
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {
@@ -1609,7 +1616,7 @@ export const updateSurveyInternal = async (
         await runSegmentWriteIn("afterSurveyRow", segmentWrite, tx);
 
         // ENG-6934: the quotas' matrix conditions follow a row or column reorder, as the blocks' do.
-        if (syncsQuotaMatrix) await syncQuotaMatrixConditions(tx, surveyId, data.blocks);
+        if (quotaMatrixBlocks) await syncQuotaMatrixConditions(tx, surveyId, quotaMatrixBlocks);
 
         // ENG-1978: write the saved fields into the EmbeddedData tables in the same transaction, so a
         // survey never commits without them. ENG-2412: from the PAYLOAD — the rows are the only place

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { resetDb } from "@/integration/reset-db";
 import { SurveyLinkedCreativesError } from "@/modules/ee/creatives/lib/linked-creatives";
 import { lockDestinationSurvey } from "@/modules/ee/creatives/lib/repository";
@@ -183,7 +184,7 @@ describe("deleting a survey's invites in batches (real Postgres)", () => {
                 elements: [
                   {
                     id: "upload",
-                    type: "fileUpload",
+                    type: TSurveyElementTypeEnum.FileUpload,
                     headline: { default: "Your receipt" },
                     required: false,
                     allowMultipleFiles: true,

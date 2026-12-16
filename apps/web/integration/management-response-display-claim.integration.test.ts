@@ -24,7 +24,7 @@ const seed = async () => {
     data: {
       name: "ENG-2241 org",
       // The v2 create refuses an organization without a billing row.
-      billing: { create: { limits: { projects: null, monthly: { responses: null, miu: null } } } },
+      billing: { create: { limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } } } },
     },
   });
   const { workspaceId } = await createWorkspaceWithContactDirectory(organization.id, "ENG-2241 workspace");
