@@ -228,10 +228,10 @@ describe("@formbricks/cache factory", () => {
       const results = await Promise.all(promises);
 
       // All should succeed and return the same instance
-      const instances = results.map((result) => (result.ok ? result.data : result.error));
-      expect(instances[0]).toBeInstanceOf(CacheService);
-      expect(instances[1]).toBe(instances[0]);
-      expect(instances[2]).toBe(instances[0]);
+      const services = results.map((result) => (result.ok ? result.data : result.error));
+      expect(services[0]).toBeInstanceOf(CacheService);
+      expect(services[1]).toBe(services[0]);
+      expect(services[2]).toBe(services[0]);
 
       // Only one client should have been created
       expect(mockCreateClient).toHaveBeenCalledTimes(1);

@@ -102,9 +102,11 @@ describe("Error types and utilities", () => {
         throw new CacheErrorClass(ErrorCode.CacheCorruptionError, "Data corrupted");
       }).toThrow("Data corrupted");
 
-      expect(() => {
+      const throwConnectionError = () => {
         throw new CacheErrorClass(ErrorCode.RedisConnectionError, "Connection failed");
-      }).toThrow(
+      };
+      expect(throwConnectionError).toThrow(CacheErrorClass);
+      expect(throwConnectionError).toThrow(
         expect.objectContaining({
           name: "CacheError",
           code: ErrorCode.RedisConnectionError,

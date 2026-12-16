@@ -246,7 +246,7 @@ describe("client.ts", () => {
 
       const result = createS3ClientFromEnv();
 
-      expect(result).toMatchObject({ ok: false, error: { code: "s3_credentials_error" } });
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should handle empty endpoint URL", async () => {
@@ -288,7 +288,7 @@ describe("client.ts", () => {
 
       const result = createS3ClientFromEnv();
 
-      expect(result).toMatchObject({ ok: false, error: { code: "unknown" } });
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
   });
 
