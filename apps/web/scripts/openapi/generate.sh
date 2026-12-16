@@ -90,7 +90,9 @@ if ! enums_are_fresh; then
         flock($fh, LOCK_EX) or die "cannot lock $lock: $!";
         if (!$fresh->()) {
           print "Generating Prisma enums used by the database zod schemas...\n";
-          system(@ARGV) == 0 or exit($? >> 8);
+          system(@ARGV);
+          # A child killed by a signal has a zero exit code; report it the way sh does (128 + signal).
+          exit($? == -1 ? 127 : ($? & 127) ? 128 + ($? & 127) : $? >> 8) if $?;
         }
       ' "$lock_file" pnpm generate
     )
