@@ -75,6 +75,40 @@ const getSkippedRowMessage = (issue: TSurveyImportIssue, t: TTranslate): string 
     : t("workspace.surveys.import.issues.unknown");
 };
 
+/** A question's file label and option codes that did not become its codes, and the codes they got. */
+const getCodeNotKeptMessage = (issue: TSurveyImportIssue, t: TTranslate): string => {
+  const parts: string[] = [];
+  const label = param(issue, "label");
+  if (issue.params?.count !== undefined) {
+    parts.push(
+      t("workspace.surveys.import.issues.code_not_kept_invalid_many", {
+        count: count(issue),
+        label,
+        code: param(issue, "code"),
+      })
+    );
+  } else if (label) {
+    const values = { label, code: param(issue, "code") };
+    parts.push(
+      param(issue, "cause") === "taken"
+        ? t("workspace.surveys.import.issues.code_not_kept_taken", values)
+        : t("workspace.surveys.import.issues.code_not_kept_invalid", values)
+    );
+  }
+  const optionValues = param(issue, "values");
+  if (optionValues) {
+    const codes = param(issue, "codes");
+    const values = { values: optionValues, codes };
+    // Counted by the codes given: unlike the file's own values, they never hold a comma.
+    parts.push(
+      codes.includes(", ")
+        ? t("workspace.surveys.import.issues.answer_codes_not_kept", values)
+        : t("workspace.surveys.import.issues.answer_code_not_kept", values)
+    );
+  }
+  return parts.length > 0 ? parts.join(" ") : t("workspace.surveys.import.issues.unknown");
+};
+
 /**
  * One report line per code, in the user's language. Literal `t()` calls per code, so the translation
  * scanner sees every key; typed over every code, so a new code fails the build until it has a line.
@@ -128,6 +162,7 @@ const ISSUE_MESSAGES: Record<
       to: param(issue, "to"),
     }),
   ending_added: (_issue, t) => t("workspace.surveys.import.issues.ending_added"),
+  code_not_kept: (issue, t) => getCodeNotKeptMessage(issue, t),
   ending_not_translated: (issue, t) =>
     t("workspace.surveys.import.issues.ending_not_translated", {
       languages: param(issue, "languages"),

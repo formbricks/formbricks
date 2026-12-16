@@ -185,6 +185,37 @@ const collectElements = (blocks: readonly unknown[]): TCodedElement[] => {
   return elements;
 };
 
+/** How many characters of a headline a message quotes. */
+export const HEADLINE_START_CHARS = 24;
+/** How much of a headline is read for that: bounds the tag stripping on any input. */
+const MAX_HEADLINE_READ_CHARS = 2_000;
+
+/**
+ * The first words of a text as a reader sees it, cut to `HEADLINE_START_CHARS` with `…`. Tags are
+ * stripped crudely: this module stays free of an HTML parser.
+ */
+export const textStart = (text: string): string => {
+  const plain = text
+    .slice(0, MAX_HEADLINE_READ_CHARS)
+    .replaceAll(/<[^>]*>/g, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  return plain.length > HEADLINE_START_CHARS ? `${plain.slice(0, HEADLINE_START_CHARS).trimEnd()}…` : plain;
+};
+
+/** A question as an author knows it: its code (its ID while it has none) and the start of its headline. */
+const describeQuestion = (element: TCodedElement): string => {
+  const headline = element.raw.headline;
+  let text = "";
+  if (isRecord(headline)) {
+    const fallback = Object.values(headline).find((value): value is string => typeof value === "string");
+    text = typeof headline.default === "string" ? headline.default : (fallback ?? "");
+  }
+  const start = textStart(text);
+  const name = element.code ?? element.id;
+  return start ? `${name} ("${start}")` : name;
+};
+
 const validateAnswerCodes = (element: TCodedElement): TCodeIssue[] => {
   const issues: TCodeIssue[] = [];
   for (const { key, noun } of OPTION_LISTS) {
@@ -378,7 +409,7 @@ export const validateSurveyCodes = ({ blocks, embeddedDataNames = [] }: TSurveyC
             path,
             value,
             clashesWith: otherId.id,
-            message: `Question code "${value}" is already used by the Question ID of question "${otherId.id}".`,
+            message: `Question code "${value}" is already used as the Question ID of ${describeQuestion(elements[otherId.elementIndexInList])}.`,
           });
         }
         if (first === undefined) firstUse.set(lowered, element.id);

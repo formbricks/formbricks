@@ -3,6 +3,7 @@ import { SurveyImportInputError } from "../core/errors";
 import { OBJECT_MEMBER_NAMES } from "../core/id-registry";
 import { SURVEY_IMPORT_MAX_OPTIONS_PER_QUESTION, SURVEY_IMPORT_MAX_TEXT_CHARS } from "../limits";
 import { loadQsfFixture } from "./__fixtures__/load-fixture";
+import { buildRecodedQsf } from "./__fixtures__/question-codes";
 import { normalizeQualtricsLanguageCode } from "./language-codes";
 import {
   QSF_MAX_BLOCKS,
@@ -702,5 +703,35 @@ describe("readQsf", () => {
       }
       expect(keys.every((key) => /^[tcabs]\d+$/.test(key))).toBe(true);
     });
+  });
+});
+
+describe("readQsf: RecodeValues (ENG-8078)", () => {
+  test("reads each option's recode by its Qualtrics id: a matrix's scale points, any other question's choices", () => {
+    const survey = readQsf(JSON.parse(JSON.stringify(buildRecodedQsf())) as Record<string, unknown>);
+    const recodes = (ref: string, list: "choices" | "answers") =>
+      survey.questions.get(ref)?.[list].map((option) => option.recode);
+
+    // Ids 1, 2, 4, 5, 6: keyed by id, so the gap does not shift any value.
+    expect(recodes("QID1", "choices")).toEqual(["1", "2", "4", "-99", "99"]);
+    expect(recodes("QID4", "answers")).toEqual(["5", "3", "1"]);
+    expect(recodes("QID4", "choices")).toEqual([undefined, undefined]);
+  });
+
+  test("reads only the file's own recodes, cut short, and none that is not a string or a number", () => {
+    const qsf = buildRecodedQsf();
+    const elements = qsf.SurveyElements as { Payload?: Record<string, unknown> }[];
+    const payload = elements[0].Payload as Record<string, unknown>;
+    payload.RecodeValues = { "1": { nested: true }, "2": 7, "4": "x".repeat(500) };
+
+    const survey = readQsf(JSON.parse(JSON.stringify(qsf)) as Record<string, unknown>);
+
+    expect(survey.questions.get("QID1")?.choices.map((option) => option.recode)).toEqual([
+      undefined,
+      "7",
+      "x".repeat(64),
+      undefined,
+      undefined,
+    ]);
   });
 });

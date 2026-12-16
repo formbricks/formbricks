@@ -188,7 +188,28 @@ describe("validateSurveyCodes", () => {
       expect.objectContaining({
         kind: "clashes_question_id",
         clashesWith: "Q2",
-        message: 'Question code "q2" is already used by the Question ID of question "Q2".',
+        message: 'Question code "q2" is already used as the Question ID of Q2 ("Q2").',
+      }),
+    ]);
+  });
+
+  test("the Question ID clash names the other question by its code and the start of its headline", () => {
+    const issues = validateSurveyCodes({
+      blocks: [
+        block(
+          element("a", { code: "q1f" }),
+          element("Q1F", {
+            code: "q9",
+            headline: { default: "<p>How often do you <b>visit</b> our store?</p>" },
+          })
+        ),
+      ],
+    });
+    expect(issues).toEqual([
+      expect.objectContaining({
+        kind: "clashes_question_id",
+        message:
+          'Question code "q1f" is already used as the Question ID of q9 ("How often do you visit o…").',
       }),
     ]);
   });

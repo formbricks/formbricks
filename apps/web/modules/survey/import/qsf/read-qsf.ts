@@ -76,6 +76,8 @@ const MAX_URL_CHARS = 2_000;
 /** A message library reference (`MS_…`) is an id, never longer than this. */
 const MAX_MESSAGE_REF_CHARS = 64;
 const MESSAGE_REF_PATTERN = /^MS_[A-Za-z0-9]+$/;
+/** Longest recode value kept: a longer one can't be an answer code anyway. */
+const MAX_RECODE_CHARS = 64;
 /** Longest number read from a string: a 15 MB numeric string is not a slider bound. */
 const MAX_NUMBER_CHARS = 32;
 
@@ -742,6 +744,10 @@ class QsfReader {
       str(own(payload, "QuestionText")) ?? raw.secondaryAttribute ?? ""
     );
 
+    // Qualtrics keys a matrix's `RecodeValues` by its scale points (`Answers`), any other question's by
+    // its `Choices`. A matrix's statements are named by `ChoiceDataExportTags`, which is not read.
+    const recodes = ownRecord(payload, "RecodeValues");
+    const recodesAnswers = token(own(payload, "QuestionType")) === "Matrix";
     const choiceKeys = new Map<string, TQsfTextKey>();
     const choices = this.readOptions(
       ref,
@@ -750,7 +756,8 @@ class QsfReader {
       "Choices",
       "ChoiceOrder",
       "c",
-      choiceKeys
+      choiceKeys,
+      recodesAnswers ? null : recodes
     );
     const answerKeys = new Map<string, TQsfTextKey>();
     const answers = this.readOptions(
@@ -760,7 +767,8 @@ class QsfReader {
       "Answers",
       "AnswerOrder",
       "a",
-      answerKeys
+      answerKeys,
+      recodesAnswers ? recodes : null
     );
     this.choiceKeysByRef.set(ref, choiceKeys);
     this.readTranslations(raw.elementIndex, payload, textKey, choiceKeys, answerKeys);
@@ -799,7 +807,8 @@ class QsfReader {
     mapKey: "Choices" | "Answers",
     orderKey: "ChoiceOrder" | "AnswerOrder",
     keyPrefix: "c" | "a",
-    keysById: Map<string, TQsfTextKey>
+    keysById: Map<string, TQsfTextKey>,
+    recodes: TRecord | null
   ): TQsfOption[] {
     const records = ownRecord(payload, mapKey);
     if (!records) return [];
@@ -827,10 +836,12 @@ class QsfReader {
       const option = isRecord(record) ? record : {};
       const key = this.addText(keyPrefix, "plain", ref, str(own(option, "Display")) ?? "");
       keysById.set(id, key);
+      const recode = recodes ? str(own(recodes, id)) : null;
       options.push({
         key,
         textEntry: isTrue(own(option, "TextEntry")),
         exclusive: isTrue(own(option, "ExclusiveAnswer")),
+        ...(recode === null ? {} : { recode: trimmedHead(recode, MAX_RECODE_CHARS) }),
       });
     }
     return options;

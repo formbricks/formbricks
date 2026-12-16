@@ -1,7 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { ZEndingCardUrl } from "@formbricks/types/common";
 import { toSafeIdentifier } from "@formbricks/types/safe-identifier";
-import { fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import type { TSurveyLanguage } from "@formbricks/types/surveys/types";
 import { getTextContent, validateId } from "@formbricks/types/surveys/validation";
 import { disambiguateLabels } from "../core/choice-labels";
@@ -17,6 +16,7 @@ import type {
 } from "../core/draft";
 import { createSlicer } from "../core/event-loop";
 import { SurveyImportIdRegistry, findFreeSuffixedName, isObjectMemberName } from "../core/id-registry";
+import { type TImportCodeSource, applyImportCodes } from "../core/import-codes";
 import { languageSettingsFor } from "../core/language-settings";
 import { type TSurveyImportPipelineIssue, joinOptionNames } from "../core/report";
 import { type TSanitizedTexts, sanitizeName } from "../core/sanitize-text";
@@ -29,9 +29,9 @@ import type { TQsfQuestion, TQsfSurvey, TQsfTextKey } from "./qsf-model";
  * The assembly (ENG-3654): the checked plan and the sanitized texts become the draft the dialog sends
  * to `POST /api/v3/surveys` — the locale-keyed request shape, not the internal `default` key.
  *
- * Every text is copied by key from the file; the plan only says where. Ids are the import's own:
- * element ids from export tags through `SurveyImportIdRegistry`, every choice, row, column, block and
- * ending id from `createId()`. Nothing from the plan or the file becomes a URL except the end-of-survey redirect,
+ * Every text is copied by key from the file; the plan only says where. Ids are the import's own and
+ * random: element ids from `SurveyImportIdRegistry`, every choice, row, column, block and ending id from
+ * `createId()`. Export tags become question codes and `RecodeValues` answer codes (ADR 0106). Nothing from the plan or the file becomes a URL except the end-of-survey redirect,
  * and only when the organization's plan allows external URLs.
  */
 
@@ -143,6 +143,8 @@ class QsfAssembler {
   private readonly elementIdByRef = new Map<string, string>();
   private readonly blockIndexByRef = new Map<string, number>();
   private hiddenFieldIdByName = new Map<string, string>();
+  /** What the file says about each element's codes, by element id. */
+  private readonly codeSources = new Map<string, TImportCodeSource>();
 
   constructor(private readonly params: TAssembleQsfDraftParams) {
     const { survey } = params;
@@ -186,7 +188,7 @@ class QsfAssembler {
       for (const ref of block.refs) {
         const question = survey.questions.get(ref);
         if (!question) continue;
-        this.elementIdByRef.set(ref, registry.claim(question.exportTag, ref));
+        this.elementIdByRef.set(ref, registry.next());
         this.blockIndexByRef.set(ref, blockIndex);
       }
     });
@@ -232,6 +234,12 @@ class QsfAssembler {
       default: index === 0,
       enabled: !this.missingCounts.has(code),
     }));
+    // ENG-6782: an imported survey is never coded halfway.
+    const coded = applyImportCodes(blocks, {
+      embeddedDataNames: hidden.fieldIds,
+      sources: this.codeSources,
+    });
+    this.issues.push(...coded.issues);
 
     return {
       document: {
@@ -241,8 +249,7 @@ class QsfAssembler {
         status: "draft",
         defaultLanguage: survey.defaultLanguage,
         languages,
-        // ENG-6782: an imported survey is never coded halfway.
-        blocks: fillMissingCodes(blocks, hidden.fieldIds),
+        blocks: coded.blocks,
         endings,
         hiddenFields: { enabled: hidden.fieldIds.length > 0, fieldIds: hidden.fieldIds },
         ...languageSettingsFor(languages.filter((language) => language.enabled).length),
@@ -383,7 +390,26 @@ class QsfAssembler {
       return items;
     };
 
-    const element = this.buildTyped(question, planned, base, options, piped);
+    const answerCodes = new Map<string, string>();
+    const recodeByKey = new Map<TQsfTextKey, string>();
+    for (const option of [...question.choices, ...question.answers]) {
+      if (option.recode !== undefined) recodeByKey.set(option.key, option.recode);
+    }
+    const keepRecodes = (items: readonly TDraftChoice[], keys: readonly TQsfTextKey[]) => {
+      items.forEach((item, index) => {
+        const recode = recodeByKey.get(keys[index]);
+        if (recode !== undefined) answerCodes.set(item.id, recode);
+      });
+    };
+
+    const element = this.buildTyped(question, planned, base, options, piped, keepRecodes);
+    this.codeSources.set(base.id, {
+      questionRef: question.ref,
+      questionTag: tag,
+      // A question with no export tag reads as its QID, which is no label of the file's.
+      label: tag === question.ref ? null : tag,
+      answerCodes,
+    });
     if (planned.leftOut.length > 0) {
       this.issues.push({
         code: "options_left_out",
@@ -437,7 +463,9 @@ class QsfAssembler {
     planned: TQsfPlannedQuestion,
     base: TDraftElementBase,
     options: (keys: TQsfTextKey[]) => TDraftChoice[],
-    piped: { removed: number }
+    piped: { removed: number },
+    /** Notes each option's `RecodeValues` entry, by the text keys the options were built from. */
+    keepRecodes: (items: readonly TDraftChoice[], keys: readonly TQsfTextKey[]) => void
   ): TSurveyImportDraftElement {
     switch (planned.type) {
       case "openText":
@@ -459,6 +487,10 @@ class QsfAssembler {
           const role = ordered[index].special;
           return role ? { ...choice, id: role } : choice;
         });
+        keepRecodes(
+          choices,
+          ordered.map((choice) => choice.key)
+        );
         return {
           ...base,
           type: planned.type,
@@ -467,21 +499,17 @@ class QsfAssembler {
           displayType: question.selector === "DL" ? "dropdown" : "list",
         };
       }
-      case "ranking":
-        return {
-          ...base,
-          type: "ranking",
-          choices: options(planned.choices.map((choice) => choice.key)),
-          shuffleOption: question.randomized ? "all" : "none",
-        };
-      case "matrix":
-        return {
-          ...base,
-          type: "matrix",
-          rows: options(planned.rows),
-          columns: options(planned.columns),
-          shuffleOption: "none",
-        };
+      case "ranking": {
+        const keys = planned.choices.map((choice) => choice.key);
+        const choices = options(keys);
+        keepRecodes(choices, keys);
+        return { ...base, type: "ranking", choices, shuffleOption: question.randomized ? "all" : "none" };
+      }
+      case "matrix": {
+        const columns = options(planned.columns);
+        keepRecodes(columns, planned.columns);
+        return { ...base, type: "matrix", rows: options(planned.rows), columns, shuffleOption: "none" };
+      }
       case "nps":
         return { ...base, type: "nps", isColorCodingEnabled: false };
       case "rating":
