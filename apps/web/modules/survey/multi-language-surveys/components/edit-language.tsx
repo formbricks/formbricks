@@ -332,6 +332,9 @@ export function EditLanguage({ workspace, locale, isReadOnly }: EditLanguageProp
         {languageOptions.length > 0 && (
           <div className="flex w-full max-w-sm flex-col gap-y-2 pt-2">
             <Label htmlFor="defaultSurveyLanguage">{t("workspace.languages.default_survey_language")}</Label>
+            <p className="text-xs text-slate-500">
+              {t("workspace.languages.default_survey_language_description")}
+            </p>
             <Select
               disabled={!isEditing}
               onValueChange={setDefaultLanguage}
@@ -352,9 +355,6 @@ export function EditLanguage({ workspace, locale, isReadOnly }: EditLanguageProp
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-sm text-slate-500">
-              {t("workspace.languages.default_survey_language_description")}
-            </p>
           </div>
         )}
       </div>
@@ -385,7 +385,8 @@ export function EditLanguage({ workspace, locale, isReadOnly }: EditLanguageProp
           setConfirmationModal((prev) => ({ ...prev, isOpen: !prev.isOpen }));
         }}
         body={confirmationModal.text}
-        title={t("workspace.languages.remove_language")}
+        title={t("workspace.languages.remove_language_question")}
+        buttonVariant="destructive"
       />
     </div>
   );
@@ -405,7 +406,7 @@ const EditSaveButtons: React.FC<{
       <Button onClick={onSave} size="sm" disabled={disabled || isSaving} loading={isSaving}>
         {t("common.save_changes")}
       </Button>
-      <Button onClick={onCancel} size="sm" variant="ghost" disabled={disabled || isSaving}>
+      <Button onClick={onCancel} size="sm" variant="secondary" disabled={disabled || isSaving}>
         {t("common.cancel")}
       </Button>
     </div>

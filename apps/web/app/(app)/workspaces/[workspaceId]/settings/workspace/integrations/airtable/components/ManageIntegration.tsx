@@ -182,7 +182,7 @@ export const ManageIntegration = ({
       <DeleteDialog
         open={isDeleteIntegrationModalOpen}
         setOpen={setIsDeleteIntegrationModalOpen}
-        deleteWhat={t("workspace.integrations.airtable.airtable_integration")}
+        deleteWhat={t("common.mid_sentence.integration")}
         onDelete={handleDeleteIntegration}
         text={t("workspace.integrations.delete_integration_confirmation")}
         isDeleting={isDeleting}

@@ -201,6 +201,8 @@ const setNonce = (nonce: string | undefined): void => {
 const setAppearance = (appearance: Appearance.TAppearance): void => {
   if (!Appearance.setAppearance(appearance)) {
     console.warn(
+      // A plain-JS caller can pass anything here, and a template literal throws on a Symbol.
+      // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- public SDK input, not checked by TS
       `🧱 Formbricks - Warning: Unknown appearance "${String(appearance)}", keeping the current one`
     );
     return;

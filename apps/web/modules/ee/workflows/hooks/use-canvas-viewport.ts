@@ -96,6 +96,7 @@ export const useCanvasViewport = ({
     if (!openNodeId) return;
     const timeoutHandle = setTimeout(() => revealNode(openNodeId), INSPECTOR_RESIZE_SETTLE_MS);
     return () => clearTimeout(timeoutHandle);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- opening or closing the panel is a trigger to reveal the step again
   }, [openNodeId, isInspectorVisible, revealNode]);
 
   const handleFitView = useCallback(() => refitViewport(motionMs(FIT_MS)), [refitViewport]);

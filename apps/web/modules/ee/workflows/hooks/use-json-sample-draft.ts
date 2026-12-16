@@ -37,7 +37,13 @@ export const useJsonSampleDraft = (saveSample: TSaveJsonSample) => {
     saveTimer.current = null;
   };
 
-  useEffect(() => cancelPendingSave, []);
+  // Unmounting drops a save still waiting on its timer.
+  useEffect(
+    () => () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    },
+    []
+  );
 
   /** Saves a sample chosen outside the editor; the editor then shows it as stored. */
   const save = (payload: Record<string, unknown>, onSaved?: () => void) => {

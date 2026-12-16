@@ -66,6 +66,7 @@ export const WorkspaceBreadcrumb = ({
   // Get current workspace name from context OR prop
   // Context is preferred, but prop is fallback for pages without EnvironmentContextWrapper
   const { workspace: currentWorkspace } = useWorkspace();
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the next source
   const workspaceName = currentWorkspace?.name || currentWorkspaceName || "";
 
   const workspaceSwitcher = useWorkspaceSwitcherData(currentOrganizationId, {
@@ -90,7 +91,7 @@ export const WorkspaceBreadcrumb = ({
     const errorMessage = `Workspace not found for workspace id: ${currentWorkspaceId}`;
     logger.error(errorMessage);
     Sentry.captureException(new Error(errorMessage));
-    return;
+    return null;
   }
 
   const handleWorkspaceChange = (workspaceId: string) => {

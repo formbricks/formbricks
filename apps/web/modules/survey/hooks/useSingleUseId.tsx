@@ -21,7 +21,7 @@ export const useSingleUseId = (survey: TSurvey | TSurveyList, isReadOnly: boolea
     try {
       const [link] = await generateSingleUseLinks({
         surveyId: survey.id,
-        isEncrypted: Boolean(survey.singleUse?.isEncrypted),
+        isEncrypted: survey.singleUse?.isEncrypted,
         count: 1,
       });
       setSingleUseLinkParams(link);

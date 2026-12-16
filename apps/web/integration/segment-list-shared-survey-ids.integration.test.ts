@@ -44,7 +44,10 @@ const createSurvey = async (workspaceId: string, extra: Record<string, unknown> 
     })
   ).id;
 
-const listFrom = async (workspaceId: string) => {
+/** The part of a listed segment these tests read: a survey filter's ids. */
+type TSegmentRow = { filters: { resource: { value: { surveyIds: string[] } } }[] };
+
+const listFrom = async (workspaceId: string): Promise<TSegmentRow[]> => {
   vi.mocked(requireV3ContactDirectoryContents).mockResolvedValue({
     contactDirectoryId: directoryD,
     organizationId,
@@ -59,7 +62,8 @@ const listFrom = async (workspaceId: string) => {
     instance: "/api/v3/segments",
   });
   expect(response.status).toBe(200);
-  return (await response.json()).data;
+  const body = (await response.json()) as { data: TSegmentRow[] };
+  return body.data;
 };
 
 beforeEach(async () => {
@@ -110,6 +114,8 @@ describe("survey ids in a shared segment's filters, listed by a reader of the ot
   test("keep the other workspace's survey, drop a hidden own survey and another directory's", async () => {
     const [segment] = await listFrom(workspaceB);
 
-    expect([...segment.filters[0].resource.value.surveyIds].sort()).toEqual([surveys.a, surveys.b].sort());
+    expect([...segment.filters[0].resource.value.surveyIds].sort((a, b) => a.localeCompare(b))).toEqual(
+      [surveys.a, surveys.b].sort((a, b) => a.localeCompare(b))
+    );
   });
 });

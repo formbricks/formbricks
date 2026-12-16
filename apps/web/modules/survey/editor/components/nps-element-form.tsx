@@ -29,7 +29,7 @@ export const NPSElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: NPSElementFormProps): JSX.Element => {
   const { t } = useTranslation();

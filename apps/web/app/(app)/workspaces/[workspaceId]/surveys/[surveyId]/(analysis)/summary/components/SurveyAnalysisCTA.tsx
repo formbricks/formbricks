@@ -11,7 +11,7 @@ import { useWorkspaceContext } from "@/app/(app)/workspaces/[workspaceId]/contex
 import { useResponseFilter } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/response-filter-context";
 import { SuccessMessage } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/SuccessMessage";
 import { ShareSurveyModal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/share-survey-modal";
-import { SurveyStatusDropdown } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/SurveyStatusDropdown";
+import { SurveyStatusAction } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/SurveyStatusAction";
 import { useSurvey } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/context/survey-context";
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
@@ -287,7 +287,7 @@ export const SurveyAnalysisCTA = ({
   return (
     <div className="ms-auto hidden max-w-full flex-wrap items-center justify-end gap-1.5 sm:flex">
       {!isReadOnly && (appSetupCompleted || survey.type === "link") && survey.status !== "draft" && (
-        <SurveyStatusDropdown />
+        <SurveyStatusAction />
       )}
 
       <IconBar actions={iconActions} />

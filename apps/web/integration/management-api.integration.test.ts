@@ -26,15 +26,17 @@ import { POST as createV2Contact } from "@/modules/ee/contacts/api/v2/management
  * settings dialog.
  */
 
+type TResolveCallback = (error: NodeJS.ErrnoException | null, addresses: string[]) => void;
+
 // Only external DNS is deterministic: URL parsing and private-address rejection still run normally.
 vi.mock("node:dns", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:dns")>();
+  const actual = await importOriginal<typeof import("node:dns") & { default: typeof import("node:dns") }>();
   return {
     ...actual,
     default: {
       ...actual.default,
-      resolve: vi.fn((_host, callback) => callback(null, ["93.184.216.34"])),
-      resolve6: vi.fn((_host, callback) => callback(null, [])),
+      resolve: vi.fn((_host: string, callback: TResolveCallback) => callback(null, ["93.184.216.34"])),
+      resolve6: vi.fn((_host: string, callback: TResolveCallback) => callback(null, [])),
     },
   };
 });
@@ -208,8 +210,11 @@ describe("API v1 legacy environmentId", () => {
 
     const surveys = await callRoute(listV1Surveys, { path: "/api/v1/management/surveys", apiKey });
     expect(surveys.status).toBe(200);
-    const listed = surveys.body.data.find((item: { id: string }) => item.id === survey.id);
+    const listed = (surveys.body.data as { id: string; environmentId: string }[]).find(
+      (item) => item.id === survey.id
+    );
     expect(listed).toMatchObject({ workspaceId: owner.workspaceId, environmentId: expect.any(String) });
+    if (!listed) throw new Error("the created survey is not listed");
     expect(listed.environmentId).not.toBe("undefined");
     const environmentId: string = listed.environmentId;
 
@@ -231,7 +236,7 @@ describe("API v1 legacy environmentId", () => {
     const webhookId: string = created.body.data.id;
 
     const webhooks = await callRoute(listV1Webhooks, { path: "/api/v1/webhooks", apiKey });
-    expect(webhooks.body.data.find((item: { id: string }) => item.id === webhookId)).toMatchObject({
+    expect((webhooks.body.data as { id: string }[]).find((item) => item.id === webhookId)).toMatchObject({
       environmentId,
     });
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
+import type { TChartQuery } from "@formbricks/types/analysis";
 import {
   refuseUnlessFeedbackDatasetAccess,
   requireDashboardsAccess,
@@ -463,7 +464,7 @@ describe("updateV3Chart", () => {
   });
 
   test("keeps a relative range the stored query already had, however the editor normalized it, and only that", async () => {
-    const legacy = {
+    const legacy: TChartQuery = {
       measures: ["FeedbackRecords.count"],
       dimensions: ["FeedbackRecords.sourceType"],
       timeDimensions: [

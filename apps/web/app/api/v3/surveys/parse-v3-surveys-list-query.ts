@@ -11,6 +11,7 @@ import {
   ZSurveyType,
   ZSurveyVisibility,
 } from "@formbricks/types/surveys/types";
+import { readTrimmedQueryParam } from "@/app/api/v3/lib/query-params";
 import type { TSurveyVisibilityFilter } from "@/lib/survey/visibility/predicate";
 import { zPostgresText } from "@/lib/utils/postgres-text";
 import {
@@ -173,19 +174,20 @@ export function parseV3SurveysListQuery(searchParams: URLSearchParams): TV3Surve
   const raw = {
     workspaceId: searchParams.get("workspaceId"),
     limit: searchParams.get("limit") ?? undefined,
-    cursor: searchParams.get("cursor")?.trim() || undefined,
-    includeTotalCount: searchParams.get("includeTotalCount")?.trim() || undefined,
+    cursor: readTrimmedQueryParam(searchParams, "cursor"),
+    includeTotalCount: readTrimmedQueryParam(searchParams, "includeTotalCount"),
     [FILTER_NAME_CONTAINS_QUERY_PARAM]: searchParams.get(FILTER_NAME_CONTAINS_QUERY_PARAM) ?? undefined,
     [FILTER_STATUS_IN_QUERY_PARAM]: statusVals.length > 0 ? statusVals : undefined,
     [FILTER_TYPE_IN_QUERY_PARAM]: typeVals.length > 0 ? typeVals : undefined,
     [FILTER_VISIBILITY_IN_QUERY_PARAM]: visibilityVals.length > 0 ? visibilityVals : undefined,
     [FILTER_OWNER_IN_QUERY_PARAM]: ownerVals.length > 0 ? ownerVals : undefined,
-    [FILTER_SINGLE_USE_EQ_QUERY_PARAM]:
-      searchParams.get(FILTER_SINGLE_USE_EQ_QUERY_PARAM)?.trim() || undefined,
-    [FILTER_PIN_PROTECTED_EQ_QUERY_PARAM]:
-      searchParams.get(FILTER_PIN_PROTECTED_EQ_QUERY_PARAM)?.trim() || undefined,
-    sortBy: searchParams.get("sortBy")?.trim() || undefined,
-    view: searchParams.get("view")?.trim() || undefined,
+    [FILTER_SINGLE_USE_EQ_QUERY_PARAM]: readTrimmedQueryParam(searchParams, FILTER_SINGLE_USE_EQ_QUERY_PARAM),
+    [FILTER_PIN_PROTECTED_EQ_QUERY_PARAM]: readTrimmedQueryParam(
+      searchParams,
+      FILTER_PIN_PROTECTED_EQ_QUERY_PARAM
+    ),
+    sortBy: readTrimmedQueryParam(searchParams, "sortBy"),
+    view: readTrimmedQueryParam(searchParams, "view"),
   };
 
   const result = ZV3SurveysListQuery.safeParse(raw);

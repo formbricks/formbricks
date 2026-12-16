@@ -2,7 +2,7 @@ import type { TActionJumpToBlock, TSurveyBlock, TSurveyBlockLogicAction } from "
 
 export const findBlocksWithCyclicLogic = (blocks: TSurveyBlock[]): string[] => {
   const visited: Record<string, boolean> = {};
-  const recStack: Record<string, boolean> = {};
+  const recStack: Partial<Record<string, boolean>> = {};
   const cyclicBlocks = new Set<string>();
 
   const isBlock = (id: string): boolean => blocks.some((b) => b.id === id);

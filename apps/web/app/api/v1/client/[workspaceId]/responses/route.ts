@@ -88,6 +88,8 @@ const validateResponse = (
       ),
     };
   }
+
+  return undefined;
 };
 
 /** The request body, or the 413 or 400 response that refuses it. */
@@ -189,6 +191,7 @@ const buildClientResponseMeta = async ({
   req: Request;
   requestHeaders: Headers;
 }): Promise<TResponseInput["meta"]> => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty User-Agent header reads as absent
   const userAgent = req.headers.get("user-agent") || undefined;
   const agent = new UAParser(userAgent);
 
@@ -209,7 +212,7 @@ const buildClientResponseMeta = async ({
     url: responseInputData?.meta?.url,
     userAgent: {
       browser: agent.getBrowser().name,
-      device: agent.getDevice().type || "desktop",
+      device: agent.getDevice().type ?? "desktop",
       os: agent.getOS().name,
     },
     country: country,

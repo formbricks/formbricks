@@ -35,6 +35,7 @@ export const createConditionHandlers = (
    * needn't offer the default, which is a question's.
    */
   handleLeftOperandChange: (condition: TGenericCondition, value: string, option?: TComboboxOption) => {
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty operand type is static too
     const leftOperand = { value, type: option?.meta?.type || "static", meta: option?.meta };
     const operator = getOperatorForField(
       config.getOperatorOptions({ ...condition, leftOperand, rightOperand: undefined }),
@@ -56,6 +57,7 @@ export const createConditionHandlers = (
     option?: TComboboxOption
   ) => {
     callbacks.onUpdateCondition(condition.id, {
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty operand type is static too
       rightOperand: { value, type: option?.meta?.type || "static" },
     });
   },

@@ -10,6 +10,7 @@ export const DEBUG_EVENT = "formbricks_debug" satisfies TFormbricksEventName;
 /** The host events: they reach `on()` subscribers and the dataLayer. Any other name SDK Core sends is internal. */
 const HOST_EVENTS: ReadonlySet<string> = new Set<TFormbricksEventName>([
   "formbricks_setup_successful",
+  "formbricks_setup_failed",
   "formbricks_action_tracked",
   "formbricks_survey_shown",
   "formbricks_response_submitted",
@@ -27,6 +28,7 @@ const EMPTY_DATALAYER_PAYLOAD: Record<string, null> = {
   responseId: null,
   finished: null,
   action: null,
+  reason: null,
 };
 
 const MAX_BUFFERED_DEBUG_EVENTS = 200;
@@ -35,6 +37,11 @@ type THandler = (payload: unknown) => void;
 
 const subscribers = new Map<string, Set<THandler>>();
 const debugBuffer: unknown[] = [];
+const SETUP_SUCCESSFUL_EVENT = "formbricks_setup_successful" satisfies TFormbricksEventName;
+const SETUP_FAILED_EVENT = "formbricks_setup_failed" satisfies TFormbricksEventName;
+// A tag or module that subscribes after setup is told right away. Cleared by a failed setup (a forced one
+// can take a finished setup back), so it always says the SDK is set up now.
+let setupSuccessfulPayload: unknown;
 
 // Host code: a throw there must never reach SDK Core's paths that sent the event.
 const callHandler = (event: string, handler: THandler, payload: unknown): void => {
@@ -45,9 +52,11 @@ const callHandler = (event: string, handler: THandler, payload: unknown): void =
   }
 };
 
-const notifySubscribers = (event: string, payload: unknown): void => {
-  // A snapshot: a handler that subscribes another one must not see it called for this same event.
-  for (const handler of [...(subscribers.get(event) ?? [])]) callHandler(event, handler, payload);
+// A snapshot: a handler subscribed while this event is being delivered must not see it called for it.
+const subscribersOf = (event: string): THandler[] => [...(subscribers.get(event) ?? [])];
+
+const notifySubscribers = (event: string, payload: unknown, recipients = subscribersOf(event)): void => {
+  for (const handler of recipients) callHandler(event, handler, payload);
 };
 
 export const offFormbricksEvent = <E extends TFormbricksEventName>(
@@ -62,7 +71,8 @@ export const offFormbricksEvent = <E extends TFormbricksEventName>(
 
 /**
  * Works before `setup()` and survives `logout()`. A `formbricks_debug` subscriber first gets what already
- * happened on the page, since the debug panel loads after setup has run. Returns the unsubscribe function.
+ * happened on the page, since the debug panel loads after setup has run, and a `formbricks_setup_successful`
+ * subscriber is called at once when setup already finished. Returns the unsubscribe function.
  */
 export const onFormbricksEvent = <E extends TFormbricksEventName>(
   event: E,
@@ -74,6 +84,9 @@ export const onFormbricksEvent = <E extends TFormbricksEventName>(
 
   if (event === DEBUG_EVENT) {
     for (const payload of [...debugBuffer]) callHandler(event, handler as THandler, payload);
+  }
+  if (event === SETUP_SUCCESSFUL_EVENT && setupSuccessfulPayload !== undefined) {
+    callHandler(event, handler as THandler, setupSuccessfulPayload);
   }
 
   return () => {
@@ -110,6 +123,10 @@ export const dispatchCoreEvent = (name: string, payload: unknown): void => {
     return;
   }
   if (!HOST_EVENTS.has(name)) return;
+  // Taken before the dataLayer push: a tag that subscribes from inside it gets the setup replay, not this too.
+  const recipients = subscribersOf(name);
+  if (name === SETUP_SUCCESSFUL_EVENT) setupSuccessfulPayload = payload;
+  if (name === SETUP_FAILED_EVENT) setupSuccessfulPayload = undefined;
   pushToDataLayer(name, payload);
-  notifySubscribers(name, payload);
+  notifySubscribers(name, payload, recipients);
 };

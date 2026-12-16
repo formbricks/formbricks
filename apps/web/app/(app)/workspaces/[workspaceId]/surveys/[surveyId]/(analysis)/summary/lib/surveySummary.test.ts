@@ -58,7 +58,7 @@ vi.mock("@/lib/display/service", () => ({
   getDisplayCountBySurveyId: vi.fn(),
 }));
 vi.mock("@/lib/i18n/utils", () => ({
-  getLocalizedValue: vi.fn((value, lang) => {
+  getLocalizedValue: vi.fn((value: Record<string, string> | undefined, lang: string) => {
     // Handle the case when value is undefined or null
     if (!value) return "";
     return value[lang] || value.default || "";

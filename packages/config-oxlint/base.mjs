@@ -80,21 +80,13 @@ const categoryRulesOff = {
     // Backlogs (ENG-7329).
     "typescript/no-unsafe-type-assertion": "off", // 7,059
     "vitest/require-mock-type-parameters": "off", // 6,910
-    "vitest/no-conditional-expect": "off", // 1,051
     "typescript/no-unsafe-enum-assignment": "off", // 86
-    "typescript/no-useless-default-assignment": "off", // 80
-    // Removing a conversion or a `=== true` trusts the static type at runtime boundaries, so each
-    // site needs a look rather than the autofix (40, 27, 22).
-    "typescript/no-unnecessary-type-conversion": "off",
+    // Removing a template or a `=== true` trusts the static type at runtime boundaries, so each
+    // site needs a look rather than the autofix (27, 22).
     "typescript/no-unnecessary-template-expression": "off",
     "typescript/no-unnecessary-boolean-literal-compare": "off",
-    // A compare function would change the order of strings the default sort orders by code unit (30).
-    "typescript/require-array-sort-compare": "off",
     "typescript/no-unnecessary-type-parameters": "off", // 29
     "jsx-a11y/control-has-associated-label": "off", // 25
-    "react/exhaustive-effect-dependencies": "off", // 20
-    // Changing a memo's dependencies changes when it recomputes (3).
-    "react/memo-dependencies": "off",
   },
 };
 

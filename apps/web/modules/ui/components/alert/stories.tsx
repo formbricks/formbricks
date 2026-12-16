@@ -118,7 +118,7 @@ export default meta;
 type Story = StoryObj<StoryProps>;
 
 // Create a common render function to reduce duplication
-const renderAlert = (args: StoryProps) => {
+const renderAlert = (args: Partial<StoryProps>) => {
   // Extract component props
   const { variant = "default", size = "default", className = "", alertRole } = args;
 
@@ -129,7 +129,7 @@ const renderAlert = (args: StoryProps) => {
     showIcon = false,
     showButton = false,
     actionButtonText = "",
-  } = args as StoryOptions;
+  } = args as Partial<StoryOptions>;
 
   return (
     <Alert variant={variant} size={size} className={className} alertRole={alertRole}>

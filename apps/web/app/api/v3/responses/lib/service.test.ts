@@ -385,6 +385,12 @@ describe("getResponseWorkspaceId", () => {
 
     await expect(getResponseWorkspaceId(RESPONSE_ID)).resolves.toBeNull();
   });
+
+  test("rethrows a database failure", async () => {
+    mockFindFirst.mockRejectedValue(new Error("connection reset"));
+
+    await expect(getResponseWorkspaceId(RESPONSE_ID)).rejects.toThrow("connection reset");
+  });
 });
 
 /**

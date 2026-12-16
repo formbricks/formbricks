@@ -108,7 +108,8 @@ export const getSectionDestination = (
   if (section.kind === "organization-billing") return getBillingDestination(isFormbricksCloud);
 
   const subPages = new Map(Object.entries(section.subPages ?? {}));
-  const page = (segments?.length === 1 && subPages.get(normalizeSegment(segments[0]))) || section.page;
+  const subPage = segments?.length === 1 ? subPages.get(normalizeSegment(segments[0])) : undefined;
+  const page = subPage ?? section.page;
   switch (section.kind) {
     case "workspace":
       return { scope: "workspace", buildPath: (workspaceId) => `/workspaces/${workspaceId}/${page}` };
