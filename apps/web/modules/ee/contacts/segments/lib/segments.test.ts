@@ -11,6 +11,7 @@ import {
   ValidationError,
 } from "@formbricks/types/errors";
 import {
+  TBaseFilter,
   TBaseFilters,
   TEvaluateSegmentUserData,
   TSegmentCreateInput,
@@ -140,6 +141,18 @@ const mockSegmentPrisma = {
   isPrivate: false,
   surveys: [{ id: surveyId, name: "Test Survey", status: "inProgress" }],
 };
+
+// An attribute filter the segment types accept, under the given filter id.
+const planFilter = (id: string): TBaseFilter => ({
+  id,
+  connector: null,
+  resource: {
+    id: createId(),
+    root: { type: "attribute", contactAttributeKey: "plan" },
+    qualifier: { operator: "equals" },
+    value: "premium",
+  },
+});
 
 const mockSegment: TSegmentWithDirectory = {
   ...mockSegmentPrisma,
@@ -1130,7 +1143,8 @@ describe("Segment Service Tests", () => {
     });
 
     test("should throw ValidationError if filters are invalid", async () => {
-      const invalidFilterSegment = { ...mockSegmentPrisma, filters: "invalid" };
+      // Typed as a filter, but its id is no cuid2, so the stored filters fail to parse.
+      const invalidFilterSegment = { ...mockSegmentPrisma, filters: [planFilter("not a filter id")] };
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(invalidFilterSegment);
       await expect(cloneSegment(segmentId, surveyId, surveyWorkspaceId)).rejects.toThrow(ValidationError);
     });
@@ -1327,7 +1341,7 @@ describe("Segment Service Tests", () => {
     test("refuses emptying a private segment another segment nests (ENG-7269)", async () => {
       vi.mocked(prisma.segment.findFirst).mockResolvedValue({
         ...privateSegmentPrisma,
-        filters: [{ id: "f1" }],
+        filters: [planFilter("f1")],
       });
       vi.mocked(prisma.$queryRaw).mockResolvedValue([{ nested: true }]);
 
@@ -2152,7 +2166,7 @@ describe("Segment Service Tests", () => {
 
     test("should evaluate segment 'userIsIn' correctly (true)", async () => {
       const otherSegmentId = "other-segment-id";
-      const otherSegmentFilters = [
+      const otherSegmentFilters: TBaseFilters = [
         {
           id: createId(),
           connector: null,
@@ -2200,7 +2214,7 @@ describe("Segment Service Tests", () => {
 
     test("should evaluate segment 'userIsNotIn' correctly (true)", async () => {
       const otherSegmentId = "other-segment-id-2";
-      const otherSegmentFilters = [
+      const otherSegmentFilters: TBaseFilters = [
         {
           id: createId(),
           connector: null,

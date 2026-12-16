@@ -7,6 +7,7 @@ import { readLocalStorage, removeLocalStorage, writeLocalStorage } from "@/lib/l
 import { RestrictedSurveyHint } from "@/modules/survey/visibility/components/restricted-survey-hint";
 import { isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
 import { Button } from "@/modules/ui/components/button";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { TUnifySurvey } from "../types";
 import { getDismissedStorageKey } from "../utils";
 import { getFeedbackSourceIcon } from "./feedback-source-display";
@@ -111,16 +112,17 @@ export function FeedbackSourceSuggestions({
                 onClick={() => handleImport(survey)}>
                 {t("workspace.unify.import_responses")}
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="px-2 text-slate-500 hover:text-slate-900"
-                disabled={isBusy}
-                aria-label={t("workspace.unify.dismiss")}
-                title={t("workspace.unify.dismiss")}
-                onClick={() => handleDismiss(survey.id)}>
-                <XIcon className="size-4" />
-              </Button>
+              <TooltipRenderer tooltipContent={t("workspace.unify.dismiss")} triggerClass="flex">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="px-2 text-slate-500 hover:text-slate-900"
+                  disabled={isBusy}
+                  aria-label={t("workspace.unify.dismiss")}
+                  onClick={() => handleDismiss(survey.id)}>
+                  <XIcon className="size-4" />
+                </Button>
+              </TooltipRenderer>
             </div>
           </div>
         );

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import FBLogo from "@/images/formbricks-wordmark.svg";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface MainNavigationHeaderProps {
   isCollapsed: boolean;
@@ -31,6 +32,7 @@ export const MainNavigationHeader = ({
   onToggle,
 }: Readonly<MainNavigationHeaderProps>) => {
   const { t } = useTranslation();
+  const toggleLabel = isCollapsed ? t("common.expand_sidebar") : t("common.collapse_sidebar");
 
   return (
     <div className={cn("flex items-center px-3 pb-4", isCollapsed ? "justify-center" : "justify-between")}>
@@ -44,13 +46,16 @@ export const MainNavigationHeader = ({
           <Image src={FBLogo} width={160} height={30} alt={t("workspace.formbricks_logo")} />
         </Link>
       )}
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={onToggle}
-        className="rounded-xl bg-slate-50 p-1 text-slate-600 transition-all hover:bg-slate-100 focus:ring-0 focus:ring-transparent focus:outline-hidden">
-        {isCollapsed ? <PanelLeftOpenIcon strokeWidth={1.5} /> : <PanelLeftCloseIcon strokeWidth={1.5} />}
-      </Button>
+      <TooltipRenderer tooltipContent={toggleLabel}>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          aria-label={toggleLabel}
+          className="rounded-xl bg-slate-50 p-1 text-slate-600 transition-all hover:bg-slate-100 focus:ring-0 focus:ring-transparent focus:outline-hidden">
+          {isCollapsed ? <PanelLeftOpenIcon strokeWidth={1.5} /> : <PanelLeftCloseIcon strokeWidth={1.5} />}
+        </Button>
+      </TooltipRenderer>
     </div>
   );
 };

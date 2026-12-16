@@ -134,7 +134,7 @@ export const GET = async (request: Request, props: { params: Promise<TContactLin
       const surveyUrlResult = await getContactSurveyLink(
         params.contactId,
         params.surveyId,
-        query?.expirationDays || undefined
+        query?.expirationDays ?? undefined
       );
 
       if (!surveyUrlResult.ok) {

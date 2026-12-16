@@ -5,7 +5,7 @@ import { acquireLock } from "./lock";
 const mocks = vi.hoisted(() => ({
   tryLock: vi.fn(),
   runRedisOperation: vi.fn(),
-  redisEval: vi.fn(),
+  redisEval: vi.fn<(script: string, options: { keys: string[]; arguments: string[] }) => Promise<unknown>>(),
   warn: vi.fn(),
   error: vi.fn(),
 }));

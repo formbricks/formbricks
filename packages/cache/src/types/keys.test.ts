@@ -12,11 +12,7 @@ describe("@formbricks/cache types/keys", () => {
       ];
 
       validKeys.forEach((key) => {
-        const result = ZCacheKey.safeParse(key);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data).toBe(key);
-        }
+        expect(ZCacheKey.safeParse(key)).toEqual({ success: true, data: key });
       });
     });
 
@@ -38,15 +34,11 @@ describe("@formbricks/cache types/keys", () => {
     test("should provide meaningful error messages", () => {
       const emptyResult = ZCacheKey.safeParse("");
       expect(emptyResult.success).toBe(false);
-      if (!emptyResult.success) {
-        expect(emptyResult.error.issues[0].message).toBe("Cache key cannot be empty");
-      }
+      expect(emptyResult.error?.issues[0].message).toBe("Cache key cannot be empty");
 
       const whitespaceResult = ZCacheKey.safeParse("   ");
       expect(whitespaceResult.success).toBe(false);
-      if (!whitespaceResult.success) {
-        expect(whitespaceResult.error.issues[0].message).toBe("Cache key cannot be empty or whitespace only");
-      }
+      expect(whitespaceResult.error?.issues[0].message).toBe("Cache key cannot be empty or whitespace only");
     });
 
     test("should create branded CacheKey type", () => {

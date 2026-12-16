@@ -51,8 +51,8 @@ const PRESENCE_OPERATORS = new Set(["isSet", "isNotSet"]);
 /**
  * "…and only show it": the show conditions of whatever it is given (ENG-3575). Knows nothing about
  * surveys — the survey editor renders it inside the Survey Trigger card, and Creatives render the same
- * block for theirs. Built on the shared `ConditionsEditor`, so it reads like survey logic: "when all
- * are true", rows joined by "and" / "or", one level of groups.
+ * block for theirs. Built on the shared `ConditionsEditor`, so it reads like survey logic: "If …",
+ * rows joined by "and" / "or", one level of groups.
  */
 export const ShowConditionsBlock = ({
   value,
@@ -96,6 +96,7 @@ export const ShowConditionsBlock = ({
       );
     },
     canCreateGroup: canCreateShowConditionGroup,
+    leftOperandSearchPlaceholder: t("common.search_fields"),
   };
 
   const callbacks: TConditionsEditorCallbacks = {

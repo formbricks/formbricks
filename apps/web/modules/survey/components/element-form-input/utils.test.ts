@@ -15,6 +15,7 @@ import {
   getMatrixLabel,
   getPlaceHolderById,
   getWelcomeCardText,
+  isRequiredToggleDisabled,
   isValueIncomplete,
   segmentRecallChips,
 } from "./utils";
@@ -548,5 +549,46 @@ describe("segmentRecallChips", () => {
 
   test("returns nothing to paint for an empty text", () => {
     expect(segmentRecallChips("", ["Name"])).toEqual([]);
+  });
+});
+
+describe("isRequiredToggleDisabled", () => {
+  const field = (show: boolean, required: boolean) => ({ show, required });
+
+  test("locks a CTA and leaves other questions alone", () => {
+    expect(isRequiredToggleDisabled({ type: "cta" } as unknown as TSurveyElement)).toBe(true);
+    expect(isRequiredToggleDisabled({ type: "openText" } as unknown as TSurveyElement)).toBe(false);
+    expect(isRequiredToggleDisabled(undefined)).toBe(false);
+  });
+
+  test("locks a contact info question whose shown fields are all optional or one is required", () => {
+    const contactInfo = (firstNameRequired: boolean, emailRequired: boolean) =>
+      ({
+        type: "contactInfo",
+        firstName: field(true, firstNameRequired),
+        lastName: field(false, true),
+        email: field(true, emailRequired),
+        phone: field(false, false),
+        company: field(false, false),
+      }) as unknown as TSurveyElement;
+    expect(isRequiredToggleDisabled(contactInfo(false, false))).toBe(true);
+    expect(isRequiredToggleDisabled(contactInfo(true, false))).toBe(true);
+  });
+
+  test("locks an address question whose shown fields are all optional or one is required", () => {
+    const address = (cityRequired: boolean, zipRequired: boolean, line1Required = false) =>
+      ({
+        type: "address",
+        addressLine1: field(true, line1Required),
+        addressLine2: field(false, true),
+        city: field(true, cityRequired),
+        state: field(false, false),
+        zip: field(true, zipRequired),
+        country: field(false, false),
+      }) as unknown as TSurveyElement;
+    expect(isRequiredToggleDisabled(address(false, false))).toBe(true);
+    expect(isRequiredToggleDisabled(address(true, false))).toBe(true);
+    expect(isRequiredToggleDisabled(address(false, true))).toBe(true);
+    expect(isRequiredToggleDisabled(address(true, true, true))).toBe(true);
   });
 });

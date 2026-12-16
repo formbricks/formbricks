@@ -18,10 +18,10 @@ interface NavigationLinkProps {
 export const NavigationLink = ({
   href,
   isActive,
-  isCollapsed = false,
+  isCollapsed,
   children,
   linkText,
-  isTextVisible = true,
+  isTextVisible,
   disabled = false,
   disabledMessage,
 }: NavigationLinkProps) => {
@@ -54,7 +54,7 @@ export const NavigationLink = ({
   return (
     <>
       {isCollapsed ? (
-        <TooltipProvider delayDuration={0}>
+        <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
               <li className={cn("mb-1 ml-1 rounded-l-md py-2 text-sm", collapsedColorClass)}>

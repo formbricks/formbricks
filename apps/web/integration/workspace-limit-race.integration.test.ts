@@ -37,7 +37,7 @@ const burst = (organizationId: string) =>
 const countWorkspaces = (organizationId: string) => prisma.workspace.count({ where: { organizationId } });
 
 const rejectionsOf = (outcomes: PromiseSettledResult<unknown>[]) =>
-  outcomes.flatMap((outcome) => (outcome.status === "rejected" ? [outcome.reason] : []));
+  outcomes.flatMap((outcome) => (outcome.status === "rejected" ? [outcome.reason as unknown] : []));
 
 /** Every loser is the limit, not a deadlock, a lock timeout or a unique violation. */
 const expectLimitRejections = (outcomes: PromiseSettledResult<unknown>[], expected: number) => {

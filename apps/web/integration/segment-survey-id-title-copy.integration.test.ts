@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError } from "@formbricks/types/errors";
+import type { TBaseFilters } from "@formbricks/types/segment";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import {
@@ -47,7 +48,7 @@ const BLOCKS = [
   },
 ];
 
-const ATTACKER_FILTERS = [
+const ATTACKER_FILTERS: TBaseFilters = [
   {
     id: "clfilter00000000000000001",
     connector: null,

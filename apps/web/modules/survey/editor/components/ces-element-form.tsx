@@ -30,7 +30,7 @@ export const CESElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: CESElementFormProps) => {
   const { t } = useTranslation();

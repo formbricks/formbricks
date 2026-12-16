@@ -1,6 +1,6 @@
 "use client";
 
-import { FileIcon, XIcon } from "lucide-react";
+import { FileIcon, LockIcon, XIcon } from "lucide-react";
 import Image from "next/image";
 import { type ReactNode, useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -14,6 +14,7 @@ import { showFileUploadErrorToast } from "@/modules/storage/file-upload-error";
 import { LoadingSpinner } from "@/modules/ui/components/loading-spinner";
 import { OptionsSwitch } from "@/modules/ui/components/options-switch";
 import { showStorageNotConfiguredToast } from "@/modules/ui/components/storage-not-configured-toast/lib/utils";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { Uploader } from "./components/uploader";
 import { VideoSettings } from "./components/video-settings";
 import { getAllowedFiles } from "./lib/utils";
@@ -53,6 +54,35 @@ interface SelectedFile {
   uploaded: boolean;
 }
 
+/**
+ * The X on an uploaded file, named in the shared tooltip. A file that cannot be removed keeps the button in
+ * place, disabled, with a lock and the reason in its tooltip.
+ */
+const RemoveFileButton = ({
+  lockReason,
+  onRemove,
+}: Readonly<{ lockReason?: string; onRemove: () => void }>) => {
+  const { t } = useTranslation();
+  const Icon = lockReason ? LockIcon : XIcon;
+  return (
+    <TooltipRenderer
+      tooltipContent={lockReason ?? t("common.remove")}
+      triggerClass="absolute top-2 right-2 flex">
+      <button
+        type="button"
+        aria-label={t("common.remove")}
+        disabled={Boolean(lockReason)}
+        className="flex cursor-pointer items-center justify-center rounded-md bg-slate-100 p-1 hover:bg-slate-200 hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={(e) => {
+          e.preventDefault();
+          onRemove();
+        }}>
+        <Icon className="h-5 text-slate-700 hover:text-slate-900" aria-hidden="true" />
+      </button>
+    </TooltipRenderer>
+  );
+};
+
 export const FileInput = ({
   id,
   allowedFileExtensions,
@@ -65,7 +95,7 @@ export const FileInput = ({
   maxSizeInMB,
   isVideoAllowed = false,
   disabled = false,
-  isStorageConfigured = true,
+  isStorageConfigured,
   renderImageAction,
   getRemoveLockReason,
   uploadFile,
@@ -262,17 +292,10 @@ export const FileInput = ({
                 unoptimized={isExternalImageSrc(file.url)}
               />
               {file.uploaded ? (
-                <button
-                  type="button"
-                  disabled={Boolean(getRemoveLockReason?.(file.url))}
-                  title={getRemoveLockReason?.(file.url)}
-                  className="absolute top-2 right-2 flex cursor-pointer items-center justify-center rounded-md bg-slate-100 p-1 hover:bg-slate-200 hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    void handleRemove(idx);
-                  }}>
-                  <XIcon className="h-5 text-slate-700 hover:text-slate-900" />
-                </button>
+                <RemoveFileButton
+                  lockReason={getRemoveLockReason?.(file.url)}
+                  onRemove={() => void handleRemove(idx)}
+                />
               ) : (
                 <LoadingSpinner />
               )}
@@ -285,15 +308,7 @@ export const FileInput = ({
                 <span className="font-semibold">{file.name}</span>
               </p>
               {file.uploaded ? (
-                <button
-                  type="button"
-                  className="absolute top-2 right-2 flex cursor-pointer items-center justify-center rounded-md bg-slate-100 p-1 hover:bg-slate-200 hover:bg-white/90"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    void handleRemove(idx);
-                  }}>
-                  <XIcon className="h-5 text-slate-700 hover:text-slate-900" />
-                </button>
+                <RemoveFileButton onRemove={() => void handleRemove(idx)} />
               ) : (
                 <LoadingSpinner />
               )}
@@ -333,15 +348,7 @@ export const FileInput = ({
             unoptimized={isExternalImageSrc(selectedFiles[0].url)}
           />
           {selectedFiles[0].uploaded ? (
-            <button
-              type="button"
-              className="absolute top-2 right-2 flex cursor-pointer items-center justify-center rounded-md bg-slate-100 p-1 hover:bg-slate-200 hover:bg-white/90"
-              onClick={(e) => {
-                e.preventDefault();
-                void handleRemove(0);
-              }}>
-              <XIcon className="h-5 text-slate-700 hover:text-slate-900" />
-            </button>
+            <RemoveFileButton onRemove={() => void handleRemove(0)} />
           ) : (
             <LoadingSpinner />
           )}
@@ -354,15 +361,7 @@ export const FileInput = ({
             <span className="font-semibold">{selectedFiles[0].name}</span>
           </p>
           {selectedFiles[0].uploaded ? (
-            <button
-              type="button"
-              className="absolute top-2 right-2 flex cursor-pointer items-center justify-center rounded-md bg-slate-100 p-1 hover:bg-slate-200 hover:bg-white/90"
-              onClick={(e) => {
-                e.preventDefault();
-                void handleRemove(0);
-              }}>
-              <XIcon className="h-5 text-slate-700 hover:text-slate-900" />
-            </button>
+            <RemoveFileButton onRemove={() => void handleRemove(0)} />
           ) : (
             <LoadingSpinner />
           )}

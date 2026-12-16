@@ -29,6 +29,10 @@ type EmbeddedFieldType = "Text" | "Number" | "True/false" | "Date";
 /** The editor's left panel. Scoping to it keeps the live preview's copies of the same text out. */
 export const editorPanel = (page: Page): Locator => page.getByRole("main");
 
+/** The Embedded Data card's header, which folds and unfolds it (an `EditorPanel` toggle). */
+export const embeddedDataCardTrigger = (page: Page): Locator =>
+  editorPanel(page).locator("#embedded-data > h3 > button");
+
 /**
  * Opens the Embedded Data card. Only one editor card is open at a time, so this is expressed as
  * "click until its content is on screen": the click is a toggle, and asserting on the content first
@@ -37,7 +41,7 @@ export const editorPanel = (page: Page): Locator => page.getByRole("main");
 export const openEmbeddedDataCard = async (page: Page): Promise<void> => {
   const content = editorPanel(page).getByTestId("embedded-data-card-content");
 
-  await clickUntilVisible(editorPanel(page).getByTestId("embedded-data-card-trigger"), content);
+  await clickUntilVisible(embeddedDataCardTrigger(page), content);
 };
 
 /** One field's row in the card, addressed by the name it renders. */

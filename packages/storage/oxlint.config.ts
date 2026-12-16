@@ -8,6 +8,8 @@ export default defineConfig(
       rules: {
         // test-only read of process.env.PATH; hashing it in turbo.json is tracked separately (ENG-1682)
         "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
+        // On ahead of the base backlog: an `expect` in a `catch` or an `if` can be skipped (ENG-7979).
+        "vitest/no-conditional-expect": "error",
       },
     })
   )

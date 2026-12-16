@@ -78,7 +78,7 @@ export const StylingView = ({
   setLocalStylingChanges,
   isUnsplashConfigured,
   isCxMode,
-  isStorageConfigured = true,
+  isStorageConfigured,
   appearance = "light",
   setAppearance,
   customCssEditor,
@@ -373,9 +373,10 @@ export const StylingView = ({
           <AlertDialog
             open={confirmResetStylingModalOpen}
             setOpen={setConfirmResetStylingModalOpen}
-            headerText={t("workspace.surveys.edit.reset_to_kit_styles")}
+            headerText={t("workspace.surveys.edit.reset_to_kit_styles_question")}
             mainText={t("workspace.surveys.edit.reset_to_kit_styles_main_text")}
-            confirmBtnLabel={t("common.confirm")}
+            confirmBtnLabel={t("workspace.surveys.edit.reset_to_kit_styles")}
+            declineBtnLabel={t("common.cancel")}
             onDecline={() => setConfirmResetStylingModalOpen(false)}
             onConfirm={onResetThemeStyling}
           />

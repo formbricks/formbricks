@@ -161,7 +161,7 @@ describe("observeAuthzedOutboxStatus", () => {
   const collect = async () => {
     const result = { observe: vi.fn() };
     for (const callback of batchCallbacks) await callback(result);
-    return result.observe.mock.calls.map(([instrument, value, attributes]) => [
+    return result.observe.mock.calls.map(([instrument, value, attributes]): [string, unknown, unknown] => [
       (instrument as { name: string }).name,
       value,
       attributes,

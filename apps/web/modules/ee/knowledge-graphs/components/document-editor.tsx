@@ -9,6 +9,7 @@ import { Button } from "@/modules/ui/components/button";
 import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
 import { Input } from "@/modules/ui/components/input";
 import { Textarea } from "@/modules/ui/components/textarea";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { KNOWLEDGE_GRAPH_LIMITS, type TKnowledgeGraphDocument } from "../lib/document";
 import type { TKnowledgeGraphFormData } from "../lib/graph-form";
 
@@ -90,14 +91,16 @@ const SectionRow = ({
         <span className="shrink-0 px-1 text-xs text-slate-500">
           {t("knowledge_graphs.item_count", { count: section.items.length })}
         </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("knowledge_graphs.remove_section")}
-          onClick={onRemove}>
-          <Trash2Icon />
-        </Button>
+        <TooltipRenderer tooltipContent={t("knowledge_graphs.remove_section")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("knowledge_graphs.remove_section")}
+            onClick={onRemove}>
+            <Trash2Icon />
+          </Button>
+        </TooltipRenderer>
       </div>
       <FieldError id={`${errorId}-name`} message={errors?.name?.message} className="pl-10" />
       {open && (
@@ -139,14 +142,16 @@ const SectionRow = ({
                     className="h-8 text-sm"
                     onChange={(event) => updateItem(index, { description: event.target.value })}
                   />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("knowledge_graphs.remove_item")}
-                    onClick={() => removeItem(index)}>
-                    <Trash2Icon />
-                  </Button>
+                  <TooltipRenderer tooltipContent={t("knowledge_graphs.remove_item")}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("knowledge_graphs.remove_item")}
+                      onClick={() => removeItem(index)}>
+                      <Trash2Icon />
+                    </Button>
+                  </TooltipRenderer>
                 </div>
                 <FieldError id={itemErrorId} message={itemMessage} />
               </Fragment>

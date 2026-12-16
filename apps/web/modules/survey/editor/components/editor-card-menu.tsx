@@ -10,7 +10,6 @@ import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/survey
 import { TSurvey, TSurveyEndScreenCard, TSurveyRedirectUrlCard } from "@formbricks/types/surveys/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { useCopyId } from "@/modules/survey/editor/components/copy-id-button";
-import { LOCK_TOOLTIP_DELAY_MS } from "@/modules/survey/editor/components/published-lock-notice";
 import { getBlockDisplayName } from "@/modules/survey/editor/lib/blocks";
 import { getChoiceTypeSwitchUpdate } from "@/modules/survey/editor/lib/element-type-switch";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -30,7 +29,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 type EditorCardMenuSurveyElement = TSurveyElement & {
@@ -226,8 +224,7 @@ export const EditorCardMenu = ({
         <DropdownMenuContent className="w-56">
           <div className="flex flex-col">
             {cardType === "element" && isTypeLocked && (
-              <InfoTooltipRenderer
-                delayDuration={LOCK_TOOLTIP_DELAY_MS}
+              <TooltipRenderer
                 triggerClass="block"
                 tooltipContent={
                   <>
@@ -243,7 +240,7 @@ export const EditorCardMenu = ({
                   icon={<LockIcon className="size-4" />}>
                   {t("workspace.surveys.edit.change_question_type")}
                 </DropdownMenuItem>
-              </InfoTooltipRenderer>
+              </TooltipRenderer>
             )}
             {cardType === "element" && !isTypeLocked && (
               <DropdownMenuSub>

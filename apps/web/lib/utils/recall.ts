@@ -162,6 +162,7 @@ const resolveRecallItemLabel = (
   // own `country` has already returned above, so the token keeps showing the declared field's name.
   const reservedEntry = RESERVED_FIELD_CATALOG.find((entry) => entry.name === recallItemId);
   if (reservedEntry) return formatFieldNameToTitleCase(reservedEntry.name);
+  return undefined;
 };
 
 export const getRecallItemLabel = <T extends TSurvey>(
@@ -266,6 +267,7 @@ export const getRecallItems = (text: string, survey: TSurvey, languageCode: stri
       // `getRecallItems` drops the id it could not type, and the editor renders the raw
       // `#recall:country/fallback:x#` token as literal text instead of a chip.
       if (RESERVED_FIELD_CATALOG.some((entry) => entry.name === recallItemId)) return "reserved";
+      return undefined;
     };
 
     if (recallItemLabel) {

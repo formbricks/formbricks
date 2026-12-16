@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { restoreLegacySurveyColumns, setLegacySurveyColumns } from "@/integration/legacy-survey-columns";
+import { migrationPrisma } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 // The data migration under test (auto-discovered by the migration runner at deploy).
 import { backfillEmbeddedDataRows } from "../../../packages/database/migration/20260812121944_backfill_embedded_data/migration";
@@ -75,7 +76,7 @@ describe("Embedded Data backfill (real Postgres)", () => {
     const workspaceId = await seedWorkspace();
     const surveyId = await seedSurvey(workspaceId, { variables: [numberVariable], fieldIds: ["plan"] });
 
-    const stats = await backfillEmbeddedDataRows(prisma);
+    const stats = await backfillEmbeddedDataRows(migrationPrisma);
 
     expect(stats).toMatchObject({ migratedSurveys: 1, migratedFields: 2, skippedSurveys: [] });
     expect(await readFields(surveyId)).toEqual([
@@ -107,8 +108,8 @@ describe("Embedded Data backfill (real Postgres)", () => {
     const workspaceId = await seedWorkspace();
     await seedSurvey(workspaceId, { fieldIds: ["plan", "campaign"] });
 
-    await backfillEmbeddedDataRows(prisma);
-    const second = await backfillEmbeddedDataRows(prisma);
+    await backfillEmbeddedDataRows(migrationPrisma);
+    const second = await backfillEmbeddedDataRows(migrationPrisma);
 
     expect(second).toMatchObject({ migratedSurveys: 0, migratedFields: 0 });
     expect(await prisma.embeddedData.count()).toBe(2);
@@ -125,7 +126,7 @@ describe("Embedded Data backfill (real Postgres)", () => {
       data: { workspaceId, surveyId, embeddedDataId: existing.id, storageKey: "plan", order: 0 },
     });
 
-    const stats = await backfillEmbeddedDataRows(prisma);
+    const stats = await backfillEmbeddedDataRows(migrationPrisma);
 
     expect(stats.migratedSurveys).toBe(0);
     expect(await prisma.embeddedData.count()).toBe(1);
@@ -135,7 +136,7 @@ describe("Embedded Data backfill (real Postgres)", () => {
     const workspaceId = await seedWorkspace();
     await seedSurvey(workspaceId, {});
 
-    const stats = await backfillEmbeddedDataRows(prisma);
+    const stats = await backfillEmbeddedDataRows(migrationPrisma);
 
     expect(stats).toMatchObject({ migratedSurveys: 0, migratedFields: 0 });
     expect(await prisma.embeddedData.count()).toBe(0);
@@ -148,7 +149,7 @@ describe("Embedded Data backfill (real Postgres)", () => {
     const original = await seedSurvey(workspaceId, { variables: [numberVariable] }, "Original");
     const copy = await seedSurvey(workspaceId, { variables: [numberVariable] }, "Original (copy)");
 
-    const stats = await backfillEmbeddedDataRows(prisma);
+    const stats = await backfillEmbeddedDataRows(migrationPrisma);
 
     expect(stats.migratedSurveys).toBe(2);
     expect((await readFields(original)).map((field) => field.storageKey)).toEqual([numberVariable.id]);
@@ -160,7 +161,7 @@ describe("Embedded Data backfill (real Postgres)", () => {
     const surveyA = await seedSurvey(workspaceA, { fieldIds: ["plan"] });
     const surveyB = await seedSurvey(workspaceB, { fieldIds: ["plan"] });
 
-    await backfillEmbeddedDataRows(prisma);
+    await backfillEmbeddedDataRows(migrationPrisma);
 
     expect((await readFields(surveyA))[0].workspaceId).toBe(workspaceA);
     expect((await readFields(surveyB))[0].workspaceId).toBe(workspaceB);
@@ -175,7 +176,7 @@ describe("Embedded Data backfill (real Postgres)", () => {
     const broken = await seedSurvey(workspaceId, { fieldIds: ["plan", "plan"] }, "Broken");
     const healthy = await seedSurvey(workspaceId, { fieldIds: ["campaign"] }, "Healthy");
 
-    const stats = await backfillEmbeddedDataRows(prisma);
+    const stats = await backfillEmbeddedDataRows(migrationPrisma);
 
     expect(stats.migratedSurveys).toBe(1);
     expect(stats.skippedSurveys).toEqual([
@@ -197,7 +198,7 @@ describe("Embedded Data backfill (real Postgres)", () => {
     });
     const healthy = await seedSurvey(workspaceId, { fieldIds: ["campaign"] }, "Healthy");
 
-    const stats = await backfillEmbeddedDataRows(prisma);
+    const stats = await backfillEmbeddedDataRows(migrationPrisma);
 
     expect(stats.migratedSurveys).toBe(1);
     expect(stats.skippedSurveys).toEqual([
@@ -218,7 +219,7 @@ describe("Embedded Data backfill (real Postgres)", () => {
     const workspaceId = await seedWorkspace();
     await seedSurvey(workspaceId, { fieldIds: ["plan"] });
 
-    await backfillEmbeddedDataRows(prisma);
+    await backfillEmbeddedDataRows(migrationPrisma);
 
     const [row] = await prisma.$queryRaw<{ is_sql_null: boolean }[]>`
       SELECT "defaultValue" IS NULL AS is_sql_null FROM "EmbeddedData" WHERE "name" = 'plan'
@@ -240,7 +241,7 @@ describe("Embedded Data backfill (real Postgres)", () => {
       },
     });
 
-    await backfillEmbeddedDataRows(prisma);
+    await backfillEmbeddedDataRows(migrationPrisma);
 
     const response = await prisma.response.findFirstOrThrow({ where: { surveyId } });
     // The stored values are keyed by the same addresses the links now carry — which is why no
