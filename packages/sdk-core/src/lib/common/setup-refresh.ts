@@ -126,12 +126,12 @@ const refreshSavedState = async (
 const RECOVERY_CHECK_INTERVAL_MS = 60_000;
 
 /**
- * A failed refresh the server answered for good: a refusal, or any 4xx but 408 and 429 (a deleted or
- * unknown workspace answers 404, a bad ID 400). Asking again every minute cannot change that answer.
- * The network, timeouts, 408, 429 and 5xx stay retried; the SDK's own failures carry status 500.
+ * A failed refresh the server answered for good: any 4xx but 408 and 429, so a refusal (403), a deleted or
+ * unknown workspace (404) and a bad ID (400). Asking again every minute cannot change that answer. The
+ * network, timeouts, 408, 429 and 5xx stay retried; the SDK's own failures carry status 500.
  */
-const isFinalFailure = ({ code, status }: NetworkError | ForbiddenError): boolean =>
-  code === "forbidden" || (status >= 400 && status < 500 && status !== 408 && status !== 429);
+const isFinalFailure = ({ status }: NetworkError | ForbiddenError): boolean =>
+  status > 399 && status < 500 && status !== 408 && status !== 429;
 
 let stopRecoveryCheck: (() => void) | null = null;
 
