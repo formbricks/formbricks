@@ -63,8 +63,9 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getAccessControlPermiss
 vi.mock("@/modules/ee/license-check/lib/license", () => ({ getEnterpriseLicense: vi.fn() }));
 vi.mock("@/modules/ee/teams/lib/roles", () => ({ getWorkspacePermissionByUserId: vi.fn() }));
 
-// The shared database mock resets it before each test.
-const workspaceFindUnique = vi.mocked(prisma.workspace.findUnique, { partial: true });
+// The shared database mock resets it before each test. The rows are the selected fields only, which
+// Prisma's full-row return type does not accept, hence the one cast here.
+const mockWorkspaceRow = (row: unknown) => prisma.workspace.findUnique.mockResolvedValue(row as never);
 
 // Real cuid2s, because getWorkspaceLayoutData validates them.
 const workspaceId = "cl9ebqhxk00003b600tymydho";
@@ -73,7 +74,7 @@ const userId = "cl9ebqhxk00023b60kzlmydho";
 const billingFallbackPath = `/organizations/${organizationId}/settings/enterprise`;
 
 const primeRequest = (role: TOrganizationRole) => {
-  workspaceFindUnique.mockResolvedValue(workspaceRelationRow({ workspaceId, organizationId, userId, role }));
+  mockWorkspaceRow(workspaceRelationRow({ workspaceId, organizationId, userId, role }));
   vi.mocked(getSession).mockResolvedValue({ user: { id: userId }, expires: new Date(0).toISOString() });
   vi.mocked(getUser, { partial: true }).mockResolvedValue({ id: userId });
   vi.mocked(canUserNavigateWorkspace).mockResolvedValue(true);
@@ -103,7 +104,7 @@ describe("getWorkspaceAuth after the workspace layout in the same request (ENG-7
     const layout = await getWorkspaceLayoutData(workspaceId, userId);
     const auth = await getWorkspaceAuth(workspaceId);
 
-    expect(workspaceFindUnique).toHaveBeenCalledTimes(1);
+    expect(prisma.workspace.findUnique).toHaveBeenCalledTimes(1);
     expectNoSeparateLoaders();
     expect(auth.workspace).toEqual(layout.workspace);
     expect(auth.currentUserMembership).toEqual(layout.membership);
@@ -154,16 +155,14 @@ describe("getWorkspaceAuth without the workspace layout (ENG-7993)", () => {
 
     const auth = await getWorkspaceAuth(workspaceId);
 
-    expect(workspaceFindUnique).toHaveBeenCalledTimes(1);
+    expect(prisma.workspace.findUnique).toHaveBeenCalledTimes(1);
     expectNoSeparateLoaders();
     expect(auth.organization).toMatchObject({ id: organizationId });
   });
 
   test("still 404s for an organization member without a membership row", async () => {
     primeRequest("member");
-    workspaceFindUnique.mockResolvedValue(
-      workspaceRelationRow({ workspaceId, organizationId, userId, role: null })
-    );
+    mockWorkspaceRow(workspaceRelationRow({ workspaceId, organizationId, userId, role: null }));
 
     await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
     expect(can).not.toHaveBeenCalled();
