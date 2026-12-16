@@ -6,11 +6,9 @@
 // `vulnerability` label and a priority from severity; a closed one is reopened to Triage.
 // Reconcile pass: for each RESOLVED alert, close the matching issue (unless already completed/canceled).
 //
-// Release-line gate (repositories with `releaseGate`): a package with fixed critical/high runtime npm
-// alerts that the latest release's branch still resolves gets one backport sub-ticket for that line, in
-// the shape Hazel gives one at triage (`Backport to release/X.Y: <parent title>`, Todo, size S), even
-// when its Dependabot tickets are already closed. Open Dependabot tickets stay open while their backport
-// is open. Older supported lines are only named in the sub-ticket's text. See release-line-gate.mjs.
+// Release-line gate (repositories with `releaseGate`): a package whose fixed critical/high runtime npm
+// alerts the latest release's branch still resolves gets one backport sub-ticket in Hazel's shape, and
+// its open tickets stay open meanwhile. Older lines are only named in its text. See release-line-gate.mjs.
 //
 // A failing repository does not stop the others. Both passes are idempotent, matching issues by title
 // prefix (`[Dependabot #N]` for formbricks/formbricks, `[Dependabot <repo>#N]` for the rest).
@@ -275,8 +273,9 @@ async function closeResolvedTicket(linearKey, alert, ticket, ctx) {
  * The reconcile pass for one repository. It runs after the create pass, so a failure while loading the
  * release line, the ticket index or the backport tickets never stops new alerts from being ticketed. On
  * that failure nothing is closed: closing unchecked is what the gate exists to stop. Backports are synced
- * first, one per package, then each resolved alert's ticket is closed or held. `tickets` is the
- * repository's ticket index when the caller already read it.
+ * first, one per package, then each resolved alert's ticket is closed or held. The ticket index is read
+ * here, after the create pass, so a ticket closed meanwhile is seen closed. `loadBackports` shares one read
+ * of the backport tickets across repositories.
  */
 async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, options = {}) {
   const { config = REPOSITORIES[0], dryRun = false } = options;
@@ -286,8 +285,8 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, op
   let index;
   try {
     releaseLine = await loadLine();
-    backports = await loadBackportTickets(linearKey);
-    index = options.tickets ?? (await loadTicketIndex(linearKey, ticketStemFor(config)));
+    backports = await (options.loadBackports ?? (() => loadBackportTickets(linearKey)))();
+    index = await loadTicketIndex(linearKey, ticketStemFor(config));
   } catch (err) {
     counts.failed += 1;
     console.error(`error  ${config.repo} reconcile: ${err.message}; skipping the reconcile pass`);
@@ -366,7 +365,8 @@ function releaseLineLoader(config, now) {
  * PENDING_ACCESS) and never throws, so the others still run. Returns its counts. `now` decides which
  * older lines are still supported.
  */
-async function syncRepository(config, linearKey, ghToken, { dryRun = false, now = new Date() } = {}) {
+async function syncRepository(config, linearKey, ghToken, options = {}) {
+  const { dryRun = false, now = new Date(), loadBackports } = options;
   const { repo } = config;
   const counts = emptyCounts();
   console.log(`::group::${repo}`);
@@ -409,8 +409,8 @@ async function syncRepository(config, linearKey, ghToken, { dryRun = false, now 
     }
     await reconcileResolved(linearKey, resolvedAlerts, releaseLineLoader(config, now), counts, {
       config,
-      tickets,
       dryRun,
+      loadBackports,
     });
     return counts;
   } finally {
@@ -425,10 +425,13 @@ const formatCounts = (c) =>
 // repository's counts are logged as it finishes, so a timeout leaves a record. Returns the summed counts.
 async function syncAll(repositories, linearKey, ghToken, options = {}) {
   const total = emptyCounts();
+  let backports;
+  const loadBackports = () => (backports ??= loadBackportTickets(linearKey));
+  const shared = { ...options, loadBackports };
   for (const config of repositories) {
     let counts;
     try {
-      counts = await syncRepository(config, linearKey, ghToken, options);
+      counts = await syncRepository(config, linearKey, ghToken, shared);
     } catch (err) {
       counts = { ...emptyCounts(), failed: 1 };
       console.error(`error  ${config.repo}: ${err.message}`);
@@ -447,19 +450,6 @@ async function main() {
   console.log(`Done. ${formatCounts(total)}${dryRun ? " (dry run)" : ""}`);
   if (total.failed > 0) process.exit(1);
 }
-
-export {
-  releaseBranchFor,
-  isInVulnerableRange,
-  lockfileVersions,
-  releaseLineHold,
-  releaseLineGroups,
-  olderLineExposures,
-  backportLabelFor,
-  backportTitleFor,
-  backportDescription,
-  loadReleaseLine,
-} from "./release-line-gate.mjs";
 
 export {
   OLDER_SUPPORTED_LINES,
@@ -482,7 +472,6 @@ export {
   fetchAllAlerts,
   syncRepository,
   syncAll,
-  syncOpenAlert,
   reconcileResolved,
 };
 

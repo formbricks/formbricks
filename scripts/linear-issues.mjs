@@ -45,6 +45,14 @@ async function linearRequest(apiKey, query, variables) {
 // never matches `#10`. Archived tickets are left out: one is never reopened, closed or given a backport.
 const TICKET_PREFIX = /^\[Dependabot [^\]#]*#\d+\]/;
 
+// A cursor that never advances must not spin until the job times out: 100 pages of 250 is 25,000 tickets.
+const MAX_PAGES = 100;
+const nextCursor = (pageInfo, page, what) => {
+  if (!pageInfo.hasNextPage) return null;
+  if (page + 1 >= MAX_PAGES) throw new Error(`${what}: more than ${MAX_PAGES} pages, stopping`);
+  return pageInfo.endCursor;
+};
+
 // When several tickets carry one alert's prefix, the sync acts on an open one before a closed one, and on
 // the newest within each: a closed duplicate must not hide the ticket people are working on.
 const isBetterMatch = (candidate, current) => {
@@ -56,6 +64,7 @@ const isBetterMatch = (candidate, current) => {
 async function loadTicketIndex(apiKey, stem) {
   const index = new Map();
   let after = null;
+  let page = 0;
   do {
     const data = await linearRequest(
       apiKey,
@@ -71,7 +80,7 @@ async function loadTicketIndex(apiKey, stem) {
       const key = TICKET_PREFIX.exec(issue.title)?.[0];
       if (key && (!index.has(key) || isBetterMatch(issue, index.get(key)))) index.set(key, issue);
     }
-    after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
+    after = nextCursor(data.issues.pageInfo, page++, "ticket index");
   } while (after);
   return index;
 }
@@ -83,6 +92,7 @@ async function loadTicketIndex(apiKey, stem) {
 async function loadBackportTickets(apiKey) {
   const tickets = [];
   let after = null;
+  let page = 0;
   do {
     const data = await linearRequest(
       apiKey,
@@ -95,7 +105,7 @@ async function loadBackportTickets(apiKey) {
       { teamId: LINEAR_TEAM_ID, stem: BACKPORT_TITLE_STEM, after }
     );
     tickets.push(...data.issues.nodes);
-    after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
+    after = nextCursor(data.issues.pageInfo, page++, "backport tickets");
   } while (after);
   return tickets;
 }

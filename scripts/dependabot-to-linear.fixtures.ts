@@ -114,8 +114,12 @@ type Stub = {
 type Mutation = { name: string; variables: Record<string, unknown> };
 type Vars = Record<string, string | undefined>;
 
-const ticketIndexPage = (tickets: NonNullable<Stub["tickets"]>, variables: Vars) => {
+const ticketIndexPage = (tickets: NonNullable<Stub["tickets"]>, query: string, variables: Vars) => {
   if (variables.stem !== "[Dependabot #") throw new Error(`unexpected stem ${variables.stem}`);
+  // The parent's priority and link reach the backport: a query that stops selecting them must fail here.
+  for (const field of ["title", "url", "priority", "state"]) {
+    if (!query.includes(` ${field} `)) throw new Error(`ticket index does not select ${field}`);
+  }
   const found = Object.values(tickets);
   if (found.includes("fail")) return json({ errors: [{ message: "index boom" }] });
   const nodes = found.filter(Boolean);
@@ -156,7 +160,7 @@ const stubLinear = ({
     "fetch",
     vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string);
-      if (query.includes("query TicketIndex")) return ticketIndexPage(tickets, variables);
+      if (query.includes("query TicketIndex")) return ticketIndexPage(tickets, query, variables);
       if (query.includes("query BackportTickets"))
         return backportPage(backports, failBackports, query, variables);
       if (query.includes("query Label")) {

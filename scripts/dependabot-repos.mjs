@@ -132,11 +132,16 @@ function parseNextLink(linkHeader) {
   return null;
 }
 
+// 100 pages of 100 alerts; a Link header that keeps pointing on must not spin until the job times out.
+const MAX_ALERT_PAGES = 100;
+
 // Every alert (all states) in one paginated walk, partitioned in code, so both passes work off one snapshot.
 async function fetchAllAlerts(repo, token) {
   const alerts = [];
   let url = `${GITHUB_API_ORIGIN}/repos/${repo}/dependabot/alerts?per_page=100`;
-  while (url) {
+  for (let page = 0; url; page++) {
+    if (page >= MAX_ALERT_PAGES)
+      throw new Error(`${repo}: more than ${MAX_ALERT_PAGES} pages of alerts, stopping`);
     // The token goes only to api.github.com, even if a Link header says otherwise.
     if (!url.startsWith(`${GITHUB_API_ORIGIN}/`))
       throw new Error(`Refusing to follow a non-GitHub-API link for ${repo}`);

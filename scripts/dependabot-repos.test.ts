@@ -6,36 +6,11 @@ import {
   buildIssue,
   fetchAllAlerts,
   loadTicketIndex,
-  supportedOlderLines,
   syncAll,
   syncRepository,
   titlePrefixFor,
 } from "./dependabot-to-linear.mjs";
 
-describe("older supported lines list", () => {
-  test("names 6.1 and 6.0 with their end dates, without out-of-support 5.4", () => {
-    expect(OLDER_SUPPORTED_LINES).toEqual([
-      { branch: "release/6.1", supportedUntil: "2027-01-19" },
-      { branch: "release/6.0", supportedUntil: "2026-12-21" },
-    ]);
-  });
-
-  test.each([
-    ["the day before its end date", "2026-12-20T23:59:59Z", ["release/6.1", "release/6.0"]],
-    ["on its end date", "2026-12-21T23:59:59Z", ["release/6.1", "release/6.0"]],
-    ["the day after its end date", "2026-12-22T00:00:00Z", ["release/6.1"]],
-    ["after every end date", "2027-01-20T00:00:00Z", []],
-  ])("a line is read %s", (_name, now, branches) => {
-    expect(supportedOlderLines(OLDER_SUPPORTED_LINES, new Date(now))).toEqual(branches);
-  });
-
-  test("a line with no known end date is always read", () => {
-    const lines = [{ branch: "release/9.9", supportedUntil: null }];
-    expect(supportedOlderLines(lines, new Date("2099-01-01T00:00:00Z"))).toEqual(["release/9.9"]);
-  });
-});
-
-// ---- many repositories ----
 describe("repositories and ticket titles", () => {
   const byRepo = (repo: string) => REPOSITORIES.find((c) => c.repo === repo)!;
   const ee = byRepo("formbricks/ee");
@@ -268,6 +243,47 @@ describe("syncing every repository", () => {
       vi.fn(async () => json([], 200, { link: '<https://evil.example/next>; rel="next"' }))
     );
     await expect(fetchAllAlerts("formbricks/hub", "token")).rejects.toThrow("non-GitHub-API link");
+  });
+
+  test("an alert walk whose Link header never ends stops at the page cap", async () => {
+    const fetchMock = vi.fn(async () =>
+      json([], 200, {
+        link: '<https://api.github.com/repos/formbricks/hub/dependabot/alerts?page=2>; rel="next"',
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchAllAlerts("formbricks/hub", "token")).rejects.toThrow("more than 100 pages");
+    expect(fetchMock).toHaveBeenCalledTimes(100);
+  });
+
+  test("syncAll reads the backport tickets once for every repository", async () => {
+    const linear = linearWith(["[Dependabot hub#7] ws — x", "[Dependabot ee#8] ws — y"]);
+    const backportReads: string[] = [];
+    const inner = linear.fetchLinear;
+    linear.fetchLinear = async (init: RequestInit) => {
+      const { query } = JSON.parse(init.body as string);
+      if (query.includes("query BackportTickets")) backportReads.push("read");
+      if (query.includes("query TeamStates")) {
+        return json({
+          data: { team: { states: { nodes: [{ id: "d", name: "Done", type: "completed" }] } } },
+        });
+      }
+      if (query.includes("mutation SetIssueState")) {
+        return json({ data: { issueUpdate: { success: true, issue: { identifier: "ENG-1", url: "u" } } } });
+      }
+      return inner(init);
+    };
+    stub(
+      { "formbricks/hub": [dependabotAlert(7, "fixed")], "formbricks/ee": [dependabotAlert(8, "fixed")] },
+      linear
+    );
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const total = await syncAll([config("formbricks/hub"), config("formbricks/ee")], "lin", "gh");
+
+    log.mockRestore();
+    expect(total).toMatchObject({ closed: 2, failed: 0 });
+    expect(backportReads).toHaveLength(1);
   });
 
   // One fixed alert on a gated repository whose release branches all still resolve ws 7.5.0.
