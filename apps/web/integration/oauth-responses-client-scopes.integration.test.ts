@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { authorize, createUser, grant, refresh, registerClient, signIn } from "@/integration/oauth-flow";
 import { resetDb } from "@/integration/reset-db";
 import { MCP_OAUTH_SCOPES, getMcpResourceUrl } from "@/modules/auth/lib/oauth-urls";
@@ -18,7 +19,7 @@ import { eng3470GrantResponsesScopesToClients } from "../../../packages/database
  * The runner supplies `run` with its interactive transaction; here `prisma` stands in, the same shape
  * the ENG-2862 suite uses.
  */
-const runGrant = () => eng3470GrantResponsesScopesToClients.run!({ prisma, tx: prisma as never });
+const runGrant = () => eng3470GrantResponsesScopesToClients.run!(migrationContext);
 
 /** A client registered with the full default set as it stood before ENG-2862. */
 const PRE_ENG2862_SCOPES = [

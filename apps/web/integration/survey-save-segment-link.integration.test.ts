@@ -321,7 +321,7 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
     const segmentR = await prisma.segment.findUniqueOrThrow({ where: { id: ids.segmentR } });
 
     await updateSurvey(
-      { ...w, type: "link", segment: { ...segmentR, description: "", surveys: [] } as never },
+      { ...w, type: "link", segment: { ...segmentR, description: "", surveys: [] } },
       { targetingActor: member() }
     );
 
@@ -441,7 +441,7 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
 
     await expect(
       updateSurvey(
-        { ...w, segment: { ...shared, description: "", filters: [], surveys: [ids.W] } as never },
+        { ...w, segment: { ...shared, description: "", filters: [], surveys: [ids.W] } },
         { targetingActor: member() }
       )
     ).rejects.toMatchObject({ name: "InvalidInputError" });
@@ -501,7 +501,7 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
           name: "New link survey",
           type: "link",
           blocks: BLOCKS as never,
-          segment: { ...stored, surveys: [] } as never,
+          segment: { ...stored, surveys: [] },
         },
         { creationFacts: { ownerId: null, visibility: "workspace" }, targetingActor: member() }
       );

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationPrisma } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { symmetricDecrypt } from "@/lib/crypto";
@@ -160,7 +161,7 @@ describe("integration token encryption (real Postgres)", () => {
   test("the backfill encrypts legacy rows in place, once, and the service still reads them", async () => {
     await seedLegacyRows();
 
-    const first = await backfillIntegrationTokens(prisma, ENCRYPTION_KEY);
+    const first = await backfillIntegrationTokens(migrationPrisma, ENCRYPTION_KEY);
     expect(first).toMatchObject({ scanned: 3, updated: 3, skipped: [] });
 
     // The migration's own encryption is readable by the app's helper.
@@ -177,7 +178,10 @@ describe("integration token encryption (real Postgres)", () => {
     const before = JSON.stringify(
       await prisma.integration.findMany({ where: { workspaceId }, orderBy: { type: "asc" } })
     );
-    expect(await backfillIntegrationTokens(prisma, ENCRYPTION_KEY)).toMatchObject({ scanned: 0, updated: 0 });
+    expect(await backfillIntegrationTokens(migrationPrisma, ENCRYPTION_KEY)).toMatchObject({
+      scanned: 0,
+      updated: 0,
+    });
     expect(
       JSON.stringify(await prisma.integration.findMany({ where: { workspaceId }, orderBy: { type: "asc" } }))
     ).toBe(before);
@@ -196,7 +200,10 @@ describe("integration token encryption (real Postgres)", () => {
       },
     });
 
-    expect(await backfillIntegrationTokens(prisma, ENCRYPTION_KEY)).toMatchObject({ scanned: 0, updated: 0 });
+    expect(await backfillIntegrationTokens(migrationPrisma, ENCRYPTION_KEY)).toMatchObject({
+      scanned: 0,
+      updated: 0,
+    });
     const notion = await prisma.integration.findFirstOrThrow({ where: { workspaceId, type: "notion" } });
     expect((notion.config as { key: unknown }).key).toEqual(notionKey);
     expect(await rawKey("googleSheets")).toMatchObject({ access_token: "", refresh_token: "" });
@@ -204,7 +211,7 @@ describe("integration token encryption (real Postgres)", () => {
 
   test("the backfill refuses to run without a key when there is something to encrypt", async () => {
     await seedLegacyRows();
-    await expect(backfillIntegrationTokens(prisma, undefined)).rejects.toThrow(/ENCRYPTION_KEY/);
+    await expect(backfillIntegrationTokens(migrationPrisma, undefined)).rejects.toThrow(/ENCRYPTION_KEY/);
     expect((await rawKey("slack")).access_token).toBe(SLACK_TOKEN);
   });
 
@@ -229,7 +236,7 @@ describe("integration token encryption (real Postgres)", () => {
       return realExecute(...args);
     }) as typeof prisma.$executeRawUnsafe);
 
-    const stats = await backfillIntegrationTokens(prisma, ENCRYPTION_KEY);
+    const stats = await backfillIntegrationTokens(migrationPrisma, ENCRYPTION_KEY);
     spy.mockRestore();
 
     expect(stats.raceRetries).toBeGreaterThanOrEqual(1);

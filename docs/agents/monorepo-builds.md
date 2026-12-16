@@ -51,11 +51,18 @@ suites parse it with `JSON.parse` to guard its env, outputs and cache settings. 
 
 ## Web typecheck memory
 
-The web typecheck checks the complete `apps/web/tsconfig.typecheck.json` file set in five sequential
+The web typecheck checks the complete `apps/web/tsconfig.typecheck.json` file set in six sequential
 source compiler scopes plus a generated Next.js contract scope, each with the existing 8 GB heap. `apps/web/scripts/typecheck.mjs` verifies that their
 union equals the original configuration plus every `.next/types` validation file before invoking TypeScript. Shared environment declarations,
 SDK globals and test matchers stay visible to each scope; the two explicit negative compile tests run
 in every scope. Assign a new source directory to a scope when extending the original configuration.
+
+`apps/web/integration/` is a sixth source scope with its own `integration/tsconfig.json`, kept out of
+`apps/web/tsconfig.json` so `next build` never sees it. Type-aware lint finds that tsconfig too. Three
+integration files type against the Boolean-`emailVerified` test client that
+`integration/gen-boolean-client.mjs` generates into the gitignored `packages/database/generated/prisma-test`,
+so both `@formbricks/web#typecheck` and `//#lint:code` depend on the `@formbricks/web#integration:client`
+Turbo task that generates it (ENG-7923). Without that client, lint reports every call into it as unsafe.
 
 Compiler diagnostic flags are forwarded. Trace files go into one subdirectory per scope, and
 `--help`, `--version` and `--showConfig` run once against the original configuration. File arguments,

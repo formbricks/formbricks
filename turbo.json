@@ -23,7 +23,8 @@
         "@formbricks/redis-config#build",
         "@formbricks/sdk-core#build",
         "@formbricks/storage#build",
-        "@formbricks/surveys#build"
+        "@formbricks/surveys#build",
+        "@formbricks/web#integration:client"
       ]
     },
     "//#test:root": {
@@ -267,6 +268,11 @@
       ],
       "persistent": true
     },
+    "@formbricks/web#integration:client": {
+      "cache": false,
+      "dependsOn": ["@formbricks/database#generate"],
+      "outputs": []
+    },
     "@formbricks/web#test": {
       "cache": false,
       "dependsOn": [
@@ -305,7 +311,8 @@
         "@formbricks/logger#build",
         "@formbricks/storage#build",
         "@formbricks/surveys#build",
-        "@formbricks/redis-config#build"
+        "@formbricks/redis-config#build",
+        "@formbricks/web#integration:client"
       ]
     },
     "@formbricks/web-shell#build": {

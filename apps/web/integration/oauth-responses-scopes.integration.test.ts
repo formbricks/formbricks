@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migration under test (auto-discovered by the migration runner at deploy).
@@ -25,7 +26,7 @@ import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/
  * The runner supplies `run` with its interactive transaction; here `prisma` stands in, the same shape
  * the credential-backfill and repair-account-issuer tests use.
  */
-const runGrant = () => eng2862GrantResponsesScopes.run!({ prisma, tx: prisma as never });
+const runGrant = () => eng2862GrantResponsesScopes.run!(migrationContext);
 
 /** The scope list exactly as it stood before this change — what an upgraded instance actually holds. */
 const PRE_ENG2862_SCOPES = [
@@ -74,12 +75,12 @@ describe("ENG-2862 responses scope grant", () => {
     await seedResource(identifier, PRE_ENG2862_SCOPES);
 
     await runGrant();
-    await grantDashboardsScopes.run!({ prisma, tx: prisma as never });
-    await grantAudienceScope.run!({ prisma, tx: prisma as never });
-    await grantOrganizationScope.run!({ prisma, tx: prisma as never });
-    await grantAudienceWriteScope.run!({ prisma, tx: prisma as never });
-    await grantOrganizationWriteScope.run!({ prisma, tx: prisma as never });
-    await grantKnowledgeGraphScopes.run!({ prisma, tx: prisma as never });
+    await grantDashboardsScopes.run!(migrationContext);
+    await grantAudienceScope.run!(migrationContext);
+    await grantOrganizationScope.run!(migrationContext);
+    await grantAudienceWriteScope.run!(migrationContext);
+    await grantOrganizationWriteScope.run!(migrationContext);
+    await grantKnowledgeGraphScopes.run!(migrationContext);
 
     const allowed = new Set(await scopesOf(identifier));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);

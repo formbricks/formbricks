@@ -6,7 +6,7 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL("../", import.meta.url));
-const configurations = ["app", "modules", "enterprise", "lib", "playwright", "next"].map(
+const configurations = ["app", "modules", "enterprise", "lib", "playwright", "integration", "next"].map(
   (scope) => "tsconfig.typecheck." + scope + ".json"
 );
 

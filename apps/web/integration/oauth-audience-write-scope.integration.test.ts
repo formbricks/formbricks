@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migrations under test (auto-discovered by the migration runner at deploy).
@@ -16,8 +17,8 @@ import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/
  *
  * The runner supplies `run` with its interactive transaction; here `prisma` stands in.
  */
-const runResourceGrant = () => grantAudienceWriteScope.run!({ prisma, tx: prisma as never });
-const runClientGrant = () => grantAudienceWriteScopeToClients.run!({ prisma, tx: prisma as never });
+const runResourceGrant = () => grantAudienceWriteScope.run!(migrationContext);
+const runClientGrant = () => grantAudienceWriteScopeToClients.run!(migrationContext);
 
 /** What an upgraded instance holds after ENG-7151 and ENG-7479, before this change. */
 const PRE_ENG7746_SCOPES = [
@@ -78,8 +79,8 @@ describe("ENG-7746 audience write scope grant on the MCP resource", () => {
     await seedResource(MCP_IDENTIFIER, PRE_ENG7746_SCOPES);
 
     await runResourceGrant();
-    await grantOrganizationWriteScope.run!({ prisma, tx: prisma as never });
-    await grantKnowledgeGraphScopes.run!({ prisma, tx: prisma as never });
+    await grantOrganizationWriteScope.run!(migrationContext);
+    await grantKnowledgeGraphScopes.run!(migrationContext);
 
     const allowed = new Set(await resourceScopesOf(MCP_IDENTIFIER));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);
