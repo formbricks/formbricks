@@ -15,9 +15,8 @@ export const truncateForXlsxCell = <T>(value: T): T => {
     return value;
   }
   let end = XLSX_MAX_CELL_LENGTH - XLSX_TRUNCATION_MARKER.length;
-  const lastKept = value.charCodeAt(end - 1);
-  if (lastKept >= 0xd800 && lastKept <= 0xdbff) {
-    // The kept text would end on a lone high surrogate; drop it with its pair.
+  if ((value.codePointAt(end - 1) ?? 0) > 0xffff) {
+    // The cut would split a surrogate pair (a code point above U+FFFF starts at end - 1): drop its first half.
     end -= 1;
   }
   return `${value.slice(0, end)}${XLSX_TRUNCATION_MARKER}` as T;

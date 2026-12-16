@@ -6,7 +6,7 @@
 
 // Defang formula injection in CSV. A CSV cell starting with =, +, -, @, tab,
 // or CR is evaluated as a formula by Excel/Sheets/Numbers. CSV only: xlsx
-// writes typed text cells instead (see `toXlsxCell`).
+// writes typed text cells instead (see `cellXml` in analysis-export/xlsx-writer.ts).
 // Sanitize at the render boundary only — never rewrite row keys, since
 // distinct user-controlled labels could collide after prefixing (e.g.
 // "=field" and "'=field" both map to "'=field"), dropping cell data.

@@ -15,6 +15,4 @@ export {
   getResponseCountBySurveyId,
 } from "./response-reads";
 
-export { getResponseDownloadFile } from "./response-download";
-
 export { lockResponseForUpdate, updateResponse, deleteResponse } from "./response-mutations";
