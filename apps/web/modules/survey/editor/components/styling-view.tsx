@@ -148,7 +148,13 @@ export const StylingView = ({
     const kitResetStyling = getKitResetStyling(workspace.styling);
 
     setStyling(kitResetStyling);
+    // The reset removes all of the survey's own styling: switching custom styling on again starts from the kit.
+    setLocalStylingChanges(null);
+    // The form's watcher merges into the survey's styling, which would keep fields the kit leaves unset.
+    isReseedingRef.current = true;
     form.reset(kitResetStyling);
+    isReseedingRef.current = false;
+    setLocalSurvey((prev) => ({ ...prev, styling: kitResetStyling }));
 
     setConfirmResetStylingModalOpen(false);
     toast.success(t("workspace.surveys.edit.styling_set_to_kit_styles"));
@@ -212,10 +218,7 @@ export const StylingView = ({
       setLocalStylingChanges(styling);
 
       // copy the workspace styling to the survey styling
-      setStyling({
-        ...defaultWorkspaceStyling,
-        overwriteThemeStyling: false,
-      });
+      setStyling(getKitResetStyling(workspace.styling));
     }
   };
 
