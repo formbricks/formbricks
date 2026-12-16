@@ -67,14 +67,6 @@ vi.mock(import("@/lib/utils/loggable-error"), async (importOriginal) => {
   return { ...actual, loggableError: vi.fn(actual.loggableError) };
 });
 
-const expectLoggedSafely = (error: Error, message: string) => {
-  expect(loggableError).toHaveBeenCalledWith(error);
-  expect(logger.error).toHaveBeenCalledWith(
-    { err: { errName: error.name, errStack: expect.any(String) } },
-    message
-  );
-};
-
 // Mock data
 const surveyId = "survey1";
 const questionId1 = "q1";
@@ -430,8 +422,16 @@ describe("handleIntegrations", () => {
 
     expect(airtableWriteData).toHaveBeenCalledTimes(1);
     expect(writeDataToSlack).toHaveBeenCalledTimes(1);
-    expectLoggedSafely(airtableError, "Error in airtable integration");
-    expectLoggedSafely(slackError, "Error in slack integration");
+    expect(loggableError).toHaveBeenCalledWith(airtableError);
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: "Error", errStack: expect.any(String) } },
+      "Error in airtable integration"
+    );
+    expect(loggableError).toHaveBeenCalledWith(slackError);
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: "Error", errStack: expect.any(String) } },
+      "Error in slack integration"
+    );
   });
 
   test("should handle empty integrations array", async () => {
@@ -498,7 +498,11 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockAirtableIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expectLoggedSafely(error, "Error in airtable integration");
+      expect(loggableError).toHaveBeenCalledWith(error);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in airtable integration"
+      );
     });
   });
 
@@ -606,7 +610,11 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockGoogleSheetsIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expectLoggedSafely(error, "Error in google sheets integration");
+      expect(loggableError).toHaveBeenCalledWith(error);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in google sheets integration"
+      );
     });
   });
 
@@ -624,7 +632,11 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockSlackIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expectLoggedSafely(error, "Error in slack integration");
+      expect(loggableError).toHaveBeenCalledWith(error);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in slack integration"
+      );
     });
   });
 
@@ -813,7 +825,11 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockNotionIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expectLoggedSafely(error, "Error in notion integration");
+      expect(loggableError).toHaveBeenCalledWith(error);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in notion integration"
+      );
     });
   });
 
