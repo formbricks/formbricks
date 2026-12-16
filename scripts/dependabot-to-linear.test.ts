@@ -53,7 +53,7 @@ const OPEN = { id: "s", name: "In Review", type: "started" };
 const DONE = { id: "d", name: "Done", type: "completed" };
 const CANCELED = { id: "c", name: "Canceled", type: "canceled" };
 
-type Ticket = { id: string; identifier: string; url: string; state: typeof OPEN };
+type Ticket = { id: string; identifier: string; url: string; title: string; state: typeof OPEN };
 type Backport = {
   id: string;
   identifier: string;
@@ -67,8 +67,10 @@ const ticket = (number: number, state = OPEN): Ticket => ({
   id: `issue-${number}`,
   identifier: `ENG-${number}`,
   url: `https://linear.app/formbricks/issue/ENG-${number}`,
+  title: `[Dependabot #${number}] cross-spawn — ReDoS`,
   state,
 });
+const hazelTitle = (number: number) => `Backport to release/6.2: [Dependabot #${number}] cross-spawn — ReDoS`;
 const backport = (overrides: Partial<Backport> = {}): Backport => ({
   id: "backport-id",
   identifier: "ENG-2000",
@@ -123,7 +125,10 @@ const stubLinear = ({
           },
         });
       }
-      if (query.includes("query Label")) return json({ data: { issueLabels: { nodes: labels } } });
+      if (query.includes("query Label")) {
+        const nodes = labels.map((label) => ({ ...label, id: `${label.id}:${variables.name}` }));
+        return json({ data: { issueLabels: { nodes } } });
+      }
       if (query.includes("query TeamStates")) {
         return json({
           data: { team: { states: { nodes: [{ id: "done-id", name: "Done", type: "completed" }] } } },
@@ -175,10 +180,11 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations.map((m) => m.name)).toEqual(["CreateIssue"]);
     const [input] = created(mutations);
     expect(input).toMatchObject({
-      title: "Backport to release/6.2: cross-spawn",
+      title: hazelTitle(1005),
       parentId: "issue-1005",
       stateId: LINEAR_TODO_STATE_ID,
-      labelIds: ["label-id"],
+      estimate: 2,
+      labelIds: ["label-id:backport-6.2", "label-id:security", "label-id:Critical"],
       priority: 1,
     });
     expect(String(input.description)).toContain(
@@ -219,14 +225,47 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(closedIds(mutations)).toEqual([]);
   });
 
-  test("an open sub-ticket is found by its title under any parent and holds without a write", async () => {
+  test("a backport Hazel opened at triage under the ticket holds it, and no second one is created", async () => {
+    const hazel = backport({
+      title: hazelTitle(1001),
+      description: "Hazel's text",
+      parent: { id: "issue-1001" },
+    });
     const mutations = stubLinear({
-      tickets: { 1005: ticket(1005) },
-      backports: [[backport({ parent: { id: "issue-900" } })]],
+      tickets: { 1001: ticket(1001), 1002: ticket(1002) },
+      backports: [[hazel]],
     });
 
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1 });
+    expect(await reconcile([alert({ number: 1001 }), alert({ number: 1002 })])).toEqual({
+      ...newCounts(),
+      held: 2,
+    });
     expect(mutations).toHaveLength(0);
+  });
+
+  test("a backport under an unrelated ticket, or for another line, is not the package's", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      backports: [
+        [
+          backport({
+            id: "elsewhere",
+            title: hazelTitle(900),
+            parent: { id: "issue-900" },
+            description: "- **Dependabot alerts:** #900",
+          }),
+          backport({
+            id: "line-6.20",
+            title: "Backport to release/6.20: cross-spawn",
+            parent: { id: "issue-1005" },
+            description: "- **Dependabot alerts:** #1005",
+          }),
+        ],
+      ],
+    });
+
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(mutations)).toHaveLength(1);
   });
 
   test("backport tickets are read across pages", async () => {
@@ -287,14 +326,32 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(input).not.toHaveProperty("parentId");
   });
 
-  test("a closed sub-ticket that names no alerts covers none", async () => {
+  test("a backport Hazel or a person canceled under the ticket is not recreated, and the ticket closes", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005) },
-      backports: [[backport({ state: CANCELED, description: "made by hand" })]],
+      backports: [[backport({ title: hazelTitle(1005), state: CANCELED, description: "made by hand" })]],
+    });
+
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), closed: 1 });
+    expect(closedIds(mutations)).toEqual(["issue-1005"]);
+  });
+
+  test("a closed backport without a parent that names no alerts covers none", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      backports: [[backport({ state: CANCELED, description: "made by hand", parent: null })]],
     });
 
     expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
     expect(created(mutations)).toHaveLength(1);
+  });
+
+  test("a clean branch closes Hazel's open backport too", async () => {
+    const hazel = backport({ title: hazelTitle(1005), description: "Hazel's text" });
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[hazel]] });
+
+    expect(await reconcile([alert()], cleanLine)).toEqual({ ...newCounts(), closed: 1, backportsClosed: 1 });
+    expect(closedIds(mutations)).toEqual(["backport-id", "issue-1005"]);
   });
 
   test("a clean branch closes the open sub-ticket first, then the ticket", async () => {
@@ -397,7 +454,7 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations).toHaveLength(0);
   });
 
-  test("with no usable backport label the sub-ticket is still created, then found by title", async () => {
+  test("with no usable labels the sub-ticket is still created, then found under its parent", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005) },
       labels: [{ id: "x", team: { id: "another-team" } }],

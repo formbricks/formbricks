@@ -50,6 +50,7 @@ import {
   backportDescription,
   backportLabelFor,
   backportTitleFor,
+  isBackportFor,
   isClosedState,
   loadReleaseLine,
   mergedHold,
@@ -197,16 +198,31 @@ function backportParent(group, tickets) {
 
 const TODO = { name: "Todo", type: "unstarted" };
 
+// The labels Hazel puts on a backport sub-ticket: the line's `backport-X.Y`, `security`, and the severity.
+// A label missing in Linear is logged and left out.
+async function backportLabelIds(linearKey, branch, severity, title) {
+  const names = [backportLabelFor(branch), "security", severity[0].toUpperCase() + severity.slice(1)];
+  const ids = [];
+  for (const name of names) {
+    const id = await findLabelId(linearKey, name);
+    if (id) ids.push(id);
+    else console.log(`       ${title}: no "${name}" label in Linear; creating the backport without it`);
+  }
+  return ids;
+}
+
 /**
- * Creates the package's backport sub-ticket for the line: `Backport to release/X.Y: <package>`, in Todo,
- * with the `backport-X.Y` label. One request, so a failure leaves no half-created ticket; the next run
- * finds a created one by its title and never creates a second. With no such label in Linear the
- * sub-ticket is created without it.
+ * Creates the package's backport sub-ticket for the line in the shape Hazel gives one at triage:
+ * `Backport to release/X.Y: <parent title>`, in Todo, size S, labelled `backport-X.Y`, `security` and the
+ * severity, under a Dependabot ticket of the package, and listing the alerts it covers. One request, so a
+ * failure leaves no half-created ticket; the next run finds a created one under its parent and never
+ * creates a second. Without any Dependabot ticket (all archived) the package stands in for the parent
+ * title, and the sub-ticket has no parent.
  */
 async function createBackportTicket(linearKey, group, parent) {
   const { alert } = group.holds[0];
   const hold = mergedHold(group.holds);
-  const title = backportTitleFor(group.branch, group.pkg);
+  const title = backportTitleFor(group.branch, parent?.title ?? group.pkg);
   const where = `${group.pkg} ${hold.versions.join(", ")} on ${group.branch}`;
   const under = parent ? ` under ${parent.identifier}` : "";
   const parentRef = parent ? { id: parent.id } : null;
@@ -214,17 +230,17 @@ async function createBackportTicket(linearKey, group, parent) {
     console.log(`would create backport ${title}${under} (${where})`);
     return { id: null, identifier: "(new)", title, description: "", state: TODO, parent: parentRef };
   }
-  const label = backportLabelFor(group.branch);
-  const labelId = await findLabelId(linearKey, label);
-  if (!labelId)
-    console.log(`       ${title}: no "${label}" label in Linear; creating the backport without it`);
+  const severity = alert.security_vulnerability.severity;
+  const labelIds = await backportLabelIds(linearKey, group.branch, severity, title);
+  if (!parent)
+    console.log(`warn   ${title}: no Dependabot ticket to hang it under; created without a parent`);
   const alertNumbers = group.holds.map((held) => held.alert.number).sort((a, b) => a - b);
   const result = await createIssue(linearKey, {
     title,
     description: backportDescription(alert, hold, parent, alertNumbers),
-    priority: PRIORITY_BY_SEVERITY[alert.security_vulnerability.severity] ?? 3,
+    priority: PRIORITY_BY_SEVERITY[severity] ?? 3,
     stateId: LINEAR_TODO_STATE_ID,
-    labelIds: labelId ? [labelId] : [],
+    labelIds,
     parentId: parent?.id,
   });
   console.log(`backport ${result.identifier} ${result.url}${under} (${where})`);
@@ -241,10 +257,29 @@ async function closeTicket(linearKey, ticket, doneState, why) {
   console.log(`close  ${result.identifier} (${why}) ${result.url}`);
 }
 
+// The package's backports for the line, whoever opened them: Hazel at triage, a person, or this sync. A
+// backport covers the alerts it lists and the alert of its parent; it is the package's when it covers one
+// of the package's alerts. The line is read from the title, as the factory's backport lane reads it.
+function packageBackports(group, ctx) {
+  const parentAlert = new Map(
+    [...ctx.tickets].filter(([, ticket]) => ticket).map(([number, ticket]) => [ticket.id, number])
+  );
+  const groupAlerts = new Set(group.alerts);
+  return ctx.backports
+    .filter((ticket) => isBackportFor(ticket, group.branch))
+    .map((ticket) => {
+      const parentNumber = parentAlert.get(ticket.parent?.id);
+      const covers = new Set(backportAlertNumbers(ticket.description));
+      if (parentNumber !== undefined) covers.add(parentNumber);
+      return { ticket, covers };
+    })
+    .filter(({ covers }) => [...covers].some((number) => groupAlerts.has(number)));
+}
+
 /**
  * Brings one package's backport sub-ticket for the line in step with the branch, and records which
- * Dependabot tickets it holds open. The sub-ticket is matched by exact title among every backport ticket,
- * whatever state its parent is in:
+ * Dependabot tickets it holds open. The package's backports are found by line and parent among every
+ * backport ticket (packageBackports), whatever state the parent is in:
  * - branch clean: an open sub-ticket is closed (its PR did not close it through `Fixes`);
  * - branch vulnerable, sub-ticket open: the held alerts' tickets stay open;
  * - branch vulnerable, the alerts were covered by a backport that is now closed (a person canceled it, or
@@ -254,13 +289,15 @@ async function closeTicket(linearKey, ticket, doneState, why) {
  */
 async function syncBackport(linearKey, group, ctx) {
   const title = backportTitleFor(group.branch, group.pkg);
-  const named = ctx.backports.filter((ticket) => ticket.title === title);
-  const open = named.find((ticket) => !isClosedState(ticket.state));
+  const found = packageBackports(group, ctx);
+  const openOnes = found.filter(({ ticket }) => !isClosedState(ticket.state)).map(({ ticket }) => ticket);
+  const open = openOnes[0];
   if (group.holds.length === 0) {
-    if (!open) return;
-    await closeTicket(linearKey, open, ctx.doneState, `backport; ${group.branch} is clean`);
-    open.state = { name: "Done", type: "completed" };
-    ctx.counts.backportsClosed += 1;
+    for (const ticket of openOnes) {
+      await closeTicket(linearKey, ticket, ctx.doneState, `backport; ${group.branch} is clean`);
+      ticket.state = { name: "Done", type: "completed" };
+      ctx.counts.backportsClosed += 1;
+    }
     return;
   }
   const hold = (holds, note) => holds.forEach(({ alert }) => ctx.held.set(alert.number, note));
@@ -269,16 +306,10 @@ async function syncBackport(linearKey, group, ctx) {
     return;
   }
   const covered = new Map();
-  const unlisted = [];
-  for (const ticket of named) {
-    const numbers = backportAlertNumbers(ticket.description);
-    if (numbers.length === 0) unlisted.push(ticket.identifier);
-    for (const number of numbers) covered.set(number, ticket);
+  for (const { ticket, covers } of found) {
+    for (const number of covers) covered.set(number, ticket);
   }
   const uncovered = group.holds.filter(({ alert }) => !covered.has(alert.number));
-  if (uncovered.length > 0 && unlisted.length > 0) {
-    console.log(`warn   ${unlisted.join(", ")} name no Dependabot alerts, so they cover none`);
-  }
   for (const { alert } of group.holds.filter(({ alert: held }) => covered.has(held.number))) {
     const decided = covered.get(alert.number);
     console.log(

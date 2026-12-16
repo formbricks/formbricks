@@ -278,7 +278,13 @@ describe("releaseLineGroups", () => {
     expect(groups.get("cross-spawn")?.holds.map(({ alert: held }) => held.number)).toEqual([
       1001, 1002, 1003,
     ]);
-    expect(groups.get("dompurify")).toEqual({ pkg: "dompurify", branch: "release/6.2", holds: [] });
+    expect(groups.get("dompurify")).toEqual({
+      pkg: "dompurify",
+      branch: "release/6.2",
+      alerts: [1004],
+      holds: [],
+    });
+    expect(groups.get("cross-spawn")?.alerts).toEqual([1003, 1002, 1001]);
   });
 
   test("is empty when the gate is off", () => {

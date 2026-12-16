@@ -142,15 +142,19 @@ export const isClosedState = (state) => state.type === "completed" || state.type
 
 export const BACKPORT_TITLE_STEM = "Backport to release/";
 export const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
-export const backportTitleFor = (branch, pkg) => `Backport to ${branch}: ${pkg}`;
+// Hazel names a backport sub-ticket after its parent: `Backport to release/X.Y: <parent title>`. The
+// factory's backport lane reads the line from that title and the fix from the parent. With no parent,
+// the package stands in for the parent title.
+export const backportTitleFor = (branch, subject) => `Backport to ${branch}: ${subject}`;
+export const isBackportFor = (ticket, branch) => ticket.title.startsWith(`Backport to ${branch}: `);
 
 const SEVERITY_RANK = { critical: 0, high: 1 };
 
 /**
  * Groups the fixed alerts the gate checks by package: a line gets one backport sub-ticket per package,
  * however many alerts name it (a single `tar` bump fixes all sixteen of its alerts). Returns a Map from
- * package to `{ pkg, branch, holds }`, where `holds` is `[{ alert, hold }]` for the alerts the branch still
- * resolves, most severe first, then lowest alert number. A package checked and found clean has no holds.
+ * package to `{ pkg, branch, alerts, holds }`: `alerts` holds every checked alert number, `holds` is
+ * `[{ alert, hold }]` for the alerts the branch still resolves, most severe first, then lowest alert number. A package checked and found clean has no holds.
  */
 export function releaseLineGroups(alerts, releaseLine) {
   const groups = new Map();
@@ -159,7 +163,8 @@ export function releaseLineGroups(alerts, releaseLine) {
     const gated = gatedAlert(alert);
     if (!gated) continue;
     if (!groups.has(gated.pkg))
-      groups.set(gated.pkg, { pkg: gated.pkg, branch: releaseLine.branch, holds: [] });
+      groups.set(gated.pkg, { pkg: gated.pkg, branch: releaseLine.branch, alerts: [], holds: [] });
+    groups.get(gated.pkg).alerts.push(alert.number);
     const hold = releaseLineHold(alert, releaseLine);
     if (hold) groups.get(gated.pkg).holds.push({ alert, hold });
   }
