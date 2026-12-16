@@ -22,6 +22,10 @@ const LINEAR_BACKLOG_STATE_ID = "74fa7d3b-6dba-4dbb-b88a-2febcb0b35bf"; // Backl
 const LINEAR_CANCELED_STATE_ID = "8df294bf-6430-4686-aa12-4161b849e4a1"; // Canceled
 const LINEAR_CONTAINER_SCAN_LABEL_ID = "4a766aa3-2a4a-416f-ba80-834333907cd6"; // container-scan
 
+// A listed finding line as description() writes it. Linear stores the list with `*` bullets and may escape
+// Markdown characters, so both are accepted.
+const LISTED_FINDING = /^[-*] (?:CRITICAL|HIGH) (\S+ in \S+ \([^)\s]+\)):/gm;
+
 const ticketPrefix = (repo, identity) =>
   `[Container ${repo} ${createHash("sha256").update(identity).digest("hex").slice(0, 24)}]`;
 
@@ -85,6 +89,7 @@ function imageGroup(repo, image, entry) {
       title: `${prefix} Critical/high vulnerabilities in ${image}`,
       priority: Math.min(...[...entry.vulnerabilities.values()].map((v) => PRIORITY_BY_SEVERITY[v.severity])),
       scope: { repository: image },
+      findingIds: new Set(entry.vulnerabilities.keys()),
       occurrences: new Set([
         ...listed,
         ...(lower ? [`\nNot listed: ${lower} medium/low/unrated findings. See the scan artifacts.`] : []),
@@ -120,6 +125,21 @@ export function description(repo, finding) {
     (a, b) => a.startsWith("\n") - b.startsWith("\n") || a.localeCompare(b)
   );
   return `Container vulnerability on main.\n\n${scope}\n\n${occurrences.join("\n")}${scans}\n\nDaily scan: https://github.com/${repo}/actions/workflows/container-security.yml\n\nA merge is not a customer deployment; publish and communicate the patched chart/image.`;
+}
+
+// The critical/high findings a ticket's description lists.
+export function listedFindings(text) {
+  const unescaped = (text ?? "").replaceAll(/\\([!-/:-@[-`{-~])/g, "$1");
+  return new Set([...unescaped.matchAll(LISTED_FINDING)].map((match) => match[1]));
+}
+
+// A canceled ticket was set aside by a person, so the scan leaves it alone, description included: the
+// description keeps the findings it was canceled with. It reopens only for a critical/high finding that
+// list doesn't have. Scan-failure tickets list none, so they stay canceled.
+export function reopensCanceled(issue, finding) {
+  if (!finding.findingIds?.size) return false;
+  const listed = listedFindings(issue.description);
+  return [...finding.findingIds].some((id) => !listed.has(id));
 }
 
 export function reconciliation(repo, inventory, results, existing) {
@@ -221,7 +241,8 @@ function readScanResults(inventory, directory) {
   return results;
 }
 
-// Creates the finding's ticket, or updates it (reopening a closed one) when anything changed.
+// Creates the finding's ticket, or updates it when anything changed. A done ticket whose finding is back
+// reopens; a canceled one only for a new finding (see reopensCanceled).
 async function upsertFindingIssue(apiKey, repo, issue, finding) {
   const body = description(repo, finding);
   if (!issue) {
@@ -234,6 +255,7 @@ async function upsertFindingIssue(apiKey, repo, issue, finding) {
     });
     return;
   }
+  if (issue.state.type === "canceled" && !reopensCanceled(issue, finding)) return;
   const input = { description: body, priority: finding.priority };
   if (["completed", "canceled"].includes(issue.state.type)) input.stateId = LINEAR_BACKLOG_STATE_ID;
   if (issue.description === body && issue.priority === input.priority && !input.stateId) return;

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { collectImages, composeDefault, inventory } from "./inventory.mjs";
 import { imageRepository, normalizeReport, selectPlatforms } from "./scan.mjs";
-import { description, findings, reconciliation } from "./sync.mjs";
+import { description, findings, listedFindings, reconciliation, reopensCanceled } from "./sync.mjs";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const vulnerability = {
@@ -170,6 +170,40 @@ describe("Linear reconciliation", () => {
     expect(failures.size).toBe(1);
     expect([...failures.values()][0].priority).toBe(2);
     expect([...failures.values()][0].title).toContain("Cannot scan");
+  });
+
+  test("reads the listed findings back from a description as Linear stores it", () => {
+    const [ticket] = findings(repo, [result()]).values();
+    expect(listedFindings(description(repo, ticket))).toEqual(new Set(["CVE-2026-1234 in libssl (debian)"]));
+    const stored = [
+      "Image repository: `docker.io/example/server`",
+      "* CRITICAL CVE-2026-1234 in libssl (debian): example/server:1: 1, fix: not available (linux/amd64)",
+      "* HIGH CVE-2026-9999 in lib\\_z (gobinary): example/server:1: v1, fix: 2 (linux/amd64)",
+      "* Scan failure: manifest not found. Sources: compose.yml#server",
+      "Not listed: 3 medium/low/unrated findings. See the scan artifacts.",
+    ].join("\n");
+    expect(listedFindings(stored)).toEqual(
+      new Set(["CVE-2026-1234 in libssl (debian)", "CVE-2026-9999 in lib_z (gobinary)"])
+    );
+    expect(listedFindings(undefined)).toEqual(new Set());
+  });
+
+  test("reopens a canceled ticket only for a critical/high finding it didn't list", () => {
+    const [ticket] = findings(repo, [result()]).values();
+    const canceled = { ...existing[0], description: description(repo, ticket), state: { type: "canceled" } };
+    expect(reopensCanceled(canceled, ticket)).toBe(false);
+    const added = result("example/server:1", [
+      vulnerability,
+      { ...vulnerability, VulnerabilityID: "CVE-2026-9999", PkgName: "zlib", Severity: "HIGH" },
+    ]);
+    const [grown] = findings(repo, [added]).values();
+    expect(reopensCanceled(canceled, grown)).toBe(true);
+    const sameCveOtherPackage = result("example/server:1", [{ ...vulnerability, PkgName: "openssl" }]);
+    expect(reopensCanceled(canceled, [...findings(repo, [sameCveOtherPackage]).values()][0])).toBe(true);
+    const newVersionOrTag = result("example/server:2", [{ ...vulnerability, InstalledVersion: "2" }]);
+    expect(reopensCanceled(canceled, [...findings(repo, [newVersionOrTag]).values()][0])).toBe(false);
+    const [failure] = findings(repo, [{ ...result(), scans: [], errors: ["manifest not found"] }]).values();
+    expect(reopensCanceled({ ...canceled, description: description(repo, failure) }, failure)).toBe(false);
   });
 
   test("only closes a disappeared finding after a complete successful inventory", () => {
