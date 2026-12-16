@@ -67,10 +67,11 @@ const collectMetaStrings = (value: unknown): string[] => {
  */
 export const prismaErrorMetaIncludes = (
   error: PrismaClientKnownRequestError,
-  ...needles: string[]
+  needle: string,
+  ...moreNeedles: string[]
 ): boolean => {
   const haystack = collectMetaStrings(error.meta).join(" ");
-  return needles.every((needle) => haystack.includes(needle));
+  return [needle, ...moreNeedles].every((each) => haystack.includes(each));
 };
 
 /** SQLSTATEs Postgres aborts a transaction with when it clashed with a concurrent one. */

@@ -114,6 +114,9 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
           "src/prisma-browser.ts",
           "src/prisma-adapter.ts",
           "src/errors.ts",
+          // The declarations of `errors` import this enum; without it `dist/src/errors.d.ts` points at a file
+          // that is not there, and a consumer's `skipLibCheck` turns `PrismaErrorType` into `any`.
+          "types/error.ts",
           ...generatedPrismaTsFiles,
         ],
         entryRoot: ".",
