@@ -1,4 +1,4 @@
-import { parse } from "node-html-parser";
+import { NodeType, parse } from "node-html-parser";
 import { type z } from "zod";
 import type { TI18nString } from "../i18n";
 import { RESERVED_FIELD_NAMES } from "../reserved-field-names";
@@ -29,9 +29,9 @@ const parseHtml = (str: string): THtmlRoot | null => {
   }
 };
 
-// nodeType 1 = ELEMENT_NODE: a parsed string holding only text nodes is not HTML.
+// A parsed string holding only text nodes is not HTML.
 const hasElementNode = (root: THtmlRoot): boolean =>
-  root.childNodes.some((node) => Number(node.nodeType) === 1);
+  root.childNodes.some((node) => node.nodeType === NodeType.ELEMENT_NODE);
 
 /**
  * Checks if a string contains valid HTML markup
@@ -269,7 +269,7 @@ export const findLanguageCodesForDuplicateLabels = (
 // eslint-disable-next-line typescript/no-deprecated -- validates the legacy question shape the v1 API still accepts
 export const findQuestionsWithCyclicLogic = (questions: TSurveyQuestion[]): string[] => {
   const visited: Record<string, boolean> = {};
-  const recStack: Record<string, boolean> = {};
+  const recStack: Partial<Record<string, boolean>> = {};
   const cyclicQuestions = new Set<string>();
 
   // eslint-disable-next-line typescript/no-deprecated -- validates the legacy question shape the v1 API still accepts

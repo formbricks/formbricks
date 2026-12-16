@@ -141,6 +141,7 @@ export const UserDropdown = ({
               callbackUrl: loginUrl,
               clearWorkspaceId: true,
             });
+            // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty sign-out URL falls back to login too
             router.push(route?.url || loginUrl);
           }}
           icon={<LogOutIcon className="mr-2 size-4" strokeWidth={1.5} />}>

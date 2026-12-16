@@ -64,8 +64,9 @@ export const SingleResponseCardBody = ({
         return (
           <span
             key={index}
-            className="mr-0.5 ml-0.5 rounded-md border border-slate-200 bg-slate-50 px-1 py-0.5 text-sm first:ml-0">
-            @{part}
+            className="mr-0.5 ml-0.5 rounded-md border border-teal-200 bg-teal-50 px-1 py-0.5 text-sm first:ml-0">
+            <span className="mr-0.5 font-serif text-teal-600">@</span>
+            {part}
           </span>
         );
       } else {

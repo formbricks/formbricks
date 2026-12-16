@@ -600,7 +600,7 @@ export function SetValueFormula({
         </a>
       </p>
 
-      <TooltipProvider delayDuration={300}>
+      <TooltipProvider>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-slate-500">{t("workspace.surveys.edit.flow.formula_functions")}</span>
           {FORMULA_CHIP_FUNCTIONS.map((fn) => {

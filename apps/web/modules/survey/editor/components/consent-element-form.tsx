@@ -29,7 +29,7 @@ export const ConsentElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: ConsentElementFormProps): JSX.Element => {
   const { t } = useTranslation();

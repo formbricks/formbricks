@@ -9,6 +9,7 @@ import {
   createSurveyFromScratch,
   editEmbeddedField,
   editorPanel,
+  embeddedDataCardTrigger,
   embeddedFieldRow,
   fillRichTextEditor,
   openEmbeddedDataCard,
@@ -50,7 +51,7 @@ const headlineEditor = (page: Page): Locator =>
 /** Shows the editor's Questions tab, where the question cards and the Embedded Data card live. */
 const showQuestionsTab = async (page: Page): Promise<void> => {
   await page.getByRole("button", { name: "Questions", exact: true }).click();
-  await expect(editorPanel(page).getByTestId("embedded-data-card-trigger")).toBeVisible();
+  await expect(embeddedDataCardTrigger(page)).toBeVisible();
 };
 
 /** Opens the element card if it is collapsed — same click-until-open shape as `openEmbeddedDataCard`. */
@@ -382,7 +383,10 @@ test.describe("Embedded Data library @slow", () => {
         .getByRole("button", { name: /Open options/ })
         .click();
       await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Delete library field", exact: true })
+        .click();
       await expect(page.getByText(`${renamed} is still used`)).toBeVisible();
       expect(await storedField(linked)).not.toBeNull();
       await page.keyboard.press("Escape");
@@ -393,7 +397,10 @@ test.describe("Embedded Data library @slow", () => {
         .getByRole("button", { name: /Open options/ })
         .click();
       await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Delete library field", exact: true })
+        .click();
       await expect(libraryRow(unused)).toHaveCount(0);
       await expect.poll(() => storedField(unused)).toBeNull();
     });

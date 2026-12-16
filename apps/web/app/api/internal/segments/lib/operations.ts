@@ -461,7 +461,7 @@ export async function updateSegmentOperation({
     // disconnected, and the filters changed, since; reconnecting it then would skip the visibility check.
     const guards = {
       connectedSurveyIds,
-      ...(Boolean(data.filters || body.surveys?.length) && { expectedFilters: oldObject.filters }),
+      ...((Boolean(data.filters) || Boolean(body.surveys?.length)) && { expectedFilters: oldObject.filters }),
     };
     updated = await writeSegmentUpdate(
       { id: segmentId, workspaceId, directoryId: oldObject.directoryId },

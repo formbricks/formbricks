@@ -267,7 +267,7 @@ const KnowledgeGraphForm = ({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("common.workspaces")}</FormLabel>
-                <FormDescription className="text-sm">{t("knowledge_graphs.workspaces_help")}</FormDescription>
+                <FormDescription>{t("knowledge_graphs.workspaces_help")}</FormDescription>
                 <MultiSelect
                   options={workspaceOptions}
                   value={field.value}
@@ -299,7 +299,7 @@ const KnowledgeGraphForm = ({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("knowledge_graphs.content")}</FormLabel>
-                <FormDescription className="text-sm">{t("knowledge_graphs.content_help")}</FormDescription>
+                <FormDescription>{t("knowledge_graphs.content_help")}</FormDescription>
                 <KnowledgeGraphDocumentEditor
                   document={field.value}
                   onChange={field.onChange}
@@ -328,7 +328,7 @@ const KnowledgeGraphForm = ({
         <DialogFooter>
           {baseline && (
             <div className="flex w-full flex-row gap-2">
-              <Button type="button" variant="destructive" disabled={busy} onClick={onArchive}>
+              <Button type="button" variant="secondary" disabled={busy} onClick={onArchive}>
                 {t("knowledge_graphs.archive_title")}
               </Button>
               {!isDefault && (
@@ -343,7 +343,7 @@ const KnowledgeGraphForm = ({
               )}
             </div>
           )}
-          <Button type="button" variant="ghost" disabled={save.isPending} onClick={onClose}>
+          <Button type="button" variant="secondary" disabled={save.isPending} onClick={onClose}>
             {t("common.cancel")}
           </Button>
           <Button type="submit" loading={save.isPending} disabled={importing}>

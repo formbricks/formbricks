@@ -110,7 +110,7 @@ test.describe("Workspace tags settings @slow", () => {
     await test.step("deleting removes the row with no reload", async () => {
       // Scoped to the dialog because the row's own trigger carries the same accessible name.
       await rowFor(doomed.id).getByRole("button", { name: "Delete" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Delete tag", exact: true }).click();
       await expect(rowFor(doomed.id)).toHaveCount(0, { timeout: 15000 });
       expect(await prisma.tag.findUnique({ where: { id: doomed.id } })).toBeNull();
     });

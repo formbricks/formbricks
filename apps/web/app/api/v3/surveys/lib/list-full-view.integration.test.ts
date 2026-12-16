@@ -1,5 +1,8 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
 import { getV3Survey, listV3Surveys } from "./operations";
@@ -26,12 +29,19 @@ const apiKeyAuthentication = () =>
     workspacePermissions: [{ permission: "read", workspaceId: ids.workspace }],
   }) as never;
 
-const blocks = (label: string) => [
+const blocks = (label: string): TSurveyBlock[] => [
   {
     id: `block_${label}`,
     name: `Block ${label}`,
     elements: [
-      { id: `q_${label}`, type: "openText", headline: { default: `Question ${label}` }, required: true },
+      {
+        id: `q_${label}`,
+        type: TSurveyElementTypeEnum.OpenText,
+        headline: { default: `Question ${label}` },
+        required: true,
+        inputType: "text",
+        charLimit: { enabled: false },
+      },
     ],
   },
 ];
@@ -115,7 +125,16 @@ beforeAll(async () => {
       status: "inProgress",
       workspaceId: workspace.id,
       createdAt: new Date(Date.UTC(2026, 0, 1, 0, 10)),
-      questions: [{ id: "legacy_q", type: "openText", headline: { default: "Old" }, required: true }],
+      questions: [
+        {
+          id: "legacy_q",
+          type: TSurveyQuestionTypeEnum.OpenText,
+          headline: { default: "Old" },
+          required: true,
+          inputType: "text",
+          charLimit: { enabled: false },
+        },
+      ],
     },
     select: { id: true },
   });

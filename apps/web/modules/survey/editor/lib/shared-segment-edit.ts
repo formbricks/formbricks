@@ -3,11 +3,11 @@ import { isDeepEqual } from "@/lib/utils/object";
 
 /**
  * An edit of a shared segment open in the targeting card (ENG-6957): the segment, and its filters as
- * stored when "Edit segment" opened it or "Save changes" last saved it.
+ * stored when "Edit segment" opened it or "Save" last saved it.
  *
  * A survey save writes only the survey's own private segment. A shared segment can be nested in other
  * segments and so in other surveys' targeting, so it is saved through the segment endpoints: the card's
- * "Save changes" (`PATCH /api/internal/segments/{segmentId}`). Until then, the edit lives only in the
+ * "Save" (`PATCH /api/internal/segments/{segmentId}`). Until then, the edit lives only in the
  * editor. Held by the survey editor rather than the card, which unmounts with the Settings tab.
  */
 export type TSharedSegmentEdit = Readonly<{ segmentId: string; savedFilters: TBaseFilters }>;
@@ -57,7 +57,7 @@ export const isSaveBlockedBySharedSegmentEdit = (
  * the save leaves as it is anyway. The survey's other edits keep saving, the autosave does not hand the
  * stored filters back over the card's edit, and an open edit alone does not read as a change to save.
  * `persistedSegment` is the last saved survey's segment. It goes out only while it is the state the edit
- * opened on: right after Clone or Load it is another segment, and after "Save changes" its filters may be
+ * opened on: right after Clone or Load it is another segment, and after "Save" its filters may be
  * older than the stored ones. Otherwise only the filters are put back.
  */
 export const withSavedSharedSegment = <TSurvey extends { segment: TSegment | null }>(

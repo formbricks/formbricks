@@ -123,7 +123,7 @@ describe("Linear reconciliation", () => {
     const server = grouped.get(prefix)!;
     expect(server.title).toBe(`${prefix} Critical/high vulnerabilities in docker.io/example/server`);
     expect(server.priority).toBe(2);
-    expect([...server.occurrences].sort()).toEqual([
+    expect([...server.occurrences].sort((a, b) => a.localeCompare(b))).toEqual([
       "- CRITICAL CVE-2026-1234 in libssl (debian): example/server:1: 1, fix: not available (linux/amd64); example/server:2: 1, fix: not available (linux/arm64)",
       "- HIGH CVE-2026-9999 in zlib (debian): example/server:2: 1, fix: not available (linux/arm64)",
     ]);

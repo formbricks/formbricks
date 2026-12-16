@@ -35,7 +35,7 @@ export function LanguageRow({ language, isEditing, onLanguageChange, onDelete, l
         value={language.alias || ""}
       />
       {language.id !== "new" && isEditing ? (
-        <Button className="w-fit" onClick={onDelete} size="sm" variant="destructive">
+        <Button className="w-fit" onClick={onDelete} size="sm" variant="secondary">
           {t("common.remove")}
         </Button>
       ) : null}
