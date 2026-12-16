@@ -241,12 +241,27 @@ const getMailtoIssue = (url: string): string | null => {
   return areMailtoRecipientsValid(recipients) ? null : "mailto: link must include a valid email address";
 };
 
-// RFC 3966 subscriber with optional parameters (`;ext=123`), without whitespace.
-const TEL_URI_BODY = /^\+?[0-9](?:[0-9().-]*[0-9])?(?:;[a-z0-9-]+=[a-z0-9.+-]+)*$/i;
+// RFC 3966 subscriber: digits with visual separators, without whitespace.
+const TEL_SUBSCRIBER = /^\+?\d(?:[\d().-]*\d)?$/;
+// RFC 3966 `extension`: one or more phone digits (digits and visual separators), at least one a digit.
+// The leading class excludes digits so the pattern stays linear on a long non-matching value.
+const TEL_EXTENSION = /^[().-]*\d[\d().-]*$/;
+// The value of any other parameter, such as `phone-context=example.com`.
+const TEL_PARAMETER_VALUE = /^[a-z0-9.+-]+$/i;
+const TEL_PARAMETER = /^([a-z0-9-]+)=(.+)$/i;
+
+const isTelParameterValid = (parameter: string): boolean => {
+  const match = TEL_PARAMETER.exec(parameter);
+  if (!match) return false;
+  const [, name, value] = match;
+  return (name.toLowerCase() === "ext" ? TEL_EXTENSION : TEL_PARAMETER_VALUE).test(value);
+};
 
 const getTelIssue = (url: string): string | null => {
-  const number = url.slice("tel:".length);
-  return TEL_URI_BODY.test(number) ? null : "tel: link must include a valid phone number";
+  const [subscriber, ...parameters] = url.slice("tel:".length).split(";");
+  return TEL_SUBSCRIBER.test(subscriber) && parameters.every(isTelParameterValid)
+    ? null
+    : "tel: link must include a valid phone number";
 };
 
 const SAFE_LINK_SCHEME_ERROR = "URL must start with http://, https://, mailto: or tel:";

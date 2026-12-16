@@ -151,6 +151,9 @@ describe("getZSafeUrl", () => {
     "tel:+1(555)123-4567",
     "tel:911",
     "tel:+123;ext=456",
+    "tel:+1-201-555-0123;ext=(456)",
+    "tel:+1-201-555-0123;EXT=4-5.6",
+    "tel:7042;phone-context=example.com",
   ])("accepts %s", (url) => {
     expect(accepts(url)).toBe(true);
   });
@@ -182,6 +185,9 @@ describe("getZSafeUrl", () => {
     ["tel:abc", "tel: link must include a valid phone number"],
     ["tel:+", "tel: link must include a valid phone number"],
     ["tel:+123;ext=", "tel: link must include a valid phone number"],
+    ["tel:+1-201-555-0123;ext=abc", "tel: link must include a valid phone number"],
+    ["tel:+1-201-555-0123;ext=4a", "tel: link must include a valid phone number"],
+    ["tel:+1-201-555-0123;ext=()", "tel: link must include a valid phone number"],
     ["tel:+123#frag", "tel: link must include a valid phone number"],
     ["tel:+1 555", "URL must not contain spaces"],
   ])("rejects %s with %s", (url, message) => {
