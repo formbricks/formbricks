@@ -396,7 +396,7 @@ export const createFeedbackSourceWithMappings = async (
     if (isPrismaKnownRequestError(error)) {
       if (isDirectoryWorkspaceFkViolation(error)) {
         logger.error(
-          { workspaceId, feedbackDirectoryId: data.feedbackDirectoryId, meta: error.meta },
+          { workspaceId, feedbackDirectoryId: data.feedbackDirectoryId, code: error.code },
           "FeedbackSource create violated directory-workspace assignment FK"
         );
         throw new InvalidInputError("FEEDBACK_SOURCE_DIRECTORY_NOT_ASSIGNED_TO_WORKSPACE");
