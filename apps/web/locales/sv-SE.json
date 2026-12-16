@@ -130,6 +130,7 @@
       "authorized_apps_load_failed": "Det gick inte att läsa in dina anslutna MCP-klienter.",
       "authorized_apps_title": "Anslutna MCP-klienter",
       "client": "Klient",
+      "client_id_host": "Värd för klient-ID",
       "client_uri": "Klient-URI",
       "connected_at": "Ansluten",
       "consent_failed": "OAuth-godkännande misslyckades. Försök igen.",

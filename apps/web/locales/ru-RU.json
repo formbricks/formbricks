@@ -130,6 +130,7 @@
       "authorized_apps_load_failed": "Не удалось загрузить подключённые MCP-клиенты.",
       "authorized_apps_title": "Подключенные MCP-клиенты",
       "client": "Клиент",
+      "client_id_host": "Хост идентификатора клиента",
       "client_uri": "URI клиента",
       "connected_at": "Подключено",
       "consent_failed": "Не удалось получить OAuth-разрешение. Пожалуйста, попробуй ещё раз.",

@@ -130,6 +130,7 @@
       "authorized_apps_load_failed": "接続済みのMCPクライアントを読み込めませんでした。",
       "authorized_apps_title": "接続されたMCPクライアント",
       "client": "クライアント",
+      "client_id_host": "クライアントIDのホスト",
       "client_uri": "クライアントURI",
       "connected_at": "接続日時",
       "consent_failed": "OAuthの同意に失敗しました。もう一度お試しください。",

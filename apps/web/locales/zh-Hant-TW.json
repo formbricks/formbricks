@@ -130,6 +130,7 @@
       "authorized_apps_load_failed": "無法載入你已連結的 MCP 用戶端。",
       "authorized_apps_title": "已連接的 MCP 客戶端",
       "client": "客戶端",
+      "client_id_host": "用戶端 ID 主機",
       "client_uri": "客戶端 URI",
       "connected_at": "連結時間",
       "consent_failed": "OAuth 同意失敗。請再試一次。",

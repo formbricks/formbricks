@@ -130,6 +130,7 @@
       "authorized_apps_load_failed": "Deine verbundenen MCP-Clients konnten nicht geladen werden.",
       "authorized_apps_title": "Verbundene MCP-Clients",
       "client": "Client",
+      "client_id_host": "Host der Client-ID",
       "client_uri": "Client-URI",
       "connected_at": "Verbunden",
       "consent_failed": "OAuth-Zustimmung fehlgeschlagen. Bitte versuche es erneut.",

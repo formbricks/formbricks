@@ -130,6 +130,7 @@
       "authorized_apps_load_failed": "Nu am putut încărca clienții MCP conectați.",
       "authorized_apps_title": "Clienți MCP conectați",
       "client": "Client",
+      "client_id_host": "Gazda ID-ului de client",
       "client_uri": "URI client",
       "connected_at": "Conectat",
       "consent_failed": "Consimțământul OAuth a eșuat. Te rugăm să încerci din nou.",

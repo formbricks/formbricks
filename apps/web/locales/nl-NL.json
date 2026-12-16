@@ -130,6 +130,7 @@
       "authorized_apps_load_failed": "Je verbonden MCP-clients konden niet worden geladen.",
       "authorized_apps_title": "Gekoppelde MCP-clients",
       "client": "Client",
+      "client_id_host": "Host van client-ID",
       "client_uri": "Client-URI",
       "connected_at": "Verbonden",
       "consent_failed": "OAuth-toestemming mislukt. Probeer het opnieuw.",

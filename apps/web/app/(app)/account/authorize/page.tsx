@@ -6,6 +6,7 @@ import { auth } from "@/modules/auth/lib/auth";
 import { trimScopesForDashboardViewer } from "@/modules/auth/lib/dashboard-viewer-oauth-scopes";
 import {
   type TOAuthPublicClient,
+  getClientIdHost,
   getHostFromUrl,
   isLocalhostHost,
 } from "@/modules/auth/lib/oauth-client-metadata";
@@ -135,6 +136,8 @@ const Page = async ({ searchParams }: Readonly<{ searchParams: Promise<TSearchPa
       : t("auth.oauth.grant.identity_stay_signed_in")
   );
   const clientUriHost = getHostFromUrl(client.client_uri ?? null);
+  // Only a Client ID Metadata Document client has a URL as its id (ENG-2395).
+  const clientIdHost = getClientIdHost(clientId);
   // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a custom-scheme redirect URI has an empty host and still shows the row
   const showRedirectHost = Boolean(redirectHost || clientUriHost);
 
@@ -160,6 +163,13 @@ const Page = async ({ searchParams }: Readonly<{ searchParams: Promise<TSearchPa
             <div>
               <dt className="font-medium text-slate-900">{t("auth.oauth.redirect_host")}</dt>
               <dd className="mt-1 text-slate-600">{redirectHost ?? clientUriHost}</dd>
+            </div>
+          )}
+
+          {clientIdHost && (
+            <div>
+              <dt className="font-medium text-slate-900">{t("auth.oauth.client_id_host")}</dt>
+              <dd className="mt-1 text-slate-600">{clientIdHost}</dd>
             </div>
           )}
 

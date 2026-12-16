@@ -130,6 +130,7 @@
       "authorized_apps_load_failed": "Bağlı MCP istemcilerin yüklenemedi.",
       "authorized_apps_title": "Bağlı MCP istemcileri",
       "client": "İstemci",
+      "client_id_host": "İstemci kimliği ana bilgisayarı",
       "client_uri": "İstemci URI'si",
       "connected_at": "Bağlanma zamanı",
       "consent_failed": "OAuth onayı başarısız oldu. Lütfen tekrar dene.",

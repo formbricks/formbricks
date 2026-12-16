@@ -130,6 +130,7 @@
       "authorized_apps_load_failed": "No se han podido cargar tus clientes MCP conectados.",
       "authorized_apps_title": "Clientes MCP conectados",
       "client": "Cliente",
+      "client_id_host": "Host del ID de cliente",
       "client_uri": "URI del cliente",
       "connected_at": "Conectado",
       "consent_failed": "Fallo en el consentimiento OAuth. Por favor, inténtalo de nuevo.",
