@@ -1,11 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useContext } from "react";
 import { buildApiUrl, getApiData } from "@/modules/api/lib/internal-api-client";
 import { type TAppDashboard, VIEW_AS_PARAM } from "@/modules/ee/analysis/lib/api-client";
 import { dashboardKeys } from "@/modules/ee/analysis/lib/query";
-import { DashboardViewAsContext } from "./dashboard-view-as";
+import { useDashboardViewAs } from "./dashboard-view-as";
 
 type TViewerAccessStatus = NonNullable<TAppDashboard["viewerAccess"]>["status"];
 
@@ -38,7 +37,7 @@ export const useDashboardViewerAccessMatch = ({
   dashboardId: string;
   status: TViewerAccessStatus | undefined;
 }): { isUnmatched: boolean } => {
-  const viewAs = useContext(DashboardViewAsContext);
+  const viewAs = useDashboardViewAs();
   const match = useQuery({
     queryKey: dashboardKeys.forViewer([...dashboardKeys.detail(dashboardId), "viewerAccessMatch"], viewAs),
     enabled: status === "restricted",

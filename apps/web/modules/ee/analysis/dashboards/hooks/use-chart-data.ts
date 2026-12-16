@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useContext } from "react";
 import { retryUnlessClientError } from "@/modules/api/lib/v3-client";
 import {
   type TChartDateRangeInput,
@@ -11,7 +10,7 @@ import {
 import { chartKeys, dashboardKeys } from "@/modules/ee/analysis/lib/query";
 import { takeChartDataTurn } from "../lib/chart-data-queue";
 import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
-import { DashboardViewAsContext } from "./dashboard-view-as";
+import { useDashboardViewAs } from "./dashboard-view-as";
 
 /**
  * One widget's data, read through its dashboard. Each widget asks on its own, so a slow or failing chart
@@ -36,7 +35,7 @@ export const useChartData = ({
    */
   isUnsaved?: boolean;
 }>) => {
-  const viewAs = useContext(DashboardViewAsContext);
+  const viewAs = useDashboardViewAs();
   return useQuery({
     queryKey: dashboardKeys.forViewer(
       [...chartKeys.dashboardData(dashboardId, chartId, dateRange, filters), isUnsaved ? "unsaved" : "saved"],

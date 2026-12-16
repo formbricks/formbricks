@@ -1,11 +1,10 @@
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
-import { type ReactNode, createElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { DashboardViewAsContext } from "./dashboard-view-as";
+import { dashboardQueryWrapper } from "./__fixtures__/dashboard-query-wrapper";
 import { useDashboardEmbeddedFields } from "./use-dashboard-embedded-fields";
 
 const DASHBOARD_ID = "cldb000000000000000000001";
@@ -13,15 +12,16 @@ const PLAN = "FeedbackRecords.ed_plan_64879f7d";
 const TIER = "FeedbackRecords.ed_tier_0a1b2c3d";
 
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
-let wrapper: (props: Readonly<{ children: ReactNode }>) => ReturnType<typeof createElement>;
+let queryClient: QueryClient;
+let wrapper: ReturnType<typeof dashboardQueryWrapper>;
 
 const fieldsResponse = (...fields: Array<{ name: string; key: string }>) =>
   Response.json({ data: { fields: fields.map((field) => ({ ...field, label: field.key })) } });
 
 describe("useDashboardEmbeddedFields", () => {
   beforeEach(() => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    wrapper = ({ children }) => createElement(QueryClientProvider, { client: queryClient }, children);
+    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    wrapper = dashboardQueryWrapper(queryClient, null);
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });
@@ -56,15 +56,9 @@ describe("useDashboardEmbeddedFields", () => {
 
   test("reads filter fields as the member chosen by the server page", async () => {
     fetchMock.mockResolvedValueOnce(fieldsResponse());
-    const withMember = ({ children }: Readonly<{ children: ReactNode }>) =>
-      createElement(
-        wrapper,
-        null,
-        createElement(DashboardViewAsContext.Provider, { value: "chosen" }, children)
-      );
 
     renderHook(() => useDashboardEmbeddedFields({ dashboardId: DASHBOARD_ID, datasetIds: ["ds1"] }), {
-      wrapper: withMember,
+      wrapper: dashboardQueryWrapper(queryClient, "chosen"),
     });
 
     await waitFor(() =>

@@ -1,12 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useContext, useMemo } from "react";
+import { useMemo } from "react";
 import type { TDatasetFieldsStatus } from "@/modules/ee/analysis/charts/hooks/chart-field-catalog-query";
 import { listDashboardFilterFields } from "@/modules/ee/analysis/lib/api-client";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import { dashboardKeys } from "@/modules/ee/analysis/lib/query";
-import { DashboardViewAsContext } from "./dashboard-view-as";
+import { useDashboardViewAs } from "./dashboard-view-as";
 
 export type TDashboardEmbeddedFields = TDatasetFieldsStatus & {
   embeddedFields: TEmbeddedChartField[];
@@ -38,7 +38,7 @@ export const useDashboardEmbeddedFields = ({
   datasetIds: readonly string[];
   enabled?: boolean;
 }>): TDashboardEmbeddedFields => {
-  const viewAs = useContext(DashboardViewAsContext);
+  const viewAs = useDashboardViewAs();
   const uniqueIds = useMemo(() => [...new Set(datasetIds)].sort((a, b) => a.localeCompare(b)), [datasetIds]);
   const query = useQuery({
     queryKey: dashboardKeys.forViewer(dashboardKeys.filterFields(dashboardId, uniqueIds), viewAs),

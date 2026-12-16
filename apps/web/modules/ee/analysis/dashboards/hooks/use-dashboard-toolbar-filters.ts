@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
 import type { TFilterProperty, TTableFilter } from "@/modules/ui/components/table-toolbar/lib/types";
@@ -10,7 +10,7 @@ import {
   fromToolbarFilters,
   toToolbarFilters,
 } from "../lib/dashboard-toolbar-filters";
-import { DashboardViewAsContext } from "./dashboard-view-as";
+import { useDashboardViewAs } from "./dashboard-view-as";
 import { useDashboardEmbeddedFields } from "./use-dashboard-embedded-fields";
 
 /**
@@ -31,7 +31,7 @@ export const useDashboardToolbarFilters = ({
   onFiltersChange: (filters: TDashboardFilterState[]) => void;
 }>) => {
   const { t } = useTranslation();
-  const viewAs = useContext(DashboardViewAsContext);
+  const viewAs = useDashboardViewAs();
   const fields = useDashboardEmbeddedFields({ dashboardId, datasetIds });
   const properties = useMemo(
     () =>
