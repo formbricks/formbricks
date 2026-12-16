@@ -51,12 +51,10 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
       })),
     },
   });
+  const isResponseSave = (url: URL) => /\/client\/[^/]+\/responses(?:\/[^/]+)?$/.test(url.pathname);
   const submitted: ReturnType<typeof ZClientResponseUpdateInput.parse>[] = [];
   page.on("request", (request) => {
-    if (
-      ["POST", "PUT"].includes(request.method()) &&
-      /\/client\/[^/]+\/responses(?:\/[^/]+)?$/.test(new URL(request.url()).pathname)
-    ) {
+    if (["POST", "PUT"].includes(request.method()) && isResponseSave(new URL(request.url()))) {
       submitted.push(ZClientResponseUpdateInput.parse(request.postDataJSON()));
     }
   });
@@ -64,15 +62,19 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
   // sends it again after the reload. Hold the first multi save until the reload so every run takes
   // that path, instead of only the runs where the reload happens to beat the response.
   let releaseFirstMultiSave = (): void => undefined;
-  const reloadStarted = new Promise<void>((resolve) => {
+  const firstMultiSaveReleased = new Promise<void>((resolve) => {
     releaseFirstMultiSave = resolve;
   });
   let heldFirstMultiSave = false;
-  await page.route(/\/client\/[^/]+\/responses\/[^/]+$/, async (route) => {
-    const body = route.request().postDataJSON() as { data?: Record<string, unknown> } | null;
+  await page.route(isResponseSave, async (route) => {
+    const request = route.request();
+    const body =
+      request.method() === "PUT"
+        ? (request.postDataJSON() as { data?: Record<string, unknown> } | null)
+        : null;
     if (!heldFirstMultiSave && body?.data?.multi) {
       heldFirstMultiSave = true;
-      await reloadStarted;
+      await firstMultiSaveReleased;
       // The reload has cancelled this request, so there is nothing left to continue.
       await route.continue().catch(() => undefined);
       return;
@@ -160,6 +162,11 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
     data: { multi: ["Blue", "Blue"] },
     choiceIds: { multi: ["blue", "other"] },
   });
+  const isFirstMultiSave = (entry: (typeof submitted)[number]) =>
+    JSON.stringify(entry.choiceIds) === JSON.stringify({ multi: ["blue", "other"] });
+  // The held save and its replay after the reload: proof this run took the replay path.
+  expect(heldFirstMultiSave).toBe(true);
+  expect(submitted.filter(isFirstMultiSave).length).toBeGreaterThanOrEqual(2);
   // The offline queue delivers at least once, so a save can repeat (see the held save above). Collapse
   // repeats of the same identities, then require each answer in the order it was given: Blue and
   // Other, then Red added, then the legacy resume. Losing Red's identity, or a stale save arriving
