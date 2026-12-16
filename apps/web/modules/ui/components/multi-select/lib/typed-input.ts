@@ -26,3 +26,20 @@ export const splitPastedInput = (
   hasChipSeparator(pasted)
     ? splitChipInput(`${typed.slice(0, selectionStart)}${pasted}${typed.slice(selectionEnd)}`)
     : null;
+
+/** The "Add …" entry for typed text; it never reaches `onChange` as such, only the text does. */
+export type TCreateOption = { value: string; isCreate: true };
+
+/** Offer the typed text as a value unless it is already chosen or matches a suggestion. */
+export const getCreateCandidate = (
+  inputValue: string,
+  selected: readonly { value: string }[],
+  selectableOptions: readonly { label: string }[]
+): TCreateOption | null => {
+  const text = inputValue.trim();
+  if (text === "") return null;
+  const needle = text.toLowerCase();
+  const taken = [...selected.map((s) => s.value), ...selectableOptions.map((o) => o.label)];
+  if (taken.some((existing) => existing.toLowerCase() === needle)) return null;
+  return { value: text, isCreate: true };
+};
