@@ -139,6 +139,35 @@ describe("stripComments", () => {
     expect(result).toContain('t("valid.key")');
   });
 
+  test("strips a comment after a regex literal holding a quote", () => {
+    const content = `const re = /'/; // t("comment.key")\nconst cls = /["'/]/g; /* t("comment.two") */\nt("s.next");`;
+    const result = stripComments(content);
+    expect(result).not.toContain("comment.key");
+    expect(result).not.toContain("comment.two");
+    expect(result).toContain('t("s.next")');
+  });
+
+  test("reads a slash after a value as division, not a regex", () => {
+    const content = `const half = total / 2; // t("comment.key")\nconst q = "a" / b; /* t("comment.two") */ t("s.next");`;
+    const result = stripComments(content);
+    expect(result).not.toContain("comment.key");
+    expect(result).not.toContain("comment.two");
+    expect(result).toContain('t("s.next")');
+  });
+
+  test("treats an apostrophe in JSX text as text", () => {
+    const content = `<p>Don't{/* t("comment.key") */}</p>\n<p>It's {t("s.next")}</p> {/* t("comment.two") */}`;
+    const result = stripComments(content);
+    expect(result).not.toContain("comment.key");
+    expect(result).not.toContain("comment.two");
+    expect(result).toContain('t("s.next")');
+  });
+
+  test("strips comments inside template interpolations but not in template text", () => {
+    const content = 'const x = `${/* t("comment.key") */ t("s.next")} // text ${{ a: `${b /* c */}` }.a}`;';
+    expect(stripComments(content)).toBe('const x = `${ t("s.next")} // text ${{ a: `${b }` }.a}`;');
+  });
+
   test("drops an unterminated block comment to the end", () => {
     expect(stripComments('t("valid.key"); /* t("comment.key")')).toBe('t("valid.key"); ');
   });
