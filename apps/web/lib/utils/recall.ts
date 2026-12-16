@@ -200,6 +200,7 @@ export const recallToHeadline = <T extends TSurvey>(
     if (label === undefined) {
       // A recall inside the recalled headline reads `___`.
       label = replaceRecallInfoWithUnderline(
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back to the recall id
         resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId
       );
       labels.set(recallItemId, label);
@@ -226,6 +227,7 @@ export const getElementsWithEmptyFallbackValue = (survey: TSurvey, language: str
 
   return getElementsFromBlocks(survey.blocks).filter(
     (question) =>
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a headline without recall still checks the subheader
       doesTextHaveRecall(getLocalizedValue(question.headline, language)) ||
       (question.subheader && doesTextHaveRecall(getLocalizedValue(question.subheader, language)))
   );

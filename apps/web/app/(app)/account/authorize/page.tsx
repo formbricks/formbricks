@@ -135,6 +135,8 @@ const Page = async ({ searchParams }: Readonly<{ searchParams: Promise<TSearchPa
       : t("auth.oauth.grant.identity_stay_signed_in")
   );
   const clientUriHost = getHostFromUrl(client.client_uri ?? null);
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a custom-scheme redirect URI has an empty host and still shows the row
+  const showRedirectHost = Boolean(redirectHost || clientUriHost);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
@@ -154,7 +156,7 @@ const Page = async ({ searchParams }: Readonly<{ searchParams: Promise<TSearchPa
             <dd className="mt-1 text-slate-600">{clientName}</dd>
           </div>
 
-          {(redirectHost || clientUriHost) && (
+          {showRedirectHost && (
             <div>
               <dt className="font-medium text-slate-900">{t("auth.oauth.redirect_host")}</dt>
               <dd className="mt-1 text-slate-600">{redirectHost ?? clientUriHost}</dd>

@@ -66,6 +66,7 @@ const getStorageOrigins = ({
     return [endpoint, `${url.protocol}//${s3BucketName}.${url.host}`];
   }
   if (!s3BucketName) return [];
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty S3_REGION falls back to the AWS SDK region
   const region = s3Region || awsSdkRegion;
   const regional = region ? `s3.${region}` : "s3";
   const domain = awsDomainFor(region);

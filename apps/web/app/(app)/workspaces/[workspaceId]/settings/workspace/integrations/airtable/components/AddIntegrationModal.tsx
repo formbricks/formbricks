@@ -64,11 +64,11 @@ const ElementCheckbox = ({
   };
 }) => {
   const addElement = () => {
-    field.onChange([...(field.value || []), element.id]);
+    field.onChange([...(field.value ?? []), element.id]);
   };
 
   const removeElement = () => {
-    field.onChange(field.value?.filter((value) => value !== element.id) || []);
+    field.onChange(field.value?.filter((value) => value !== element.id) ?? []);
   };
 
   return (

@@ -135,7 +135,7 @@ const SettingsNavLink = ({
             </li>
           </TooltipTrigger>
           <TooltipContent side="right">
-            {isDisabled ? disabledMessage || item.label : item.label}
+            {isDisabled ? (disabledMessage ?? item.label) : item.label}
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -159,7 +159,7 @@ const SettingsNavLink = ({
             </div>
           </PopoverTrigger>
           <PopoverContent className="w-fit max-w-72 px-3 py-2 text-sm text-slate-700">
-            {disabledMessage || item.label}
+            {disabledMessage ?? item.label}
           </PopoverContent>
         </Popover>
       </li>
