@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { TBaseFilter } from "@formbricks/types/segment";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { deleteV3Segment } from "@/app/api/v3/segments/lib/segment-operations";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
@@ -66,7 +67,7 @@ const planIsPro = {
     qualifier: { operator: "equals" },
     value: "pro",
   },
-};
+} satisfies TBaseFilter;
 
 const block = {
   id: "blockmain",
