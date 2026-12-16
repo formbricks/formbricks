@@ -283,7 +283,7 @@ export default defineConfig(
           {
             // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
             // ENG-7970). A site where the wider fallback is meant keeps `||` with an inline disable and its
-            // reason. modules/survey and apps/web outside modules/ are still to do (ENG-7976, ENG-7977); the
+            // reason. modules/survey (ENG-7976) and apps/web outside modules/ (ENG-7977) are still to do; the
             // last piece removes the "off" above and these overrides.
             files: [
               "modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,ee}/**/*.{ts,tsx}",
@@ -292,10 +292,10 @@ export default defineConfig(
             rules: { "typescript/prefer-nullish-coalescing": "error" },
           },
           {
-            // The same rule for modules/ email through workspaces (ENG-7976), except survey/, which still has
-            // 55 sites.
+            // The same rule for modules/ email through workspaces, upsell included (ENG-7976). survey/ is
+            // left out: it still has 55 sites.
             files: [
-              "modules/{email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey-invites,traefik-auth,ui,workspaces}/**/*.{ts,tsx}",
+              "modules/{email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey-invites,traefik-auth,ui,upsell,workspaces}/**/*.{ts,tsx}",
             ],
             excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
             rules: { "typescript/prefer-nullish-coalescing": "error" },

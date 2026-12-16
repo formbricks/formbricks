@@ -5,8 +5,8 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 /*
  * `typescript/prefer-nullish-coalescing` (Sonar S6606) is "off" in apps/web while its backlog stands
  * (ENG-7415). ENG-7970 turns it on for `modules/` directories `account` through `ee`, and ENG-7976 for
- * `email` through `workspaces` except `survey`; `modules/survey` and apps/web outside `modules/` keep
- * the "off" until their sites are fixed (ENG-7977). Tests stay off everywhere, as in
+ * `email` through `workspaces` except `survey`. `modules/survey` (ENG-7976) and apps/web outside
+ * `modules/` (ENG-7977) keep the "off" until their sites are fixed. Tests stay off everywhere, as in
  * `sonarParityTyped()`.
  */
 
@@ -28,6 +28,7 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
   "modules/ee, a test": { file: "modules/ee/prefer-nullish-coalescing.test.ts", severity: undefined },
   "modules/email": { file: "modules/email/prefer-nullish-coalescing.ts", severity: "error" },
   "modules/ui, nested": { file: "modules/ui/components/prefer-nullish-coalescing.tsx", severity: "error" },
+  "modules/upsell": { file: "modules/upsell/prefer-nullish-coalescing.ts", severity: "error" },
   "modules/workspaces": { file: "modules/workspaces/prefer-nullish-coalescing.ts", severity: "error" },
   "modules/survey-invites": { file: "modules/survey-invites/prefer-nullish-coalescing.ts", severity: "error" },
   "modules/ui, a test": { file: "modules/ui/prefer-nullish-coalescing.test.ts", severity: undefined },

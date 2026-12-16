@@ -647,7 +647,6 @@ const getUrlValue = (value: TNotionValueInput) => {
   return content;
 };
 
-// Notion gets null for every falsy value, as it always has: an empty string, but also 0 and false.
 const getNotionValue = (colType: string, value: TNotionValueInput) =>
   // eslint-disable-next-line typescript/prefer-nullish-coalescing -- "", 0 and false go to Notion as null too
   getValue(colType, value) || null;
