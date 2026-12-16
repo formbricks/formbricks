@@ -196,6 +196,11 @@ re-confirmed periodically for safety.
     Formbricks doesn't allow. Formbricks accepts local (`http://localhost`, `127.0.0.1`, `[::1]`)
     callbacks and the exact claude.ai and ChatGPT callbacks. To allow another hosted client, a
     self-hoster can add its exact callback with `MCP_DCR_ALLOWED_REDIRECT_URIS`.
+
+    Clients that identify themselves with a metadata URL instead of registering (Claude, ChatGPT and
+    VS Code do) are accepted only from a short list of known URLs. If another client's URL is refused, a
+    self-hoster can add that exact URL with `MCP_CIMD_ALLOWED_CLIENT_IDS`; the document's redirect URIs
+    must be on the same host as the URL.
   </Accordion>
   <Accordion title="invalid_client or a stale-registration error after reconnecting">
     The client cached a registration that no longer exists on the server (e.g. the server data was

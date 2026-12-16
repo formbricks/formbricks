@@ -1,0 +1,17 @@
+# MCP clients may identify by an allowlisted metadata document
+
+The MCP authorization server accepts a Client ID Metadata Document (CIMD) as a `client_id`, but fetches only URLs on an exact allowlist, and refuses a document whose redirect URIs are on another origin. Dynamic Client Registration stays unchanged.
+
+## Considered Options
+
+- **Open CIMD, any public `https` URL**: rejected because the server would fetch whatever an anonymous caller names and show a consent screen for whoever hosts the document. Only trusted vendors' documents are worth that.
+- **Matching by host or wildcard**: rejected for the same reason the DCR redirect allowlist matches exactly: a vendor host can serve other paths, queries and user content.
+- **Built-in Cursor and Grok documents**: rejected because both list a redirect on another origin, which origin binding refuses. Relaxing the binding for one client is a follow-up, not a default.
+- **Serving a stale document when the origin is down**: rejected, because a client whose document changed or was taken down would keep its old redirect URIs.
+- **A shared cache across replicas**: rejected because each replica re-reading a document after its 60-minute revalidation is cheap, and a cache every replica trusts is one more place to poison.
+
+## Consequences
+
+- Claude, Claude Code, ChatGPT and VS Code connect without registering. A self-hoster adds another vendor with `MCP_CIMD_ALLOWED_CLIENT_IDS`.
+- A CIMD client has no owner, so the existing 7-day cleanup removes it when nobody consented; it is fetched again on the next authorization. No migration.
+- ENG-8047 (organization-approved apps) replaces the allowlist with a policy an organization admin owns.
