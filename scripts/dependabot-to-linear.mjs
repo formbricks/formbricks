@@ -269,13 +269,16 @@ async function syncBackport(linearKey, group, ctx) {
     return;
   }
   const covered = new Map();
+  const unlisted = [];
   for (const ticket of named) {
     const numbers = backportAlertNumbers(ticket.description);
-    if (numbers.length === 0)
-      console.log(`warn   ${ticket.identifier} names no Dependabot alerts, so it covers none`);
+    if (numbers.length === 0) unlisted.push(ticket.identifier);
     for (const number of numbers) covered.set(number, ticket);
   }
   const uncovered = group.holds.filter(({ alert }) => !covered.has(alert.number));
+  if (uncovered.length > 0 && unlisted.length > 0) {
+    console.log(`warn   ${unlisted.join(", ")} name no Dependabot alerts, so they cover none`);
+  }
   for (const { alert } of group.holds.filter(({ alert: held }) => covered.has(held.number))) {
     const decided = covered.get(alert.number);
     console.log(
