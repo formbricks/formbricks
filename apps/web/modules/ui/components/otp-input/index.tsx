@@ -1,10 +1,10 @@
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Input } from "@/modules/ui/components/input";
 import { getPastedCode } from "./pasted-code";
 import { getTabbableIndex } from "./tabbable-index";
-import { useCodeTypedBeforeHydration } from "./typed-before-hydration";
+import { adoptCodeTypedBeforeHydration } from "./typed-before-hydration";
 
 export type OTPInputProps = {
   readonly value: string;
@@ -34,7 +34,19 @@ export const OTPInput = ({
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useCodeTypedBeforeHydration(containerRef, value, valueLength, onChange);
+  // Digits typed before hydration never reached `onChange` (ENG-8245): adopt them once, on mount.
+  // The value and handler at mount are kept in refs, so later renders don't re-run it.
+  const valueAtMountRef = useRef(value);
+  const onChangeAtMountRef = useRef(onChange);
+  useEffect(() => {
+    adoptCodeTypedBeforeHydration({
+      boxes: Array.from(containerRef.current?.querySelectorAll("input") ?? []),
+      value: valueAtMountRef.current,
+      valueLength,
+      onChange: onChangeAtMountRef.current,
+      nextFrame: (callback) => requestAnimationFrame(callback),
+    });
+  }, [valueLength]);
 
   const valueItems = useMemo(() => {
     const valueArray = value.split("");

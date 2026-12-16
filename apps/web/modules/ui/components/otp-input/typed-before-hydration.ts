@@ -1,5 +1,3 @@
-import { type RefObject, useEffect, useRef } from "react";
-
 /**
  * The code a respondent typed into the boxes before React hydrated them, or `null` when there is none.
  * Nothing moves focus before hydration, so every digit lands in the box they clicked; the boxes are read
@@ -10,36 +8,38 @@ export const getCodeTypedBeforeHydration = (boxValues: string[], valueLength: nu
   return code === "" ? null : code;
 };
 
+type TCodeBox = Pick<HTMLInputElement, "value" | "focus">;
+
 /**
  * Server-rendered code boxes take keystrokes before React hydrates them, and those never reach
  * `onChange`: the digits sit in the DOM while `value` stays empty, so a PIN gate shows them but never
- * checks them (ENG-8245). Once mounted, hand them to `onChange` and focus the box after them.
+ * checks them (ENG-8245). Called once on mount, this hands them to `onChange` and focuses the box after
+ * them. It does nothing when the field already had a value at mount, since that value wins.
  *
- * Mount only, and only while `value` is still empty: after that every keystroke goes through the
- * boxes' own handlers.
+ * `nextFrame` defers the focus until the digits are in their boxes: the boxes' focus handler sends
+ * focus back to the first box that is still empty in the DOM.
  */
-export const useCodeTypedBeforeHydration = (
-  containerRef: RefObject<HTMLElement | null>,
-  value: string,
-  valueLength: number,
-  onChange: (value: string) => void
-): void => {
-  const valueAtMountRef = useRef(value);
-  const onChangeAtMountRef = useRef(onChange);
+export const adoptCodeTypedBeforeHydration = ({
+  boxes,
+  value,
+  valueLength,
+  onChange,
+  nextFrame,
+}: {
+  boxes: TCodeBox[];
+  value: string;
+  valueLength: number;
+  onChange: (value: string) => void;
+  nextFrame: (callback: () => void) => void;
+}): void => {
+  if (value !== "") return;
+  const code = getCodeTypedBeforeHydration(
+    boxes.map((box) => box.value),
+    valueLength
+  );
+  if (code === null) return;
 
-  useEffect(() => {
-    if (valueAtMountRef.current !== "") return;
-    const boxes = Array.from(containerRef.current?.querySelectorAll("input") ?? []);
-    const code = getCodeTypedBeforeHydration(
-      boxes.map((box) => box.value),
-      valueLength
-    );
-    if (code === null) return;
-
-    onChangeAtMountRef.current(code);
-    // A frame later, once the digits are in their boxes: the boxes' focus handler sends focus back to
-    // the first box that is still empty in the DOM.
-    const nextBox = boxes[Math.min(code.length, valueLength - 1)];
-    requestAnimationFrame(() => nextBox?.focus());
-  }, [containerRef, valueLength]);
+  onChange(code);
+  const nextBox = boxes[Math.min(code.length, valueLength - 1)];
+  nextFrame(() => nextBox?.focus());
 };
