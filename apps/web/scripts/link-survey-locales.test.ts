@@ -1,5 +1,5 @@
 import { glob } from "glob";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,59 @@ const webRoot = fileURLToPath(new URL("..", import.meta.url));
 
 /** The routes a link survey is served from; every `t()` key they use must be in the subset. */
 const LINK_SURVEY_ROUTE_GLOBS = ["modules/survey/link/**/*.{ts,tsx}", "app/s/**/*.{ts,tsx}"];
+
+const TEST_FILE = /\.(?:test|spec)\.tsx?$/;
+
+// `import … from "x"`, `export … from "x"` and `import("x")`; enough to follow the app's own modules.
+const IMPORT_SPECIFIER =
+  /(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
+// The directive must open the module, after comments at most.
+const USE_CLIENT = /^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*["']use client["']/;
+const RESOLVE_SUFFIXES = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
+
+/** The app source file an `@/` or relative import points at, or `undefined` for a package import. */
+const resolveAppImport = (specifier: string, fromFile: string): string | undefined => {
+  let base: string;
+  if (specifier.startsWith("@/")) base = path.join(webRoot, specifier.slice(2));
+  else if (specifier.startsWith(".")) base = path.resolve(path.dirname(fromFile), specifier);
+  else return undefined;
+  return RESOLVE_SUFFIXES.map((suffix) => base + suffix).find(
+    (candidate) => existsSync(candidate) && statSync(candidate).isFile() && !TEST_FILE.test(candidate)
+  );
+};
+
+/**
+ * Every client module the link-survey routes render, following `@/` and relative imports out of the
+ * route folders (shared components such as `modules/ui/**` included). A module is client code when it
+ * says `"use client"` or a client module imports it: those are the modules that translate with the
+ * browser's i18next instance, which the subset will feed. Server modules translate on the server with
+ * the full locale, so they need no subset key.
+ */
+const collectLinkSurveyClientModules = (entries: string[]): Set<string> => {
+  const visited = new Map<string, boolean>(); // file -> reached as client code
+  const queue = entries.map((file) => ({ file, inClient: false }));
+  while (queue.length > 0) {
+    const { file, inClient } = queue.pop()!;
+    const source = readFileSync(file, "utf-8");
+    const isClient = inClient || USE_CLIENT.test(source);
+    const reached = visited.get(file);
+    if (reached === true || (reached === false && !isClient)) continue;
+    visited.set(file, isClient);
+    for (const match of source.matchAll(IMPORT_SPECIFIER)) {
+      const imported = resolveAppImport(match[1] ?? match[2], file);
+      if (imported) queue.push({ file: imported, inClient: isClient });
+    }
+  }
+  return new Set([...visited].filter(([, isClient]) => isClient).map(([file]) => file));
+};
+
+/** `file: key` for every translation key in `files` that the subset lacks. */
+const keysOutsideSubset = (files: Iterable<string>): string[] =>
+  [...files].flatMap((file) =>
+    extractKeysFromContent(readFileSync(file, "utf-8"))
+      .filter((key) => !isLinkSurveyKey(key))
+      .map((key) => `${path.relative(webRoot, file)}: ${key}`)
+  );
 
 const readJson = (file: string): Record<string, unknown> =>
   JSON.parse(readFileSync(file, "utf-8")) as Record<string, unknown>;
@@ -45,22 +98,29 @@ const withNamedKeys = (base: Record<string, unknown>): Record<string, unknown> =
 };
 
 describe("link-survey locale subset", () => {
-  test("covers every translation key the link-survey routes use", async () => {
-    const files = await glob(LINK_SURVEY_ROUTE_GLOBS, {
+  const routeFiles = () =>
+    glob(LINK_SURVEY_ROUTE_GLOBS, {
       cwd: webRoot,
       ignore: ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx"],
       absolute: true,
     });
+
+  // On failure, add each listed key to LINK_SURVEY_KEYS in scripts/link-survey-locales.mjs.
+  test("covers every translation key the link-survey routes use", async () => {
+    const files = await routeFiles();
     expect(files.length).toBeGreaterThan(0);
 
-    const outside = files.flatMap((file) =>
-      extractKeysFromContent(readFileSync(file, "utf-8"))
-        .filter((key) => !isLinkSurveyKey(key))
-        .map((key) => `${path.relative(webRoot, file)}: ${key}`)
+    expect(keysOutsideSubset(files)).toEqual([]);
+  });
+
+  test("covers every translation key in the client components the link-survey routes render", async () => {
+    const clientModules = collectLinkSurveyClientModules(await routeFiles());
+    // The walk must leave the route folders, or a shared component's keys go unchecked.
+    expect([...clientModules].map((file) => path.relative(webRoot, file))).toEqual(
+      expect.arrayContaining(["modules/ui/components/media-background/index.tsx"])
     );
 
-    // Add each listed key to LINK_SURVEY_KEYS in scripts/link-survey-locales.mjs.
-    expect(outside).toEqual([]);
+    expect(keysOutsideSubset(clientModules)).toEqual([]);
   });
 
   test("every named key exists in the source locale", () => {

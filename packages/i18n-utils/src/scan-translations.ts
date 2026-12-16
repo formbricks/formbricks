@@ -22,8 +22,6 @@ import { fileURLToPath } from "node:url";
 import objectHash from "object-hash";
 import { extractKeysFromContent } from "./extract-keys.ts";
 
-export { extractKeysFromContent, stripComments } from "./extract-keys.ts";
-
 // Get __dirname equivalent in ES modules
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

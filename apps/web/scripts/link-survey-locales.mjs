@@ -25,21 +25,28 @@ export const LINK_SURVEY_LOCALES_DIR = path.join(webRoot, "lingodotdev", "link-s
 export const LINK_SURVEY_KEY_PREFIXES = ["s."];
 
 /**
- * Keys outside those namespaces that the link-survey routes (`modules/survey/link/**`, `app/s/**`) use.
- * `link-survey-locales.test.ts` fails when one of those routes calls `t()` with a key missing here.
+ * Keys outside those namespaces that the link-survey routes (`modules/survey/link/**`, `app/s/**`) use,
+ * including the shared client components they render (`modules/ui/**`). `link-survey-locales.test.ts`
+ * fails when one of them calls `t()` with a key missing here.
  */
 export const LINK_SURVEY_KEYS = [
   "c.link_expired",
   "c.link_expired_description",
   "c.link_expired_heading",
+  "common.add_logo",
   "common.back",
+  "common.digit_number_of_total",
   "common.imprint",
+  "common.no_background_image_found",
   "common.offline_all_responses_synced",
   "common.offline_syncing_responses",
   "common.offline_you_are_offline",
+  "common.on",
+  "common.photo_by",
   "common.privacy",
   "common.reload_page",
   "common.report_survey",
+  "common.restart",
   "common.something_went_wrong",
   "common.something_went_wrong_please_try_again",
   "common.survey_scheduled",
