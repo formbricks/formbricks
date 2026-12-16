@@ -141,6 +141,7 @@ describe("API key relationship projection", () => {
       const contactDirectoryBatches = clientMocks.writeRelationships.mock.calls
         .map(([batch]) => batch.map(({ relationship }) => relationship.relation))
         .filter((relations) => relations.some(namesAddedRelation));
+      expect(contactDirectoryBatches).not.toHaveLength(0);
       for (const relations of contactDirectoryBatches) {
         expect(new Set(relations).size).toBe(1);
       }
