@@ -4,6 +4,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { constantTimeEqual } from "@/lib/crypto";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getIsFeedbackDirectoriesEnabled } from "@/modules/ee/license-check/lib/utils";
 
 const ZPolicyQuery = z.strictObject({ tenant_id: ZId });
@@ -32,10 +33,7 @@ export async function getTopicOrganizationPolicy(
     );
     return Response.json({ tenant_id: tenantId, enabled }, { headers });
   } catch (error) {
-    logger.error(
-      { name: error instanceof Error ? error.name : "UnknownError" },
-      "Could not read the current Topic organization policy"
-    );
+    logger.error(loggableError(error), "Could not read the current Topic organization policy");
     return Response.json({ error: "Policy service unavailable" }, { status: 503, headers });
   }
 }
