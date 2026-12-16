@@ -266,11 +266,11 @@ describe("resolvePrismaCliTls", () => {
     expect(result.rootCertFile).toBe(absolute);
   });
 
-  test("fails when the root certificate file is missing, without echoing the URL", () => {
+  test("explains why the root certificate cannot be used without echoing the URL or path", () => {
     const call = () => resolve(`${base}?sslmode=verify-full&sslrootcert=/nope/ca.pem`);
     expect(call).toThrow(PrismaCliTlsConfigError);
-    expect(call).toThrow('"/nope/ca.pem"');
-    expect(call).not.toThrow(/s3cret/);
+    expect(call).toThrow("The configured root certificate file is unreadable");
+    expect(call).not.toThrow(/s3cret|\/nope\/ca\.pem/);
   });
 
   test("verifies sslrootcert=system against the OS store", () => {

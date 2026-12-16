@@ -1,9 +1,21 @@
 import { headers } from "next/headers";
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { hashSha256 } from "@/lib/crypto";
 import { GET } from "./route";
 
+const constants = vi.hoisted(() => ({ ENVOY_RATE_LIMITING_ENABLED: true }));
+
+vi.mock("@/lib/constants", () => ({
+  ENCRYPTION_KEY: "mock-encryption-key",
+  IS_PRODUCTION: false,
+  SENTRY_DSN: undefined,
+  get ENVOY_RATE_LIMITING_ENABLED() {
+    return constants.ENVOY_RATE_LIMITING_ENABLED;
+  },
+}));
+vi.mock("@/app/lib/api/api-error-reporter", () => ({ reportApiError: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("@formbricks/database", () => ({
   prisma: { apiKey: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() } },
@@ -38,15 +50,20 @@ const keyRow = (lookupHash: string | null) => ({
 const sendKey = (key: string) =>
   vi.mocked(headers).mockResolvedValue({ get: (n: string) => (n === "x-api-key" ? key : null) } as never);
 
+const meRequest = () => new NextRequest("http://localhost/api/v1/management/me", { method: "GET" });
+
 describe("GET /api/v1/management/me with a v2 (fbk_) API key", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    constants.ENVOY_RATE_LIMITING_ENABLED = true;
+  });
 
   test("an unknown key is rejected with 401 and never runs bcrypt (security review #13)", async () => {
     const { verifySecret } = await import("@/lib/crypto");
     vi.mocked(prisma.apiKey.findUnique).mockResolvedValue(null);
     sendKey(`fbk_${SECRET}`);
 
-    const res = await GET();
+    const res = await GET(meRequest());
 
     expect(res.status).toBe(401);
     expect(prisma.apiKey.findUnique).toHaveBeenCalledWith(
@@ -60,7 +77,7 @@ describe("GET /api/v1/management/me with a v2 (fbk_) API key", () => {
     vi.mocked(prisma.apiKey.findUnique).mockResolvedValue(keyRow(hashSha256(SECRET)) as never);
     sendKey(`fbk_${SECRET}`);
 
-    const res = await GET();
+    const res = await GET(meRequest());
 
     expect(res.status).toBe(200);
     expect((await res.json()).workspace.id).toBe("ws1");
@@ -71,6 +88,6 @@ describe("GET /api/v1/management/me with a v2 (fbk_) API key", () => {
     vi.mocked(prisma.apiKey.findUnique).mockResolvedValue(keyRow("f".repeat(64)) as never);
     sendKey(`fbk_${SECRET}`);
 
-    expect((await GET()).status).toBe(401);
+    expect((await GET(meRequest())).status).toBe(401);
   });
 });

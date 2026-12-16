@@ -115,14 +115,27 @@ The following environment variables have been configured:
 - `BETTER_AUTH_SECRET`: A random 32-character string (auto-generated)
 - `ENCRYPTION_KEY`: A random 32-character string (auto-generated)
 - `CRON_SECRET`: A random 32-character string (auto-generated)
-- `EMAIL_VERIFICATION_DISABLED`: 1 # By Default email verification is disabled, configure SMTP settings to enable(https://formbricks.com/docs/self-hosting/configuration/smtp)
-- `PASSWORD_RESET_DISABLED`: 1 # By Default password reset is disabled, configure SMTP settings to enable(https://formbricks.com/docs/self-hosting/configuration/smtp)
 
 Retrieve them using:
 ```sh
 kubectl get secret --namespace {{ .Release.Namespace }} {{ include "formbricks.name" . }}-app-secrets -o jsonpath="{.data.BETTER_AUTH_SECRET}" | base64 --decode
 kubectl get secret --namespace {{ .Release.Namespace }} {{ include "formbricks.name" . }}-app-secrets -o jsonpath="{.data.ENCRYPTION_KEY}" | base64 --decode
 kubectl get secret --namespace {{ .Release.Namespace }} {{ include "formbricks.name" . }}-app-secrets -o jsonpath="{.data.CRON_SECRET}" | base64 --decode	
+```
+
+---
+
+Email verification
+
+The chart enables email verification by default. Password sign-in requires a verified email, including for
+the first administrator created during setup. Configure SMTP at
+https://formbricks.com/docs/self-hosting/configuration/smtp or add these values for an installation without SMTP.
+
+```yaml
+deployment:
+  env:
+    EMAIL_VERIFICATION_DISABLED: "1"
+    PASSWORD_RESET_DISABLED: "1"
 ```
 
 ---
