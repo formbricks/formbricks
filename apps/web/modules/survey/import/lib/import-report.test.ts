@@ -395,6 +395,9 @@ describe("code_not_kept (ENG-8078)", () => {
     expect(line({ label: "Q1", code: "q9", cause: "taken" })).toBe(
       '1. Age: code_not_kept_taken {"label":"Q1","code":"q9"}'
     );
+    expect(line({ label: "Q1", code: "q9", cause: "reset" })).toBe(
+      '1. Age: code_not_kept_reset {"label":"Q1","code":"q9"}'
+    );
   });
 
   test("names the option codes and the codes they got, after the label when both were not kept", () => {

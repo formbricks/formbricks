@@ -65,7 +65,7 @@ export type TSurveyImportStage = "reading" | "ai" | "assembling";
  *   added (`params.subject: "ending"`)
  * - `code_not_kept` — a Qualtrics or document import (ADR 0106): the label the file gives a question, or
  *   codes it gives options, could not be kept as codes, so they got the default ones. One line per
- *   question: `params.label` (file text), `params.code` it got and `params.cause` (`invalid` or `taken`)
+ *   question: `params.label` (file text), `params.code` it got and `params.cause` (`invalid`, `taken`, or `reset` by the final check)
  *   for the question code; `params.values` (file text) and `params.codes` they got for answer codes.
  *   Two or more `invalid` labels fold into one line with no `questionTag`: `params.count`, and the
  *   first one's `label` and `code`

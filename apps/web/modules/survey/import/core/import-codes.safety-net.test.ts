@@ -62,7 +62,7 @@ describe("applyImportCodes: the safety net", () => {
     expect(issues).toEqual([
       expect.objectContaining({
         questionRef: "R2",
-        params: { label: "Age", code: "q2", cause: "taken", values: "7", codes: "1" },
+        params: { label: "Age", code: "q2", cause: "reset", values: "7", codes: "1" },
       }),
     ]);
   });

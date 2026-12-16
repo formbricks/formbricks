@@ -304,7 +304,8 @@ class DocumentDraftBuilder {
     entry: TDocumentPlannedEntry,
     options: readonly TDocumentPlannedOption[],
     prefix: "o" | "c",
-    keepOther: boolean
+    keepOther: boolean,
+    takeCodes = true
   ): TDraftChoice[] {
     const capped = options.slice(0, SURVEY_IMPORT_MAX_OPTIONS_PER_QUESTION);
     if (options.length > capped.length) {
@@ -329,7 +330,8 @@ class DocumentDraftBuilder {
       id: index === otherIndex ? "other" : createId(),
       label: this.localeText(entry.ref, `${prefix}${index}`),
     }));
-    const answerCodes = this.answerCodes.get(entry.ref);
+    // A matrix's rows keep their default codes, as in a Qualtrics import (ADR 0106).
+    const answerCodes = takeCodes ? this.answerCodes.get(entry.ref) : undefined;
     order.forEach((index, position) => {
       const code = capped[index].code;
       if (code !== null) answerCodes?.set(choices[position].id, code);
@@ -406,7 +408,7 @@ class DocumentDraftBuilder {
         return {
           ...base,
           type: "matrix",
-          rows: this.buildChoices(entry, entry.options, "o", false),
+          rows: this.buildChoices(entry, entry.options, "o", false, false),
           columns: this.buildChoices(entry, entry.columns, "c", false),
           shuffleOption: "none",
         };

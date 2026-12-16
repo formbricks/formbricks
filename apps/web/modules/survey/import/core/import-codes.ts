@@ -89,9 +89,11 @@ const optionList = (element: TSurveyImportDraftElement, key: TAnswerCodeList): T
   return Array.isArray(list) ? list : undefined;
 };
 
+/** Why a label was not kept: no valid code, taken by another name, or dropped by the safety net. */
+type TLabelCause = "invalid" | "taken" | "reset";
+
 interface TNotKept {
-  /** Why the label was not kept as the question code. */
-  labelCause?: "invalid" | "taken";
+  labelCause?: TLabelCause;
   /** Option codes not kept, in the order they were met. */
   values: { key: TAnswerCodeList; optionId: string; value: string }[];
 }
@@ -237,7 +239,7 @@ class ImportCodeAssigner<TBlock extends { elements: TSurveyImportDraftElement[] 
     return option ? this.refuseAnswerCode(element, key, option.id) : [];
   }
 
-  private refuseQuestionCode(element: TSurveyImportDraftElement, cause: "invalid" | "taken"): boolean {
+  private refuseQuestionCode(element: TSurveyImportDraftElement, cause: TLabelCause): boolean {
     if (!this.fileQuestionCodes.delete(element.id)) return false;
     this.note(element.id).labelCause = cause;
     return true;
@@ -269,7 +271,7 @@ class ImportCodeAssigner<TBlock extends { elements: TSurveyImportDraftElement[] 
    */
   private withoutFileCodes(blocks: TBlock[]): TBlock[] {
     for (const element of blocks.flatMap((block) => block.elements)) {
-      this.refuseQuestionCode(element, "taken");
+      this.refuseQuestionCode(element, "reset");
       this.refuseAnswerCodes(element);
     }
     return blocks.map((block) => ({ ...block, elements: block.elements.map(withoutAnyCode) }));
