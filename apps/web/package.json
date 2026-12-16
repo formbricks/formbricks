@@ -12,6 +12,7 @@
     "build:dev": "pnpm run build",
     "start": "next start --keepAliveTimeout 70000",
     "typecheck": "pnpm typegen && node scripts/typecheck.mjs",
+    "typecheck:integration": "cross-env NODE_OPTIONS=--max-old-space-size=8192 tsc --noEmit -p integration/tsconfig.json",
     "typegen": "dotenv -e ../../.env -- tsx scripts/typegen.ts",
     "api:internal:inventory": "tsx scripts/api-boundary/internal-route-inventory.ts",
     "test": "dotenv -e ../../.env -- vitest run",

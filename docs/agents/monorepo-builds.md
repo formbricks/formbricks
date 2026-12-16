@@ -51,19 +51,21 @@ suites parse it with `JSON.parse` to guard its env, outputs and cache settings. 
 
 ## Web typecheck memory
 
-The web typecheck checks the complete `apps/web/tsconfig.typecheck.json` file set in six sequential
+The web typecheck checks the complete `apps/web/tsconfig.typecheck.json` file set in five sequential
 source compiler scopes plus a generated Next.js contract scope, each with the existing 8 GB heap. `apps/web/scripts/typecheck.mjs` verifies that their
 union equals the original configuration plus every `.next/types` validation file before invoking TypeScript. Shared environment declarations,
 SDK globals and test matchers stay visible to each scope; the two explicit negative compile tests run
 in every scope. Assign a new source directory to a scope when extending the original configuration.
 
-`apps/web/integration/` is the sixth source scope. `apps/web/tsconfig.json` keeps excluding it so
-`next build` never sees it, so type-aware lint and editors find it through `integration/tsconfig.json`,
-which extends the app's for the `@/` mapping. Keep its `include` in step with the scope's. Three
-integration files type against the Boolean-`emailVerified` test client that
-`integration/gen-boolean-client.mjs` generates into the gitignored `packages/database/generated/prisma-test`,
-so both `@formbricks/web#typecheck` and `//#lint:code` depend on the `@formbricks/web#integration:client`
-Turbo task that generates it (ENG-7923). Without that client, lint reports every call into it as unsafe.
+The integration tests (`apps/web/integration/`) are not in that set: the production build runs the web
+typecheck, and must not compile tests or need a test client. They have their own program,
+`integration/tsconfig.json`, which extends the app's for the `@/` mapping and which type-aware lint and
+editors find. `@formbricks/web#typecheck:integration` checks it, and root `pnpm typecheck` (the CI
+Typecheck job) runs that task beside `typecheck`. Three integration files type against the
+Boolean-`emailVerified` test client that `integration/gen-boolean-client.mjs` generates into the gitignored
+`packages/database/generated/prisma-test`, so that task and `//#lint:code` depend on the
+`@formbricks/web#integration:client` Turbo task that generates it (ENG-7923). Without the client, lint
+reports every call into it as unsafe.
 
 Compiler diagnostic flags are forwarded. Trace files go into one subdirectory per scope, and
 `--help`, `--version` and `--showConfig` run once against the original configuration. File arguments,

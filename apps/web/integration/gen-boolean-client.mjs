@@ -3,7 +3,7 @@
 // @formbricks/database to a shim backed by this client so BA's real user/account creation works
 // against a real Postgres before the live schema is flipped. Derived from the multi-file schema in
 // packages/database/schema/ so it never drifts. Output (generated/prisma-test) is gitignored. Run via
-// `pnpm integration:client`, which `pnpm test:integration` and the web typecheck and lint Turbo tasks
+// `pnpm integration:client`, which `pnpm test:integration` and the integration typecheck and lint Turbo tasks
 // call first: three integration files type against this client.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
