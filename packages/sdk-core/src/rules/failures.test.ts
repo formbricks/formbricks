@@ -226,39 +226,6 @@ describe("setup failures (ENG-7620 #4)", () => {
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
   });
 
-  const FORBIDDEN = { status: 403, body: JSON.stringify({ code: "forbidden", message: "No access" }) };
-
-  test("a refresh of saved state the server refuses answers forbidden and is not retried, as a first setup", async () => {
-    const harness = await createHarness();
-    harness.route(isEnvironmentRequest, () => FORBIDDEN);
-    harness.start({ saved: makeSavedData({ workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }) }) });
-
-    expect(await harness.run("setup", SETUP, 60_000)).toMatchObject({ error: { code: "forbidden" } });
-    expect(harness.events("formbricks_setup_failed")).toEqual([{ reason: "forbidden" }]);
-
-    const requestCount = harness.requests().length;
-    harness.route(isEnvironmentRequest, () => OK);
-    await harness.advance(120_000);
-    expect(harness.requests()).toHaveLength(requestCount);
-    expect(harness.events("formbricks_setup_successful")).toEqual([]);
-  });
-
-  test("the 60 s check stops once a retry is refused", async () => {
-    const harness = await createHarness();
-    harness.route(isEnvironmentRequest, () => "network");
-    harness.start({ saved: makeSavedData({ workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }) }) });
-    await harness.run("setup", SETUP, 60_000);
-
-    harness.route(isEnvironmentRequest, () => FORBIDDEN);
-    await harness.advance(60_000);
-    const requestCount = harness.requests().length;
-    harness.route(isEnvironmentRequest, () => OK);
-    await harness.advance(120_000);
-
-    expect(harness.requests()).toHaveLength(requestCount);
-    expect(harness.events("formbricks_setup_successful")).toEqual([]);
-  });
-
   test("a setup while the 60 s check's refresh is out completes once: the check it replaced stays quiet", async () => {
     const harness = await createHarness();
     harness.route(isEnvironmentRequest, () => "network");

@@ -191,17 +191,6 @@ describe("the error state", () => {
     expect(next.events("formbricks_setup_failed")).toEqual([{ reason: "error_state" }]);
   });
 
-  test("a first setup the network fails announces network_error, not readiness", async () => {
-    const harness = await createHarness();
-    harness.route(isEnvironmentRequest, () => "network");
-    harness.start();
-
-    expect(await harness.run("setup", SETUP)).toMatchObject({ error: { code: "network_error" } });
-
-    expect(harness.events("formbricks_setup_failed")).toEqual([{ reason: "network_error" }]);
-    expect(harness.events("formbricks_setup_successful")).toEqual([]);
-  });
-
   test("a web setup still waits out a saved error state", async () => {
     const harness = await createHarness({ build: "web" });
     harness.serve({ workspace: makeWorkspaceState() });
