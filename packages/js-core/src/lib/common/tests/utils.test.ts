@@ -65,10 +65,7 @@ describe("utils.ts", () => {
       const fn = vi.fn(() => "success");
       const wrapped = wrapThrows(fn);
       const result = wrapped();
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe("success");
-      }
+      expect(result).toEqual({ ok: true, data: "success" });
     });
 
     test("returns err on error", () => {
@@ -77,20 +74,14 @@ describe("utils.ts", () => {
       });
       const wrapped = wrapThrows(fn);
       const result = wrapped();
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.message).toBe("Something broke");
-      }
+      expect(result).toMatchObject({ ok: false, error: { message: "Something broke" } });
     });
 
     test("passes arguments to wrapped function", () => {
       const fn = vi.fn((a: number, b: number) => a + b);
       const wrapped = wrapThrows(fn);
       const result = wrapped(2, 3);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(5);
-      }
+      expect(result).toEqual({ ok: true, data: 5 });
       expect(fn).toHaveBeenCalledWith(2, 3);
     });
 
@@ -103,10 +94,7 @@ describe("utils.ts", () => {
       });
       const wrapped = wrapThrows(fn);
       const result = wrapped();
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeInstanceOf(Promise);
-      }
+      expect(result).toEqual({ ok: true, data: expect.any(Promise) as Promise<unknown> });
     });
   });
 
@@ -125,10 +113,7 @@ describe("utils.ts", () => {
       const wrapped = wrapThrowsAsync(fn);
 
       const result = await wrapped(5);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(10);
-      }
+      expect(result).toEqual({ ok: true, data: 10 });
     });
 
     test("returns err on error", async () => {
@@ -141,10 +126,7 @@ describe("utils.ts", () => {
       const wrapped = wrapThrowsAsync(fn);
 
       const result = await wrapped();
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.message).toBe("Something broke");
-      }
+      expect(result).toMatchObject({ ok: false, error: { message: "Something broke" } });
     });
   });
 

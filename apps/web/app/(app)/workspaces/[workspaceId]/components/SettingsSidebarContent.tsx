@@ -378,9 +378,9 @@ export const SettingsSidebarContent = ({
       hidden: !isOwnerOrManager,
     },
     {
-      id: "org-feedback-directories",
+      id: "org-feedback-datasets",
       label: t("workspace.settings.feedback_directories.nav_label"),
-      href: organizationSettingsPath(organizationId, "feedback-directories"),
+      href: organizationSettingsPath(organizationId, "feedback-datasets"),
       icon: <LayersIcon className={iconClassName} />,
       hidden: isMember || hiddenItems.feedbackDirectories,
       disabled: !isOwnerOrManager,

@@ -47,11 +47,7 @@ describe("Config", () => {
     getItemMock.mockReturnValueOnce(JSON.stringify(mockConfig));
 
     const result = configInstance.loadFromLocalStorage();
-    expect(result.ok).toBe(true);
-
-    if (result.ok) {
-      expect(result.data).toEqual(mockConfig);
-    }
+    expect(result).toEqual({ ok: true, data: mockConfig });
 
     expect(getItemMock).toHaveBeenCalledWith(JS_LOCAL_STORAGE_KEY);
   });
@@ -60,10 +56,7 @@ describe("Config", () => {
     getItemMock.mockReturnValueOnce(null);
 
     const result = configInstance.loadFromLocalStorage();
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toBe("No or invalid config in local storage");
-    }
+    expect(result).toMatchObject({ ok: false, error: { message: "No or invalid config in local storage" } });
 
     expect(getItemMock).toHaveBeenCalledWith(JS_LOCAL_STORAGE_KEY);
   });
@@ -73,10 +66,7 @@ describe("Config", () => {
     getItemMock.mockReturnValueOnce(null);
 
     const result = configInstance.loadFromLocalStorage();
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toBe("No or invalid config in local storage");
-    }
+    expect(result).toMatchObject({ ok: false, error: { message: "No or invalid config in local storage" } });
 
     expect(getItemMock).toHaveBeenCalledWith(JS_LOCAL_STORAGE_KEY);
   });
