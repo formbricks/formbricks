@@ -329,9 +329,11 @@ short_label="${long_name:0:56}-client"
 helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" \
   --set envoyRedis.fullnameOverride="${long_name}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_name}:6379" \
-  --set "envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.${short_label}=true" \
+  --set-string "envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.${short_label}=true" \
   >"${render_dir}/envoy-redis-long-name.yaml"
-grep -q "${short_label}: \"true\"" "${render_dir}/envoy-redis-long-name.yaml"
+# Envoy Gateway reads pod labels as strings, so the label must reach its configuration quoted.
+awk '/^  envoy-gateway.yaml: \|$/{inside=1; next} inside && /^[^ ]/{inside=0} inside' \
+  "${render_dir}/envoy-redis-long-name.yaml" | grep -q "${short_label}: \"true\"\$"
 expect_render_failure "admits only pods labelled ${short_label}=" "${envoy_redis_policy[@]}" \
   --set envoyRedis.fullnameOverride="${long_name}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${long_name}:6379"

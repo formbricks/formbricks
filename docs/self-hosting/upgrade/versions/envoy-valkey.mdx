@@ -41,7 +41,7 @@ Rewrite the `envoyRedis` block in your values:
 | `sentinel.enabled: true` | `sentinel.enabled: true`, a Sentinel password, and `haproxy.enabled: true` |
 | `sentinel.masterService` | remove it; `haproxy.enabled: true` provides the Service that follows the master |
 | `sentinel.masterSet` | `sentinel.masterSet` |
-| `commonConfiguration` | `extraConfig` |
+| `commonConfiguration` | `extraConfig`. It replaces the default, so keep its `maxmemory 192mb` and `maxmemory-policy allkeys-lru` lines and add yours below them |
 | `auth.password`, `auth.existingSecret` | `auth.aclUsers.default`, with the password in `auth.usersExistingSecret`, and `REDIS_AUTH` for Envoy: see [Bundled Valkey](/self-hosting/configuration/envoy#bundled-valkey) |
 | `networkPolicy.enabled: true` | now admits only pods labelled `<fullnameOverride>-client: "true"`, which the chart sets on Envoy's rate-limit pods. If your Envoy Gateway controller runs in another namespace, admit it with `networkPolicy.ingressNSMatchLabels`; `networkPolicy.allowExternal: true` admits every pod, as the Bitnami chart did |
 | `tls.authClients` | `tls.requireClientCertificate` |
@@ -65,6 +65,12 @@ unlimited until the new backend is ready. Requests are not rejected in the meant
 
 - Check that the backend is running, with `ns` set as in the Kubernetes upgrade guide: `kubectl rollout status -n "$ns" deployment/formbricks-envoy-redis`, or
   `kubectl rollout status -n "$ns" statefulset/formbricks-envoy-redis` with replication.
+- Check that Envoy counts against the new backend before you reopen traffic. A ready backend is not enough:
+  Envoy lets requests through when it cannot write to it. Send empty `POST` requests to
+  `https://<your-domain>/api/auth/callback/token` through the gateway. The app answers them with 415, and the
+  token callback allows 10 an hour per client address, so the eleventh answers 429. If every request
+  answers 415, Envoy is not counting: check the logs of the rate-limit deployment in the Envoy Gateway
+  controller's namespace. Your address stays limited on that route for the rest of the hour.
 - Helm keeps the old volume claims. Their names start with `redis-data-formbricks-envoy-redis-`
   (`-node-<n>` on the old default, `-master-0` and `-replicas-<n>` without Sentinel). Once the upgrade is
   confirmed, delete them. They held only rate-limit counters.
