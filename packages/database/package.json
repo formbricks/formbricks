@@ -37,6 +37,11 @@
       "import": "./dist/src/prisma-adapter.js",
       "require": "./dist/src/prisma-adapter.cjs"
     },
+    "./errors": {
+      "types": "./dist/src/errors.d.ts",
+      "import": "./dist/src/errors.js",
+      "require": "./dist/src/errors.cjs"
+    },
     "./zod/*": {
       "types": "./zod/*.ts",
       "import": "./zod/*.ts"

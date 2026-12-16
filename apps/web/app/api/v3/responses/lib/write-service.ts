@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { getUniqueConstraintFields, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import type { TCalBookingsByQuestionId } from "@formbricks/types/cal-booking";
@@ -19,7 +20,6 @@ import { sendToPipeline } from "@/app/lib/pipelines";
 import { inlineSurveyEmbeddedFields } from "@/lib/embedded-data/survey-fields";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { calBookingsForAnswers } from "@/lib/response/cal-bookings";
-import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 import {
@@ -355,7 +355,7 @@ export async function collectReferenceIssues(
  *
  * Mapping the race here, rather than letting it fall through to the generic 500, also keeps the raw
  * error out of the logs: the 500 branch logs it under `err`, and pino's error serializer copies every
- * enumerable property of `meta.driverAdapterError.cause`. `prisma-constraint.ts` warns against
+ * enumerable property of `meta.driverAdapterError.cause`. `getUniqueConstraintFields` (`@formbricks/database/errors`) warns against
  * surfacing those fields to a response *or a log*, and reading only the structured column list is how
  * this path honours it.
  */

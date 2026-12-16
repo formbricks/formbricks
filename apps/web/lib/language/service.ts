@@ -1,5 +1,6 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import { isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { CANONICAL_LANGUAGE_CODES, normalizeLanguageCode } from "@formbricks/i18n-utils";
 import { logger } from "@formbricks/logger";
@@ -20,7 +21,6 @@ import {
 } from "@formbricks/types/workspace";
 import { isWorkspaceDefaultSurveyLanguage } from "../i18n/default-survey-language";
 import { andVisibleSurveys } from "../survey/visibility/predicate";
-import { isUniqueConstraintError } from "../utils/prisma-error";
 import { validateInputs } from "../utils/validate";
 import { getWorkspace } from "../workspace/service";
 

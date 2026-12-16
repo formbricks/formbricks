@@ -1,5 +1,5 @@
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { logger } from "@formbricks/logger";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 
 /**
  * A Postgres deadlock aborts ONE transaction in the cycle (SQLSTATE 40P01) and is safe to retry.

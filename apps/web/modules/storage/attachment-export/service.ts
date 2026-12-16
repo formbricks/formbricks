@@ -1,10 +1,10 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { enqueueAttachmentExportJob } from "@formbricks/jobs";
 import type { TResponseFilterCriteria } from "@formbricks/types/responses";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import {
   ATTACHMENT_EXPORT_ACTIVE_STATUSES,
   type TAttachmentExport,

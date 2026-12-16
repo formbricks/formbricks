@@ -40,8 +40,8 @@ vi.mock("@/modules/mcp/access-options", async (importOriginal) => {
 // A member removal retries an attempt Postgres aborted over a deadlock; record every failed attempt, so a
 // deadlock that a retry hides still fails the race test below.
 const failedRemovalAttempts = vi.hoisted(() => [] as unknown[]);
-vi.mock("@/lib/utils/prisma-error", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/utils/prisma-error")>();
+vi.mock("@formbricks/database/errors", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@formbricks/database/errors")>();
   return {
     ...actual,
     retryOnTransactionConflict: <T>(

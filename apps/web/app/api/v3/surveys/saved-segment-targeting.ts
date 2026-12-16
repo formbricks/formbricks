@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -157,8 +159,11 @@ export async function detachV3SurveyToOwnSegment(
   } catch (error) {
     // Another write took the key since the read: a concurrent detach created it, or a survey linked it.
     if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      (error.code === "P2002" || error.code === "P2025")
+      isPrismaKnownRequestError(
+        error,
+        PrismaErrorType.UniqueConstraintViolation,
+        PrismaErrorType.RecordNotFound
+      )
     ) {
       throw new V3SurveyTargetingChangedError();
     }
@@ -209,7 +214,7 @@ export async function moveV3SurveyOwnSegment(
   } catch (error) {
     // A private segment keyed by the survey's id already sits in the new directory: lasting, so not a
     // "changed concurrently" 409 a retry would clear.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueConstraintError(error)) {
       throw ownSegmentRefusal(OWN_SEGMENT_TAKEN_IN_DIRECTORY_MESSAGE);
     }
     throw error;
