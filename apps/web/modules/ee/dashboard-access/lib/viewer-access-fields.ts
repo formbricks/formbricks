@@ -14,14 +14,14 @@ export const VIEWER_ACCESS_EMBEDDED_PREFIX = "ed:";
  * and surrounding spaces. Mirrored in docker/cube/cube.js (`VIEWER_ACCESS_MEMBERS`).
  */
 export const VIEWER_ACCESS_RECORD_FIELDS: Readonly<Record<string, string>> = {
-  "FeedbackRecords.sourceName": "Source Name",
-  "FeedbackRecords.sourceType": "Source Type",
+  "FeedbackRecords.sourceName": "Source name",
+  "FeedbackRecords.sourceType": "Source type",
   "FeedbackRecords.metadataCountry": "Country",
   "FeedbackRecords.metadataSource": "Channel",
   "FeedbackRecords.metadataDevice": "Device",
   "FeedbackRecords.metadataBrowser": "Browser",
-  "FeedbackRecords.metadataOs": "Operating System",
-  "FeedbackRecords.metadataAction": "Trigger Action",
+  "FeedbackRecords.metadataOs": "Operating system",
+  "FeedbackRecords.metadataAction": "Trigger action",
   "FeedbackRecords.language": "Language",
 };
 

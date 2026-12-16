@@ -50,6 +50,7 @@ export const OpenIdButton = ({
       onClick={handleLogin}
       variant={variant}
       className="h-11 w-full min-w-0 items-center justify-center gap-2 px-2 sm:h-9">
+      {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty button text falls back to the default label */}
       <span className="truncate">{text || t("auth.continue_with_openid")}</span>
       {lastUsed && <span className="shrink-0 text-xs opacity-50">{t("auth.last_used")}</span>}
     </Button>

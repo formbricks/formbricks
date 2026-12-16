@@ -182,7 +182,7 @@ export const OrganizationActions = ({
     <>
       <div className={cn("mb-4 flex justify-end gap-x-2 text-right", className)}>
         {role !== "owner" && isMultiOrgEnabled && (
-          <Button variant="destructive" size="sm" onClick={() => setIsLeaveOrganizationModalOpen(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setIsLeaveOrganizationModalOpen(true)}>
             {t("workspace.settings.general.leave_organization")}
             <XIcon />
           </Button>
@@ -234,11 +234,10 @@ export const OrganizationActions = ({
               {t("common.cancel")}
             </Button>
             <Button
-              variant="destructive"
               onClick={handleLeaveOrganization}
               loading={loading}
               disabled={isLeaveOrganizationDisabled}>
-              {t("workspace.settings.general.leave_organization_ok_btn_text")}
+              {t("workspace.settings.general.leave_organization")}
             </Button>
           </DialogFooter>
         </DialogContent>

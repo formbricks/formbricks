@@ -185,6 +185,7 @@ const createResponseForRequest = async ({
   location: TResponseCoordinates | undefined;
   ingestFlags: readonly TIngestFlag[];
 }): Promise<TResponseWithQuotaFull | Response | SurveyInviteResponseExistsError> => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty User-Agent header reads as absent
   const userAgent = request.headers.get("user-agent") || undefined;
   const agent = new UAParser(userAgent);
 
@@ -199,7 +200,7 @@ const createResponseForRequest = async ({
       url: responseInputData?.meta?.url,
       userAgent: {
         browser: agent.getBrowser().name,
-        device: agent.getDevice().type || "desktop",
+        device: agent.getDevice().type ?? "desktop",
         os: agent.getOS().name,
       },
       country,
@@ -268,7 +269,7 @@ const getSurveyInviteCheck = async (
         token: inviteToken,
         survey,
         workspaceId,
-        carriesIdentity: Boolean(responseInputData.contactId || responseInputData.singleUseId),
+        carriesIdentity: Boolean(responseInputData.contactId) || Boolean(responseInputData.singleUseId),
       });
 
 /**

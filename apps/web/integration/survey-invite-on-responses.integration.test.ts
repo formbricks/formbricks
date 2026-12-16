@@ -112,11 +112,11 @@ describe("API v3 responses", () => {
     const filtered = await list({ surveyId, inviteId: invite.id });
 
     expect(filtered.status).toBe(200);
-    expect(filtered.body.data.map((row: { id: string }) => row.id)).toEqual([fromInvite]);
+    expect((filtered.body.data as { id: string }[]).map((row) => row.id)).toEqual([fromInvite]);
     expect(filtered.body.data[0]).not.toHaveProperty("inviteId");
-    expect(filtered.body.data[0].embeddedData.map((entry: { name: string }) => entry.name)).not.toContain(
-      "inviteId"
-    );
+    expect(
+      (filtered.body.data[0].embeddedData as { name: string }[]).map((entry) => entry.name)
+    ).not.toContain("inviteId");
   });
 
   test("an inviteId that is no ID is refused", async () => {
@@ -196,7 +196,7 @@ describe("the webhook body", () => {
       }
     );
     const [payload] = vi.mocked(enqueueWebhookDeliveryJob).mock.calls[0];
-    return JSON.parse(buildWebhookDeliveryBody(payload));
+    return JSON.parse(buildWebhookDeliveryBody(payload)) as { data: { inviteId?: string | null } };
   };
 
   test("carries the invite the response came from", async () => {

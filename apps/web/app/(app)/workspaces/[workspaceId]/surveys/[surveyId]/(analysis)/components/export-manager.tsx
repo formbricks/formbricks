@@ -15,6 +15,7 @@ import {
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TExportRequest } from "@/lib/analysis-export/export-request";
+import { actionToast } from "@/modules/ui/components/action-toast";
 import { useBeforeUnloadPrompt } from "@/modules/ui/hooks/use-before-unload-prompt";
 import { ExportRequestError, formatBytes, requestExport, saveBlob } from "./export-client";
 import { rowProgressOutput } from "./export-options";
@@ -94,23 +95,15 @@ const ExportManager = ({ children }: Readonly<{ children: ReactNode }>) => {
           error instanceof ExportRequestError && READABLE_FAILURES.has(error.status)
             ? error.message
             : t("workspace.surveys.export.export_failed");
-        toast.error(
-          (toastInstance) => (
-            <span className="flex items-center gap-3">
-              <span>{message}</span>
-              <button
-                type="button"
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                onClick={() => {
-                  toast.dismiss(toastInstance.id);
-                  startRef.current({ surveyId: job.surveyId, request: job.request, included: job.included });
-                }}>
-                {t("common.try_again")}
-              </button>
-            </span>
-          ),
-          { id: EXPORT_TOAST_ID, duration: 20000 }
-        );
+        actionToast.error(message, {
+          id: EXPORT_TOAST_ID,
+          duration: 20000,
+          action: {
+            label: t("common.try_again"),
+            onClick: () =>
+              startRef.current({ surveyId: job.surveyId, request: job.request, included: job.included }),
+          },
+        });
       },
     },
     queryClient

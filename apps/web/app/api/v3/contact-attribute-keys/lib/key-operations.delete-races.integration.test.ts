@@ -163,6 +163,7 @@ const prepareWrite = async (write: TWrite, key: string): Promise<() => Promise<{
       return () => appOutcome(updateSegment(segmentId, { filters }, { expectedFilters: [] }));
     }
   }
+  throw new Error("Unhandled segment write", { cause: write satisfies never });
 };
 
 const segmentsNaming = (key: string) =>

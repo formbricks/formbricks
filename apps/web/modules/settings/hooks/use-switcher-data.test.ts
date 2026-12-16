@@ -115,7 +115,7 @@ describe("useWorkspaceSwitcherData", () => {
         json({ data: [ALPHA] }),
       ],
     });
-    const onError = vi.fn();
+    const onError = vi.fn<(message: string) => void>();
     const { wrapper } = createQueryWrapper();
     const { result, rerender } = renderHook(
       () => useWorkspaceSwitcherData(ORG_ID, { fallbackError: FALLBACK, onError: (m) => onError(m) }),

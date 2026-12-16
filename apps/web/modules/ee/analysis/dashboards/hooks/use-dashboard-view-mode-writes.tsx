@@ -11,6 +11,7 @@ import {
   restoreDashboardWidget,
 } from "@/modules/ee/analysis/lib/api-client";
 import type { TDashboardChartWidget, TDashboardWidget } from "@/modules/ee/analysis/types/analysis";
+import { actionToast } from "@/modules/ui/components/action-toast";
 import { findNextOpenSlot } from "../lib/widget-placement";
 
 /**
@@ -100,23 +101,10 @@ export const useDashboardViewModeWrites = ({
       try {
         await removeDashboardWidget(dashboard.id, widgetId);
 
-        toast.success(
-          (toastInstance) => (
-            <div className="flex items-center gap-3">
-              <span>{t("workspace.analysis.dashboards.chart_removed")}</span>
-              <button
-                type="button"
-                className="text-sm font-medium text-black underline hover:text-slate-700"
-                onClick={() => {
-                  toast.dismiss(toastInstance.id);
-                  void handleUndoRemoveWidget(snapshot);
-                }}>
-                {t("common.undo")}
-              </button>
-            </div>
-          ),
-          { duration: 6000 }
-        );
+        actionToast.success(t("workspace.analysis.dashboards.chart_removed"), {
+          duration: 6000,
+          action: { label: t("common.undo"), onClick: () => void handleUndoRemoveWidget(snapshot) },
+        });
         await refreshDashboard();
       } catch (error) {
         toast.error(getChartApiErrorMessage(error, t("workspace.analysis.dashboards.chart_remove_failed")));

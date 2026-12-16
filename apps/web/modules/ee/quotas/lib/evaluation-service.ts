@@ -182,7 +182,7 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
     data,
     variables = {},
     language = "default",
-    responseFinished = false,
+    responseFinished,
     tx,
     response,
     quotaContext,

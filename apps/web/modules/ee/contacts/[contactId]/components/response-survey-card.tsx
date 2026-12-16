@@ -12,7 +12,13 @@ import { timeSince } from "@/lib/time";
 import { replaceHeadlineRecall } from "@/lib/utils/recall";
 import { SingleResponseCard } from "@/modules/analysis/components/SingleResponseCard";
 import { Button } from "@/modules/ui/components/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipRenderer,
+  TooltipTrigger,
+} from "@/modules/ui/components/tooltip";
 
 interface ResponseSurveyCardProps {
   response: TResponseWithQuotas;
@@ -76,9 +82,15 @@ export const ResponseSurveyCard = ({
             </time>
             {showDeleteButton &&
               (canResponseBeDeleted ? (
-                <Button variant="ghost" size="icon" onClick={onDeleteClick} aria-label={deleteResponseLabel}>
-                  <TrashIcon className="h-4 w-4" />
-                </Button>
+                <TooltipRenderer tooltipContent={deleteResponseLabel}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onDeleteClick}
+                    aria-label={deleteResponseLabel}>
+                    <TrashIcon className="h-4 w-4" />
+                  </Button>
+                </TooltipRenderer>
               ) : (
                 <TooltipProvider>
                   <Tooltip>

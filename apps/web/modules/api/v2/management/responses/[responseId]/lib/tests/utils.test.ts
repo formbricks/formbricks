@@ -55,9 +55,23 @@ describe("findAndDeleteUploadedFilesInResponse", () => {
   // it silently deleted nothing for block-based surveys and leaked their uploads.
   test("delete files for block-based file-upload elements", async () => {
     const elementId = "block-file-upload-element";
-    const blockSurvey = {
+    const blockSurvey: Pick<Survey, "questions" | "blocks"> = {
       questions: [],
-      blocks: [{ id: "block-1", elements: [{ id: elementId, type: TSurveyElementTypeEnum.FileUpload }] }],
+      blocks: [
+        {
+          id: "block-1",
+          name: "Block 1",
+          elements: [
+            {
+              id: elementId,
+              type: TSurveyElementTypeEnum.FileUpload,
+              headline: { default: "Upload a file" },
+              required: false,
+              allowMultipleFiles: false,
+            },
+          ],
+        },
+      ],
     };
     const blockResponseData = {
       [elementId]: [`https://example.com/storage/${workspaceId}/private/block-file.png`],

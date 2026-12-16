@@ -2,6 +2,7 @@
 import { generateSync } from "otplib";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationPrisma } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { AUTH_SECRET, ENCRYPTION_KEY } from "@/lib/constants";
 import { auth } from "@/modules/auth/lib/auth";
@@ -42,7 +43,10 @@ describe("legacy 2FA copy with BETTER_AUTH_SECRETS set (real Postgres)", () => {
     });
 
     expect(
-      await copyLegacyTwoFactor(prisma, { encryptionKey: ENCRYPTION_KEY, betterAuthSecret: AUTH_SECRET })
+      await copyLegacyTwoFactor(migrationPrisma, {
+        encryptionKey: ENCRYPTION_KEY,
+        betterAuthSecret: AUTH_SECRET,
+      })
     ).toMatchObject({ copied: 1 });
     const row = await prisma.twoFactor.findUniqueOrThrow({ where: { userId: user.id } });
     expect(row.secret).toMatch(/^[0-9a-f]+$/);

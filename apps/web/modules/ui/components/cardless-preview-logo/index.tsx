@@ -41,6 +41,7 @@ export const CardlessPreviewLogo = ({
     observer.observe(root, { childList: true, subtree: true });
 
     return () => observer.disconnect();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new mount key is the trigger to look for the slot again
   }, [mountKey]);
 
   if (!mountNode) {

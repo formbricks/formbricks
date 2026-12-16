@@ -23,8 +23,11 @@ import { loggableError } from "./lib/utils/loggable-error";
 import { createWebhookTokenRedactingExporter } from "./lib/utils/redact-webhook-token-span-exporter";
 
 // --- Configuration from environment ---
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty env value falls back to the default
 const serviceName = process.env.OTEL_SERVICE_NAME || "formbricks";
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty env value falls back to the default
 const serviceVersion = process.env.npm_package_version || "0.0.0";
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty env value falls back to the default
 const environment = process.env.ENVIRONMENT || process.env.NODE_ENV || "development";
 const otlpEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 const prometheusEnabled = process.env.PROMETHEUS_ENABLED === "1";
@@ -87,6 +90,7 @@ const resourceAttributes: Record<string, string> = {
 };
 
 // --- Configure sampler ---
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty env value falls back to the default
 const samplerType = process.env.OTEL_TRACES_SAMPLER || "always_on";
 const parsedSamplerArg = process.env.OTEL_TRACES_SAMPLER_ARG
   ? Number.parseFloat(process.env.OTEL_TRACES_SAMPLER_ARG)
@@ -159,7 +163,7 @@ if (traceExporter) enabledFeatures.push("traces");
 if (otlpMetricExporter) enabledFeatures.push("otlp-metrics");
 if (prometheusExporter) enabledFeatures.push("prometheus-metrics");
 
-const samplerArgStr = process.env.OTEL_TRACES_SAMPLER_ARG || "";
+const samplerArgStr = process.env.OTEL_TRACES_SAMPLER_ARG ?? "";
 const samplerArgMsg = samplerArgStr ? `, samplerArg=${samplerArgStr}` : "";
 
 if (enabledFeatures.length > 0) {

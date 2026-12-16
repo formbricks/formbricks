@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 // Radix Select cannot hold an empty value, so "match my prompt" needs a sentinel of its own.
 const MATCH_PROMPT_LANGUAGE = "match-prompt";
@@ -226,15 +227,14 @@ export const CreateWithAIForm = ({
       <>
         {onImportInstead && (
           // The other way in, on the footer's left, away from the dialog's own actions.
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-slate-600 sm:mr-auto"
-            title={t("workspace.surveys.ai_create.import_file_hint")}
-            onClick={onImportInstead}>
-            <UploadIcon aria-hidden="true" />
-            {t("workspace.surveys.ai_create.import_file")}
-          </Button>
+          <TooltipRenderer
+            tooltipContent={t("workspace.surveys.ai_create.import_file_hint")}
+            triggerClass="flex sm:mr-auto">
+            <Button type="button" variant="ghost" className="text-slate-600" onClick={onImportInstead}>
+              <UploadIcon aria-hidden="true" />
+              {t("workspace.surveys.ai_create.import_file")}
+            </Button>
+          </TooltipRenderer>
         )}
         {showCancel && onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel}>
@@ -338,22 +338,26 @@ export const CreateWithAIForm = ({
               {t("workspace.surveys.ai_create.try_prompt")}
             </span>
             {helperPrompts.map((helperPrompt) => (
-              <button
+              <TooltipRenderer
                 key={helperPrompt.label}
-                type="button"
-                className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
-                title={helperPrompt.prompt}
-                aria-label={`${helperPrompt.label}. ${helperPrompt.prompt}`}
-                onClick={() => {
-                  setPrompt(helperPrompt.prompt);
-                  clearError();
-                }}>
-                <helperPrompt.Icon
-                  className="size-3.5 shrink-0 text-slate-400 transition-colors group-hover:text-slate-600"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 truncate">{helperPrompt.label}</span>
-              </button>
+                tooltipContent={helperPrompt.prompt}
+                triggerClass="flex max-w-full">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="group h-auto max-w-full gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-normal text-slate-700 hover:bg-slate-50 focus-visible:ring-slate-400 focus-visible:ring-offset-0 [&_svg]:size-3.5"
+                  aria-label={`${helperPrompt.label}. ${helperPrompt.prompt}`}
+                  onClick={() => {
+                    setPrompt(helperPrompt.prompt);
+                    clearError();
+                  }}>
+                  <helperPrompt.Icon
+                    className="size-3.5 shrink-0 text-slate-400 transition-colors group-hover:text-slate-600"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 truncate">{helperPrompt.label}</span>
+                </Button>
+              </TooltipRenderer>
             ))}
           </div>
 

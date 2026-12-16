@@ -89,6 +89,7 @@ export const collectAnswerQuestions = (
     if (!existing) {
       byId.set(element.id, {
         id: element.id,
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the headline
         label: mapping.customFieldLabel || textOf(element.headline, "Untitled"),
         ...described,
       });
@@ -135,6 +136,7 @@ export const collectDatasetQuestions = (
     if (!element || COMPOSED_FIELD_ID_TYPES.has(element.type)) continue;
     byId.set(element.id, {
       id: element.id,
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the headline
       label: mapping.customFieldLabel || textOf(element.headline, "Untitled"),
     });
   }

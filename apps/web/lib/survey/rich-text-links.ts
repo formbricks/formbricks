@@ -126,6 +126,7 @@ const collectRecallLinks = (
   for (const resolved of new Set([
     resolveRecall(html, () => ""),
     resolveRecall(html, (_id, fallback) => fallback),
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty recalled value shows its fallback
     resolveRecall(html, (id, fallback) => recallValues.get(id) || fallback),
   ])) {
     collectLinksFromRendered(resolved, links);

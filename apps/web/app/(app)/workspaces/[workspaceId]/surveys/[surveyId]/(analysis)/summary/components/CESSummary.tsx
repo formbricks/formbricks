@@ -28,6 +28,7 @@ export const CESSummary = ({ elementSummary, survey, setFilter }: CESSummaryProp
     if (scale === "number") return <CircleSlash2 className="size-4" />;
     else if (scale === "star") return <StarIcon fill="rgb(250 204 21)" className="size-4 text-yellow-400" />;
     else if (scale === "smiley") return <SmileIcon className="size-4" />;
+    return null;
   }, [elementSummary.element.scale]);
 
   return (

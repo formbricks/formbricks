@@ -109,7 +109,21 @@ process starts.
 
 ## Enabling Email Features
 
-By default, email verification and password reset features are **disabled** in Formbricks. To enable these features:
+Formbricks turns email verification off only when `EMAIL_VERIFICATION_DISABLED=1`, and password reset only when
+`PASSWORD_RESET_DISABLED=1`. The Docker Compose file sets both to `1`, so a Docker install starts with them off.
+The Helm chart sets neither, so a Helm install starts with both on.
+
+Both need working SMTP. Without it, the first administrator can't confirm their email address. On Helm, either
+configure SMTP or turn them off through `deployment.env`:
+
+```yaml
+deployment:
+  env:
+    EMAIL_VERIFICATION_DISABLED: "1"
+    PASSWORD_RESET_DISABLED: "1"
+```
+
+On Docker, turn them on once SMTP works:
 
 ```bash
 # Set to 0 to enable email verification (requires working SMTP)

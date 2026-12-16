@@ -92,7 +92,7 @@ const LICENSE_FLAGS: Partial<Record<TFeature, (features: TEnterpriseLicenseFeatu
   ...Object.fromEntries(
     Object.entries(LICENSE_GUARDED_ENTITLEMENTS).map(([feature, flag]) => [
       feature,
-      (features: TEnterpriseLicenseFeatures) => !!features[flag],
+      (features: TEnterpriseLicenseFeatures) => features[flag],
     ])
   ),
   sso: (features) => features.sso,
@@ -107,6 +107,9 @@ export type TInstanceLicenseFeature = "sso" | "saml" | "two-factor" | "audit-log
 const hasLicenseFlag = (input: TEntitlementDecisionInput, feature: TFeature): boolean => {
   const flag = LICENSE_FLAGS[feature];
   if (!input.licenseActive || !input.licenseFeatures || !flag) return false;
+  // The previous license result comes back from the cache unparsed, so an entry written before a flag
+  // existed lacks it.
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- cached license features are not parsed
   return !!flag(input.licenseFeatures);
 };
 

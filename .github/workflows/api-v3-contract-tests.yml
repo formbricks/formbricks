@@ -12,12 +12,12 @@ name: API v3 Contract Tests
 on:
   workflow_call:
     secrets:
+      DEVELOPMENT_LICENSE_KEY:
+        required: false
       ENTERPRISE_LICENSE_KEY:
         # Optional: without it every entitlement-gated operation answers its documented 403 instead of
         # a real payload — the run stays honest, just shallower, which is also the fork-PR path since
-        # secrets are never available there. With it, `contacts` resolves; `workflows` does not yet,
-        # because the CI key's feature set does not grant it (ENG-2553). The probe after boot reports
-        # which of the two you got.
+        # secrets are never available there. Keep the existing key until staging is ready.
         required: false
   workflow_dispatch:
 
@@ -115,20 +115,15 @@ jobs:
         # secret pasted into a `sed` expression both breaks on its own metacharacters and is the pattern
         # GitHub's hardening guidance tells you not to write.
         env:
+          DEVELOPMENT_LICENSE_KEY: ${{ secrets.DEVELOPMENT_LICENSE_KEY }}
           ENTERPRISE_LICENSE_KEY: ${{ secrets.ENTERPRISE_LICENSE_KEY }}
         run: |
           sed -i "s|REDIS_URL=.*|REDIS_URL=redis://localhost:6379|" .env
-          sed -i "/^ENTERPRISE_LICENSE_KEY=/d" .env
-          printf 'ENTERPRISE_LICENSE_KEY=%s\n' "${ENTERPRISE_LICENSE_KEY}" >> .env
+          bash "$RUNNER_TEMP/formbricks-ci/configure-ci-license.sh"
           # A burst of cases would otherwise trip the limiter and turn most operations into
           # documented-but-uninteresting 429s.
           echo "RATE_LIMITING_DISABLED=1" >> .env
           sed -i "s|AUTHZED_CONSISTENCY=.*|AUTHZED_CONSISTENCY=fully_consistent|" .env
-          # Not about running Playwright: this is the flag that stops the app sending an instanceId
-          # alongside the shared licence key (license.ts — "Skip instance ID during E2E tests to avoid
-          # license key conflicts"). Without it the licence server answers 403 "bound to another
-          # instance", every entitlement falls back to DEFAULT_FEATURES, and the 13 workflow
-          # operations plus contacts are only ever checked against their documented 403.
           echo "E2E_TESTING=1" >> .env
 
       - name: Build App
@@ -266,6 +261,10 @@ jobs:
           if [ "${workflows_status}" -eq 200 ]; then
             echo "::notice::Workflows entitlement active — the 13 workflow operations run against real data."
           elif [ "${workflows_status}" -eq 403 ]; then
+            if [[ "${CI_DEVELOPMENT_LICENSE:-}" == 1 ]]; then
+              echo "::error::The staging development license did not grant Workflows."
+              exit 1
+            fi
             echo "::warning::Workflows entitlement inactive (GET /api/v3/workflows → ${workflows_status}). The 13 workflow operations are only checked against their documented 403."
             cat /tmp/preflight-workflows.json
           else

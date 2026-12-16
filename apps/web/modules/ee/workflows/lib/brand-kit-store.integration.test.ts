@@ -72,7 +72,9 @@ describe("Send email steps' brand kits on a workflow save", () => {
       { createdBy: null }
     );
 
-    const other = await prisma.brandKit.create({ data: { organizationId, name: "AEG", styling: {} } });
+    const other = await prisma.brandKit.create({
+      data: { organizationId, name: "AEG", styling: { allowStyleOverwrite: true } },
+    });
     await prisma.workspace.update({ where: { id: germany.id }, data: { defaultBrandKitId: other.id } });
 
     expect(await storedKit(workflow.id)).toBe(germany.defaultBrandKitId);
@@ -80,7 +82,9 @@ describe("Send email steps' brand kits on a workflow save", () => {
 
   test("a picked kit available in the workspace is stored", async () => {
     const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
-    const kit = await prisma.brandKit.create({ data: { organizationId, name: "AEG", styling: {} } });
+    const kit = await prisma.brandKit.create({
+      data: { organizationId, name: "AEG", styling: { allowStyleOverwrite: true } },
+    });
     const workflow = await service.createWorkflow(
       { workspaceId: germany.id, name: "Thanks", definition: definitionWithKit() },
       { createdBy: null }
@@ -101,7 +105,7 @@ describe("Send email steps' brand kits on a workflow save", () => {
       data: {
         organizationId,
         name: "AEG",
-        styling: {},
+        styling: { allowStyleOverwrite: true },
         availability: "workspaces",
         workspaces: { create: { workspaceId: austria.id } },
       },
@@ -150,7 +154,7 @@ describe("Send email steps' brand kits on a workflow save", () => {
     const [first, second] = (
       await Promise.all(
         ["AEG", "Zanussi"].map((name) =>
-          prisma.brandKit.create({ data: { organizationId, name, styling: {} } })
+          prisma.brandKit.create({ data: { organizationId, name, styling: { allowStyleOverwrite: true } } })
         )
       )
     )

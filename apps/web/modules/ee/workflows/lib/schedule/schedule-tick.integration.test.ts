@@ -249,7 +249,14 @@ describe("the Schedule trigger's tick (real Postgres)", () => {
         triggerType: "schedule",
         status: "completed",
         idempotencyKey: "schedule:2026-12-04T09:00Z",
-        triggerPayload: {},
+        triggerPayload: {
+          type: "schedule",
+          workspaceId,
+          scheduledAt: "2026-12-04T10:00:00+01:00",
+          date: "2026-12-04",
+          timeZone: "Europe/Berlin",
+          triggeredAt: "2026-12-04T09:00:00.000Z",
+        },
       },
     });
 

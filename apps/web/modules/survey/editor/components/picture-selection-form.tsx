@@ -49,7 +49,7 @@ export const PictureSelectionForm = ({
   updateElement,
   isInvalid,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   lock = NO_ELEMENT_LOCK,
   onSetOptionHidden,
@@ -123,7 +123,7 @@ export const PictureSelectionForm = ({
           tooltipContent={
             <span className="flex flex-col">
               <span>{t("workspace.surveys.edit.copy_option_id")}</span>
-              <span className="font-mono text-xs text-slate-500">{choice.id}</span>
+              <span className="font-mono text-slate-300">{choice.id}</span>
             </span>
           }>
           <Button

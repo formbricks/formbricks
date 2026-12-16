@@ -30,8 +30,8 @@ export const WorkspaceVisibilityMarker = ({
         className="max-w-xs"
         tooltipContent={
           <div className="space-y-1">
-            <p className="font-medium text-slate-800">{label}</p>
-            <p className="text-slate-500">
+            <p className="font-semibold">{label}</p>
+            <p className="text-slate-300">
               {t("workspace.surveys.visibility.visible_to_workspace_description", {
                 workspace: workspaceName,
               })}

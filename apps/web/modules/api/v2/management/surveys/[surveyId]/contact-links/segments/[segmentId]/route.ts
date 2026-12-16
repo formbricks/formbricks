@@ -84,8 +84,8 @@ export const GET = async (
         params.surveyId,
         params.segmentId,
         await resolveSurveyActorContext({ type: "apiKey", id: authentication.apiKeyId }, organizationId),
-        query?.limit || 10,
-        query?.skip || 0,
+        query?.limit ?? 10,
+        query?.skip ?? 0,
         query?.attributeKeys
       );
 
@@ -104,7 +104,7 @@ export const GET = async (
       const contactLinks = contacts.map((contact) => {
         const { contactId, attributes } = contact;
 
-        const surveyUrlResult = buildContactSurveyLink(contactId, survey, query?.expirationDays || undefined);
+        const surveyUrlResult = buildContactSurveyLink(contactId, survey, query?.expirationDays ?? undefined);
 
         if (!surveyUrlResult.ok) {
           logger.error(

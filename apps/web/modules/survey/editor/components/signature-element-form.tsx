@@ -35,7 +35,7 @@ export const SignatureElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: Readonly<SignatureElementFormProps>): JSX.Element => {
   const { t } = useTranslation();

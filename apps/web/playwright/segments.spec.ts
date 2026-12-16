@@ -18,7 +18,7 @@ test.describe("Interaction-based segments", () => {
     const dialog = page.getByRole("dialog");
     await clickUntilVisible(page.getByRole("button", { name: "Create segment" }).first(), dialog);
 
-    await dialog.getByPlaceholder("Ex. Power Users").fill(segmentTitle);
+    await dialog.getByPlaceholder("Ex. Power users").fill(segmentTitle);
 
     // Add the survey interaction filter via the Add filter modal.
     await dialog.getByRole("button", { name: "Add filter" }).click();

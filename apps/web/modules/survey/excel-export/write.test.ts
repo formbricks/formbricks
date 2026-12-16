@@ -102,7 +102,7 @@ describe("writeExcelExport", () => {
     ]);
     expect(rows.get("element.contact.email.placeholder")?.slice(0, 4)).toEqual([
       "contact",
-      "Email Placeholder",
+      "Email placeholder",
       "Email",
       "E-Mail",
     ]);
@@ -131,7 +131,7 @@ describe("writeExcelExport", () => {
     };
 
     expect(rowOf("en-US", "element.address.addressLine1.placeholder")?.[2]).toBe(
-      "Address Line 1 Placeholder"
+      "Address line 1 placeholder"
     );
     expect(rowOf("de-DE", "element.address.addressLine1.placeholder")?.[2]).toBe(
       "Platzhalter für Adresszeile 1"
