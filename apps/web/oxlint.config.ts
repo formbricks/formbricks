@@ -283,7 +283,7 @@ export default defineConfig(
           {
             // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
             // ENG-7970). A site where the wider fallback is meant keeps `||` with an inline disable and its
-            // reason. modules/survey (ENG-7976) and apps/web outside modules/ (ENG-7977) are still to do; the
+            // reason. modules/survey (ENG-8248) and apps/web outside modules/ (ENG-7977) are still to do; the
             // last piece removes the "off" above and these overrides.
             files: [
               "modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,ee}/**/*.{ts,tsx}",
@@ -293,7 +293,7 @@ export default defineConfig(
           },
           {
             // The same rule for modules/ email through workspaces, upsell included (ENG-7976). survey/ is
-            // left out: it still has 55 sites.
+            // left out: it still has 55 sites (ENG-8248).
             files: [
               "modules/{email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey-invites,traefik-auth,ui,upsell,workspaces}/**/*.{ts,tsx}",
             ],
