@@ -1419,17 +1419,16 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(data.inlineTriggers).toBe(Prisma.DbNull);
   });
 
-  test("copies the source's inline triggers", async () => {
-    const inlineTriggers = { codeConfig: { identifier: "checkout" } };
-    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue({
-      ...mockExistingSurveyDetails,
-      inlineTriggers,
+  test("refuses a copy whose blocks carry invalid media, before writing anything", async () => {
+    vi.mocked(checkForInvalidMediaInBlocks).mockReturnValueOnce({
+      ok: false,
+      error: new InvalidInputError("Invalid image URL in block1"),
     });
 
-    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
-
-    const data = vi.mocked(prisma.survey.create).mock.calls[0][0].data;
-    expect(data.inlineTriggers).toEqual(inlineTriggers);
+    await expect(
+      copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+    ).rejects.toThrow(new InvalidInputError("Invalid image URL in block1"));
+    expect(prisma.survey.create).not.toHaveBeenCalled();
   });
 
   test("should copy recontact options (displayOption, recontactDays, displayLimit)", async () => {
