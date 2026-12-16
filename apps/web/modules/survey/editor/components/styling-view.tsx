@@ -24,6 +24,7 @@ import { type TCustomCssValidationState } from "@/modules/custom-css/components/
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { getEmailStyleNotice } from "@/modules/survey/editor/lib/email-style-notice";
+import { getKitResetStyling } from "@/modules/survey/editor/lib/kit-reset-styling";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
@@ -144,17 +145,10 @@ export const StylingView = ({
   const effectiveAppearance = localSurvey.type === "app" ? appearance : "light";
 
   const onResetThemeStyling = () => {
-    const { allowStyleOverwrite: _allowStyleOverwrite, ...baseStyling } = workspace.styling ?? {};
+    const kitResetStyling = getKitResetStyling(workspace.styling);
 
-    setStyling({
-      ...baseStyling,
-      overwriteThemeStyling: true,
-    });
-
-    form.reset({
-      ...baseStyling,
-      overwriteThemeStyling: true,
-    });
+    setStyling(kitResetStyling);
+    form.reset(kitResetStyling);
 
     setConfirmResetStylingModalOpen(false);
     toast.success(t("workspace.surveys.edit.styling_set_to_kit_styles"));
