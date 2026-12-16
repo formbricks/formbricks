@@ -229,7 +229,8 @@ async function createBackportTicket(linearKey, group, parent, labelCache) {
   const result = await createIssue(linearKey, {
     title,
     description: backportDescription(alert, hold, parent, alertNumbers),
-    priority: PRIORITY_BY_SEVERITY[severity] ?? 3,
+    // The parent's priority is Hazel's, from our own rating; upstream severity only stands in without one.
+    priority: parent?.priority || (PRIORITY_BY_SEVERITY[severity] ?? 3),
     stateId: LINEAR_TODO_STATE_ID,
     labelIds,
     parentId: parent?.id,

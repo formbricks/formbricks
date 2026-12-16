@@ -53,7 +53,14 @@ const OPEN = { id: "s", name: "In Review", type: "started" };
 const DONE = { id: "d", name: "Done", type: "completed" };
 const CANCELED = { id: "c", name: "Canceled", type: "canceled" };
 
-type Ticket = { id: string; identifier: string; url: string; title: string; state: typeof OPEN };
+type Ticket = {
+  id: string;
+  identifier: string;
+  url: string;
+  title: string;
+  priority?: number;
+  state: typeof OPEN;
+};
 type Backport = {
   id: string;
   identifier: string;
@@ -192,6 +199,14 @@ describe("reconcileResolved with Linear stubbed", () => {
     );
     expect(String(input.description)).toContain("`7.0.6`");
     expect(String(input.description)).toContain("`>= 7.0.0, < 7.1.0` (patched in 7.1.0)");
+  });
+
+  test("the backport takes the parent's priority, set from our own rating", async () => {
+    const mutations = stubLinear({ tickets: { 1005: { ...ticket(1005), priority: 2 } } });
+
+    await reconcile([alert()]);
+
+    expect(created(mutations)[0]).toMatchObject({ parentId: "issue-1005", priority: 2 });
   });
 
   test("a closed ticket still gets the backport sub-ticket, and is not reopened", async () => {
