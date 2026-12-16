@@ -274,11 +274,9 @@ describe("setup failures (ENG-7620 #4)", () => {
       });
 
       expect(await harness.run("setup", SETUP, 60_000)).toMatchObject({ error: { code: "network_error" } });
-      const atSetup = times.length;
       await harness.advance(125_000);
 
-      expect(times).toHaveLength(atSetup);
-      expect(times.every((time) => time < 60_000)).toBe(true);
+      expect(times).toEqual([0]);
       expect(harness.events("formbricks_setup_successful")).toEqual([]);
     }
   );
