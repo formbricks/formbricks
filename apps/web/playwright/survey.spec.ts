@@ -1,13 +1,14 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Browser, type Locator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
-import { type Prisma } from "@formbricks/database/prisma";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { type TSurveyEnding } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { surveys } from "@/playwright/utils/mock";
 import { test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
+import { clickUntilVisible } from "./utils/click-until";
 import * as helper from "./utils/helper";
 import { createSurvey, createSurveyFromScratch, createSurveyWithLogic } from "./utils/helper";
 import { buildKitchenSinkQuestions, i18nValue } from "./utils/kitchen-sink";
@@ -85,8 +86,10 @@ test.describe("Survey authoring", () => {
         ["Eng", "English", 0],
         ["German", "German", 1],
       ] as const) {
-        await page.getByRole("button", { name: "Edit languages" }).click();
-        await page.getByRole("button", { name: "Add language" }).click();
+        // The page paints "Edit languages" before it hydrates, and a first click that lands earlier is dropped.
+        const addLanguage = page.getByRole("button", { name: "Add language" });
+        await clickUntilVisible(page.getByRole("button", { name: "Edit languages" }), addLanguage);
+        await addLanguage.click();
         await page.getByRole("button", { name: "Select" }).click();
         await page.getByRole("textbox", { name: "Search items" }).fill(search);
         await page.getByText(name, { exact: true }).nth(match).click();
@@ -110,11 +113,11 @@ test.describe("Survey authoring", () => {
         await expect(translationsToggle).toHaveAttribute("aria-checked", "true");
       }
       // A survey without a default language asks for one first.
-      const defaultLanguageSelect = page.locator("button", { hasText: "Select Language" });
+      const defaultLanguageSelect = page.locator("button", { hasText: "Select language" });
       if (await defaultLanguageSelect.isVisible()) {
         await defaultLanguageSelect.click();
         await page.getByText("English (en)", { exact: true }).click();
-        await page.getByRole("button", { name: "Confirm" }).click();
+        await page.getByRole("button", { name: "Set default language" }).click();
       }
       await page
         .getByRole("row", { name: /German/ })
@@ -163,7 +166,7 @@ test.describe("Survey authoring", () => {
       await page.locator("#howToSendCardOption-link").click();
       await helper.publishSurvey(page);
 
-      await page.getByLabel("Select Language").click();
+      await page.getByLabel("Select language").click();
       await page.getByText("German").click();
       await page.getByLabel("Copy survey link to clipboard").click();
       const germanSurveyUrl = new URL((await page.evaluate("navigator.clipboard.readText()")) as string);
@@ -340,7 +343,7 @@ test.describe("Answering a survey", () => {
           subheader: i18nValue(KITCHEN_SINK_WELCOME.description),
           timeToFinish: false,
           showResponseCount: false,
-        } as unknown as Prisma.InputJsonValue,
+        },
       },
     });
     const idOf = (type: string) => questions.find((question) => question.type === type)!.id as string;
@@ -609,10 +612,10 @@ const seedTwoLanguageSurvey = async (workspaceId: string, userId: string) => {
     name: "Two languages",
     elements: "none",
     data: {
-      blocks: [nameBlock, planBlock] as unknown as Prisma.InputJsonValue[],
+      blocks: [nameBlock, planBlock],
       endings: [
         { id: createId(), type: "endScreen", headline: { default: "Thanks!", [german.code]: "Danke!" } },
-      ] as unknown as Prisma.InputJsonValue[],
+      ],
       welcomeCard: {
         enabled: true,
         headline: both("welcomeHeadline"),
@@ -620,7 +623,7 @@ const seedTwoLanguageSurvey = async (workspaceId: string, userId: string) => {
         buttonLabel: both("next"),
         timeToFinish: false,
         showResponseCount: false,
-      } as unknown as Prisma.InputJsonValue,
+      },
     },
   });
   const [defaultLanguage, secondLanguage] = await Promise.all(
@@ -874,7 +877,7 @@ test("opens responses and contacts from the summary with the keyboard", async ({
       userId: user.id,
       name: "Visit feedback",
       elements: "none",
-      data: { blocks: [block] as unknown as Prisma.InputJsonValue[] },
+      data: { blocks: [block] },
     }),
     prisma.contact.create({
       data: {
@@ -956,7 +959,9 @@ const seedOverlappingUploadsSurvey = async (workspaceId: string, userId: string)
       },
     ],
   };
-  const endings = [{ id: createId(), type: "endScreen", headline: { default: "Thank you!" } }];
+  const endings: TSurveyEnding[] = [
+    { id: createId(), type: "endScreen", headline: { default: "Thank you!" } },
+  ];
 
   const survey = await seedPublishedSurvey({
     workspaceId,
@@ -964,8 +969,8 @@ const seedOverlappingUploadsSurvey = async (workspaceId: string, userId: string)
     name: "Overlapping uploads",
     elements: "none",
     data: {
-      blocks: [block] as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
+      blocks: [block],
+      endings,
     },
   });
   return { surveyId: survey.id, ...ids };

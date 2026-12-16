@@ -47,7 +47,7 @@ const get = (exemptionId = EXEMPTION_ID) =>
 
 const snapshot = async (response: Response) => ({
   status: response.status,
-  headers: Object.fromEntries([...response.headers.entries()].sort()),
+  headers: Object.fromEntries([...response.headers.entries()].sort(([a], [b]) => a.localeCompare(b))),
   body: await response.text(),
 });
 

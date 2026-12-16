@@ -211,7 +211,7 @@ export default meta;
 type Story = StoryObj<StoryProps>;
 
 // Create a common render function to reduce duplication
-const renderModal = (args: StoryProps) => {
+const renderModal = (args: Partial<StoryProps>) => {
   // Extract component props
   const {
     hideCloseButton = false,
@@ -234,7 +234,7 @@ const renderModal = (args: StoryProps) => {
     secondaryButtonText = "Cancel",
     tertiaryButtonText = "Learn more",
     bodyElementCount = 5,
-  } = args as StoryOptions;
+  } = args as Partial<StoryOptions>;
 
   const bodyContent = DefaultBodyContent(bodyElementCount);
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migrations under test (auto-discovered by the migration runner at deploy).
@@ -12,10 +13,10 @@ import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/
  * the write scope the contact directory tools added to the once read-only `organization` family. Same
  * shape as the `audience:write` suite: write goes only to clients that hold a write scope.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in.
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`).
  */
-const runResourceGrant = () => grantOrganizationWriteScope.run!({ prisma, tx: prisma as never });
-const runClientGrant = () => grantOrganizationWriteScopeToClients.run!({ prisma, tx: prisma as never });
+const runResourceGrant = () => grantOrganizationWriteScope.run!(migrationContext);
+const runClientGrant = () => grantOrganizationWriteScopeToClients.run!(migrationContext);
 
 /** What an upgraded instance holds after ENG-7479 and the `audience:write` repair, before this change. */
 const PRE_ORGANIZATION_WRITE_SCOPES = [
@@ -81,7 +82,7 @@ describe("ENG-7746 organization write scope grant on the MCP resource", () => {
 
     await runResourceGrant();
 
-    await grantKnowledgeGraphScopes.run!({ prisma, tx: prisma as never });
+    await grantKnowledgeGraphScopes.run!(migrationContext);
 
     const allowed = new Set(await resourceScopesOf(MCP_IDENTIFIER));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);

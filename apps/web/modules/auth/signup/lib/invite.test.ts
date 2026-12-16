@@ -36,7 +36,7 @@ const mockInvite = {
   creator: {
     name: "Test Creator",
     email: "creator@test.com",
-    locale: "en",
+    locale: "en-US" as const,
   },
 };
 

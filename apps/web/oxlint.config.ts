@@ -1,7 +1,11 @@
 import { defineConfig } from "oxlint";
 import { compose, denyWarnings, jsPlugins } from "@formbricks/config-oxlint/base";
 import next, { nextCacheRestriction } from "@formbricks/config-oxlint/next";
-import { TEST_FILES, stagedSeverity } from "@formbricks/config-oxlint/sonar-parity";
+import {
+  SONAR_PARITY_TYPED_EXCLUDES,
+  TEST_FILES,
+  stagedSeverity,
+} from "@formbricks/config-oxlint/sonar-parity";
 
 /*
  * Environment access goes through the validated env module (ENG-1685).
@@ -95,6 +99,29 @@ const SHARED_UI_COMPONENTS = {
     "`Table` (@/modules/ui/components/table), `SettingsTable` (@/modules/ui/components/settings-table) or `ListTable` (@/modules/ui/components/table-toolbar)",
   dialog: "`Dialog` (@/modules/ui/components/dialog)",
 };
+
+/*
+ * The lines of docs/agents/ui-components.md "Rules" that one file can show (formbricks/ui-rules): dialog
+ * footer buttons, destructive only on a dialog's confirm, tooltips on icon-only buttons, toast actions.
+ * The shared components, which draw these on purpose, and stories and tests are outside it. A file that
+ * departs from a rule for a reason the guide names goes into UI_RULE_EXCEPTIONS with that reason.
+ */
+const UI_RULE_EXCEPTIONS: string[] = [];
+
+const uiRules = () => [
+  {
+    files: ["app/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}"],
+    excludeFiles: [
+      "modules/ui/**",
+      "modules/email/**",
+      "app/api/**",
+      "**/stories.tsx",
+      ...TEST_FILES,
+      ...UI_RULE_EXCEPTIONS,
+    ],
+    rules: { "formbricks/ui-rules": "error" as const },
+  },
+];
 
 const sharedUiControl = () => {
   const severity = stagedSeverity();
@@ -197,8 +224,8 @@ export default defineConfig(
           // tests keep it off until ENG-7869.
           "eslint/no-shadow": "off",
 
-          // On in every other workspace. apps/web keeps it off until ENG-7406's two apps/web pieces (modules/,
-          // then the rest) fix its sites.
+          // On in every other workspace, and in apps/web outside `modules/` through an override below
+          // (ENG-7872). `modules/` keeps it off until ENG-7871 fixes its sites.
           "typescript/consistent-return": "off",
 
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
@@ -233,8 +260,9 @@ export default defineConfig(
               "typescript/no-unsafe-assignment": "off",
               // 1,446, nearly all in tests.
               "typescript/no-unsafe-member-access": "off",
-              // 394 when counted, nearly all in tests; source files enforce it in the override below
-              // (ENG-7873), tests are ENG-7874 and ENG-7875.
+              // 394 when counted, nearly all in tests. Source files (ENG-7873), tests under modules/
+              // (ENG-7874) and tests outside modules/ and app/api/ (ENG-7875) enforce it in the overrides
+              // below; modules/ee/ tests are ENG-8011, app/api/ tests ENG-8012.
               "typescript/no-unsafe-return": "off",
               // 226.
               "typescript/no-unsafe-argument": "off",
@@ -247,17 +275,47 @@ export default defineConfig(
               "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
               // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
               // backlog, counted outside tests on 2026-12-09 (ENG-7882).
-              // 361, S6606 (ENG-7415, parked).
+              // 361, S6606 (ENG-7415). modules/ account to ee enforce it in the override below (ENG-7970).
               "typescript/prefer-nullish-coalescing": "off",
             },
           },
           {
+            // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
+            // ENG-7970). A site where the wider fallback is meant keeps `||` with an inline disable and its
+            // reason. The rest of modules/ and apps/web outside it are ENG-7976 and ENG-7977; the last of
+            // the three removes the "off" above and these overrides.
+            files: [
+              "modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,ee}/**/*.{ts,tsx}",
+            ],
+            excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
+            rules: { "typescript/prefer-nullish-coalescing": "error" },
+          },
+          {
             // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
-            // Tests still have a backlog (ENG-7874, ENG-7875). `integration/` is test support outside
-            // tsconfig.json, so its imports resolve to `any` here.
+            // Tests are enforced separately as each group reaches zero.
             files: ["**/*.{ts,tsx,mts,cts}"],
-            excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**"],
             rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // Tests under modules/ are at zero too (ENG-7874). modules/ee/** still has a backlog
+            // (ENG-8011).
+            files: TEST_FILES.map((glob) => `modules/${glob}`),
+            excludeFiles: ["modules/ee/**"],
+            rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // The same rule for tests outside `modules/` (ENG-7875). `app/api/` is ENG-8012.
+            files: TEST_FILES,
+            excludeFiles: ["modules/**", "app/api/**", "**/playwright/**"],
+            rules: { "typescript/no-unsafe-return": "error" },
+          },
+          {
+            // A function that returns a value on one path and nothing on another (ENG-7872). `modules/`
+            // still has a backlog (ENG-7871); once it reaches zero, drop this override and the "off" above.
+            files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+            excludeFiles: ["modules/**"],
+            rules: { "typescript/consistent-return": "error" },
           },
           {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
@@ -266,13 +324,6 @@ export default defineConfig(
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**"],
             rules: { "eslint/no-shadow": "error" },
-          },
-          {
-            // `integration/` is test support outside tsconfig.json, so its imports resolve to `any` and
-            // every call through them is "unsafe" (775 when ENG-7880 turned the rule on everywhere else).
-            // ENG-7923 puts it in a TypeScript program and removes this override.
-            files: ["integration/**"],
-            rules: { "typescript/no-unsafe-call": "off" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint
@@ -300,6 +351,7 @@ export default defineConfig(
             },
           },
           ...sharedUiControl(),
+          ...uiRules(),
           {
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: PROCESS_ENV_EXEMPT_FILES,

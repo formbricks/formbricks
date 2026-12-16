@@ -82,7 +82,7 @@ export const NPSSummary = ({ elementSummary, survey, setFilter }: NPSSummaryProp
         elementSummary={elementSummary}
         survey={survey}
         additionalInfo={
-          <TooltipProvider delayDuration={150}>
+          <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="flex items-center gap-x-2 rounded-lg bg-slate-100 p-2">
@@ -151,7 +151,7 @@ export const NPSSummary = ({ elementSummary, survey, setFilter }: NPSSummaryProp
         </TabsContent>
 
         <TabsContent value="individual" className="mt-4">
-          <TooltipProvider delayDuration={200}>
+          <TooltipProvider>
             <div className="grid grid-cols-11 gap-2 px-4 pt-4 pb-6 text-sm md:px-6 md:text-base">
               {elementSummary.choices.map((choice) => {
                 const opacity = calculateNPSOpacity(choice.rating);

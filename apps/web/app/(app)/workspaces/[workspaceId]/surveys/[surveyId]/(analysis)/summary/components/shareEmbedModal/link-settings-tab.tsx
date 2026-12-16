@@ -174,6 +174,9 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
           {hasMultipleLanguages && (
             <FormItem>
               <FormLabel>{t("common.language")}</FormLabel>
+              <FormDescription>
+                {t("workspace.surveys.share.link_settings.language_help_text")}
+              </FormDescription>
               <FormControl>
                 <Select value={selectedLanguageCode} onValueChange={setSelectedLanguageCode}>
                   <SelectTrigger className="bg-white">
@@ -188,9 +191,6 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
                   </SelectContent>
                 </Select>
               </FormControl>
-              <FormDescription>
-                {t("workspace.surveys.share.link_settings.language_help_text")}
-              </FormDescription>
             </FormItem>
           )}
 
@@ -203,6 +203,7 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{inputField.label}</FormLabel>
+                    <FormDescription>{inputField.description}</FormDescription>
                     <FormControl>
                       <Input
                         value={field.value[currentLangCode] || ""}
@@ -218,7 +219,6 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
                         disabled={isReadOnly}
                       />
                     </FormControl>
-                    <FormDescription>{inputField.description}</FormDescription>
                     <FormError />
                   </FormItem>
                 )}
@@ -233,6 +233,9 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("workspace.surveys.share.link_settings.preview_image")}</FormLabel>
+                <FormDescription>
+                  {t("workspace.surveys.share.link_settings.preview_image_description")}
+                </FormDescription>
                 <FormControl>
                   <FileInput
                     id={`og-image-upload-${survey.id}`}
@@ -245,9 +248,6 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
                     isStorageConfigured={isStorageConfigured}
                   />
                 </FormControl>
-                <FormDescription>
-                  {t("workspace.surveys.share.link_settings.preview_image_description")}
-                </FormDescription>
                 <FormError />
               </FormItem>
             )}

@@ -204,7 +204,7 @@ export const RecallWrapper = ({
       ).map((segment, index) =>
         segment.kind === "recall" ? (
           <span
-            className="z-30 flex h-fit cursor-pointer justify-center rounded-md bg-slate-100 text-sm whitespace-pre text-transparent"
+            className="z-30 flex h-fit cursor-pointer justify-center rounded-md bg-teal-50 text-sm whitespace-pre text-transparent ring-1 ring-teal-200 ring-inset"
             key={`recall-${index.toString()}`}>
             {segment.value}
           </span>

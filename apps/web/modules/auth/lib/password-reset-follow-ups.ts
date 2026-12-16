@@ -33,6 +33,7 @@ export const rememberPasswordResetUserBeforeHandler = async (ctx: AuthHookContex
 
   const body = ctx.body as { token?: unknown } | undefined;
   const query = ctx.query as { token?: unknown } | undefined;
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty token in the body falls back to the query's
   const token = body?.token || query?.token;
   if (typeof token !== "string" || !token) return;
 

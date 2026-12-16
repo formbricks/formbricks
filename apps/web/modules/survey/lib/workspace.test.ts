@@ -22,7 +22,7 @@ vi.mock("@formbricks/logger", () => ({
 
 // Mock reactCache as it's a React-specific import and not needed for these tests
 vi.mock("react", () => ({
-  cache: vi.fn((fn) => fn),
+  cache: vi.fn(<T>(fn: T) => fn),
 }));
 
 const workspaceId = "test-workspace-id";

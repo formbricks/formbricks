@@ -17,6 +17,7 @@ const USER_AGENT_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/g;
 
 /** User agents are client-reported hints, never authenticated browser or automation identities. */
 export const sanitizeAuditUserAgent = (value: string | null): string =>
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a user agent that is empty once sanitized is unknown too
   value?.replace(USER_AGENT_CONTROL_CHARACTERS, "").trim().slice(0, 1024) || UNKNOWN_DATA;
 
 /** Snapshot only the trusted Proxy identity and User-Agent; never retain the full request headers. */

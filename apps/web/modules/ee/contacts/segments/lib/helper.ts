@@ -25,6 +25,7 @@ import {
   getSegmentsByIds,
   hasReachablePrivateSegment,
   isNestedByAnotherSegment,
+  lockSegmentsNestingSegmentInItsScope,
 } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE,
@@ -215,9 +216,9 @@ export const lockSegmentNestingInDirectory = async (
 /**
  * ENG-7746: the locks a segment filter edit takes before its recursion check, in the order a v3 edit takes
  * them (`app/api/v3/segments/lib/segment-operations.ts`): the directory's nesting lock
- * ({@link lockSegmentNestingInDirectory}), the segment `FOR UPDATE`, then the segments its filters nest
- * `FOR KEY SHARE`, in id order. With the check run after them, two edits that together close a cycle never
- * both commit.
+ * ({@link lockSegmentNestingInDirectory}), the segment `FOR UPDATE`, the segments that directly nest it
+ * `FOR UPDATE` (ENG-7797), then the segments its filters nest `FOR KEY SHARE`, in id order. With the
+ * check run after them, two edits that together close a cycle never both commit.
  */
 export const lockSegmentForFilterEdit = async (
   tx: Prisma.TransactionClient,
@@ -225,6 +226,9 @@ export const lockSegmentForFilterEdit = async (
 ): Promise<void> => {
   await lockSegmentNestingInDirectory(tx, scopeId, filters);
   await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${segmentId} FOR UPDATE`;
+  // ENG-7797: a survey attached to a segment nesting this one waits for the edit, so the caller's
+  // re-check of the surveys it targets through nesting, run after these locks, sees every one.
+  await lockSegmentsNestingSegmentInItsScope(tx, segmentId);
   // The array only selects the rows; the statement's own `ORDER BY "id"` is what takes the locks in one
   // order for every writer, so its order here is irrelevant.
   const nested = [...collectReferencedSegmentIds(filters)].filter((id) => id !== segmentId);

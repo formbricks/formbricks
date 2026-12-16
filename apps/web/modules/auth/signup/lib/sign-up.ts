@@ -410,6 +410,7 @@ export async function assertSignupAdmissible(
   // this field as `inviteToken ?? ""`, so an ordinary uninvited sign-up arrives with an empty string —
   // anything blank has to mean "no invite" everywhere, or the checks below disagree with
   // `handlePostUserCreation` about which path the request is on.
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a blank invite token means none
   const inviteToken = input.inviteToken?.trim() || undefined;
   const inviteMatch = await resolveInviteMatch(inviteToken, input.email);
 

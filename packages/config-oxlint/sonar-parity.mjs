@@ -91,6 +91,22 @@ const typedRules = {
 };
 
 /*
+ * Files the typed rules skip: tests, and files outside the TypeScript program (config, declaration
+ * and tsconfig-excluded folders), which have no type information to check. Exported so a consumer
+ * that turns one of these rules on for a subtree skips the same files.
+ */
+export const SONAR_PARITY_TYPED_EXCLUDES = [
+  ...TEST_FILES,
+  "**/*.config.*",
+  "**/vitest*.ts",
+  "**/.*/**", // TypeScript's include globs skip dot-directories
+  "**/*.d.ts",
+  "**/integration/**",
+  "**/playwright/**",
+  "**/.storybook/**",
+];
+
+/*
  * These need type information, so they only join tiers that lint with it (library, react,
  * react-hooks, next). apps/web turns off the ones that still have a backlog, with their counts.
  */
@@ -103,16 +119,7 @@ export const sonarParityTyped = () => {
         // Only `.ts`/`.tsx` outside config, declaration and tsconfig-excluded folders: a file the
         // TypeScript program does not include has no type information to check.
         files: ["**/*.{ts,tsx}"],
-        excludeFiles: [
-          ...TEST_FILES,
-          "**/*.config.*",
-          "**/vitest*.ts",
-          "**/.*/**", // TypeScript's include globs skip dot-directories
-          "**/*.d.ts",
-          "**/integration/**",
-          "**/playwright/**",
-          "**/.storybook/**",
-        ],
+        excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
         rules: typedRules,
       },
     ],

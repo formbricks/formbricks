@@ -271,7 +271,7 @@ export const PolicyEditDialog = ({
                   <FormItem>
                     <FormLabel>{t("workspace.settings.data_retention.period")}</FormLabel>
                     {copy.periodHelp ? (
-                      <Muted id={periodHelpId} className="block text-slate-500">
+                      <Muted id={periodHelpId} className="block text-xs text-slate-500">
                         {copy.periodHelp}
                       </Muted>
                     ) : null}
@@ -370,7 +370,7 @@ export const PolicyEditDialog = ({
                 render={({ field, fieldState: { error } }) => (
                   <FormItem>
                     <FormLabel>{t("workspace.settings.data_retention.notice")}</FormLabel>
-                    <Muted id={noticeHelpId} className="block text-slate-500">
+                    <Muted id={noticeHelpId} className="block text-xs text-slate-500">
                       {copy.noticeHelp}
                     </Muted>
                     <Select value={field.value} onValueChange={field.onChange} disabled={disabled}>

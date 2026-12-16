@@ -1,13 +1,11 @@
 "use client";
 
-import * as Collapsible from "@radix-ui/react-collapsible";
-import { CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, PlusIcon, Trash2Icon, ZapIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ActionClass, OrganizationRole } from "@formbricks/database/prisma-browser";
 import { TActionClass } from "@formbricks/types/action-classes";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import { cn } from "@/lib/cn";
 import { getAccessFlags } from "@/lib/membership/utils";
 import { OpenedByCreatives } from "@/modules/ee/creatives/components/survey-side/opened-by-creatives";
 import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-side";
@@ -15,9 +13,13 @@ import { getTeamPermissionFlags } from "@/modules/ee/teams/utils/teams";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
 import { ShowConditionsBlock } from "@/modules/show-conditions/components/show-conditions-block";
 import { AddActionModal } from "@/modules/survey/editor/components/add-action-modal";
+import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
+import { getTriggerSummary } from "@/modules/survey/editor/lib/settings-cards";
 import { ActionClassInfo } from "@/modules/ui/components/action-class-info";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
+import { Alert, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
+import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { Input } from "@/modules/ui/components/input";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { ACTION_TYPE_ICON_LOOKUP } from "@/modules/workspaces/settings/(setup)/app-connection/utils";
@@ -37,29 +39,6 @@ interface WhenToSendCardProps {
 }
 
 const NO_CREATIVES: readonly TSurveyLinkedCreative[] = [];
-
-/**
- * The card's open state, adjusted during render: an app survey starts expanded, switching to a link
- * survey collapses it, and a missing-trigger error appearing expands it — a collapsed card cannot show
- * the user what to fix.
- */
-const useWhenToSendCardOpen = (surveyType: TSurvey["type"], showError: boolean) => {
-  const [open, setOpen] = useState(surveyType === "app");
-
-  const [seenSurveyType, setSeenSurveyType] = useState(surveyType);
-  if (surveyType !== seenSurveyType) {
-    setSeenSurveyType(surveyType);
-    if (surveyType === "link") setOpen(false);
-  }
-
-  const [wasShowingError, setWasShowingError] = useState(false);
-  if (showError !== wasShowingError) {
-    setWasShowingError(showError);
-    if (showError) setOpen(true);
-  }
-
-  return [open, setOpen] as const;
-};
 
 export const WhenToSendCard = ({
   workspaceId,
@@ -198,239 +177,234 @@ export const WhenToSendCard = ({
   // moment the survey has one — nothing has to remember to reset a flag.
   const showError = hasError && containsEmptyTriggers;
 
-  const [open, setOpen] = useWhenToSendCardOpen(localSurvey.type, showError);
+  // Other fields of this card a refused publish flagged (conditions, delay, share of users).
+  const otherIssues = useSettingsCardIssues("trigger").filter((issue) => issue.field !== "trigger");
+  const hasCardError = showError || otherIssues.length > 0;
+
+  // An app survey starts open; switching to a link survey folds the card; an error on it opens it.
+  const [open, setOpen] = useSettingsCardOpen(localSurvey.type === "app", hasCardError, localSurvey.type);
 
   if (localSurvey.type === "link") {
     return null; // Hide card completely
   }
 
+  const getSummary = () => {
+    const summary = getTriggerSummary(localSurvey, openedByCreatives.length);
+    const openedByCreativesLabel = t("workspace.surveys.edit.card_summary.opened_by_creatives");
+    let shownBy = summary.openedByCreatives
+      ? openedByCreativesLabel
+      : t("workspace.surveys.edit.card_summary.no_trigger");
+    if (summary.actionNames.length > 0) shownBy = summary.actionNames.join(", ");
+    return [
+      shownBy,
+      summary.actionNames.length > 0 && summary.openedByCreatives && openedByCreativesLabel,
+      summary.conditionCount > 0 &&
+        t("workspace.surveys.edit.card_summary.conditions", { count: summary.conditionCount }),
+      summary.delay > 0 && t("workspace.surveys.edit.card_summary.delay", { seconds: summary.delay }),
+      summary.displayPercentage !== null &&
+        t("workspace.surveys.edit.card_summary.share_of_users", { percentage: summary.displayPercentage }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
+
+  let attention: "error" | "warning" | undefined;
+  if (hasCardError) attention = "error";
+  else if (isWaitingForOpener) attention = "warning";
+
   return (
     <>
-      <Collapsible.Root
+      <EditorPanel
+        title={t("workspace.surveys.edit.survey_trigger")}
+        icon={ZapIcon}
         open={open}
-        onOpenChange={(openState) => {
-          if (localSurvey.type !== "link") {
-            setOpen(openState);
-          }
-        }}
-        className={cn(
-          "w-full rounded-lg border bg-white",
-          showError ? "border-red-400" : "border-slate-300"
-        )}>
-        <Collapsible.CollapsibleTrigger
-          asChild
-          className="h-full w-full cursor-pointer rounded-lg hover:bg-slate-50"
-          id="whenToSendCardTrigger"
-          aria-invalid={showError}>
-          <button type="button" className="inline-flex px-4 py-4 text-left">
-            <div className="flex items-center pr-5 pl-2">
-              {isWaitingForOpener ? (
-                <div
-                  className={cn(
-                    "size-7 rounded-full border",
-                    showError ? "border-red-400 bg-red-100" : "border-amber-500 bg-amber-50"
-                  )}
-                />
-              ) : (
-                <CheckIcon
-                  strokeWidth={3}
-                  className="size-7 rounded-full border border-green-300 bg-green-100 p-1.5 text-green-600"
-                />
-              )}
+        onOpenChange={setOpen}
+        triggerId="whenToSendCardTrigger"
+        summary={getSummary()}
+        attention={attention}
+        description={t("workspace.surveys.edit.choose_the_actions_which_trigger_the_survey")}>
+        {showError && (
+          <Alert variant="error" size="small">
+            <AlertTitle>{t("workspace.surveys.edit.please_set_a_survey_trigger")}</AlertTitle>
+          </Alert>
+        )}
+        <div>
+          {openedByCreatives.length > 0 && (
+            <div className="mb-3 rounded-lg border border-slate-300 bg-slate-50 p-4">
+              <OpenedByCreatives workspaceId={workspaceId} creatives={openedByCreatives} />
             </div>
+          )}
+          <div className="filter-scrollbar flex flex-col gap-4 overflow-auto rounded-lg border border-slate-300 bg-slate-50 p-4">
+            <p className="text-sm font-semibold text-slate-800">
+              {t("workspace.surveys.edit.trigger_survey_when_one_of_the_actions_is_fired")}
+            </p>
+
+            {localSurvey.triggers.filter(Boolean).map((trigger, idx) => {
+              return (
+                <div className="flex items-center gap-2" key={trigger.actionClass.id}>
+                  {idx !== 0 && <p className="ml-1 text-sm font-bold text-slate-700">or</p>}
+                  <div
+                    key={trigger.actionClass.id}
+                    className="flex grow items-center justify-between rounded-md border border-slate-300 bg-white p-2 px-3">
+                    <div>
+                      <div className="mt-1 flex items-center">
+                        <div className="mr-1.5 size-4 text-slate-600">
+                          {ACTION_TYPE_ICON_LOOKUP[trigger.actionClass.type]}
+                        </div>
+
+                        <h4 className="text-sm font-semibold text-slate-600">{trigger.actionClass.name}</h4>
+                      </div>
+                      <ActionClassInfo actionClass={trigger.actionClass} />
+                    </div>
+                    {isReadOnly ? null : (
+                      <TooltipRenderer tooltipContent={t("common.edit")}>
+                        <Button
+                          variant="secondary"
+                          size="icon"
+                          aria-label={t("common.edit")}
+                          onClick={() => handleEditTriggerEvent(trigger.actionClass)}>
+                          <PencilIcon />
+                        </Button>
+                      </TooltipRenderer>
+                    )}
+                  </div>
+                  <TooltipRenderer tooltipContent={t("common.delete")}>
+                    <Button
+                      variant="outline"
+                      className="bg-white"
+                      size="icon"
+                      aria-label={t("common.delete")}
+                      onClick={() => handleRemoveTriggerEvent(idx)}>
+                      <Trash2Icon />
+                    </Button>
+                  </TooltipRenderer>
+                </div>
+              );
+            })}
 
             <div>
-              <p className="font-semibold text-slate-800">{t("workspace.surveys.edit.survey_trigger")}</p>
-              <p className={cn("mt-1 text-sm", showError ? "text-red-600" : "text-slate-500")}>
-                {showError
-                  ? t("workspace.surveys.edit.please_set_a_survey_trigger")
-                  : t("workspace.surveys.edit.choose_the_actions_which_trigger_the_survey")}
-              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setAddActionModalOpen(true);
+                }}>
+                <PlusIcon className="mr-2 size-4" />
+                {t("common.add_action")}
+              </Button>
             </div>
-          </button>
-        </Collapsible.CollapsibleTrigger>
 
-        <Collapsible.CollapsibleContent className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-          <hr className="py-1 text-slate-600" />
+            {/* Inside the trigger box, so it reads as one rule: trigger AND conditions (ENG-3687). */}
+            <ShowConditionsBlock
+              value={localSurvey.showConditions ?? null}
+              onChange={(showConditions) => setLocalSurvey((survey) => ({ ...survey, showConditions }))}
+              isReadOnly={isReadOnly}
+            />
+          </div>
 
-          <div className="px-3 pt-1 pb-3">
-            {openedByCreatives.length > 0 && (
-              <div className="mb-3 rounded-lg border border-slate-300 bg-slate-50 p-4">
-                <OpenedByCreatives workspaceId={workspaceId} creatives={openedByCreatives} />
-              </div>
+          {/* Survey Display Settings */}
+          <div className="mt-8 mb-4 space-y-1 px-4">
+            <h3 className="font-semibold text-slate-800">
+              {t("workspace.surveys.edit.survey_display_settings")}
+            </h3>
+            <p className="text-sm text-slate-500">
+              {t("workspace.surveys.edit.add_a_delay_or_auto_close_the_survey")}
+            </p>
+          </div>
+          <AdvancedOptionToggle
+            htmlId="delay"
+            isChecked={delay}
+            onToggle={handleDelayToggle}
+            title={t("workspace.surveys.edit.add_delay_before_showing_survey")}
+            description={t(
+              "workspace.surveys.edit.wait_a_few_seconds_after_the_trigger_before_showing_the_survey"
             )}
-            <div className="filter-scrollbar flex flex-col gap-4 overflow-auto rounded-lg border border-slate-300 bg-slate-50 p-4">
-              <p className="text-sm font-semibold text-slate-800">
-                {t("workspace.surveys.edit.trigger_survey_when_one_of_the_actions_is_fired")}
-              </p>
-
-              {localSurvey.triggers.filter(Boolean).map((trigger, idx) => {
-                return (
-                  <div className="flex items-center gap-2" key={trigger.actionClass.id}>
-                    {idx !== 0 && <p className="ml-1 text-sm font-bold text-slate-700">or</p>}
-                    <div
-                      key={trigger.actionClass.id}
-                      className="flex grow items-center justify-between rounded-md border border-slate-300 bg-white p-2 px-3">
-                      <div>
-                        <div className="mt-1 flex items-center">
-                          <div className="mr-1.5 size-4 text-slate-600">
-                            {ACTION_TYPE_ICON_LOOKUP[trigger.actionClass.type]}
-                          </div>
-
-                          <h4 className="text-sm font-semibold text-slate-600">{trigger.actionClass.name}</h4>
-                        </div>
-                        <ActionClassInfo actionClass={trigger.actionClass} />
-                      </div>
-                      {isReadOnly ? null : (
-                        <TooltipRenderer tooltipContent={t("common.edit")}>
-                          <Button
-                            variant="secondary"
-                            size="icon"
-                            aria-label={t("common.edit")}
-                            onClick={() => handleEditTriggerEvent(trigger.actionClass)}>
-                            <PencilIcon />
-                          </Button>
-                        </TooltipRenderer>
-                      )}
-                    </div>
-                    <TooltipRenderer tooltipContent={t("common.delete")}>
-                      <Button
-                        variant="outline"
-                        className="bg-white"
-                        size="icon"
-                        aria-label={t("common.delete")}
-                        onClick={() => handleRemoveTriggerEvent(idx)}>
-                        <Trash2Icon />
-                      </Button>
-                    </TooltipRenderer>
-                  </div>
-                );
-              })}
-
+            childBorder={true}>
+            <div className="flex w-full cursor-pointer items-center rounded-lg border bg-slate-50 p-4">
               <div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setAddActionModalOpen(true);
-                  }}>
-                  <PlusIcon className="mr-2 size-4" />
-                  {t("common.add_action")}
-                </Button>
-              </div>
-
-              {/* Inside the trigger box, so it reads as one rule: trigger AND conditions (ENG-3687). */}
-              <ShowConditionsBlock
-                value={localSurvey.showConditions ?? null}
-                onChange={(showConditions) => setLocalSurvey((survey) => ({ ...survey, showConditions }))}
-                isReadOnly={isReadOnly}
-              />
-            </div>
-
-            {/* Survey Display Settings */}
-            <div className="mt-8 mb-4 space-y-1 px-4">
-              <h3 className="font-semibold text-slate-800">
-                {t("workspace.surveys.edit.survey_display_settings")}
-              </h3>
-              <p className="text-sm text-slate-500">
-                {t("workspace.surveys.edit.add_a_delay_or_auto_close_the_survey")}
-              </p>
-            </div>
-            <AdvancedOptionToggle
-              htmlId="delay"
-              isChecked={delay}
-              onToggle={handleDelayToggle}
-              title={t("workspace.surveys.edit.add_delay_before_showing_survey")}
-              description={t(
-                "workspace.surveys.edit.wait_a_few_seconds_after_the_trigger_before_showing_the_survey"
-              )}
-              childBorder={true}>
-              <div className="flex w-full cursor-pointer items-center rounded-lg border bg-slate-50 p-4">
-                <div>
-                  <p className="text-sm font-semibold text-slate-700">
-                    <Trans
-                      i18nKey="workspace.surveys.edit.wait_n_seconds_before_showing_the_survey"
-                      components={{
-                        delayInput: (
-                          <Input
-                            type="number"
-                            min="0"
-                            id="triggerDelay"
-                            value={localSurvey.delay.toString()}
-                            onChange={(e) => handleTriggerDelay(e)}
-                            className="mr-2 ml-2 inline w-16 bg-white text-center text-sm"
-                          />
-                        ),
-                      }}
-                    />
-                  </p>
-                </div>
-              </div>
-            </AdvancedOptionToggle>
-            <AdvancedOptionToggle
-              htmlId="autoClose"
-              isChecked={autoClose}
-              onToggle={handleAutoCloseToggle}
-              title={t("workspace.surveys.edit.auto_close_on_inactivity")}
-              description={t(
-                "workspace.surveys.edit.automatically_close_the_survey_if_the_user_does_not_respond_after_certain_number_of_seconds"
-              )}
-              childBorder={true}>
-              <label htmlFor="autoCloseSeconds" className="cursor-pointer p-4">
                 <p className="text-sm font-semibold text-slate-700">
                   <Trans
-                    i18nKey="workspace.surveys.edit.automatically_close_survey_after_n_seconds_if_no_response"
+                    i18nKey="workspace.surveys.edit.wait_n_seconds_before_showing_the_survey"
                     components={{
-                      autoCloseInput: (
+                      delayInput: (
                         <Input
                           type="number"
-                          min="1"
-                          id="autoCloseSeconds"
-                          value={localSurvey.autoClose?.toString()}
-                          onChange={(e) => handleInputSeconds(e)}
-                          className="mx-2 inline w-16 bg-white text-center text-sm"
+                          min="0"
+                          id="triggerDelay"
+                          value={localSurvey.delay.toString()}
+                          onChange={(e) => handleTriggerDelay(e)}
+                          className="mr-2 ml-2 inline w-16 bg-white text-center text-sm"
                         />
                       ),
                     }}
                   />
                 </p>
-              </label>
-            </AdvancedOptionToggle>
-            <AdvancedOptionToggle
-              htmlId="keepEndingCardOpen"
-              isChecked={localSurvey.keepEndingCardOpen ?? false}
-              onToggle={handleKeepEndingCardOpenToggle}
-              title={t("workspace.surveys.edit.keep_ending_card_open")}
-              description={t("workspace.surveys.edit.keep_ending_card_open_description")}
-            />
-            <AdvancedOptionToggle
-              htmlId="randomizer"
-              isChecked={randomizerToggle}
-              onToggle={handleDisplayPercentageToggle}
-              title={t("workspace.surveys.edit.show_survey_to_users")}
-              description={t("workspace.surveys.edit.only_display_the_survey_to_a_subset_of_the_users")}
-              childBorder={true}>
-              <label htmlFor="small-range" className="cursor-pointer p-4">
-                <p className="text-sm font-semibold text-slate-700">
-                  {t("workspace.surveys.edit.show_to_x_percentage_of_targeted_users", {
-                    percentage: localSurvey.displayPercentage,
-                  })}
-                  <Input
-                    id="small-range"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    max="100"
-                    value={localSurvey.displayPercentage ?? ""}
-                    onChange={handleRandomizerInput}
-                    className="mx-2 inline w-20 bg-white text-center text-sm"
-                  />
-                </p>
-              </label>
-            </AdvancedOptionToggle>
-          </div>
-        </Collapsible.CollapsibleContent>
-      </Collapsible.Root>
+              </div>
+            </div>
+          </AdvancedOptionToggle>
+          <AdvancedOptionToggle
+            htmlId="autoClose"
+            isChecked={autoClose}
+            onToggle={handleAutoCloseToggle}
+            title={t("workspace.surveys.edit.auto_close_on_inactivity")}
+            description={t(
+              "workspace.surveys.edit.automatically_close_the_survey_if_the_user_does_not_respond_after_certain_number_of_seconds"
+            )}
+            childBorder={true}>
+            <label htmlFor="autoCloseSeconds" className="cursor-pointer p-4">
+              <p className="text-sm font-semibold text-slate-700">
+                <Trans
+                  i18nKey="workspace.surveys.edit.automatically_close_survey_after_n_seconds_if_no_response"
+                  components={{
+                    autoCloseInput: (
+                      <Input
+                        type="number"
+                        min="1"
+                        id="autoCloseSeconds"
+                        value={localSurvey.autoClose?.toString()}
+                        onChange={(e) => handleInputSeconds(e)}
+                        className="mx-2 inline w-16 bg-white text-center text-sm"
+                      />
+                    ),
+                  }}
+                />
+              </p>
+            </label>
+          </AdvancedOptionToggle>
+          <AdvancedOptionToggle
+            htmlId="keepEndingCardOpen"
+            isChecked={localSurvey.keepEndingCardOpen ?? false}
+            onToggle={handleKeepEndingCardOpenToggle}
+            title={t("workspace.surveys.edit.keep_ending_card_open")}
+            description={t("workspace.surveys.edit.keep_ending_card_open_description")}
+          />
+          <AdvancedOptionToggle
+            htmlId="randomizer"
+            isChecked={randomizerToggle}
+            onToggle={handleDisplayPercentageToggle}
+            title={t("workspace.surveys.edit.show_survey_to_users")}
+            description={t("workspace.surveys.edit.only_display_the_survey_to_a_subset_of_the_users")}
+            childBorder={true}>
+            <label htmlFor="small-range" className="cursor-pointer p-4">
+              <p className="text-sm font-semibold text-slate-700">
+                {t("workspace.surveys.edit.show_to_x_percentage_of_targeted_users", {
+                  percentage: localSurvey.displayPercentage,
+                })}
+                <Input
+                  id="small-range"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max="100"
+                  value={localSurvey.displayPercentage ?? ""}
+                  onChange={handleRandomizerInput}
+                  className="mx-2 inline w-20 bg-white text-center text-sm"
+                />
+              </p>
+            </label>
+          </AdvancedOptionToggle>
+        </div>
+      </EditorPanel>
       <AddActionModal
         workspaceId={workspaceId}
         open={isAddActionModalOpen}

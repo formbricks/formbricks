@@ -284,9 +284,10 @@ export function toFilterRowUpdates(updates: Partial<TGenericCondition>): Partial
     const value = updates.rightOperand?.value;
     if (value === undefined || value === "") return { values: null };
     if (Array.isArray(value)) return { values: value.length > 0 ? value : null };
-    // Split by type so the array stays homogeneous (`string[] | number[]`), never `(string | number)[]`.
-    const values: string[] | number[] = typeof value === "number" ? [value] : [String(value)];
-    return { values };
+    // Two returns, not one: each narrows `value`, so the array stays homogeneous (`string[] | number[]`),
+    // never `(string | number)[]`.
+    if (typeof value === "number") return { values: [value] };
+    return { values: [value] };
   }
 
   return {};

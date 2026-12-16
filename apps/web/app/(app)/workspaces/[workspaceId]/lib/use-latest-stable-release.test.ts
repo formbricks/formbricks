@@ -4,7 +4,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-const getLatestRelease = vi.fn();
+const getLatestRelease =
+  vi.fn<
+    typeof import("@/modules/workspaces/settings/(setup)/app-connection/lib/api-client").getLatestRelease
+  >();
 
 vi.mock("@/modules/workspaces/settings/(setup)/app-connection/lib/api-client", () => ({
   getLatestRelease: (options: { signal?: AbortSignal }) => getLatestRelease(options),

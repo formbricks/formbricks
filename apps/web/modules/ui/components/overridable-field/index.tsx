@@ -3,6 +3,7 @@
 import { RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Button } from "@/modules/ui/components/button";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface OverridableFieldProps {
   label: string;
@@ -66,16 +67,17 @@ export const OverridableField = ({
           </label>
         )}
         {onReset && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-5 shrink-0 text-slate-500"
-            onClick={onReset}
-            aria-label={resetLabel}
-            title={resetLabel}>
-            <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-          </Button>
+          <TooltipRenderer tooltipContent={resetLabel} triggerClass="flex shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-5 shrink-0 text-slate-500"
+              onClick={onReset}
+              aria-label={resetLabel}>
+              <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+            </Button>
+          </TooltipRenderer>
         )}
       </div>
       {children}

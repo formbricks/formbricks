@@ -118,7 +118,7 @@ const SettingsNavLink = ({
 
   if (isCollapsed) {
     return (
-      <TooltipProvider delayDuration={0}>
+      <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <li className={cn("rounded-l-md py-1.5 pl-2 text-sm", getStateClass())}>

@@ -1,7 +1,6 @@
 "use client";
 
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { CheckIcon } from "lucide-react";
 import React from "react";
 import { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -70,15 +69,6 @@ export const CardStylingSettings = ({
           disabled && "cursor-not-allowed opacity-60 hover:bg-white"
         )}>
         <div className="inline-flex px-4 py-4">
-          {!isSettingsPage && (
-            <div className="flex items-center pr-5 pl-2">
-              <CheckIcon
-                strokeWidth={3}
-                className="size-7 rounded-full border border-green-300 bg-green-100 p-1.5 text-green-600"
-              />
-            </div>
-          )}
-
           <div>
             <p className={cn("font-semibold text-slate-800", isSettingsPage ? "text-sm" : "text-base")}>
               {t("workspace.surveys.edit.card_styling")}

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 // The repair data migration under test (auto-discovered by the migration runner at deploy).
 import { repairAccountIssuer } from "../../../packages/database/migration/20260821165535_repair_account_issuer/migration";
@@ -11,10 +12,10 @@ import { repairAccountIssuer } from "../../../packages/database/migration/202608
  * here (swap `IS DISTINCT FROM` for `<>`, drop the google arm) silently stops repairing rows while the
  * unit suite stays green. `constants.test.ts` pins the SQL text; this proves the SQL's behaviour.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in, which is the
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`), which is the
  * same shape the credential-backfill test uses for its migration.
  */
-const runRepair = () => repairAccountIssuer.run!({ prisma, tx: prisma as never });
+const runRepair = () => repairAccountIssuer.run!(migrationContext);
 
 /** The seed matrix from the manual verification run — one row per repair class. */
 const seedMatrix = async (): Promise<string> => {

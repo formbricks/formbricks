@@ -88,6 +88,8 @@ export type TSurveyImportStage = "reading" | "ai" | "assembling";
  *   question or an answer the draft does not have, or one Formbricks logic cannot test
  * - `text_not_split` — a cell whose question and options could not be told apart word for word, imported
  *   whole as the question's text (`params.cell`)
+ * - `consent_label_from_headline` — a consent question the plan gave no checkbox text, whose question
+ *   text stands in as its checkbox label, for the user to check before publishing (ENG-7068)
  * - `sheets_skipped` — the workbook's other sheets, which an import never reads (`params.sheets`)
  * - `lines_unread` — lines of a document no AI call answered for (they timed out, ran past the import's
  *   budget, or came back unreadable), so the draft may be missing questions (`params.count`). The review
@@ -294,6 +296,7 @@ export type TSurveyImportIssueCode =
   | "content_only"
   | "logic_imported"
   | "text_not_split"
+  | "consent_label_from_headline"
   | "sheets_skipped"
   | "lines_unread"
   | "file_encoding"

@@ -271,6 +271,12 @@ describe("getSurveyImportIssueLine", () => {
     ).toBe('01: text_not_split {"cell":"C3"}');
     expect(
       getSurveyImportIssueLine(
+        { code: "consent_label_from_headline", severity: "warning", questionTag: "terms" },
+        t
+      )
+    ).toBe("terms: consent_label_from_headline");
+    expect(
+      getSurveyImportIssueLine(
         { code: "sheets_skipped", severity: "info", params: { sheets: "Notes, Archive", count: 2 } },
         t
       )

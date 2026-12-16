@@ -146,8 +146,8 @@ const resolveIdentityAttributes = ({
   const emailWasSubmitted = "email" in contactAttributesParam;
   const userIdWasSubmitted = "userId" in contactAttributesParam;
 
-  const submittedEmail = emailWasSubmitted ? emailValue?.trim() || "" : null;
-  const submittedUserId = userIdWasSubmitted ? userIdValue?.trim() || "" : null;
+  const submittedEmail = emailWasSubmitted ? (emailValue?.trim() ?? "") : null;
+  const submittedUserId = userIdWasSubmitted ? (userIdValue?.trim() ?? "") : null;
 
   const currentEmail = currentAttributes.email || "";
   const currentUserId = currentAttributes.userId || "";

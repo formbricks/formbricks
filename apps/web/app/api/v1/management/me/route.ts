@@ -1,6 +1,13 @@
 import { headers } from "next/headers";
+import { NextRequest } from "next/server";
 import { prisma } from "@formbricks/database";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { getSessionUser } from "@/app/api/v1/management/me/lib/utils";
+import {
+  getRateLimitErrorResponse,
+  isRequestRateLimitedByEnvoy,
+  isTooManyRequestsError,
+} from "@/app/lib/api/client-rate-limit";
 import { responses } from "@/app/lib/api/response";
 import { hashSha256, isApiKeyLookupHashMatch, parseApiKeyV2 } from "@/lib/crypto";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
@@ -106,6 +113,22 @@ const checkRateLimit = async (userId: string) => {
   return null;
 };
 
+const checkApiKeyRateLimit = async (request: NextRequest, apiKeyId: string): Promise<Response | null> => {
+  // Next.js also uses this handler for HEAD. Only GET requests use the v1 API-key budget here.
+  if (request.method !== "GET" || isRequestRateLimitedByEnvoy(request, "apiKey")) return null;
+
+  try {
+    await applyRateLimit(rateLimitConfigs.api.v1, apiKeyId);
+  } catch (error) {
+    return getRateLimitErrorResponse({
+      request,
+      error: isTooManyRequestsError(error) ? error : loggableError(error),
+      cors: false,
+    });
+  }
+  return null;
+};
+
 const updateApiKeyUsage = async (apiKeyId: string) => {
   await prisma.apiKey.update({
     where: { id: apiKeyId },
@@ -143,7 +166,7 @@ const isValidApiKeyEnvironment = (apiKeyData: ApiKeyData): boolean => {
   );
 };
 
-const handleApiKeyAuthentication = async (apiKey: string) => {
+const handleApiKeyAuthentication = async (request: NextRequest, apiKey: string) => {
   const apiKeyData = await validateApiKey(apiKey);
 
   if (!apiKeyData) {
@@ -157,7 +180,9 @@ const handleApiKeyAuthentication = async (apiKey: string) => {
     });
   }
 
-  // Rate limiting for apiKey auth is enforced by Envoy in v5 — see envoy-rate-limit-coverage.ts
+  const rateLimitError = await checkApiKeyRateLimit(request, apiKeyData.id);
+  if (rateLimitError) return rateLimitError;
+
   if (!isValidApiKeyEnvironment(apiKeyData)) {
     // This legacy endpoint returns a single workspace's (environment's) details, so it only works
     // for keys scoped to exactly one workspace. Organization-only keys (no workspace) and keys with
@@ -201,12 +226,12 @@ const handleSessionAuthentication = async () => {
   return Response.json(user);
 };
 
-export const GET = async () => {
+export const GET = async (request: NextRequest) => {
   const headersList = await headers();
   const apiKey = headersList.get("x-api-key");
 
   if (apiKey) {
-    return handleApiKeyAuthentication(apiKey);
+    return handleApiKeyAuthentication(request, apiKey);
   }
 
   return handleSessionAuthentication();

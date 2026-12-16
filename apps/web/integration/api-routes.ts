@@ -97,7 +97,7 @@ export const seedOwner = async (name = "owner"): Promise<TApiOwner> => {
   const organization = await prisma.organization.create({
     data: {
       name: `${name}'s organization`,
-      billing: { create: { limits: { projects: null, monthly: { responses: null, miu: null } } } },
+      billing: { create: { limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } } } },
     },
   });
   // On a contact directory of its own, as the migration leaves every existing workspace: without one the
