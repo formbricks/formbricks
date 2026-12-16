@@ -179,7 +179,7 @@ async function findTickets(linearKey, alerts, counts) {
   for (const alert of alerts) {
     const titlePrefix = `[Dependabot #${alert.number}]`;
     try {
-      tickets.set(alert.number, await findIssue(linearKey, titlePrefix, { includeArchived: true }));
+      tickets.set(alert.number, await findIssue(linearKey, titlePrefix));
     } catch (err) {
       counts.failed += 1;
       console.error(`error  ${titlePrefix}: ${err.message}`);
@@ -270,7 +270,10 @@ async function syncBackport(linearKey, group, ctx) {
   }
   const covered = new Map();
   for (const ticket of named) {
-    for (const number of backportAlertNumbers(ticket.description)) covered.set(number, ticket);
+    const numbers = backportAlertNumbers(ticket.description);
+    if (numbers.length === 0)
+      console.log(`warn   ${ticket.identifier} names no Dependabot alerts, so it covers none`);
+    for (const number of numbers) covered.set(number, ticket);
   }
   const uncovered = group.holds.filter(({ alert }) => !covered.has(alert.number));
   for (const { alert } of group.holds.filter(({ alert: held }) => covered.has(held.number))) {

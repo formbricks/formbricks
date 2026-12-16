@@ -99,13 +99,11 @@ const stubLinear = ({
   failBackports = false,
 }: Stub) => {
   const mutations: { name: string; variables: Record<string, unknown> }[] = [];
-  lookups.length = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string);
       if (query.includes("query ExistingIssue")) {
-        lookups.push(variables);
         const number = Number(/#(\d+)\]/.exec(variables.prefix)?.[1]);
         const found = tickets[number];
         if (found === "fail") return json({ errors: [{ message: "lookup boom" }] });
@@ -151,8 +149,6 @@ const stubLinear = ({
   );
   return mutations;
 };
-
-const lookups: Record<string, unknown>[] = [];
 
 const newCounts = () => ({ closed: 0, held: 0, backportsOpened: 0, backportsClosed: 0, failed: 0 });
 
@@ -282,14 +278,23 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations).toHaveLength(0);
   });
 
-  test("the reconcile pass looks up Dependabot tickets including archived ones", async () => {
-    stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[backport()]] });
+  test("an alert whose ticket is archived or gone gets a backport without a parent", async () => {
+    const mutations = stubLinear({ tickets: { 1005: null } });
 
-    await reconcile([alert()]);
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), backportsOpened: 1 });
+    const [input] = created(mutations);
+    expect(input.title).toBe("Backport to release/6.2: cross-spawn");
+    expect(input).not.toHaveProperty("parentId");
+  });
 
-    expect(lookups).toEqual([
-      expect.objectContaining({ prefix: "[Dependabot #1005]", includeArchived: true }),
-    ]);
+  test("a closed sub-ticket that names no alerts covers none", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      backports: [[backport({ state: CANCELED, description: "made by hand" })]],
+    });
+
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(mutations)).toHaveLength(1);
   });
 
   test("a clean branch closes the open sub-ticket first, then the ticket", async () => {

@@ -41,17 +41,16 @@ async function linearRequest(apiKey, query, variables) {
 
 // Returns the matching issue (id, workflow state) for a `[Dependabot #N]` prefix, or null. Used by
 // both passes: the create pass skips when non-null, the reconcile pass inspects the state before
-// closing. The reconcile pass also reads archived issues: Linear archives closed ones after a while, and
-// the gate still needs them as the parent of a backport.
-async function findIssue(apiKey, titlePrefix, { includeArchived = false } = {}) {
+// closing. Archived issues are left out: one is never reopened, closed or given a backport.
+async function findIssue(apiKey, titlePrefix) {
   const data = await linearRequest(
     apiKey,
-    `query ExistingIssue($teamId: ID!, $prefix: String!, $includeArchived: Boolean) {
-      issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1, includeArchived: $includeArchived) {
+    `query ExistingIssue($teamId: ID!, $prefix: String!) {
+      issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
         nodes { id identifier url state { id name type } }
       }
     }`,
-    { teamId: LINEAR_TEAM_ID, prefix: titlePrefix, includeArchived }
+    { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
   );
   return data.issues.nodes[0] ?? null;
 }
