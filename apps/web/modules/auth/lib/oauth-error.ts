@@ -52,8 +52,7 @@ export type TOAuthErrorVariant =
  * falling through to `generic` ("try again") when the truth may be that retrying cannot ever work.
  */
 const VARIANT_BY_REJECT_REASON: Record<TSsoProvisioningRejectReason, TOAuthErrorVariant> = {
-  // Cloud's personal-email block. Normally rescued to `/auth/signup`, which toasts a message naming
-  // the actual requirement; this is the fallback for when that rewrite does not happen.
+  // Fallback when a blocked Cloud signup domain does not redirect to `/auth/signup`.
   [SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE]: "signup_not_allowed",
   missing_callback_url: "signup_not_allowed",
   signin_without_invite_token: "signup_not_allowed",

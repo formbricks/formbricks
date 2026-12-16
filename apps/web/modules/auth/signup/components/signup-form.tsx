@@ -89,7 +89,7 @@ export const SignupForm = ({
   // resolves to `any`. Its own bound object types the one method used here.
   const turnstile: Pick<BoundTurnstileObject, "reset"> = useTurnstile();
 
-  // An SSO sign-up rejected for a personal email domain redirects back here with ?error=<code>.
+  // An SSO sign-up rejected by the Cloud domain policy redirects back here with ?error=<code>.
   // Match the known code exactly (never echo the raw param). Track the last error value we toasted
   // (rather than a permanent boolean) so strict-mode's double effect invocation and locale re-renders
   // are deduped, but a fresh, distinct rejection value would still notify.
