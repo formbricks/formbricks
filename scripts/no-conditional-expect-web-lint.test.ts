@@ -4,9 +4,9 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 
 /*
  * apps/web turns `vitest/no-conditional-expect` on path by path (ENG-7405). ENG-7984 turns it on for
- * the tests under `app/api/v3/` and `app/api/internal/`, except the tests directly in
- * `app/api/v3/surveys/`, which still have a backlog. An `expect` inside a `catch` or an `if` can be
- * skipped, so the test passes without asserting anything.
+ * the tests under `app/api/v3/` and `app/api/internal/`, except six tests directly in
+ * `app/api/v3/surveys/` that still have a backlog (ENG-8249). An `expect` inside a `catch` or an `if`
+ * can be skipped, so the test passes without asserting anything.
  */
 
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
@@ -33,8 +33,12 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
     file: "app/api/v3/surveys/generate/no-conditional-expect.test.ts",
     severity: "error",
   },
-  "app/api/v3/surveys, directly in it (not yet)": {
+  "app/api/v3/surveys, directly in it": {
     file: "app/api/v3/surveys/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "app/api/v3/surveys, a backlog file (ENG-8249)": {
+    file: "app/api/v3/surveys/schemas.test.ts",
     severity: undefined,
   },
   "app/api/v1 (not yet)": { file: "app/api/v1/no-conditional-expect.test.ts", severity: undefined },
