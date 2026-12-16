@@ -24,25 +24,30 @@ const config = onlineConfigSchema.parse({
   dependencies: [{ kind: "deployments", name: "hub", image }],
   ingress: { selector: "app=envoy", cluster: "web", proxyResourceNames: ["envoy:19000"] },
 });
-const root = new URL("file:///release/");
+const root = new URL("file:///home/nextjs/authzed-cli/");
 const template = { metadata: { name: "target" } };
 let kube: KubernetesUpgrade;
+let targetVersion: string | undefined;
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  targetVersion = "6.1.0";
   kube = new KubernetesUpgrade(config, "fixture", "fixture", new URL("https://kubernetes.default.svc"));
   vi.spyOn(KubernetesUpgrade, "connect").mockResolvedValue(kube);
-  vi.mocked(readFile).mockImplementation((file) =>
-    Promise.resolve(
-      JSON.stringify(
-        pathOf(file).endsWith("source-images.json")
-          ? { "6.0.2": [releasedDigest] }
-          : pathOf(file).endsWith("deployment.json")
-            ? template
-            : config
-      )
-    )
-  );
+  vi.mocked(readFile).mockImplementation(async (file) => {
+    switch (pathOf(file)) {
+      case "/etc/formbricks-online/config.json":
+        return JSON.stringify(config);
+      case "/etc/formbricks-online/deployment.json":
+        return JSON.stringify(template);
+      case "file:///home/nextjs/authzed-cli/source-images.json":
+        return JSON.stringify({ "6.0.2": [releasedDigest] });
+      case "file:///home/nextjs/package.json":
+        return JSON.stringify({ version: targetVersion });
+      default:
+        throw new Error("Unexpected online upgrade file");
+    }
+  });
   vi.mocked(runOnlineCommand).mockResolvedValue(summarizeOnlineState(null));
 });
 
@@ -79,6 +84,32 @@ test("source identities must come from the bundled release manifest", async () =
   });
   expect(KubernetesUpgrade.connect).not.toHaveBeenCalled();
 });
+
+test.each([
+  ["prepare", "6.2.0"],
+  ["finalize", "6.3.0-rc.3"],
+])("%s blocks target release %s before connecting or dispatching", async (command, version) => {
+  targetVersion = version;
+  expect(await runKubernetesOnlineCli([command], root)).toMatchObject({
+    status: "blocked",
+    blockerCode: "unsupported_target_release",
+    retryable: false,
+  });
+  expect(KubernetesUpgrade.connect).not.toHaveBeenCalled();
+  expect(runOnlineCommand).not.toHaveBeenCalled();
+});
+
+test.each(["6.10.0", "6.1", "6.1.invalid", undefined])(
+  "prepare blocks a mismatched or invalid target version %s",
+  async (version) => {
+    targetVersion = version;
+    expect(await runKubernetesOnlineCli(["prepare"], root)).toMatchObject({
+      status: "blocked",
+      blockerCode: "unsupported_target_release",
+    });
+    expect(KubernetesUpgrade.connect).not.toHaveBeenCalled();
+  }
+);
 
 test.each(["prepare", "finalize"] as const)("dispatches %s with verified source digests", async (command) => {
   expect(await runKubernetesOnlineCli([command], root)).toEqual(summarizeOnlineState(null));
