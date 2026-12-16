@@ -1,0 +1,19 @@
+# False positives that OSV-Scanner reports against pnpm-lock.yaml. The reader is the OpenSSF Scorecard
+# "Vulnerabilities" check (.github/workflows/scorecard.yml); Dependabot, `pnpm audit` and Trivy do not
+# read this file. Only an advisory that does not apply to the installed code belongs here: one that a
+# version bump can fix gets the bump, and a real one without a fix stays reported.
+# Format: https://google.github.io/osv-scanner/configuration/#ignore-vulnerabilities-by-id
+
+# xlsx (SheetJS) is vendored as apps/web/vendor/xlsx-0.20.3.tgz, the release tarball from
+# https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz. SheetJS stopped publishing to npm at 0.18.5 and
+# fixed both advisories in releases that exist only on its own CDN, so the npm advisories have no fixed
+# version and match every `xlsx`, the vendored one included. scripts/osv-scanner-ignores.test.ts fails
+# when xlsx is no longer that tarball or drops below 0.20.2.
+
+[[IgnoredVulns]]
+id = "GHSA-4r6h-8v6p-xvw6"
+reason = "CVE-2023-30533, prototype pollution when reading a crafted file. Fixed in SheetJS 0.19.3 (https://cdn.sheetjs.com/advisories/CVE-2023-30533), which npm never received; the vendored tarball is newer."
+
+[[IgnoredVulns]]
+id = "GHSA-5pgg-2g8v-p4x9"
+reason = "CVE-2024-22363, regular expression denial of service. Fixed in SheetJS 0.20.2 (https://cdn.sheetjs.com/advisories/CVE-2024-22363), which npm never received; the vendored tarball is newer."
