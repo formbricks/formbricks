@@ -18,9 +18,11 @@ import type { TShuffleOption } from "@formbricks/types/surveys/types";
 import { createI18nString } from "@/lib/i18n/utils";
 
 const getDefaultButtonLabel = (label: string | undefined, t: TFunction) =>
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back to the default label
   createI18nString(label || t("common.next"), []);
 
 const getDefaultBackButtonLabel = (label: string | undefined, t: TFunction) =>
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back to the default label
   createI18nString(label || t("common.back"), []);
 
 export const buildMultipleChoiceElement = ({
@@ -61,7 +63,7 @@ export const buildMultipleChoiceElement = ({
       }
       return { id: choiceId, label: createI18nString(choice, []) };
     }),
-    shuffleOption: shuffleOption || "none",
+    shuffleOption: shuffleOption ?? "none",
     required: required ?? false,
   };
 };

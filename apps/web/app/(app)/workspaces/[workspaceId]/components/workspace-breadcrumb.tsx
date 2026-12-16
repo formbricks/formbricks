@@ -66,6 +66,7 @@ export const WorkspaceBreadcrumb = ({
   // Get current workspace name from context OR prop
   // Context is preferred, but prop is fallback for pages without EnvironmentContextWrapper
   const { workspace: currentWorkspace } = useWorkspace();
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the next source
   const workspaceName = currentWorkspace?.name || currentWorkspaceName || "";
 
   const workspaceSwitcher = useWorkspaceSwitcherData(currentOrganizationId, {

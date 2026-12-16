@@ -376,7 +376,7 @@ const sendTelemetry = async (lastSent: number): Promise<boolean> => {
     },
     temporal: {
       instanceCreatedAt: instanceCreatedAt.toISOString(), // When instance was first created
-      newestResponseAt: newestResponse?.createdAt.toISOString() || null, // Most recent activity
+      newestResponseAt: newestResponse?.createdAt.toISOString() ?? null, // Most recent activity
     },
   };
 

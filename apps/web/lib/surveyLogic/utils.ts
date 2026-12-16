@@ -690,9 +690,7 @@ export const performActions = (
         requiredElementIds.push(action.target);
         break;
       case "jumpToBlock":
-        if (!jumpTarget) {
-          jumpTarget = action.target;
-        }
+        jumpTarget ??= action.target;
         break;
     }
   });
