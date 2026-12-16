@@ -60,6 +60,25 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
       submitted.push(ZClientResponseUpdateInput.parse(request.postDataJSON()));
     }
   });
+  // ENG-8240: a reload while a save is still in flight leaves it in IndexedDB, and the offline queue
+  // sends it again after the reload. Hold the first multi save until the reload so every run takes
+  // that path, instead of only the runs where the reload happens to beat the response.
+  let releaseFirstMultiSave = (): void => undefined;
+  const reloadStarted = new Promise<void>((resolve) => {
+    releaseFirstMultiSave = resolve;
+  });
+  let heldFirstMultiSave = false;
+  await page.route(/\/client\/[^/]+\/responses\/[^/]+$/, async (route) => {
+    const body = route.request().postDataJSON() as { data?: Record<string, unknown> } | null;
+    if (!heldFirstMultiSave && body?.data?.multi) {
+      heldFirstMultiSave = true;
+      await reloadStarted;
+      // The reload has cancelled this request, so there is nothing left to continue.
+      await route.continue().catch(() => undefined);
+      return;
+    }
+    await route.continue();
+  });
   const choose = async (role: "radio" | "checkbox", name: string) => {
     const input = page.getByRole(role, { name, exact: true });
     await page.locator("label").filter({ has: input }).click();
@@ -81,6 +100,7 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
   await next(1);
   await expect(page.getByRole("button", { name: "Add Blue to ranking", exact: true })).toBeVisible();
   // A reload exercises IndexedDB → renderer restoration before another interaction changes the answer.
+  releaseFirstMultiSave();
   await page.reload();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await choose("checkbox", "Red");
@@ -140,12 +160,19 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
     data: { multi: ["Blue", "Blue"] },
     choiceIds: { multi: ["blue", "other"] },
   });
-  expect(submitted.filter((entry) => entry.data?.multi).at(1)?.choiceIds).toEqual({
-    multi: ["blue", "red", "other"],
-  });
-  expect(submitted.filter((entry) => entry.data?.multi).at(-1)?.choiceIds).toEqual({
-    multi: [null, "other"],
-  });
+  // The offline queue delivers at least once, so a save can repeat (see the held save above). Collapse
+  // repeats of the same identities, then require each answer in the order it was given: Blue and
+  // Other, then Red added, then the legacy resume. Losing Red's identity, or a stale save arriving
+  // after a newer one, still fails here.
+  const multiChoiceIds = submitted
+    .filter((entry) => entry.data?.multi)
+    .map((entry) => entry.choiceIds?.multi)
+    .filter((ids, index, all) => index === 0 || JSON.stringify(ids) !== JSON.stringify(all[index - 1]));
+  expect(multiChoiceIds).toEqual([
+    ["blue", "other"],
+    ["blue", "red", "other"],
+    [null, "other"],
+  ]);
   expect(submitted.find((entry) => entry.data?.rank)).toMatchObject({
     data: { rank: ["Blue", "Blue"] },
     choiceIds: { rank: ["other", "blue"] },
