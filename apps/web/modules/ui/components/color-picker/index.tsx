@@ -47,6 +47,7 @@ export const ColorPicker = ({
           disabled={disabled}
           placeholder={placeholder ?? placeholderColor?.replace(/^#/, "")}
         />
+        {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty color falls back to the placeholder */}
         <PopoverPicker color={color || placeholderColor || ""} onChange={onChange} disabled={disabled} />
       </div>
     </div>
