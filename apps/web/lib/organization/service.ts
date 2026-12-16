@@ -9,7 +9,6 @@ import { ZId, ZOptionalNumber, ZString } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   TOrganization,
-  TOrganizationBilling,
   TOrganizationCreateInput,
   TOrganizationUpdateInput,
   ZOrganizationCreateInput,
@@ -24,75 +23,19 @@ import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspac
 import { cache } from "@/lib/cache";
 import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
+import { getDefaultOrganizationBilling, mapOrganization, select } from "@/lib/organization/organization-row";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
 import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
-import { CLOUD_FREE_PLAN_LIMITS } from "@/modules/ee/billing/lib/cloud-plan";
 import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { countOrganizationResponses } from "@/modules/organization/usage/lib/response-count";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import { validateInputs } from "../utils/validate";
 
-export const select = {
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-  name: true,
-  billing: {
-    select: {
-      stripeCustomerId: true,
-      limits: true,
-      usageCycleAnchor: true,
-      stripe: true,
-    },
-  },
-  isAISmartToolsEnabled: true,
-  whitelabel: true,
-  displayTimeZone: true,
-} satisfies Prisma.OrganizationSelect;
-
-type TOrganizationWithBilling = Prisma.OrganizationGetPayload<{ select: typeof select }>;
-
-const getDefaultOrganizationBilling = (): TOrganizationBilling => ({
-  limits: {
-    workspaces: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.workspaces : 3,
-    monthly: {
-      responses: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.monthlyResponses : 1500,
-      workflowRuns: null,
-    },
-  },
-  stripeCustomerId: null,
-  usageCycleAnchor: null,
-});
-
-const mapOrganizationBilling = (billing: TOrganizationWithBilling["billing"]): TOrganizationBilling => {
-  const defaultBilling = getDefaultOrganizationBilling();
-
-  if (!billing) {
-    return defaultBilling;
-  }
-
-  return {
-    stripeCustomerId: billing.stripeCustomerId,
-    limits: billing.limits,
-    usageCycleAnchor: billing.usageCycleAnchor,
-    ...(billing.stripe == null ? {} : { stripe: billing.stripe }),
-  };
-};
-
-const mapOrganization = (organization: TOrganizationWithBilling): TOrganization => ({
-  id: organization.id,
-  createdAt: organization.createdAt,
-  updatedAt: organization.updatedAt,
-  name: organization.name,
-  billing: mapOrganizationBilling(organization.billing),
-  isAISmartToolsEnabled: organization.isAISmartToolsEnabled,
-  whitelabel: organization.whitelabel as TOrganization["whitelabel"],
-  displayTimeZone: organization.displayTimeZone,
-});
+export { select } from "@/lib/organization/organization-row";
 
 export const getOrganizationsTag = (organizationId: string) => `organizations-${organizationId}`;
 export const getOrganizationsByUserIdCacheTag = (userId: string) => `users-${userId}-organizations`;

@@ -9,6 +9,7 @@ import { getSession } from "@/modules/auth/lib/session";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils";
 import { getWorkspacePermissionByUserId } from "@/modules/ee/teams/lib/roles";
+import { workspaceRelationRow } from "./__fixtures__/workspace-relation-row";
 import { getWorkspaceAuth, getWorkspaceLayoutData } from "./utils";
 
 // getTranslate builds a new i18next instance per call (and resolves the user's locale first), and both
@@ -30,11 +31,7 @@ vi.mock("@/lib/workspace/service", () => ({ getWorkspace: vi.fn() }));
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
 vi.mock("@/lib/workspace/auth", () => ({ canUserNavigateWorkspace: vi.fn() }));
 vi.mock("@/lib/user/service", () => ({ getUser: vi.fn() }));
-vi.mock("@/lib/organization/service", () => ({
-  getOrganization: vi.fn(),
-  getMonthlyOrganizationResponseCount: vi.fn(),
-}));
-vi.mock("@/lib/membership/service", () => ({ getMembershipByUserIdOrganizationId: vi.fn() }));
+vi.mock("@/lib/organization/service", () => ({ getMonthlyOrganizationResponseCount: vi.fn() }));
 vi.mock("@/lib/membership/navigation", () => ({ getBillingFallbackPath: vi.fn() }));
 vi.mock("@/lingodotdev/server", () => ({
   getTranslate: vi.fn(async () => (key: string) => `translated:${key}`),
@@ -54,21 +51,8 @@ const userId = "cl9ebqhxk00023b60kzlmydho";
 
 const session = { user: { id: userId }, expires: new Date(0).toISOString() };
 
-const workspaceRow = (role: string) => ({
-  id: workspaceId,
-  defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
-  organizationId,
-  organization: {
-    id: organizationId,
-    createdAt: new Date(0),
-    updatedAt: new Date(0),
-    name: "Org",
-    billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
-    isAISmartToolsEnabled: false,
-    whitelabel: null,
-    memberships: [{ userId, organizationId, accepted: true, role }],
-  },
-});
+const workspaceRow = (role: "owner" | "member") =>
+  workspaceRelationRow({ workspaceId, organizationId, userId, role });
 
 beforeEach(() => {
   vi.clearAllMocks();
