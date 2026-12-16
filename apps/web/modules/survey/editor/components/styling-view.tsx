@@ -2,7 +2,7 @@
 
 import { RotateCcwIcon } from "lucide-react";
 import Link from "next/link";
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
@@ -126,7 +126,6 @@ export const StylingView = ({
 
   const overwriteThemeStyling = form.watch("overwriteThemeStyling");
   const showPanels = !isKitLocked && !!overwriteThemeStyling;
-  const setOverwriteThemeStyling = (value: boolean) => form.setValue("overwriteThemeStyling", value);
   // A survey's own styling never reaches its emails (ADR-0099): they keep the kit's email style.
   const emailStyleNotice = getEmailStyleNotice({
     isCustomStylingOn: showPanels,
@@ -144,17 +143,18 @@ export const StylingView = ({
   // Only app surveys render dark (D4), so a link survey edits and previews base CSS only.
   const effectiveAppearance = localSurvey.type === "app" ? appearance : "light";
 
-  const onResetThemeStyling = () => {
-    const kitResetStyling = getKitResetStyling(workspace.styling);
-
-    setStyling(kitResetStyling);
-    // The reset removes all of the survey's own styling: switching custom styling on again starts from the kit.
-    setLocalStylingChanges(null);
+  const replaceStyling = (nextStyling: TSurveyStyling) => {
     // The form's watcher merges into the survey's styling, which would keep fields the kit leaves unset.
     isReseedingRef.current = true;
-    form.reset(kitResetStyling);
+    form.reset(nextStyling);
     isReseedingRef.current = false;
-    setLocalSurvey((prev) => ({ ...prev, styling: kitResetStyling }));
+    setLocalSurvey((prev) => ({ ...prev, styling: nextStyling }));
+    setStyling(nextStyling);
+  };
+
+  const onResetThemeStyling = () => {
+    setLocalStylingChanges(null);
+    replaceStyling(getKitResetStyling(workspace.styling));
 
     setConfirmResetStylingModalOpen(false);
     toast.success(t("workspace.surveys.edit.styling_set_to_kit_styles"));
@@ -175,51 +175,22 @@ export const StylingView = ({
     return () => subscription.unsubscribe();
   }, [form, setLocalSurvey]);
 
-  const defaultWorkspaceStyling = useMemo(() => {
-    const { styling: workspaceStyling } = workspace;
-    const { allowStyleOverwrite: _allowStyleOverwrite, ...baseStyling } = workspaceStyling ?? {};
-
-    return baseStyling;
-  }, [workspace]);
-
   const handleOverwriteToggle = (value: boolean) => {
-    // survey styling from the server is surveyStyling, it could either be set or not
-    // if its set and the toggle is turned off, we set the local styling to the server styling
-
-    setOverwriteThemeStyling(value);
-
-    // if the toggle is turned on, we set the local styling to the workspace styling
-    if (value) {
-      if (!styling) {
-        // copy the workspace styling to the survey styling
-        setStyling({
-          ...defaultWorkspaceStyling,
-          overwriteThemeStyling: true,
-        });
-        return;
-      }
-
-      // if there are local styling changes, we set the styling to the local styling changes that were previously stored
-      if (localStylingChanges) {
-        setStyling(localStylingChanges);
-      }
-      // if there are no local styling changes, we set the styling to the workspace styling
-      else {
-        setStyling({
-          ...defaultWorkspaceStyling,
-          overwriteThemeStyling: true,
-        });
-      }
-    }
-
-    // if the toggle is turned off, we store the local styling changes and set the styling to the workspace styling
-    else {
-      // copy the styling to localStylingChanges
+    if (!value) {
+      form.setValue("overwriteThemeStyling", false);
       setLocalStylingChanges(styling);
-
-      // copy the workspace styling to the survey styling
       setStyling(getKitResetStyling(workspace.styling));
+      return;
     }
+
+    if (localStylingChanges) {
+      form.setValue("overwriteThemeStyling", true);
+      setStyling(localStylingChanges);
+      return;
+    }
+
+    // The kit may have changed since Reset. Start the form and draft from the selected kit together.
+    replaceStyling({ ...getKitResetStyling(workspace.styling), overwriteThemeStyling: true });
   };
 
   return (
