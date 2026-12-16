@@ -17,7 +17,9 @@ const TRANSLATION_PATTERNS = [
 ];
 
 // Extracts string literals from dynamic i18nKey={...} expressions (e.g. ternaries)
-const I18N_KEY_BLOCK_PATTERN = /i18nKey\s*=\s*\{(?<block>[\s\S]*?)\}/g;
+// The block runs to the first `}`; it is found with indexOf, since a lazy `[\s\S]*?\}` rescans to the end
+// from every unclosed `i18nKey={`.
+const I18N_KEY_BLOCK_START = /i18nKey\s*=\s*\{/g;
 const STRING_LITERAL_PATTERN = /["'](?<key>[^"']+)["']/g;
 
 /**
@@ -27,9 +29,11 @@ const STRING_LITERAL_PATTERN = /["'](?<key>[^"']+)["']/g;
  * inside a string as a comment). It is a light tokenizer, not a parser:
  * - String, template and regex literals are skipped, so comment markers inside them survive:
  *   `<a href="//x">{t("k")}</a>` keeps its call. A template's `${…}` is scanned as code.
- * - A quote right after a letter or digit is JSX text (`Don't`), not a string. A `"` or `'` string also
+ * - A quote right after a letter or digit is JSX text (`Don't`), not a string, unless that word is a
+ *   keyword (`return'x'`). A `"` or `'` string also
  *   ends at the line end, so a stray quote cannot swallow the comments on later lines.
  * - A `/` starts a regex only where a value cannot precede it (after an operator, `(`, `,`, a keyword…);
+ *   elsewhere, including after `}` (`{used}/{limit}` in JSX), it is division or text.
  *   elsewhere it is division or a JSX closing tag.
  * - A `//` right after `:` is kept, so a bare URL in JSX text (`https://…`) stays.
  */
@@ -47,8 +51,9 @@ export function stripComments(content: string): string {
 
 const IDENTIFIER_CHAR = /[\w$]/;
 // A `/` after one of these (or at the start) opens a regex; after anything else it divides.
-const REGEX_PRECEDERS = new Set("(,=:[!&|?{};+-*%~^>".split(""));
-const REGEX_PRECEDING_KEYWORDS = new Set([
+const REGEX_PRECEDERS = new Set("(,=:[!&|?{;+-*%~^>".split(""));
+// Keywords after which an expression (a regex or a string) starts.
+const EXPRESSION_PRECEDING_KEYWORDS = new Set([
   "return",
   "typeof",
   "instanceof",
@@ -120,7 +125,7 @@ function skipToken(
   drop: (start: number, end: number) => void
 ): number {
   const char = content[i];
-  if ((char === '"' || char === "'") && !IDENTIFIER_CHAR.test(content[i - 1] ?? "")) {
+  if ((char === '"' || char === "'") && !followsNonKeywordWord(content, i - 1)) {
     return skipQuoted(content, i);
   }
   if (char === "`") return skipTemplate(content, i, drop);
@@ -133,10 +138,15 @@ function regexMayStart(content: string, previous: number): boolean {
   if (previous < 0) return true;
   const char = content[previous];
   if (REGEX_PRECEDERS.has(char)) return true;
-  if (!IDENTIFIER_CHAR.test(char)) return false;
-  let wordStart = previous;
+  return IDENTIFIER_CHAR.test(char) && !followsNonKeywordWord(content, previous);
+}
+
+/** Whether `end` is the last character of a word that is not an expression-preceding keyword. */
+function followsNonKeywordWord(content: string, end: number): boolean {
+  if (end < 0 || !IDENTIFIER_CHAR.test(content[end])) return false;
+  let wordStart = end;
   while (wordStart > 0 && IDENTIFIER_CHAR.test(content[wordStart - 1])) wordStart -= 1;
-  return REGEX_PRECEDING_KEYWORDS.has(content.slice(wordStart, previous + 1));
+  return !EXPRESSION_PRECEDING_KEYWORDS.has(content.slice(wordStart, end + 1));
 }
 
 /** The index just past the `"` or `'` string opening at `start`, or its line end if unterminated. */
@@ -210,10 +220,7 @@ export function extractKeysFromContent(content: string): string[] {
   }
 
   // Extract keys from dynamic i18nKey={...} expressions (e.g. ternaries, conditionals)
-  I18N_KEY_BLOCK_PATTERN.lastIndex = 0;
-  let blockMatch: RegExpExecArray | null = null;
-  while ((blockMatch = I18N_KEY_BLOCK_PATTERN.exec(contentWithoutComments)) !== null) {
-    const blockContent = blockMatch.groups?.block ?? "";
+  for (const blockContent of i18nKeyBlocks(contentWithoutComments)) {
     STRING_LITERAL_PATTERN.lastIndex = 0;
     let strMatch: RegExpExecArray | null = null;
     while ((strMatch = STRING_LITERAL_PATTERN.exec(blockContent)) !== null) {
@@ -225,4 +232,17 @@ export function extractKeysFromContent(content: string): string[] {
   }
 
   return keys;
+}
+
+/** The text inside each `i18nKey={…}`, up to its first `}`. */
+function i18nKeyBlocks(content: string): string[] {
+  const blocks: string[] = [];
+  I18N_KEY_BLOCK_START.lastIndex = 0;
+  while (I18N_KEY_BLOCK_START.test(content)) {
+    const blockEnd = content.indexOf("}", I18N_KEY_BLOCK_START.lastIndex);
+    if (blockEnd === -1) break; // no later block can close either
+    blocks.push(content.slice(I18N_KEY_BLOCK_START.lastIndex, blockEnd));
+    I18N_KEY_BLOCK_START.lastIndex = blockEnd + 1;
+  }
+  return blocks;
 }

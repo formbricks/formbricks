@@ -168,6 +168,17 @@ describe("stripComments", () => {
     expect(stripComments(content)).toBe('const x = `${ t("s.next")} // text ${{ a: `${b }` }.a}`;');
   });
 
+  test("reads a quote right after a keyword as a string, not JSX text", () => {
+    const content = `function label(t) { return'//'+t("common.save"); }\nconst k = typeof'x'; // t("comment.key")`;
+    const result = stripComments(content);
+    expect(result).toContain(`return'//'+t("common.save")`);
+    expect(result).not.toContain("comment.key");
+  });
+
+  test("reads a slash between JSX expressions as text", () => {
+    expect(extractKeysFromContent(`<p>{used}/{limit} {/* t("common.save") */}</p>`)).toEqual([]);
+  });
+
   test("drops an unterminated block comment to the end", () => {
     expect(stripComments('t("valid.key"); /* t("comment.key")')).toBe('t("valid.key"); ');
   });
@@ -181,6 +192,13 @@ describe("stripComments", () => {
 });
 
 describe("extractKeysFromContent", () => {
+  test("runs in linear time on unclosed i18nKey blocks", () => {
+    const hostile = "i18nKey={{a".repeat(100_000);
+    const started = performance.now();
+    expect(extractKeysFromContent(hostile)).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   test('extracts keys from t("key") pattern with double quotes', () => {
     const content = `const text = t("auth.login");`;
     const keys = extractKeysFromContent(content);
