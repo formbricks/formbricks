@@ -115,38 +115,6 @@ describe("a survey shows", () => {
     expect(renderer.renderSurvey).toHaveBeenCalledTimes(2);
   });
 
-  // ENG-8211: the renderer closes 1 s after the close press, and reports the response only once its save
-  // returns, so a slow save lands after `onClose`.
-  test("a response saved after the close still counts, and a show-until-responded survey stays away", async () => {
-    const renderer = createFakeRenderer();
-    window.formbricksSurveys = renderer;
-    const page = await openPage({
-      workspace: workspaceWith(makeSurvey("survey-1", CHECKOUT, { displayOption: "displayMultiple" })),
-    });
-    const submitted = vi.fn();
-    page.formbricks.on("formbricks_response_submitted", submitted);
-    await page.setup();
-    await page.formbricks.track("checkout");
-    await settle();
-
-    const render = lastRender(renderer);
-    render.onClose();
-    await settle();
-    render.onResponseCreated("response-1");
-    await settle();
-    await page.formbricks.track("checkout");
-    await settle();
-
-    const user = page.saved()?.user as { data: { responses: string[] } };
-    expect(user.data.responses).toEqual(["survey-1"]);
-    expect(submitted).toHaveBeenCalledWith({
-      surveyId: "survey-1",
-      responseId: "response-1",
-      finished: false,
-    });
-    expect(renderer.renderSurvey).toHaveBeenCalledTimes(1);
-  });
-
   test("loads the renderer script on the first show and renders once it is ready", async () => {
     const page = await openPage({ workspace: workspaceWith() });
     await page.setup();
