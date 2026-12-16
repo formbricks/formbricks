@@ -125,6 +125,14 @@ const refreshSavedState = async (
 
 const RECOVERY_CHECK_INTERVAL_MS = 60_000;
 
+/**
+ * A failed refresh the server answered for good: a refusal, or any 4xx but 408 and 429 (a deleted or
+ * unknown workspace answers 404, a bad ID 400). Asking again every minute cannot change that answer.
+ * The network, timeouts, 408, 429 and 5xx stay retried; the SDK's own failures carry status 500.
+ */
+const isFinalFailure = ({ code, status }: NetworkError | ForbiddenError): boolean =>
+  code === "forbidden" || (status >= 400 && status < 500 && status !== 408 && status !== 429);
+
 let stopRecoveryCheck: (() => void) | null = null;
 
 export const stopRecovery = (): void => {
@@ -134,7 +142,7 @@ export const stopRecovery = (): void => {
 
 /**
  * ENG-7620 #4: a failed refresh of saved state leaves the SDK not set up, with no error-state wait. The
- * 60 s check tries the refresh again every minute until it works or the server refuses it, so a mobile app recovers without
+ * 60 s check tries the refresh again every minute until it works or the server answers for good, so a mobile app recovers without
  * calling `setup` again. The old JS Core never started its checks after a failed refresh.
  */
 const startRecoveryCheck = (target: TSetupTarget, always: boolean, onRecovered: () => void): void => {
@@ -149,7 +157,7 @@ const startRecoveryCheck = (target: TSetupTarget, always: boolean, onRecovered: 
     // A newer setup replaced this check while the refresh was out; that setup completes on its own.
     if (stopRecoveryCheck !== stopThisCheck || getIsSetup()) return;
     if (!refreshed.ok) {
-      if (refreshed.error.code === "forbidden") stopRecovery();
+      if (isFinalFailure(refreshed.error)) stopRecovery();
       return;
     }
     stopRecovery();
@@ -181,8 +189,8 @@ export const setupFromSavedState = async (
   }
   if (!refreshed.ok) {
     getExtensions().onRefreshFailed?.();
-    // A refusal is final, as on a first setup: asking again every minute cannot change the answer.
-    if (refreshed.error.code !== "forbidden") startRecoveryCheck(target, always, onRecovered);
+    // A final answer stays final, as on a first setup: only a transient failure gets the 60 s check.
+    if (!isFinalFailure(refreshed.error)) startRecoveryCheck(target, always, onRecovered);
   }
   return refreshed;
 };
