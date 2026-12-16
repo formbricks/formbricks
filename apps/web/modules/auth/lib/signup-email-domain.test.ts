@@ -20,6 +20,7 @@ vi.mock("@/lib/constants", async (importOriginal) => {
   };
 });
 
+vi.stubEnv("IS_FORMBRICKS_CLOUD", "1");
 vi.stubEnv("SIGNUP_BLOCKED_DOMAINS", "first.example, Blocked.Example. ");
 const { isBlockedEmailDomain, isSignupEmailDomainBlocked } = await import("./signup-email-domain");
 
