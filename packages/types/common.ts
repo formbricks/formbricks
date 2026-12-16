@@ -78,9 +78,35 @@ export const getZSafeUrl = z.string().superRefine((url, ctx) => {
 // URL validation for ending cards (button link, redirect URL). Stricter than a protocol check so a
 // typo like "http://google" is caught, but a host that is a recall value (a hidden field holding the
 // whole URL) is left alone: it can only be known once the survey runs.
+//
+// Deliberately not the CTA rule below (ENG-2586): the ending schemas also parse stored surveys on read
+// (workflow triggers, the v3 stored survey), so tightening this rule would make surveys that already
+// store an ending it accepted unreadable. Changing it needs the read/write split the CTA rule has.
 export const ZEndingCardUrl = z.string().superRefine((url, ctx) => {
   endingCardUrlRefinement(url, ctx);
 });
+
+const DOMAIN_LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
+const TOP_LEVEL_DOMAIN = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
+
+const isIPv4 = (hostname: string): boolean => {
+  const parts = hostname.split(".");
+  return (
+    parts.length === 4 &&
+    parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255 && part === String(Number(part)))
+  );
+};
+
+// `hostname` as `new URL` normalises it: lower-cased, unicode already punycoded, IPv6 in brackets.
+const isValidHostname = (hostname: string): boolean => {
+  if (hostname === "localhost" || isIPv4(hostname)) return true;
+  if (hostname.startsWith("[") && hostname.endsWith("]")) return true;
+
+  const labels = hostname.split(".");
+  if (labels.length < 2) return false;
+  const topLevelDomain = hostname.slice(hostname.lastIndexOf(".") + 1);
+  return labels.every((label) => DOMAIN_LABEL.test(label)) && TOP_LEVEL_DOMAIN.test(topLevelDomain);
+};
 
 const RECALL_TOKEN_START = /#recall:[A-Za-z0-9_-]+\/fallback:/y;
 
@@ -108,48 +134,38 @@ const resolveRecallFallbacks = (url: string): string => {
   return resolved + url.slice(copiedUpTo);
 };
 
-const INVALID_WEB_URL = "URL must be a valid web address, like https://example.com";
-
-/**
- * The issue with a web URL, or null when it is a valid `http://` / `https://` address. With
- * `allowDynamicRecallHost` (ending cards), a host made entirely of recall values with no fallback is
- * unknown until the survey runs and is left alone; a fallback is where a respondent without the value
- * lands, so that is the host checked.
- */
-const getWebUrlIssue = (
-  url: string,
-  { allowDynamicRecallHost = false }: { allowDynamicRecallHost?: boolean } = {}
-): string | null => {
+export const endingCardUrlRefinement = (url: string, ctx: z.RefinementCtx): void => {
+  // Trim the URL to handle trailing/leading spaces
   const trimmedUrl = url.trim();
-  const protocol = ["https://", "http://"].find((prefix) => trimmedUrl.toLowerCase().startsWith(prefix));
-  if (!protocol) return "URL must start with http:// or https://";
+  const protocol = ["https://", "http://"].find((prefix) => trimmedUrl.startsWith(prefix));
 
-  // Normalize a standard case-insensitive scheme so the shared validator sees the canonical form;
-  // the stored value is left as the author wrote it.
-  const normalizedUrl = `${protocol}${trimmedUrl.slice(protocol.length)}`;
-
-  if (allowDynamicRecallHost) {
-    const resolvedUrl = resolveRecallFallbacks(normalizedUrl);
-    const hostIsFullyDynamic =
-      normalizedUrl.startsWith(`${protocol}#recall:`) &&
-      /^(?:[/?#]|$)/.test(resolvedUrl.slice(protocol.length));
-    if (resolvedUrl !== normalizedUrl && hostIsFullyDynamic) return null;
-
-    // A recall fallback is plain text and may carry spaces (`nbsp` in the token) in the path, query or
-    // fragment. Encode them before the whole-URL validator, which rejects raw whitespace; a space in
-    // the host becomes `%20` there and still fails the hostname check.
-    const encodedUrl = resolvedUrl.replaceAll(" ", "%20");
-    return isWebUrl(encodedUrl) ? null : INVALID_WEB_URL;
+  if (!protocol) {
+    ctx.addIssue({
+      code: "custom",
+      message: "URL must start with http:// or https://",
+    });
+    return;
   }
 
-  // CTA links require a literal host; `getSafeLinkUrlIssue` rejects recall tokens before reaching here.
-  return isWebUrl(normalizedUrl) ? null : INVALID_WEB_URL;
-};
+  // The fallback is where a respondent without the value lands, so that is the host to check. Only a
+  // host made entirely of recall values with no fallback is unknown until the survey runs.
+  const resolvedUrl = resolveRecallFallbacks(trimmedUrl);
+  const hostIsFullyDynamic =
+    trimmedUrl.startsWith(`${protocol}#recall:`) && /^(?:[/?#]|$)/.test(resolvedUrl.slice(protocol.length));
+  if (resolvedUrl !== trimmedUrl && hostIsFullyDynamic) return;
 
-export const endingCardUrlRefinement = (url: string, ctx: z.RefinementCtx): void => {
-  const message = getWebUrlIssue(url, { allowDynamicRecallHost: true });
-  if (message) {
-    ctx.addIssue({ code: "custom", message });
+  let hostname: string;
+  try {
+    hostname = new URL(resolvedUrl).hostname;
+  } catch {
+    hostname = "";
+  }
+
+  if (!isValidHostname(hostname)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "URL must be a valid web address, like https://example.com",
+    });
   }
 };
 
@@ -161,14 +177,13 @@ export const ZEndingCardButtonLink = z.string().superRefine((url, ctx) => {
 
 export const endingCardButtonLinkRefinement = (url: string, ctx: z.RefinementCtx): void => {
   const trimmedUrl = url.trim();
-  const scheme = URL_SCHEME.exec(trimmedUrl)?.[1]?.toLowerCase();
 
-  if (scheme === "http" || scheme === "https") {
+  if (trimmedUrl.startsWith("http://") || trimmedUrl.startsWith("https://")) {
     endingCardUrlRefinement(url, ctx);
     return;
   }
 
-  if (scheme !== "mailto") {
+  if (!trimmedUrl.startsWith("mailto:")) {
     ctx.addIssue({
       code: "custom",
       message: "URL must start with http://, https:// or mailto:",
@@ -176,9 +191,12 @@ export const endingCardButtonLinkRefinement = (url: string, ctx: z.RefinementCtx
     return;
   }
 
-  const message = getMailtoIssue(trimmedUrl);
-  if (message) {
-    ctx.addIssue({ code: "custom", message });
+  const recipients = trimmedUrl.slice("mailto:".length).split("?")[0];
+  if (!areMailtoRecipientsValid(recipients)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "mailto: link must include a valid email address",
+    });
   }
 };
 
@@ -207,18 +225,12 @@ const isRecallRecipient = (recipient: string): boolean => {
   const markerIndex = body.indexOf(RECALL_FALLBACK_MARKER);
   if (markerIndex < 0) return false;
   const id = body.slice(0, markerIndex);
-  // The runtime expands `nbsp` to a space before using the fallback, so validate that same text: a
-  // spacer can never be part of a deliverable email address.
-  const fallback = body.slice(markerIndex + RECALL_FALLBACK_MARKER.length).replaceAll("nbsp", " ");
+  const fallback = body.slice(markerIndex + RECALL_FALLBACK_MARKER.length);
   return RECALL_ID_PATTERN.test(id) && !fallback.includes("#") && isEmailAddressShape(fallback);
 };
 
-const isMailtoRecipientValid = (rawRecipient: string, decodedRecipient: string): boolean => {
-  // A recall placeholder is only a placeholder when written literally, matching the runtime's
-  // `#recall:` regex; a percent-encoded token would be sent as a literal address instead.
-  if (rawRecipient.startsWith(RECALL_PREFIX)) return isRecallRecipient(rawRecipient);
-  return !decodedRecipient.startsWith(RECALL_PREFIX) && isEmailAddressShape(decodedRecipient);
-};
+const isMailtoRecipientValid = (recipient: string): boolean =>
+  isRecallRecipient(recipient) || isEmailAddressShape(recipient);
 
 const areMailtoRecipientsValid = (recipients: string): boolean => {
   if (recipients.length === 0) return false;
@@ -228,17 +240,41 @@ const areMailtoRecipientsValid = (recipients: string): boolean => {
   } catch {
     return false;
   }
-  const rawRecipients = recipients.split(",");
+  return decoded.split(",").every(isMailtoRecipientValid);
+};
+
+const INVALID_WEB_URL = "URL must be a valid web address, like https://example.com";
+
+/** The issue with a CTA web link, or null when it is a valid `http://` / `https://` address. */
+const getWebUrlIssue = (url: string): string | null => {
+  const trimmedUrl = url.trim();
+  const protocol = ["https://", "http://"].find((prefix) => trimmedUrl.toLowerCase().startsWith(prefix));
+  if (!protocol) return "URL must start with http:// or https://";
+
+  // Normalize a standard case-insensitive scheme so the shared validator sees the canonical form;
+  // the stored value is left as the author wrote it.
+  return isWebUrl(`${protocol}${trimmedUrl.slice(protocol.length)}`) ? null : INVALID_WEB_URL;
+};
+
+// CTA mailto recipients: literal addresses only, since `getSafeLinkUrlIssue` refuses recall values first.
+// An encoded comma must not split one recipient into two.
+const areCtaMailtoRecipientsValid = (recipients: string): boolean => {
+  if (recipients.length === 0) return false;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(recipients);
+  } catch {
+    return false;
+  }
   const decodedRecipients = decoded.split(",");
-  if (rawRecipients.length !== decodedRecipients.length) return false;
-  return decodedRecipients.every((recipient, index) =>
-    isMailtoRecipientValid(rawRecipients[index], recipient)
+  return (
+    recipients.split(",").length === decodedRecipients.length && decodedRecipients.every(isEmailAddressShape)
   );
 };
 
 const getMailtoIssue = (url: string): string | null => {
   const recipients = url.slice("mailto:".length).split("?")[0];
-  return areMailtoRecipientsValid(recipients) ? null : "mailto: link must include a valid email address";
+  return areCtaMailtoRecipientsValid(recipients) ? null : "mailto: link must include a valid email address";
 };
 
 // RFC 3966 subscriber: digits with visual separators, without whitespace.

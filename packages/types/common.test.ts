@@ -69,11 +69,21 @@ describe("ZEndingCardButtonLink", () => {
   test("accepts mailto: links", () => {
     expect(ZEndingCardButtonLink.safeParse("mailto:hello@felofish.com").success).toBe(true);
     expect(ZEndingCardButtonLink.safeParse(" mailto:hello@felofish.com?subject=Hi ").success).toBe(true);
-    expect(ZEndingCardButtonLink.safeParse("MAILTO:hello@felofish.com").success).toBe(true);
   });
 
-  test("accepts upper-case http(s) schemes", () => {
-    expect(ZEndingCardButtonLink.safeParse("HTTPS://example.com").success).toBe(true);
+  // ENG-2586: the ending schemas also parse stored surveys on read, so this rule keeps accepting what it
+  // accepted before the CTA rule was tightened, and refuses nothing new a rollback would strand.
+  test("keeps the rule stored endings were written under", () => {
+    for (const url of [
+      "https://example.com/\tpath",
+      "mailto:#recall:email/fallback:johnnbspsmith@example.com#",
+      "mailto:%23recall:email/fallback:hi@example.com%23",
+    ]) {
+      expect(ZEndingCardButtonLink.safeParse(url).success).toBe(true);
+    }
+    for (const url of ["HTTPS://example.com", "MAILTO:hello@felofish.com"]) {
+      expect(ZEndingCardButtonLink.safeParse(url).success).toBe(false);
+    }
   });
 
   test("accepts recipient lists and recipients filled in from a recall value", () => {
@@ -100,8 +110,6 @@ describe("ZEndingCardButtonLink", () => {
       "mailto:#recall:email#",
       "mailto:#recall:em ail/fallback:x#",
       "mailto:#recall:email/fallback:not-an-email#",
-      "mailto:#recall:email/fallback:johnnbspsmith@example.com#",
-      "mailto:%23recall:email/fallback:hi@example.com%23",
       "mailto:#recall:email/fallback:#",
       "mailto:a@b@example.com",
     ]) {
