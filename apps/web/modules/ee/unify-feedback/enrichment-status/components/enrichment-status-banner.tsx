@@ -41,9 +41,9 @@ const enrichmentLabel = (kind: TEnrichmentKind, t: TFunction): string => {
  */
 export const EnrichmentStatusBanner = ({
   enrichments,
-  isStalled = false,
+  isStalled,
   onRefresh,
-}: Readonly<{ enrichments: TEnrichmentProgress[]; isStalled?: boolean; onRefresh?: () => void }>) => {
+}: Readonly<{ enrichments: TEnrichmentProgress[]; isStalled: boolean; onRefresh: () => void }>) => {
   const { t } = useTranslation();
 
   const state = getEnrichmentIndicatorState(enrichments, isStalled);
@@ -51,7 +51,7 @@ export const EnrichmentStatusBanner = ({
 
   const totalPending = totalPendingEnrichments(enrichments);
   const totalFailedTerminal = totalFailedTerminalEnrichments(enrichments);
-  const isInProgress = state !== "failed";
+  const hasPending = state !== "failed";
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
@@ -60,20 +60,20 @@ export const EnrichmentStatusBanner = ({
           {state === "in-progress" && (
             <Loader2Icon className="size-4 animate-spin text-slate-400" aria-hidden="true" />
           )}
-          {!isInProgress && <AlertCircleIcon className="size-4 text-red-500" aria-hidden="true" />}
+          {!hasPending && <AlertCircleIcon className="size-4 text-red-500" aria-hidden="true" />}
           <p className="text-sm font-medium text-slate-700">
-            {isInProgress
+            {hasPending
               ? t("workspace.unify.enrichment_in_progress")
               : t("workspace.unify.enrichment_failed_summary_title")}
           </p>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs font-medium text-slate-500">
-            {isInProgress
+            {hasPending
               ? t("workspace.unify.enrichment_pending_summary", { pending: totalPending })
               : t("workspace.unify.enrichment_failed_count", { failedCount: totalFailedTerminal })}
           </span>
-          {state === "stalled" && onRefresh && (
+          {state === "stalled" && (
             <Button variant="secondary" size="sm" onClick={onRefresh}>
               <RefreshCwIcon aria-hidden="true" />
               {t("common.refresh")}

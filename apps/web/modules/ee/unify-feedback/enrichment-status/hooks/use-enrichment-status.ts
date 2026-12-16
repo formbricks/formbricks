@@ -13,21 +13,35 @@ import {
 import { enrichmentStatusKeys } from "../lib/query";
 
 type TStallTracker = {
+  workspaceId: string;
   /** `dataUpdatedAt` of the last read counted, so a read is counted once however often it is seen. */
   countedAt: number;
   pending: number | null;
   unchangedReads: number;
 };
 
+const newTracker = (workspaceId: string): TStallTracker => ({
+  workspaceId,
+  countedAt: 0,
+  pending: null,
+  unchangedReads: 0,
+});
+
+const isStalledTracker = (tracker: TStallTracker): boolean =>
+  tracker.unchangedReads >= ENRICHMENT_STALL_POLLS;
+
 /**
  * Counts consecutive reads whose pending total did not change. `refetchInterval` runs on every query
  * update (a fetch starting, too), so it only counts a read it has not seen yet.
+ *
+ * A read that arrives once stalled was not asked for by the poll, which has stopped: it came from
+ * Refresh, a remount or an invalidation (the CSV import), so it starts the count again.
  */
 const trackRead = (tracker: TStallTracker, data: TEnrichmentStatusResponse, dataUpdatedAt: number): void => {
   if (dataUpdatedAt === tracker.countedAt) return;
   tracker.countedAt = dataUpdatedAt;
   const pending = totalPendingEnrichments(data.enrichments);
-  if (pending === tracker.pending) {
+  if (pending === tracker.pending && !isStalledTracker(tracker)) {
     tracker.unchangedReads += 1;
   } else {
     tracker.pending = pending;
@@ -51,7 +65,7 @@ export const useEnrichmentStatus = ({
 }: Readonly<{ workspaceId: string; enabled?: boolean }>) => {
   // Lives outside the query data, so a refetch can't reset it and Refresh can. Only `refetchInterval`
   // and `refresh` touch it; render reads `isStalled`, which `refetchInterval` keeps in step.
-  const tracker = useRef<TStallTracker>({ countedAt: 0, pending: null, unchangedReads: 0 });
+  const tracker = useRef<TStallTracker>(newTracker(workspaceId));
   const [isStalled, setIsStalled] = useState(false);
 
   const query = useQuery({
@@ -66,20 +80,24 @@ export const useEnrichmentStatus = ({
         return false;
       }
       const data = current.state.data;
-      if (!data || data.unavailable || totalPendingEnrichments(data.enrichments) === 0) {
+      if (!data || data.unavailable) {
         setIsStalled(false);
         return false;
       }
+      if (tracker.current.workspaceId !== workspaceId) tracker.current = newTracker(workspaceId);
+      // Counted before the zero check too, so pending that drains and comes back starts a fresh count.
       trackRead(tracker.current, data, current.state.dataUpdatedAt);
-      const stalled = tracker.current.unchangedReads >= ENRICHMENT_STALL_POLLS;
+      const stalled = totalPendingEnrichments(data.enrichments) > 0 && isStalledTracker(tracker.current);
       setIsStalled(stalled);
-      return stalled ? false : ENRICHMENT_POLL_INTERVAL_MS;
+      if (stalled || totalPendingEnrichments(data.enrichments) === 0) {
+        return false;
+      }
+      return ENRICHMENT_POLL_INTERVAL_MS;
     },
   });
 
   const { refetch } = query;
   const refresh = useCallback(() => {
-    tracker.current.unchangedReads = 0;
     setIsStalled(false);
     void refetch();
   }, [refetch]);

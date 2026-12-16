@@ -10,6 +10,7 @@ import {
   ENRICHMENT_STALL_POLLS,
   type TEnrichmentStatusResponse,
 } from "../lib/enrichment";
+import { enrichmentStatusKeys } from "../lib/query";
 import { useEnrichmentStatus } from "./use-enrichment-status";
 
 function createWrapper(queryClient: QueryClient) {
@@ -241,6 +242,56 @@ describe("useEnrichmentStatus", () => {
 
       await vi.advanceTimersByTimeAsync(2 * ENRICHMENT_POLL_INTERVAL_MS + 1000);
       expect(fetchMock).toHaveBeenCalledTimes(stalledCalls + 3);
+    });
+
+    test("the CSV import's invalidation resumes polling, even with pending unchanged", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const fetchMock = vi.mocked(global.fetch);
+      fetchMock.mockImplementation(async () => pendingResponse(400));
+      const queryClient = createQueryClient();
+
+      const { result } = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
+        wrapper: createWrapper(queryClient),
+      });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      await vi.advanceTimersByTimeAsync(ENRICHMENT_STALL_POLLS * ENRICHMENT_POLL_INTERVAL_MS + 1000);
+      await waitFor(() => expect(result.current.isStalled).toBe(true));
+      const stalledCalls = fetchMock.mock.calls.length;
+
+      await act(async () => {
+        await queryClient.invalidateQueries({ queryKey: enrichmentStatusKeys.all });
+      });
+      await waitFor(() => expect(result.current.isStalled).toBe(false));
+      await vi.advanceTimersByTimeAsync(2 * ENRICHMENT_POLL_INTERVAL_MS + 1000);
+
+      expect(fetchMock).toHaveBeenCalledTimes(stalledCalls + 3);
+    });
+
+    test("pending that drains and comes back gets a full stall window", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const fetchMock = vi.mocked(global.fetch);
+      let pending = 5;
+      fetchMock.mockImplementation(async () => pendingResponse(pending));
+      const queryClient = createQueryClient();
+
+      const { result } = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
+        wrapper: createWrapper(queryClient),
+      });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      await vi.advanceTimersByTimeAsync((ENRICHMENT_STALL_POLLS - 2) * ENRICHMENT_POLL_INTERVAL_MS + 1000);
+
+      // Drained: the poll stops at zero. The import brings the same total back.
+      pending = 0;
+      await vi.advanceTimersByTimeAsync(ENRICHMENT_POLL_INTERVAL_MS);
+      pending = 5;
+      await act(async () => {
+        await queryClient.invalidateQueries({ queryKey: enrichmentStatusKeys.all });
+      });
+      const callsAfterImport = fetchMock.mock.calls.length;
+
+      await vi.advanceTimersByTimeAsync((ENRICHMENT_STALL_POLLS - 1) * ENRICHMENT_POLL_INTERVAL_MS);
+      expect(fetchMock.mock.calls).toHaveLength(callsAfterImport + ENRICHMENT_STALL_POLLS - 1);
+      expect(result.current.isStalled).toBe(false);
     });
 
     test("a remount resumes polling", async () => {

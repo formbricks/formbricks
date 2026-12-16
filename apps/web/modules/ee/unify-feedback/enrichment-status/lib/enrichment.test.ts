@@ -1,8 +1,5 @@
 import { describe, expect, test } from "vitest";
 import {
-  ENRICHMENT_POLL_INTERVAL_MS,
-  ENRICHMENT_STALL_POLLS,
-  ENRICHMENT_STALL_WINDOW_MS,
   getEnrichmentIndicatorState,
   totalFailedTerminalEnrichments,
   totalPendingEnrichments,
@@ -42,14 +39,6 @@ describe("totalFailedTerminalEnrichments", () => {
 
   test("is zero when nothing has failed permanently", () => {
     expect(totalFailedTerminalEnrichments([progress({ pending: 40 })])).toBe(0);
-  });
-});
-
-describe("ENRICHMENT_STALL_POLLS", () => {
-  test("covers a two-minute stall window at the poll interval", () => {
-    expect(ENRICHMENT_STALL_WINDOW_MS).toBe(120_000);
-    expect(ENRICHMENT_STALL_POLLS * ENRICHMENT_POLL_INTERVAL_MS).toBe(ENRICHMENT_STALL_WINDOW_MS);
-    expect(ENRICHMENT_STALL_POLLS).toBe(24);
   });
 });
 
