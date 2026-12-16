@@ -72,8 +72,7 @@ describe("management response creates with an already-claimed display (ENG-2241)
   test("v2 answers the uniform display not-found and leaves the display with its response", async () => {
     const { workspaceId, surveyId, claimedDisplayId, ownerId } = await seed();
 
-    // Parsed with the route's own schema, so the fixture is the shape the route would hand over (this
-    // directory is outside the typecheck).
+    // Parsed with the route's own schema, so the fixture is the shape the route would hand over.
     const result = await createV2ManagementResponse(
       workspaceId,
       ZV2ManagementResponseInput.parse({ surveyId, displayId: claimedDisplayId, finished: true, data: {} })
@@ -109,14 +108,15 @@ describe("management response creates with an already-claimed display (ENG-2241)
 });
 
 describe("v2 management response update with the route's tenant anchor (ENG-2241)", () => {
-  // A partial PUT body: the update writes exactly these columns, and this directory is outside the
-  // typecheck, so the full `ZResponseUpdateSchema` shape is not needed here.
-  const updateBody = (displayId: string | null) => ({
-    finished: true,
-    data: {},
-    contactId: null,
-    displayId,
-  });
+  // A partial PUT body: the update writes exactly these columns. The route would first parse the full
+  // `ZResponseUpdateSchema` shape, which this cast stands in for.
+  const updateBody = (displayId: string | null) =>
+    ({
+      finished: true,
+      data: {},
+      contactId: null,
+      displayId,
+    }) as Parameters<typeof updateV2ManagementResponse>[2];
 
   test("keeps the response's own display, refuses another response's, and refuses another survey's", async () => {
     const { workspaceId, surveyId, claimedDisplayId, ownerId, freeDisplayId } = await seed();

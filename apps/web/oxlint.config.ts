@@ -277,10 +277,9 @@ export default defineConfig(
           },
           {
             // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
-            // Tests are enforced separately as each group reaches zero. `integration/` is test support outside
-            // tsconfig.json, so its imports resolve to `any` here.
+            // Tests are enforced separately as each group reaches zero.
             files: ["**/*.{ts,tsx,mts,cts}"],
-            excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
+            excludeFiles: [...TEST_FILES, "**/playwright/**"],
             rules: { "typescript/no-unsafe-return": "error" },
           },
           {
@@ -291,10 +290,9 @@ export default defineConfig(
             rules: { "typescript/no-unsafe-return": "error" },
           },
           {
-            // The same rule for tests outside `modules/` (ENG-7875). `app/api/` is ENG-8012, and
-            // `integration/` waits on ENG-7923 for the reason above.
+            // The same rule for tests outside `modules/` (ENG-7875). `app/api/` is ENG-8012.
             files: TEST_FILES,
-            excludeFiles: ["modules/**", "app/api/**", "integration/**", "**/playwright/**"],
+            excludeFiles: ["modules/**", "app/api/**", "**/playwright/**"],
             rules: { "typescript/no-unsafe-return": "error" },
           },
           {
@@ -311,13 +309,6 @@ export default defineConfig(
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: [...TEST_FILES, "**/playwright/**"],
             rules: { "eslint/no-shadow": "error" },
-          },
-          {
-            // `integration/` is test support outside tsconfig.json, so its imports resolve to `any` and
-            // every call through them is "unsafe" (775 when ENG-7880 turned the rule on everywhere else).
-            // ENG-7923 puts it in a TypeScript program and removes this override.
-            files: ["integration/**"],
-            rules: { "typescript/no-unsafe-call": "off" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint

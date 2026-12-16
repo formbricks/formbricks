@@ -119,7 +119,12 @@ describe("createSurvey inside a caller's transaction (real Postgres)", () => {
         hiddenFields: { enabled: true, fieldIds: ["utm_source"] },
         triggers: [{ actionClass }],
       },
-      { creationFacts: { ownerId: seed.userId, visibility: "workspace" }, transaction }
+      {
+        creationFacts: { ownerId: seed.userId, visibility: "workspace" },
+        // No segment is written, so the targeting check never reads the actor.
+        targetingActor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId: seed.userId },
+        transaction,
+      }
     );
 
   test("a rollback after the create leaves no survey and no side rows", async () => {
@@ -288,7 +293,10 @@ describe("the v3 patch operation inside a caller's transaction (real Postgres)",
     const created = await createSurvey(
       workspaceId,
       { name: "Live copy", type: "app", blocks: BLOCKS as never },
-      { creationFacts: { ownerId: null, visibility: "workspace" } }
+      {
+        creationFacts: { ownerId: null, visibility: "workspace" },
+        targetingActor: { enforced: true, kind: "apiKey" },
+      }
     );
     return loadSurvey(created.id);
   };
