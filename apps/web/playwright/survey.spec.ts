@@ -1065,9 +1065,18 @@ test.describe("Publishing a survey with errors", () => {
     const headline = page.locator('[data-issue-field$=":headline"] .editor-input').first();
     const badge = page.getByRole("button", { name: helper.EDITOR_ERRORS_BADGE_NAME });
     const activate = page.getByRole("button", { name: "Activate", exact: true });
+    const previewHeadline = page
+      .getByTestId("fb__surveys__auto-close-wrapper-test")
+      .getByText("What would you like to know?");
 
     await test.step("a survey with no errors shows no badge", async () => {
-      await expect(headline).toBeVisible();
+      // ENG-8246: both waits below are what makes the edit's step meaningful. The editor seeds its text in a
+      // mount effect that replaces whatever is in it, so a fill before then is lost. The preview renders only
+      // once its renderer script has loaded, which can finish after the fill; until then the old headline is
+      // absent from it, so the wait for it to go would pass at once, and Activate would be clicked before the
+      // edit reached the survey and check the unedited survey.
+      await expect(headline).toHaveText("What would you like to know?");
+      await expect(previewHeadline).toBeVisible();
       await expect(badge).toBeHidden();
     });
 
@@ -1076,9 +1085,7 @@ test.describe("Publishing a survey with errors", () => {
       // The live preview re-renders after the edit, and may move focus to its own first control when it is
       // done. Waiting for it to show the empty headline settles that before anything below is clicked, and
       // the editor reads the survey as it was when the edit settled.
-      await expect(
-        page.getByTestId("fb__surveys__auto-close-wrapper-test").getByText("What would you like to know?")
-      ).toBeHidden();
+      await expect(previewHeadline).toBeHidden();
 
       // Nothing is flagged before an attempt: errors show only after a refused Activate.
       await expect(badge).toBeHidden();
