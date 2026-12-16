@@ -2,6 +2,7 @@
 {{- fail "hub.enabled=false is not supported in Formbricks 5; Hub is mandatory." }}
 {{- end }}
 {{- include "formbricks.validateHubEmbeddingsRuntime" . }}
+{{- $migrationWaitEnabled := and (ne .Values.upgrade.mode "online") .Values.migration.enabled .Values.hub.migration.waitForFormbricksMigration.enabled }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -52,12 +53,12 @@ spec:
       imagePullSecrets:
         {{- toYaml .Values.deployment.imagePullSecrets | nindent 8 }}
       {{- end }}
-      {{- if and (ne .Values.upgrade.mode "online") .Values.migration.enabled .Values.hub.migration.waitForFormbricksMigration.enabled }}
+      {{- if $migrationWaitEnabled }}
       serviceAccountName: {{ include "formbricks.hubMigrationWaitServiceAccountName" . }}
       automountServiceAccountToken: true
       {{- end }}
       initContainers:
-        {{- if and (ne .Values.upgrade.mode "online") .Values.migration.enabled .Values.hub.migration.waitForFormbricksMigration.enabled }}
+        {{- if $migrationWaitEnabled }}
         - name: wait-for-formbricks-migration
           image: {{ include "formbricks.deploymentImage" . }}
           imagePullPolicy: {{ .Values.deployment.image.pullPolicy }}
@@ -460,7 +461,6 @@ spec:
               port: 8080
             failureThreshold: 30
             periodSeconds: 10
-      {{- $migrationWaitEnabled := and (ne .Values.upgrade.mode "online") .Values.migration.enabled .Values.hub.migration.waitForFormbricksMigration.enabled }}
       {{- if or .Values.hub.extraVolumes (and $migrationWaitEnabled .Values.migration.extraVolumes) }}
       volumes:
         {{- with .Values.hub.extraVolumes }}
