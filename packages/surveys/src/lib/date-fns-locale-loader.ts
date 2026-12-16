@@ -1,0 +1,77 @@
+import {
+  getDateFnsLocaleKey,
+  isDateFnsLocaleLoaded,
+  isDateFnsLocaleSettled,
+  registerDateFnsLocale,
+} from "@formbricks/survey-ui";
+
+/**
+ * Where `loadDateFnsLocale` imports the date question's locales from — `{appUrl}/js/date-fns-locales`,
+ * set once from the host app's `appUrl` before the first render (see `src/index.ts`).
+ *
+ * Absolute for the same reason as the translation bundles (see `i18n.config.ts`): the mobile SDKs render
+ * in a WebView whose base URL is `about:blank`, where a root-relative path resolves to nothing. Empty
+ * until set; the date question then renders in English.
+ */
+let dateFnsLocaleBaseUrl = "";
+
+export const setDateFnsLocaleBaseUrl = (appUrl: string | undefined): void => {
+  dateFnsLocaleBaseUrl = `${appUrl ?? ""}/js/date-fns-locales`;
+};
+
+/**
+ * Cache-busts the locale files against the bundle that asks for them: `/js/*` is cached at the CDN for
+ * 30 days, and the token is a hash of the date-fns version and the locale list, injected at build time
+ * (see `vite.config.mts`), so the URL changes only when the built locales can.
+ */
+declare const __FB_DATE_FNS_LOCALES_HASH__: string;
+const dateFnsLocalesVersion =
+  typeof __FB_DATE_FNS_LOCALES_HASH__ === "string" ? __FB_DATE_FNS_LOCALES_HASH__ : "dev";
+
+type TDateFnsLocale = NonNullable<Parameters<typeof registerDateFnsLocale>[1]>;
+type TImportModule = (url: string) => Promise<{ default?: TDateFnsLocale }>;
+
+// Each locale file is an ES module whose default export is the date-fns locale. date-fns locales hold
+// functions, so they cannot travel as JSON like the translation bundles.
+const importModule: TImportModule = (url) => import(/* @vite-ignore */ url);
+
+/** In-flight imports, keyed by locale, so concurrent callers share one request. */
+const pendingLoads = new Map<string, Promise<void>>();
+
+/**
+ * Ensure the date-fns locale for a survey language is in memory, importing it on the first ask.
+ *
+ * Resolves rather than rejects: on a failed import the locale is recorded as failed, and the date
+ * question renders in English, as it does for a language date-fns has no locale for. A later call
+ * tries again.
+ */
+export const loadDateFnsLocale = async (
+  code: string,
+  importLocale: TImportModule = importModule
+): Promise<void> => {
+  if (isDateFnsLocaleLoaded(code)) return;
+  if (!dateFnsLocaleBaseUrl) return;
+
+  const key = getDateFnsLocaleKey(code);
+  const pending = pendingLoads.get(key);
+  if (pending) return pending;
+
+  const load = (async () => {
+    try {
+      const module = await importLocale(`${dateFnsLocaleBaseUrl}/${key}.js?v=${dateFnsLocalesVersion}`);
+      if (!module.default) throw new Error("no default export");
+      registerDateFnsLocale(key, module.default);
+    } catch {
+      registerDateFnsLocale(key, null);
+      console.warn(`[formbricks] Could not load the date locale "${key}". Falling back to English.`);
+    } finally {
+      pendingLoads.delete(key);
+    }
+  })();
+
+  pendingLoads.set(key, load);
+  return load;
+};
+
+/** Whether the date question can render a survey language without waiting: loaded, or failed to load. */
+export const hasDateFnsLocaleLoaded = (code: string): boolean => isDateFnsLocaleSettled(code);

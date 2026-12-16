@@ -1,13 +1,16 @@
 import preact from "@preact/preset-vite";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { visualizer } from "rollup-plugin-visualizer";
-import { type Plugin, loadEnv } from "vite";
+import { type Plugin, build, loadEnv } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
+import { ON_DEMAND_DATE_FNS_LOCALE_KEYS } from "../survey-ui/src/lib/date-fns-locale-keys";
 import { copyCompiledAssetsPlugin } from "../vite-plugins/copy-compiled-assets";
 import { UMD_WITHOUT_AMD_OUTPUT } from "../vite-plugins/umd-without-amd";
 
@@ -85,6 +88,80 @@ const computeLocalesHash = (): string => computeDirHash(localesDir, (name) => na
  */
 const computeFontsHash = (): string => computeDirHash(fontsDir, (name) => name.endsWith(".woff2"));
 
+/**
+ * The `date-fns` package survey-ui renders the date question with. surveys has no dependency of its own
+ * on it (pnpm keeps it out of reach), so it is resolved from survey-ui, which is also where the bundle's
+ * own copy comes from.
+ */
+const dateFnsDir = dirname(
+  createRequire(resolve(__dirname, "../survey-ui/package.json")).resolve("date-fns/package.json")
+);
+
+/**
+ * Cache-busting token for the on-demand date-fns locales, injected as `__FB_DATE_FNS_LOCALES_HASH__`:
+ * the built files change only with the date-fns version or the locale list, so the URL changes with them.
+ */
+const computeDateFnsLocalesHash = (): string => {
+  const { version } = JSON.parse(readFileSync(resolve(dateFnsDir, "package.json"), "utf8")) as {
+    version: string;
+  };
+  return createHash("sha256")
+    .update(version)
+    .update(ON_DEMAND_DATE_FNS_LOCALE_KEYS.join(","))
+    .digest("hex")
+    .slice(0, 12);
+};
+
+/**
+ * Builds each non-English date-fns locale into `apps/web/public/js/date-fns-locales/<key>.js`, an ES
+ * module whose default export is the locale, for `loadDateFnsLocale` to import on demand (ENG-7994).
+ * Only `enUS` stays in the bundle.
+ *
+ * One build per locale, so each file is self-contained: a shared chunk would be a second URL, and a
+ * locale file cached under an old `?v=` could then point at a chunk a newer build no longer ships. The
+ * directory is replaced, like the locale JSON, so a dropped locale does not outlive its build; it is
+ * declared in turbo.json beside them.
+ */
+const buildDateFnsLocalesPlugin = (): Plugin => {
+  const entryId = "\0virtual:date-fns-locale-entry";
+  const outDir = resolve(__dirname, "../../apps/web/public/js/date-fns-locales");
+  const buildLocale = (key: string) =>
+    build({
+      configFile: false,
+      logLevel: "warn",
+      plugins: [
+        {
+          name: "formbricks:date-fns-locale-entry",
+          resolveId: (source) => (source === entryId ? entryId : null),
+          load: (id) =>
+            id === entryId
+              ? `export { ${key} as default } from ${JSON.stringify(resolve(dateFnsDir, "locale.js"))};`
+              : null,
+        },
+      ],
+      build: {
+        outDir,
+        emptyOutDir: false,
+        copyPublicDir: false,
+        modulePreload: false,
+        rollupOptions: {
+          input: { [key]: entryId },
+          preserveEntrySignatures: "strict",
+          output: { format: "es", entryFileNames: "[name].js" },
+        },
+      },
+    });
+
+  return {
+    name: "formbricks:build-date-fns-locales",
+    apply: "build",
+    async closeBundle() {
+      await rm(outDir, { recursive: true, force: true });
+      await Promise.all(ON_DEMAND_DATE_FNS_LOCALE_KEYS.map(buildLocale));
+    },
+  };
+};
+
 const config = ({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
 
@@ -102,6 +179,7 @@ const config = ({ mode }) => {
       "process.env.NODE_ENV": JSON.stringify(mode),
       __FB_LOCALES_HASH__: JSON.stringify(computeLocalesHash()),
       __FB_FONTS_HASH__: JSON.stringify(computeFontsHash()),
+      __FB_DATE_FNS_LOCALES_HASH__: JSON.stringify(computeDateFnsLocalesHash()),
     },
     plugins: [preact(), tsconfigPaths()],
   };
@@ -135,6 +213,7 @@ const config = ({ mode }) => {
           localesDir,
           fontsDir,
         }),
+        buildDateFnsLocalesPlugin(),
       ],
     });
   }
