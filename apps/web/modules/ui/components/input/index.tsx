@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { replayValueTypedBeforeHydration } from "./replay-typed-value";
 
 export interface InputProps extends Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
@@ -13,6 +14,13 @@ export interface InputProps extends Omit<
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(({ className, isInvalid, ...props }, ref) => {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  React.useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
+  const replayOnMount = React.useEffectEvent(() => {
+    if (inputRef.current) replayValueTypedBeforeHydration(inputRef.current, props.value);
+  });
+  React.useEffect(() => replayOnMount(), []);
+
   return (
     <input
       className={cn(
@@ -22,7 +30,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(({ className, isInv
         className,
         isInvalid && "border border-red-500 focus:border-red-500"
       )}
-      ref={ref}
+      ref={inputRef}
       aria-invalid={isInvalid ? true : undefined}
       {...props}
     />
