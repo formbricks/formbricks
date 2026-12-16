@@ -188,32 +188,43 @@ describe("web build env stays in sync with next.config.mjs", () => {
       ).toContain(name);
     }
 
-    // A `pkg#build` entry in the root turbo.json, or `build` in a package turbo.json, replaces the
-    // shared task for that package, so a credential re-added there escapes the check above.
-    const buildOverrides: [string, TaskConfig | undefined][] = [
-      ...Object.entries(rootTasks).filter(([name]) => name.endsWith("#build")),
-      ...fs
-        .readdirSync(path.join(repoRoot, "apps"), { withFileTypes: true })
-        .concat(fs.readdirSync(path.join(repoRoot, "packages"), { withFileTypes: true }))
+    // A `pkg#build` (or `pkg#build:dev`) entry in the root turbo.json, or `build` / `build:dev` in a
+    // package turbo.json, replaces the shared task's `env` and `passThroughEnv` when it declares
+    // them, so a credential re-added there escapes the check above. Package dirs are the
+    // pnpm-workspace.yaml globs. Web keeps every credential and the database package only
+    // DATABASE_URL; a wildcard entry fails outright, since it can match any credential.
+    const BUILD_TASK = /^build(:dev)?$/;
+    const workspaceDirs = ["apps", "packages"].flatMap((root) =>
+      fs
+        .readdirSync(path.join(repoRoot, root), { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
-        .map((entry) => path.join(entry.parentPath, entry.name, "turbo.json"))
-        .filter((filePath) => fs.existsSync(filePath))
-        .map((filePath): [string, TaskConfig | undefined] => [
-          path.relative(repoRoot, filePath),
-          readTasks(filePath).build,
-        ]),
+        .map((entry) => path.join(root, entry.name))
+    );
+    const buildOverrides: [string, TaskConfig | undefined][] = [
+      ...Object.entries(rootTasks).filter(([name]) => BUILD_TASK.test(name.split("#")[1] ?? "")),
+      ...[...workspaceDirs, "docker"]
+        .map((dir) => path.join(dir, "turbo.json"))
+        .filter((relPath) => fs.existsSync(path.join(repoRoot, relPath)))
+        .flatMap((relPath) =>
+          Object.entries(readTasks(path.join(repoRoot, relPath)))
+            .filter(([name]) => BUILD_TASK.test(name))
+            .map(([name, task]): [string, TaskConfig] => [`${relPath} ${name}`, task])
+        ),
     ];
-    const credentialOwners = new Set([
-      "@formbricks/web#build",
-      "@formbricks/database#build",
-      path.join("apps", "web", "turbo.json"),
-    ]);
+    const allowedCredentials = (owner: string): string[] => {
+      if (owner.startsWith("@formbricks/web#") || owner.startsWith(path.join("apps", "web", "turbo.json")))
+        return SHARED_BUILD_CREDENTIALS;
+      if (owner.startsWith("@formbricks/database#")) return ["DATABASE_URL"];
+      return [];
+    };
     for (const [owner, task] of buildOverrides) {
-      if (credentialOwners.has(owner)) continue;
       const declared = [...(task?.env ?? []), ...(task?.passThroughEnv ?? [])];
+      const allowed = allowedCredentials(owner);
       expect(
-        SHARED_BUILD_CREDENTIALS.filter((name) => declared.includes(name)),
-        `${owner} hands credential-bearing var(s) to a package build (ENG-2322)`
+        declared.filter(
+          (name) => name.includes("*") || (SHARED_BUILD_CREDENTIALS.includes(name) && !allowed.includes(name))
+        ),
+        `${owner} hands credential-bearing or wildcard var(s) to a package build (ENG-2322)`
       ).toEqual([]);
     }
 
