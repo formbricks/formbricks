@@ -1,4 +1,4 @@
-import { hasChipSeparator, splitChipInput } from "@/modules/ui/components/tags-combobox/lib/chips";
+import { hasChip, hasChipSeparator, splitChipInput } from "@/modules/ui/components/tags-combobox/lib/chips";
 
 /**
  * How typed text in a creatable `MultiSelect` with `splitOnSeparators` becomes values (ENG-7248): a comma,
@@ -30,16 +30,14 @@ export const splitPastedInput = (
 /** The "Add …" entry for typed text; it never reaches `onChange` as such, only the text does. */
 export type TCreateOption = { value: string; isCreate: true };
 
-/** Selected values ignore case, but a suggestion only supplies the spelling typed if it matches exactly. */
+/** Only an exact suggestion can replace Add. Already selected chips ignore case. */
 export const getCreateCandidate = (
   inputValue: string,
-  selected: readonly { value: string }[],
+  selectedValues: readonly string[],
   selectableOptions: readonly { label: string }[]
 ): TCreateOption | null => {
   const text = inputValue.trim();
-  if (text === "") return null;
-  const needle = text.toLowerCase();
-  if (selected.some(({ value }) => value.toLowerCase() === needle)) return null;
+  if (text === "" || hasChip(selectedValues, text)) return null;
   if (selectableOptions.some(({ label }) => label === text)) return null;
   return { value: text, isCreate: true };
 };

@@ -40,6 +40,6 @@ describe("getCreateCandidate", () => {
   });
 
   test("does not offer a second spelling of a selected value", () => {
-    expect(getCreateCandidate("sweden", [{ value: "Sweden" }], [])).toBeNull();
+    expect(getCreateCandidate("sweden", ["Sweden"], [])).toBeNull();
   });
 });
