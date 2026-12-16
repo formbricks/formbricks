@@ -2398,6 +2398,60 @@ describe("Tests for updateSurvey", () => {
     expect(prisma.survey.update).not.toHaveBeenCalled();
   });
 
+  // ENG-2586: a CTA URL the stored survey already holds stays savable, though today's format check refuses
+  // it; a new or changed one, and publishing a draft that holds one, are still refused.
+  describe("a CTA URL the stored survey already holds", () => {
+    const ctaBlock = (buttonUrl: string) => ({
+      id: "clctablock0000000000000001",
+      name: "CTA",
+      elements: [
+        {
+          id: "cta_link",
+          type: "cta",
+          headline: { default: "Find out more" },
+          required: false,
+          buttonExternal: true,
+          buttonUrl,
+          ctaButtonLabel: { default: "Open" },
+        },
+      ],
+    });
+    const withCta = <T extends { blocks: unknown[] }>(survey: T, buttonUrl: string, status?: string): T => ({
+      ...survey,
+      ...(status ? { status } : {}),
+      blocks: [...survey.blocks, ctaBlock(buttonUrl)],
+    });
+
+    test("keeps an unchanged stored URL on an unrelated save", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce(withCta(mockSurveyOutput, "mailto:support") as never);
+      prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
+
+      await updateSurvey({ ...withCta(updateSurveyInput, "mailto:support"), name: "Renamed" });
+
+      expect(prisma.survey.update).toHaveBeenCalled();
+    });
+
+    test("refuses a changed URL", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce(withCta(mockSurveyOutput, "mailto:support") as never);
+
+      await expect(updateSurvey(withCta(updateSurveyInput, "mailto:help"))).rejects.toThrow(
+        expect.objectContaining({ name: "ValidationError", message: expect.stringContaining("buttonUrl") })
+      );
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+    });
+
+    test("refuses publishing a draft that holds one", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce(
+        withCta(mockSurveyOutput, "mailto:support", "draft") as never
+      );
+
+      await expect(updateSurvey(withCta(updateSurveyInput, "mailto:support"))).rejects.toThrow(
+        expect.objectContaining({ name: "ValidationError", message: expect.stringContaining("buttonUrl") })
+      );
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe("reserved names for newly declared fields", () => {
     test("rejects a save that ADDS a hidden field named after a reserved field, and does not write", async () => {
       vi.mocked(prisma.survey.findUnique, { partial: true, deep: true }).mockResolvedValueOnce({

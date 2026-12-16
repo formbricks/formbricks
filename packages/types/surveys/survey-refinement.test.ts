@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SURVEY_FLOW_FIXTURE_IDS, surveyFlowFixture } from "./test-fixtures/survey-flow-fixture";
-import { type TSurvey, TSurveyQuestionTypeEnum, ZSurvey } from "./types";
+import { type TSurvey, TSurveyQuestionTypeEnum, ZSurvey, getStoredCtaUrlCheck, getZSurvey } from "./types";
 
 /**
  * The survey-level checks of `surveyRefinement` outside logic: the model, block and element labels
@@ -141,6 +141,58 @@ describe("survey refinement (blocks model)", () => {
       "buttonUrl",
       (where) => `Element ${where}: tel: link must include a valid phone number`
     );
+  });
+
+  describe("a CTA URL the stored survey already holds (ENG-2586)", () => {
+    const withCtaUrl = (buttonUrl: string, status: TSurvey["status"] = "inProgress") =>
+      fixtureWith((s) => {
+        s.status = status;
+        const { element } = locate(s, "learn_more");
+        element.buttonExternal = true;
+        element.ctaButtonLabel = i18n("Read more");
+        element.buttonUrl = buttonUrl;
+      });
+    const issuesAgainst = (survey: TSurvey, stored: TSurvey) =>
+      (
+        getZSurvey({ isStoredCtaUrl: getStoredCtaUrlCheck(stored, survey.status) }).safeParse(survey).error
+          ?.issues ?? []
+      ).map(({ path }) => path.join("."));
+    const urlPath = () => {
+      const { blockIndex, elementIndex } = locate(surveyFlowFixture, "learn_more");
+      return `blocks.${String(blockIndex)}.elements.${String(elementIndex)}.buttonUrl`;
+    };
+
+    test("keeps an unchanged stored URL that fails today's format check", () => {
+      const stored = withCtaUrl("mailto:support");
+      expect(issuesAgainst(withCtaUrl("mailto:support"), stored)).toEqual([]);
+    });
+
+    test("refuses a changed URL", () => {
+      const stored = withCtaUrl("mailto:support");
+      expect(issuesAgainst(withCtaUrl("mailto:help"), stored)).toContain(urlPath());
+    });
+
+    test("refuses the stored URL moved onto another element", () => {
+      const stored = withCtaUrl("mailto:support");
+      const survey = withCtaUrl("mailto:support");
+      locate(survey, "learn_more").element.id = "learn_more_copy";
+      expect(issuesAgainst(survey, stored)).toContain(urlPath());
+    });
+
+    test("refuses it when the save publishes a draft", () => {
+      const stored = withCtaUrl("mailto:support", "draft");
+      expect(issuesAgainst(withCtaUrl("mailto:support", "inProgress"), stored)).toContain(urlPath());
+    });
+
+    test("keeps it on a draft saved as a draft", () => {
+      const stored = withCtaUrl("mailto:support", "draft");
+      expect(issuesAgainst(withCtaUrl("mailto:support", "draft"), stored)).toEqual([]);
+    });
+
+    test("still refuses an unsafe scheme the stored survey holds", () => {
+      const stored = withCtaUrl("javascript:alert(1)");
+      expect(issuesAgainst(withCtaUrl("javascript:alert(1)"), stored)).toContain(urlPath());
+    });
   });
 
   describe("Maximum ranked (ENG-7428)", () => {

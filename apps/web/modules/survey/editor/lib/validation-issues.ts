@@ -1,6 +1,6 @@
 import { TFunction } from "i18next";
 import { ZSegmentFilters } from "@formbricks/types/segment";
-import { TSurvey, TSurveyStatus } from "@formbricks/types/surveys/types";
+import { TSurvey, TSurveyStatus, getStoredCtaUrlCheck } from "@formbricks/types/surveys/types";
 import { getElementsWithEmptyFallbackValue } from "@/lib/utils/recall";
 import { type TPublishedLockContext, getOptionTextLockIssues } from "./option-text-lock-issues";
 import { hasValidSurveyClosedMessageHeading, isMissingRequiredTrigger } from "./validation";
@@ -126,7 +126,14 @@ export const collectEditorIssues = (context: TCollectIssuesContext, t: TFunction
 
   if (context.isCustomCssBlocking) issues.push(getCustomCssIssue(t));
 
-  issues.push(...getSchemaIssues(context.survey, t, context.locale), ...getSurveyRuleIssues(context, t));
+  // The CTA URLs the server already stores may stay, unless the save publishes a draft (ENG-2586).
+  const isStoredCtaUrl = context.publishedLock
+    ? getStoredCtaUrlCheck(context.publishedLock.storedSurvey, context.targetStatus)
+    : undefined;
+  issues.push(
+    ...getSchemaIssues(context.survey, t, context.locale, isStoredCtaUrl),
+    ...getSurveyRuleIssues(context, t)
+  );
   if (context.publishedLock) {
     issues.push(...getOptionTextLockIssues(context.survey, context.publishedLock, t, context.locale));
   }
