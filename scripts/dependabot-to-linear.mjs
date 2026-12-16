@@ -221,7 +221,8 @@ async function createBackportTicket(linearKey, group, parent, labelCache) {
   // Hazel's labels: the line's `backport-X.Y`, `security` and the severity. A missing one is left out.
   const names = [backportLabelFor(group.branch), "security", severity[0].toUpperCase() + severity.slice(1)];
   const { ids: labelIds, missing } = await findLabelIds(linearKey, names, labelCache);
-  if (missing.length) console.log(`       ${title}: no ${missing.join(", ")} label in Linear; left out`);
+  if (missing.length)
+    console.log(`       ${title}: left out labels missing in Linear: ${missing.join(", ")}`);
   if (!parent)
     console.log(`warn   ${title}: no Dependabot ticket to hang it under; created without a parent`);
   const alertNumbers = group.holds.map((held) => held.alert.number).sort((a, b) => a - b);
