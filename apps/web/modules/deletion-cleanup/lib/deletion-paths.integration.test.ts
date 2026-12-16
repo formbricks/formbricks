@@ -89,6 +89,22 @@ const createResponse = async (surveyId: string, data: Record<string, unknown> = 
     .create({ data: { surveyId, finished: true, data }, select: { id: true } })
     .then(({ id }) => id);
 
+/** Wait until another backend is blocked on a lock while running a statement containing `queryText`. */
+const waitForLockWait = async (queryText: string) => {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const [{ waiting }] = await prisma.$queryRaw<{ waiting: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM pg_stat_activity
+        WHERE wait_event_type = 'Lock' AND pid <> pg_backend_pid() AND position(${queryText} in query) > 0
+      ) AS "waiting"
+    `;
+    if (waiting) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`No backend waited on a lock running "${queryText}"`);
+};
+
 const cleanupRows = () =>
   prisma.deletionCleanup.findMany({ orderBy: [{ kind: "asc" }, { surveyId: "asc" }, { id: "asc" }] });
 
@@ -389,7 +405,9 @@ describe("survey reset (real Postgres)", () => {
 
     const reset = deleteResponsesAndDisplaysForSurvey(surveyId);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // Commit the move only once the reset's first batch waits on the moved row; committed earlier, the
+      // reset would simply read the new createdAt and the test could no longer fail.
+      await waitForLockWait('DELETE FROM "Response"');
     } finally {
       releaseUpdate();
     }
