@@ -142,6 +142,16 @@ export function reopensCanceled(issue, finding) {
   return [...finding.findingIds].some((id) => !listed.has(id));
 }
 
+// The update an existing finding ticket needs, or null when it needs none. A done ticket whose finding is
+// back reopens; a canceled one only for a new finding (see reopensCanceled).
+export function plannedUpdate(issue, finding, body) {
+  if (issue.state.type === "canceled" && !reopensCanceled(issue, finding)) return null;
+  const input = { description: body, priority: finding.priority };
+  if (["completed", "canceled"].includes(issue.state.type)) input.stateId = LINEAR_BACKLOG_STATE_ID;
+  if (issue.description === body && issue.priority === input.priority && !input.stateId) return null;
+  return input;
+}
+
 export function reconciliation(repo, inventory, results, existing) {
   const validInventory =
     inventory.length > 0 && new Set(inventory.map((e) => e.image)).size === inventory.length;
@@ -241,8 +251,7 @@ function readScanResults(inventory, directory) {
   return results;
 }
 
-// Creates the finding's ticket, or updates it when anything changed. A done ticket whose finding is back
-// reopens; a canceled one only for a new finding (see reopensCanceled).
+// Creates the finding's ticket, or applies plannedUpdate to it.
 async function upsertFindingIssue(apiKey, repo, issue, finding) {
   const body = description(repo, finding);
   if (!issue) {
@@ -255,10 +264,8 @@ async function upsertFindingIssue(apiKey, repo, issue, finding) {
     });
     return;
   }
-  if (issue.state.type === "canceled" && !reopensCanceled(issue, finding)) return;
-  const input = { description: body, priority: finding.priority };
-  if (["completed", "canceled"].includes(issue.state.type)) input.stateId = LINEAR_BACKLOG_STATE_ID;
-  if (issue.description === body && issue.priority === input.priority && !input.stateId) return;
+  const input = plannedUpdate(issue, finding, body);
+  if (!input) return;
   const data = await linearRequest(
     apiKey,
     `mutation UpdateContainerIssue($id: String!, $input: IssueUpdateInput!) {

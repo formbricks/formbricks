@@ -59,7 +59,8 @@ Suppression is deliberately not applied to this monitoring scan; temporary build
 not hide findings from triage. A ticket marked done reopens when its finding is still present. A canceled
 ticket is a person's decision, so the sync leaves it alone, description included: it reopens only when the
 image gains a critical/high finding (CVE, package and type) that the canceled description doesn't list.
-Canceled scan-failure tickets stay canceled.
+Canceled scan-failure tickets stay canceled. A canceled description that can't be read back (edited
+by hand, or empty) counts every current finding as new, so the ticket reopens rather than hiding one.
 
 Uses the existing `LINEAR_API_KEY` (or `LINEAR_ACCESS_KEY`) with issue read/write permissions.
 `GITHUB_TOKEN` needs package read only for the scanning job. No additional GitHub alert token is needed.

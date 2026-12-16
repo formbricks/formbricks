@@ -5,7 +5,14 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { collectImages, composeDefault, inventory } from "./inventory.mjs";
 import { imageRepository, normalizeReport, selectPlatforms } from "./scan.mjs";
-import { description, findings, listedFindings, reconciliation, reopensCanceled } from "./sync.mjs";
+import {
+  description,
+  findings,
+  listedFindings,
+  plannedUpdate,
+  reconciliation,
+  reopensCanceled,
+} from "./sync.mjs";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const vulnerability = {
@@ -204,6 +211,37 @@ describe("Linear reconciliation", () => {
     expect(reopensCanceled(canceled, [...findings(repo, [newVersionOrTag]).values()][0])).toBe(false);
     const [failure] = findings(repo, [{ ...result(), scans: [], errors: ["manifest not found"] }]).values();
     expect(reopensCanceled({ ...canceled, description: description(repo, failure) }, failure)).toBe(false);
+  });
+
+  test("updates a canceled ticket only to reopen it for a new finding, and always reopens a done one", () => {
+    const backlog = "74fa7d3b-6dba-4dbb-b88a-2febcb0b35bf";
+    const [ticket] = findings(repo, [result()]).values();
+    const body = description(repo, ticket);
+    const at = (type: string, text = body) => ({ ...existing[0], description: text, state: { type } });
+    const [grown] = findings(repo, [
+      result("example/server:1", [
+        vulnerability,
+        { ...vulnerability, VulnerabilityID: "CVE-2026-9999", PkgName: "zlib", Severity: "HIGH" },
+      ]),
+    ]).values();
+    const grownBody = description(repo, grown);
+    // Canceled with the same findings: no write at all, even when the scanned digests changed.
+    expect(plannedUpdate(at("canceled"), ticket, `${body}\n`)).toBeNull();
+    expect(plannedUpdate(at("canceled"), grown, grownBody)).toEqual({
+      description: grownBody,
+      priority: grown.priority,
+      stateId: backlog,
+    });
+    expect(plannedUpdate(at("completed"), ticket, body)).toEqual({
+      description: body,
+      priority: ticket.priority,
+      stateId: backlog,
+    });
+    expect(plannedUpdate({ ...at("started"), priority: ticket.priority }, ticket, body)).toBeNull();
+    expect(plannedUpdate(at("started"), grown, grownBody)).toEqual({
+      description: grownBody,
+      priority: grown.priority,
+    });
   });
 
   test("only closes a disappeared finding after a complete successful inventory", () => {
