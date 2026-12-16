@@ -201,7 +201,8 @@ const TODO = { name: "Todo", type: "unstarted" };
 /**
  * Creates the package's backport sub-ticket for the line in the shape Hazel gives one at triage:
  * `Backport to release/X.Y: <parent title>`, in Todo, size S, labelled `backport-X.Y`, `security` and the
- * severity, under a Dependabot ticket of the package, and listing the alerts it covers. One request, so a
+ * severity, under a Dependabot ticket of the package, and listing the alerts it covers. Its priority is the
+ * parent's, which Hazel sets from our own rating; the upstream severity stands in when the parent has none. One request, so a
  * failure leaves no half-created ticket; the next run finds a created one under its parent and never
  * creates a second. Without any Dependabot ticket (all archived) the package stands in for the parent
  * title, and the sub-ticket has no parent.
@@ -213,11 +214,13 @@ async function createBackportTicket(linearKey, group, parent, labelCache) {
   const where = `${group.pkg} ${hold.versions.join(", ")} on ${group.branch}`;
   const under = parent ? ` under ${parent.identifier}` : "";
   const parentRef = parent ? { id: parent.id } : null;
+  const severity = alert.security_vulnerability.severity;
+  // Linear reports "no priority" as 0, so `||` and not `??`.
+  const priority = parent?.priority || (PRIORITY_BY_SEVERITY[severity] ?? 3);
   if (DRY_RUN) {
-    console.log(`would create backport ${title}${under} (${where})`);
+    console.log(`would create backport ${title}${under} [priority ${priority}] (${where})`);
     return { id: null, identifier: "(new)", title, description: "", state: TODO, parent: parentRef };
   }
-  const severity = alert.security_vulnerability.severity;
   // Hazel's labels: the line's `backport-X.Y`, `security` and the severity. A missing one is left out.
   const names = [backportLabelFor(group.branch), "security", severity[0].toUpperCase() + severity.slice(1)];
   const { ids: labelIds, missing } = await findLabelIds(linearKey, names, labelCache);
@@ -229,8 +232,7 @@ async function createBackportTicket(linearKey, group, parent, labelCache) {
   const result = await createIssue(linearKey, {
     title,
     description: backportDescription(alert, hold, parent, alertNumbers),
-    // The parent's priority is Hazel's, from our own rating; upstream severity only stands in without one.
-    priority: parent?.priority || (PRIORITY_BY_SEVERITY[severity] ?? 3),
+    priority,
     stateId: LINEAR_TODO_STATE_ID,
     labelIds,
     parentId: parent?.id,

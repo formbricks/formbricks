@@ -75,6 +75,7 @@ const ticket = (number: number, state = OPEN): Ticket => ({
   identifier: `ENG-${number}`,
   url: `https://linear.app/formbricks/issue/ENG-${number}`,
   title: `[Dependabot #${number}] cross-spawn — ReDoS`,
+  priority: 0,
   state,
 });
 const hazelTitle = (number: number) => `Backport to release/6.2: [Dependabot #${number}] cross-spawn — ReDoS`;
@@ -209,14 +210,26 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(created(mutations)[0]).toMatchObject({ parentId: "issue-1005", priority: 2 });
   });
 
+  test("a parent with no priority (0) leaves the backport the upstream severity's", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) } });
+
+    await reconcile([alert()]);
+
+    expect(created(mutations)[0]).toMatchObject({ parentId: "issue-1005", priority: 1 });
+  });
+
   test("a closed ticket still gets the backport sub-ticket, and is not reopened", async () => {
-    const mutations = stubLinear({ tickets: { 1005: ticket(1005, DONE) } });
+    const mutations = stubLinear({ tickets: { 1005: { ...ticket(1005, DONE), priority: 3 } } });
 
     const counts = await reconcile([alert()]);
 
     expect(counts).toEqual({ ...newCounts(), backportsOpened: 1 });
     expect(mutations.map((m) => m.name)).toEqual(["CreateIssue"]);
-    expect(created(mutations)[0]).toMatchObject({ parentId: "issue-1005", stateId: LINEAR_TODO_STATE_ID });
+    expect(created(mutations)[0]).toMatchObject({
+      parentId: "issue-1005",
+      stateId: LINEAR_TODO_STATE_ID,
+      priority: 3,
+    });
   });
 
   test("several alerts on one package get one sub-ticket, under the open ticket of the most severe", async () => {
@@ -350,6 +363,7 @@ describe("reconcileResolved with Linear stubbed", () => {
     const [input] = created(mutations);
     expect(input.title).toBe("Backport to release/6.2: cross-spawn");
     expect(input).not.toHaveProperty("parentId");
+    expect(input.priority).toBe(1);
   });
 
   test("a backport Hazel or a person canceled under the ticket is not recreated, and the ticket closes", async () => {
