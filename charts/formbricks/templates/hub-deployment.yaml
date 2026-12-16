@@ -375,6 +375,10 @@ spec:
               value: {{ .Values.hub.migration.waitForFormbricksMigration.missingJobMaxAttempts | quote }}
             - name: FORMBRICKS_MIGRATION_WAIT_INTERVAL_SECONDS
               value: {{ .Values.hub.migration.waitForFormbricksMigration.intervalSeconds | quote }}
+          {{- with .Values.migration.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.migration.resources }}
           resources:
             {{- toYaml .Values.migration.resources | nindent 12 }}
@@ -456,7 +460,15 @@ spec:
               port: 8080
             failureThreshold: 30
             periodSeconds: 10
-      {{- with .Values.hub.extraVolumes }}
+      {{- $migrationWaitEnabled := and (ne .Values.upgrade.mode "online") .Values.migration.enabled .Values.hub.migration.waitForFormbricksMigration.enabled }}
+      {{- if or .Values.hub.extraVolumes (and $migrationWaitEnabled .Values.migration.extraVolumes) }}
       volumes:
+        {{- with .Values.hub.extraVolumes }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $migrationWaitEnabled }}
+        {{- with .Values.migration.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- end }}
       {{- end }}
