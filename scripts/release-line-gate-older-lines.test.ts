@@ -128,5 +128,3 @@ describe("older supported lines list", () => {
     expect(supportedOlderLines(lines, new Date("2099-01-01T00:00:00Z"))).toEqual(["release/9.9"]);
   });
 });
-
-// ---- many repositories ----

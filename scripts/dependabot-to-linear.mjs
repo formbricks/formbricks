@@ -273,9 +273,8 @@ async function closeResolvedTicket(linearKey, alert, ticket, ctx) {
  * The reconcile pass for one repository. It runs after the create pass, so a failure while loading the
  * release line, the ticket index or the backport tickets never stops new alerts from being ticketed. On
  * that failure nothing is closed: closing unchecked is what the gate exists to stop. Backports are synced
- * first, one per package, then each resolved alert's ticket is closed or held. The ticket index is read
- * here, after the create pass, so a ticket closed meanwhile is seen closed. `loadBackports` shares one read
- * of the backport tickets across repositories.
+ * first, one per package, then each resolved alert's ticket is closed or held. `tickets` is the index the
+ * create pass read; `loadBackports` shares one read of the backport tickets across repositories.
  */
 async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, options = {}) {
   const { config = REPOSITORIES[0], dryRun = false } = options;
@@ -286,7 +285,7 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, op
   try {
     releaseLine = await loadLine();
     backports = await (options.loadBackports ?? (() => loadBackportTickets(linearKey)))();
-    index = await loadTicketIndex(linearKey, ticketStemFor(config));
+    index = options.tickets ?? (await loadTicketIndex(linearKey, ticketStemFor(config)));
   } catch (err) {
     counts.failed += 1;
     console.error(`error  ${config.repo} reconcile: ${err.message}; skipping the reconcile pass`);
@@ -409,6 +408,7 @@ async function syncRepository(config, linearKey, ghToken, options = {}) {
     }
     await reconcileResolved(linearKey, resolvedAlerts, releaseLineLoader(config, now), counts, {
       config,
+      tickets,
       dryRun,
       loadBackports,
     });
@@ -426,7 +426,12 @@ const formatCounts = (c) =>
 async function syncAll(repositories, linearKey, ghToken, options = {}) {
   const total = emptyCounts();
   let backports;
-  const loadBackports = () => (backports ??= loadBackportTickets(linearKey));
+  // A failed read is not cached: one Linear error costs one repository's reconcile pass.
+  const loadBackports = () =>
+    (backports ??= loadBackportTickets(linearKey).catch((err) => {
+      backports = undefined;
+      throw err;
+    }));
   const shared = { ...options, loadBackports };
   for (const config of repositories) {
     let counts;

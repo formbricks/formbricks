@@ -16,7 +16,12 @@ import {
   ticket,
   withOlder,
 } from "./dependabot-to-linear.fixtures";
-import { LINEAR_TODO_STATE_ID, loadTicketIndex, reconcileResolved } from "./dependabot-to-linear.mjs";
+import {
+  LINEAR_TODO_STATE_ID,
+  fetchAllAlerts,
+  loadTicketIndex,
+  reconcileResolved,
+} from "./dependabot-to-linear.mjs";
 
 describe("reconcileResolved with Linear stubbed", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -396,6 +401,30 @@ describe("reconcileResolved with Linear stubbed", () => {
       lines.some((line) => line.startsWith("would create backport") && line.includes("[priority 1]"))
     ).toBe(true);
     expect(lines.some((line) => line.startsWith("would close [Dependabot #1009]"))).toBe(true);
+  });
+
+  test("an alert walk whose Link header never ends stops at the page cap", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response("[]", {
+          headers: {
+            link: '<https://api.github.com/repos/formbricks/hub/dependabot/alerts?page=2>; rel="next"',
+          },
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchAllAlerts("formbricks/hub", "token")).rejects.toThrow("more than 100 pages");
+    expect(fetchMock).toHaveBeenCalledTimes(100);
+  });
+
+  test("a ticket index whose cursor never ends stops at the page cap", async () => {
+    const fetchMock = vi.fn(async () =>
+      json({ data: { issues: { nodes: [], pageInfo: { hasNextPage: true, endCursor: "same" } } } })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(loadTicketIndex("lin", "[Dependabot #")).rejects.toThrow("more than 100 pages");
+    expect(fetchMock).toHaveBeenCalledTimes(100);
   });
 
   test("of several tickets for one alert, the index keeps an open one, then the newest", async () => {

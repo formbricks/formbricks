@@ -245,17 +245,6 @@ describe("syncing every repository", () => {
     await expect(fetchAllAlerts("formbricks/hub", "token")).rejects.toThrow("non-GitHub-API link");
   });
 
-  test("an alert walk whose Link header never ends stops at the page cap", async () => {
-    const fetchMock = vi.fn(async () =>
-      json([], 200, {
-        link: '<https://api.github.com/repos/formbricks/hub/dependabot/alerts?page=2>; rel="next"',
-      })
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(fetchAllAlerts("formbricks/hub", "token")).rejects.toThrow("more than 100 pages");
-    expect(fetchMock).toHaveBeenCalledTimes(100);
-  });
-
   test("syncAll reads the backport tickets once for every repository", async () => {
     const linear = linearWith(["[Dependabot hub#7] ws — x", "[Dependabot ee#8] ws — y"]);
     const backportReads: string[] = [];
@@ -284,6 +273,39 @@ describe("syncing every repository", () => {
     log.mockRestore();
     expect(total).toMatchObject({ closed: 2, failed: 0 });
     expect(backportReads).toHaveLength(1);
+  });
+
+  test("a failed backport read costs that repository's reconcile pass only", async () => {
+    const linear = linearWith(["[Dependabot hub#7] ws — x", "[Dependabot ee#8] ws — y"]);
+    let reads = 0;
+    const inner = linear.fetchLinear;
+    linear.fetchLinear = async (init: RequestInit) => {
+      const { query } = JSON.parse(init.body as string);
+      if (query.includes("query BackportTickets") && reads++ === 0) {
+        return json({ errors: [{ message: "backports boom" }] });
+      }
+      if (query.includes("query TeamStates")) {
+        return json({
+          data: { team: { states: { nodes: [{ id: "d", name: "Done", type: "completed" }] } } },
+        });
+      }
+      if (query.includes("mutation SetIssueState")) {
+        return json({ data: { issueUpdate: { success: true, issue: { identifier: "ENG-1", url: "u" } } } });
+      }
+      return inner(init);
+    };
+    stub(
+      { "formbricks/hub": [dependabotAlert(7, "fixed")], "formbricks/ee": [dependabotAlert(8, "fixed")] },
+      linear
+    );
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const total = await syncAll([config("formbricks/hub"), config("formbricks/ee")], "lin", "gh");
+
+    vi.restoreAllMocks();
+    expect(total).toMatchObject({ closed: 1, failed: 1 });
+    expect(reads).toBe(2);
   });
 
   // One fixed alert on a gated repository whose release branches all still resolve ws 7.5.0.
