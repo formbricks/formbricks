@@ -44,7 +44,6 @@ icon: "arrow-up-right-dots"
 | One-click | Use `./formbricks.sh update`. Don't run `./formbricks.sh install` on an existing instance: it writes new secrets, and every user with two-factor authentication is locked out. |
 | Docker Compose and one-click | Set the `cube` service's image to `ghcr.io/formbricks/cube:1.8.35-2` and use the 6.3 Cube model files. See [bundled image versions](/self-hosting/upgrade/versions/6.3-runtime#bundled-image-versions). |
 | Plain Docker or Docker Compose with workflows that call slow targets | Set `stop_grace_period: 40s` on the Formbricks service. See [workflows](/self-hosting/upgrade/versions/6.3-workflows#before-you-upgrade). |
-| Kubernetes with `envoyRedis.enabled: true` | Rewrite the `envoyRedis` values for the official Valkey chart, and point Envoy at the new Service: `formbricks-envoy-redis-master` is gone. `helm upgrade` stops on the old values it knows. See [Envoy rate-limit backend](/self-hosting/upgrade/versions/envoy-valkey). |
 | Kubernetes with `upgrade.mode: online` | Set `upgrade.mode: maintenance` for this upgrade. Online mode refuses 6.2 → 6.3. |
 | Kubernetes with a preparation Job saved from an earlier guide | Use the 6.3 [preparation Job](/self-hosting/upgrade/prepare#helm-and-gitops). It reads `ENCRYPTION_KEY` and the auth secret from the app's Secret. |
 | Bundled Valkey | Back up the Valkey volume before the image changes to 9.2.2. See [bundled image versions](/self-hosting/upgrade/versions/6.3-runtime#bundled-image-versions). |
@@ -191,7 +190,6 @@ ship without a major release.
 - [Dashboard access control](/self-hosting/upgrade/versions/dashboard-access-control)
 - [MCP access per organization and workspace](/self-hosting/upgrade/versions/mcp-access)
 - [Session-cookie writes need the Formbricks app](/self-hosting/upgrade/versions/session-cookie-writes)
-- [Envoy rate-limit backend: Bitnami Redis to Valkey](/self-hosting/upgrade/versions/envoy-valkey)
 
 New optional settings in 6.3 are listed in [runtime changes](/self-hosting/upgrade/versions/6.3-runtime#new-optional-settings).
 

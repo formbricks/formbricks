@@ -13,7 +13,7 @@
 {{- fail "When overriding envoyRedis.fullnameOverride, also set envoy.config.envoyGateway.rateLimit.backend.redis.url to match the Valkey service name" -}}
 {{- end -}}
 
-{{- /* The bundled backend was Bitnami's Redis chart until 6.3. Its values and its `-master` Service are gone;
+{{- /* The bundled backend was Bitnami's Redis chart until 6.4. Its values and its `-master` Service are gone;
        Helm would drop the old keys without a word and Envoy would keep dialling a Service that no longer exists. */ -}}
 {{- if .Values.envoyRedis.enabled -}}
 {{- $upgradeGuide := "Rewrite the envoyRedis values: see https://formbricks.com/docs/self-hosting/upgrade/versions/envoy-valkey" -}}
