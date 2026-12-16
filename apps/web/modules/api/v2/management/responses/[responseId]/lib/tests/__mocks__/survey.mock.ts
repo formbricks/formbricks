@@ -27,7 +27,7 @@ export const survey: Pick<Survey, "id" | "questions" | "blocks"> = {
           headline: { default: "Question Text", de: "Fragetext" },
           required: false,
           inputType: "text",
-          charLimit: 1000,
+          charLimit: { enabled: true, max: 1000 },
           subheader: { default: "" },
           placeholder: { default: "" },
         },

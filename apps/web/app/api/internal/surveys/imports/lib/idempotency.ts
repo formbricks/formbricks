@@ -130,7 +130,10 @@ export const claimSurveyImportIdempotencyKey = async ({
     // Twice at most: a record can expire between the failed claim and the read.
     for (let attempt = 0; attempt < 2; attempt++) {
       const claimed = await cache.runRedisOperation((redis) => {
-        pendingClaim = redis.set(key, inFlight, { NX: true, PX: SURVEY_IMPORT_IDEMPOTENCY_IN_FLIGHT_MS });
+        pendingClaim = redis.set(key, inFlight, {
+          condition: "NX",
+          expiration: { type: "PX", value: SURVEY_IMPORT_IDEMPOTENCY_IN_FLIGHT_MS },
+        });
         return pendingClaim;
       });
       if (claimed === "OK") {

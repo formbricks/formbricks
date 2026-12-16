@@ -1,6 +1,12 @@
 import type { TRendererCustomCss } from "./custom-css";
 import type { TJsFileUploadParams, TJsWorkspaceStateSurvey } from "./js";
-import type { TResponseData, TResponseHiddenFieldValue, TResponseTtc, TResponseUpdate } from "./responses";
+import type {
+  TResponseChoiceIds,
+  TResponseData,
+  TResponseHiddenFieldValue,
+  TResponseTtc,
+  TResponseUpdate,
+} from "./responses";
 import type { TVisitSnapshot } from "./show-conditions";
 import type { TUploadFileConfig } from "./storage";
 import type { TSurveyStyling } from "./surveys/types";
@@ -21,6 +27,8 @@ export type TSurveyAppearance = "light" | "dark" | "system";
 export type TSurveyContinuedResponse = {
   id: string;
   data: TResponseData;
+  /** Collected identity for the answers being continued; absence remains unknown. */
+  choiceIds?: TResponseChoiceIds;
   ttc: TResponseTtc;
   /** The language code the response was started in, as the response stores it. */
   language: string | null;

@@ -30,6 +30,18 @@ its identifiers are not in `fixtures.json` it runs against a generated cuid2 and
 403 — still a real contract check, just a shallower one. To exercise it against real data, add the
 resource in `packages/database/src/scripts/seed-contract-fixtures.ts`.
 
+The `V3 Taxonomy` operations require Hub and are excluded from this app-only job, which has no
+feedback store. Their public route runs with a real workspace API key, PostgreSQL and SpiceDB in
+`apps/web/app/api/v3/taxonomy/lib/assignment-operations.integration.test.ts`; real OAuth/MCP dispatch
+runs in `apps/web/modules/mcp/taxonomy-tools.integration.test.ts`. Both use a loopback Hub receiver
+at the external service boundary and parse successful responses through the generated public
+schema. Topic-tree reads also run through the real API-key wrapper in
+`apps/web/app/api/v3/taxonomy/lib/topic-operations.integration.test.ts` and the OAuth/MCP suite above,
+using Hub's bare response shape, generated flat metadata contracts and current dataset permissions.
+The Hub's native suite separately covers the tenant-scoped assignment query, current paths,
+plural matches and processing states. These checks do not establish live-provider quality or load
+acceptance.
+
 ## Running it locally
 
 Against a dev stack (`pnpm db:up`, app on `localhost:3000`):
@@ -64,8 +76,10 @@ Three things to know before reading the result:
   `contact-attribute-keys` and `segments` (the Contacts entitlement), are entitlement-gated. Without
   `ENTERPRISE_LICENSE_KEY` they answer a documented 403, so the run stays green but tests those
   operations shallowly. A licence is necessary but not sufficient: it also has to _grant_ the
-  feature. CI's key grants `contacts` and not `workflows` (ENG-2553), so the 13 workflow operations
-  are shallow there too — the job's post-boot probe says which state you are in on every run.
+  feature. Trusted CI uses the staging `DEVELOPMENT_LICENSE_KEY` when configured and supported
+  by the checked-out app. The Workflows probe then requires HTTP 200. Older heads and runs
+  without that secret use the existing `ENTERPRISE_LICENSE_KEY` when available (ENG-2553).
+  In this fallback mode and on forks, a Workflows 403 produces a warning.
 - **Chart and dashboard endpoints need the Dashboards feature.** `db:seed:contract` seeds a Feedback
   Dataset assigned to the seed workspace, charts, dashboards and widgets — one disposable victim per
   mutating operation, with layouts and the save's `expectedUpdatedAt` pinned so each answers its success
@@ -75,12 +89,10 @@ Three things to know before reading the result:
   pinned Cube image, and `db:seed:contract` then writes NPS rows for the fixture dataset. Without Cube
   those three answer a 502, which fails the run like any other server error. The job's post-boot probe
   says whether Dashboards is granted on every run.
-- **Creatives endpoints need a licence with `creatives`.** Without it the fixture workspace, which
-  has seeded creatives, is in wind-down: list, get, stats and delete still run against real data, a
-  `PATCH` that only pauses or closes runs too, as does the survey-wide pause
-  (`/api/v3/creatives/pause`, on a fixture survey of its own), and create, other patches, archive,
-  restore and duplicate answer the documented 403 `creatives_not_entitled`. No fixture change is needed
-  either way.
+- **Creatives endpoints need a licence with `creatives`.** Without it every Creatives operation,
+  the survey-wide pause (`/api/v3/creatives/pause`) included, answers the documented 403
+  `creatives_not_entitled`, although the fixture workspace has seeded creatives. No fixture change is
+  needed either way.
 - **The four `/tags` operations are session-only** (`auth: "session"`, and the spec declares only
   `sessionAuth`), so an API key gets a documented 401 before any handler runs. They are checked
   against that 401, which is a real assertion that they stay session-only — but no tag fixtures

@@ -23,7 +23,7 @@ vi.mock("@/modules/ee/billing/lib/organization-billing", () => ({
 
 // Mock transformPrismaSurvey
 vi.mock("@/modules/survey/lib/utils", () => ({
-  transformPrismaSurvey: vi.fn((survey) => survey),
+  transformPrismaSurvey: vi.fn(<T>(survey: T) => survey),
 }));
 
 describe("Survey Library Tests", () => {

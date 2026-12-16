@@ -10,7 +10,8 @@ import {
   TIntegrationGoogleSheets,
   TIntegrationGoogleSheetsConfigData,
 } from "@formbricks/types/integration/google-sheet";
-import { TSurvey, TSurveyQuestionId } from "@formbricks/types/surveys/types";
+import { TSurveyElementId } from "@formbricks/types/surveys/elements";
+import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import {
   constructGoogleSheetsUrl,
@@ -215,7 +216,7 @@ export const AddIntegrationModal = ({
     }
   };
 
-  const handleCheckboxChange = (questionId: TSurveyQuestionId) => {
+  const handleCheckboxChange = (questionId: TSurveyElementId) => {
     setSelectedElements((prevValues) =>
       prevValues.includes(questionId)
         ? prevValues.filter((value) => value !== questionId)
@@ -361,7 +362,7 @@ export const AddIntegrationModal = ({
             ) : (
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => {
                   setOpen(false);
                   resetForm();
@@ -371,7 +372,7 @@ export const AddIntegrationModal = ({
             )}
             <Button type="submit" loading={isLinkingSheet}>
               {selectedIntegration
-                ? t("common.update")
+                ? t("common.save")
                 : t("workspace.integrations.google_sheets.link_google_sheet")}
             </Button>
           </DialogFooter>

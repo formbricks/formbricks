@@ -1,10 +1,10 @@
 "use client";
 
-import { TSurveyRatingQuestion } from "@formbricks/types/surveys/types";
+import { TSurveyRatingElement } from "@formbricks/types/surveys/elements";
 import { RatingResponse } from "@/modules/ui/components/rating-response";
 
 interface RatingScaleLegendProps {
-  readonly scale: TSurveyRatingQuestion["scale"];
+  readonly scale: TSurveyRatingElement["scale"];
   readonly range: number;
 }
 

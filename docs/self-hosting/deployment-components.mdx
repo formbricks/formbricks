@@ -37,6 +37,9 @@ Sources: [Compose](https://github.com/formbricks/formbricks/blob/stable/docker/d
 [one-click installer](https://github.com/formbricks/formbricks/blob/stable/docker/formbricks.sh), and
 [Helm values](https://github.com/formbricks/formbricks/blob/stable/charts/formbricks/values.yaml).
 
+The Formbricks and Cube images are signed. To check a signature before you deploy, see
+[Verify release signatures](/self-hosting/advanced/verify-release-signatures).
+
 <Info>
   `latest` is a moving tag. Keep the versions selected by your deployment files when mirroring images;
   PostgreSQL major versions and other dependencies must remain compatible with your release.
@@ -142,7 +145,7 @@ architecture and GPU requirements; model files are downloaded separately.
 Follow the [Docker](/self-hosting/setup/docker), [one-click](/self-hosting/setup/one-click) or
 [Kubernetes](/self-hosting/setup/kubernetes) guide for setup. Configure optional
 [AI services](/self-hosting/configuration/ai-features) and an
-[Enterprise license](/self-hosting/advanced/license) before using Enterprise features.
+[license key](/self-hosting/advanced/license) before using licensed features.
 
 See [components and ownership](/self-hosting/operate/components) for operating responsibilities,
 bootstrap credentials and recording your deployed inventory.

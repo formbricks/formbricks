@@ -1,12 +1,14 @@
 import { v4 as uuidv4 } from "uuid";
 import type {
   TBillingCheckoutSessionBody,
+  TBillingExtraWorkspacesBody,
   TBillingPlanChangeBody,
   TBillingPlanWaitBody,
   TBillingSetupCheckoutSessionBody,
   TBillingUpgradeChargePreviewQuery,
 } from "@/app/api/internal/organizations/[organizationId]/billing/schemas";
 import type {
+  TBillingExtraWorkspacesResource,
   TBillingPaymentMethodWaitResource,
   TBillingPlanChangeResource,
   TBillingPlanWaitResource,
@@ -53,11 +55,12 @@ const writeIntent = async <T>(
   organizationId: string,
   resource: string,
   body: unknown,
-  intentKey: string
+  intentKey: string,
+  method: "POST" | "PUT" = "POST"
 ): Promise<T> => {
   const send = () =>
     sendApiRequest<T>(billingPath(organizationId, resource), {
-      method: "POST",
+      method,
       body,
       timeoutMs: null,
       // A Structured Field string, as the IETF Idempotency-Key draft writes it.
@@ -117,6 +120,17 @@ export const changeBillingPlan = ({
   ...body
 }: TBillingPlanChangeBody & { organizationId: string; intentKey: string }) =>
   writeIntent<TBillingPlanChangeResource>(organizationId, "plan-changes", body, intentKey);
+
+/**
+ * Set the number of extra workspaces on Pro: a higher number is added now and charged pro rata, a lower one
+ * applies at the next renewal.
+ */
+export const changeExtraWorkspaces = ({
+  organizationId,
+  intentKey,
+  ...body
+}: TBillingExtraWorkspacesBody & { organizationId: string; intentKey: string }) =>
+  writeIntent<TBillingExtraWorkspacesResource>(organizationId, "extra-workspaces", body, intentKey, "PUT");
 
 /** Undo a scheduled downgrade. */
 export const undoPendingPlanChange = (organizationId: string) =>

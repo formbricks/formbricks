@@ -13,6 +13,7 @@ import {
 import { formatAttributeMessage } from "@/modules/ee/contacts/lib/attribute-messages";
 import { updateAttributes } from "@/modules/ee/contacts/lib/attributes";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
+import { TStoredContactAttribute } from "@/modules/ee/contacts/lib/stored-attributes";
 import { getPersonSegmentIds } from "./segments";
 
 /** Message codes whose presence alone reveals whether an identifier is already a contact here. */
@@ -30,8 +31,11 @@ const contactStateSelect = {
   id: true,
   attributes: {
     select: {
-      attributeKey: { select: { key: true } },
+      attributeKeyId: true,
+      attributeKey: { select: { key: true, dataType: true } },
       value: true,
+      valueNumber: true,
+      valueDate: true,
     },
   },
   responses: {
@@ -208,11 +212,24 @@ const normalizeLanguageAttribute = async (
 
 /** The language echoed to the SDK: a canonical code in its first legacy form, anything else verbatim. */
 const toResponseLanguage = (language: string | undefined): string | undefined => {
-  const storedCanonicalLanguage = language ? normalizeLanguageCode(String(language)) : null;
+  const storedCanonicalLanguage = language ? normalizeLanguageCode(language) : null;
   return storedCanonicalLanguage
     ? (toLegacyLanguageCodes(storedCanonicalLanguage)[0] ?? storedCanonicalLanguage)
     : (language ?? undefined);
 };
+
+/** The contact's loaded attributes, handed to `updateAttributes` so it neither re-reads nor rewrites them. */
+const toStoredAttributes = (
+  attributes: NonNullable<Awaited<ReturnType<typeof getContactWithFullData>>>["attributes"]
+): TStoredContactAttribute[] =>
+  attributes.map(({ attributeKeyId, attributeKey, value, valueNumber, valueDate }) => ({
+    attributeKeyId,
+    key: attributeKey.key,
+    dataType: attributeKey.dataType,
+    value,
+    valueNumber,
+    valueDate,
+  }));
 
 export const updateUser = async (
   workspaceId: string,
@@ -227,9 +244,7 @@ export const updateUser = async (
   let contactData = await getContactWithFullData(directoryId, userId);
 
   // Create contact if doesn't exist
-  if (!contactData) {
-    contactData = await createContact(directoryId, workspaceId, userId);
-  }
+  contactData ??= await createContact(directoryId, workspaceId, userId);
 
   // Process contact attributes efficiently (single pass)
   const contactAttributes = contactData.attributes.reduce(
@@ -256,7 +271,9 @@ export const updateUser = async (
 
   // Handle attribute updates efficiently
   if (normalizedAttributes && Object.keys(normalizedAttributes).length > 0) {
-    // Single pass comparison - check if any attribute has changed
+    // Fast path: skip updateAttributes and its reads when every value matches the stored text. It
+    // compares raw values, so a number or date always passes here; updateAttributes then compares the
+    // typed columns and writes only what really changed (ENG-7955).
     const hasChanges = Object.entries(normalizedAttributes).some(
       ([key, value]) => value !== contactAttributes[key]
     );
@@ -266,7 +283,14 @@ export const updateUser = async (
         success,
         messages: updateAttrMessages,
         errors: updateAttrErrors,
-      } = await updateAttributes(contactData.id, userId, workspaceId, normalizedAttributes);
+      } = await updateAttributes(
+        contactData.id,
+        userId,
+        workspaceId,
+        normalizedAttributes,
+        false,
+        toStoredAttributes(contactData.attributes)
+      );
 
       // This runs on the *unauthenticated* public client endpoint, and workspaceId is public — it ships
       // in the widget snippet on the customer's own site. Echoing "the email/userId already exists"

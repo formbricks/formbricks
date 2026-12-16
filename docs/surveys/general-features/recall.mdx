@@ -53,6 +53,13 @@ Pick a source and the editor asks for a fallback: the text to show when there is
 
 3. Set a fallback in case the variable has not been calculated yet when the question is shown
 
+## Limit
+
+In email follow-ups, notification emails, the responses view, exports and integrations, one text recalls at most
+100,000 characters of answers and values in total. Follow-up and workflow emails count them after HTML escaping, so `<`, `>`, `&` and
+quotes count as several characters. Past that, the value that reaches the limit is cut short with
+"…", and every recall after it shows "…" alone.
+
 ## Live Demo
 
 <iframe

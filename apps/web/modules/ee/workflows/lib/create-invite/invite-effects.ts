@@ -68,7 +68,7 @@ const loadSurvey = async (request: TWorkflowInviteRequest) => {
 };
 
 /**
- * The contact's `email` attribute, for the step's Formbricks Contact email Variable (so a Schedule run can
+ * The contact's `email` attribute, for the step's Contact email Variable (so a Schedule run can
  * email the contact it invites). The contact came from the invites operation's lookup in the workspace's
  * own directory, so its id needs no further scoping.
  */
@@ -78,6 +78,7 @@ const readContactEmail = async (contactId: string | null): Promise<string | null
     where: { contactId, attributeKey: { key: "email" } },
     select: { value: true },
   });
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty attribute value counts as missing
   return attribute?.value || null;
 };
 

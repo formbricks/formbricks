@@ -1,7 +1,7 @@
 import type { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { getDisplaysByContactId } from "@/lib/display/service";
-import { getResponsesByContactId } from "@/lib/response/service";
+import { getDisplayCountByContactId } from "@/lib/display/service";
+import { getResponseCountByContactId } from "@/lib/response/service";
 import { getLocale } from "@/lingodotdev/language";
 import { getTranslate } from "@/lingodotdev/server";
 import { getContactAttributesWithKeyInfo } from "@/modules/ee/contacts/lib/contact-attributes";
@@ -9,6 +9,11 @@ import { getContactInWorkspace } from "@/modules/ee/contacts/lib/contacts";
 import { formatAttributeValue } from "@/modules/ee/contacts/lib/format-attribute-value";
 import { getContactAttributeDataTypeIcon } from "@/modules/ee/contacts/utils";
 import { IdBadge } from "@/modules/ui/components/id-badge";
+
+// An attribute with no name, or an empty one, is labelled and sorted by its key.
+const attributeLabel = (attr: { name: string | null; key: string }): string =>
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the key too
+  attr.name || attr.key;
 
 interface AttributesSectionProps {
   contactId: string;
@@ -32,20 +37,18 @@ export const AttributesSection = async ({
     throw new ResourceNotFoundError(t("common.contact"), contactId);
   }
 
-  const [responses, displays] = await Promise.all([
-    getResponsesByContactId(contactId, workspaceId, visibleSurveyWhere),
-    getDisplaysByContactId(contactId, workspaceId, visibleSurveyWhere),
+  const [numberOfResponses, numberOfDisplays] = await Promise.all([
+    getResponseCountByContactId(contactId, workspaceId, visibleSurveyWhere),
+    getDisplayCountByContactId(contactId, workspaceId, visibleSurveyWhere),
   ]);
-  const numberOfResponses = responses?.length || 0;
-  const numberOfDisplays = displays?.length || 0;
 
   const systemAttributes = attributesWithKeyInfo
     .filter((attr) => attr.type === "default")
-    .sort((a, b) => (a.name || a.key).localeCompare(b.name || b.key));
+    .sort((a, b) => attributeLabel(a).localeCompare(attributeLabel(b)));
 
   const customAttributes = attributesWithKeyInfo
     .filter((attr) => attr.type === "custom")
-    .sort((a, b) => (a.name || a.key).localeCompare(b.name || b.key));
+    .sort((a, b) => attributeLabel(a).localeCompare(attributeLabel(b)));
 
   const renderAttributeValue = (attr: (typeof attributesWithKeyInfo)[number]) => {
     if (!attr.value) {
@@ -68,7 +71,7 @@ export const AttributesSection = async ({
         <div key={attr.key}>
           <dt className="flex items-center gap-2 text-sm font-medium text-slate-500">
             <span className="text-slate-400">{getContactAttributeDataTypeIcon(attr.dataType)}</span>
-            <span>{attr.name || attr.key}</span>
+            <span>{attributeLabel(attr)}</span>
           </dt>
           <dd className="ph-no-capture mt-1 text-sm text-slate-900">{renderAttributeValue(attr)}</dd>
         </div>
@@ -90,7 +93,7 @@ export const AttributesSection = async ({
             <div key={attr.key}>
               <dt className="flex items-center gap-2 text-sm font-medium text-slate-500">
                 <span className="text-slate-400">{getContactAttributeDataTypeIcon(attr.dataType)}</span>
-                <span>{attr.name || attr.key}</span>
+                <span>{attributeLabel(attr)}</span>
               </dt>
               <dd className="mt-1 text-sm text-slate-900">{renderAttributeValue(attr)}</dd>
             </div>

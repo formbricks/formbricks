@@ -105,6 +105,7 @@ export const CssCodeField = ({
     if (!selection || !textareaRef.current) return;
     pendingSelection.current = null;
     textareaRef.current.setSelectionRange(selection[0], selection[1]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the pending selection is applied once the new value is rendered
   }, [value]);
 
   const applyEdit = (edit: TCodeEdit) => {
@@ -119,8 +120,10 @@ export const CssCodeField = ({
     isApplyingEdit.current = true;
     const typed =
       edit.insert === ""
-        ? document.execCommand("delete") // NOSONAR(typescript:S1874)
-        : document.execCommand("insertText", false, edit.insert); // NOSONAR(typescript:S1874)
+        ? // oxlint-disable-next-line typescript/no-deprecated -- only execCommand keeps the edit on the undo stack
+          document.execCommand("delete") // NOSONAR(typescript:S1874)
+        : // oxlint-disable-next-line typescript/no-deprecated -- only execCommand keeps the edit on the undo stack
+          document.execCommand("insertText", false, edit.insert); // NOSONAR(typescript:S1874)
     isApplyingEdit.current = false;
     if (typed) {
       textarea.setSelectionRange(edit.selectionStart, edit.selectionEnd);

@@ -10,7 +10,6 @@ import {
 import {
   getWorkflowRunLogStatusBadge,
   getWorkflowRunStatusBadge,
-  getWorkflowStatusBadge,
   getWorkflowTriggerTypeLabel,
   getWorkflowValidationProblemFocusTarget,
   getWorkflowValidationProblemLocation,
@@ -18,17 +17,6 @@ import {
 
 // Identity translator so assertions can check the i18n key each helper resolves.
 const t = ((key: string) => key) as unknown as TFunction;
-
-describe("getWorkflowStatusBadge", () => {
-  test.each([
-    ["enabled", "common.enabled", "success"],
-    ["disabled", "common.disabled", "gray"],
-    ["archived", "common.archived", "gray"],
-    ["draft", "common.draft", "gray"],
-  ] as const)("maps %s to label %s / type %s", (status, label, type) => {
-    expect(getWorkflowStatusBadge(status, t)).toEqual({ label, type });
-  });
-});
 
 describe("getWorkflowRunStatusBadge", () => {
   test.each([

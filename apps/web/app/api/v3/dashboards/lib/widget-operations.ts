@@ -92,6 +92,7 @@ const refuseWidgetWrite = (
     case "gone":
       return problemForbidden(context.requestId, undefined, context.instance);
   }
+  throw new Error("Unhandled widget write refusal", { cause: result satisfies never });
 };
 
 /**

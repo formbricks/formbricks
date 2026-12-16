@@ -25,7 +25,7 @@ describe("getFirstOrganization", () => {
       id: "org-1",
       name: "Test Org",
       createdAt: new Date(),
-      whitelabel: null,
+      whitelabel: { logoUrl: null },
       updatedAt: new Date(),
       isAISmartToolsEnabled: false,
       displayTimeZone: null,

@@ -102,7 +102,6 @@ interface SurveyMenuBarProps {
   selectedLanguageCode: string;
   isCxMode: boolean;
   locale: string;
-  setIsCautionDialogOpen: (open: boolean) => void;
   isStorageConfigured: boolean;
   /**
    * ENG-3395: the restricted-surveys gate — the server-side flags, with the controls turned off for
@@ -121,6 +120,17 @@ interface SurveyMenuBarProps {
   /** A change was stored (in effect or pending): the editor refreshes what it shows from the server. */
   onVisibilityChanged: () => void;
   onVisibilityNotEnabled: () => void;
+  /**
+   * A manual save or a publish is in flight. Its response replaces the editor's survey with the copy the
+   * request carried, so an editor surface that writes a whole survey (the translations upload) must wait
+   * for it; `true` until the response has landed.
+   */
+  onWritePendingChange?: (pending: boolean) => void;
+  /**
+   * A manual save stored the survey it returns. The editor's `survey` prop only follows once the
+   * refresh the save starts has landed, so a check that needs the stored survey reads this first.
+   */
+  onManualSave: (savedSurvey: TSurvey) => void;
   /** Why this user can see the survey; `null` while the gate is off. */
   surveyAccess: TSurveyAccess | null;
   /** The author's display name; `null` when the survey has no owner or the gate is off. */
@@ -161,7 +171,7 @@ const ErrorBlockedTooltip = ({
   readonly message: string;
   readonly children: ReactNode;
 }) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip open={blocked ? undefined : false}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <InfoTooltipContent side="bottom" align="end">
@@ -189,13 +199,14 @@ export const SurveyMenuBar = ({
   selectedLanguageCode,
   isCxMode,
   locale,
-  setIsCautionDialogOpen,
-  isStorageConfigured = true,
+  isStorageConfigured,
   visibilityGate,
   effectiveVisibility,
   isVisibilityRefreshing,
   onVisibilityChanged,
   onVisibilityNotEnabled,
+  onWritePendingChange,
+  onManualSave,
   surveyAccess,
   ownerName,
   customCssValidationStatus = "empty",
@@ -280,11 +291,19 @@ export const SurveyMenuBar = ({
     isSurveySavingRef.current = isSurveySaving;
   }, [isSurveySaving]);
 
+  // A translations upload writes a whole survey on Apply; a save already in flight would replace that
+  // survey with the copy its request carried. Publish/schedule overwrite the editor the same way, so the
+  // gate holds for every write the bar starts.
+  useEffect(() => {
+    onWritePendingChange?.(isSurveySaving || isSurveyPublishing);
+  }, [isSurveySaving, isSurveyPublishing, onWritePendingChange]);
+
   // Reset the successfully saved flag when survey prop updates (page refresh complete)
   useEffect(() => {
     if (isSuccessfullySavedRef.current) {
       isSuccessfullySavedRef.current = false;
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new survey prop is the trigger that clears the flag
   }, [survey]);
 
   // An autosave sets the flag above without producing the `survey` prop that clears it, so a later
@@ -316,6 +335,7 @@ export const SurveyMenuBar = ({
 
       if (hasUnsavedSurveyChanges(localSurvey, [survey, lastSavedSurveyRef.current])) {
         e.preventDefault();
+        // oxlint-disable-next-line typescript/no-deprecated -- legacy Chromium shows no unload dialog without returnValue
         return (e.returnValue = warningText);
       }
     };
@@ -369,7 +389,7 @@ export const SurveyMenuBar = ({
       : t("workspace.surveys.edit.issue_try_again");
 
   // ENG-6957: the survey save leaves a shared segment as stored, so a save now would drop the targeting
-  // card's unsaved filters while reporting success. They are saved with the card's "Save changes".
+  // card's unsaved filters while reporting success. They are saved with the card's "Save".
   const blockOnUnsavedSharedSegmentEdit = (): boolean => {
     if (!isSaveBlockedBySharedSegmentEdit(localSurvey, sharedSegmentEdit)) return false;
 
@@ -617,6 +637,7 @@ export const SurveyMenuBar = ({
       setIsSurveySaving(false);
       setLocalSurvey(savedSurvey);
       lastSavedSurveyRef.current = structuredClone(savedSurvey);
+      onManualSave(savedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
       isSuccessfullySavedRef.current = true;
       if (saveAttemptOrder.settle(attempt)) setAutoSaveFailure(null);
@@ -660,6 +681,7 @@ export const SurveyMenuBar = ({
       setIsSurveySaving(false);
       setLocalSurvey(updatedSurvey);
       lastSavedSurveyRef.current = structuredClone(updatedSurvey);
+      onManualSave(updatedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
       // Set flag to prevent beforeunload warning while the route re-renders
       isSuccessfullySavedRef.current = true;
@@ -812,13 +834,10 @@ export const SurveyMenuBar = ({
     if (isReadyToActivate()) setIsActivateDialogOpen(true);
   };
 
-  const makeVisibleForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
+  const storeVisibilityForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
     setIsChangingVisibility(true);
     try {
-      await updateSurveyVisibility.mutateAsync({
-        surveyId: localSurvey.id,
-        visibility: "workspace",
-      });
+      await updateSurveyVisibility.mutateAsync({ surveyId: localSurvey.id, visibility: choice });
       onVisibilityChanged();
       return planActivation(choice, { ok: true });
     } catch (error) {
@@ -837,7 +856,7 @@ export const SurveyMenuBar = ({
 
   const handleActivateConfirm = async (choice: TSurveyVisibility) => {
     let step = planActivation(choice);
-    if (step.kind === "change_visibility") step = await makeVisibleForActivation(choice);
+    if (step.kind === "change_visibility") step = await storeVisibilityForActivation(step.visibility);
 
     if (step.kind === "abort") {
       if (step.hideControls) handleVisibilityNotEnabled();
@@ -899,14 +918,6 @@ export const SurveyMenuBar = ({
                   <span>{t("common.learn_more")}</span>
                 </a>
               </AlertButton>
-            </Alert>
-          </div>
-        )}
-        {responseCount > 0 && (
-          <div>
-            <Alert variant="warning" size="small" alertRole="status">
-              <AlertTitle>{t("workspace.surveys.edit.caution_text")}</AlertTitle>
-              <AlertButton onClick={() => setIsCautionDialogOpen(true)}>{t("common.learn_more")}</AlertButton>
             </Alert>
           </div>
         )}

@@ -560,9 +560,9 @@ export const getResponseContactAttributes = (
   responses.forEach((response) => {
     Object.keys(response.contactAttributes ?? {}).forEach((key) => {
       if (response.contactAttributes && attributes[key]) {
-        attributes[key].push(response.contactAttributes[key].toString());
+        attributes[key].push(response.contactAttributes[key]);
       } else if (response.contactAttributes) {
-        attributes[key] = [response.contactAttributes[key].toString()];
+        attributes[key] = [response.contactAttributes[key]];
       }
     });
   });

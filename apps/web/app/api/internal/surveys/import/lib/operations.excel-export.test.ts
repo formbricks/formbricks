@@ -9,6 +9,7 @@ import { writeExcelExport } from "@/modules/survey/excel-export/write";
 import { openSurveyImportUploadInProcess } from "@/modules/survey/import/core/__fixtures__/in-process-upload";
 import { SURVEY_IMPORT_SHEET_MAX_COLUMNS } from "@/modules/survey/import/limits";
 import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
+import { writeTranslationsWorkbook } from "@/modules/survey/translations-excel/write";
 import { streamSurveyImport } from "./operations";
 
 /**
@@ -242,6 +243,47 @@ describe("streamSurveyImport: an Excel export of a survey the user may update", 
   });
 });
 
+describe("streamSurveyImport: a translations workbook", () => {
+  test("is refused with a message pointing at the Language tab, before the AI gate", async () => {
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+
+    const response = await importFile(sheetFile(bytes, "translations.xlsx"));
+
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "translations_workbook_elsewhere",
+      detail: "This is a translations file. Upload it from the survey editor's Language tab.",
+    });
+    expect(mocks.assertOrganizationAIConfigured).not.toHaveBeenCalled();
+    expect(mocks.findUpdatableSurvey).not.toHaveBeenCalled();
+  });
+});
+
+describe("streamSurveyImport: a broken translations workbook", () => {
+  test("is still refused as translations when its Info sheet identifies it", async () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ["Locator", "English (en)"],
+        ["survey > welcomeCard > headline", "Welcome"],
+      ]),
+      "Translations"
+    );
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["kind", "translations"]]), "Info");
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    const response = await importFile(sheetFile(bytes, "broken-translations.xlsx"));
+
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({ code: "translations_workbook_elsewhere" });
+    expect(mocks.assertOrganizationAIConfigured).not.toHaveBeenCalled();
+  });
+});
+
 describe("streamSurveyImport: an Excel export 6.2 wrote, of a survey the user may update (ENG-7065)", () => {
   const earlierOf = (bytes: Uint8Array) =>
     sheetFile(toEarlierExcelExport(bytes, { surveyId: SURVEY.id, updatedAt: UPDATED_AT.toISOString() }));
@@ -313,6 +355,21 @@ describe("streamSurveyImport: an Excel export 6.2 wrote, of a survey the user ma
 });
 
 describe("streamSurveyImport: any other workbook goes to the document import", () => {
+  test("a sheet that is merely named Translations is read as a document", async () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([["Language", "German (de) — default"]]),
+      "Translations"
+    );
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    await expectDocumentLane(await importFile(sheetFile(bytes)));
+  });
+
   test("an export of a survey the user may not update, the same as one of a survey that never existed", async () => {
     mocks.findUpdatableSurvey.mockResolvedValue(null);
 

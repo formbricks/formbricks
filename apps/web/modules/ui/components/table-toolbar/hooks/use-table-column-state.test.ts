@@ -7,7 +7,7 @@ import { useTableColumnState } from "./use-table-column-state";
 
 const PREFIX = "surveys-table";
 
-const readSaved = (suffix: string) => {
+const readSaved = (suffix: string): unknown => {
   const raw = globalThis.window.localStorage.getItem(`${PREFIX}-${suffix}`);
   return raw === null ? null : JSON.parse(raw);
 };

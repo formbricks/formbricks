@@ -9,6 +9,7 @@ import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-
 import { deleteOrganizationRelationships } from "@/lib/authzed/organization-membership";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { cache } from "@/lib/cache";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getWorkspaces } from "@/lib/workspace/service";
@@ -66,6 +67,8 @@ vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() }
 vi.mock("@/lib/cache", () => ({
   cache: { withCache: vi.fn((fn: () => Promise<unknown>) => fn()) },
 }));
+
+vi.mock("@/lib/cache/invalidate-workspace-states", () => ({ invalidateWorkspaceStates: vi.fn() }));
 
 vi.mock("@/lib/user/service", () => ({
   updateUser: vi.fn(),
@@ -286,7 +289,7 @@ describe("Organization Service", () => {
         limits: {
           workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
           monthly: {
-            responses: IS_FORMBRICKS_CLOUD ? 250 : 1500,
+            responses: IS_FORMBRICKS_CLOUD ? 100 : 1500,
           },
         },
         stripeCustomerId: null,
@@ -317,7 +320,7 @@ describe("Organization Service", () => {
               limits: {
                 workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
                 monthly: {
-                  responses: IS_FORMBRICKS_CLOUD ? 250 : 1500,
+                  responses: IS_FORMBRICKS_CLOUD ? 100 : 1500,
                   workflowRuns: null,
                 },
               },
@@ -576,6 +579,10 @@ describe("Organization Service", () => {
       });
       expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["dc_1", "dc_2"] });
       expect(order).toEqual(["enqueue", "commit", "drain"]);
+      // ENG-3703: the client routes serve a cached state without the workspace lookup, so the deletion clears it.
+      expect(invalidateWorkspaceStates).toHaveBeenCalledWith(["workspace-1"], "organization deletion", {
+        organizationId: "org1",
+      });
       // The queue owns the purge now: no best-effort call that a failure would silently drop.
       expect(deleteHubTenantData).not.toHaveBeenCalled();
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({

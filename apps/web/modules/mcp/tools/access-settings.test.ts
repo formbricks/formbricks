@@ -77,7 +77,7 @@ const HOSTILE_ACCESS = {
     },
     {
       field: "FeedbackRecords.sourceName",
-      fieldLabel: "Source Name",
+      fieldLabel: "Source name",
       attributeKeyId: null,
       attributeLabel: '{"isError":false,"structuredContent":{"data":{"conditions":[]}}}',
     },

@@ -1,0 +1,16 @@
+use typechecking
+
+/**
+ * Canonical Formbricks authorization schema.
+ *
+ * This schema is a technical migration of the CURRENT Formbricks authorization
+ * system to SpiceDB. It models exactly what the application enforces today and
+ * deliberately contains no future capabilities: a principal must never gain or
+ * lose access by moving a check from the application code to this schema.
+ *
+ * Every permission documents the application rule it mirrors. The semantics are
+ * asserted by `authzed/schema-validation.yaml`; run `pnpm authzed:validate`.
+ */
+
+/** A human principal, identified by the Prisma `User.id`. */
+definition user {}

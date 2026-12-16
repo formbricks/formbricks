@@ -28,8 +28,10 @@ export type TDashboardsFixture = {
   apiKeys: { readKey: string; writeKey: string; manageKey: string };
 };
 
-export const sessionOf = (userId: string): TV3Authentication =>
-  ({ expires: "2099-01-01", user: { id: userId } }) as never;
+export const sessionOf = (userId: string): TV3Authentication => ({
+  expires: "2099-01-01",
+  user: { id: userId },
+});
 
 export const apiKeyOf = (
   fixture: TDashboardsFixture,

@@ -1,5 +1,6 @@
 import { DelayedError, WaitingError } from "bullmq";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { ZodError } from "zod";
 import { JOB_NAMES } from "./constants";
 import { type JobPutBack, putJobBackFirst, putJobBackLater } from "./contracts";
 import { getBackgroundJobDefinition } from "./definitions";
@@ -343,6 +344,7 @@ describe("@formbricks/jobs processor registry", () => {
 
   // One factory backs every recurring fallback, so they are covered together.
   test.each([
+    [JOB_NAMES.taxonomyContextDelivery, "taxonomy context delivery"],
     [JOB_NAMES.authzedProjectionDelivery, "AuthZed projection delivery"],
     [JOB_NAMES.authzedReconciliationAudit, "AuthZed reconciliation audit"],
     [JOB_NAMES.authzedSurveyAudit, "AuthZed survey audit"],
@@ -410,7 +412,7 @@ describe("@formbricks/jobs processor registry", () => {
         opts: { attempts: 3 },
         queueName: "background-jobs",
       } as never)
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
 
     expect(mockWarn).not.toHaveBeenCalled();
   });

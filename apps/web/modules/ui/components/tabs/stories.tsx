@@ -133,6 +133,7 @@ const renderTabs = (args: StoryProps) => {
 
   return (
     <div className="w-full max-w-sm">
+      {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty default opens the first tab */}
       <Tabs defaultValue={defaultValue || tabValues[0]} {...tabsProps}>
         <TabsList variant={variant} size={size} width={width}>
           {finalTabLabels.map((label, index) => {

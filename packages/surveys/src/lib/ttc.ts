@@ -25,7 +25,7 @@ export const useTtc = (
   isCurrentQuestion: boolean
 ) => {
   useEffect(() => {
-    if (!isCurrentQuestion) return;
+    if (!isCurrentQuestion) return undefined;
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
@@ -50,5 +50,6 @@ export const useTtc = (
     if (isCurrentQuestion) {
       setStartTime(performance.now());
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new question is the trigger to restart the clock
   }, [questionId, setStartTime, isCurrentQuestion]);
 };

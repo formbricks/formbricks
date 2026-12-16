@@ -172,7 +172,7 @@ export const DashboardControlBar = ({
         <IconBar actions={viewModeActions} />
       )}
       <DeleteDialog
-        deleteWhat={t("workspace.analysis.dashboards.dashboard")}
+        deleteWhat={t("common.mid_sentence.dashboard")}
         open={isDeleteDialogOpen}
         setOpen={setDeleteDialogOpen}
         onDelete={handleDeleteDashboard}

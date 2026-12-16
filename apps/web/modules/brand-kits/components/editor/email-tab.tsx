@@ -8,6 +8,7 @@ import type { TLogo } from "@formbricks/types/workspace";
 import { organizationSettingsPath } from "@/modules/settings/lib/routes";
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { Editor } from "@/modules/ui/components/editor";
+import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { Label } from "@/modules/ui/components/label";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
 import {
@@ -34,7 +35,7 @@ import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-c
 import { getEmailContrastWarnings } from "../../lib/email-contrast";
 import { type TEmailPanelId, getEmailLogoShown, toEmailLogo, toFooterDraft } from "../../lib/email-tab";
 import { KitLogoField } from "./kit-logo-field";
-import { StylePanel, Swatch } from "./style-panel";
+import { Swatch } from "./style-panel";
 import { useContrastMessages } from "./use-contrast-messages";
 
 /** The Select value of "System font": no font is stored for it, and a Select item needs a value. */
@@ -125,12 +126,20 @@ export const EmailTab = ({
       return { ...current, logo: toEmailLogo(typeof next === "function" ? next(shown) : next) };
     });
 
+  // Never empty: following the survey style, the email's own logo, or none.
+  const getEmailLogoSummary = () => {
+    if (email.logo === null || email.logo.type === "survey") return fromSurveyStyle;
+    return email.logo.type === "custom"
+      ? t("workspace.settings.brand_kits.editor.summary_own_logo")
+      : t("workspace.settings.brand_kits.editor.summary_no_logo");
+  };
+
   return (
     <>
-      <StylePanel
+      <EditorPanel
         title={t("common.logo")}
         icon={ImageIcon}
-        summary={email.logo === null ? fromSurveyStyle : undefined}
+        summary={getEmailLogoSummary()}
         {...panel("logo")}>
         <OverridableField
           label={t("common.logo")}
@@ -147,9 +156,9 @@ export const EmailTab = ({
             showBackgroundColor={false}
           />
         </OverridableField>
-      </StylePanel>
+      </EditorPanel>
 
-      <StylePanel
+      <EditorPanel
         title={t("workspace.settings.brand_kits.editor.colors_and_text")}
         icon={PaletteIcon}
         summary={
@@ -227,11 +236,12 @@ export const EmailTab = ({
             </SelectContent>
           </Select>
         </div>
-      </StylePanel>
+      </EditorPanel>
 
-      <StylePanel
+      <EditorPanel
         title={t("workspace.settings.brand_kits.editor.email_footer")}
         icon={PanelBottomIcon}
+        summary={email.footer ? t("common.on") : t("common.off")}
         {...panel("footer")}>
         {/* Not an OverridableField: a survey style has no footer to follow. Clearing the text removes it. */}
         <div className="space-y-1">
@@ -266,7 +276,7 @@ export const EmailTab = ({
             </Link>
           </AlertButton>
         </Alert>
-      </StylePanel>
+      </EditorPanel>
     </>
   );
 };

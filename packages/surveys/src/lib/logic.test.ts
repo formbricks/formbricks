@@ -542,6 +542,21 @@ describe("Survey Logic", () => {
       expect(result.calculations.var2).toBe(50); // Original value preserved
     });
 
+    test("keeps the value for an operator the schema doesn't know", () => {
+      const actions = [
+        {
+          id: "var2",
+          objective: "calculate",
+          variableId: "var2",
+          operator: "modulo",
+          value: { type: "static", value: 3 },
+        },
+      ] as unknown as TSurveyBlockLogicAction[];
+
+      const result = performActions(mockSurvey, actions, mockData, mockVariablesData);
+      expect(result.calculations.var2).toBe(50);
+    });
+
     test("performs calculate action - assign", () => {
       const actions: TSurveyBlockLogicAction[] = [
         {

@@ -2,6 +2,8 @@ import { createId } from "@paralleldrive/cuid2";
 import { beforeAll, describe, expect, test } from "vitest";
 import * as XLSX from "xlsx";
 import { prisma } from "@formbricks/database";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/integration/dashboards-fixture";
@@ -21,14 +23,14 @@ let draftSurveyId: string;
 let appSurveyId: string;
 let actionClassId: string;
 
-const BLOCKS = [
+const BLOCKS: TSurveyBlock[] = [
   {
     id: createId(),
     name: "Block 1",
     elements: [
       {
         id: "satisfaction",
-        type: "openText",
+        type: TSurveyElementTypeEnum.OpenText,
         headline: { default: "What should we improve?" },
         required: true,
         inputType: "text",

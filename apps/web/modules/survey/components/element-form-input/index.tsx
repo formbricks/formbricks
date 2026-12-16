@@ -6,34 +6,25 @@ import { type Dispatch, type SetStateAction, useCallback, useMemo, useRef, useSt
 import { useTranslation } from "react-i18next";
 import { type TI18nString } from "@formbricks/types/i18n";
 import { IMAGE_FILE_EXTENSIONS } from "@formbricks/types/storage";
-import {
-  TSurveyElement,
-  TSurveyElementChoice,
-  TSurveyElementTypeEnum,
-} from "@formbricks/types/surveys/elements";
+import { TSurveyElement, TSurveyElementChoice } from "@formbricks/types/surveys/elements";
 import {
   TSurvey,
   TSurveyEndScreenCard,
-  TSurveyRecallItem,
   TSurveyRedirectUrlCard,
   TSurveyWelcomeCard,
 } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
 import { createI18nString, extractLanguageCodes } from "@/lib/i18n/utils";
-import { debounce } from "@/lib/utils/debounce";
-import { useSyncScroll } from "@/lib/utils/hooks/useSyncScroll";
-import { headlineToRecall, recallToHeadline } from "@/lib/utils/recall";
+import { ElementTextInput } from "@/modules/survey/components/element-form-input/components/element-text-input";
 import { ImageAltTextButton } from "@/modules/survey/components/element-form-input/components/image-alt-text-button";
-import { RecallWrapper } from "@/modules/survey/components/element-form-input/components/recall-wrapper";
 import { useFieldIssue } from "@/modules/survey/editor/components/editor-issues-context";
 import { getIssueFieldKey, toIssueFieldKey } from "@/modules/survey/editor/lib/validation-issues";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { LocalizedEditor } from "@/modules/survey/multi-language-surveys/components/localized-editor";
 import { Button } from "@/modules/ui/components/button";
-import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
+import { FieldError } from "@/modules/ui/components/field-error";
 import { FileInput } from "@/modules/ui/components/file-input";
-import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import { Switch } from "@/modules/ui/components/switch";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -43,8 +34,8 @@ import {
   getEndingCardText,
   getIndex,
   getMatrixLabel,
-  getPlaceHolderById,
   getWelcomeCardText,
+  isRequiredToggleDisabled,
   isValueIncomplete,
 } from "./utils";
 
@@ -101,7 +92,7 @@ export const ElementFormInput = ({
   className,
   locale,
   onKeyDown,
-  isStorageConfigured = true,
+  isStorageConfigured,
   focusOnMount,
   firstRender: externalFirstRender,
   setFirstRender: externalSetFirstRender,
@@ -145,10 +136,6 @@ export const ElementFormInput = ({
   const surveyLanguageCodes = useMemo(
     () => extractLanguageCodes(localSurvey.languages),
     [localSurvey.languages]
-  );
-  const isTranslationIncomplete = useMemo(
-    () => isValueIncomplete(inputId, isInvalid, surveyLanguageCodes, value),
-    [value, inputId, isInvalid, surveyLanguageCodes]
   );
 
   const elementText = useMemo((): TI18nString => {
@@ -203,25 +190,10 @@ export const ElementFormInput = ({
     value,
   ]);
 
-  const [text, setText] = useState(elementText);
   const [showImageUploader, setShowImageUploader] = useState<boolean>(
     determineImageUploaderVisibility(elementIdx, elements) ||
       (endingCard?.type === "endScreen" && Boolean(endingCard.imageUrl ?? endingCard.videoUrl))
   );
-
-  // Sync text state when elementText changes (e.g., on page reload or when value prop changes).
-  // Adjusted during render.
-  const [syncedElementText, setSyncedElementText] = useState(elementText);
-  if (syncedElementText !== elementText) {
-    setSyncedElementText(elementText);
-    setText(elementText);
-  }
-
-  const highlightContainerRef = useRef<HTMLInputElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  // Hook to synchronize the horizontal scroll position of highlightContainerRef and inputRef.
-  useSyncScroll(highlightContainerRef, inputRef);
 
   const createUpdatedText = useCallback(
     (updatedText: string): TI18nString => {
@@ -309,13 +281,6 @@ export const ElementFormInput = ({
     ]
   );
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (onKeyDown) onKeyDown(e);
-    },
-    [onKeyDown]
-  );
-
   const getFileUrl = (): string | undefined => {
     if (isWelcomeCard) return localSurvey.welcomeCard.fileUrl;
     if (isEndingCard) {
@@ -335,11 +300,6 @@ export const ElementFormInput = ({
     } else return currentElement.videoUrl;
   };
 
-  const debouncedHandleUpdate = useMemo(
-    () => debounce((nextValue: string) => handleUpdate(nextValue), 100),
-    [handleUpdate]
-  );
-
   const [animationParent] = useAutoAnimate();
   const [internalFirstRender, setInternalFirstRender] = useState(true);
   const suppressEditorUpdatesRef = useRef(false);
@@ -355,84 +315,6 @@ export const ElementFormInput = ({
 
     return false;
   };
-
-  const getIsRequiredToggleDisabled = (): boolean => {
-    if (!currentElement) return false;
-
-    // CTA elements should always have the required toggle disabled
-    if (currentElement.type === TSurveyElementTypeEnum.CTA) {
-      return true;
-    }
-
-    if (currentElement.type === TSurveyElementTypeEnum.Address) {
-      const allFieldsAreOptional = [
-        currentElement.addressLine1,
-        currentElement.addressLine2,
-        currentElement.city,
-        currentElement.state,
-        currentElement.zip,
-        currentElement.country,
-      ]
-        .filter((field) => field.show)
-        .every((field) => !field.required);
-
-      if (allFieldsAreOptional) {
-        return true;
-      }
-
-      return [
-        currentElement.addressLine1,
-        currentElement.addressLine2,
-        currentElement.city,
-        currentElement.state,
-        currentElement.zip,
-        currentElement.country,
-      ]
-        .filter((field) => field.show)
-        .some((condition) => condition.required === true);
-    }
-
-    if (currentElement.type === TSurveyElementTypeEnum.ContactInfo) {
-      const allFieldsAreOptional = [
-        currentElement.firstName,
-        currentElement.lastName,
-        currentElement.email,
-        currentElement.phone,
-        currentElement.company,
-      ]
-        .filter((field) => field.show)
-        .every((field) => !field.required);
-
-      if (allFieldsAreOptional) {
-        return true;
-      }
-
-      return [
-        currentElement.firstName,
-        currentElement.lastName,
-        currentElement.email,
-        currentElement.phone,
-        currentElement.company,
-      ]
-        .filter((field) => field.show)
-        .some((condition) => condition.required === true);
-    }
-
-    return false;
-  };
-
-  const handleMultiLangChange = useCallback(
-    (newValue: string, recallItems?: TSurveyRecallItem[], fallbacks?: { [key: string]: string }) => {
-      const updatedValue = {
-        ...text,
-        [usedLanguageCode]:
-          recallItems && fallbacks ? headlineToRecall(newValue, recallItems, fallbacks) : newValue,
-      };
-      setText(updatedValue);
-      debouncedHandleUpdate(updatedValue[usedLanguageCode]);
-    },
-    [text, usedLanguageCode, debouncedHandleUpdate]
-  );
 
   const useRichTextEditor = id === "headline" || id === "subheader" || id === "html";
 
@@ -455,7 +337,7 @@ export const ElementFormInput = ({
                 <Switch
                   id="required-toggle"
                   checked={currentElement.required}
-                  disabled={getIsRequiredToggleDisabled()}
+                  disabled={isRequiredToggleDisabled(currentElement)}
                   onCheckedChange={(checked) => {
                     updateElement(elementIdx, { required: checked });
                   }}
@@ -553,9 +435,7 @@ export const ElementFormInput = ({
             </div>
 
             {id === "headline" && !isWelcomeCard && (
-              <TooltipRenderer
-                tooltipContent={t("workspace.surveys.edit.add_photo_or_video")}
-                delayDuration={100}>
+              <TooltipRenderer tooltipContent={t("workspace.surveys.edit.add_photo_or_video")}>
                 <Button
                   variant="secondary"
                   size="icon"
@@ -611,89 +491,29 @@ export const ElementFormInput = ({
   }
 
   return (
-    <div className="w-full" data-issue-field={issueFieldAttribute}>
-      {label && (
-        <div className={cn("mt-3 mb-2 flex items-center justify-between", labelClassName)}>
-          <Label htmlFor={id}>{label}</Label>
-        </div>
-      )}
-      <FieldError id={errorId} message={fieldIssue?.message} />
-      <RecallWrapper
-        localSurvey={localSurvey}
-        elementId={elementId}
-        value={text[usedLanguageCode]}
-        onChange={(nextValue, recallItems, fallbacks) => {
-          handleMultiLangChange(nextValue, recallItems, fallbacks);
-        }}
-        onAddFallback={() => {
-          inputRef.current?.focus();
-        }}
-        isRecallAllowed={false}
-        usedLanguageCode={usedLanguageCode}
-        render={({
-          value: recallValue,
-          onChange,
-          highlightedJSX,
-          children: recallComponents,
-          isRecallSelectVisible,
-        }) => {
-          return (
-            <div className="flex flex-col gap-4 bg-white" ref={animationParent}>
-              <div className="flex w-full items-center gap-x-2">
-                <div className="group relative w-full">
-                  {/* The highlight container is absolutely positioned behind the input */}
-                  <div className="h-10 w-full"></div>
-                  <div
-                    ref={highlightContainerRef}
-                    className="absolute top-0 z-0 mt-0.5 flex h-10 w-full no-scrollbar overflow-scroll px-3 py-2 text-center text-sm whitespace-nowrap text-transparent"
-                    dir="auto"
-                    key={highlightedJSX.toString()}>
-                    {highlightedJSX}
-                  </div>
-
-                  <Input
-                    key={`${elementId}-${id}-${usedLanguageCode}`}
-                    value={
-                      recallToHeadline(
-                        {
-                          [usedLanguageCode]: recallValue,
-                        },
-                        localSurvey,
-                        false,
-                        usedLanguageCode
-                      )[usedLanguageCode]
-                    }
-                    dir="auto"
-                    onChange={(e) => onChange(e.target.value)}
-                    id={id}
-                    name={id}
-                    placeholder={placeholder ?? getPlaceHolderById(id, t)}
-                    aria-label={label}
-                    maxLength={maxLength}
-                    ref={inputRef}
-                    onBlur={onBlur}
-                    className={`absolute top-0 text-black caret-black ${className}`}
-                    isInvalid={
-                      Boolean(fieldIssue) ||
-                      (isInvalid &&
-                        text[usedLanguageCode]?.trim() === "" &&
-                        localSurvey.languages?.length > 1 &&
-                        isTranslationIncomplete)
-                    }
-                    {...getFieldErrorAria(errorId, fieldIssue?.message)}
-                    autoComplete={isRecallSelectVisible ? "off" : "on"}
-                    autoFocus={false}
-                    disabled={disabled}
-                    onKeyDown={handleKeyDown}
-                  />
-                  {recallComponents}
-                </div>
-              </div>
-            </div>
-          );
-        }}
-      />
-    </div>
+    <ElementTextInput
+      id={id}
+      value={value}
+      inputId={inputId}
+      elementText={elementText}
+      onUpdate={handleUpdate}
+      localSurvey={localSurvey}
+      elementId={elementId}
+      usedLanguageCode={usedLanguageCode}
+      surveyLanguageCodes={surveyLanguageCodes}
+      isInvalid={isInvalid}
+      fieldIssue={fieldIssue}
+      errorId={errorId}
+      issueFieldAttribute={issueFieldAttribute}
+      label={label}
+      labelClassName={labelClassName}
+      placeholder={placeholder}
+      maxLength={maxLength}
+      onBlur={onBlur}
+      onKeyDown={onKeyDown}
+      className={className}
+      disabled={disabled}
+    />
   );
 };
 ElementFormInput.displayName = "ElementFormInput";

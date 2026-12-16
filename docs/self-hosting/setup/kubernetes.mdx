@@ -37,6 +37,8 @@ formbricks:
 ```
 
     Add any additional overrides you need for ingress, external services, secrets, or Enterprise license features.
+    If you are installing without an SMTP server, add the [email verification settings](#email-verification)
+    before creating the first administrator.
 
     If those overrides make the instance reachable before you finish setup (an Ingress, or a `LoadBalancer` or
     `NodePort` Service), set `SETUP_TOKEN` in this file and create its Secret before you install: see
@@ -277,6 +279,19 @@ Since 4.0, each release publishes a chart with the same version number as the ap
 
 For the complete values surface, refer to the chart README in the repository:
 [charts/formbricks/README.md](https://github.com/formbricks/formbricks/tree/main/charts/formbricks).
+
+## Email verification
+
+Password sign-in requires a verified email by default. The first administrator created during setup receives
+a confirmation email over SMTP. [Configure SMTP](/self-hosting/configuration/smtp), or use these values to
+disable email verification and password reset on an installation without SMTP.
+
+```yaml
+deployment:
+  env:
+    EMAIL_VERIFICATION_DISABLED: "1"
+    PASSWORD_RESET_DISABLED: "1"
+```
 
 ## Protect first-administrator setup (optional)
 

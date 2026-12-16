@@ -18,45 +18,54 @@ const mocks = {
   cookieGet: vi.fn(),
   listDashboardViewerOrganizations: vi.fn(),
   listDashboardViewerWorkspaces: vi.fn(),
+  getFeatureAccessMap: vi.fn(),
 };
 
 vi.mock("next/headers", () => ({
-  cookies: () => Promise.resolve({ get: (name: string) => mocks.cookieGet(name) }),
+  cookies: () => Promise.resolve({ get: (name: string): unknown => mocks.cookieGet(name) }),
 }));
 
 vi.mock("@/modules/auth/lib/session", () => ({
-  getSession: (...args: unknown[]) => mocks.getSession(...args),
+  getSession: (...args: unknown[]): unknown => mocks.getSession(...args),
 }));
 vi.mock("@/lib/constants", () => ({ IS_FORMBRICKS_CLOUD: true, IS_DEVELOPMENT: false }));
-vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: () => mocks.getPublicDomain() }));
+vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: (): unknown => mocks.getPublicDomain() }));
 vi.mock("@/app/(app)/workspaces/[workspaceId]/lib/organization", () => ({
-  getOrganizationsByUserId: (...a: unknown[]) => mocks.getOrganizationsByUserId(...a),
+  getOrganizationsByUserId: (...a: unknown[]): unknown => mocks.getOrganizationsByUserId(...a),
 }));
 vi.mock("@/app/(app)/workspaces/[workspaceId]/lib/workspace", () => ({
-  getWorkspacesByUserId: (...a: unknown[]) => mocks.getWorkspacesByUserId(...a),
+  getWorkspacesByUserId: (...a: unknown[]): unknown => mocks.getWorkspacesByUserId(...a),
 }));
 vi.mock("@/lib/membership/service", () => ({
-  getMembershipByUserIdOrganizationId: (...a: unknown[]) => mocks.getMembershipByUserIdOrganizationId(...a),
+  getMembershipByUserIdOrganizationId: (...a: unknown[]): unknown =>
+    mocks.getMembershipByUserIdOrganizationId(...a),
 }));
 vi.mock("@/lib/organization/service", () => ({
-  getOrganization: (...a: unknown[]) => mocks.getOrganization(...a),
-  getMonthlyOrganizationResponseCount: (...a: unknown[]) => mocks.getMonthlyOrganizationResponseCount(...a),
+  getOrganization: (...a: unknown[]): unknown => mocks.getOrganization(...a),
+  getMonthlyOrganizationResponseCount: (...a: unknown[]): unknown =>
+    mocks.getMonthlyOrganizationResponseCount(...a),
 }));
-vi.mock("@/lib/user/service", () => ({ getUser: (...a: unknown[]) => mocks.getUser(...a) }));
-vi.mock("@/lib/workspace/service", () => ({ getWorkspace: (...a: unknown[]) => mocks.getWorkspace(...a) }));
+vi.mock("@/lib/user/service", () => ({ getUser: (...a: unknown[]): unknown => mocks.getUser(...a) }));
+vi.mock("@/lib/workspace/service", () => ({
+  getWorkspace: (...a: unknown[]): unknown => mocks.getWorkspace(...a),
+}));
 vi.mock("@/modules/ee/analysis/lib/dashboard-viewer-access", () => ({
-  listDashboardViewerOrganizations: (...a: unknown[]) =>
+  listDashboardViewerOrganizations: (...a: unknown[]): unknown =>
     mocks.listDashboardViewerOrganizations(...a) ?? Promise.resolve([]),
-  listDashboardViewerWorkspaces: (...a: unknown[]) => mocks.listDashboardViewerWorkspaces(...a),
+  listDashboardViewerWorkspaces: (...a: unknown[]): unknown => mocks.listDashboardViewerWorkspaces(...a),
   getDashboardViewerUnavailablePath: (organizationId: string) =>
     `/organizations/${organizationId}/dashboards-unavailable`,
 }));
 vi.mock("@/modules/ee/license-check/lib/license", () => ({
-  getEnterpriseLicense: (...a: unknown[]) => mocks.getEnterpriseLicense(...a),
+  getEnterpriseLicense: (...a: unknown[]): unknown => mocks.getEnterpriseLicense(...a),
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getAccessControlPermission: (...a: unknown[]) => mocks.getAccessControlPermission(...a),
-  getOrganizationWorkspacesLimit: (...a: unknown[]) => mocks.getOrganizationWorkspacesLimit(...a),
+  getAccessControlPermission: (...a: unknown[]): unknown => mocks.getAccessControlPermission(...a),
+  getOrganizationWorkspacesLimit: (...a: unknown[]): unknown => mocks.getOrganizationWorkspacesLimit(...a),
+}));
+
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  getFeatureAccessMap: (...a: unknown[]): unknown => mocks.getFeatureAccessMap(...a),
 }));
 
 const { getSettingsLayoutData } = await import("./navigation-data");
@@ -74,6 +83,7 @@ const seedSuccess = () => {
   mocks.getEnterpriseLicense.mockResolvedValue({ features: { isMultiOrgEnabled: true } });
   mocks.getOrganizationWorkspacesLimit.mockResolvedValue(3);
   mocks.getMonthlyOrganizationResponseCount.mockResolvedValue(42);
+  mocks.getFeatureAccessMap.mockResolvedValue({ contacts: "on" });
   mocks.getPublicDomain.mockReturnValue("https://app.formbricks.com");
   // No active-workspace cookie by default.
   mocks.cookieGet.mockReturnValue(undefined);
@@ -109,6 +119,8 @@ describe("getSettingsLayoutData", () => {
     expect(data?.backUrl).toBe("/workspaces/ws-1/surveys");
     expect(data?.isOwnerOrManager).toBe(true);
     expect(data?.responseCount).toBe(42);
+    expect(data?.featureAccess).toEqual({ contacts: "on" });
+    expect(mocks.getFeatureAccessMap).toHaveBeenCalledWith("org-1");
   });
 
   // The count scans the whole cycle's responses; on a plan with no response limit nothing reads it (ENG-3789).

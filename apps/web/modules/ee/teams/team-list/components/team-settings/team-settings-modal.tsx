@@ -290,7 +290,7 @@ export const TeamSettingsModal = ({
               <div className="space-y-2">
                 <div className="flex flex-col gap-y-1">
                   <FormLabel>{t("common.members")}</FormLabel>
-                  <Muted className="block text-slate-500">
+                  <Muted className="block text-xs text-slate-500">
                     {t("workspace.settings.teams.add_members_description")}
                   </Muted>
                 </div>
@@ -353,7 +353,7 @@ export const TeamSettingsModal = ({
               <div className="space-y-2">
                 <div className="flex flex-col gap-y-1">
                   <FormLabel>{t("common.workspaces")}</FormLabel>
-                  <Muted className="block text-slate-500">
+                  <Muted className="block text-xs text-slate-500">
                     {t("workspace.settings.teams.add_workspaces_description")}
                   </Muted>
                 </div>
@@ -425,7 +425,7 @@ export const TeamSettingsModal = ({
                   isOwnerOrManager={isOwnerOrManager}
                 />
               </div>
-              <Button size="default" type="button" variant="outline" onClick={closeSettingsModal}>
+              <Button type="button" variant="secondary" onClick={closeSettingsModal}>
                 {t("common.cancel")}
               </Button>
               <Button

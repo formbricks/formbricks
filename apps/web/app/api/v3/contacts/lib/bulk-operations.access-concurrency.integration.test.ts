@@ -43,7 +43,10 @@ describe("who may bulk upsert", () => {
   });
 
   test("an Owner session upserts", async () => {
-    await resultOf(await bulk(sessionOf(layout.owner), layout.directoryD, [{ email: uniqueEmail() }]));
+    const result = await resultOf(
+      await bulk(sessionOf(layout.owner), layout.directoryD, [{ email: uniqueEmail() }])
+    );
+    expect(result.summary).toEqual({ created: 1, updated: 0, failed: 0 });
   });
 
   test.each([

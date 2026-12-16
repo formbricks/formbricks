@@ -233,6 +233,9 @@ export const MemberSettingsDialog = ({
 
           <div className="space-y-2">
             <Label htmlFor={`${fieldId}-role`}>{t("common.role")}</Label>
+            <Muted className="block text-xs text-slate-500">
+              {t("workspace.settings.members.role_help")}
+            </Muted>
             <Select
               value={role}
               onValueChange={(value) => setRole(value as TOrganizationRole)}
@@ -248,7 +251,6 @@ export const MemberSettingsDialog = ({
                 ))}
               </SelectContent>
             </Select>
-            <Muted className="text-slate-500">{t("workspace.settings.members.role_help")}</Muted>
           </div>
 
           <div className="space-y-2">
@@ -298,7 +300,7 @@ export const MemberSettingsDialog = ({
             <div className="space-y-4">
               <div className="flex flex-col gap-y-1">
                 <Label>{t("workspace.settings.member_attributes.title")}</Label>
-                <Muted className="text-slate-500">
+                <Muted className="text-xs text-slate-500">
                   {isAttributeEditable
                     ? t("workspace.settings.members.attributes_help")
                     : t("workspace.settings.members.attributes_read_only_help")}
@@ -336,12 +338,12 @@ export const MemberSettingsDialog = ({
         <DialogFooter>
           <div className="w-full">
             {canDelete && (
-              <Button type="button" variant="destructive" onClick={() => setIsDeleteOpen(true)}>
+              <Button type="button" variant="secondary" onClick={() => setIsDeleteOpen(true)}>
                 {t("workspace.settings.members.delete_member")}
               </Button>
             )}
           </div>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
             {t("common.cancel")}
           </Button>
           {(canEditRole || canEditAttributes) && (
@@ -357,6 +359,7 @@ export const MemberSettingsDialog = ({
         deleteWhat={t("workspace.settings.general.from_your_organization", {
           memberName: row.name || row.email,
         })}
+        buttonLabel={t("workspace.settings.members.delete_member")}
         onDelete={() => void onDelete()}
         isDeleting={isDeleting}
         text={t("workspace.settings.general.delete_member_confirmation")}

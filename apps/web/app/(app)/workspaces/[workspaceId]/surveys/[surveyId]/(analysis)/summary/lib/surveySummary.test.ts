@@ -13,6 +13,7 @@ import {
 } from "@formbricks/types/surveys/test-fixtures/survey-flow-fixture";
 import {
   TSurvey,
+  TSurveyElementSummaryMultipleChoice,
   TSurveyElementSummaryRanking,
   TSurveyElementSummarySignature,
   TSurveySummary,
@@ -57,7 +58,7 @@ vi.mock("@/lib/display/service", () => ({
   getDisplayCountBySurveyId: vi.fn(),
 }));
 vi.mock("@/lib/i18n/utils", () => ({
-  getLocalizedValue: vi.fn((value, lang) => {
+  getLocalizedValue: vi.fn((value: Record<string, string> | undefined, lang: string) => {
     // Handle the case when value is undefined or null
     if (!value) return "";
     return value[lang] || value.default || "";
@@ -95,7 +96,7 @@ vi.mock("@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summ
 }));
 
 vi.mock("./utils", () => ({
-  convertFloatTo2Decimal: vi.fn((num) =>
+  convertFloatTo2Decimal: vi.fn((num: number | null | undefined) =>
     num !== undefined && num !== null ? parseFloat(num.toFixed(2)) : 0
   ),
 }));
@@ -651,9 +652,9 @@ describe("getQuestionSummary", () => {
     expect(multiNoneSummary?.responseCount).toBe(3);
 
     // Check that "None of the above" option is included in choices
-    // @ts-expect-error -- the summary is a union; the fixture, not the type, fixes which member it is
-    const noneChoice = multiNoneSummary?.choices.find(
-      (c: { value: string }) => c.value === "None of the above"
+    // The summary is a union; the fixture, not the type, fixes which member it is.
+    const noneChoice = (multiNoneSummary as TSurveyElementSummaryMultipleChoice | undefined)?.choices.find(
+      (c) => c.value === "None of the above"
     );
     expect(noneChoice).toBeDefined();
     expect(noneChoice?.count).toBe(2);

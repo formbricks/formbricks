@@ -1,0 +1,12 @@
+
+
+/** Organization-owned business context; workspace and access-control grants confer no authority. */
+definition knowledge_graph {
+    relation organization: organization
+    /** MCP: a grant that reaches the whole organization; its Knowledge Graphs level is checked per tool. */
+    permission mcp_read: mcp_grant = organization->mcp_reach
+    permission mcp_manage: mcp_grant = organization->mcp_reach
+    /** Owners, managers and API keys with `organizationAccess.knowledgeGraphs` (like contact directories). */
+    permission read: user | api_key = organization->read_knowledge_graphs
+    permission manage: user | api_key = organization->manage_knowledge_graphs
+}

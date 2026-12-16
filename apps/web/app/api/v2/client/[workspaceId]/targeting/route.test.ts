@@ -13,6 +13,7 @@ import { GET } from "./route";
  */
 const mocks = vi.hoisted(() => ({
   resolveClientApiIds: vi.fn(),
+  getRememberedClientWorkspaceId: vi.fn(),
   cacheGet: vi.fn(),
   cacheSet: vi.fn(),
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -23,7 +24,10 @@ vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
 vi.mock("@formbricks/logger", () => ({ logger: mocks.logger }));
-vi.mock("@/lib/utils/resolve-client-id", () => ({ resolveClientApiIds: mocks.resolveClientApiIds }));
+vi.mock("@/lib/utils/resolve-client-id", () => ({
+  resolveClientApiIds: mocks.resolveClientApiIds,
+  getRememberedClientWorkspaceId: mocks.getRememberedClientWorkspaceId,
+}));
 vi.mock("@/lib/cache", () => ({ cache: { get: mocks.cacheGet, set: mocks.cacheSet } }));
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -238,6 +242,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-09T10:00:00.000Z") });
   vi.clearAllMocks();
   mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
+  mocks.getRememberedClientWorkspaceId.mockReturnValue(undefined);
   mocks.cacheGet.mockResolvedValue({ ok: true, data: null });
   mocks.cacheSet.mockResolvedValue({ ok: true, data: undefined });
   prisma.survey.findMany.mockResolvedValue([]);
@@ -377,6 +382,31 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
 
     expect(body.data.data.surveys).toEqual([]);
     expect(prisma.workspace.findUnique).not.toHaveBeenCalled();
+  });
+
+  // ENG-3703: an id this process resolved before, with its list in Redis, costs no database query.
+  test("serves a warm list for an id resolved before without looking the workspace up", async () => {
+    mocks.getRememberedClientWorkspaceId.mockReturnValue(workspaceId);
+    mocks.cacheGet.mockResolvedValue({
+      ok: true,
+      data: { data: { surveys: [], actionClasses: [], workspace: { id: workspaceId } } },
+    });
+
+    const response = await callGet();
+
+    expect(response.status).toBe(200);
+    expect(mocks.cacheGet).toHaveBeenCalledWith(`fb:env:${workspaceId}:targeting`);
+    expect(mocks.resolveClientApiIds).not.toHaveBeenCalled();
+  });
+
+  test("looks a remembered id up again once its list is gone, so a deleted workspace is a 404", async () => {
+    mocks.getRememberedClientWorkspaceId.mockReturnValue(workspaceId);
+    mocks.resolveClientApiIds.mockResolvedValue(null);
+
+    const response = await callGet();
+
+    expect(response.status).toBe(404);
+    expect(mocks.resolveClientApiIds).toHaveBeenCalledTimes(1);
   });
 
   test("connects the app the first time SDK Core reads the list, as /environment does", async () => {

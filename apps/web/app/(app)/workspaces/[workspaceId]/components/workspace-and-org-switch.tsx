@@ -4,6 +4,7 @@ import type { TOrganizationRole } from "@formbricks/types/memberships";
 import { OrganizationBreadcrumb } from "@/app/(app)/workspaces/[workspaceId]/components/organization-breadcrumb";
 import { WorkspaceBreadcrumb } from "@/app/(app)/workspaces/[workspaceId]/components/workspace-breadcrumb";
 import { Breadcrumb, BreadcrumbList } from "@/modules/ui/components/breadcrumb";
+import type { TWorkspaceLimitOffer } from "@/modules/workspaces/lib/workspace-limit-action";
 
 interface WorkspaceAndOrgSwitchProps {
   currentOrganizationId: string;
@@ -12,8 +13,9 @@ interface WorkspaceAndOrgSwitchProps {
   currentWorkspaceName?: string; // Optional: for pages without context
   isMultiOrgEnabled: boolean;
   organizationWorkspacesLimit: number;
+  // What the workspace-limit modal offers: add a workspace, the upsell, or nothing for a contract.
+  workspaceLimitOffer: TWorkspaceLimitOffer;
   isFormbricksCloud: boolean;
-  isLicenseActive: boolean;
   isNoLicense: boolean;
   isOwnerOrManager: boolean;
   isAccessControlAllowed: boolean;
@@ -33,8 +35,8 @@ export const WorkspaceAndOrgSwitch = ({
   currentWorkspaceName,
   isMultiOrgEnabled,
   organizationWorkspacesLimit,
+  workspaceLimitOffer,
   isFormbricksCloud,
-  isLicenseActive,
   isNoLicense,
   isOwnerOrManager,
   isAccessControlAllowed,
@@ -64,8 +66,8 @@ export const WorkspaceAndOrgSwitch = ({
             currentOrganizationId={currentOrganizationId}
             isOwnerOrManager={isOwnerOrManager}
             organizationWorkspacesLimit={organizationWorkspacesLimit}
+            workspaceLimitOffer={workspaceLimitOffer}
             isFormbricksCloud={isFormbricksCloud}
-            isLicenseActive={isLicenseActive}
             isNoLicense={isNoLicense}
             isAccessControlAllowed={isAccessControlAllowed}
             isEnvironmentBreadcrumbVisible={false}

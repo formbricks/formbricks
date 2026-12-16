@@ -21,9 +21,9 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
-import { ModalButton } from "@/modules/ui/components/upgrade-prompt";
 import { CreateWorkspaceModal } from "@/modules/workspaces/components/create-workspace-modal";
 import { WorkspaceLimitModal } from "@/modules/workspaces/components/workspace-limit-modal";
+import type { TWorkspaceLimitOffer } from "@/modules/workspaces/lib/workspace-limit-action";
 import { useWorkspace } from "../context/workspace-context";
 
 interface WorkspaceBreadcrumbProps {
@@ -31,8 +31,9 @@ interface WorkspaceBreadcrumbProps {
   readonly currentWorkspaceName?: string; // Optional: pass directly if context not available
   readonly isOwnerOrManager: boolean;
   readonly organizationWorkspacesLimit: number;
+  // What the workspace-limit modal offers: add a workspace, the upsell, or nothing for a contract.
+  readonly workspaceLimitOffer: TWorkspaceLimitOffer;
   readonly isFormbricksCloud: boolean;
-  readonly isLicenseActive: boolean;
   readonly isNoLicense: boolean;
   readonly currentOrganizationId: string;
   readonly isAccessControlAllowed: boolean;
@@ -46,8 +47,8 @@ export const WorkspaceBreadcrumb = ({
   currentWorkspaceName,
   isOwnerOrManager,
   organizationWorkspacesLimit,
+  workspaceLimitOffer,
   isFormbricksCloud,
-  isLicenseActive,
   isNoLicense,
   currentOrganizationId,
   isAccessControlAllowed,
@@ -89,7 +90,7 @@ export const WorkspaceBreadcrumb = ({
     const errorMessage = `Workspace not found for workspace id: ${currentWorkspaceId}`;
     logger.error(errorMessage);
     Sentry.captureException(new Error(errorMessage));
-    return;
+    return null;
   }
 
   const handleWorkspaceChange = (workspaceId: string) => {
@@ -108,34 +109,6 @@ export const WorkspaceBreadcrumb = ({
       return;
     }
     setOpenCreateWorkspaceModal(true);
-  };
-
-  const getLimitModalButtons = (): [ModalButton, ModalButton] => {
-    if (isFormbricksCloud) {
-      return [
-        {
-          text: t("workspace.settings.billing.upgrade"),
-          href: `/organizations/${currentOrganizationId}/settings/billing`,
-        },
-        {
-          text: t("common.cancel"),
-          onClick: () => setOpenLimitModal(false),
-        },
-      ];
-    }
-
-    return [
-      {
-        text: t("workspace.settings.billing.upgrade"),
-        href: isLicenseActive
-          ? `/organizations/${currentOrganizationId}/settings/enterprise`
-          : "https://formbricks.com/upgrade-self-hosted-license?utm_source=formbricks-app&utm_medium=webapp&utm_campaign=upgrade_prompt_breadcrumb",
-      },
-      {
-        text: t("common.cancel"),
-        onClick: () => setOpenLimitModal(false),
-      },
-    ];
   };
 
   return (
@@ -196,9 +169,12 @@ export const WorkspaceBreadcrumb = ({
         <WorkspaceLimitModal
           open={openLimitModal}
           setOpen={setOpenLimitModal}
-          buttons={getLimitModalButtons()}
           workspaceLimit={organizationWorkspacesLimit}
+          organizationId={currentOrganizationId}
+          isFormbricksCloud={isFormbricksCloud}
+          isOwnerOrManager={isOwnerOrManager}
           showLiteLicenseTip={!isFormbricksCloud && isNoLicense}
+          workspaceLimitOffer={workspaceLimitOffer}
         />
       )}
       {openCreateWorkspaceModal && (

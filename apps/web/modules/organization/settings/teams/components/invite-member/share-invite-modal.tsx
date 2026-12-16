@@ -55,7 +55,6 @@ export const ShareInviteModal = ({ inviteToken, open, setOpen }: ShareInviteModa
                   toast.error(t("common.failed_to_copy_to_clipboard"));
                 }
               }}
-              title={t("workspace.settings.general.copy_invite_link_to_clipboard")}
               aria-label="Copy invite link to clipboard">
               {t("common.copy_link")}
               <CopyIcon />

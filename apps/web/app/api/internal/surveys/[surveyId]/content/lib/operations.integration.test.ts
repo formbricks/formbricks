@@ -1,6 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { TBaseFilters } from "@formbricks/types/segment";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { exportSurveyOperation } from "@/app/api/internal/surveys/[surveyId]/export/lib/operations";
 import { streamSurveyImport } from "@/app/api/internal/surveys/import/lib/operations";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
@@ -69,11 +72,16 @@ vi.mock("@/lingodotdev/server", async () => {
     key
       .split(".")
       .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], enUS);
+  /** The en-US message under `key`, or the key itself when there is none. */
+  const messageAt = (key: string): string => {
+    const message = lookup(key);
+    return typeof message === "string" ? message : key;
+  };
   return {
     getTranslate:
       async () =>
       (key: string, options: Record<string, unknown> = {}) =>
-        String(lookup(key) ?? key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
+        messageAt(key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
           name in options ? String(options[name]) : match
         ),
   };
@@ -87,14 +95,14 @@ const owner = () => sessionOf(fixture.users.owner);
 
 const choice = (id: string, label: string) => ({ id, label: { default: label } });
 
-const BLOCKS = [
+const BLOCKS: TSurveyBlock[] = [
   {
     id: createId(),
     name: "Block 1",
     elements: [
       {
         id: "color",
-        type: "multipleChoiceSingle",
+        type: TSurveyElementTypeEnum.MultipleChoiceSingle,
         headline: { default: "Which color?" },
         required: true,
         shuffleOption: "none",
@@ -102,7 +110,7 @@ const BLOCKS = [
       },
       {
         id: "feedback",
-        type: "openText",
+        type: TSurveyElementTypeEnum.OpenText,
         headline: { default: "Anything else?" },
         required: false,
         inputType: "text",
@@ -136,7 +144,7 @@ const seedSurvey = async ({
       ownerId: fixture.users.owner,
       blocks: BLOCKS,
       endings: [{ id: createId(), type: "endScreen", headline: { default: "Thanks!" } }],
-      styling: { allowStyleOverwrite: true, brandColor: { light: "#ff0000" } },
+      styling: { overwriteThemeStyling: true, brandColor: { light: "#ff0000" } },
       metadata: { title: { default: "Share title" } },
       ...(triggerIds.length > 0
         ? { triggers: { create: triggerIds.map((actionClassId) => ({ actionClassId })) } }
@@ -243,7 +251,7 @@ const editSurvey = (surveyId: string, data: { name?: string; status?: "inProgres
   prisma.survey.update({ where: { id: surveyId }, data, select: { updatedAt: true } });
 
 const headlineOf = (survey: { blocks: unknown }) =>
-  ((survey.blocks as typeof BLOCKS)[0].elements[0].headline as Record<string, string>).default;
+  (survey.blocks as typeof BLOCKS)[0].elements[0].headline.default;
 
 /** The exported file with its first question reworded. */
 const reworded = (file: TFile, headline = "Which colour do you like?") =>
@@ -984,7 +992,7 @@ describe("what an Update removes", () => {
 
 describe("an app survey targeted with a saved segment (ENG-7746)", () => {
   const TIER = "tier";
-  const tierIs = (value: string) => [
+  const tierIs = (value: string): TBaseFilters => [
     {
       id: createId(),
       connector: null,
@@ -1076,7 +1084,7 @@ describe("an app survey targeted with a saved segment (ENG-7746)", () => {
       data: {
         title: surveyId,
         isPrivate: true,
-        filters: segment.filters as object,
+        filters: segment.filters,
         workspaceId: fixture.workspaceId,
       },
       select: { id: true },

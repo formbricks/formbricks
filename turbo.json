@@ -23,7 +23,8 @@
         "@formbricks/redis-config#build",
         "@formbricks/sdk-core#build",
         "@formbricks/storage#build",
-        "@formbricks/surveys#build"
+        "@formbricks/surveys#build",
+        "@formbricks/web#integration:client"
       ]
     },
     "//#test:root": {
@@ -87,12 +88,12 @@
     },
     "@formbricks/database#test": {
       "cache": false,
-      "dependsOn": ["@formbricks/i18n-utils#build"],
+      "dependsOn": ["@formbricks/i18n-utils#build", "@formbricks/database#build"],
       "env": ["ONLINE_UPGRADE_TEST_DATABASE_URL"]
     },
     "@formbricks/database#test:coverage": {
       "cache": false,
-      "dependsOn": ["@formbricks/i18n-utils#build"],
+      "dependsOn": ["@formbricks/i18n-utils#build", "@formbricks/database#build"],
       "env": ["ONLINE_UPGRADE_TEST_DATABASE_URL"]
     },
     "@formbricks/database#typecheck": {
@@ -112,6 +113,11 @@
     },
     "@formbricks/jobs#build": {
       "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/types/**/*.ts",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ],
       "outputs": ["dist/**"]
     },
     "@formbricks/jobs#test": {
@@ -127,7 +133,12 @@
       "passThroughEnv": ["REDIS_TLS_CA"]
     },
     "@formbricks/jobs#typecheck": {
-      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"]
+      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/types/**/*.ts",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ]
     },
     "@formbricks/js-core#build": {
       "dependsOn": ["^build", "@formbricks/surveys#build"],
@@ -257,6 +268,12 @@
       ],
       "persistent": true
     },
+    "@formbricks/web#integration:client": {
+      "cache": false,
+      "dependsOn": ["@formbricks/database#generate"],
+      "env": ["DATABASE_URL"],
+      "outputs": []
+    },
     "@formbricks/web#test": {
       "cache": false,
       "dependsOn": [
@@ -297,6 +314,21 @@
         "@formbricks/surveys#build",
         "@formbricks/redis-config#build"
       ]
+    },
+    "@formbricks/web#typecheck:integration": {
+      "dependsOn": [
+        "@formbricks/ai#build",
+        "@formbricks/api-v3-schemas#typecheck",
+        "@formbricks/cache#build",
+        "@formbricks/database#build",
+        "@formbricks/jobs#build",
+        "@formbricks/logger#build",
+        "@formbricks/storage#build",
+        "@formbricks/surveys#build",
+        "@formbricks/redis-config#build",
+        "@formbricks/web#integration:client"
+      ],
+      "outputs": []
     },
     "@formbricks/web-shell#build": {
       "dependsOn": ["^build", "@formbricks/surveys#build"],

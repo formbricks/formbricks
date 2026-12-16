@@ -100,15 +100,15 @@ export function EmbeddedFieldRenameButton({
         <form className="space-y-3" onSubmit={handleSubmit}>
           <div className="space-y-1">
             <Label htmlFor={`rename-${field.name}`}>{t("workspace.analysis.charts.rename_field_name")}</Label>
+            <p className="text-xs text-slate-500">
+              {t("workspace.analysis.charts.rename_field_description", { key: field.key })}
+            </p>
             <Input
               id={`rename-${field.name}`}
               value={draft}
               maxLength={MAX_EMBEDDED_FIELD_LABEL_LENGTH}
               onChange={(event) => setDraft(event.target.value)}
             />
-            <p className="text-xs text-slate-500">
-              {t("workspace.analysis.charts.rename_field_description", { key: field.key })}
-            </p>
           </div>
           <div className="flex justify-end gap-2">
             {field.label !== undefined && (

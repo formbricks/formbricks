@@ -97,6 +97,8 @@ const validateResponse = (
       ),
     };
   }
+
+  return undefined;
 };
 
 const getExistingResponse = async (responseId: string): Promise<TExistingResponseResult> => {
@@ -379,6 +381,7 @@ export const putResponseHandler = async ({
     responseInput: responseUpdateInput,
     ingestFlags,
     surveyInvite,
+    loadedSurvey: survey,
   });
   if ("response" in updatedResponseResult) {
     return updatedResponseResult;

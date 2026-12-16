@@ -109,7 +109,7 @@ export type TOrganizationAccessFlagsSnapshot = Readonly<{
 }>;
 
 /** The organization-level access groups an API key can hold (`ApiKey.organizationAccess`). */
-export type TOrganizationAccessGroup = "accessControl" | "contactDirectories";
+export type TOrganizationAccessGroup = "accessControl" | "contactDirectories" | "knowledgeGraphs";
 
 /**
  * An API key's organization-level access rights.
@@ -132,6 +132,10 @@ export const ORGANIZATION_ACCESS_RELATIONS = {
   contactDirectories: {
     read: "api_key_contact_directory_reader",
     write: "api_key_contact_directory_writer",
+  },
+  knowledgeGraphs: {
+    read: "api_key_knowledge_graph_reader",
+    write: "api_key_knowledge_graph_writer",
   },
 } as const satisfies Record<TOrganizationAccessGroup, Record<keyof TOrganizationAccessFlagsSnapshot, string>>;
 
@@ -163,6 +167,7 @@ export const normalizeOrganizationAccess = (value: unknown): TOrganizationAccess
   return {
     accessControl: normalizeFlags(access.accessControl),
     contactDirectories: normalizeFlags(access.contactDirectories),
+    knowledgeGraphs: normalizeFlags(access.knowledgeGraphs),
   };
 };
 

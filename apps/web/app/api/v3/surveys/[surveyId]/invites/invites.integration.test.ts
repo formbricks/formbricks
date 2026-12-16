@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
 import { POST as revokeRoute } from "@/app/api/v3/surveys/[surveyId]/invites/[inviteId]/revoke/route";
 import {
   DELETE as deleteRoute,
@@ -12,6 +13,7 @@ import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
 import { hashSha256 } from "@/lib/crypto";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { createEmptyWorkflowDefinition } from "@/modules/ee/workflows/lib/default-workflow";
 import { createApiKey } from "@/modules/organization/settings/api-keys/lib/api-key";
 import {
   SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX,
@@ -185,7 +187,7 @@ describe("create", () => {
     });
 
     expect(created.status, JSON.stringify(created.body)).toBe(201);
-    const [invite] = created.body.data;
+    const [invite] = created.body.data as { id: string; link: string }[];
     expect(invite).toMatchObject({
       surveyId,
       status: "created",
@@ -233,7 +235,7 @@ describe("create", () => {
       invites: [{ externalReference: "order-1" }, { externalReference: "order-2" }],
     });
     expect(mixed.status).toBe(201);
-    expect(mixed.body.data.map((row: { created: boolean }) => row.created)).toEqual([false, true]);
+    expect((mixed.body.data as { created: boolean }[]).map((row) => row.created)).toEqual([false, true]);
     expect(await inviteCount(surveyId)).toBe(2);
   });
 
@@ -272,7 +274,7 @@ describe("create", () => {
       create(surveyId, { invites: [{ externalReference: "order-race" }] }),
     ]);
 
-    expect([left.status, right.status].sort()).toEqual([200, 201]);
+    expect([left.status, right.status].sort((a, b) => a - b)).toEqual([200, 201]);
     expect(left.body.data[0].id).toBe(right.body.data[0].id);
     expect(await inviteCount(surveyId)).toBe(1);
   });
@@ -411,7 +413,7 @@ describe("limits at their boundary", () => {
     ]);
     expect(over.body.invalid_params[0].reason).toContain(String(SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH));
     // A length is a limit; a control character or an edge space is a reference that can't be used.
-    expect(over.body.invalid_params.map((param: { code?: string }) => param.code)).toEqual([
+    expect((over.body.invalid_params as InvalidParam[]).map((param) => param.code)).toEqual([
       "limit_exceeded",
       "limit_exceeded",
       "forbidden_identifier",
@@ -497,7 +499,7 @@ describe("contacts", () => {
       ],
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
-    expect(created.body.data.map((row: { contactId: string }) => row.contactId)).toEqual([
+    expect((created.body.data as { contactId: string }[]).map((row) => row.contactId)).toEqual([
       contactId,
       contactId,
       contactId,
@@ -674,7 +676,11 @@ describe("list", () => {
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
     const workflow = await prisma.workflow.create({
-      data: { name: "Ask after delivery", workspaceId: owner.workspaceId, definition: {} },
+      data: {
+        name: "Ask after delivery",
+        workspaceId: owner.workspaceId,
+        definition: createEmptyWorkflowDefinition(),
+      },
     });
     await prisma.surveyInvite.update({ where: { id: created.id }, data: { workflowId: workflow.id } });
 

@@ -31,7 +31,7 @@ export const NumberStepper = ({
   max,
   step = 1,
   unit,
-  disabled,
+  disabled = false,
   id,
   className,
   "aria-label": ariaLabel,

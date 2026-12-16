@@ -1,9 +1,32 @@
 import "server-only";
+import { reconcileUntilNotOverloaded } from "@/integration/authzed-retry";
 import { runAuthzedBackfill } from "@/lib/authzed/backfill";
 import { createAuthzedBackfillApply, createAuthzedBackfillNoopApply } from "@/lib/authzed/backfill-apply";
 import { getAuthzedClient } from "@/lib/authzed/client";
 import { AUTHZED_MAX_PRUNED_RESOURCES_PER_RUN } from "@/lib/authzed/constants";
 import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
+import { deleteRelationshipsInBoundedBatches } from "@/lib/authzed/relationship-batches";
+import { forEachRelationshipPage } from "@/lib/authzed/relationship-reads";
+
+/** Only synthetic fixture data: SpiceDB cannot remove a definition while it still has relationships. */
+export const removeKnowledgeGraphRelationshipsForPreviousSchema = async (): Promise<void> => {
+  const client = getAuthzedClient();
+  for (const resourceType of [
+    "knowledge_graph",
+    "knowledge_graph_organization",
+    "brand_kit",
+    "dashboard_page",
+    "mcp_grant",
+  ]) {
+    await forEachRelationshipPage(client, { resourceType }, async (relationships) => {
+      const ids = [...new Set(relationships.map(({ resource }) => resource.objectId))];
+      await deleteRelationshipsInBoundedBatches(
+        client,
+        ids.map((resourceId) => ({ resourceType, resourceId }))
+      );
+    });
+  }
+};
 
 /**
  * Converge the real integration database and the disposable SpiceDB fixture.
@@ -28,11 +51,9 @@ export const synchronizeAuthzedIntegrationFixture = async (): Promise<void> => {
     );
 
   for (const scope of scopes) {
-    // One apply at a time, in the order the operator CLI runs them: both write the same graph.
-    const applied = await applyScope(scope); // NOSONAR
-    if (applied.counters.failed > 0) {
-      throw new Error("AuthZed integration fixture reconciliation failed");
-    }
+    // One apply at a time, in the order the operator CLI runs them: both write the same graph. A failed
+    // one throws with its failure codes; only an overloaded SpiceDB earns a bounded retry first.
+    await reconcileUntilNotOverloaded(() => applyScope(scope)); // NOSONAR
   }
 
   const drained = await drainAuthzedOutbox();

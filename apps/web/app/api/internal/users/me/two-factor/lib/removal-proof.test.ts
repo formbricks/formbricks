@@ -52,7 +52,9 @@ describe("keepRemovalProof", () => {
   test("keeps the digest under the user's key for the proof's lifetime", async () => {
     await keepRemovalProof("user_1", "digest");
 
-    expect(mocks.set).toHaveBeenCalledWith(KEY, "digest", { PX: TWO_FACTOR_REMOVAL_PROOF_TTL_MS });
+    expect(mocks.set).toHaveBeenCalledWith(KEY, "digest", {
+      expiration: { type: "PX", value: TWO_FACTOR_REMOVAL_PROOF_TTL_MS },
+    });
   });
 
   test("logs a failure instead of throwing, so the removal's own error stands", async () => {

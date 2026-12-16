@@ -6,6 +6,8 @@ import {
   excelExportSurveyIdOf,
 } from "@/modules/survey/excel-export/read";
 import { type TFormbricksFileRead, readFormbricksFile } from "@/modules/survey/formbricks-file/read";
+import { TRANSLATIONS_INFO_SHEET, TRANSLATIONS_SHEET } from "@/modules/survey/translations-excel/format";
+import { type TTranslationsBookResult, readTranslationsBook } from "@/modules/survey/translations-excel/read";
 import type { TDocumentKind } from "../document/model";
 import {
   type TPreparedDocumentImport,
@@ -37,6 +39,11 @@ export interface TSpreadsheetRead {
   type: "xlsx";
   /** The survey the export names (untrusted), and its rows; `null` for a workbook that is no export. */
   excelExport: { surveyId: string; reading: TReadingOrRefusal<{ read: TExcelExportRead }> } | null;
+  /**
+   * The translations workbook reading (ENG-4009), from the same parse. A workbook that is not one comes
+   * back as `status: "not_translations"` rather than as a refusal, so the survey import can ignore it.
+   */
+  translations: TReadingOrRefusal<TTranslationsBookResult>;
   document: TReadingOrRefusal<{ prepared: TPreparedDocumentImport }>;
 }
 
@@ -83,12 +90,17 @@ const readSpreadsheet = (
   upload: Extract<TSurveyImportFile, { type: "xlsx" }>,
   fileName: string
 ): TSpreadsheetRead => {
-  // The first sheet and the export's meta sheet, parsed once: the zip guard counts every part it
-  // inflates, so a second parse would count the file twice.
-  const book = readCheckedWorkbook(upload.archive, EXCEL_EXPORT_SHEETS);
+  // The first sheet, the export's meta sheet and the translations sheets, parsed once: the zip guard
+  // counts every part it inflates, so a second parse would count the file twice.
+  const book = readCheckedWorkbook(upload.archive, [
+    ...EXCEL_EXPORT_SHEETS,
+    TRANSLATIONS_SHEET,
+    TRANSLATIONS_INFO_SHEET,
+  ]);
   return {
     type: "xlsx",
     excelExport: readExcelExportOf(book),
+    translations: readOrRefusal(() => readTranslationsBook(book)),
     document: readOrRefusal(() => ({
       prepared: prepareDocumentModel(sheetDocumentFromBook(book), fileName),
     })),

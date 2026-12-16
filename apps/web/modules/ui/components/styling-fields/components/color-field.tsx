@@ -122,9 +122,11 @@ const FormColorField = ({
             <ColorPicker
               // In dark an unset field stays empty and shows the color respondents get as a placeholder,
               // so an override and an automatic color are told apart at a glance.
+              // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty color falls back to the default too
               color={field.value || (isDark ? "" : fallbackColor) || ""}
               placeholderColor={isDark ? darkDisplayColor : undefined}
               onChange={(color) => (isDark ? setDarkValue(field.onChange, color) : field.onChange(color))}
+              // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty class falls back to full width
               containerClass={containerClass || "w-full"}
               hasWarning={attention.message !== undefined}
             />

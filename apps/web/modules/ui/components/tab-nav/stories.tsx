@@ -76,7 +76,7 @@ export default meta;
 type Story = StoryObj<StoryProps>;
 
 // Create a render function to handle dynamic tab generation
-const renderTabNav = (args: StoryProps) => {
+const renderTabNav = (args: Partial<StoryProps>) => {
   const { showIcons = true, numberOfTabs = 3, tabTexts = "Home,Profile,Settings", activeTabClassName } = args;
 
   // Parse tab texts from comma-separated string

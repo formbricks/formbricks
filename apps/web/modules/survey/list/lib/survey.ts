@@ -38,6 +38,7 @@ import {
   assertSegmentSurveyFiltersVisible,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import { whereSegmentsOfDirectoryOrWorkspace } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { isTitleASurveyId } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
 import { assertCanWriteCustomHeadScripts } from "@/modules/survey/lib/custom-head-scripts-permission";
@@ -465,17 +466,24 @@ const buildCopiedSegment = async (
   // ENG-7269: the copy is a new tree in the target workspace's directory, where an id its filters name can be a private
   // segment the source workspace never had.
   await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
-  const existingSegmentInTarget = await prisma.segment.findFirst({
-    where: {
-      title: segment.title,
-      isPrivate: false,
-      ...whereSegmentsOfDirectoryOrWorkspace(targetDirectoryId, targetWorkspaceId),
-    },
-  });
+  // ENG-7561: the copy's title is the source's, written before this check covered the whole organization. In
+  // the target it can be another survey's id, which that survey's save would take as its own private
+  // segment, so it is renamed like a title the target already holds.
+  const [existingSegmentInTarget, titleIsTargetSurveyId] = await Promise.all([
+    prisma.segment.findFirst({
+      where: {
+        title: segment.title,
+        isPrivate: false,
+        ...whereSegmentsOfDirectoryOrWorkspace(targetDirectoryId, targetWorkspaceId),
+      },
+    }),
+    isTitleASurveyId(targetDirectoryId, targetWorkspaceId, segment.title),
+  ]);
 
   return {
     create: {
-      title: existingSegmentInTarget ? `${segment.title}-${Date.now()}` : segment.title,
+      title:
+        existingSegmentInTarget || titleIsTargetSurveyId ? `${segment.title}-${Date.now()}` : segment.title,
       isPrivate: false,
       filters: segment.filters,
       ...owner,
@@ -631,6 +639,16 @@ export const copySurveyToOtherWorkspace = async (
       targetWorkspaceId: targetWorkspace.id,
     });
 
+    // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
+    // ADR 0069: the copy has no answers yet, so it starts without the source's earlier texts.
+    const copiedBlocks = fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(existingSurvey.blocks)), {
+      embeddedFields: copiedEmbeddedFields,
+    });
+    const mediaCheck = checkForInvalidMediaInBlocks(copiedBlocks);
+    if (!mediaCheck.ok) {
+      throw new InvalidInputError(mediaCheck.error.message);
+    }
+
     // Prepare survey data
     const surveyData: Prisma.SurveyCreateInput = {
       ...restExistingSurvey,
@@ -639,11 +657,7 @@ export const copySurveyToOtherWorkspace = async (
       type: existingSurvey.type,
       status: "draft",
       welcomeCard: structuredClone(existingSurvey.welcomeCard),
-      // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
-      // ADR 0069: the copy has no answers yet, so it starts without the source's earlier texts.
-      blocks: fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(existingSurvey.blocks)), {
-        embeddedFields: copiedEmbeddedFields,
-      }),
+      blocks: copiedBlocks,
       endings: structuredClone(existingSurvey.endings),
       languages: buildCopiedLanguages(existingSurvey, targetWorkspace.id),
       triggers: {
@@ -673,6 +687,8 @@ export const copySurveyToOtherWorkspace = async (
       singleUse: cloneJsonOr(existingSurvey.singleUse, Prisma.JsonNull),
       workspaceOverwrites: cloneJsonOr(existingSurvey.workspaceOverwrites, Prisma.JsonNull),
       styling: cloneJsonOr(existingSurvey.styling, Prisma.JsonNull),
+      // A nullable JSON column takes Prisma.DbNull, not a bare null, for "no inline triggers".
+      inlineTriggers: cloneJsonOr(existingSurvey.inlineTriggers, Prisma.DbNull),
       brandKit: { connect: { id: copiedBrandKit.brandKitId } },
       // Holds no ids, so it copies to another workspace as it is.
       showConditions: cloneJsonOr(existingSurvey.showConditions, Prisma.DbNull),
@@ -703,13 +719,6 @@ export const copySurveyToOtherWorkspace = async (
     // Handle segment
     if (existingSurvey.segment) {
       surveyData.segment = await buildCopiedSegment(existingSurvey.segment, surveyData.id!, segmentTarget);
-    }
-
-    if (surveyData.blocks) {
-      const result = checkForInvalidMediaInBlocks(surveyData.blocks);
-      if (!result.ok) {
-        throw new InvalidInputError(result.error.message);
-      }
     }
 
     const newSurvey = await prisma.$transaction(
