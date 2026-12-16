@@ -295,6 +295,10 @@ describe("checkForInvalidImagesInQuestions", () => {
   });
 });
 
+// The error message of a failed result, or undefined when the result is ok.
+const errorMessage = (result: ReturnType<typeof checkForInvalidMediaInBlocks>) =>
+  result.ok ? undefined : result.error.message;
+
 describe("checkForInvalidMediaInBlocks", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -384,13 +388,11 @@ describe("checkForInvalidMediaInBlocks", () => {
     const result = checkForInvalidMediaInBlocks(blocks);
 
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain(
-        'Invalid image URL in choice 1 of question 1 of block "Welcome Block"'
-      );
-      // The message names the supported formats so the caller can fix the URL.
-      expect(result.error.message).toContain("png, jpeg, jpg, webp, heic");
-    }
+    expect(errorMessage(result)).toContain(
+      'Invalid image URL in choice 1 of question 1 of block "Welcome Block"'
+    );
+    // The message names the supported formats so the caller can fix the URL.
+    expect(errorMessage(result)).toContain("png, jpeg, jpg, webp, heic");
     expect(fileValidation.isValidImageFile).toHaveBeenCalledWith("image1.jpg");
   });
 
@@ -449,11 +451,9 @@ describe("checkForInvalidMediaInBlocks", () => {
     const result = checkForInvalidMediaInBlocks(blocks);
 
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain(
-        'Invalid image URL in choice 2 of question 1 of block "Picture Selection"'
-      );
-    }
+    expect(errorMessage(result)).toContain(
+      'Invalid image URL in choice 2 of question 1 of block "Picture Selection"'
+    );
   });
 
   test("returns ok when video URL is valid (YouTube)", () => {
@@ -505,11 +505,9 @@ describe("checkForInvalidMediaInBlocks", () => {
     const result = checkForInvalidMediaInBlocks(blocks);
 
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain("Invalid video URL");
-      expect(result.error.message).toContain("question 1");
-      expect(result.error.message).toContain("YouTube, Vimeo, and Loom");
-    }
+    expect(errorMessage(result)).toContain("Invalid video URL");
+    expect(errorMessage(result)).toContain("question 1");
+    expect(errorMessage(result)).toContain("YouTube, Vimeo, and Loom");
   });
 
   test("validates images across multiple blocks", () => {
@@ -599,9 +597,7 @@ describe("checkForInvalidMediaInBlocks", () => {
     const result = checkForInvalidMediaInBlocks(blocks);
 
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Invalid image URL in question 1 of block "Block 2" (block 2)');
-    }
+    expect(errorMessage(result)).toContain('Invalid image URL in question 1 of block "Block 2" (block 2)');
     // Should stop after finding first invalid image
     expect(fileValidation.isValidImageFile).toHaveBeenCalledTimes(2);
   });
@@ -743,16 +739,10 @@ describe("validateMediaAndPrepareBlocks", () => {
 
     const blocks = pictureSelectionBlock("https://images.unsplash.com/photo-12345");
 
-    try {
-      validateMediaAndPrepareBlocks(blocks);
-      throw new Error("expected validateMediaAndPrepareBlocks to throw");
-    } catch (error) {
-      expect(error).toBeInstanceOf(InvalidInputError);
-      expect((error as InvalidInputError).message).toContain(
-        'Invalid image URL in choice 1 of question 1 of block "Design Vote"'
-      );
-      expect((error as InvalidInputError).message).toContain("png, jpeg, jpg, webp, heic");
-    }
+    const prepare = () => validateMediaAndPrepareBlocks(blocks);
+    expect(prepare).toThrow(InvalidInputError);
+    expect(prepare).toThrow('Invalid image URL in choice 1 of question 1 of block "Design Vote"');
+    expect(prepare).toThrow("png, jpeg, jpg, webp, heic");
   });
 
   test("returns blocks with isDraft stripped when all media is valid", () => {
