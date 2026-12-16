@@ -48,6 +48,7 @@ describe("setup", () => {
     expect(second).toMatchObject({ ok: true });
     expect(harness.requests()).toHaveLength(requestCount);
     expect(harness.events("formbricks_setup_successful")).toEqual([{ workspaceId: WORKSPACE_ID }]);
+    expect(harness.events("formbricks_setup_failed")).toEqual([]);
     expect(harness.logs("debug")).toContain("Already set up, skipping setup.");
   });
 
@@ -55,7 +56,7 @@ describe("setup", () => {
     ["no workspaceId or environmentId", { appUrl: APP_URL }],
     ["an empty environmentId and no workspaceId", { environmentId: "", appUrl: APP_URL }],
     ["no appUrl", { workspaceId: WORKSPACE_ID, appUrl: "" }],
-  ])("fails with %s, without announcing readiness", async (_case, args) => {
+  ])("fails with %s, announcing the failure instead of readiness", async (_case, args) => {
     const harness = await startWith(null);
 
     const result = await harness.run("setup", args);
@@ -63,6 +64,7 @@ describe("setup", () => {
     // The old JS Core returned `missing_field`; the bridge maps it to `invalid_input` (ENG-7623 #7).
     expect(result).toMatchObject({ error: { code: "invalid_input" } });
     expect(harness.events("formbricks_setup_successful")).toEqual([]);
+    expect(harness.events("formbricks_setup_failed")).toEqual([{ reason: "missing_field" }]);
     expect(harness.requests()).toEqual([]);
   });
 
@@ -77,6 +79,7 @@ describe("setup", () => {
     );
     expect(harness.lastSaved()).toMatchObject({ workspaceId: WORKSPACE_ID });
     expect(harness.events("formbricks_setup_successful")).toEqual([{ workspaceId: WORKSPACE_ID }]);
+    expect(harness.events("formbricks_setup_failed")).toEqual([]);
   });
 
   test("prefers workspaceId over environmentId when both are given", async () => {
@@ -150,6 +153,7 @@ describe("the error state", () => {
 
     expect(harness.requests()).toEqual([]);
     expect(harness.messages("storage.remove")).toEqual([]);
+    expect(harness.events("formbricks_setup_failed")).toEqual([{ reason: "error_state" }]);
     expect(await harness.run("track", { code: "checkout" })).toMatchObject({ error: { code: "not_setup" } });
   });
 
@@ -170,6 +174,7 @@ describe("the error state", () => {
     harness.start();
 
     expect(await harness.run("setup", SETUP)).toMatchObject({ error: { code: "forbidden" } });
+    expect(harness.events("formbricks_setup_failed")).toEqual([{ reason: "forbidden" }]);
 
     const errorState = savedValues(harness).at(-1) as { status: { expiresAt: string } } | undefined;
     expect(errorState).toEqual({ status: { value: "error", expiresAt: expect.any(String) } });
@@ -183,6 +188,7 @@ describe("the error state", () => {
     const next = await startWith(harness.messages("storage.save").at(-1)?.value ?? null);
     expect(await next.run("setup", SETUP)).toMatchObject({ ok: true });
     expect(next.requests()).toEqual([]);
+    expect(next.events("formbricks_setup_failed")).toEqual([{ reason: "error_state" }]);
   });
 
   test("a web setup still waits out a saved error state", async () => {
