@@ -218,6 +218,9 @@ describe("Linear reconciliation", () => {
     expect(reopensCanceled(canceled, [...findings(repo, [newVersionOrTag]).values()][0])).toBe(false);
     const [failure] = findings(repo, [{ ...result(), scans: [], errors: ["manifest not found"] }]).values();
     expect(reopensCanceled({ ...canceled, description: description(repo, failure) }, failure)).toBe(false);
+    // A description that lists nothing readable can't vouch for any finding, so the ticket reopens.
+    expect(reopensCanceled({ ...canceled, description: undefined }, ticket)).toBe(true);
+    expect(reopensCanceled({ ...canceled, description: "Not exploitable, see thread" }, ticket)).toBe(true);
   });
 
   test("updates a canceled ticket only to reopen it for a new finding, and always reopens a done one", () => {
