@@ -341,7 +341,7 @@ describe("syncing every repository", () => {
 
     expect(counts).toMatchObject({ held: 1, backportsOpened: 1, failed: 0 });
     expect(gated.branches()).toEqual(["release/5.3"]);
-    expect(linear.created).toEqual(["Backport to release/5.3: [Dependabot js#7] ws — x"]);
+    expect(linear.created).toEqual(["Backport to js release/5.3: [Dependabot js#7] ws — x"]);
     expect(linear.labelQueries).toEqual(["security", "High"]);
     expect(linear.createInputs[0]).toMatchObject({
       parentId: "id-0",
@@ -402,10 +402,10 @@ describe("syncing every repository", () => {
     stubGated("js", "5.3.0", linear);
 
     await syncRepository(config("formbricks/js"), "lin", "gh");
-    expect(linear.created).toEqual(["Backport to release/5.3: [Dependabot js#7] ws — x"]);
+    expect(linear.created).toEqual(["Backport to js release/5.3: [Dependabot js#7] ws — x"]);
     unstubGated();
 
-    const own = { ...sameNumber, id: "b-js", title: "Backport to release/5.3: [Dependabot js#7] ws — x" };
+    const own = { ...sameNumber, id: "b-js", title: "Backport to js release/5.3: [Dependabot js#7] ws — x" };
     const again = linearWith(["[Dependabot js#7] ws — x"], [own]);
     stubGated("js", "5.3.0", again);
 

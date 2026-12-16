@@ -112,7 +112,7 @@ const TODO = { name: "Todo", type: "unstarted" };
 
 /**
  * Creates the package's backport sub-ticket for the line in the shape Hazel gives one at triage:
- * `Backport to release/X.Y: <parent title>`, in Todo, size S, labelled `security` and the severity (and
+ * `Backport to [<repo> ]release/X.Y: <parent title>`, in Todo, size S, labelled `security` and the severity (and
  * `backport-X.Y` where the repository's shape sets it: formbricks/formbricks only), under a Dependabot
  * ticket of the package, listing the alerts it covers. Its priority is the parent's, which Hazel sets
  * from our own rating; the upstream severity stands in when the parent has none. One request, so a
@@ -123,8 +123,7 @@ async function createBackportTicket(linearKey, group, parent, ctx) {
   const { alert } = group.holds[0];
   const hold = mergedHold(group.holds);
   const { shape } = ctx;
-  const subject = parent?.title ?? [shape.repoName, group.pkg].filter(Boolean).join(" ");
-  const title = backportTitleFor(group.branch, subject);
+  const title = backportTitleFor(group.branch, parent?.title ?? group.pkg, shape.repoName);
   const where = `${group.pkg} ${hold.versions.join(", ")} on ${group.branch}`;
   const under = parent ? ` under ${parent.identifier}` : "";
   const parentRef = parent ? { id: parent.id } : null;
@@ -178,7 +177,7 @@ function packageBackports(group, ctx) {
   );
   const groupAlerts = new Set(group.alerts);
   return ctx.backports
-    .filter((ticket) => isBackportFor(ticket, group.branch))
+    .filter((ticket) => isBackportFor(ticket, group.branch, ctx.shape.repoName))
     .map((ticket) => {
       const parentRef = parentAlert.get(ticket.parent?.id);
       const covers = new Set(backportAlertRefs(ticket));
@@ -200,7 +199,7 @@ function packageBackports(group, ctx) {
  * - otherwise one is created for the alerts no backport covered yet, under an open ticket when there is one.
  */
 async function syncBackport(linearKey, group, ctx) {
-  const title = backportTitleFor(group.branch, group.pkg);
+  const title = backportTitleFor(group.branch, group.pkg, ctx.shape.repoName);
   const found = packageBackports(group, ctx);
   const openOnes = found.filter(({ ticket }) => !isClosedState(ticket.state)).map(({ ticket }) => ticket);
   const open = openOnes[0];
@@ -317,7 +316,9 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, op
       await syncBackport(linearKey, group, ctx);
     } catch (err) {
       counts.failed += 1;
-      console.error(`error  ${backportTitleFor(group.branch, group.pkg)}: ${err.message}`);
+      console.error(
+        `error  ${backportTitleFor(group.branch, group.pkg, ctx.shape.repoName)}: ${err.message}`
+      );
       for (const { alert } of group.holds)
         ctx.held.set(refFor(alert.number), "its backport failed; retried next run");
     }

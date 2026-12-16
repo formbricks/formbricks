@@ -85,7 +85,7 @@ async function loadTicketIndex(apiKey, stem) {
   return index;
 }
 
-// Every `Backport to release/…` ticket of the team, open, closed or archived, with its parent and its
+// Every `Backport to …` ticket of the team, open, closed or archived, with its parent and its
 // description (which names the alerts it covers): one paginated read per run, so the gate can find a
 // package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
 // these fields stays well under Linear's 10,000-point complexity cap.

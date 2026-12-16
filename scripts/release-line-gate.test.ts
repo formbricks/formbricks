@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { alert, lockfile, releaseLine } from "./dependabot-to-linear.fixtures";
 import {
+  BACKPORT_TITLE_STEM,
   backportAlertRefs,
   backportDescription,
   backportLabelFor,
   backportTitleFor,
+  isBackportFor,
   isInVulnerableRange,
   loadReleaseLine,
   lockfileVersions,
@@ -284,6 +286,20 @@ describe("backport sub-ticket", () => {
   test("names the backport label and title after the branch", () => {
     expect(backportLabelFor("release/6.2")).toBe("backport-6.2");
     expect(backportTitleFor("release/6.2", "cross-spawn")).toBe("Backport to release/6.2: cross-spawn");
+  });
+
+  test("another repository's backport names it before the line, and the two never match each other", () => {
+    const js = { title: backportTitleFor("release/5.3", "[Dependabot js#7] ws", "js") };
+    const formbricks = { title: backportTitleFor("release/5.3", "[Dependabot #7] ws") };
+
+    expect(js.title).toBe("Backport to js release/5.3: [Dependabot js#7] ws");
+    expect(isBackportFor(js, "release/5.3", "js")).toBe(true);
+    expect(isBackportFor(js, "release/5.3")).toBe(false);
+    expect(isBackportFor(formbricks, "release/5.3", "js")).toBe(false);
+    expect(isBackportFor(formbricks, "release/5.3")).toBe(true);
+    expect(BACKPORT_TITLE_STEM).toSatisfy(
+      (stem: string) => js.title.startsWith(stem) && formbricks.title.startsWith(stem)
+    );
   });
 
   test("the description names the parent, the branch, the versions, the range and the upstream severity", () => {

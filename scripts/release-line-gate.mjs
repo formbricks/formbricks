@@ -155,13 +155,18 @@ export function olderLineExposures(alert, releaseLine) {
 
 export const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
 
-export const BACKPORT_TITLE_STEM = "Backport to release/";
+// Covers both title shapes below: `Backport to release/…` and `Backport to <repo> release/…`.
+export const BACKPORT_TITLE_STEM = "Backport to ";
 export const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
 // Hazel names a backport sub-ticket after its parent: `Backport to release/X.Y: <parent title>`. The
-// factory's backport lane reads the line from that title and the fix from the parent. With no parent,
-// the package stands in for the parent title.
-export const backportTitleFor = (branch, subject) => `Backport to ${branch}: ${subject}`;
-export const isBackportFor = (ticket, branch) => ticket.title.startsWith(`Backport to ${branch}: `);
+// factory's backport lane reads the line from that title and the fix from the parent. Another repository
+// is named before the line (`Backport to js release/5.3: …`), so its line is never read as formbricks'.
+// With no parent, the package stands in for the parent title.
+const backportStem = (branch, repoName) => ["Backport to", repoName, `${branch}: `].filter(Boolean).join(" ");
+export const backportTitleFor = (branch, subject, repoName = null) =>
+  `${backportStem(branch, repoName)}${subject}`;
+export const isBackportFor = (ticket, branch, repoName = null) =>
+  ticket.title.startsWith(backportStem(branch, repoName));
 
 const SEVERITY_RANK = { critical: 0, high: 1 };
 

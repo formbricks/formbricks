@@ -51,7 +51,7 @@ const REPOSITORIES = [
   { repo: "formbricks/android" },
   { repo: "formbricks/flutter" },
   // An SDK: no deployed image and no `backport-X.Y` label, so the latest release line is the one that
-  // holds tickets, under a `Backport to release/X.Y: <parent title>` sub-ticket; no older lines.
+  // holds tickets, under a `Backport to js release/X.Y: <parent title>` sub-ticket; no older lines.
   { repo: "formbricks/js", releaseGate: { olderLines: [] } },
   { repo: "formbricks/react-native" },
 ];
