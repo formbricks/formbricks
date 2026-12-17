@@ -42,9 +42,6 @@ export const POPUP_DEFAULT_DELAY_SECONDS = 0;
 // The custom backdrop's opacity is the survey overlay's own range: `OVERLAY_OPACITY_MIN` / `_MAX` in
 // `@formbricks/types/overlay`, which the survey's overlay controls already read.
 
-/** The Pop-up's own Custom CSS, light and dark together, in UTF-8 bytes: every creative's cap. */
-export const POPUP_MAX_CUSTOM_CSS_BYTES = 20_000;
-
 /**
  * An Image's or a Section photo's file: the types a Pop-up shows (no SVG, which can carry scripts, and no
  * HEIC, which browsers can't show) and its size. Storage serves a file with the type its extension names;

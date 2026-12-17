@@ -13,7 +13,7 @@ import type { TSurveyStatus, TSurveyType } from "@formbricks/types/surveys/types
  */
 
 export const APP_SURVEY_TRIGGER_REQUIRED_MESSAGE =
-  "An app survey must have at least one trigger, or a creative that opens it, to be set to a non-draft status.";
+  "An app survey must have at least one trigger, or a creative that opens or shows it, to be set to a non-draft status.";
 
 export const isAppSurveyMissingTriggersToPublish = ({
   type,

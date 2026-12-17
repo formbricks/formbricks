@@ -4,9 +4,9 @@ import { IMAGE_SIGNATURE_BYTES, isImageOfItsExtension } from "@/modules/storage/
 import { getFileStreamForDownload } from "@/modules/storage/service";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
 import type { TCreativeState } from "./creative";
+import type { TCheckedUploads } from "./creative-references";
 import { getInstanceOrigins, isWorkspaceUploadUrl } from "./popup-uploads";
-import type { TCheckedUploads } from "./service";
-import { getAddedPopupUploads } from "./write-rules";
+import { getAddedPopupUploads } from "./popup-write-rules";
 
 /**
  * The type of a Pop-up's Image or Section photo, read from the file's bytes. An upload goes from the
@@ -68,8 +68,11 @@ const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Arra
   return head.subarray(0, length);
 };
 
-/** Whether the upload is an image of its extension's type; `false` for a missing file. */
-const isUploadOfItsType = async (url: string): Promise<boolean> => {
+/** What reading an upload's first bytes found. */
+type TUploadVerdict = "image" | "missing" | "wrongType";
+
+/** Whether the upload is an image of its extension's type, or missing from storage. */
+const readUploadVerdict = async (url: string): Promise<TUploadVerdict> => {
   const signal = AbortSignal.timeout(UPLOAD_READ_TIMEOUT_MS);
   const timedOut = new Promise<never>((_resolve, reject) => {
     signal.addEventListener("abort", () => reject(new PopupUploadReadError("Reading the upload timed out")), {
@@ -77,7 +80,10 @@ const isUploadOfItsType = async (url: string): Promise<boolean> => {
     });
   });
   const head = await Promise.race([readFileHead(url, signal), timedOut]);
-  return head !== null && isImageOfItsExtension(head, parseStorageFileUrl(url)?.fileName ?? "");
+  if (head === null) return "missing";
+  // The name as the file was read: `readFileHead` already decoded it once without failing.
+  const fileName = decodeURIComponent(parseStorageFileUrl(url)?.fileName ?? "");
+  return isImageOfItsExtension(head, fileName) ? "image" : "wrongType";
 };
 
 /** Runs `task` over `items`, at most `limit` at a time, keeping their order. */
@@ -102,7 +108,8 @@ const mapWithConcurrency = async <T, R>(
  * Reads the files a write adds to a Pop-up (against `previous`, the creative as last read), before the
  * write's transaction. Only this workspace's own uploads are read: any other URL is refused by the write
  * rules without a read. Returns the URLs it read and the `invalid_params` names of those that are not an
- * image of their type (or don't exist), for the write to refuse with its other reference problems. Throws `PopupUploadReadError` when storage can't answer.
+ * image of their type, and of those storage has no file for, for the write to refuse with its other
+ * reference problems. Throws `PopupUploadReadError` when storage can't answer.
  */
 export const checkAddedPopupUploads = async (
   state: TCreativeState,
@@ -114,10 +121,13 @@ export const checkAddedPopupUploads = async (
     isWorkspaceUploadUrl(url, workspaceId, origins)
   );
   const urls = [...new Set(uploads.map(({ url }) => url))];
-  const verdicts = await mapWithConcurrency(urls, UPLOAD_READ_CONCURRENCY, isUploadOfItsType);
-  const wrongUrls = new Set(urls.filter((_url, index) => !verdicts[index]));
+  const verdicts = await mapWithConcurrency(urls, UPLOAD_READ_CONCURRENCY, readUploadVerdict);
+  const verdictOf = new Map(urls.map((url, index) => [url, verdicts[index]]));
+  const paramsWith = (verdict: TUploadVerdict): string[] =>
+    uploads.filter(({ url }) => verdictOf.get(url) === verdict).map(({ path }) => path);
   return {
     urls: new Set(urls),
-    wrongTypeParams: uploads.filter(({ url }) => wrongUrls.has(url)).map(({ path }) => path),
+    wrongTypeParams: paramsWith("wrongType"),
+    missingParams: paramsWith("missing"),
   };
 };

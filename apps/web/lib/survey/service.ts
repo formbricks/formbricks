@@ -1584,6 +1584,12 @@ export const updateSurveyInternal = async (
         // First, before anything here locks the survey row (`TSurveySegmentWrite`).
         await runSegmentWriteIn("beforeSurveyRow", segmentWrite, tx);
 
+        // The advisory lock a creative write takes before it key-share locks the survey row, taken here
+        // in the same order (before the row lock below), so the two can't deadlock.
+        if (creativeBlockedChange || writesLinkSurvey) {
+          await lockSurveyVisibility(tx, surveyId);
+        }
+
         if (languages) {
           await assertDefaultLanguageChangeHasNoResponses(
             tx,
@@ -1592,9 +1598,6 @@ export const updateSurveyInternal = async (
           );
         }
 
-        if (creativeBlockedChange || writesLinkSurvey) {
-          await lockSurveyVisibility(tx, surveyId);
-        }
         if (creativeBlockedChange) {
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);
         }

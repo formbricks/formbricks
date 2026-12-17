@@ -2,14 +2,9 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { DEFAULT_CREATIVE_DISTRIBUTION, DEFAULT_CREATIVE_STYLING, type TCreativeState } from "./creative";
+import { CreativeReferenceError } from "./creative-errors";
 import { type TCreativeRecord, findCreativeRecordsPage } from "./repository";
-import {
-  CreativeReferenceError,
-  archiveCreative,
-  createCreative,
-  pauseSurveyCreatives,
-  updateCreative,
-} from "./service";
+import { archiveCreative, createCreative, pauseSurveyCreatives, updateCreative } from "./service";
 
 /**
  * The creatives storage against a real PostgreSQL: the list query (the derived-status filter, the

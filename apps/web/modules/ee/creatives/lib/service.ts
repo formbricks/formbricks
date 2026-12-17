@@ -2,16 +2,21 @@ import "server-only";
 import { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
-import { lockBrandKitsForUse } from "@/modules/brand-kits/lib/kit-use";
 import type { TCreativeState } from "./creative";
+import { CreativeChangedError, CreativeInvalidError } from "./creative-errors";
+import {
+  type TCheckedUploads,
+  assertCreativeReferences,
+  getDestinationPopupIssue,
+  linkedPopupId,
+  uploadNotRead,
+} from "./creative-references";
 import {
   PopupLinkedCreativesError,
   type TLinkedCreative,
   findPopupOpeners,
   unlinkArchivedPopupOpeners,
 } from "./linked-creatives";
-import { getPopupHeldSurveyId } from "./popup";
-import { getInstanceOrigins, isWorkspaceUploadUrl } from "./popup-uploads";
 import {
   getCreativeLanguageRequests,
   getLinkedSurveyId,
@@ -19,6 +24,7 @@ import {
   toCreativeRowData,
   toCreativeState,
 } from "./record";
+import { type TDestinationPopupIssue, planCreativeDuplicate, planCreativeRestore } from "./reference-rules";
 import {
   type TCreativeLifecycleColumns,
   type TCreativeRecord,
@@ -26,7 +32,6 @@ import {
   type TDestinationSurveyFacts,
   deleteCreativeRecord,
   ensureCreativeLanguages,
-  findWorkspaceActionClassIds,
   findWorkspaceDefaultBrandKitId,
   insertCreativeRecord,
   lockCreativeRecord,
@@ -38,18 +43,10 @@ import {
   runInCreativeTransaction,
   updateCreativeLifecycleColumns,
 } from "./repository";
-import {
-  type TBrandKitIssue,
-  type TDestinationPopupIssue,
-  getAddedPopupUploads,
-  getCreativeReferenceProblems,
-  planCreativeDuplicate,
-  planCreativeRestore,
-} from "./write-rules";
 
 /**
  * Creative writes (ENG-3993). Each one runs the pure rules in `write-rules.ts` against the stored facts
- * they need, inside the write's transaction: a survey being linked is locked the way a Restrict locks it,
+ * they need (`creative-references.ts`), inside the write's transaction: a survey being linked is locked the way a Restrict locks it,
  * so the two can't interleave. Callers authorize first (`authorization.ts`).
  *
  * A write to an existing creative reads it under its row lock (`lockCreativeRecord`) and plans from that
@@ -58,36 +55,6 @@ import {
  * survey a write links comes first, then the creative's row, the order a survey-side change takes them
  * (its survey's lock, then the rows of the creatives it unlinks), so the two never deadlock.
  */
-
-/** The write's resulting creative is invalid, or archived and read-only: a 422 with these params. */
-export class CreativeInvalidError extends Error {
-  constructor(
-    readonly invalidParams: InvalidParam[],
-    message = "The creative failed validation"
-  ) {
-    super(message);
-    this.name = "CreativeInvalidError";
-  }
-}
-
-/** A reference in the write that the database refused: an ineligible survey, an unknown action. */
-export class CreativeReferenceError extends CreativeInvalidError {
-  constructor(invalidParams: InvalidParam[]) {
-    super(invalidParams, "Creative references failed validation");
-    this.name = "CreativeReferenceError";
-  }
-}
-
-/** The creative changed since the `updatedAt` the caller read (its precondition): nothing was written. */
-export class CreativeChangedError extends Error {
-  constructor(
-    readonly expectedUpdatedAt: Date,
-    readonly currentUpdatedAt: Date
-  ) {
-    super("The creative changed since it was last read");
-    this.name = "CreativeChangedError";
-  }
-}
 
 const ARCHIVED_PARAM: InvalidParam = {
   name: "archivedAt",
@@ -106,129 +73,6 @@ export const assertCreativeEditable = (
     throw new CreativeChangedError(expectedUpdatedAt, record.updatedAt);
   }
   if (record.archivedAt) throw new CreativeInvalidError([ARCHIVED_PARAM], "Creative is archived");
-};
-
-const linkedPopupId = (state: Pick<TCreativeState, "destination"> | null): string | null =>
-  state?.destination?.type === "popup" ? state.destination.popupId : null;
-
-/** Whether the state's linked survey is one a Pop-up's Survey item holds, not a Destination. */
-const holdsSurvey = (state: TCreativeState | null): boolean =>
-  state?.type === "popup" && getPopupHeldSurveyId(state.content) !== null;
-
-const brandKitIdOf = (state: TCreativeState | null): string | null =>
-  state?.type === "popup" ? (state.styling.brandKitId ?? null) : null;
-
-/** Why the Pop-up a feedback button or banner links can't be its Destination, or `null`. */
-const getDestinationPopupIssue = async (
-  tx: TCreativeTx,
-  popupId: string,
-  { workspaceId, creativeId }: { workspaceId: string; creativeId: string | null }
-): Promise<TDestinationPopupIssue | null> => {
-  if (popupId === creativeId) return "self";
-  const popup = await lockDestinationPopup(tx, popupId, workspaceId);
-  if (!popup) return "notFound";
-  if (popup.type !== "popup") return "notPopup";
-  return popup.archivedAt ? "archived" : null;
-};
-
-/** Whether a Pop-up's kit is usable in the workspace, under the share lock a kit's narrowing waits for. */
-const getBrandKitIssue = async (
-  tx: TCreativeTx,
-  brandKitId: string,
-  workspaceId: string
-): Promise<TBrandKitIssue | null> => {
-  const verdict = (await lockBrandKitsForUse(tx, { brandKitIds: [brandKitId], workspaceId })).get(brandKitId);
-  return verdict === "usable" ? null : (verdict ?? "not_found");
-};
-
-/**
- * What the write's operation found reading a Pop-up's new uploads before the transaction: the URLs it
- * read and the `invalid_params` names of those that aren't an image of their type.
- */
-export type TCheckedUploads = Readonly<{
-  urls: ReadonlySet<string>;
-  wrongTypeParams: readonly string[];
-}>;
-
-const NO_CHECKED_UPLOADS: TCheckedUploads = { urls: new Set(), wrongTypeParams: [] };
-
-const uploadNotRead = (): Error => new Error("A Pop-up upload reached the write without its type being read");
-
-/**
- * Checks what a write newly references, against `previous` (the stored state, `null` on a create): the
- * survey it links (a Destination survey, or the survey a Pop-up holds), the Pop-up it opens, a Pop-up's
- * kit and files, and every action it shows on. A reference already stored is not checked again: an
- * unrelated edit must not fail because of it, and the warnings already say what's wrong.
- */
-const assertCreativeReferences = async (
-  tx: TCreativeTx,
-  {
-    workspaceId,
-    creativeId,
-    state,
-    previous,
-    checkedUploads = NO_CHECKED_UPLOADS,
-    uncheckedError = uploadNotRead,
-  }: {
-    workspaceId: string;
-    creativeId: string | null;
-    /** The uploads whose bytes were read before the transaction (`checkAddedPopupUploads`). */
-    checkedUploads?: TCheckedUploads;
-    /** What an added upload that was never read throws. */
-    uncheckedError?: () => Error;
-    state: TCreativeState;
-    previous: TCreativeState | null;
-  }
-): Promise<void> => {
-  const surveyId = getLinkedSurveyId(state);
-  const previousSurveyId = previous ? getLinkedSurveyId(previous) : null;
-  // The same survey moving from a Pop-up's Button to its Survey item takes on stricter rules (an
-  // Intercept survey only), so a change of role is checked like a change of survey.
-  const changesRole = holdsSurvey(state) !== holdsSurvey(previous);
-  const destinationIssue =
-    surveyId && (surveyId !== previousSurveyId || changesRole)
-      ? getLinkedSurveyIssue(state, await lockDestinationSurvey(tx, surveyId, workspaceId))
-      : null;
-
-  const popupId = linkedPopupId(state);
-  const popupIssue =
-    popupId && popupId !== linkedPopupId(previous)
-      ? await getDestinationPopupIssue(tx, popupId, { workspaceId, creativeId })
-      : null;
-
-  const brandKitId = brandKitIdOf(state);
-  const brandKitIssue =
-    brandKitId && brandKitId !== brandKitIdOf(previous)
-      ? await getBrandKitIssue(tx, brandKitId, workspaceId)
-      : null;
-
-  const origins = getInstanceOrigins();
-  const addedUploads = getAddedPopupUploads(state, previous);
-  const invalidUploadParams = addedUploads
-    .filter(({ url }) => !isWorkspaceUploadUrl(url, workspaceId, origins))
-    .map(({ path }) => path);
-  // Their bytes were read before the transaction, against the creative as read then. One added since
-  // (the stored creative changed in between) was never read: the write is refused, not let through.
-  if (
-    addedUploads.some(({ path, url }) => !invalidUploadParams.includes(path) && !checkedUploads.urls.has(url))
-  ) {
-    throw uncheckedError();
-  }
-
-  const actionClassIds = state.distribution.triggers.map(({ actionClassId }) => actionClassId);
-  const found = new Set(await findWorkspaceActionClassIds(tx, workspaceId, actionClassIds));
-  const missingActionClassIds = new Set(actionClassIds.filter((id) => !found.has(id)));
-
-  const problems = getCreativeReferenceProblems({
-    state,
-    destinationIssue,
-    popupIssue,
-    brandKitIssue,
-    invalidUploadParams,
-    wrongTypeUploadParams: checkedUploads.wrongTypeParams,
-    missingActionClassIds,
-  });
-  if (problems.length > 0) throw new CreativeReferenceError(problems);
 };
 
 /**

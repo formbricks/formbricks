@@ -69,7 +69,7 @@ export const V3_CREATIVE_BODY_FIELDS: Readonly<Record<string, TV3CreativeReferen
   "content.accessibleName{}": localeKeys,
   // A Pop-up's content (`PopupContent`).
   "content.sections[].id": none(
-    "a Section id the client chooses, unique within the creative (write-rules.ts)"
+    "a Section id the client chooses, unique within the creative (popup-write-rules.ts)"
   ),
   "content.sections[].background.type": none(),
   "content.sections[].background.color.light": none(),
@@ -83,7 +83,7 @@ export const V3_CREATIVE_BODY_FIELDS: Readonly<Record<string, TV3CreativeReferen
   "content.sections[].contentBackground.light": none(),
   "content.sections[].contentBackground.dark": none(),
   "content.sections[].items[].id": none(
-    "a content item id the client chooses, unique within the creative (write-rules.ts)"
+    "a content item id the client chooses, unique within the creative (popup-write-rules.ts)"
   ),
   "content.sections[].items[].type": none(),
   "content.sections[].items[].source": none(),
