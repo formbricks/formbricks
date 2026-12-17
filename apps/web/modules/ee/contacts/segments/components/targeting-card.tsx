@@ -456,8 +456,10 @@ export function TargetingCard({
               tooltipContent={t("workspace.segments.save_as_new_segment_locked_hint")}>
               <Button
                 className="flex items-center gap-2"
-                disabled={hasLockedRule}
+                // aria-disabled, not disabled: the button keeps its focus, so keyboard users reach the reason.
+                aria-disabled={hasLockedRule || undefined}
                 onClick={() => {
+                  if (hasLockedRule) return;
                   setSaveAsNewSegmentModalOpen(true);
                 }}
                 size="sm"
