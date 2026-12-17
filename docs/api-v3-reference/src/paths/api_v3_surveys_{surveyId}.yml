@@ -270,7 +270,7 @@ patch:
     A round-tripped `updatedAt` acts as an optimistic-concurrency precondition: the write is
     applied only if the survey has not changed since your read, and is otherwise rejected with
     **409**. Omit it and overlapping writes remain last-write-wins. Header-based preconditions
-    (`ETag` / `If-Match`) are still future work.
+    (`ETag` / `If-Match`) are not supported; send the echoed `updatedAt` in the body instead.
   tags:
     - V3 Surveys
   parameters:
