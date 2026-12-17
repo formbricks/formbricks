@@ -24,7 +24,7 @@ import { EmbeddedKeysNotReadyError, RareEmbeddedKeysConflictError } from "./embe
 import { getEmbeddedMemberName } from "./embedded-member-name";
 
 const { mockCache, mockExecute } = vi.hoisted(() => ({
-  mockCache: { get: vi.fn(), set: vi.fn(), tryLock: vi.fn() },
+  mockCache: { get: vi.fn(), set: vi.fn(), tryLock: vi.fn(), runRedisOperation: vi.fn() },
   mockExecute: vi.fn(),
 }));
 
@@ -336,7 +336,7 @@ describe("a saved query's keys outside the top keys", () => {
     await flush();
     expect(mockCache.tryLock).toHaveBeenCalledWith(
       "fb:analytics:frd-1:embedded-key-members-lock",
-      "1",
+      expect.any(String),
       expect.any(Number)
     );
     expect(mockExecute).toHaveBeenCalledTimes(1);

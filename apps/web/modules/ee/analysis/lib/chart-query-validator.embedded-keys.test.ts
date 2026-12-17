@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createCacheKey } from "@formbricks/cache";
 import { validateChartQuery } from "./chart-query-validator";
 import { getDatasetChartFields } from "./dataset-chart-fields";
-import { EMBEDDED_DATA_KEY_DIMENSION } from "./dataset-embedded-keys";
+import {
+  EMBEDDED_DATA_KEY_DIMENSION,
+  EMBEDDED_KEYS_STALE_MS,
+  resolveEmbeddedMemberKeys,
+} from "./dataset-embedded-keys";
 import { EmbeddedKeysNotReadyError } from "./embedded-keys-errors";
 import { getEmbeddedMemberName } from "./embedded-member-name";
 
@@ -164,6 +168,17 @@ describe("chart validation after importing Embedded Data", () => {
       throw new Error("Cube unavailable");
     });
     await expect(validate()).rejects.toMatchObject({ name: "CubeQueryError" });
+    await expect(validate()).resolves.toEqual({ ok: true, query });
+  });
+
+  test("a completed background scan releases the lock for the next import", async () => {
+    stored.set(membersKey, { members: {}, scannedAt: Date.now() - EMBEDDED_KEYS_STALE_MS - 1 });
+    const first = await cubeWithKeys("plan");
+    await resolveEmbeddedMemberKeys(scope, [getEmbeddedMemberName("plan")]);
+    await vi.waitFor(() => expect(cache.set).toHaveBeenCalledTimes(1));
+    first.mockRestore();
+
+    await cubeWithKeys("plan", "tier", "region");
     await expect(validate()).resolves.toEqual({ ok: true, query });
   });
 });

@@ -220,12 +220,12 @@ const canAnswer = (entry: TCachedKeyResolution, wanted: readonly string[]) =>
   (entry.missed === true && Date.now() - entry.scannedAt < EMBEDDED_KEYS_REFRESH_LOCK_MS) ||
   wanted.every((name) => entry.members[name] !== undefined);
 
-const refreshForValidation = (scope: TEmbeddedKeysScope, wanted: readonly string[]) => {
+const refreshMembers = (scope: TEmbeddedKeysScope, wanted: readonly string[], waitMs = 5000) => {
   const key = membersLockKey(scope.datasetId);
   return runOnce(key, async () => {
     const lock = await acquireLock(
       key,
-      { ttlMs: EMBEDDED_KEYS_REFRESH_LOCK_MS, waitMs: 5000, whenUnavailable: "refuse" },
+      { ttlMs: EMBEDDED_KEYS_REFRESH_LOCK_MS, waitMs, whenUnavailable: "refuse" },
       { name: "embedded key refresh", context: { datasetId: scope.datasetId } }
     );
     if (lock.status !== "acquired") throw new EmbeddedKeysNotReadyError();
@@ -253,14 +253,19 @@ const loadKeyMembers = async (
   if (isCachedKeyResolution(cached.data)) {
     if (cached.data.failed) return undefined;
     if (canAnswer(cached.data, wanted)) return cached.data;
-    if (refreshOnMiss) return refreshForValidation(scope, wanted);
+    if (refreshOnMiss) return refreshMembers(scope, wanted);
     if (Date.now() - cached.data.scannedAt > EMBEDDED_KEYS_STALE_MS) {
-      refreshInBackground(membersLockKey(scope.datasetId), scope.datasetId, () => scanAndStoreMembers(scope));
+      void refreshMembers(scope, wanted, 0).catch((error: unknown) => {
+        logger.warn(
+          { ...loggableError(error), datasetId: scope.datasetId },
+          "Embedded-key refresh failed; kept the old keys"
+        );
+      });
     }
     return cached.data;
   }
 
-  return refreshOnMiss ? refreshForValidation(scope, wanted) : firstMemberScan(scope);
+  return refreshOnMiss ? refreshMembers(scope, wanted) : firstMemberScan(scope);
 };
 
 /**
