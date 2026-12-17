@@ -25,28 +25,33 @@ const isOutlierLeaf = (node: TaxonomyNode): boolean =>
   node.node_type === "leaf" && (node.original_label ?? node.label) === OUTLIER_LEAF_LABEL;
 
 /**
- * Whether a branch has a visible leaf below it other than the outlier's. Charts leave outliers out, so a
- * branch the taxonomy service made only for them ("Uncategorized") never has a record to show.
+ * Whether a node can only hold outliers: the outlier's leaf, or a branch whose visible children all can.
+ * Charts leave outliers out, so a branch the taxonomy service made only for them ("Uncategorized") never
+ * has a record to show. A branch with no visible children is kept: Hub assigns records to any topic, one
+ * made by hand with nothing below it included.
  */
-const hasClassifiedLeaf = (node: TaxonomyNode): boolean =>
-  (node.children ?? [])
-    .filter(isVisible)
-    .some((child) => (child.node_type === "leaf" ? !isOutlierLeaf(child) : hasClassifiedLeaf(child)));
+const holdsOnlyOutliers = (node: TaxonomyNode): boolean => {
+  if (node.node_type === "leaf") return isOutlierLeaf(node);
+  const children = (node.children ?? []).filter(isVisible);
+  return children.length > 0 && children.every(holdsOnlyOutliers);
+};
 
 const uniqueSorted = (labels: string[]): string[] => [...new Set(labels)].sort((a, b) => a.localeCompare(b));
 
 /**
- * The labels of an active tree's level-1 (topic) and level-2 (subtopic) nodes that a chart can show:
- * visible, and with a classified leaf below. Subtopics are written "Topic › Subtopic", as Cube writes them.
+ * The labels of an active tree's level-1 (topic) and level-2 (subtopic) nodes, leaf or branch, as Hub's
+ * `taxonomy_current_record_topics` view reads them: a record's topic is the level-1 node on its path and
+ * its subtopic the level-2 one, whichever node the record is assigned to. Removed nodes and nodes that can
+ * only hold outliers are left out. Subtopics are written "Topic › Subtopic", as Cube writes them.
  */
 export const collectTopicLabels = (root: TaxonomyNode | null): TDatasetTopics => {
   const topics: string[] = [];
   const subtopics: string[] = [];
   for (const topic of (root?.children ?? []).filter(isVisible)) {
-    if (topic.node_type !== "branch" || !hasClassifiedLeaf(topic)) continue;
+    if (holdsOnlyOutliers(topic)) continue;
     topics.push(topic.label);
     for (const subtopic of (topic.children ?? []).filter(isVisible)) {
-      if (subtopic.node_type === "branch" && hasClassifiedLeaf(subtopic)) {
+      if (!holdsOnlyOutliers(subtopic)) {
         subtopics.push(`${topic.label}${TOPIC_PATH_SEPARATOR}${subtopic.label}`);
       }
     }
