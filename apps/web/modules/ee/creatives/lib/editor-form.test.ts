@@ -2,8 +2,10 @@ import { describe, expect, test } from "vitest";
 import { zCreateCreativeRequest, zCreativeResource } from "@formbricks/api-v3-schemas";
 import {
   type TCreativeEditorForm,
+  type TEditableCreativeResource,
   buildCreativePatch,
   buildNewCreativeRequest,
+  isEditableCreative,
   stopsOpeningSurvey,
   toCreativeEditorForm,
 } from "./editor-form";
@@ -16,6 +18,11 @@ import {
 import type { TCreativeStylingForm } from "./styling-form";
 
 // Fixtures go through the contract's own schema, so they are resources a GET could return.
+const parseEditable = (value: unknown): TEditableCreativeResource => {
+  const resource = zCreativeResource.parse(value);
+  if (!isEditableCreative(resource)) throw new Error("A Pop-up isn't edited by this form");
+  return resource;
+};
 const base = {
   id: "clcreative00000000000001",
   workspaceId: "clworkspace0000000000001",
@@ -39,7 +46,7 @@ const base = {
   warnings: [],
 };
 
-const feedbackButton = zCreativeResource.parse({
+const feedbackButton = parseEditable({
   ...base,
   type: "feedbackButton",
   content: { label: { "en-US": "Feedback", "de-DE": "Feedback geben" }, icon: "messageSquare" },
@@ -65,7 +72,7 @@ const feedbackButton = zCreativeResource.parse({
   },
 });
 
-const banner = zCreativeResource.parse({
+const banner = parseEditable({
   ...base,
   name: "Maintenance",
   type: "banner",
@@ -152,6 +159,23 @@ describe("banner form", () => {
   });
 });
 
+describe("a banner that opens a Pop-up", () => {
+  const opener = parseEditable({
+    ...banner,
+    destination: { type: "popup", popupId: "clpopup00000000000000001", popupName: "Beta pop-up" },
+  });
+
+  test("keeps the Pop-up Destination in the form and sends it back unchanged on save", () => {
+    const form = toCreativeEditorForm(opener);
+
+    expect(form.destination).toEqual({ type: "popup", popupId: "clpopup00000000000000001" });
+    expect(buildCreativePatch(form, opener, "save").destination).toEqual({
+      type: "popup",
+      popupId: "clpopup00000000000000001",
+    });
+  });
+});
+
 describe("stopsOpeningSurvey", () => {
   test("a save that keeps the survey keeps opening it", () => {
     const form = toCreativeEditorForm(feedbackButton);
@@ -172,7 +196,7 @@ describe("stopsOpeningSurvey", () => {
   });
 
   test("a creative that opens no survey has none to stop opening", () => {
-    const linkButton = zCreativeResource.parse({
+    const linkButton = parseEditable({
       ...feedbackButton,
       destination: { type: "link", url: "https://example.com/help", opensAs: "newTab" },
     });
@@ -419,7 +443,7 @@ describe("settings form (Show on, Show when, Share of visitors)", () => {
     ],
   };
 
-  const onAction = zCreativeResource.parse({
+  const onAction = parseEditable({
     ...feedbackButton,
     distribution: {
       showOn: "action",
@@ -441,7 +465,9 @@ describe("settings form (Show on, Show when, Share of visitors)", () => {
       conditions,
       displayPercentage: 25,
     });
-    expect(buildCreativePatch(form, onAction, "save").distribution).toEqual(onAction.distribution);
+    // A Pop-up's delay is the API's default, 0, for every type this form edits: the form never sends it.
+    const { delaySeconds: _delaySeconds, ...stored } = onAction.distribution;
+    expect(buildCreativePatch(form, onAction, "save").distribution).toEqual(stored);
   });
 
   test("Every page view sends no actions, and the form keeps them for switching back", () => {

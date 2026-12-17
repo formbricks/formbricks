@@ -2922,6 +2922,7 @@
       "status_action_resume": "Reanudar",
       "status_reason_action_missing": "En pausa: se muestra cuando se activa una acción y no tiene ninguna. Elige una en su pestaña Ajustes para que vuelva a mostrarse.",
       "status_reason_destination_missing": "En pausa: no tiene nada que abrir. Elige una encuesta o un enlace en su pestaña Contenido para que vuelva a mostrarse.",
+      "status_reason_popup_not_active": "En pausa porque su ventana emergente no está activa. Se reactivará automáticamente cuando la ventana emergente vuelva a estar activa.",
       "status_reason_schedule_ended": "Su programación ha terminado",
       "status_reason_survey_not_active": "En pausa junto con su encuesta, que no está activa. Volverá por sí solo cuando la encuesta vuelva a estar activa.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Creatividad reabierta",
         "toast_resumed": "Creatividad reanudada",
         "toast_scheduled": "El creativo está programado. Se mostrará a partir de su hora de inicio.",
+        "toast_waiting_for_popup": "Se mantiene en pausa hasta que su ventana emergente vuelva a estar activa.",
         "toast_waiting_for_survey": "Seguirá En pausa hasta que su encuesta vuelva a estar activa.",
         "top_pages": "Páginas"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "Una barra en la parte superior o inferior de la página.",
       "type_feedback_button": "Botón de feedback",
       "type_feedback_button_description": "Una pestaña en el borde de la página que abre una encuesta.",
+      "type_popup": "Ventana emergente",
       "untitled_creative": "Creativo sin título",
       "visitor_dismiss": "Descartar",
       "visitor_site_notice": "Aviso del sitio",
@@ -3853,6 +3856,7 @@
         "your_plan": "Tu plan"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {y # ventana emergente más} many {y # ventanas emergentes más} other {y # ventanas emergentes más}}",
         "and_more_surveys": "{count, plural, one {y # encuesta más} many {y # encuestas más} other {y # encuestas más}}",
         "and_more_workflows": "{count, plural, one {y # flujo de trabajo más} many {y # flujos de trabajo más} other {y # flujos de trabajo más}}",
         "create_failed": "No se ha podido crear el kit de marca. Inténtalo de nuevo.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "¿Establecer {name} como predeterminado de la organización?",
         "organization_default_failed": "No se pudo establecer el kit predeterminado de la organización. Inténtalo de nuevo.",
         "organization_default_set": "{name} es ahora el kit predeterminado de la organización",
+        "popup_count": "{count, plural, one {# ventana emergente} many {# ventanas emergentes} other {# ventanas emergentes}}",
         "replacement_availability_note": "Si ese kit no está disponible en algún espacio de trabajo que utilice este, pasará a estar disponible allí.",
         "replacement_becomes_organization_default": "Este es el kit predeterminado de la organización, por lo que el kit que elijas pasará a ser el predeterminado de la organización.",
-        "replacement_label": "Cambiar sus encuestas, flujos de trabajo y espacios de trabajo a",
+        "replacement_label": "Cambia sus encuestas, flujos de trabajo, ventanas emergentes y espacios de trabajo a",
         "replacement_placeholder": "Selecciona un kit de marca",
         "set_organization_default_kit": "Establece un kit predeterminado de la organización en Kits de marca",
         "survey_count": "{count, plural, =0 {Ninguna encuesta} one {# encuesta} other {# encuestas}}",
         "title": "Kits de marca",
         "upgrade_title": "Añade otro kit de marca",
         "upsell_description": "Crea un kit de marca para cada una de tus marcas.",
+        "used_by_popups": "Lo usan estas ventanas emergentes:",
         "used_by_surveys": "Usado por estas encuestas:",
         "used_by_workflows": "Lo usan estos flujos de trabajo:",
         "workflow_count": "{count, plural, one {# flujo de trabajo} many {# flujos de trabajo} other {# flujos de trabajo}}"

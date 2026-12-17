@@ -1,0 +1,45 @@
+type: object
+description: >-
+  An image. `source: brandKitLogo` shows the logo of the Pop-up's brand kit and takes `url: null`;
+  `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative's workspace
+  (`/storage/{workspaceId}/public/…`, relative or on this instance's URL). An external URL or a `data:`
+  URL answers **422**. Publishing needs a `url` for an upload.
+required:
+  - id
+  - type
+  - source
+  - url
+  - width
+  - alt
+properties:
+  id:
+    type: string
+    minLength: 1
+    maxLength: 64
+  type:
+    type: string
+    enum:
+      - image
+  source:
+    type: string
+    enum:
+      - brandKitLogo
+      - upload
+  url:
+    type:
+      - string
+      - "null"
+    minLength: 1
+    maxLength: 2048
+  width:
+    type: string
+    enum:
+      - small
+      - medium
+      - full
+  alt:
+    anyOf:
+      - $ref: ./CreativeText.yml
+      - type: "null"
+    description: The text alternative screen readers announce; `null` marks the image as decorative.
+additionalProperties: false

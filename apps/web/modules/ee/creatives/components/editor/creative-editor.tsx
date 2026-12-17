@@ -39,7 +39,9 @@ import {
   type TCreativeEditorForm,
   type TCreativeResource,
   type TCreativeSaveIntent,
+  type TEditableCreativeResource,
   buildCreativePatch,
+  isEditableCreative,
   stopsOpeningSurvey,
   toCreativeEditorForm,
 } from "../../lib/editor-form";
@@ -86,7 +88,7 @@ const TAB_ICONS: Record<TCreativeEditorTab, LucideIcon> = {
 };
 
 /** Whether the form would change the stored creative if saved now. */
-const hasUnsavedChanges = (form: TCreativeEditorForm, creative: TCreativeResource): boolean =>
+const hasUnsavedChanges = (form: TCreativeEditorForm, creative: TEditableCreativeResource): boolean =>
   JSON.stringify(buildCreativePatch(form, creative, "save")) !==
   JSON.stringify(buildCreativePatch(toCreativeEditorForm(creative), creative, "save"));
 
@@ -104,7 +106,7 @@ export const CreativeEditor = ({
 }: Readonly<{
   workspaceId: string;
   siteName: string;
-  initialCreative: TCreativeResource;
+  initialCreative: TEditableCreativeResource;
   /** The survey the creative opens, read with it; the picker searches for any other. */
   linkedSurvey: TDestinationSurveyOption | null;
   /** The workspace's actions, for Show on: When an action fires. */
@@ -126,7 +128,9 @@ export const CreativeEditor = ({
   const queryClient = useQueryClient();
   const toWarningText = useCreativeWarningText();
   const nameRef = useRef<HTMLInputElement>(null);
-  const { data: creative } = useCreativeResource(initialCreative);
+  const { data } = useCreativeResource(initialCreative);
+  // A creative's type never changes, so the cache holds the type the page opened.
+  const creative = isEditableCreative(data) ? data : initialCreative;
   const updateCreative = useUpdateCreative(initialCreative.id);
   const statusChange = useCreativeStatusChange(initialCreative.id);
   const [form, setForm] = useState(() => toCreativeEditorForm(initialCreative));

@@ -32,6 +32,7 @@ export const useCreativeStatusChange = (creativeId: string) => {
     closed: t("workspace.creatives.summary.toast_closed"),
     scheduleEnded: t("workspace.creatives.summary.toast_kept_closed"),
     surveyNotActive: t("workspace.creatives.summary.toast_waiting_for_survey"),
+    popupNotActive: t("workspace.creatives.summary.toast_waiting_for_popup"),
     destinationMissing: reasons.destinationMissing,
     actionMissing: reasons.actionMissing,
   };

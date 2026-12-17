@@ -2922,6 +2922,7 @@
       "status_action_resume": "Retomar",
       "status_reason_action_missing": "Em pausa: aparece quando uma ação é acionada e este criativo não tem nenhuma. Escolhe uma no separador Definições para voltar a mostrá-lo.",
       "status_reason_destination_missing": "Em pausa: não tem nada para abrir. Escolhe um inquérito ou um link no separador Conteúdo para voltar a mostrá-lo.",
+      "status_reason_popup_not_active": "Em pausa porque o respetivo pop-up não está ativo. É reativado automaticamente quando o pop-up voltar a estar ativo.",
       "status_reason_schedule_ended": "A sua programação terminou",
       "status_reason_survey_not_active": "Em pausa com o respetivo inquérito, que não está ativo. Volta sozinho quando o inquérito voltar a estar ativo.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Peça criativa reaberta",
         "toast_resumed": "Peça criativa retomada",
         "toast_scheduled": "O criativo está agendado. É apresentado a partir da hora de início.",
+        "toast_waiting_for_popup": "Permanece em pausa até o respetivo pop-up voltar a estar ativo.",
         "toast_waiting_for_survey": "Continua em Pausa até o inquérito voltar a estar ativo.",
         "top_pages": "Páginas"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "Uma barra no topo ou na base da página.",
       "type_feedback_button": "Botão de feedback",
       "type_feedback_button_description": "Um separador na margem da página que abre um inquérito.",
+      "type_popup": "Pop-up",
       "untitled_creative": "Criativo sem título",
       "visitor_dismiss": "Dispensar",
       "visitor_site_notice": "Aviso do site",
@@ -3853,6 +3856,7 @@
         "your_plan": "O teu plano"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {e mais # pop-up} many {e mais # pop-ups} other {e mais # pop-ups}}",
         "and_more_surveys": "{count, plural, one {e mais # inquérito} many {e mais # de inquéritos} other {e mais # inquéritos}}",
         "and_more_workflows": "{count, plural, one {e mais # fluxo de trabalho} many {e mais # fluxos de trabalho} other {e mais # fluxos de trabalho}}",
         "create_failed": "Não foi possível criar o kit de marca. Tenta novamente.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "Definir {name} como predefinição da organização?",
         "organization_default_failed": "Não foi possível definir o kit predefinido da organização. Tenta novamente.",
         "organization_default_set": "{name} é agora o kit predefinido da organização",
+        "popup_count": "{count, plural, one {# pop-up} many {# pop-ups} other {# pop-ups}}",
         "replacement_availability_note": "Se o kit escolhido não estiver disponível num espaço de trabalho que utiliza este kit, passará a estar disponível nesse espaço.",
         "replacement_becomes_organization_default": "Este é o kit predefinido da organização, pelo que o kit que escolheres passará a ser o kit predefinido da organização.",
-        "replacement_label": "Transferir os seus inquéritos, fluxos de trabalho e espaços de trabalho para",
+        "replacement_label": "Mudar os seus inquéritos, fluxos de trabalho, pop-ups e espaços de trabalho para",
         "replacement_placeholder": "Seleciona um kit de marca",
         "set_organization_default_kit": "Define um kit predefinido da organização em Kits de marca",
         "survey_count": "{count, plural, =0 {Nenhum inquérito} one {# inquérito} other {# inquéritos}}",
         "title": "Kits de marca",
         "upgrade_title": "Adiciona outro kit de marca",
         "upsell_description": "Cria um kit de marca para cada uma das tuas marcas.",
+        "used_by_popups": "Utilizado por estes pop-ups:",
         "used_by_surveys": "Utilizado por estes inquéritos:",
         "used_by_workflows": "Utilizado por estes fluxos de trabalho:",
         "workflow_count": "{count, plural, one {# fluxo de trabalho} many {# fluxos de trabalho} other {# fluxos de trabalho}}"

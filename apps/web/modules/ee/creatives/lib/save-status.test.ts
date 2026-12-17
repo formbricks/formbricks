@@ -3,8 +3,9 @@ import { zCreativeResource } from "@formbricks/api-v3-schemas";
 import type { TCreativeDestinationSurveyState } from "./display-status";
 import {
   type TCreativeEditorForm,
-  type TCreativeResource,
+  type TEditableCreativeResource,
   buildCreativePatch,
+  isEditableCreative,
   toCreativeEditorForm,
 } from "./editor-form";
 import { keepSaveFromGoingLive, toSurveyStates } from "./save-status";
@@ -20,8 +21,14 @@ const paused: TCreativeDestinationSurveyState = { status: "paused", archivedAt: 
 
 // A published feedback button that opens a survey. Its own `displayStatus` is ignored: the rule derives
 // where it stands now from the same facts as where the save takes it.
-const published = (patch: Record<string, unknown> = {}): TCreativeResource =>
-  zCreativeResource.parse({
+const parseEditable = (value: unknown): TEditableCreativeResource => {
+  const resource = zCreativeResource.parse(value);
+  if (!isEditableCreative(resource)) throw new Error("A Pop-up isn't edited by this form");
+  return resource;
+};
+
+const published = (patch: Record<string, unknown> = {}): TEditableCreativeResource =>
+  parseEditable({
     id: "clcreative00000000000001",
     workspaceId: "clworkspace0000000000001",
     name: "Site feedback",
@@ -61,7 +68,7 @@ const published = (patch: Record<string, unknown> = {}): TCreativeResource =>
 
 /** Saves the form after `edit`, as the editor's Save builds it. */
 const save = (
-  resource: TCreativeResource,
+  resource: TEditableCreativeResource,
   edit: (form: TCreativeEditorForm) => TCreativeEditorForm,
   surveys: Record<string, TCreativeDestinationSurveyState> = { [SURVEY_ID]: active }
 ) =>

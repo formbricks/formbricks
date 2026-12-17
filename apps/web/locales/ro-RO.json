@@ -2922,6 +2922,7 @@
       "status_action_resume": "Reia",
       "status_reason_action_missing": "În pauză: apare când se declanșează o acțiune, iar acesta nu are nicio acțiune. Alege una în fila Setări pentru a-l afișa din nou.",
       "status_reason_destination_missing": "În pauză: nu are nimic de deschis. Alege un chestionar sau un link în fila Conținut pentru a-l afișa din nou.",
+      "status_reason_popup_not_active": "Suspendat împreună cu fereastra pop-up asociată, care nu este activă. Se reactivează automat când fereastra pop-up este din nou activă.",
       "status_reason_schedule_ended": "Programarea lui s-a încheiat",
       "status_reason_survey_not_active": "În pauză împreună cu chestionarul său, care nu este activ. Revine automat când chestionarul devine din nou activ.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Materialul publicitar a fost redeschis",
         "toast_resumed": "Materialul publicitar a fost reluat",
         "toast_scheduled": "Materialul creativ este programat. Se afișează de la ora de început.",
+        "toast_waiting_for_popup": "Rămâne suspendat până când fereastra pop-up asociată este din nou activă.",
         "toast_waiting_for_survey": "Rămâne în pauză până când sondajul său devine din nou activ.",
         "top_pages": "Pagini"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "O bară în partea de sus sau de jos a paginii.",
       "type_feedback_button": "Buton de feedback",
       "type_feedback_button_description": "O etichetă pe marginea paginii care deschide un sondaj.",
+      "type_popup": "Fereastră pop-up",
       "untitled_creative": "Material creativ fără titlu",
       "visitor_dismiss": "Închide",
       "visitor_site_notice": "Notificare de site",
@@ -3853,6 +3856,7 @@
         "your_plan": "Planul tău"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {și încă # fereastră pop-up} few {și încă # ferestre pop-up} other {și încă # de ferestre pop-up}}",
         "and_more_surveys": "{count, plural, one {și încă # chestionar} few {și încă # chestionare} other {și încă # de chestionare}}",
         "and_more_workflows": "{count, plural, one {și încă un flux de lucru} few {și încă # fluxuri de lucru} other {și încă # de fluxuri de lucru}}",
         "create_failed": "Nu am putut crea kitul de brand. Încearcă din nou.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "Setezi {name} ca implicit pentru organizație?",
         "organization_default_failed": "Nu am putut seta kitul implicit pentru organizație. Încearcă din nou.",
         "organization_default_set": "{name} este acum kitul implicit pentru organizație",
+        "popup_count": "{count, plural, one {# fereastră pop-up} few {# ferestre pop-up} other {# de ferestre pop-up}}",
         "replacement_availability_note": "Dacă acel kit nu este disponibil într-un spațiu de lucru care îl folosește pe acesta, va deveni disponibil acolo.",
         "replacement_becomes_organization_default": "Acesta este kitul implicit al organizației, așa că cel pe care îl alegi va deveni kitul implicit al organizației.",
-        "replacement_label": "Mută sondajele, fluxurile de lucru și spațiile de lucru care îl folosesc la",
+        "replacement_label": "Schimbă kitul de brand pentru sondajele, fluxurile de lucru, ferestrele pop-up și spațiile de lucru asociate cu",
         "replacement_placeholder": "Selectează un kit de brand",
         "set_organization_default_kit": "Setează un kit implicit pentru organizație în Kituri de brand",
         "survey_count": "{count, plural, =0 {Niciun chestionar} one {# chestionar} few {# chestionare} other {# de chestionare}}",
         "title": "Kituri de brand",
         "upgrade_title": "Adaugă încă un kit de brand",
         "upsell_description": "Creează un kit de brand pentru fiecare dintre brandurile tale.",
+        "used_by_popups": "Folosit de aceste ferestre pop-up:",
         "used_by_surveys": "Folosit de aceste chestionare:",
         "used_by_workflows": "Folosit de aceste fluxuri de lucru:",
         "workflow_count": "{count, plural, one {# flux de lucru} few {# fluxuri de lucru} other {# de fluxuri de lucru}}"

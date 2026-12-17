@@ -140,6 +140,7 @@ const feedbackButtonOpening = (surveyId: string) => ({
   },
   surveyId,
   linkUrl: null,
+  popupId: null,
   showOn: "pageView",
   showConditions: null,
   displayPercentage: null,

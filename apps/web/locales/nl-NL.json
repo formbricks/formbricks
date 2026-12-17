@@ -2922,6 +2922,7 @@
       "status_action_resume": "Hervatten",
       "status_reason_action_missing": "Gepauzeerd: de creative wordt getoond wanneer een actie wordt geactiveerd, maar heeft geen actie. Kies er een op het tabblad Instellingen om de creative weer te tonen.",
       "status_reason_destination_missing": "Gepauzeerd: er is niets om te openen. Kies een enquête of een link op het tabblad Inhoud om de creative weer te tonen.",
+      "status_reason_popup_not_active": "Gepauzeerd omdat de bijbehorende pop-up niet actief is. Wordt automatisch hervat zodra de pop-up weer actief is.",
       "status_reason_schedule_ended": "De planning is afgelopen",
       "status_reason_survey_not_active": "Gepauzeerd samen met de enquête, die niet actief is. De creative komt vanzelf terug zodra de enquête weer actief is.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Advertentiemateriaal heropend",
         "toast_resumed": "Advertentiemateriaal hervat",
         "toast_scheduled": "Creative is gepland. Hij wordt getoond vanaf de starttijd.",
+        "toast_waiting_for_popup": "Blijft gepauzeerd totdat de bijbehorende pop-up weer actief is.",
         "toast_waiting_for_survey": "Hij blijft Gepauzeerd totdat de vragenlijst weer actief is.",
         "top_pages": "Pagina's"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "Een balk boven- of onderaan de pagina.",
       "type_feedback_button": "Feedbackknop",
       "type_feedback_button_description": "Een tab aan de rand van de pagina die een enquête opent.",
+      "type_popup": "Pop-up",
       "untitled_creative": "Creative zonder titel",
       "visitor_dismiss": "Sluiten",
       "visitor_site_notice": "Sitemelding",
@@ -3853,6 +3856,7 @@
         "your_plan": "Jouw abonnement"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {en nog # pop-up} other {en nog # pop-ups}}",
         "and_more_surveys": "{count, plural, one {en # andere enquête} other {en # andere enquêtes}}",
         "and_more_workflows": "{count, plural, one {en nog # workflow} other {en nog # workflows}}",
         "create_failed": "Kan de huisstijlkit niet aanmaken. Probeer het opnieuw.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "{name} instellen als standaard voor de organisatie?",
         "organization_default_failed": "Kon de standaardkit van de organisatie niet instellen. Probeer het opnieuw.",
         "organization_default_set": "{name} is nu de standaardkit van de organisatie",
+        "popup_count": "{count, plural, one {# pop-up} other {# pop-ups}}",
         "replacement_availability_note": "Als die merkkit niet beschikbaar is in een werkruimte die deze merkkit gebruikt, wordt die daar beschikbaar gemaakt.",
         "replacement_becomes_organization_default": "Dit is de standaardmerkkit van de organisatie. De merkkit die je kiest, wordt daarom de nieuwe standaardmerkkit van de organisatie.",
-        "replacement_label": "Zet de bijbehorende enquêtes, workflows en werkruimtes over naar",
+        "replacement_label": "Zet de bijbehorende enquêtes, workflows, pop-ups en werkruimtes over naar",
         "replacement_placeholder": "Selecteer een merkkit",
         "set_organization_default_kit": "Stel een standaardkit voor de organisatie in bij Huisstijlkits",
         "survey_count": "{count, plural, =0 {Geen enquêtes} one {# enquête} other {# enquêtes}}",
         "title": "Huisstijlen",
         "upgrade_title": "Voeg nog een merkkit toe",
         "upsell_description": "Maak een merkkit voor elk van je merken.",
+        "used_by_popups": "Gebruikt door deze pop-ups:",
         "used_by_surveys": "Gebruikt door deze enquêtes:",
         "used_by_workflows": "Gebruikt door deze workflows:",
         "workflow_count": "{count, plural, one {# workflow} other {# workflows}}"

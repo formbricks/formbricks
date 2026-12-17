@@ -2922,6 +2922,7 @@
       "status_action_resume": "继续",
       "status_reason_action_missing": "已暂停:它会在某个操作触发时显示,但目前没有设置操作。请在“设置”标签页中选择一个操作,即可重新显示。",
       "status_reason_destination_missing": "已暂停:它没有可打开的内容。请在“内容”标签页中选择一份问卷或一个链接,即可重新显示。",
+      "status_reason_popup_not_active": "因所属弹窗未启用，已随之暂停。弹窗重新启用后，它会自动恢复。",
       "status_reason_schedule_ended": "其排期已结束",
       "status_reason_survey_not_active": "已随其问卷一同暂停,因为该问卷未处于活跃状态。问卷重新活跃后,它会自动恢复。",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "创意已重新开启",
         "toast_resumed": "创意已恢复",
         "toast_scheduled": "创意已设置排期,将从开始时间起展示。",
+        "toast_waiting_for_popup": "在所属弹窗重新启用前，它将保持暂停状态。",
         "toast_waiting_for_survey": "在调查重新启用之前,它将保持“已暂停”状态。",
         "top_pages": "页面"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "位于页面顶部或底部的横条。",
       "type_feedback_button": "反馈按钮",
       "type_feedback_button_description": "位于页面边缘、可打开问卷的标签。",
+      "type_popup": "弹窗",
       "untitled_creative": "未命名创意素材",
       "visitor_dismiss": "关闭",
       "visitor_site_notice": "站点通知",
@@ -3853,6 +3856,7 @@
         "your_plan": "你的套餐"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, other {以及另外 # 个弹窗}}",
         "and_more_surveys": "{count, plural, other {以及另外 # 份问卷}}",
         "and_more_workflows": "{count, plural, other {以及另外 # 个工作流}}",
         "create_failed": "无法创建品牌套件，请重试。",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "将 {name} 设为组织默认套件？",
         "organization_default_failed": "无法设置组织默认套件，请重试。",
         "organization_default_set": "{name} 现已成为组织默认套件",
+        "popup_count": "{count, plural, other {# 个弹窗}}",
         "replacement_availability_note": "如果所选套件在使用当前套件的某个工作区中不可用，系统会将其设为在该工作区中可用。",
         "replacement_becomes_organization_default": "当前套件是组织默认套件，因此你选择的套件将成为组织默认套件。",
-        "replacement_label": "将使用它的问卷、工作流和工作区切换到",
+        "replacement_label": "将使用此品牌套件的问卷、工作流、弹窗和工作区切换为使用",
         "replacement_placeholder": "选择品牌套件",
         "set_organization_default_kit": "在“品牌套件”中设置组织默认套件",
         "survey_count": "{count, plural, =0 {没有问卷} other {# 个问卷}}",
         "title": "品牌套件",
         "upgrade_title": "再添加一个品牌套件",
         "upsell_description": "为你的每个品牌创建专属品牌套件。",
+        "used_by_popups": "以下弹窗正在使用：",
         "used_by_surveys": "以下问卷正在使用：",
         "used_by_workflows": "以下工作流正在使用此套件：",
         "workflow_count": "{count, plural, other {# 个工作流}}"

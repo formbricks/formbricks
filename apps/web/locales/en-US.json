@@ -2922,6 +2922,7 @@
       "status_action_resume": "Resume",
       "status_reason_action_missing": "Paused: it shows when an action fires, and it has no action. Pick one on its Settings tab to show it again.",
       "status_reason_destination_missing": "Paused: it has nothing to open. Pick a survey or a link on its Content tab to show it again.",
+      "status_reason_popup_not_active": "Paused with its Pop-up, which isn't active. It comes back by itself when the Pop-up is active again.",
       "status_reason_schedule_ended": "Its schedule has ended",
       "status_reason_survey_not_active": "Paused with its survey, which isn't active. It comes back by itself when the survey is active again.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Creative reopened",
         "toast_resumed": "Creative resumed",
         "toast_scheduled": "Creative is scheduled. It shows from its start time.",
+        "toast_waiting_for_popup": "It stays Paused until its Pop-up is active again.",
         "toast_waiting_for_survey": "It stays Paused until its survey is active again.",
         "top_pages": "Pages"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "A bar across the top or bottom of the page.",
       "type_feedback_button": "Feedback button",
       "type_feedback_button_description": "A tab on the page edge that opens a survey.",
+      "type_popup": "Pop-up",
       "untitled_creative": "Untitled creative",
       "visitor_dismiss": "Dismiss",
       "visitor_site_notice": "Site notice",
@@ -3853,6 +3856,7 @@
         "your_plan": "Your plan"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {and # more Pop-up} other {and # more Pop-ups}}",
         "and_more_surveys": "{count, plural, one {and # more survey} other {and # more surveys}}",
         "and_more_workflows": "{count, plural, one {and # more workflow} other {and # more workflows}}",
         "create_failed": "Could not create the brand kit. Please try again.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "Set {name} as organization default?",
         "organization_default_failed": "Could not set the Organization default kit. Please try again.",
         "organization_default_set": "{name} is now the Organization default kit",
+        "popup_count": "{count, plural, one {# Pop-up} other {# Pop-ups}}",
         "replacement_availability_note": "If that kit is not available in a workspace that uses this one, it becomes available there.",
         "replacement_becomes_organization_default": "It is the Organization default kit, so the kit you pick becomes the Organization default kit.",
-        "replacement_label": "Switch its surveys, workflows and workspaces to",
+        "replacement_label": "Switch its surveys, workflows, Pop-ups and workspaces to",
         "replacement_placeholder": "Select a brand kit",
         "set_organization_default_kit": "Set an Organization default kit in Brand kits",
         "survey_count": "{count, plural, =0 {No surveys} one {# survey} other {# surveys}}",
         "title": "Brand kits",
         "upgrade_title": "Add another brand kit",
         "upsell_description": "Create a brand kit for each of your brands.",
+        "used_by_popups": "Used by these Pop-ups:",
         "used_by_surveys": "Used by these surveys:",
         "used_by_workflows": "Used by these workflows:",
         "workflow_count": "{count, plural, one {# workflow} other {# workflows}}"

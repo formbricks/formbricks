@@ -5,12 +5,18 @@ import { resetDb } from "@/integration/reset-db";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { purgeExpiredArchivedSurveys } from "@/modules/survey/archive/lib/process-survey-archive-purge-job";
 import { deleteSurvey } from "@/modules/survey/lib/surveys";
-import { LINKED_CREATIVES_READ_LIMIT, SurveyLinkedCreativesError } from "./linked-creatives";
+import {
+  LINKED_CREATIVES_READ_LIMIT,
+  PopupLinkedCreativesError,
+  SurveyLinkedCreativesError,
+} from "./linked-creatives";
+import { deleteCreative } from "./service";
 
 /**
  * The survey side of a creative's Destination against a real PostgreSQL: the queries behind the
  * delete guard, the unlink before a delete (the Destination foreign key is NO ACTION), the
- * purge, and the creative visibility blockers.
+ * purge, and the creative visibility blockers. The Pop-up side too: a Pop-up's openers hold it the same
+ * way (`findPopupOpeners`, `lockPopupForDelete`, `unlinkArchivedPopupOpeners` behind `deleteCreative`).
  */
 
 vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
@@ -145,5 +151,57 @@ describe("findSurveyOutboundBlockers", () => {
     expect(await findSurveyOutboundBlockers(surveyId, workspaceId)).toEqual([
       { id: tab, name: "Feedback tab", type: "creative" },
     ]);
+  });
+});
+
+describe("deleting a Pop-up that creatives open", () => {
+  const createPopup = async () =>
+    (
+      await prisma.creative.create({
+        data: { name: "Beta pop-up", type: "popup", workspaceId, content: {}, styling: {} },
+      })
+    ).id;
+  const createOpener = async (name: string, popupId: string, archivedAt: Date | null = null) =>
+    (
+      await prisma.creative.create({
+        data: { name, type: "banner", workspaceId, popupId, archivedAt, content: {}, styling: {} },
+      })
+    ).id;
+  const popupIdOf = async (creativeId: string) =>
+    (await prisma.creative.findUniqueOrThrow({ where: { id: creativeId }, select: { popupId: true } }))
+      .popupId;
+
+  test("is refused while a non-archived opener links it, naming that one only", async () => {
+    const popupId = await createPopup();
+    const banner = await createOpener("Sign-up banner", popupId);
+    await createOpener("Old banner", popupId, new Date());
+
+    const refusal = await deleteCreative(popupId, workspaceId, "popup").catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(PopupLinkedCreativesError);
+    expect((refusal as PopupLinkedCreativesError).creatives).toEqual([
+      { id: banner, name: "Sign-up banner" },
+    ]);
+    expect(await prisma.creative.count({ where: { id: popupId } })).toBe(1);
+    expect(await popupIdOf(banner)).toBe(popupId);
+  });
+
+  test("goes through when only archived openers link it, unlinking them first", async () => {
+    const popupId = await createPopup();
+    const old = await createOpener("Old banner", popupId, new Date());
+
+    expect(await deleteCreative(popupId, workspaceId, "popup")).toEqual([{ id: old, name: "Old banner" }]);
+    expect(await prisma.creative.count({ where: { id: popupId } })).toBe(0);
+    expect(await popupIdOf(old)).toBeNull();
+  });
+
+  test("the foreign key refuses deleting a Pop-up an opener still links, but not deleting its workspace", async () => {
+    const popupId = await createPopup();
+    const banner = await createOpener("Sign-up banner", popupId);
+
+    await expect(prisma.creative.delete({ where: { id: popupId } })).rejects.toThrow(/foreign key/i);
+
+    await prisma.workspace.delete({ where: { id: workspaceId } });
+    expect(await prisma.creative.count({ where: { id: { in: [popupId, banner] } } })).toBe(0);
   });
 });

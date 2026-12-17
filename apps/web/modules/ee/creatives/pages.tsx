@@ -19,6 +19,7 @@ import { CreativeEditor } from "./components/editor/creative-editor";
 import { CreativeSummary } from "./components/summary/creative-summary";
 import { authorizeCreativePage } from "./lib/authorization";
 import { toLinkedSurveyOption } from "./lib/destination-options";
+import { isEditableCreative } from "./lib/editor-form";
 import { getCreativesRouteAuth } from "./lib/route-auth";
 
 // Server entry points for the Creatives routes. Each runs the Creatives route gate (the workspace auth
@@ -92,6 +93,9 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
   ]);
   if (!authorized) notFound();
   const { workspace, organization, record } = authorized;
+  const initialCreative = serializeV3Creative(record, new Date());
+  // A Pop-up's editor has tabs of its own, which come later; this one edits feedback buttons and banners.
+  if (!isEditableCreative(initialCreative)) notFound();
 
   const [actionClasses, featureAccess, workspaceLanguages, linkedSurveyBrandKit] = await Promise.all([
     getActionClasses(workspaceId),
@@ -118,7 +122,7 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
       <CreativeEditor
         workspaceId={workspaceId}
         siteName={workspace.name}
-        initialCreative={serializeV3Creative(record, new Date())}
+        initialCreative={initialCreative}
         // Only the survey it already opens: the picker searches the ones the editor can read (ENG-3868).
         linkedSurvey={record.survey ? toLinkedSurveyOption(record.survey) : null}
         actionOptions={actionClasses.map(({ id, name }) => ({ id, name }))}

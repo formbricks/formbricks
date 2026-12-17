@@ -71,6 +71,8 @@ const getDestinationIssues = (
     if (!destination.surveyId) return ["survey_missing"];
     return notAllowedSurveyIds.includes(destination.surveyId) ? ["survey_not_allowed"] : [];
   }
+  // A stored Pop-up Destination: the server checks it, and this editor doesn't change it yet.
+  if (destination.type === "popup") return [];
   return isValidLink(destination.url) ? [] : ["link_invalid"];
 };
 

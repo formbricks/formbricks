@@ -1,7 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
-import { getV3SessionUserId } from "@/app/api/v3/lib/auth";
+import { getV3AuthorizationActor, getV3SessionUserId } from "@/app/api/v3/lib/auth";
 import { capCustomCssIssues, customCssErrorsToInvalidParams } from "@/app/api/v3/lib/custom-css";
 import { getV3CustomCssPrincipal } from "@/app/api/v3/lib/custom-css-rate-limit";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
@@ -15,12 +15,15 @@ import {
   problemCustomCssInvalid,
   problemCustomCssPlanRequired,
   problemForbidden,
+  problemPopupHasLinkedCreatives,
   problemUnprocessableContent,
   successListResponse,
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
+import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
 import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
 import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
 import { type TCreativesOperation, hasCreatives } from "@/modules/ee/creatives/lib/access-rules";
@@ -32,7 +35,12 @@ import {
 } from "@/modules/ee/creatives/lib/authorization";
 import type { TCreativeState } from "@/modules/ee/creatives/lib/creative";
 import { assertCreativeCustomCssWrite } from "@/modules/ee/creatives/lib/custom-css-write";
-import { toPausedCreativeAuditEvents } from "@/modules/ee/creatives/lib/linked-creatives";
+import {
+  PopupLinkedCreativesError,
+  toPausedCreativeAuditEvents,
+  toUnlinkedPopupOpenerAuditEvents,
+} from "@/modules/ee/creatives/lib/linked-creatives";
+import { getPopupHeldSurveyId } from "@/modules/ee/creatives/lib/popup";
 import {
   type TCreativeRecord,
   findCreativeRecord,
@@ -50,6 +58,7 @@ import {
   pauseSurveyCreatives,
   restoreCreative,
   updateCreative,
+  withDefaultBrandKit,
 } from "@/modules/ee/creatives/lib/service";
 import { MAX_STATS_PAGES, buildCreativeStats, resolveStatsRange } from "@/modules/ee/creatives/lib/stats";
 import {
@@ -112,6 +121,21 @@ const assertCustomCssWrite = (
   });
 
 const creativeLocation = (creativeId: string): string => `/api/v3/creatives/${creativeId}`;
+
+/**
+ * The authorization half of "the kit is usable" (ADR-0068) for a kit a write gives a Pop-up, as survey
+ * writes run it: the caller may write the workspace and the kit is available there in the graph. The
+ * database half runs inside the write (`lockBrandKitsForUse`). Throws `BrandKitNotUsableError`.
+ */
+const assertNewBrandKitUsable = async (
+  authentication: TV3Authentication,
+  workspaceId: string,
+  brandKitId: string | null | undefined,
+  storedBrandKitId: string | null
+): Promise<void> => {
+  if (!brandKitId || brandKitId === storedBrandKitId) return;
+  await assertBrandKitUsable({ actor: getV3AuthorizationActor(authentication), brandKitId, workspaceId });
+};
 
 const problemInvalidCreative = (
   requestId: string,
@@ -184,6 +208,19 @@ const mapWriteError = (
       "Creative precondition failed"
     );
     return problemCreativeChanged(requestId, instance, error);
+  }
+  if (error instanceof BrandKitNotUsableError) {
+    log.warn({ statusCode: 422, reason: error.reason }, "Creative brand kit not usable");
+    return problemInvalidCreative(requestId, instance, [
+      {
+        name: "styling.brandKitId",
+        reason:
+          error.reason === "not_found"
+            ? "No brand kit with this id exists in the creative's organization."
+            : "This brand kit isn't available in the creative's workspace, or you may not use it there.",
+        code: "invalid_reference",
+      },
+    ]);
   }
   if (error instanceof CustomCssPlanRequiredError) {
     log.warn({ statusCode: 403 }, "Creative custom CSS needs the plan");
@@ -344,13 +381,16 @@ export async function createV3Creative({
     if (authorized instanceof Response) return authorized;
 
     const now = new Date();
-    const state = buildCreativeCreateState(body, now);
+    const state = await withDefaultBrandKit(authorized.workspaceId, buildCreativeCreateState(body, now));
     const problems = validateCreativeState(state);
     if (problems.length > 0) {
       log.warn({ statusCode: 422, invalidParams: problems }, "Creative failed validation");
       return problemInvalidCreative(requestId, instance, problems);
     }
     await assertCustomCssWrite(null, state, authorized.organizationId, authentication);
+    if (state.type === "popup") {
+      await assertNewBrandKitUsable(authentication, authorized.workspaceId, state.styling.brandKitId, null);
+    }
 
     const record = await createCreative({
       workspaceId: authorized.workspaceId,
@@ -383,6 +423,12 @@ export async function getV3Creative(params: Omit<TCreativeOperationParams, "audi
   }
 }
 
+/** The survey a patch may link: its Destination survey, or the survey a Pop-up's Survey item names. */
+const getSurveyIdToLink = (changes: Omit<TV3PatchCreativeBody, "expectedUpdatedAt">): string | null => {
+  if (changes.destination?.type === "survey") return changes.destination.surveyId;
+  return changes.content && "sections" in changes.content ? getPopupHeldSurveyId(changes.content) : null;
+};
+
 export async function patchV3Creative(
   params: TCreativeOperationParams & { body: TV3PatchCreativeBody }
 ): Promise<Response> {
@@ -403,6 +449,19 @@ export async function patchV3Creative(
       return successResponse(serializeV3Creative(record, now), { requestId });
     }
 
+    // A kit the patch names is checked against the stored one: the write then plans from the row as
+    // stored, and a kit it leaves out stays as it is.
+    const requestedBrandKitId =
+      record.type === "popup" && changes.styling && "width" in changes.styling
+        ? changes.styling.brandKitId
+        : undefined;
+    await assertNewBrandKitUsable(
+      params.authentication,
+      record.workspaceId,
+      requestedBrandKitId,
+      record.brandKitId
+    );
+
     // Planned inside the write, from the creative as stored then (see `updateCreative`).
     const plan = async (previous: TCreativeState): Promise<TCreativeState> => {
       const planned = applyCreativePatch(previous, changes, now);
@@ -415,7 +474,8 @@ export async function patchV3Creative(
       creativeId: record.id,
       workspaceId: record.workspaceId,
       expectedUpdatedAt: precondition,
-      surveyIdToLink: changes.destination?.type === "survey" ? changes.destination.surveyId : null,
+      surveyIdToLink: getSurveyIdToLink(changes),
+      popupIdToLink: changes.destination?.type === "popup" ? changes.destination.popupId : null,
       plan,
     });
 
@@ -435,10 +495,22 @@ export async function deleteV3Creative(params: TCreativeOperationParams): Promis
     const { record, organizationId } = loaded;
 
     recordAudit(auditLog, organizationId, record.id, { oldObject: serializeV3Creative(record, new Date()) });
-    await deleteCreative(record.id, record.workspaceId);
+    const unlinked = await deleteCreative(record.id, record.workspaceId, record.type);
+    if (auditLog && unlinked.length > 0) {
+      const actor = { ...auditLog, organizationId };
+      const events = toUnlinkedPopupOpenerAuditEvents(actor, record.id, unlinked);
+      await Promise.all(events.map((event) => queueV3AuditLog(event, requestId, log)));
+    }
 
     return noContentResponse({ requestId });
   } catch (error) {
+    if (error instanceof PopupLinkedCreativesError) {
+      log.warn(
+        { statusCode: 409, creativeIds: error.creatives.map(({ id }) => id) },
+        "Pop-up delete refused: creatives open it"
+      );
+      return problemPopupHasLinkedCreatives(requestId, error.creatives, instance);
+    }
     return mapV3ThrownError(error, { log, requestId, instance, operation: "creatives.delete" });
   }
 }
@@ -519,7 +591,7 @@ export const archiveV3Creative = (params: TCreativeOperationParams): Promise<Res
 
 export const restoreV3Creative = (params: TCreativeOperationParams): Promise<Response> =>
   runLifecycleOperation(params, "restore", (record) =>
-    restoreCreative(record.id, record.workspaceId, record.surveyId)
+    restoreCreative(record.id, record.workspaceId, record.surveyId, record.popupId)
   );
 
 export async function duplicateV3Creative(params: TCreativeOperationParams): Promise<Response> {

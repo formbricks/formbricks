@@ -2922,6 +2922,7 @@
       "status_action_resume": "Reprendre",
       "status_reason_action_missing": "En pause : il s'affiche quand une action se déclenche, et il n'en a aucune. Choisis-en une dans l'onglet Paramètres pour le réafficher.",
       "status_reason_destination_missing": "En pause : il n'a rien à ouvrir. Choisis un sondage ou un lien dans l'onglet Contenu pour le réafficher.",
+      "status_reason_popup_not_active": "En pause avec sa fenêtre pop-up, qui n’est pas active. Reprend automatiquement quand la fenêtre pop-up est de nouveau active.",
       "status_reason_schedule_ended": "Sa programmation est terminée",
       "status_reason_survey_not_active": "En pause avec son sondage, qui n'est pas actif. Il se réactive tout seul dès que le sondage redevient actif.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Création rouverte",
         "toast_resumed": "Création réactivée",
         "toast_scheduled": "La créa est programmée. Elle s'affichera à partir de son heure de début.",
+        "toast_waiting_for_popup": "Reste en pause jusqu’à ce que sa fenêtre pop-up soit de nouveau active.",
         "toast_waiting_for_survey": "Elle reste En pause tant que son sondage n'est pas de nouveau actif.",
         "top_pages": "Pages"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "Une barre en haut ou en bas de la page.",
       "type_feedback_button": "Bouton de feedback",
       "type_feedback_button_description": "Un onglet sur le bord de la page qui ouvre une enquête.",
+      "type_popup": "Fenêtre pop-up",
       "untitled_creative": "Création sans titre",
       "visitor_dismiss": "Fermer",
       "visitor_site_notice": "Avis du site",
@@ -3853,6 +3856,7 @@
         "your_plan": "Ton offre"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {et # fenêtre pop-up de plus} many {et # fenêtres pop-up de plus} other {et # fenêtres pop-up de plus}}",
         "and_more_surveys": "{count, plural, one {et # autre enquête} many {et # d'autres enquêtes} other {et # autres enquêtes}}",
         "and_more_workflows": "{count, plural, one {et # autre workflow} many {et # autres workflows} other {et # autres workflows}}",
         "create_failed": "Impossible de créer le kit de marque. Réessaie.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "Définir {name} par défaut pour l’organisation ?",
         "organization_default_failed": "Impossible de définir le kit par défaut de l'organisation. Réessaie.",
         "organization_default_set": "{name} est maintenant le kit par défaut de l'organisation",
+        "popup_count": "{count, plural, one {# fenêtre pop-up} many {# fenêtres pop-up} other {# fenêtres pop-up}}",
         "replacement_availability_note": "Si le kit choisi n’est pas disponible dans un espace de travail qui utilise celui-ci, il y deviendra disponible.",
         "replacement_becomes_organization_default": "Il s’agit du kit par défaut de l’organisation. Le kit que tu choisis deviendra donc le kit par défaut de l’organisation.",
-        "replacement_label": "Associer ses questionnaires, workflows et espaces de travail à",
+        "replacement_label": "Remplacer ce kit de marque dans ses enquêtes, workflows, fenêtres pop-up et espaces de travail par",
         "replacement_placeholder": "Sélectionne un kit de marque",
         "set_organization_default_kit": "Définis un kit par défaut de l'organisation dans Kits de marque",
         "survey_count": "{count, plural, =0 {Aucun sondage} one {# sondage} many {# de sondages} other {# sondages}}",
         "title": "Kits de marque",
         "upgrade_title": "Ajoute un autre kit de marque",
         "upsell_description": "Crée un kit de marque pour chacune de tes marques.",
+        "used_by_popups": "Utilisé par ces fenêtres pop-up :",
         "used_by_surveys": "Utilisé par ces sondages :",
         "used_by_workflows": "Utilisé par ces workflows :",
         "workflow_count": "{count, plural, one {# workflow} many {# workflows} other {# workflows}}"

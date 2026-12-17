@@ -2922,6 +2922,7 @@
       "status_action_resume": "Folytatás",
       "status_reason_action_missing": "Szüneteltetve: egy művelet kiváltásakor jelenik meg, azonban nincs hozzárendelt művelete. Az ismételt megjelenítéshez válasszon ki egyet a Beállítások lapon.",
       "status_reason_destination_missing": "Szüneteltetve: nincs megnyitandó tartalma. Az ismételt megjelenítéshez válasszon ki egy felmérést vagy egy hivatkozást a Tartalom lapon.",
+      "status_reason_popup_not_active": "A hozzá tartozó, jelenleg inaktív felugró ablakkal együtt szüneteltetve van. Amint a felugró ablak ismét aktívvá válik, automatikusan újraindul.",
       "status_reason_schedule_ended": "Az ütemezése lejárt",
       "status_reason_survey_not_active": "A felméréssel együtt szüneteltetve, mivel az nem aktív. A felmérés ismételt aktiválásakor automatikusan újra elérhetővé válik.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "A kreatív ismét megnyitásra került",
         "toast_resumed": "A kreatív folytatásra került",
         "toast_scheduled": "A kreatív ütemezve van. A kezdési időponttól kezdve jelenik meg.",
+        "toast_waiting_for_popup": "Szüneteltetve marad, amíg a hozzá tartozó felugró ablak ismét aktívvá nem válik.",
         "toast_waiting_for_survey": "Szüneteltetett állapotban marad, amíg a hozzá tartozó felmérés ismét aktívvá nem válik.",
         "top_pages": "Oldalak"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "Az oldal tetején vagy alján húzódó sáv.",
       "type_feedback_button": "Visszajelzés gomb",
       "type_feedback_button_description": "Az oldal szélén megjelenő fül, amely egy felmérést nyit meg.",
+      "type_popup": "Felugró ablak",
       "untitled_creative": "Cím nélküli kreatív",
       "visitor_dismiss": "Bezárás",
       "visitor_site_notice": "Webhelyértesítés",
@@ -3853,6 +3856,7 @@
         "your_plan": "Az Ön csomagja"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {és további # felugró ablak} other {és további # felugró ablak}}",
         "and_more_surveys": "{count, plural, one {és még # felmérés} other {és még # felmérés}}",
         "and_more_workflows": "{count, plural, one {és további # munkafolyamat} other {és további # munkafolyamat}}",
         "create_failed": "A márkakészlet létrehozása nem sikerült. Kérjük, próbálja meg újra.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "Beállítja a(z) {name} arculati készletet a szervezet alapértelmezett arculati készleteként?",
         "organization_default_failed": "A szervezeti alapértelmezett készlet beállítása nem sikerült. Kérjük, próbálja meg újra.",
         "organization_default_set": "A(z) {name} mostantól a szervezeti alapértelmezett készlet",
+        "popup_count": "{count, plural, one {# felugró ablak} other {# felugró ablak}}",
         "replacement_availability_note": "Ha a kiválasztott készlet nem érhető el valamely olyan munkaterületen, amely a jelenlegi készletet használja, akkor ott is elérhetővé válik.",
         "replacement_becomes_organization_default": "Ez a szervezet alapértelmezett arculati készlete, ezért az Ön által kiválasztott készlet válik a szervezet alapértelmezett arculati készletévé.",
-        "replacement_label": "Az érintett kérdőívek, munkafolyamatok és munkaterületek átállítása erre az arculati készletre",
+        "replacement_label": "Kérjük, állítsa át a hozzá tartozó kérdőíveket, munkafolyamatokat, felugró ablakokat és munkaterületeket a következőre:",
         "replacement_placeholder": "Kérjük, válasszon arculati készletet",
         "set_organization_default_kit": "Kérjük, állítson be szervezeti alapértelmezett készletet az Arculati készletek között",
         "survey_count": "{count, plural, =0 {Nincs felmérés} one {# felmérés} other {# felmérés}}",
         "title": "Márkakészletek",
         "upgrade_title": "További arculati készlet hozzáadása",
         "upsell_description": "Hozzon létre külön márkaarculati készletet minden egyes márkájához.",
+        "used_by_popups": "A következő felugró ablakok használják:",
         "used_by_surveys": "Az alábbi felmérések használják:",
         "used_by_workflows": "Az alábbi munkafolyamatok használják:",
         "workflow_count": "{count, plural, one {# munkafolyamat} other {# munkafolyamat}}"

@@ -9,7 +9,7 @@ import type {
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { normalizeCustomCssInput } from "@/modules/custom-css/components/lib/draft";
 import type { TCreativeColorKey } from "./creative";
-import type { TCreativeResource } from "./editor-form";
+import type { TEditableCreativeResource } from "./editor-form";
 import type { TCreativeStyleSource } from "./style";
 
 /**
@@ -33,7 +33,7 @@ export type TCreativeTheme = TCreativeStylingForm["theme"];
 /** The per-device size fields; `null` on phone uses the desktop value, on desktop the workspace one. */
 export type TCreativeSizeKey = "fontSize" | "paddingX" | "paddingY";
 
-export const toStylingForm = (resource: TCreativeResource): TCreativeStylingForm =>
+export const toStylingForm = (resource: TEditableCreativeResource): TCreativeStylingForm =>
   resource.type === "feedbackButton"
     ? { type: "feedbackButton", position: resource.styling.position, theme: resource.styling.theme }
     : { type: "banner", position: resource.styling.position, theme: resource.styling.theme };

@@ -200,3 +200,59 @@ export class SurveyLinkedCreativesError extends Error {
     this.name = "SurveyLinkedCreativesError";
   }
 }
+
+/**
+ * The Pop-up side of an opener's Destination, built like the survey side above: a Pop-up's **openers**,
+ * the non-archived feedback buttons and banners whose Destination it is, keep it from being deleted
+ * (409, naming them). Archived openers never hold it: the delete unlinks them in its transaction.
+ */
+type TPopupRef = Readonly<{ popupId: string; workspaceId: string }>;
+
+/** The Pop-up's non-archived openers, by name: the first `LINKED_CREATIVES_READ_LIMIT` of them. */
+export const findPopupOpeners = (
+  client: TCreativeClient,
+  { popupId, workspaceId }: TPopupRef
+): Promise<TLinkedCreative[]> =>
+  client.creative.findMany({
+    where: { popupId, workspaceId, archivedAt: null },
+    select: { id: true, name: true },
+    orderBy: BY_NAME,
+    take: LINKED_CREATIVES_READ_LIMIT,
+  });
+
+/** Clears the Destination of the Pop-up's archived openers and returns them, for their audit entries. */
+export const unlinkArchivedPopupOpeners = (
+  tx: TCreativeClient,
+  { popupId, workspaceId }: TPopupRef
+): Promise<TLinkedCreative[]> =>
+  tx.creative.updateManyAndReturn({
+    where: { popupId, workspaceId, archivedAt: { not: null } },
+    data: { popupId: null },
+    select: { id: true, name: true },
+  });
+
+/** The archived openers a Pop-up delete unlinked: their Destination updated to nothing. */
+export const toUnlinkedPopupOpenerAuditEvents = (
+  actor: TSurveySideAuditActor,
+  popupId: string,
+  creatives: readonly TLinkedCreative[]
+): TAuditEventInput[] =>
+  toCreativeUpdateAuditEvents(
+    actor,
+    creatives.map(({ id }) => id),
+    { oldObject: { popupId }, newObject: { popupId: null } }
+  );
+
+/**
+ * A Pop-up delete refused because feedback buttons or banners open it (409), naming them. The author
+ * deletes them or points them elsewhere first: pausing or closing one keeps its link.
+ */
+export class PopupLinkedCreativesError extends Error {
+  readonly statusCode = 409;
+
+  constructor(readonly creatives: readonly TLinkedCreative[]) {
+    const names = creatives.map(({ id, name }) => `"${name}" (${id})`).join(", ");
+    super(`This Pop-up can't be deleted while creatives open it: ${names}. Delete them first.`);
+    this.name = "PopupLinkedCreativesError";
+  }
+}

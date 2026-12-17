@@ -2922,6 +2922,7 @@
       "status_action_resume": "Fortsetzen",
       "status_reason_action_missing": "Pausiert: Es wird angezeigt, wenn eine Aktion ausgelöst wird, und hat keine Aktion. Wähle auf dem Tab „Einstellungen“ eine aus, damit es wieder angezeigt wird.",
       "status_reason_destination_missing": "Pausiert: Es gibt nichts zu öffnen. Wähle auf dem Tab „Inhalt“ eine Umfrage oder einen Link aus, damit es wieder angezeigt wird.",
+      "status_reason_popup_not_active": "Zusammen mit dem zugehörigen Pop-up pausiert, da dieses nicht aktiv ist. Wird automatisch wieder aktiviert, sobald das Pop-up wieder aktiv ist.",
       "status_reason_schedule_ended": "Der Zeitplan ist abgelaufen",
       "status_reason_survey_not_active": "Pausiert zusammen mit der zugehörigen Umfrage, die nicht aktiv ist. Es wird automatisch wieder angezeigt, sobald die Umfrage wieder aktiv ist.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Werbemittel wieder geöffnet",
         "toast_resumed": "Werbemittel fortgesetzt",
         "toast_scheduled": "Creative ist geplant. Es wird ab der Startzeit angezeigt.",
+        "toast_waiting_for_popup": "Bleibt pausiert, bis das zugehörige Pop-up wieder aktiv ist.",
         "toast_waiting_for_survey": "Es bleibt pausiert, bis die zugehörige Umfrage wieder aktiv ist.",
         "top_pages": "Seiten"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "Eine Leiste am oberen oder unteren Seitenrand.",
       "type_feedback_button": "Feedback-Button",
       "type_feedback_button_description": "Ein Reiter am Seitenrand, der eine Umfrage öffnet.",
+      "type_popup": "Pop-up",
       "untitled_creative": "Unbenanntes Creative",
       "visitor_dismiss": "Schließen",
       "visitor_site_notice": "Hinweis der Website",
@@ -3853,6 +3856,7 @@
         "your_plan": "Dein Tarif"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {und # weiteres Pop-up} other {und # weitere Pop-ups}}",
         "and_more_surveys": "{count, plural, one {und # weitere Umfrage} other {und # weitere Umfragen}}",
         "and_more_workflows": "{count, plural, one {und # weiterer Workflow} other {und # weitere Workflows}}",
         "create_failed": "Das Brand-Kit konnte nicht erstellt werden. Bitte versuch es noch einmal.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "{name} als Standard für die Organisation festlegen?",
         "organization_default_failed": "Das Standard-Kit der Organisation konnte nicht festgelegt werden. Bitte versuche es erneut.",
         "organization_default_set": "{name} ist jetzt das Standard-Kit der Organisation",
+        "popup_count": "{count, plural, one {# Pop-up} other {# Pop-ups}}",
         "replacement_availability_note": "Wenn das ausgewählte Brand Kit in einem Workspace, der das bisherige verwendet, nicht verfügbar ist, wird es dort verfügbar gemacht.",
         "replacement_becomes_organization_default": "Dieses Brand Kit ist der Standard für die Organisation. Deshalb wird das von dir ausgewählte Brand Kit zum neuen Standard für die Organisation.",
-        "replacement_label": "Zugehörige Umfragen, Workflows und Arbeitsbereiche umstellen auf",
+        "replacement_label": "Die zugehörigen Umfragen, Workflows, Pop-ups und Arbeitsbereiche umstellen auf",
         "replacement_placeholder": "Wähle ein Brand Kit aus",
         "set_organization_default_kit": "Lege unter „Brand-Kits“ ein Standard-Kit der Organisation fest",
         "survey_count": "{count, plural, =0 {Keine Umfragen} one {# Umfrage} other {# Umfragen}}",
         "title": "Brand-Kits",
         "upgrade_title": "Weiteres Markenkit hinzufügen",
         "upsell_description": "Erstelle für jede deiner Marken ein eigenes Markenkit.",
+        "used_by_popups": "Wird von diesen Pop-ups verwendet:",
         "used_by_surveys": "Verwendet von diesen Umfragen:",
         "used_by_workflows": "Wird von diesen Workflows verwendet:",
         "workflow_count": "{count, plural, one {# Workflow} other {# Workflows}}"

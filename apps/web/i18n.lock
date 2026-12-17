@@ -2818,6 +2818,7 @@ checksums:
     workspace/creatives/status_action_resume: cf8b3eb1ef66177869213433095d9136
     workspace/creatives/status_reason_action_missing: 6f26e9711c6e7734620022eafa0a0087
     workspace/creatives/status_reason_destination_missing: 3396c3ff8dc2874f15c5e75d48bff85e
+    workspace/creatives/status_reason_popup_not_active: 44e448616f4dc2c57714cbfa0b30e589
     workspace/creatives/status_reason_schedule_ended: 3d057136e6c935717eebdf22e5317a6b
     workspace/creatives/status_reason_survey_not_active: 5ec6fa9be934af7ad5a19e4d6d476ee9
     workspace/creatives/summary/click_rate: c03811b9ef82b30a30bfaebf18bb9968
@@ -2845,6 +2846,7 @@ checksums:
     workspace/creatives/summary/toast_reopened: 2b32006c5844975c9ca8990e636ff545
     workspace/creatives/summary/toast_resumed: c230dd83ec7bf003bf8e919b84f8746f
     workspace/creatives/summary/toast_scheduled: 333136da25e6a712c06df653043ec8c4
+    workspace/creatives/summary/toast_waiting_for_popup: b8f9cae6ee8cb549f242229eefbaa0af
     workspace/creatives/summary/toast_waiting_for_survey: 2935858679b35290cd4ea102775021f6
     workspace/creatives/summary/top_pages: 75088c94fb3c374efd452624d4b74be8
     workspace/creatives/survey_side/archive_note: 465ee741987da6128d94e7b60a7951a3
@@ -2879,6 +2881,7 @@ checksums:
     workspace/creatives/type_banner_description: b3d0e04ec557b52f952844f7ecfe59d2
     workspace/creatives/type_feedback_button: 7d8d4220328fe47e4ca621fb5537ddd3
     workspace/creatives/type_feedback_button_description: 505167ca23c22333929a5ada948cc294
+    workspace/creatives/type_popup: fbb4571475a6d1780d6e4b93e26e6e1f
     workspace/creatives/untitled_creative: fb4ad017382fa962b6af658eba775041
     workspace/creatives/visitor_dismiss: c2f298165cbfc17041b795065bfeb57c
     workspace/creatives/visitor_site_notice: f6972739918351e4241c71bd8046d7e8
@@ -3712,6 +3715,7 @@ checksums:
     workspace/settings/billing/yearly: 87f43e016c19cb25860f456549a2f431
     workspace/settings/billing/yearly_checkout_unavailable: f7b694de0e554c8583d8aaa4740e01a2
     workspace/settings/billing/your_plan: dc56f0334977d7d5d7d8f1f5801ac54b
+    workspace/settings/brand_kits/and_more_popups: a36a9d9d860bac0708109f898cb93c25
     workspace/settings/brand_kits/and_more_surveys: 22d9f6067853e48c9f638934a645e64d
     workspace/settings/brand_kits/and_more_workflows: 89d51d98cfea00d56414debe6b237204
     workspace/settings/brand_kits/create_failed: 7b3c2cac6981bcddfa8c208d198619a5
@@ -3837,15 +3841,17 @@ checksums:
     workspace/settings/brand_kits/organization_default_confirm_title: 5f22ef80d0958afb62a395223a9de16a
     workspace/settings/brand_kits/organization_default_failed: 0df18d0d388f8bf7bb0980ad0caacd9e
     workspace/settings/brand_kits/organization_default_set: 3d503523362c4006f235337d97a8a436
+    workspace/settings/brand_kits/popup_count: ad509994e0a44e122284d277478f70f2
     workspace/settings/brand_kits/replacement_availability_note: 336c9bcab839b37cb86fdbb433c1cedf
     workspace/settings/brand_kits/replacement_becomes_organization_default: 69aea73176fe8d958125c8f7ca81e3f2
-    workspace/settings/brand_kits/replacement_label: ea4f28f63a4113f4f8fc50427ecfa55c
+    workspace/settings/brand_kits/replacement_label: 96cdad25d140c1578533536b1197c4d1
     workspace/settings/brand_kits/replacement_placeholder: 0b06e4d22be2a8680232f37336f858da
     workspace/settings/brand_kits/set_organization_default_kit: 18b2195b4dd90c0242ce25462d2388b9
     workspace/settings/brand_kits/survey_count: 811b88e0fbe228f9574ff055a7aeeb62
     workspace/settings/brand_kits/title: 428dd8f57768558d5aca86b1bf84f1f6
     workspace/settings/brand_kits/upgrade_title: 263c10008d30df830c70c1ec431cc594
     workspace/settings/brand_kits/upsell_description: 0d2239d2c0b48f855904470e777f8ba6
+    workspace/settings/brand_kits/used_by_popups: e5c9bc5d9181de57667c550f166d5c01
     workspace/settings/brand_kits/used_by_surveys: 95cf8caa281942ece14334d3925e2566
     workspace/settings/brand_kits/used_by_workflows: cbdb850252e6f5d668790a7628abb85e
     workspace/settings/brand_kits/workflow_count: 02e7c8274cecdf52d17d9d88adee5068

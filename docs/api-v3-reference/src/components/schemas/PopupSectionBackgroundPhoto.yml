@@ -1,0 +1,18 @@
+type: object
+description: >-
+  A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's
+  workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a
+  `data:` URL answers **422**.
+required:
+  - type
+  - url
+properties:
+  type:
+    type: string
+    enum:
+      - photo
+  url:
+    type: string
+    minLength: 1
+    maxLength: 2048
+additionalProperties: false

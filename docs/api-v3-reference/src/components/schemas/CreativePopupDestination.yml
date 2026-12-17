@@ -1,0 +1,18 @@
+type: object
+description: The Pop-up the creative opens.
+required:
+  - type
+  - popupId
+  - popupName
+properties:
+  type:
+    type: string
+    enum:
+      - popup
+  popupId:
+    type: string
+    format: cuid2
+  popupName:
+    type: string
+    readOnly: true
+additionalProperties: false

@@ -2,7 +2,7 @@
 
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import type { TFunction } from "i18next";
-import { LinkIcon, MessageCircleIcon, PanelTopIcon } from "lucide-react";
+import { AppWindowIcon, LinkIcon, MessageCircleIcon, PanelTopIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
@@ -17,6 +17,7 @@ import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
 import { useActiveCreatives, useCreativesList } from "../hooks/use-creatives-list";
+import { isEditableCreative } from "../lib/editor-form";
 import { getLinkTargetLabel } from "../lib/link-target";
 import type { TCreativeListItem } from "../lib/list-api";
 import {
@@ -46,10 +47,11 @@ const OpensCell = ({ destination }: Readonly<{ destination: TCreativeListItem["d
   const { t } = useTranslation();
   if (!destination) return <span className="text-slate-400">—</span>;
   const isLink = destination.type === "link";
-  const Icon = isLink ? LinkIcon : MessageCircleIcon;
-  const text = isLink
-    ? `${t("common.link")} · ${getLinkTargetLabel(destination.url)}`
-    : destination.surveyName;
+  const Icon = { link: LinkIcon, survey: MessageCircleIcon, popup: AppWindowIcon }[destination.type];
+  let text: string;
+  if (destination.type === "link") text = `${t("common.link")} · ${getLinkTargetLabel(destination.url)}`;
+  else if (destination.type === "survey") text = destination.surveyName;
+  else text = destination.popupName;
   return (
     <span className="flex min-w-0 items-center gap-1.5" title={isLink ? destination.url : undefined}>
       <Icon className="size-4 shrink-0" />
@@ -199,7 +201,8 @@ export const CreativesList = ({ workspaceId, isReadOnly }: Readonly<CreativesLis
   // search.
   const { overlaps, activeNames } = useMemo(
     () => ({
-      overlaps: findCreativeOverlaps(activeCreatives ?? []),
+      // A Pop-up sits in the middle of the page, never at an edge: it can't cover another creative's spot.
+      overlaps: findCreativeOverlaps((activeCreatives ?? []).filter(isEditableCreative)),
       activeNames: new Map((activeCreatives ?? []).map((creative) => [creative.id, creative.name])),
     }),
     [activeCreatives]

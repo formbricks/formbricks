@@ -3,7 +3,7 @@ import type { TCreativeDestination, TCreativeLanguage, TCreativePayload } from "
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
-import { needsDestination, parseCreativeTypedGroups } from "./creative";
+import { BANNER_LIKE_CREATIVE_TYPES, needsDestination, parseCreativeTypedGroups } from "./creative";
 import { compileCreativeCustomCss } from "./custom-css";
 import { getCreativeDeliveryGap } from "./display-status";
 import { buildLanguageMatch } from "./language-match";
@@ -29,6 +29,7 @@ export const deliveredCreativeSelect = {
   styling: true,
   surveyId: true,
   linkUrl: true,
+  popupId: true,
   showOn: true,
   showConditions: true,
   displayPercentage: true,
@@ -69,15 +70,27 @@ export const getDeliverableCreativesWhere = (now: Date): Prisma.CreativeWhereInp
   ],
 });
 
+/**
+ * What `creatives` may carry at all (ADR 0107): feedback buttons and banners that open no Pop-up. Every
+ * website script released so far draws any creative that is not a feedback button as a banner, and none
+ * knows a Pop-up Destination, so a Pop-up, or a creative that opens one, must never be in this list.
+ */
+const creativesListWhere = {
+  type: { in: [...BANNER_LIKE_CREATIVE_TYPES] },
+  popupId: null,
+} satisfies Prisma.CreativeWhereInput;
+
 /** Deliverable and already started (or with no start): it can show now. */
 export const getCreativesShowingNowWhere = (now: Date): Prisma.CreativeWhereInput => ({
   ...getDeliverableCreativesWhere(now),
+  ...creativesListWhere,
   OR: [{ startAt: null }, { startAt: { lte: now } }],
 });
 
 /** Deliverable but scheduled to start later. */
 export const getUpcomingCreativesWhere = (now: Date): Prisma.CreativeWhereInput => ({
   ...getDeliverableCreativesWhere(now),
+  ...creativesListWhere,
   startAt: { gt: now },
 });
 
@@ -116,9 +129,12 @@ const toCreativePayload = async (
   row: TDeliveredCreativeRow,
   { publicDomain, defaultKitStyling }: TCreativeDeliveryContext
 ): Promise<TCreativePayload | null> => {
+  // Never in `creatives`, whatever the query read (see `creativesListWhere`); `creative` is a Pop-up's.
+  if (row.type === "popup" || row.popupId !== null || row.showOn === "creative") return null;
+  const { showOn } = row;
   const groups = parseCreativeTypedGroups(row);
   const conditions = ZShowConditions.safeParse(row.showConditions ?? null);
-  if (!groups || !conditions.success) {
+  if (!groups || groups.type === "popup" || !conditions.success) {
     logger.warn(
       { creativeId: row.id },
       "Creative left out of the environment payload: stored JSON is invalid"
@@ -131,7 +147,7 @@ const toCreativePayload = async (
   const deliveryGap = getCreativeDeliveryGap({
     needsDestination: needsDestination(groups),
     hasDestination: destination !== null,
-    showOn: row.showOn,
+    showOn,
     triggerCount: triggers.length,
   });
   if (deliveryGap) return null;
@@ -155,7 +171,7 @@ const toCreativePayload = async (
     autoSelectLanguage: row.autoSelectLanguage ?? false,
     style: getCreativeStyle(groups, row.survey?.brandKit.styling ?? defaultKitStyling, customCss),
     destination,
-    showOn: row.showOn,
+    showOn,
     triggers,
     conditions: conditions.data,
     displayPercentage: row.displayPercentage,

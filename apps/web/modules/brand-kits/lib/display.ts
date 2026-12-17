@@ -47,6 +47,8 @@ export const getInUseLines = (
   moreSurveys: number;
   workflows: string[];
   moreWorkflows: number;
+  popups: string[];
+  morePopups: number;
   workspaces: string[];
   isOrganizationDefault: boolean;
 } => ({
@@ -54,17 +56,20 @@ export const getInUseLines = (
   moreSurveys: Math.max(0, usage.surveyCount - usage.surveys.length),
   workflows: usage.workflows.map(({ name, workspaceName }) => `${name} (${workspaceName})`),
   moreWorkflows: Math.max(0, usage.workflowCount - usage.workflows.length),
+  popups: usage.popups.map(({ name, workspaceName }) => `${name} (${workspaceName})`),
+  morePopups: Math.max(0, usage.popupCount - usage.popups.length),
   workspaces: usage.workspaces.map(({ name }) => name),
   isOrganizationDefault: usage.isOrganizationDefault,
 });
 
 /**
- * What a delete dialog tells the user the kit still does: its survey and workflow counts, Workspace
- * defaults, org default.
+ * What a delete dialog tells the user the kit still does: its survey, workflow and Pop-up counts,
+ * Workspace defaults, org default.
  */
 export type TBrandKitDeleteUsage = {
   surveyCount: number;
   workflowCount: number;
+  popupCount: number;
   workspaceNames: string[];
   isOrganizationDefault: boolean;
 };
@@ -73,11 +78,12 @@ export type TBrandKitDeleteUsage = {
 export const getDeleteUsageFromSummary = (
   kit: Pick<
     TBrandKitSummary,
-    "surveyCount" | "workflowCount" | "defaultForWorkspaces" | "isOrganizationDefault"
+    "surveyCount" | "workflowCount" | "popupCount" | "defaultForWorkspaces" | "isOrganizationDefault"
   >
 ): TBrandKitDeleteUsage => ({
   surveyCount: kit.surveyCount,
   workflowCount: kit.workflowCount,
+  popupCount: kit.popupCount,
   workspaceNames: kit.defaultForWorkspaces.map(({ name }) => name),
   isOrganizationDefault: kit.isOrganizationDefault,
 });
@@ -86,6 +92,7 @@ export const getDeleteUsageFromSummary = (
 export const getDeleteUsageFromRefusal = (usage: TBrandKitUsage): TBrandKitDeleteUsage => ({
   surveyCount: usage.surveyCount,
   workflowCount: usage.workflowCount,
+  popupCount: usage.popupCount,
   workspaceNames: usage.workspaces.map(({ name }) => name),
   isOrganizationDefault: usage.isOrganizationDefault,
 });
@@ -93,10 +100,15 @@ export const getDeleteUsageFromRefusal = (usage: TBrandKitUsage): TBrandKitDelet
 export const isBrandKitInUse = ({
   surveyCount,
   workflowCount,
+  popupCount,
   workspaceNames,
   isOrganizationDefault,
 }: TBrandKitDeleteUsage): boolean =>
-  surveyCount > 0 || workflowCount > 0 || workspaceNames.length > 0 || isOrganizationDefault;
+  surveyCount > 0 ||
+  workflowCount > 0 ||
+  popupCount > 0 ||
+  workspaceNames.length > 0 ||
+  isOrganizationDefault;
 
 /** The kits a deleted kit's surveys and workspaces can switch to: every other kit, in the list's order. */
 export const getReplacementOptions = <T extends { id: string }>(

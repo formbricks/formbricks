@@ -2922,6 +2922,7 @@
       "status_action_resume": "Återuppta",
       "status_reason_action_missing": "Pausad: den visas när en åtgärd utlöses, och den har ingen åtgärd. Välj en på fliken Inställningar för att visa den igen.",
       "status_reason_destination_missing": "Pausad: den har inget att öppna. Välj en enkät eller en länk på fliken Innehåll för att visa den igen.",
+      "status_reason_popup_not_active": "Pausad eftersom dess popup-fönster inte är aktivt. Återaktiveras automatiskt när popup-fönstret är aktivt igen.",
       "status_reason_schedule_ended": "Dess schema har tagit slut",
       "status_reason_survey_not_active": "Pausad tillsammans med sin enkät, som inte är aktiv. Den kommer tillbaka av sig själv när enkäten är aktiv igen.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Annonsmaterialet har öppnats igen",
         "toast_resumed": "Annonsmaterialet har återupptagits",
         "toast_scheduled": "Kreativet är schemalagt. Det visas från och med starttiden.",
+        "toast_waiting_for_popup": "Förblir pausad tills dess popup-fönster är aktivt igen.",
         "toast_waiting_for_survey": "Det förblir Pausat tills enkäten är aktiv igen.",
         "top_pages": "Sidor"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "Ett fält längst upp eller längst ned på sidan.",
       "type_feedback_button": "Feedbackknapp",
       "type_feedback_button_description": "En flik på sidkanten som öppnar en enkät.",
+      "type_popup": "Popup-fönster",
       "untitled_creative": "Namnlös kreativ",
       "visitor_dismiss": "Stäng",
       "visitor_site_notice": "Webbplatsmeddelande",
@@ -3853,6 +3856,7 @@
         "your_plan": "Din plan"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {och # popup-fönster till} other {och # popup-fönster till}}",
         "and_more_surveys": "{count, plural, one {och # enkät till} other {och # enkäter till}}",
         "and_more_workflows": "{count, plural, one {och # arbetsflöde till} other {och # arbetsflöden till}}",
         "create_failed": "Det gick inte att skapa varumärkespaketet. Försök igen.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "Ange {name} som standard för organisationen?",
         "organization_default_failed": "Det gick inte att ange organisationens standardprofil. Försök igen.",
         "organization_default_set": "{name} är nu organisationens standardprofil",
+        "popup_count": "{count, plural, one {# popup-fönster} other {# popup-fönster}}",
         "replacement_availability_note": "Om det valda paketet inte är tillgängligt i en arbetsyta som använder det här paketet blir det tillgängligt där.",
         "replacement_becomes_organization_default": "Det här är organisationens standardpaket, så paketet du väljer blir organisationens nya standardpaket.",
-        "replacement_label": "Byt varumärkespaket för dess enkäter, arbetsflöden och arbetsytor till",
+        "replacement_label": "Byt varumärkespaket för dess enkäter, arbetsflöden, popup-fönster och arbetsytor till",
         "replacement_placeholder": "Välj ett varumärkespaket",
         "set_organization_default_kit": "Ange en standardprofil för organisationen under Varumärkesprofiler",
         "survey_count": "{count, plural, =0 {Inga enkäter} one {# enkät} other {# enkäter}}",
         "title": "Varumärkespaket",
         "upgrade_title": "Lägg till ytterligare ett varumärkespaket",
         "upsell_description": "Skapa ett varumärkespaket för varje varumärke du har.",
+        "used_by_popups": "Används av dessa popup-fönster:",
         "used_by_surveys": "Används av dessa enkäter:",
         "used_by_workflows": "Används av dessa arbetsflöden:",
         "workflow_count": "{count, plural, one {# arbetsflöde} other {# arbetsflöden}}"

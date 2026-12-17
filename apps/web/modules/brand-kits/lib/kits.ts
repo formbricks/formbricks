@@ -64,7 +64,8 @@ const summarySelect = {
   availability: true,
   defaultForOrganization: { select: { id: true } },
   defaultForWorkspaces: { select: { id: true, name: true }, orderBy: { name: "asc" } },
-  _count: { select: { surveys: true } },
+  // Only a Pop-up names a kit on its creative row (ADR 0108).
+  _count: { select: { surveys: true, creatives: true } },
 } as const;
 
 type TSummaryRow = BrandKitGetPayload<{ select: typeof summarySelect }>;
@@ -83,6 +84,7 @@ const toSummary = (row: TSummaryRow, workflowCounts: TWorkflowCounts): TBrandKit
   defaultForWorkspaces: row.defaultForWorkspaces,
   surveyCount: row._count.surveys,
   workflowCount: workflowCounts.get(row.id) ?? 0,
+  popupCount: row._count.creatives,
 });
 
 const detailSelect = {
@@ -492,6 +494,8 @@ export type TBrandKitReplacement = {
   /** Workflows whose draft or a version had a Send email step on the deleted kit, archived ones too. */
   workflowsMoved: number;
   workspacesMoved: number;
+  /** Pop-ups on the deleted kit (ADR 0108), archived ones too. */
+  popupsMoved: number;
   organizationDefaultMoved: boolean;
 };
 
@@ -538,8 +542,9 @@ const moveUsesToReplacement = async (
   tx: Prisma.TransactionClient,
   { organizationId, brandKitId, replacementBrandKitId }: TDeleteTarget & { replacementBrandKitId: string }
 ): Promise<TBrandKitReplacement & { availabilityExtended: boolean }> => {
-  const [surveyWorkspaces, defaultWorkspaces, replacement, workflows] = await Promise.all([
+  const [surveyWorkspaces, popupWorkspaces, defaultWorkspaces, replacement, workflows] = await Promise.all([
     tx.survey.groupBy({ by: ["workspaceId"], where: { brandKitId } }),
+    tx.creative.groupBy({ by: ["workspaceId"], where: { brandKitId } }),
     tx.workspace.findMany({ where: { defaultBrandKitId: brandKitId }, select: { id: true } }),
     tx.brandKit.findUniqueOrThrow({ where: { id: replacementBrandKitId }, select: { availability: true } }),
     moveWorkflowSteps(tx, { organizationId, brandKitId, toBrandKitId: replacementBrandKitId }),
@@ -547,6 +552,7 @@ const moveUsesToReplacement = async (
   const affectedWorkspaceIds = [
     ...new Set([
       ...surveyWorkspaces.map(({ workspaceId }) => workspaceId),
+      ...popupWorkspaces.map(({ workspaceId }) => workspaceId),
       ...defaultWorkspaces.map(({ id }) => id),
       ...workflows.workspaceIds,
     ]),
@@ -558,8 +564,9 @@ const moveUsesToReplacement = async (
       skipDuplicates: true,
     });
   }
-  const [surveys, workspaces, organization] = await Promise.all([
+  const [surveys, popups, workspaces, organization] = await Promise.all([
     tx.survey.updateMany({ where: { brandKitId }, data: { brandKitId: replacementBrandKitId } }),
+    tx.creative.updateMany({ where: { brandKitId }, data: { brandKitId: replacementBrandKitId } }),
     tx.workspace.updateMany({
       where: { defaultBrandKitId: brandKitId },
       data: { defaultBrandKitId: replacementBrandKitId },
@@ -574,6 +581,7 @@ const moveUsesToReplacement = async (
     surveysMoved: surveys.count,
     workflowsMoved: workflows.workflowIds.length,
     workspacesMoved: workspaces.count,
+    popupsMoved: popups.count,
     organizationDefaultMoved: organization.count > 0,
     availabilityExtended,
   };

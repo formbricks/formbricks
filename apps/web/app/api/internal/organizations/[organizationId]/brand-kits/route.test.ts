@@ -106,6 +106,7 @@ const KIT = {
   defaultForWorkspaces: [{ id: WS_1, name: "Germany" }],
   surveyCount: 21,
   workflowCount: 0,
+  popupCount: 0,
   availableWorkspaceIds: [],
   customCss: null,
   linkPreviewImageUrl: null,
@@ -439,6 +440,8 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
       surveyCount: 21,
       workflows: [],
       workflowCount: 0,
+      popups: [],
+      popupCount: 0,
       workspaces: [{ id: WS_1, name: "Germany" }],
       isOrganizationDefault: true,
     };
@@ -499,6 +502,8 @@ describe("kit settings (ENG-7666)", () => {
     surveyCount: 1,
     workflows: [],
     workflowCount: 0,
+    popups: [],
+    popupCount: 0,
     workspaces: [],
     isOrganizationDefault: false,
   };
@@ -595,6 +600,7 @@ describe("kit settings (ENG-7666)", () => {
         defaultBrandKit: { id: KIT_ID, name: "AEG" },
         surveyCount: 14,
         workflowCount: 0,
+        popupCount: 0,
       },
     ];
     mocks.getWorkspaces.mockResolvedValue(rows);

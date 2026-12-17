@@ -20,7 +20,15 @@ import { type TCreativeStylingForm, toStylingBody, toStylingForm } from "./styli
  */
 
 export type TCreativeResource = CreativeResourceZodType;
-export type TCreativeResourceType = CreativeTypeZodType;
+/**
+ * The types this editor edits. A Pop-up is a creative of the API too, but its editor has tabs of its
+ * own; until they exist it never reaches these forms (`CreativeEditorPage`).
+ */
+export type TCreativeResourceType = Exclude<CreativeTypeZodType, "popup">;
+export type TEditableCreativeResource = Extract<TCreativeResource, { type: TCreativeResourceType }>;
+
+export const isEditableCreative = (resource: TCreativeResource): resource is TEditableCreativeResource =>
+  resource.type !== "popup";
 export type TCreativeTextRun = CreativeTextRunZodType;
 export type TFeedbackButtonIcon = NonNullable<FeedbackButtonContentZodType["icon"]>;
 /** Request bodies as sent: the input side of the contract schemas, where defaulted fields may be omitted. */
@@ -86,7 +94,9 @@ export type TBannerForm = {
  */
 export type TCreativeDestinationForm =
   | { type: "survey"; surveyId: string | null }
-  | { type: "link"; url: string };
+  | { type: "link"; url: string }
+  /** A Pop-up the creative opens, kept as stored and sent back unchanged until On click offers it. */
+  | { type: "popup"; popupId: string };
 
 /**
  * One other language's texts, as the Language tab edits them. Only the fields the creative's type and
@@ -138,7 +148,7 @@ export type TCreativeSaveIntent = "save" | "publish";
 
 const toDate = (value: string | null): Date | null => (value === null ? null : new Date(value));
 
-const toContentForm = (resource: TCreativeResource): TCreativeEditorForm["content"] => {
+const toContentForm = (resource: TEditableCreativeResource): TCreativeEditorForm["content"] => {
   const language = resource.defaultLanguage;
   if (resource.type === "feedbackButton") {
     return {
@@ -160,10 +170,11 @@ const toContentForm = (resource: TCreativeResource): TCreativeEditorForm["conten
 
 const toDestinationForm = (destination: TCreativeResource["destination"]): TCreativeDestinationForm => {
   if (destination?.type === "link") return { type: "link", url: destination.url };
-  return { type: "survey", surveyId: destination?.surveyId ?? null };
+  if (destination?.type === "popup") return { type: "popup", popupId: destination.popupId };
+  return { type: "survey", surveyId: destination?.type === "survey" ? destination.surveyId : null };
 };
 
-const toTranslation = (resource: TCreativeResource, code: string): TCreativeTranslation => {
+const toTranslation = (resource: TEditableCreativeResource, code: string): TCreativeTranslation => {
   const translation: Record<TCreativeTextField, unknown> = {
     label: "",
     message: [],
@@ -178,7 +189,7 @@ const toTranslation = (resource: TCreativeResource, code: string): TCreativeTran
   return translation as TCreativeTranslation;
 };
 
-const toLanguagesForm = (resource: TCreativeResource): TCreativeLanguagesForm => {
+const toLanguagesForm = (resource: TEditableCreativeResource): TCreativeLanguagesForm => {
   const others = resource.languages
     .filter((language) => language.code !== resource.defaultLanguage)
     .map(({ code, enabled }) => ({ code, enabled }));
@@ -196,13 +207,14 @@ const toDistributionForm = ({
   conditions,
   displayPercentage,
 }: TCreativeResource["distribution"]): TCreativeDistributionForm => ({
-  showOn,
+  // `creative` is a Pop-up's alone, and a Pop-up never reaches this form.
+  showOn: showOn === "action" ? "action" : "pageView",
   actionClassIds: triggers.map(({ actionClassId }) => actionClassId),
   conditions,
   displayPercentage,
 });
 
-export const toCreativeEditorForm = (resource: TCreativeResource): TCreativeEditorForm => ({
+export const toCreativeEditorForm = (resource: TEditableCreativeResource): TCreativeEditorForm => ({
   name: resource.name,
   content: toContentForm(resource),
   destination: toDestinationForm(resource.destination),
@@ -235,6 +247,7 @@ const toDestinationBody = (form: TCreativeEditorForm): TCreativePatchBody["desti
   if (destination.type === "survey") {
     return destination.surveyId ? { type: "survey", surveyId: destination.surveyId } : null;
   }
+  if (destination.type === "popup") return { type: "popup", popupId: destination.popupId };
   const url = destination.url.trim();
   return url ? { type: "link", url } : null;
 };
@@ -263,7 +276,7 @@ const isBlankMessage = (runs: TCreativeTextRun[]): boolean => runs.every((run) =
 
 const toContentBody = (
   { content, languages }: TCreativeEditorForm,
-  resource: TCreativeResource
+  resource: TEditableCreativeResource
 ): NonNullable<TCreativePatchBody["content"]> => {
   if (content.type === "feedbackButton" && resource.type === "feedbackButton") {
     return {
@@ -291,7 +304,7 @@ const toContentBody = (
 /** `defaultLanguage` and `languages` when the Language tab changed them; the server replaces both. */
 const toLanguagesBody = (
   { defaultLanguage, others }: TCreativeLanguagesForm,
-  resource: TCreativeResource
+  resource: TEditableCreativeResource
 ): Pick<TCreativePatchBody, "defaultLanguage" | "languages"> => {
   const stored = toLanguagesForm(resource);
   const isUnchanged =
@@ -310,7 +323,7 @@ export const stopsOpeningSurvey = (resource: TCreativeResource, body: TCreativeP
  */
 export const buildCreativePatch = (
   form: TCreativeEditorForm,
-  resource: TCreativeResource,
+  resource: TEditableCreativeResource,
   intent: TCreativeSaveIntent
 ): TCreativePatchBody => ({
   name: form.name.trim(),

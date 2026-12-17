@@ -55,6 +55,28 @@ export function problemSurveyHasLinkedCreatives(
 }
 
 /**
+ * A Pop-up delete refused while non-archived feedback buttons or banners open it; lists them, in the
+ * shape `problemSurveyHasLinkedCreatives` uses, so the caller can delete each one or point it elsewhere.
+ */
+export function problemPopupHasLinkedCreatives(
+  requestId: string,
+  creatives: ReadonlyArray<Readonly<{ id: string; name: string }>>,
+  instance?: string
+): Response {
+  return problemResponse(
+    409,
+    "Conflict",
+    "Delete the creatives that open this Pop-up before deleting it",
+    requestId,
+    {
+      code: "popup_has_linked_creatives",
+      details: { creatives: creatives.map(({ id, name }) => ({ id, name })) },
+      instance,
+    }
+  );
+}
+
+/**
  * One code, one meaning — this caller cannot make the survey restricted — with the detail each request
  * can act on. A change is told to duplicate the survey; a create (ENG-7508: `restricted` asked by a
  * principal that can own nothing, such as an API key) has no survey to duplicate yet.

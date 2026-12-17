@@ -2922,6 +2922,7 @@
       "status_action_resume": "再開",
       "status_reason_action_missing": "一時停止中:アクションが発火したときに表示されますが、アクションが設定されていません。再び表示するには、設定タブでアクションを選んでください。",
       "status_reason_destination_missing": "一時停止中:開く対象がありません。再び表示するには、コンテンツタブでアンケートまたはリンクを選んでください。",
+      "status_reason_popup_not_active": "関連するポップアップが有効でないため、ポップアップとともに一時停止中です。ポップアップが再び有効になると、自動的に再開されます。",
       "status_reason_schedule_ended": "スケジュールが終了しました",
       "status_reason_survey_not_active": "アンケートがアクティブでないため、一緒に一時停止中です。アンケートが再びアクティブになると自動的に戻ります。",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "クリエイティブを再オープンしました",
         "toast_resumed": "クリエイティブを再開しました",
         "toast_scheduled": "クリエイティブをスケジュールしました。開始時刻から表示されます。",
+        "toast_waiting_for_popup": "関連するポップアップが再び有効になるまで、一時停止のままになります。",
         "toast_waiting_for_survey": "アンケートが再び有効になるまで、一時停止のままになります。",
         "top_pages": "ページ"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "ページの上部または下部に表示されるバーです。",
       "type_feedback_button": "フィードバックボタン",
       "type_feedback_button_description": "ページの端に表示され、アンケートを開くタブです。",
+      "type_popup": "ポップアップ",
       "untitled_creative": "無題のクリエイティブ",
       "visitor_dismiss": "閉じる",
       "visitor_site_notice": "サイトからのお知らせ",
@@ -3853,6 +3856,7 @@
         "your_plan": "ご利用プラン"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, other {ほか#件のポップアップ}}",
         "and_more_surveys": "{count, plural, other {ほか#件のアンケート}}",
         "and_more_workflows": "{count, plural, other {ほか#件のワークフロー}}",
         "create_failed": "ブランドキットを作成できませんでした。もう一度お試しください。",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "{name}を組織のデフォルトに設定しますか？",
         "organization_default_failed": "組織のデフォルトキットを設定できませんでした。もう一度お試しください。",
         "organization_default_set": "{name}を組織のデフォルトキットに設定しました",
+        "popup_count": "{count, plural, other {#件のポップアップ}}",
         "replacement_availability_note": "選んだブランドキットが、現在のブランドキットを使用しているワークスペースで利用できない場合は、そのワークスペースでも利用できるようになります。",
         "replacement_becomes_organization_default": "このブランドキットは組織のデフォルトに設定されているため、選んだブランドキットが組織のデフォルトになります。",
-        "replacement_label": "アンケート、ワークフロー、ワークスペースの切り替え先",
+        "replacement_label": "このブランドキットを使っているアンケート、ワークフロー、ポップアップ、ワークスペースの切り替え先",
         "replacement_placeholder": "ブランドキットを選択",
         "set_organization_default_kit": "ブランドキットで組織のデフォルトキットを設定してください",
         "survey_count": "{count, plural, =0 {アンケートなし} other {#件のアンケート}}",
         "title": "ブランドキット",
         "upgrade_title": "ブランドキットをもう1つ追加",
         "upsell_description": "ブランドごとにブランドキットを作成できます。",
+        "used_by_popups": "このブランドキットを使っているポップアップ：",
         "used_by_surveys": "次のアンケートで使用されています：",
         "used_by_workflows": "使用中のワークフロー：",
         "workflow_count": "{count, plural, other {#件のワークフロー}}"

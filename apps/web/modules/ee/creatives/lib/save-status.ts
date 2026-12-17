@@ -31,10 +31,10 @@ export const toSurveyStates = (
 interface TStatusFacts {
   status: TCreativeResource["status"];
   schedule: { startAt: string | null; endAt: string | null };
-  destination: { type: "survey"; surveyId: string } | { type: "link" } | null;
+  destination: { type: "survey"; surveyId: string } | { type: "link" } | { type: "popup" } | null;
   /** A feedback button, or a banner with a button. */
   needsDestination: boolean;
-  distribution: { showOn: "pageView" | "action"; triggers: readonly unknown[] };
+  distribution: { showOn: "pageView" | "action" | "creative"; triggers: readonly unknown[] };
 }
 
 const toDate = (value: string | null): Date | null => (value === null ? null : new Date(value));

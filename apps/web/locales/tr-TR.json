@@ -2922,6 +2922,7 @@
       "status_action_resume": "Devam ettir",
       "status_reason_action_missing": "Duraklatıldı: Bir eylem tetiklendiğinde gösteriliyor ve eylemi yok. Yeniden göstermek için Ayarlar sekmesinden bir eylem seçin.",
       "status_reason_destination_missing": "Duraklatıldı: Açacak bir şeyi yok. Yeniden göstermek için İçerik sekmesinden bir anket veya bağlantı seçin.",
+      "status_reason_popup_not_active": "Bağlı olduğu açılır pencere etkin olmadığı için onunla birlikte duraklatıldı. Açılır pencere yeniden etkin olduğunda otomatik olarak devam eder.",
       "status_reason_schedule_ended": "Zamanlaması sona erdi",
       "status_reason_survey_not_active": "Etkin olmayan anketiyle birlikte duraklatıldı. Anket yeniden etkin olduğunda kendiliğinden geri gelir.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Kreatif yeniden açıldı",
         "toast_resumed": "Kreatif devam ettirildi",
         "toast_scheduled": "Kreatif zamanlandı. Başlangıç zamanından itibaren gösterilir.",
+        "toast_waiting_for_popup": "Bağlı olduğu açılır pencere yeniden etkin olana kadar duraklatılmış olarak kalır.",
         "toast_waiting_for_survey": "Anketi yeniden etkinleşene kadar Duraklatıldı durumda kalır.",
         "top_pages": "Sayfalar"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "Sayfanın üstünde veya altında yer alan bir şerit.",
       "type_feedback_button": "Geri bildirim düğmesi",
       "type_feedback_button_description": "Sayfa kenarında yer alan ve anket açan bir sekme.",
+      "type_popup": "Açılır pencere",
       "untitled_creative": "Başlıksız kreatif",
       "visitor_dismiss": "Kapat",
       "visitor_site_notice": "Site bildirimi",
@@ -3853,6 +3856,7 @@
         "your_plan": "Planın"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {ve # açılır pencere daha} other {ve # açılır pencere daha}}",
         "and_more_surveys": "{count, plural, one {ve # anket daha} other {ve # anket daha}}",
         "and_more_workflows": "{count, plural, one {ve # iş akışı daha} other {ve # iş akışı daha}}",
         "create_failed": "Marka kiti oluşturulamadı. Lütfen tekrar dene.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "{name} kuruluş varsayılanı olarak ayarlansın mı?",
         "organization_default_failed": "Kuruluş varsayılan kiti ayarlanamadı. Lütfen tekrar dene.",
         "organization_default_set": "{name} artık Kuruluş varsayılan kiti",
+        "popup_count": "{count, plural, one {# açılır pencere} other {# açılır pencere}}",
         "replacement_availability_note": "Seçtiğin kit, bu kiti kullanan bir çalışma alanında mevcut değilse o çalışma alanında da kullanılabilir hâle gelir.",
         "replacement_becomes_organization_default": "Bu kit, kuruluşun varsayılan kiti olduğu için seçtiğin kit kuruluşun varsayılan kiti olur.",
-        "replacement_label": "Anketlerinin, iş akışlarının ve çalışma alanlarının geçirileceği kit",
+        "replacement_label": "Anketlerini, iş akışlarını, açılır pencerelerini ve çalışma alanlarını şu marka kitine geçir:",
         "replacement_placeholder": "Bir marka kiti seç",
         "set_organization_default_kit": "Marka kitleri bölümünde bir Kuruluş varsayılan kiti belirle",
         "survey_count": "{count, plural, =0 {Anket yok} one {# anket} other {# anket}}",
         "title": "Marka kitleri",
         "upgrade_title": "Bir marka kiti daha ekle",
         "upsell_description": "Her markan için bir marka kiti oluştur.",
+        "used_by_popups": "Şu açılır pencerelerde kullanılıyor:",
         "used_by_surveys": "Bu anketlerde kullanılıyor:",
         "used_by_workflows": "Bu iş akışlarında kullanılıyor:",
         "workflow_count": "{count, plural, one {# iş akışı} other {# iş akışı}}"

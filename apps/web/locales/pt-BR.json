@@ -2922,6 +2922,7 @@
       "status_action_resume": "Retomar",
       "status_reason_action_missing": "Pausado: ele aparece quando uma ação é disparada, e não tem nenhuma ação. Escolha uma na aba Configurações para ele voltar a aparecer.",
       "status_reason_destination_missing": "Pausado: ele não tem nada para abrir. Escolha uma pesquisa ou um link na aba Conteúdo para ele voltar a aparecer.",
+      "status_reason_popup_not_active": "Pausado junto com seu pop-up, que não está ativo. Volta automaticamente quando o pop-up fica ativo de novo.",
       "status_reason_schedule_ended": "O agendamento dele terminou",
       "status_reason_survey_not_active": "Pausado junto com a pesquisa, que não está ativa. Ele volta sozinho quando a pesquisa estiver ativa novamente.",
       "summary": {
@@ -2950,6 +2951,7 @@
         "toast_reopened": "Criativo reaberto",
         "toast_resumed": "Criativo retomado",
         "toast_scheduled": "O criativo está programado. Ele será exibido a partir do horário de início.",
+        "toast_waiting_for_popup": "Permanece pausado até que seu pop-up fique ativo de novo.",
         "toast_waiting_for_survey": "Ele continua Pausado até que a pesquisa esteja ativa novamente.",
         "top_pages": "Páginas"
       },
@@ -2987,6 +2989,7 @@
       "type_banner_description": "Uma barra no topo ou na parte inferior da página.",
       "type_feedback_button": "Botão de feedback",
       "type_feedback_button_description": "Uma aba na borda da página que abre uma pesquisa.",
+      "type_popup": "Pop-up",
       "untitled_creative": "Criativo sem título",
       "visitor_dismiss": "Dispensar",
       "visitor_site_notice": "Aviso do site",
@@ -3853,6 +3856,7 @@
         "your_plan": "Seu plano"
       },
       "brand_kits": {
+        "and_more_popups": "{count, plural, one {e mais # pop-up} many {e mais # pop-ups} other {e mais # pop-ups}}",
         "and_more_surveys": "{count, plural, one {e mais # pesquisa} many {e mais # de pesquisas} other {e mais # pesquisas}}",
         "and_more_workflows": "{count, plural, one {e mais # fluxo de trabalho} many {e mais # fluxos de trabalho} other {e mais # fluxos de trabalho}}",
         "create_failed": "Não foi possível criar o kit de marca. Tente novamente.",
@@ -3980,15 +3984,17 @@
         "organization_default_confirm_title": "Definir {name} como padrão da organização?",
         "organization_default_failed": "Não foi possível definir o kit padrão da organização. Tente novamente.",
         "organization_default_set": "{name} agora é o kit padrão da organização",
+        "popup_count": "{count, plural, one {# pop-up} many {# pop-ups} other {# pop-ups}}",
         "replacement_availability_note": "Se o kit escolhido não estiver disponível em algum espaço de trabalho que usa este, ele passará a estar disponível lá.",
         "replacement_becomes_organization_default": "Este é o kit padrão da organização, então o kit que você escolher passará a ser o padrão da organização.",
-        "replacement_label": "Transferir suas pesquisas, fluxos de trabalho e espaços de trabalho para",
+        "replacement_label": "Alterar o kit de marca das suas pesquisas, fluxos de trabalho, pop-ups e espaços de trabalho para",
         "replacement_placeholder": "Selecione um kit de marca",
         "set_organization_default_kit": "Defina um kit padrão da organização em Kits de marca",
         "survey_count": "{count, plural, =0 {Nenhuma pesquisa} one {# pesquisa} many {# de pesquisas} other {# pesquisas}}",
         "title": "Kits de marca",
         "upgrade_title": "Adicione outro kit de marca",
         "upsell_description": "Crie um kit de marca para cada uma das suas marcas.",
+        "used_by_popups": "Usado por estes pop-ups:",
         "used_by_surveys": "Usado por estas pesquisas:",
         "used_by_workflows": "Usado por estes fluxos de trabalho:",
         "workflow_count": "{count, plural, one {# fluxo de trabalho} many {# fluxos de trabalho} other {# fluxos de trabalho}}"
