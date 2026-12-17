@@ -1493,6 +1493,26 @@ describe("Segment Service Tests", () => {
       );
     });
 
+    test("guards a write on the privacy its Restricted check was judged by (ENG-7539)", async () => {
+      vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
+
+      await updateSegment(segmentId, updateData, { expectedIsPrivate: true });
+
+      expect(prisma.segment.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: segmentId, isPrivate: true } })
+      );
+    });
+
+    test("guards a write on a shared segment staying shared (ENG-7539)", async () => {
+      vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
+
+      await updateSegment(segmentId, updateData, { expectedIsPrivate: false });
+
+      expect(prisma.segment.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: segmentId, isPrivate: false } })
+      );
+    });
+
     test("answers a changed connected set with SegmentSurveysChangedError (ENG-7269)", async () => {
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
       vi.mocked(prisma.segment.update).mockRejectedValue(

@@ -717,7 +717,7 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
       SEGMENT_ID,
       { filters: EDITED_FILTERS },
       // ENG-7269: a filter change lands only while the filters it was checked against are still stored.
-      { connectedSurveyIds: [SURVEY_ID], expectedFilters: FILTERS },
+      { connectedSurveyIds: [SURVEY_ID], expectedFilters: FILTERS, expectedIsPrivate: false },
       FILTER_TX
     );
     // ENG-7746: under the locks a v3 edit takes, recursion is checked again in the write's transaction.
@@ -916,7 +916,7 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.updateSegment).toHaveBeenCalledWith(
       SEGMENT_ID,
       expect.anything(),
-      { connectedSurveyIds: [SURVEY_ID], expectedFilters: [] },
+      { connectedSurveyIds: [SURVEY_ID], expectedFilters: [], expectedIsPrivate: false },
       FILTER_TX
     );
   });
@@ -1001,7 +1001,7 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.updateSegment).toHaveBeenCalledWith(
       SEGMENT_ID,
       { filters: stored },
-      { connectedSurveyIds: [SURVEY_ID], expectedFilters: stored },
+      { connectedSurveyIds: [SURVEY_ID], expectedFilters: stored, expectedIsPrivate: false },
       FILTER_TX
     );
   });
@@ -1691,6 +1691,31 @@ describe("Restricted surveys in segment filters (ENG-7539)", () => {
       SEGMENT_ID,
       { title: "Saved", isPrivate: false },
       expect.objectContaining({ expectedFilters: FILTERS })
+    );
+  });
+
+  test("PATCH changing a private segment's filters lands only while it is still private", async () => {
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ isPrivate: true, title: SURVEY_ID }));
+
+    expect((await update({ filters: surveyRule([SURVEY_ID]) })).status).toBe(200);
+
+    // Its Restricted check exempted its own survey because it is private: a concurrent "Save as new
+    // segment" that shares it must make this write miss (409), not store the reference on a shared segment.
+    expect(mocks.updateSegment).toHaveBeenCalledWith(
+      SEGMENT_ID,
+      expect.anything(),
+      expect.objectContaining({ expectedFilters: FILTERS, expectedIsPrivate: true }),
+      FILTER_TX
+    );
+  });
+
+  test("PATCH that leaves the filters alone isn't guarded on privacy", async () => {
+    await update({ title: "Renamed" });
+
+    expect(mocks.updateSegment).toHaveBeenCalledWith(
+      SEGMENT_ID,
+      { title: "Renamed" },
+      expect.not.objectContaining({ expectedIsPrivate: expect.anything() })
     );
   });
 

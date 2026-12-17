@@ -227,6 +227,31 @@ const assertSharedSegmentNamesNoRestrictedSurvey = async (
 };
 
 /**
+ * The guards an update's write lands under. A filter change, or any write that (re)connects surveys, was
+ * checked against `oldObject.filters`: the write lands only while they are still stored. A survey sent again
+ * from the read can have been disconnected, and the filters changed, since; reconnecting it then would skip
+ * the visibility check. Making the segment shared was checked against them too. A filter change's
+ * Restricted check was judged by the stored privacy (ENG-7539: a private segment may name its own survey),
+ * so it lands only while that privacy is still stored: a segment made shared meanwhile refuses it (409)
+ * rather than take the reference.
+ */
+const getUpdateWriteGuards = (
+  oldObject: TSegmentWithDirectory,
+  data: TSegmentUpdateInput,
+  {
+    connectedSurveyIds,
+    reconnectsSurveys,
+    becomesShared,
+  }: { connectedSurveyIds: string[]; reconnectsSurveys: boolean; becomesShared: boolean }
+): TSegmentUpdateOptions & { connectedSurveyIds: string[] } => ({
+  connectedSurveyIds,
+  ...((Boolean(data.filters) || reconnectsSurveys || becomesShared) && {
+    expectedFilters: oldObject.filters,
+  }),
+  ...(data.filters && { expectedIsPrivate: oldObject.isPrivate }),
+});
+
+/**
  * An update's refusal: a title another segment holds, or connected surveys that changed since the caller was
  * authorized (ENG-7269), are conflicts (409); any other refusal is the service's 403 or 422.
  */
@@ -620,16 +645,11 @@ export async function updateSegmentOperation({
       );
     }
 
-    // A filter change, or any write that (re)connects surveys, was checked against `oldObject.filters`:
-    // the write lands only while they are still stored. A survey sent again from the read can have been
-    // disconnected, and the filters changed, since; reconnecting it then would skip the visibility check.
-    // Making the segment shared was checked against them too.
-    const guards = {
+    const guards = getUpdateWriteGuards(oldObject, data, {
       connectedSurveyIds,
-      ...((Boolean(data.filters) || Boolean(body.surveys?.length) || becomesShared) && {
-        expectedFilters: oldObject.filters,
-      }),
-    };
+      reconnectsSurveys: Boolean(body.surveys?.length),
+      becomesShared,
+    });
     updated = await writeSegmentUpdate(
       { id: segmentId, workspaceId, directoryId: oldObject.directoryId },
       data,

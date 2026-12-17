@@ -1377,6 +1377,12 @@ export type TSegmentUpdateOptions = Readonly<{
    * write lands only while it is still stored.
    */
   expectedUpdatedAt?: Date;
+  /**
+   * ENG-7539: the privacy the caller's Restricted-survey check was judged by (a private segment may name
+   * its own survey). The write lands only while it is still stored, so a segment made shared since the
+   * check can't take a reference only its private state allowed.
+   */
+  expectedIsPrivate?: boolean;
 }>;
 
 /**
@@ -1385,10 +1391,11 @@ export type TSegmentUpdateOptions = Readonly<{
  */
 const guardedSegmentWhere = (
   segmentId: string,
-  { connectedSurveyIds, expectedFilters, expectedUpdatedAt }: TSegmentUpdateOptions
+  { connectedSurveyIds, expectedFilters, expectedUpdatedAt, expectedIsPrivate }: TSegmentUpdateOptions
 ): SegmentWhereUniqueInput => ({
   id: segmentId,
   ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }),
+  ...(expectedIsPrivate !== undefined && { isPrivate: expectedIsPrivate }),
   ...(expectedFilters && { filters: { equals: expectedFilters as unknown as Prisma.InputJsonValue } }),
   ...(connectedSurveyIds && {
     surveys: { every: { id: { in: [...new Set(connectedSurveyIds)] } } },
