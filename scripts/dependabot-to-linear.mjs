@@ -197,7 +197,7 @@ async function closeResolvedTicket(linearKey, alert, ticket, ctx) {
     console.log(`hold   ${titlePrefix} (${note})`);
     return "held";
   }
-  if (DRY_RUN) {
+  if (ctx.dryRun) {
     console.log(`would close ${titlePrefix} (alert ${alert.state}; was "${ticket.state.name}")`);
     return "closed";
   }
@@ -213,7 +213,7 @@ async function closeResolvedTicket(linearKey, alert, ticket, ctx) {
  * unchecked is what the gate exists to stop. Backports are synced first, one per package, then each
  * resolved alert's ticket is closed or held.
  */
-async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts) {
+async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, { dryRun = DRY_RUN } = {}) {
   let releaseLine;
   let backports;
   try {
@@ -232,7 +232,7 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts) {
     held: new Map(),
     labels: new Map(),
     counts,
-    dryRun: DRY_RUN,
+    dryRun,
   };
   for (const group of releaseLineGroups(resolvedAlerts, releaseLine).values()) {
     try {

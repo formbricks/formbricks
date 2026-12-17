@@ -218,7 +218,7 @@ export function backportAlertNumbers({ title = "", description }) {
   return [...new Set([...`${line} ${titled}`.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))];
 }
 
-export function backportDescription(alert, hold, parent, alertNumbers = [alert.number]) {
+export function backportDescription(alert, hold, parent, alertNumbers = [alert.number], replaces = []) {
   const vuln = alert.security_vulnerability ?? {};
   const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
   const parentLink = parent?.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
@@ -230,6 +230,11 @@ export function backportDescription(alert, hold, parent, alertNumbers = [alert.n
     `- **Still resolved on \`${hold.branch}\`:** ${versions}`,
     advisoryLine(alert, hold),
     `- **Upstream severity:** ${vuln.severity}`,
+    ...(replaces.length
+      ? [
+          `- **Replaces:** ${replaces.join(", ")}, closed as Done while \`${hold.branch}\` still resolved a vulnerable version. To leave the line as it is, cancel this ticket rather than closing it as Done.`,
+        ]
+      : []),
     "",
     `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`,
     "",

@@ -28,6 +28,13 @@ function backportParent(group, tickets) {
 const TODO = { name: "Todo", type: "unstarted" };
 const NEEDS_HUMAN = "Needs Human";
 
+// Whether a Dependabot ticket carries `Needs Human`. Labels that were not read fail, never read as "no".
+function hasNeedsHuman(ticket) {
+  const labels = ticket.labels?.nodes;
+  if (!Array.isArray(labels)) throw new Error(`${ticket.identifier}: its labels were not read`);
+  return labels.some(({ name }) => name === NEEDS_HUMAN);
+}
+
 /**
  * Creates the package's backport sub-ticket for the line in the shape Hazel gives one at triage:
  * `Backport to release/X.Y: <parent title>`, in Todo, size S, labelled `backport-X.Y`, `security` and the
@@ -37,7 +44,7 @@ const NEEDS_HUMAN = "Needs Human";
  * creates a second. Without any Dependabot ticket (all archived) the package stands in for the parent
  * title, and the sub-ticket has no parent.
  */
-async function createBackportTicket(linearKey, group, parent, ctx) {
+async function createBackportTicket(linearKey, group, parent, ctx, { needsHuman, replaces }) {
   const { alert } = group.holds[0];
   const hold = mergedHold(group.holds);
   const title = backportTitleFor(group.branch, parent?.title ?? group.pkg);
@@ -47,11 +54,11 @@ async function createBackportTicket(linearKey, group, parent, ctx) {
   const severity = alert.security_vulnerability.severity;
   // Linear reports "no priority" as 0, so `||` and not `??`.
   const priority = parent?.priority || (PRIORITY_BY_SEVERITY[severity] ?? 3);
-  // Hazel's labels: the line's `backport-X.Y` (the backport's scope) and the parent's `Needs Human`, which
-  // keeps the factory off a High or Critical backport; without either, fail and retry. Then `security` and
-  // the severity, left out when missing. A read, so a dry run checks them too.
+  // Hazel's labels: the line's `backport-X.Y` (the backport's scope) and `Needs Human` when the caller asks
+  // for it, which keeps the factory off a High or Critical backport; without either, fail and retry. Then
+  // `security` and the severity, left out when missing. A read, so a dry run checks them too.
   const required = [backportLabelFor(group.branch)];
-  if (parent?.labels?.nodes?.some(({ name }) => name === NEEDS_HUMAN)) required.push(NEEDS_HUMAN);
+  if (needsHuman) required.push(NEEDS_HUMAN);
   const names = [...required, "security", severity[0].toUpperCase() + severity.slice(1)];
   const { ids: labelIds, missing } = await findLabelIds(linearKey, names, ctx.labels);
   const missingRequired = required.filter((name) => missing.includes(name));
@@ -68,7 +75,7 @@ async function createBackportTicket(linearKey, group, parent, ctx) {
   const alertNumbers = group.holds.map((held) => held.alert.number).sort((a, b) => a - b);
   const result = await createIssue(linearKey, {
     title,
-    description: backportDescription(alert, hold, parent, alertNumbers),
+    description: backportDescription(alert, hold, parent, alertNumbers, replaces),
     priority,
     stateId: LINEAR_TODO_STATE_ID,
     labelIds,
@@ -139,15 +146,17 @@ export async function syncBackport(linearKey, group, ctx) {
   }
   // Only a cancel is a person's decision to leave the line as it is. A Done backport claimed a fix the
   // lockfile does not show, so its alerts are not covered.
+  const heldAlerts = new Set(group.holds.map(({ alert }) => alert.number));
   const covered = new Map();
+  const done = [];
   for (const { ticket, covers } of found) {
-    if (ticket.state?.type === "completed") {
-      console.log(
-        `warn   ${ticket.identifier} is Done but ${group.branch} still resolves ${group.pkg} ${mergedHold(group.holds).versions.join(", ")}`
-      );
-      continue;
+    const coversHeld = [...covers].some((number) => heldAlerts.has(number));
+    if (ticket.state?.type !== "completed") {
+      for (const number of covers) covered.set(number, ticket);
+    } else if (coversHeld) {
+      done.push(ticket.identifier);
+      console.log(`warn   ${ticket.identifier} is Done but ${group.branch} still resolves ${group.pkg}`);
     }
-    for (const number of covers) covered.set(number, ticket);
   }
   const uncovered = group.holds.filter(({ alert }) => !covered.has(alert.number));
   for (const { alert } of group.holds.filter(({ alert: held }) => covered.has(held.number))) {
@@ -161,13 +170,18 @@ export async function syncBackport(linearKey, group, ctx) {
     hold(uncovered, "a ticket lookup failed; the backport is created next run");
     return;
   }
-  const pending = { ...group, holds: uncovered };
-  const parent = backportParent(pending, ctx.tickets);
-  if (parent?.state?.type === "triage") {
-    hold(uncovered, `${parent.identifier} is in Triage; the backport follows its rating`);
+  // Hazel rates every ticket in Triage and may open her own backport: wait for all of them. The backport
+  // needs a human when any of its tickets does, or when no ticket is left to have been rated.
+  const pendingTickets = uncovered.map(({ alert }) => ctx.tickets.get(alert.number)).filter(Boolean);
+  const inTriage = pendingTickets.find((ticket) => ticket.state?.type === "triage");
+  if (inTriage) {
+    hold(uncovered, `${inTriage.identifier} is in Triage; the backport follows its rating`);
     return;
   }
-  const created = await createBackportTicket(linearKey, pending, parent, ctx);
+  const needsHuman = pendingTickets.length === 0 || pendingTickets.some(hasNeedsHuman);
+  const pending = { ...group, holds: uncovered };
+  const parent = backportParent(pending, ctx.tickets);
+  const created = await createBackportTicket(linearKey, pending, parent, ctx, { needsHuman, replaces: done });
   ctx.backports.push(created);
   ctx.counts.backportsOpened += 1;
   hold(uncovered, `backport ${created.identifier}`);

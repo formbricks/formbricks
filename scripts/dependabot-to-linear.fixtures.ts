@@ -80,6 +80,7 @@ export const ticket = (number: number, state = OPEN): Ticket => ({
   title: `[Dependabot #${number}] cross-spawn — ReDoS`,
   priority: 0,
   state,
+  labels: { nodes: [] },
 });
 export const hazelTitle = (number: number) =>
   `Backport to release/6.2: [Dependabot #${number}] cross-spawn — ReDoS`;
@@ -100,6 +101,7 @@ export type Stub = {
   tickets?: Record<number, Ticket | null | "fail">;
   backports?: Backport[][];
   labels?: unknown[];
+  missingLabels?: string[];
   failCreate?: boolean;
   failBackports?: boolean;
 };
@@ -132,6 +134,7 @@ export const stubLinear = ({
   tickets = {},
   backports = [[]],
   labels = [{ id: "label-id", team: null }],
+  missingLabels = [],
   failCreate = false,
   failBackports = false,
 }: Stub) => {
@@ -148,7 +151,8 @@ export const stubLinear = ({
       if (query.includes("query BackportTickets"))
         return backportPage(backports, query, variables.after, failBackports);
       if (query.includes("query Label")) {
-        const nodes = labels.map((label) => ({ ...label, id: `${label.id}:${variables.name}` }));
+        const found = missingLabels.includes(variables.name) ? [] : labels;
+        const nodes = found.map((label) => ({ ...label, id: `${label.id}:${variables.name}` }));
         return json({ data: { issueLabels: { nodes } } });
       }
       if (query.includes("query TeamStates")) return json(DONE_STATES);
@@ -162,9 +166,13 @@ export const stubLinear = ({
 
 export const newCounts = () => ({ closed: 0, held: 0, backportsOpened: 0, backportsClosed: 0, failed: 0 });
 
-export const reconcile = async (alerts: unknown[], line: typeof releaseLine | null = releaseLine) => {
+export const reconcile = async (
+  alerts: unknown[],
+  line: typeof releaseLine | null = releaseLine,
+  { dryRun = false } = {}
+) => {
   const counts = newCounts();
-  await reconcileResolved("key", alerts, async () => line, counts);
+  await reconcileResolved("key", alerts, async () => line, counts, { dryRun });
   return counts;
 };
 
