@@ -41,7 +41,7 @@ export const countBrandKitSurveysInWorkspaces = async (
 
 /**
  * What uses the kit, in every workspace or only in `workspaceIds`: its surveys, its workflows (ADR 0097:
- * a draft or live version on it, archived ones not), its Pop-ups (ADR 0108, archived ones too) and the
+ * a draft or live version on it, archived ones not), its Pop-ups (ADR 0109, archived ones too) and the
  * Workspace default kits.
  */
 export const readUsage = async (

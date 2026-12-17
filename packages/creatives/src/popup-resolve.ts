@@ -24,7 +24,7 @@ import type {
 
 /**
  * Which Pop-ups a page shows, and a Pop-up's texts in the visitor's language. Kept apart from `resolve`,
- * which the old script bundles: none of this may reach its bundle (ADR 0107). The rules a Pop-up shares
+ * which the old script bundles: none of this may reach its bundle (ADR 0108). The rules a Pop-up shares
  * with the other creatives (schedule, Show when, share of visitors, language) are `resolve`'s own helpers;
  * the loop and the text picking are repeated here rather than shared, because sharing them costs the old
  * script bytes it does not have.

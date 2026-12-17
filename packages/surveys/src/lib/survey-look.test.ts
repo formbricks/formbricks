@@ -89,7 +89,7 @@ describe("resolveSurveyLook", () => {
     expect(look({ customCss: SURVEY_CSS }).customCss).toBeUndefined();
   });
 
-  describe("with a look the caller passes (ADR 0106)", () => {
+  describe("with a look the caller passes (ADR 0107)", () => {
     test("draws in the caller's styling, not the survey's own kit or Survey-level styling", () => {
       const result = look(SURVEY_ON_OWN_KIT, { workspace: DEFAULT_KIT_CSS }, KIT_STYLING, POPUP_LOOK);
 

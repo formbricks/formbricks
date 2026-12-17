@@ -185,7 +185,7 @@ describe("resolve", () => {
     });
   });
 
-  // ADR 0107: a script copy meets types and Destination kinds released after it. Before, anything that
+  // ADR 0108: a script copy meets types and Destination kinds released after it. Before, anything that
   // was not a feedback button was drawn as a banner.
   describe("skips what it doesn't know, never drawing it as something else", () => {
     test("a creative of a type it doesn't know", () => {

@@ -13,7 +13,7 @@ import {
 } from "./__fixtures__/rendered-survey";
 
 /**
- * A survey drawn inside a frame its caller owns (`embedded`, ADR 0106): a Pop-up is the card, so the
+ * A survey drawn inside a frame its caller owns (`embedded`, ADR 0107): a Pop-up is the card, so the
  * survey draws none of its card chrome but keeps what its own settings ask for, and wears the look the
  * caller passes. What happy-dom cannot judge (how it looks inside the Pop-up) is checked in the browser
  * with the Pop-up itself.

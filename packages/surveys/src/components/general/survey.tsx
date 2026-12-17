@@ -348,7 +348,7 @@ export function Survey({
 
   const cardArrangement = useMemo(() => {
     // One card at a time, never stacked and never the link surveys' cardless layout: the caller's frame
-    // is the card (ADR 0106).
+    // is the card (ADR 0107).
     if (embedded) return "simple";
     if (localSurvey.type === "link") {
       return styling.cardArrangement?.linkSurveys ?? "straight";

@@ -61,18 +61,18 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * Raised to 33,300 by the setup signals (ENG-7017, 33,208 B gz, to the next 100): `formbricks_setup_failed`
  * with its reason, and a late `formbricks_setup_successful` subscriber called at once (~170 B together).
  *
- * Raised to 33,400 by Pop-ups' skip rule (ADR 0107, 33,319 B gz, to the next 100): `resolve` skips a
+ * Raised to 33,400 by Pop-ups' skip rule (ADR 0108, 33,319 B gz, to the next 100): `resolve` skips a
  * creative whose type, Destination kind or way of opening a survey it doesn't know instead of drawing it as
  * another (~30 B).
  * Pop-ups may take this file to at most 38,800 over their whole project.
  *
- * Raised to 38,700 by Pop-ups on the website (ADR 0106, 0107; 38,618 B gz, to the next 100): the Pop-up
+ * Raised to 38,700 by Pop-ups on the website (ADR 0107, 0108; 38,618 B gz, to the next 100): the Pop-up
  * renderer (`renderPopup`, its CSS, focus handling and image wait, ~4 KB), SDK Core's show rules, delay,
  * survey slot and counting for it, and the shell's slot with the embedded survey (~1.3 KB together).
  * Its review fixes kept it there (38,649 B gz): the survey fetch during a delay and the renderer's answer
  * callbacks are shared with the website survey card, paying for the click-wins and appearance fixes.
  *
- * Lowered to 36,500 when the Pop-up's drawing code moved to its own file (ADR 0109; 36,383 B gz, plus the
+ * Lowered to 36,500 when the Pop-up's drawing code moved to its own file (ADR 0110; 36,383 B gz, plus the
  * same 40 B margin, to the next 100). Feedback buttons and Banners that open a Pop-up (~500 B: deciding
  * which show and the press that always opens its Pop-up) would have taken this file to 39,143 B, past the
  * project's 38,800; `renderPopup` with its stylesheet and focus handling and the image wait (~2.8 KB) now
@@ -88,7 +88,7 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
 const WEB_SHELL_MAX_GZIP_BYTES = 36_800;
 
 /**
- * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0109): 4,444 B gz when it moved out of the shell,
+ * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,
  * plus the same 40 B margin, to the next 100. It repeats a few of the creatives helpers the shell has too.
  * Raised to 4,700 by the first QA round's fixes (4,615 B gz, same margin): the reset against page CSS,
  * `lang` and direction, the X inset at large radii, the box that scrolls as a Tab stop, per-Section text
@@ -97,7 +97,7 @@ const WEB_SHELL_MAX_GZIP_BYTES = 36_800;
  * taken off, content kept out of large rounded corners, the dialog keeping its top as the survey changes
  * cards, the cue that more is below, the scroll box named only while it overflows, focus rings fitted
  * per Section, the phone Headline and landscape width, shared space between plain Sections, and the
- * texts redrawn in another language (`update`). This file has its own budget (ADR 0109): the creatives
+ * texts redrawn in another language (`update`). This file has its own budget (ADR 0110): the creatives
  * renderer's in `packages/js-core/src/bundle-size.test.ts` holds only the code every page loads.
  */
 const POPUP_DRAWING_MAX_GZIP_BYTES = 5_400;
@@ -110,7 +110,7 @@ describe("bundle size", () => {
     const file = await buildWebShellFile();
 
     expect(gzipSync(file).length).toBeLessThanOrEqual(WEB_SHELL_MAX_GZIP_BYTES);
-    // The Pop-up's drawing code loads on its own (ADR 0109), so it can't creep back into every page.
+    // The Pop-up's drawing code loads on its own (ADR 0110), so it can't creep back into every page.
     expect(file).not.toContain(POPUP_DRAWING_MARKER);
   }, 60_000);
 

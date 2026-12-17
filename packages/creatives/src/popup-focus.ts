@@ -1,6 +1,6 @@
 /**
  * How a Pop-up holds the visitor's focus (`renderPopup`): across its shadow tree and the survey assigned
- * to its slot, which stays in the page's DOM (ADR 0106).
+ * to its slot, which stays in the page's DOM (ADR 0107).
  */
 
 /** The element focused in the page, inside shadow roots too; `null` when nothing is. */

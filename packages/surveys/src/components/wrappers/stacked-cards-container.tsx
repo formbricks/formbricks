@@ -27,7 +27,7 @@ interface StackedCardsContainerProps {
   placement?: TPlacement;
   hasError: boolean;
   /**
-   * Drawn inside a frame the caller owns (`embedded`, ADR 0106): the current card only, with no surface
+   * Drawn inside a frame the caller owns (`embedded`, ADR 0107): the current card only, with no surface
    * of its own (no border, background or card styling hook). The caller passes the "simple" arrangement.
    */
   embedded?: boolean;

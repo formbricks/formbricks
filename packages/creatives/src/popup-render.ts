@@ -4,9 +4,9 @@ import { drawButton, drawIcon, drawMessage } from "./render";
 import type { TPopupItemView, TPopupSectionView, TPopupView } from "./types";
 
 /**
- * Draws a Pop-up (ADR 0005, 0106): a dialog over an optional backdrop, built from Sections that hold
+ * Draws a Pop-up (ADR 0005, 0107): a dialog over an optional backdrop, built from Sections that hold
  * content items, in its own shadow root. Kept out of the old script's bundle: only the web shell and the
- * editor preview import it (ADR 0107).
+ * editor preview import it (ADR 0108).
  */
 
 export { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS };
@@ -48,7 +48,7 @@ export interface TPopupHandle {
   /**
    * Redraws the Pop-up's own texts, its name, `lang` and the X's name from a view of the same Pop-up in
    * another language (the survey inside switched to it), keeping the survey and the scroll position.
-   * Absent from a drawing file older than the shell (ADR 0109): the texts then stay as they are.
+   * Absent from a drawing file older than the shell (ADR 0110): the texts then stay as they are.
    */
   update?: (view: TPopupView) => void;
   /**

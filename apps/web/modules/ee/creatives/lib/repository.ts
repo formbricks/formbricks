@@ -74,7 +74,7 @@ export type TCreativeRowData = {
   linkUrl: string | null;
   /** The Pop-up a feedback button or a banner opens. */
   popupId: string | null;
-  /** A Pop-up's brand kit (ADR 0108); `null` for the other types. */
+  /** A Pop-up's brand kit (ADR 0109); `null` for the other types. */
   brandKitId: string | null;
   /** A Pop-up's delay in seconds; `null` for the other types. */
   delaySeconds: number | null;
@@ -277,7 +277,7 @@ export const lockDestinationPopup = async (
   });
 };
 
-/** The workspace's Workspace default kit: the kit a new Pop-up starts with (ADR 0108). */
+/** The workspace's Workspace default kit: the kit a new Pop-up starts with (ADR 0109). */
 export const findWorkspaceDefaultBrandKitId = async (
   workspaceId: string,
   client: Pick<TCreativeTx, "workspace"> = prisma

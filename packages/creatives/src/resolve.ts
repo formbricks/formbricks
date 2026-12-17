@@ -80,7 +80,7 @@ const toView = (
     return own?.trim() ? own : (text?.[fallback] ?? "");
   };
 
-  // Explicit switches (ADR 0107): a creative whose type, Destination kind or way of opening a survey this
+  // Explicit switches (ADR 0108): a creative whose type, Destination kind or way of opening a survey this
   // script doesn't know is skipped, never drawn as another. Kept small for the old script's size budget.
   const destination = creative.destination as { type: string; opensAs?: string } | null;
   if (

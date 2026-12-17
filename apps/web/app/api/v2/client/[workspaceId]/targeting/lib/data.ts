@@ -79,7 +79,7 @@ export interface TTargetingListData {
   surveys: TTargetingSurvey[];
   actionClasses: TJsWorkspaceStateActionClass[];
   creatives: TCreativePayload[];
-  /** Pop-ups travel only here, never with `creatives` (ADR 0107). */
+  /** Pop-ups travel only here, never with `creatives` (ADR 0108). */
   popups: TPopupPayload[];
   /** Feedback buttons and banners that open one of `popups`; only here, never with `creatives`. */
   popupOpeners: TPopupOpenerPayload[];

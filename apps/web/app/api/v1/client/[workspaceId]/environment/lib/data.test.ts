@@ -969,7 +969,7 @@ describe("creatives on the wire (ENG-3994)", () => {
         { OR: [{ endAt: null }, { endAt: { gt: expect.any(Date) } }] },
         { OR: [{ surveyId: null }, { survey: { is: { status: "inProgress", archivedAt: null } } }] },
       ],
-      // ADR 0107: a Pop-up, or a creative that opens one, is never in `creatives`.
+      // ADR 0108: a Pop-up, or a creative that opens one, is never in `creatives`.
       type: { in: ["feedbackButton", "banner"] },
       popupId: null,
     };

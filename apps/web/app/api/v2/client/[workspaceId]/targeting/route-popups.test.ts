@@ -13,7 +13,7 @@ import {
 } from "./__fixtures__/targeting-route";
 
 /**
- * Pop-ups in the Targeting list (ADR 0107): their own field `data.popups`, never `data.creatives`, and the
+ * Pop-ups in the Targeting list (ADR 0108): their own field `data.popups`, never `data.creatives`, and the
  * survey a Pop-up holds always listed. The route runs for real down to the database, as in `route.test.ts`.
  */
 const mocks = vi.hoisted(() => ({

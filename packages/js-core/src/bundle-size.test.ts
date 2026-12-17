@@ -36,7 +36,7 @@ import { build } from "vite";
  * Raised from 21 700 for ENG-3777 (~21.72 KB): the stored config is parsed once and written only when it
  * changed, the user state's 60 s expiry tick is kept in memory and written on `pagehide`, and logout
  * forces its write (~81 B).
- * Unchanged by Pop-ups (ADR 0107; ~21.75 KB): the old script gains only the rule that skips a creative
+ * Unchanged by Pop-ups (ADR 0108; ~21.75 KB): the old script gains only the rule that skips a creative
  * whose type, Destination kind or way of opening a survey it doesn't know (~35 B), never the Pop-up's
  * drawing code (checked below).
  */
@@ -55,14 +55,14 @@ const JS_CORE_MAX_GZIP_BYTES = 21_750;
  *
  * Re-scoped to the creatives code every page loads (~7.13 KB), lowered to 7 200 (same 40 B margin, to the
  * next 100). The project's 10 250 was set while the Pop-up's drawing code (`renderPopup` with its
- * stylesheet and focus handling, and `loadPopupImages`) came with every page's script. Since ADR 0109 it
+ * stylesheet and focus handling, and `loadPopupImages`) came with every page's script. Since ADR 0110 it
  * loads from `web-popup.js` only on a page that shows a Pop-up, and the web shell's size test holds that
  * file to its own budget. So this measures the renderer without those two modules, and the project's
  * 10 250 still caps it.
  */
 const CREATIVES_MAX_GZIP_BYTES = 7_200;
 
-/** The Pop-up's drawing code, which loads on its own (ADR 0109): left out of the renderer's budget. */
+/** The Pop-up's drawing code, which loads on its own (ADR 0110): left out of the renderer's budget. */
 const POPUP_DRAWING_MODULES = /[/\\]popup-(?:render|images)(?:\.ts)?$/;
 
 const buildBundle = async (entry: string, external?: RegExp): Promise<string> => {
@@ -90,7 +90,7 @@ describe("bundle size", () => {
     );
   }, 60_000);
 
-  test("js-core carries none of the Pop-up's drawing code (ADR 0107)", async () => {
+  test("js-core carries none of the Pop-up's drawing code (ADR 0108)", async () => {
     const code = await buildBundle(resolve(import.meta.dirname, "index.ts"));
 
     // The Pop-up's stylesheet names its root class; the old script draws no Pop-up.

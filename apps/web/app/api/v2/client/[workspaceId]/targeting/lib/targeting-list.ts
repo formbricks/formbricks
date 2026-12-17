@@ -14,7 +14,7 @@ export interface TTargetingListPayload {
   workspace: TJsWorkspaceStateWorkspaceSetting;
   recaptchaSiteKey?: string;
   creatives?: TCreativePayload[];
-  /** Only on this list, never on `/environment` (ADR 0107); present only when it holds something. */
+  /** Only on this list, never on `/environment` (ADR 0108); present only when it holds something. */
   popups?: TPopupPayload[];
   /** Feedback buttons and banners that open a Pop-up: like `popups`, only here and only when non-empty. */
   popupOpeners?: TPopupOpenerPayload[];

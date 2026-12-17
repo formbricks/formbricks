@@ -5,7 +5,7 @@ import { POPUP_DRAWING_FILE_NAME, PUBLISHED_POPUP_DRAWING_NAME } from "@/publish
 import { buildPopupDrawingFile } from "@/tests/build";
 
 /**
- * The Pop-up's drawing code is its own file next to the web shell (ADR 0109): `pnpm build`'s first pass
+ * The Pop-up's drawing code is its own file next to the web shell (ADR 0110): `pnpm build`'s first pass
  * writes `dist/popup/index-popup.js` and publishes it as `apps/web/public/js/sdk/web-popup.js`, the
  * name the shell loads, with its content hash as `?v=`, when a Pop-up is about to show.
  */

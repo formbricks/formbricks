@@ -4,7 +4,7 @@ The code that draws a Pop-up, `renderPopup` with its stylesheet and focus handli
 
 The reason is the size of a file every page of every customer site downloads. Pop-ups were given at most 38,800 B gzip for that file over their whole project. With the Pop-up drawn by the script itself, Feedback buttons and Banners that open a Pop-up took it to 39,143 B. Moving the drawing code out took it to 36,464 B, the load limit included; the drawing file was 4,444 B and only pages that show a Pop-up fetch it.
 
-This reverses a note in the web shell's size test that the Pop-up's drawing code "arrives with the shell that shows them" (from ADR 0106 and 0107's first build).
+This reverses a note in the web shell's size test that the Pop-up's drawing code "arrives with the shell that shows them" (from ADR 0107 and 0108's first build).
 
 ## Considered Options
 

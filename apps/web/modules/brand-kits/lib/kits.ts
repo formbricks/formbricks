@@ -64,7 +64,7 @@ const summarySelect = {
   availability: true,
   defaultForOrganization: { select: { id: true } },
   defaultForWorkspaces: { select: { id: true, name: true }, orderBy: { name: "asc" } },
-  // Only a Pop-up names a kit on its creative row (ADR 0108).
+  // Only a Pop-up names a kit on its creative row (ADR 0109).
   _count: { select: { surveys: true, creatives: true } },
 } as const;
 
@@ -494,7 +494,7 @@ export type TBrandKitReplacement = {
   /** Workflows whose draft or a version had a Send email step on the deleted kit, archived ones too. */
   workflowsMoved: number;
   workspacesMoved: number;
-  /** Pop-ups on the deleted kit (ADR 0108), archived ones too. */
+  /** Pop-ups on the deleted kit (ADR 0109), archived ones too. */
   popupsMoved: number;
   organizationDefaultMoved: boolean;
 };
@@ -589,7 +589,7 @@ const moveUsesToReplacement = async (
 
 /**
  * Delete a kit, and answer what it was; its images filed under it go too. A kit nothing uses is deleted
- * as is. A kit used by a survey, a Pop-up (ADR 0108), a workflow (ADR 0097) or as a Workspace default kit,
+ * as is. A kit used by a survey, a Pop-up (ADR 0109), a workflow (ADR 0097) or as a Workspace default kit,
  * or the Organization default kit, throws `BrandKitInUseError` with what uses it, unless
  * `replacementBrandKitId` names another kit of the organization: its surveys, Pop-ups, workflows,
  * Workspace defaults and Organization default move to that kit in the same transaction

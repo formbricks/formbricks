@@ -158,7 +158,7 @@ export type TCreativePayload = TFeedbackButtonPayload | TBannerPayload;
 
 /**
  * A Pop-up a Feedback button or a Banner opens: its id in the same list's `data.popups`. Never in
- * `TCreativeDestination`, which the old script reads: only `data.popupOpeners` carries it (ADR 0107).
+ * `TCreativeDestination`, which the old script reads: only `data.popupOpeners` carries it (ADR 0108).
  */
 export interface TCreativePopupDestination {
   type: "popup";
@@ -171,7 +171,7 @@ type TOpeningPopup<T> = T extends unknown
   : never;
 
 /**
- * One entry of the Targeting list's `data.popupOpeners` (ADR 0107): a Feedback button or a Banner whose
+ * One entry of the Targeting list's `data.popupOpeners` (ADR 0108): a Feedback button or a Banner whose
  * Destination is a Pop-up. Never in `data.creatives`, never in `/environment`. `surveyLanguageMatch` is
  * the languages of the survey its Pop-up holds, so it hides when that survey would be skipped.
  */
@@ -242,7 +242,7 @@ export interface TPopupSectionText {
  * A Pop-up's look, computed by the server from the Pop-up's own brand kit and its custom styles, and only
  * applied by `renderPopup`. Everything is px, `#rrggbb` or `rgba()`.
  *
- * Part of the drawing contract (ADR 0109), like `TPopupView`: change it add-only, with new fields
+ * Part of the drawing contract (ADR 0110), like `TPopupView`: change it add-only, with new fields
  * optional. A page can run a web shell from an earlier build (the CDN keeps `web.umd.cjs` for 30 days)
  * with the newest drawing file, and that file must still draw what the older shell hands it.
  */
@@ -277,7 +277,7 @@ export interface TPopupStyle {
 }
 
 /**
- * One entry of the Targeting list's `data.popups` (ADR 0107): never in `data.creatives`, never in
+ * One entry of the Targeting list's `data.popups` (ADR 0108): never in `data.creatives`, never in
  * `/environment`, so only the web shell with SDK Core draws Pop-ups.
  */
 export interface TPopupPayload extends Omit<TCreativePayloadBase, "style" | "showOn"> {
@@ -417,7 +417,7 @@ export interface TPopupSectionView extends Omit<TPopupSectionPayload, "items"> {
 /**
  * A Pop-up with its texts picked (`getPopupView`, `resolvePopups`): what `renderPopup` draws.
  *
- * The drawing contract (ADR 0109): `renderPopup`, `loadPopupImages`, this view and everything in it
+ * The drawing contract (ADR 0110): `renderPopup`, `loadPopupImages`, this view and everything in it
  * (`TPopupStyle`, the item and Section views) change add-only, with new fields optional. The drawing
  * file has one fixed name, so a web shell from an earlier build, still cached for up to 30 days, loads
  * the newest file: that file must keep drawing the view the older shell builds, and never rename, remove

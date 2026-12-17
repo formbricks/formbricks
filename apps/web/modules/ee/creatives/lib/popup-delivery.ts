@@ -35,7 +35,7 @@ import { getPopupLook } from "./popup-look";
 import { getPopupLabels } from "./visitor-labels";
 
 /**
- * Pop-ups in the Targeting list's `data.popups` (ADR 0107): which ones the web shell gets, and in what
+ * Pop-ups in the Targeting list's `data.popups` (ADR 0108): which ones the web shell gets, and in what
  * shape (`TPopupPayload` in `@formbricks/creatives`). Never in `data.creatives` and never in
  * `/environment`: the old script and every released copy would draw a Pop-up as a banner. Like the other
  * creatives, only what can't change within the SDK's hour is decided here; start times, Show when, the
@@ -65,7 +65,7 @@ export const deliveredPopupSelect = {
   endAt: true,
   autoSelectLanguage: true,
   delaySeconds: true,
-  // The Pop-up's own kit (ADR 0108): its frame, its survey's look and its "Brand kit logo" Images.
+  // The Pop-up's own kit (ADR 0109): its frame, its survey's look and its "Brand kit logo" Images.
   brandKit: { select: { id: true, styling: true, logo: true, customCss: true } },
   survey: { select: { type: true, languages: languagesSelect } },
   triggers: { select: { actionClass: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
@@ -181,7 +181,7 @@ const toPopupPayload = async (
         ? null
         : {
             surveyId: heldSurveyId,
-            // The Pop-up kit's theme and CSS, never the survey's own kit or styling (ADR 0106).
+            // The Pop-up kit's theme and CSS, never the survey's own kit or styling (ADR 0107).
             look: {
               styling: resolveStorageUrlsInObject(surveyStyling),
               customCss: (row.brandKit && kitCss.get(row.brandKit.id)) ?? null,
@@ -238,7 +238,7 @@ export const getSurveyIdsOfPopups = (popups: readonly TPopupPayload[]): string[]
 /**
  * Deliverable openers: feedback buttons and banners that open a Pop-up, under today's rules and only while
  * that Pop-up is deliverable. Started or not, as `popups`: the SDK applies start times. Only in
- * `data.popupOpeners`: no released script knows a Pop-up Destination (ADR 0107).
+ * `data.popupOpeners`: no released script knows a Pop-up Destination (ADR 0108).
  */
 export const getDeliverablePopupOpenersWhere = (now: Date): Prisma.CreativeWhereInput => ({
   ...getDeliverableCreativesWhere(now),

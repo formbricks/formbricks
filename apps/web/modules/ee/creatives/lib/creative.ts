@@ -56,7 +56,7 @@ export const CREATIVE_TYPE_SCHEMAS = {
   popup: { content: zPopupContent, styling: zPopupStyling },
 } as const;
 
-/** The creative types sites get in `creatives` today; a Pop-up is delivered in its own field, later (ADR 0107). */
+/** The creative types sites get in `creatives` today; a Pop-up is delivered in its own field, later (ADR 0108). */
 export const BANNER_LIKE_CREATIVE_TYPES = ["feedbackButton", "banner"] as const;
 
 /** The theme's colours, each `{ light, dark? }` like the survey styling's, or `null` for the workspace's. */

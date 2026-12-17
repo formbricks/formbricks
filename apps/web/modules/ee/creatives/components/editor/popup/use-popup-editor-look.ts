@@ -57,7 +57,7 @@ export type TPopupEditorLook = Readonly<{
 }>;
 
 /**
- * A Pop-up's look in the editor (`null` for the other types): its own brand kit's (ADR 0108), read from the
+ * A Pop-up's look in the editor (`null` for the other types): its own brand kit's (ADR 0109), read from the
  * workspace's kits as the picker shows them, computed with `getPopupLook` as the website payload is, and the
  * preview that draws it with the survey it holds.
  */

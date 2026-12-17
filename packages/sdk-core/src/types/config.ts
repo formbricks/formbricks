@@ -184,9 +184,9 @@ export interface TWorkspaceState {
     recaptchaSiteKey?: string;
     /** Present only when the workspace has deliverable creatives (`@formbricks/creatives` types). */
     creatives?: TCreativePayload[];
-    /** Targeting list only, present only when the workspace has deliverable Pop-ups (ADR 0107). */
+    /** Targeting list only, present only when the workspace has deliverable Pop-ups (ADR 0108). */
     popups?: TPopupPayload[];
-    /** Targeting list only: Feedback buttons and Banners that open one of `popups` (ADR 0107). */
+    /** Targeting list only: Feedback buttons and Banners that open one of `popups` (ADR 0108). */
     popupOpeners?: TPopupOpenerPayload[];
   };
 }

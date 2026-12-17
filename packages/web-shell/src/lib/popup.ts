@@ -12,8 +12,8 @@ import { loadRenderer, setRendererAppearance } from "@/lib/renderer";
 import { type TSurveyAnswer, getSurveyAnswerCallbacks, loadSurveyRenderer } from "@/lib/survey-display";
 
 /**
- * Drawing the Pop-up SDK Core shows (`popup.show`, spec 7, ADR 0106). `renderPopup`, loaded with the rest
- * of the drawing code on first use (`popup-drawing.ts`, ADR 0109), draws it in its own shadow root; the survey it holds is mounted in the page's DOM as a child of the Pop-up's host, in the
+ * Drawing the Pop-up SDK Core shows (`popup.show`, spec 7, ADR 0107). `renderPopup`, loaded with the rest
+ * of the drawing code on first use (`popup-drawing.ts`, ADR 0110), draws it in its own shadow root; the survey it holds is mounted in the page's DOM as a child of the Pop-up's host, in the
  * survey slot, because the survey's CSS is document-global and scoped by `#fbjs`. The shell waits for the
  * drawing code, the Pop-up's images (3 s at most) and the survey renderer before showing it, and answers with
  * `popup.shown`, `popup.click`, `popup.closed`, and for the survey the answers a `survey.show` gets.
@@ -173,7 +173,7 @@ export const createPopupDisplay = (
     },
     /**
      * `popup.update`: the Pop-up's own texts in the language its survey switched to, redrawn in place. A
-     * drawing file older than this shell can't (ADR 0109): its texts stay.
+     * drawing file older than this shell can't (ADR 0110): its texts stay.
      */
     translate: (view: TPopupView): void => {
       if (current?.handle?.host.dataset.formbricksCreative === view.id) current.handle.update?.(view);

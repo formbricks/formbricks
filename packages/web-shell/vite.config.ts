@@ -44,7 +44,7 @@ const debugPanelBuild = {
 };
 
 /**
- * The Pop-up's drawing code is its own file too (ADR 0109), built in a pass before the shell's
+ * The Pop-up's drawing code is its own file too (ADR 0110), built in a pass before the shell's
  * (`vite build --mode popup-drawing`) into `dist/popup/`, which the copy plugin leaves alone. That pass
  * publishes it as `apps/web/public/js/sdk/web-popup.js`, and the shell's pass inlines its content hash,
  * which the shell sends as `?v=`. Every page loads the shell; only one that shows a Pop-up loads this.

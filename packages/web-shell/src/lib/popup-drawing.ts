@@ -1,7 +1,7 @@
 import type { TPopupDrawing } from "@/types/global";
 
 /**
- * The Pop-up's drawing code (`src/popup-drawing`, ADR 0109): `renderPopup` with its stylesheet and focus
+ * The Pop-up's drawing code (`src/popup-drawing`, ADR 0110): `renderPopup` with its stylesheet and focus
  * handling, and the image wait. Its own file, so the web shell every page loads carries none of it; it is
  * loaded once per page, when a Pop-up is about to show (during its delay, or on the press that opens it).
  */
@@ -9,7 +9,7 @@ import type { TPopupDrawing } from "@/types/global";
 /**
  * Content hash of the file this shell was built with, inlined by the build (`vite.config.ts`) and sent as
  * `?v=`, the survey renderer's pattern: a cache keyed by the URL serves a newer shell its own file (except
- * an old pod's answer cached during a rolling deploy, ADR 0109). The name itself
+ * an old pod's answer cached during a rolling deploy, ADR 0110). The name itself
  * is fixed (`/js/sdk/web-popup.js`), so a shell from an earlier build, which the CDN may keep for 30 days,
  * still finds the file; the drawing contract only grows (`TPopupView`), so the newer file draws for it.
  * Absent in tests, which ask for `?v=dev`.

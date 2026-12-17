@@ -82,7 +82,7 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   }
 
   const mode = props.mode ?? "modal";
-  // Only an inline survey can sit in a frame of its caller's (ADR 0106); a modal survey is its own frame.
+  // Only an inline survey can sit in a frame of its caller's (ADR 0107); a modal survey is its own frame.
   const embedded = mode === "inline" && props.embedded === true;
   const hasOverlay = props.overlay && props.overlay !== "none";
   // A modal survey with no overlay appears over a page the user is still working in, often mid-form.

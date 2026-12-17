@@ -59,7 +59,7 @@ export interface TSurveyCardRect {
 }
 
 /**
- * A look a caller draws a survey in, in place of the survey's own (ADR 0106): a Pop-up draws the survey it
+ * A look a caller draws a survey in, in place of the survey's own (ADR 0107): a Pop-up draws the survey it
  * holds in the Pop-up's brand kit. Passed as `look`, it wins over `survey.resolvedStyling`, the `styling`
  * prop, `survey.brandKitCustomCss` and the `customCss` prop, so neither the survey's own kit nor its
  * Survey-level styling (theme or custom CSS) applies. Only the progress bar keeps following the survey's
@@ -171,7 +171,7 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
   mode?: "modal" | "inline";
   containerId?: string;
   /**
-   * Inline mode only (ADR 0106): the survey is drawn inside a frame the caller owns, such as a Pop-up. It
+   * Inline mode only (ADR 0107): the survey is drawn inside a frame the caller owns, such as a Pop-up. It
    * draws no card frame (border, rounded corners, card background), no close button, no auto-close bar
    * and timer, no stacked cards and no card logo, and has no inner scroll area: the caller's frame
    * scrolls. It keeps the progress bar, Back, the language switch and the branding as the survey's

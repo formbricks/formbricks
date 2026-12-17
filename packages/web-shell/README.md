@@ -2,7 +2,7 @@
 
 The web shell: the browser part of the Formbricks web SDK, with SDK Core's web build
 (`@formbricks/sdk-core/web`) inside. `pnpm build` runs three passes: the Pop-up's drawing code
-(`dist/popup/index-popup.js`, published as `apps/web/public/js/sdk/web-popup.js`, ADR 0109), then the
+(`dist/popup/index-popup.js`, published as `apps/web/public/js/sdk/web-popup.js`, ADR 0110), then the
 shell `dist/index.umd.cjs`, which inlines its content hash for the `?v=` it loads it with, then the debug
 panel `dist/index-debug.js`. The
 last two are copied to `apps/web/public/js/sdk/web.umd.cjs` and `web-debug.js`. The Formbricks server

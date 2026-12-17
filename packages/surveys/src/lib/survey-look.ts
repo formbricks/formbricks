@@ -27,7 +27,7 @@ export const resolveSurveyLook = ({
   const { resolvedStyling, brandKitCustomCss } = survey;
   const surveyStyling = resolvedStyling ?? styling;
 
-  // A look the caller passes (a Pop-up's kit, ADR 0106) replaces all of the survey's own: its kit's theme
+  // A look the caller passes (a Pop-up's kit, ADR 0107) replaces all of the survey's own: its kit's theme
   // and CSS, and its Survey-level styling and CSS (`customCss.survey`). Only whether the progress bar shows
   // stays the survey's, a setting of the survey rather than of its look.
   if (look) {

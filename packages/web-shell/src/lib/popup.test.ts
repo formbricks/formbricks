@@ -5,7 +5,7 @@ import { createPopupDisplay } from "@/lib/popup";
 import { createFakeRenderer, lastRender, resetPage, settle } from "@/tests/page";
 
 /*
- * The shell's side of a Pop-up (spec 7, ADR 0106): what it builds on the page, how it mounts the survey
+ * The shell's side of a Pop-up (spec 7, ADR 0107): what it builds on the page, how it mounts the survey
  * the Pop-up holds, and what it answers SDK Core. When a Pop-up opens is SDK Core's, tested there.
  */
 
@@ -230,7 +230,7 @@ describe("a Pop-up with a Button", () => {
   });
 });
 
-describe("the Pop-up's drawing code (ADR 0109)", () => {
+describe("the Pop-up's drawing code (ADR 0110)", () => {
   const BUTTON_VIEW = view({ survey: null, sections: [{ ...view().sections[0], items: [] }] });
   const popupScript = (): HTMLScriptElement | null =>
     document.head.querySelector<HTMLScriptElement>("script[src*='/js/sdk/web-popup.js']");

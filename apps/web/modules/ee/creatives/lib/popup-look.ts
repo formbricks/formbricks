@@ -16,7 +16,7 @@ import { type TPopupStyleSource, type TWorkspaceStylingInput, getPopupStyle } fr
  * A Pop-up's look as one computation, shared by the website payload (`popup-delivery.ts`, server) and the
  * editor preview (client), so the Pop-up and the survey inside it look the same on the site as in the
  * preview: the frame and texts from the Pop-up's own kit (`getPopupStyle`), and the kit's theme fitted to
- * what the survey sits on, for the survey inside (ADR 0106).
+ * what the survey sits on, for the survey inside (ADR 0107).
  */
 
 /** What the survey surface reads of a Section: its backgrounds and whether it holds the Survey item. */

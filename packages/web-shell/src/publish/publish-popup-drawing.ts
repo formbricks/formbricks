@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Plugin } from "vite";
 
 /**
- * Publishes the Pop-up's drawing code (ADR 0109) under one fixed name, `/js/sdk/web-popup.js`, and
+ * Publishes the Pop-up's drawing code (ADR 0110) under one fixed name, `/js/sdk/web-popup.js`, and
  * returns its content hash, which the shell's pass inlines and loads as `?v=<hash>`, the survey
  * renderer's pattern. Build-time only.
  *
@@ -13,7 +13,7 @@ import type { Plugin } from "vite";
  * contract only grows (`TPopupDrawing`). A name with the hash in it would 404 for every such shell, and
  * its Pop-ups would silently stop showing until the cache expired. The query moves with the bytes, so a
  * cache keyed by the URL serves a new shell its own file, except an answer an old server gave for the new
- * query during a rolling deploy (ADR 0109).
+ * query during a rolling deploy (ADR 0110).
  */
 
 /** What the drawing pass writes to its own folder under `dist/`, apart from the files copied as they are. */

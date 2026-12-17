@@ -209,8 +209,8 @@ const POPUP_HEADLINE = "Tell us about online banking";
 /**
  * The Pop-up journey: a Pop-up holding an Intercept survey opens on the host page, the survey runs inside
  * it from its first card to its ending, and Esc closes it. Only the current website script draws Pop-ups
- * (the old JS Core never receives them, ADR 0107), so this journey runs on the web shell alone. Its
- * drawing code arrives as a second file (`/js/sdk/web-popup.js`, ADR 0109), loaded under the same
+ * (the old JS Core never receives them, ADR 0108), so this journey runs on the web shell alone. Its
+ * drawing code arrives as a second file (`/js/sdk/web-popup.js`, ADR 0110), loaded under the same
  * customer-style CSP as the feedback button journey.
  */
 test.describe(`Creatives: Pop-up (${WEB_SHELL.name}, ${WEB_SHELL.path})`, () => {
@@ -302,7 +302,7 @@ test.describe(`Creatives: Pop-up (${WEB_SHELL.name}, ${WEB_SHELL.path})`, () => 
 
     const cspConsoleMessages = await collectCspViolations(page);
     const dialog = page.getByRole("dialog", { name: POPUP_HEADLINE });
-    // The survey stays in the page's DOM, a child of the Pop-up's host shown through its slot (ADR 0106).
+    // The survey stays in the page's DOM, a child of the Pop-up's host shown through its slot (ADR 0107).
     const surveyInPopup = page.locator("#formbricks-popup-survey");
 
     await test.step("the Pop-up opens on the host page with the survey's first card inside", async () => {

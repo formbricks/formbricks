@@ -81,7 +81,7 @@ describe("brand kit delete", () => {
       name: "Spare",
       isMultipleKitsAllowed: true,
     });
-    // ADR 0108: the kit is a column of the Pop-up's row; an archived Pop-up still wears it.
+    // ADR 0109: the kit is a column of the Pop-up's row; an archived Pop-up still wears it.
     const popup = await prisma.creative.create({
       data: {
         name: "Beta pop-up",

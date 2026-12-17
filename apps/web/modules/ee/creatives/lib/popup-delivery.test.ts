@@ -8,7 +8,7 @@ import {
 } from "./popup-delivery";
 
 /**
- * What reaches the Targeting list's `data.popups` (ADR 0107), and in what shape: the web shell draws it as
+ * What reaches the Targeting list's `data.popups` (ADR 0108), and in what shape: the web shell draws it as
  * it comes, so the server resolves the look, the images and the labels here.
  */
 

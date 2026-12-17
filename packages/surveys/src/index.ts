@@ -62,7 +62,7 @@ const withCustomCssRelease = (
 export const renderSurvey = (hostProps: SurveyContainerProps) => {
   // The survey's own brand kit look wins over what the host picked from the workspace settings, so a
   // survey on a non-default kit renders right in SDKs that never learned about kits. A `look` the caller
-  // passes (a Pop-up's kit, ADR 0106) wins over both.
+  // passes (a Pop-up's kit, ADR 0107) wins over both.
   const renderProps: SurveyContainerProps = { ...hostProps, ...resolveSurveyLook(hostProps) };
   // render SurveyNew
   // if survey type is link, we don't pass the placement, overlay, clickOutside, onClose

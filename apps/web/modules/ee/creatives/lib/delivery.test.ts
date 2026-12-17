@@ -10,7 +10,7 @@ import { toStoredPopupContent } from "./popup";
 /**
  * What reaches `data.creatives` in `/api/v1/client/{id}/environment` and `/api/v2/client/{id}/targeting`.
  * Every website script released so far draws any creative that is not a feedback button as a banner and
- * knows no Pop-up Destination (ADR 0107), so a Pop-up, and a creative that opens one, must never be there:
+ * knows no Pop-up Destination (ADR 0108), so a Pop-up, and a creative that opens one, must never be there:
  * the query leaves them out, and the payload builder refuses them should a row get through.
  */
 

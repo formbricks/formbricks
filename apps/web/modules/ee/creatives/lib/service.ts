@@ -77,7 +77,7 @@ export const assertCreativeEditable = (
 };
 
 /**
- * A Pop-up created without a kit starts with the Workspace default kit (ADR 0108); it never follows that
+ * A Pop-up created without a kit starts with the Workspace default kit (ADR 0109); it never follows that
  * default afterwards. The operation resolves it before the write, to check the caller may use it; the
  * create resolves it again inside its transaction should a caller not have.
  */

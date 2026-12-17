@@ -11,7 +11,7 @@ export {
   getCountedPage,
 } from "./events";
 export { type TVisitorLanguage, matchLanguage, toLanguageBase, toLanguageKey } from "./language";
-// The Pop-up (ADR 0106, 0107): only the web shell and the editor preview import these. The old script
+// The Pop-up (ADR 0107, 0108): only the web shell and the editor preview import these. The old script
 // must not: its size test checks that the Pop-up's drawing code doesn't reach its bundle.
 export { loadPopupImages } from "./popup-images";
 export {

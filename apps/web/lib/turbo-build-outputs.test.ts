@@ -93,7 +93,7 @@ const BUNDLE_OUTPUTS: Record<string, string[]> = {
     `${PUBLIC_JS_DIR}/fonts/**`,
   ],
   // The web shell, `/js/sdk/web.umd.cjs`, with SDK Core's web build inside (ADR 0072), its debug panel
-  // `web-debug.js`, and the Pop-up's drawing code `web-popup.js` (ADR 0109), neither of which `sdk/web.*`
+  // `web-debug.js`, and the Pop-up's drawing code `web-popup.js` (ADR 0110), neither of which `sdk/web.*`
   // matches.
   "@formbricks/web-shell#build": [
     `${PUBLIC_JS_DIR}/sdk/web.*`,

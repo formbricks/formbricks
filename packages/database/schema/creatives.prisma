@@ -33,7 +33,7 @@ enum CreativeShowOn {
 /// @property content - Per-type JSON (`FeedbackButtonContent` / `BannerContent` / `PopupContent` in the v3 spec), texts keyed by locale code.
 /// @property styling - Per-type JSON (`FeedbackButtonStyling` / `BannerStyling` / `PopupStyling` in the v3 spec). A Pop-up's kit is `brandKitId`, not part of the JSON.
 /// @property survey - The Destination survey, in the same workspace by construction of the composite key. For a Pop-up: the survey its Survey item holds, or the one its Button opens.
-/// @property brandKit - The brand kit a Pop-up wears (ADR 0108); `null` for the other types.
+/// @property brandKit - The brand kit a Pop-up wears (ADR 0109); `null` for the other types.
 /// @property popup - The Pop-up a feedback button or a banner opens, in the same workspace by construction of the composite key.
 /// @property delaySeconds - A Pop-up's delay before it shows; `null` or 0 is none. Pop-ups only.
 /// @property showConditions - Show when (`ZShowConditions`, shared with surveys); null always shows.
@@ -59,7 +59,7 @@ model Creative {
   // while deleting the survey on its own still fails until the creative is unlinked.
   survey             Survey?                 @relation(fields: [surveyId, workspaceId], references: [id, workspaceId], onDelete: NoAction, onUpdate: NoAction)
   linkUrl            String?
-  // ADR 0108: NoAction, so a kit a Pop-up uses cannot be deleted, while an organization delete still
+  // ADR 0109: NoAction, so a kit a Pop-up uses cannot be deleted, while an organization delete still
   // removes the creative through the workspace cascade first.
   brandKit           BrandKit?               @relation(fields: [brandKitId], references: [id], onDelete: NoAction)
   brandKitId         String?

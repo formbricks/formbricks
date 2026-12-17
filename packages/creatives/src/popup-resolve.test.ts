@@ -127,7 +127,7 @@ describe("getPopupView", () => {
     expect(getPopupView(withHeaderItem(BUTTON))).toBeNull();
   });
 
-  // ADR 0107: the whole Pop-up is skipped, never drawn in part, when a newer editor added something.
+  // ADR 0108: the whole Pop-up is skipped, never drawn in part, when a newer editor added something.
   describe("skips the whole Pop-up when it holds something this script doesn't know", () => {
     test("a content item of an unknown type", () => {
       const payload = withHeaderItem({ id: "video", type: "video" } as unknown as TPopupItemPayload);
