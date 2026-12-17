@@ -171,7 +171,7 @@ describe("deleteMembership", () => {
   };
 
   const expectRemainingRolesReadUnderLock = () => {
-    expect(lockUserActiveState).toHaveBeenCalledBefore(prisma.membership.findMany);
+    expect(lockUserActiveState).toHaveBeenCalledBefore(vi.mocked(prisma.membership.findMany));
     expect(prisma.membership.findMany).toHaveBeenCalledWith({
       where: { userId, organizationId: { not: organizationId } },
       select: { role: true },
@@ -182,7 +182,7 @@ describe("deleteMembership", () => {
     const grantAudits = await removeWithRoles("member", ["dashboard_viewer"]);
     expectRemainingRolesReadUnderLock();
     expect(revokeAllUserOAuthGrants).toHaveBeenCalledWith(prisma, userId);
-    expect(revokeAllUserOAuthGrants).toHaveBeenCalledBefore(prisma.membership.delete);
+    expect(revokeAllUserOAuthGrants).toHaveBeenCalledBefore(vi.mocked(prisma.membership.delete));
     expect(finishRevokedMcpGrants).toHaveBeenCalledWith(grantAudits, { actorUserId: ACTOR_ID });
   });
 

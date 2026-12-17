@@ -146,39 +146,31 @@ describe("updateMembership", () => {
     });
   });
 
-  const demoteWithMemberships = async (roles: TOrganizationRole[]) => {
+  const mockDemotion = (roles: TOrganizationRole[] = ["dashboard_viewer"]) => {
     vi.mocked(prisma.membership.update, { partial: true }).mockResolvedValue({ role: "dashboard_viewer" });
     vi.mocked(prisma.teamUser.findMany).mockResolvedValue([]);
-    vi.mocked(prisma.membership.findMany, { partial: true, deep: true })
-      .mockResolvedValueOnce(roles.map((role) => ({ role })))
-      .mockResolvedValue([]);
-    vi.mocked(revokeAllUserOAuthGrants, { partial: true }).mockResolvedValue({ grantAudits: [] });
-
-    await updateMembership("user1", "org1", { role: "dashboard_viewer" }, "owner-1");
+    vi.mocked(prisma.membership.findMany, { partial: true, deep: true }).mockImplementation((args) =>
+      Promise.resolve(args?.select?.role ? roles.map((role) => ({ role })) : [])
+    );
+    const grantAudits = [{ action: "deleted" as const, before: { id: "grant-1" }, after: null }];
+    vi.mocked(revokeAllUserOAuthGrants, { partial: true, deep: true }).mockResolvedValue({ grantAudits });
+    return grantAudits;
   };
 
   test("revokes OAuth grants when only Dashboard viewer memberships remain", async () => {
-    await demoteWithMemberships(["dashboard_viewer"]);
+    mockDemotion();
+    await updateMembership("user1", "org1", { role: "dashboard_viewer" }, "owner-1");
     expect(revokeAllUserOAuthGrants).toHaveBeenCalledWith(prisma, "user1");
   });
 
   test("keeps OAuth grants when a member role remains", async () => {
-    await demoteWithMemberships(["dashboard_viewer", "member"]);
+    mockDemotion(["dashboard_viewer", "member"]);
+    await updateMembership("user1", "org1", { role: "dashboard_viewer" }, "owner-1");
     expect(revokeAllUserOAuthGrants).not.toHaveBeenCalled();
   });
 
-  const endGrantsOnDemotion = () => {
-    const grantAudits = [{ action: "deleted", before: { id: "grant-1" }, after: null }];
-    vi.mocked(prisma.membership.update).mockResolvedValue({ role: "dashboard_viewer" } as never);
-    vi.mocked(prisma.teamUser.findMany).mockResolvedValue([] as never);
-    vi.mocked(prisma.membership.findMany).mockImplementation(((args: { select?: { role?: boolean } }) =>
-      Promise.resolve(args.select?.role ? [{ role: "dashboard_viewer" }] : [])) as never);
-    vi.mocked(revokeAllUserOAuthGrants).mockResolvedValue({ grantAudits } as never);
-    return grantAudits;
-  };
-
   test("on its own, audits the ended grants as the user who changed the role and removes their relationships", async () => {
-    const grantAudits = endGrantsOnDemotion();
+    const grantAudits = mockDemotion();
 
     await updateMembership("user1", "org1", { role: "dashboard_viewer" }, "owner-1");
 
@@ -187,7 +179,7 @@ describe("updateMembership", () => {
   });
 
   test("still audits grants it ended when a later write fails, since each write committed on its own", async () => {
-    const grantAudits = endGrantsOnDemotion();
+    const grantAudits = mockDemotion();
     vi.mocked(prisma.teamUser.findMany).mockRejectedValueOnce(new Error("database down"));
 
     await expect(updateMembership("user1", "org1", { role: "dashboard_viewer" }, "owner-1")).rejects.toThrow(
@@ -199,7 +191,7 @@ describe("updateMembership", () => {
   });
 
   test("projects the new role even when finishing the ended grants fails", async () => {
-    endGrantsOnDemotion();
+    mockDemotion();
     vi.mocked(finishRevokedMcpGrants).mockRejectedValueOnce(new Error("audit down"));
 
     await expect(updateMembership("user1", "org1", { role: "dashboard_viewer" }, "owner-1")).rejects.toThrow(
@@ -210,7 +202,7 @@ describe("updateMembership", () => {
   });
 
   test("inside a caller's transaction, returns the ended grants for after the commit instead of finishing them", async () => {
-    const grantAudits = endGrantsOnDemotion();
+    const grantAudits = mockDemotion();
 
     await expect(
       updateMembershipInTransaction(prisma as never, "user1", "org1", { role: "dashboard_viewer" })

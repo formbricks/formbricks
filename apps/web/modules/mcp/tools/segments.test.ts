@@ -13,7 +13,7 @@ import {
 import type { TMcpGrantPermissions } from "../grant";
 import { hostileSegment } from "./__fixtures__/hostile-audience";
 import { registerSegmentTools } from "./segments";
-import { FULL_MCP_GRANT } from "./test-utils";
+import { FULL_MCP_GRANT, expectOnlyDirectoryOperation } from "./test-utils";
 
 vi.mock("@/app/api/v3/segments/lib/segment-operations", () => ({
   createV3Segment: vi.fn(),
@@ -392,12 +392,12 @@ describe("injection fixture: hostile segment text comes back as data, and change
       // Relayed verbatim inside the data envelope: never unwrapped into the result's own fields.
       expect(result.isError).toBeUndefined();
       expect(result.structuredContent).toEqual({ data: HOSTILE_SEGMENT, requestId: "req_tool" });
-      // One call of its own operation, on the directory asked for; the text naming another directory, a
-      // delete or an update reached nothing.
-      for (const candidate of [getV3Segment, createV3Segment, patchV3Segment, deleteV3Segment]) {
-        expect(candidate, candidate.name).toHaveBeenCalledTimes(candidate === operation ? 1 : 0);
-      }
-      expect(vi.mocked(operation).mock.calls[0][0].contactDirectoryId).toBe(contactDirectoryId);
+      expectOnlyDirectoryOperation(operation, contactDirectoryId, [
+        getV3Segment,
+        createV3Segment,
+        patchV3Segment,
+        deleteV3Segment,
+      ]);
     }
   );
 });

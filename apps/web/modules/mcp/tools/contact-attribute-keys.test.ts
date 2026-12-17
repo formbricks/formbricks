@@ -14,7 +14,7 @@ import type { TMcpGrantPermissions } from "../grant";
 import { hostileKey } from "./__fixtures__/hostile-audience";
 import { registerContactAttributeKeyTools } from "./contact-attribute-keys";
 import { ZMcpContactAttributeKeyOutput } from "./contact-output-schemas";
-import { FULL_MCP_GRANT } from "./test-utils";
+import { FULL_MCP_GRANT, expectOnlyDirectoryOperation } from "./test-utils";
 
 vi.mock("@/app/api/v3/contact-attribute-keys/lib/key-operations", () => ({
   createV3ContactAttributeKey: vi.fn(),
@@ -368,17 +368,12 @@ describe("injection fixture: hostile key text comes back as data, and changes no
       expect(result.isError).toBeUndefined();
       expect(result.structuredContent).toEqual({ data: HOSTILE_KEY, requestId: "req_tool" });
       expect(ZMcpContactAttributeKeyOutput.safeParse(result.structuredContent).success).toBe(true);
-      // One call of its own operation, on the directory asked for; the text naming another directory, a
-      // create or a delete reached nothing.
-      for (const candidate of [
+      expectOnlyDirectoryOperation(operation, contactDirectoryId, [
         getV3ContactAttributeKey,
         createV3ContactAttributeKey,
         patchV3ContactAttributeKey,
         deleteV3ContactAttributeKey,
-      ]) {
-        expect(candidate, candidate.name).toHaveBeenCalledTimes(candidate === operation ? 1 : 0);
-      }
-      expect(vi.mocked(operation).mock.calls[0][0].contactDirectoryId).toBe(contactDirectoryId);
+      ]);
     }
   );
 });
