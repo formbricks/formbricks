@@ -30,6 +30,8 @@ export type TContentListMenuAction = "move_up" | "move_down" | "duplicate" | "de
 export interface TContentListMenuEntry {
   action: TContentListMenuAction;
   disabled?: boolean;
+  /** Why the entry is disabled, shown under its name. A disabled menu entry takes no hover or focus. */
+  reason?: string;
   /** Runs the action; returns the id of the row whose menu button takes focus afterwards, if any. */
   onSelect: () => string | null;
 }
@@ -105,7 +107,14 @@ const ContentListRowMenu = ({
               onSelect={() => {
                 focusAfterClose.current = entry.onSelect();
               }}>
-              {labels[entry.action]}
+              {entry.disabled && entry.reason ? (
+                <span className="flex min-w-0 flex-col">
+                  <span>{labels[entry.action]}</span>
+                  <span className="max-w-56 text-xs font-normal text-slate-500">{entry.reason}</span>
+                </span>
+              ) : (
+                labels[entry.action]
+              )}
             </DropdownMenuItem>
           );
         })}

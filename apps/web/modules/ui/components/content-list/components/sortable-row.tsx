@@ -5,6 +5,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { type ReactNode, createContext, useContext } from "react";
 import { cn } from "@/lib/cn";
+import type { TSortableData } from "../lib/sortable-data";
 
 /** What `useSortable` hands the row's grip. */
 interface TDragHandle {
@@ -21,9 +22,6 @@ export const useDragHandle = (): TDragHandle => {
   if (!handle) throw new Error("useDragHandle must be used inside a SortableRow");
   return handle;
 };
-
-/** What each draggable carries, so collision detection and the drop can tell Sections from items. */
-export type TSortableData = { kind: "section" } | { kind: "item"; sectionId: string };
 
 interface SortableRowProps {
   id: string;

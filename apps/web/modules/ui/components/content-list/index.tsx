@@ -32,9 +32,13 @@ import {
   deleteSection,
   findItemPosition,
   getItemDropTarget,
+  hasSameOrder,
   moveItem,
   moveSection,
+  replayDrop,
 } from "./lib/moves";
+import { type TRowKind, readSortableData } from "./lib/sortable-data";
+import { useDragAccessibility } from "./lib/use-drag-accessibility";
 import type {
   TContentListItemOf,
   TContentListItemType,
@@ -86,7 +90,7 @@ export interface ContentListProps<TSection extends TContentListSection> {
   className?: string;
 }
 
-type TActiveDrag = { id: string; kind: "section" | "item" };
+type TActiveDrag = { id: string; kind: TRowKind };
 
 /**
  * A two-level list of content: Section rows and item rows indented under them, in one frame. Rows open in
@@ -157,12 +161,26 @@ export const ContentList = <TSection extends TContentListSection>({
     });
   };
 
+  // After the delete dialog: wait until it has closed and handed focus back (to a menu button that is
+  // gone), then focus the neighbouring Section's menu. Bounded, in case another dialog stays open.
+  const focusRowMenuAfterDialog = (rowId: string, framesLeft = 30) => {
+    requestAnimationFrame(() => {
+      if (document.querySelector('[role="dialog"]') && framesLeft > 0) {
+        focusRowMenuAfterDialog(rowId, framesLeft - 1);
+        return;
+      }
+      focusRowMenu(rowId);
+    });
+  };
+
   const allRowIds = list.flatMap((section) => [
     ...(renderSectionSettings ? [section.id] : []),
     ...section.items.map((item) => item.id),
   ]);
   const allOpen = allRowIds.length > 0 && allRowIds.every((id) => openSet.has(id));
   const canAddMoreSections = canAddSection(list, limits);
+
+  const neighbourOf = (index: number) => (list[index - 1] ?? list[index + 1])?.id ?? null;
 
   const handleDeleteSection = (sectionId: string): string | null => {
     const index = list.findIndex((section) => section.id === sectionId);
@@ -172,12 +190,11 @@ export const ContentList = <TSection extends TContentListSection>({
       return null;
     }
     commit(deleteSection(list, sectionId));
-    return (list[index - 1] ?? list[index + 1])?.id ?? null;
+    return neighbourOf(index);
   };
 
   const handleDragStart = ({ active }: DragStartEvent) => {
-    const kind = (active.data.current as { kind?: TActiveDrag["kind"] } | undefined)?.kind ?? "item";
-    setActiveDrag({ id: String(active.id), kind });
+    setActiveDrag({ id: String(active.id), kind: readSortableData(active.data)?.kind ?? "item" });
     setDraft(sections);
   };
 
@@ -188,7 +205,7 @@ export const ContentList = <TSection extends TContentListSection>({
 
   const dropTarget = ({ active, over }: DragOverEvent | DragEndEvent, current: readonly TSection[]) => {
     if (!over) return null;
-    const overKind = (over.data.current as { kind?: "item" | "section" } | undefined)?.kind ?? "item";
+    const overKind = readSortableData(over.data)?.kind ?? "item";
     const translated = active.rect.current.translated;
     const placeAfter = !!translated && translated.top > over.rect.top + over.rect.height / 2;
     return getItemDropTarget(current, String(active.id), { id: String(over.id), kind: overKind }, placeAfter);
@@ -221,10 +238,14 @@ export const ContentList = <TSection extends TContentListSection>({
       if (target) next = moveItem(current, activeDrag.id, target.sectionId, target.index, limits);
     }
     endDrag();
-    if (next !== sections) onChange([...next]);
+    // The drag ran on a copy of the list taken when it started; replay where the row ended up onto the
+    // list as it is now, and say nothing when it ends where it started.
+    const replayed = replayDrop(sections, next, activeDrag.id, limits);
+    if (!hasSameOrder(replayed, sections)) commit(replayed);
   };
 
   const pendingSection = list.find((section) => section.id === sectionToDelete);
+  const dragAccessibility = useDragAccessibility(list, sectionLabel, itemTypes);
 
   return (
     <div ref={rootRef} className={cn("space-y-3", className)}>
@@ -237,7 +258,8 @@ export const ContentList = <TSection extends TContentListSection>({
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
-        onDragCancel={endDrag}>
+        onDragCancel={endDrag}
+        accessibility={dragAccessibility}>
         <SortableContext items={list.map((section) => section.id)} strategy={verticalListSortingStrategy}>
           <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-xs [&>*:first-child]:rounded-t-xl [&>*:last-child]:rounded-b-xl">
             {list.map((section, index) => (
@@ -316,7 +338,11 @@ export const ContentList = <TSection extends TContentListSection>({
         buttonText={t("common.content_list.delete_section")}
         buttonVariant="destructive"
         onConfirm={() => {
-          if (pendingSection) commit(deleteSection(list, pendingSection.id));
+          if (pendingSection) {
+            const neighbour = neighbourOf(list.indexOf(pendingSection));
+            commit(deleteSection(list, pendingSection.id));
+            if (neighbour) focusRowMenuAfterDialog(neighbour);
+          }
           setSectionToDelete(null);
         }}
       />

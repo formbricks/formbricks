@@ -4,6 +4,7 @@ import {
   addItem,
   addSection,
   canDeleteSection,
+  canDuplicateItem,
   canMoveItemByStep,
   deleteItem,
   deleteSection,
@@ -11,10 +12,12 @@ import {
   duplicateSection,
   getItemDropTarget,
   getPresentOnceTypes,
+  hasSameOrder,
   moveItem,
   moveItemByStep,
   moveSection,
   moveSectionByStep,
+  replayDrop,
 } from "./moves";
 
 type TItem = { id: string; type: string; text?: { value: string } };
@@ -95,8 +98,22 @@ describe("moveItemByStep", () => {
     expect(moveItemByStep(last, "d", "down")).toBe(last);
   });
 
+  test("Move up on a Section's first item goes into an empty Section above", () => {
+    const sections: TSection[] = [
+      { id: "s1", background: "none", items: [item("a")] },
+      { id: "s2", background: "none", items: [] },
+      { id: "s3", background: "none", items: [item("b")] },
+    ];
+    expect(ids(moveItemByStep(sections, "b", "up"))).toEqual(["s1:a", "s2:b", "s3:"]);
+  });
+
   test("does not cross into a full Section", () => {
-    expect(canMoveItemByStep(makeSections(), "c", "down", { maxItemsPerSection: 1 })).toBe(false);
+    const sections = makeSections();
+    expect(canMoveItemByStep(sections, "c", "down", { maxItemsPerSection: 1 })).toBe(false);
+    // Move up from s2 is blocked while s1 holds its maximum of three.
+    expect(canMoveItemByStep(sections, "d", "up", { maxItemsPerSection: 3 })).toBe(false);
+    expect(moveItemByStep(sections, "d", "up", { maxItemsPerSection: 3 })).toBe(sections);
+    expect(canMoveItemByStep(sections, "d", "up", { maxItemsPerSection: 4 })).toBe(true);
   });
 });
 
@@ -131,6 +148,19 @@ describe("duplicate", () => {
     expect(next[0].items[2]).toEqual({ id: "new1", type: "text", text: { value: "b" } });
     // A deep copy: editing the copy leaves the original alone.
     expect(next[0].items[2].text).not.toBe(next[0].items[1].text);
+  });
+
+  test("an item is not copied into a full Section", () => {
+    const sections = makeSections();
+    expect(canDuplicateItem(sections, "b", ONCE, { maxItemsPerSection: 3 })).toBe(false);
+    expect(duplicateItem(sections, "b", counter(), ONCE, { maxItemsPerSection: 3 })).toBe(sections);
+    expect(canDuplicateItem(sections, "b", ONCE, { maxItemsPerSection: 4 })).toBe(true);
+  });
+
+  test("a Section is not copied past the Section limit", () => {
+    const sections = makeSections();
+    expect(duplicateSection(sections, "s1", counter(), ONCE, { maxSections: 3 })).toBe(sections);
+    expect(duplicateSection(sections, "s1", counter(), ONCE, { maxSections: 4 })).toHaveLength(4);
   });
 
   test("an item that exists only once is not copied", () => {
@@ -200,4 +230,35 @@ describe("getItemDropTarget", () => {
 
 test("getPresentOnceTypes lists once-only types already in the list", () => {
   expect([...getPresentOnceTypes(makeSections(), new Set(["survey", "button"]))]).toEqual(["survey"]);
+});
+
+describe("after a drag", () => {
+  test("hasSameOrder compares Section ids and each Section's item ids, not identity", () => {
+    expect(hasSameOrder(makeSections(), makeSections())).toBe(true);
+    expect(hasSameOrder(makeSections(), moveItem(makeSections(), "a", "s1", 1))).toBe(false);
+    expect(hasSameOrder(makeSections(), moveItem(makeSections(), "c", "s2", 0))).toBe(false);
+    expect(hasSameOrder(makeSections(), moveSection(makeSections(), "s1", 1))).toBe(false);
+  });
+
+  test("replayDrop applies where the row ended up to the list as it is now", () => {
+    const atStart = makeSections();
+    const dropped = moveItem(atStart, "a", "s3", 0);
+    // Meanwhile the caller edited the list: b's text changed.
+    const now = makeSections();
+    now[0].items[1] = { ...now[0].items[1], text: { value: "edited" } };
+    const replayed = replayDrop(now, dropped, "a");
+    expect(ids(replayed)).toEqual(["s1:bc", "s2:d", "s3:a"]);
+    expect(replayed[0].items[0].text).toEqual({ value: "edited" });
+    expect(ids(replayDrop(makeSections(), moveSection(atStart, "s3", 0), "s3"))).toEqual([
+      "s3:",
+      "s1:abc",
+      "s2:d",
+    ]);
+  });
+
+  test("replayDrop returns the list itself when the row ends where it started", () => {
+    const now = makeSections();
+    expect(replayDrop(now, makeSections(), "b")).toBe(now);
+    expect(replayDrop(now, makeSections(), "s2")).toBe(now);
+  });
 });

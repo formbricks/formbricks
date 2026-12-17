@@ -27,8 +27,11 @@ export const findItemPosition = <TSection extends TContentListSection>(
   return null;
 };
 
-const isFull = (section: TContentListSection, limits: TContentListLimits | undefined): boolean =>
-  limits?.maxItemsPerSection !== undefined && section.items.length >= limits.maxItemsPerSection;
+/** The Section holds as many items as the limit allows. */
+export const isSectionFull = (
+  section: TContentListSection,
+  limits: TContentListLimits | undefined
+): boolean => limits?.maxItemsPerSection !== undefined && section.items.length >= limits.maxItemsPerSection;
 
 const withItems = <TSection extends TContentListSection>(
   section: TSection,
@@ -51,7 +54,7 @@ export const moveItem = <TSection extends TContentListSection>(
   const toSectionIndex = sections.findIndex((section) => section.id === toSectionId);
   if (!from || toSectionIndex === -1) return sections;
   const crossing = from.sectionIndex !== toSectionIndex;
-  if (crossing && isFull(sections[toSectionIndex], limits)) return sections;
+  if (crossing && isSectionFull(sections[toSectionIndex], limits)) return sections;
 
   const item = sections[from.sectionIndex].items[from.itemIndex];
   const next = sections.map((section) => withItems(section, [...section.items]));
@@ -77,13 +80,13 @@ const stepTarget = <TSection extends TContentListSection>(
     if (from.itemIndex > 0) return { sectionId: section.id, index: from.itemIndex - 1 };
     // The first item of a Section goes to the end of the Section above.
     const above = sections[from.sectionIndex - 1];
-    if (!above || isFull(above, limits)) return null;
+    if (!above || isSectionFull(above, limits)) return null;
     return { sectionId: above.id, index: above.items.length };
   }
   if (from.itemIndex < section.items.length - 1) return { sectionId: section.id, index: from.itemIndex + 1 };
   // The last item of a Section goes to the start of the Section below.
   const below = sections[from.sectionIndex + 1];
-  if (!below || isFull(below, limits)) return null;
+  if (!below || isSectionFull(below, limits)) return null;
   return { sectionId: below.id, index: 0 };
 };
 
@@ -148,7 +151,7 @@ export const addItem = <TSection extends TContentListSection>(
   limits?: TContentListLimits
 ): readonly TSection[] => {
   const index = sections.findIndex((section) => section.id === sectionId);
-  if (index === -1 || isFull(sections[index], limits)) return sections;
+  if (index === -1 || isSectionFull(sections[index], limits)) return sections;
   return sections.map((section, i) => (i === index ? withItems(section, [...section.items, item]) : section));
 };
 
@@ -175,7 +178,7 @@ export const canDuplicateItem = <TSection extends TContentListSection>(
   const at = findItemPosition(sections, itemId);
   if (!at) return false;
   const section = sections[at.sectionIndex];
-  return !onceTypes.has(section.items[at.itemIndex].type) && !isFull(section, limits);
+  return !onceTypes.has(section.items[at.itemIndex].type) && !isSectionFull(section, limits);
 };
 
 /** Puts a copy with a new id right after the item. A type that exists only once is never copied. */
@@ -287,4 +290,32 @@ export const getItemDropTarget = <TSection extends TContentListSection>(
   const sectionId = sections[at.sectionIndex].id;
   if (at.sectionIndex === from.sectionIndex) return { sectionId, index: at.itemIndex };
   return { sectionId, index: at.itemIndex + (placeAfter ? 1 : 0) };
+};
+
+/** Both lists hold the same Sections in the same order, each with the same items in the same order. */
+export const hasSameOrder = (a: readonly TContentListSection[], b: readonly TContentListSection[]): boolean =>
+  a.length === b.length &&
+  a.every(
+    (section, i) =>
+      section.id === b[i].id &&
+      section.items.length === b[i].items.length &&
+      section.items.every((item, j) => item.id === b[i].items[j].id)
+  );
+
+/**
+ * Replays where a drag left a row onto `sections`, the list as it is now: the drag ran on a copy taken
+ * when it started, and the caller may have changed the list since. Returns `sections` itself when the
+ * row ends where it already is, or when its place no longer exists.
+ */
+export const replayDrop = <TSection extends TContentListSection>(
+  sections: readonly TSection[],
+  dropped: readonly TSection[],
+  rowId: string,
+  limits?: TContentListLimits
+): readonly TSection[] => {
+  const sectionIndex = dropped.findIndex((section) => section.id === rowId);
+  if (sectionIndex !== -1) return moveSection(sections, rowId, sectionIndex);
+  const at = findItemPosition(dropped, rowId);
+  if (!at) return sections;
+  return moveItem(sections, rowId, dropped[at.sectionIndex].id, at.itemIndex, limits);
 };

@@ -5,6 +5,7 @@ import { LockIcon, PlusIcon, RectangleHorizontalIcon, SquareIcon } from "lucide-
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionMenuButton } from "@/modules/ui/components/action-menu-button";
+import { Button } from "@/modules/ui/components/button";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import {
   addItem,
@@ -17,6 +18,7 @@ import {
   duplicateItem,
   duplicateSection,
   getPresentOnceTypes,
+  isSectionFull,
   moveItemByStep,
   moveSectionByStep,
 } from "../lib/moves";
@@ -79,8 +81,8 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
   const typesByType = new Map(itemTypes.map((itemType) => [itemType.type, itemType]));
   const onceTypes = new Set(itemTypes.filter((itemType) => itemType.once).map((itemType) => itemType.type));
   const presentOnce = getPresentOnceTypes(list, onceTypes);
-  const isFull =
-    limits?.maxItemsPerSection !== undefined && section.items.length >= limits.maxItemsPerSection;
+  const isFull = isSectionFull(section, limits);
+  const sectionFullReason = t("common.content_list.section_full", { max: limits?.maxItemsPerSection });
 
   const sectionMenu: TContentListMenuEntry[] = [
     {
@@ -102,6 +104,7 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
     {
       action: "duplicate",
       disabled: !canAddSection(list, limits),
+      reason: t("common.content_list.sections_full", { max: limits?.maxSections }),
       onSelect: () => {
         commit(duplicateSection(list, section.id, createId, onceTypes, limits));
         return section.id;
@@ -110,6 +113,7 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
     {
       action: "delete",
       disabled: !canDeleteSection(list),
+      reason: t("common.content_list.last_section"),
       onSelect: () => onDeleteSection(section.id),
     },
   ];
@@ -138,6 +142,7 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
           {
             action: "duplicate" as const,
             disabled: !canDuplicateItem(list, item.id, onceTypes, limits),
+            reason: sectionFullReason,
             onSelect: () => {
               commit(duplicateItem(list, item.id, createId, onceTypes, limits));
               return item.id;
@@ -156,8 +161,7 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
 
   const addMenuItems = itemTypes.map((itemType) => {
     const alreadyThere = itemType.once === true && presentOnce.has(itemType.type);
-    const reason =
-      itemType.disabledReason ?? (alreadyThere ? t("common.content_list.already_in_list") : undefined);
+    const reason = itemType.disabledReason ?? (alreadyThere ? t("common.content_list.only_once") : undefined);
     const Icon = itemType.icon;
     return {
       id: itemType.type,
@@ -218,20 +222,24 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
       )}
 
       <div className="py-2 pr-3 pl-11">
-        <TooltipRenderer
-          shouldRender={isFull}
-          triggerClass="inline-flex"
-          tooltipContent={t("common.content_list.section_full", { max: limits?.maxItemsPerSection })}>
+        {isFull ? (
+          // Locked, not disabled: it keeps its focus, so keyboard users reach the reason in the tooltip.
+          <TooltipRenderer triggerClass="inline-flex" tooltipContent={sectionFullReason}>
+            <Button type="button" variant="secondary" size="sm" aria-disabled="true">
+              <LockIcon aria-hidden="true" />
+              {t("common.content_list.add_content")}
+            </Button>
+          </TooltipRenderer>
+        ) : (
           <ActionMenuButton
             label={t("common.content_list.add_content")}
-            icon={isFull ? <LockIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
+            icon={<PlusIcon aria-hidden="true" />}
             items={addMenuItems}
             variant="secondary"
             size="sm"
             align="start"
-            disabled={isFull}
           />
-        </TooltipRenderer>
+        )}
       </div>
     </SortableRow>
   );
