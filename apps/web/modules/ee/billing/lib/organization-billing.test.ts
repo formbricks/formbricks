@@ -4087,18 +4087,13 @@ describe("organization-billing", () => {
 
       await syncOrganizationBillingFromStripe("org_1", { id: "evt_1", created: 1739923300 });
 
-      if (!expectedEvent) {
-        expect(mocks.capturePostHogEvent).not.toHaveBeenCalled();
-        return;
-      }
-
-      expect(mocks.capturePostHogEvent).toHaveBeenCalledTimes(1);
-      expect(mocks.capturePostHogEvent).toHaveBeenCalledWith(
+      const expectedCall = [
         "owner_1",
         expectedEvent,
         expect.objectContaining({ organization_id: "org_1", plan: expectedPlan }),
-        { organizationId: "org_1" }
-      );
+        { organizationId: "org_1" },
+      ];
+      expect(mocks.capturePostHogEvent.mock.calls).toEqual(expectedEvent ? [expectedCall] : []);
     });
 
     test("refreshes the PostHog organization group's plan facts on every sync", async () => {

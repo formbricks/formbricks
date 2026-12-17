@@ -13,8 +13,8 @@ const dirOf = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const FILE = "src/no-conditional-expect.test.ts";
 
 // Workspaces across the library, react and untyped tiers, and apps/web, which still sits on the
-// backlog as a guard that its "off" stays until its own pieces land. Its probe sits in modules/, which
-// no piece has turned on yet; scripts/no-conditional-expect-web-lint.test.ts covers its paths.
+// backlog as a guard that its "off" stays until its own pieces land. Its probe sits in modules/survey/,
+// where the rule is still off. scripts/no-conditional-expect-web-lint.test.ts checks the rollout.
 const cases: Record<string, { dir: string; file?: string; severity: "error" | undefined }> = {
   "packages/cache": { dir: dirOf("../packages/cache/"), severity: "error" },
   "packages/storage": { dir: dirOf("../packages/storage/"), severity: "error" },
