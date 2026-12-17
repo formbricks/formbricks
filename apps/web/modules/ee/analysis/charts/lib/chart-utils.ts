@@ -605,25 +605,51 @@ export const shouldRotateCategoryLabels = (categoryCount: number, chartWidth?: n
   return band - AXIS_LABEL_GAP < X_AXIS_MIN_WRAP_WIDTH;
 };
 
-/** `text` with each word wider than `cap` characters cut to fit, ending in the mark. */
+/** The breakable pieces of a word: a browser wraps after a hyphen, so "Two-factor" is "Two-", "factor". */
+const wordPieces = (word: string): string[] => word.split(/(?<=-)(?=.)/);
+
+/** `text` with each piece of a word wider than `cap` characters cut to fit, ending in the mark. */
 const clampWords = (text: string, cap: number): string =>
   text
     .split(" ")
-    .map((word) => (word.length > cap ? word.slice(0, Math.max(1, cap - ELLIPSIS.length)) + ELLIPSIS : word))
+    .map((word) =>
+      wordPieces(word)
+        .map((piece) =>
+          piece.length > cap ? piece.slice(0, Math.max(1, cap - ELLIPSIS.length)) + ELLIPSIS : piece
+        )
+        .join("")
+    )
     .join(" ");
 
-/** Lines `text` takes when wrapped greedily at words, `cap` characters to a line. */
+/** Lines `text` takes when wrapped greedily at spaces and after hyphens, `cap` characters to a line. */
 const countWrappedLines = (text: string, cap: number): number => {
   let lines = 1;
   let used = 0;
-  for (const word of text.split(" ")) {
-    if (used === 0) used = word.length;
-    else if (used + 1 + word.length > cap) {
-      lines += 1;
-      used = word.length;
-    } else used += 1 + word.length;
-  }
+  text.split(" ").forEach((word) => {
+    wordPieces(word).forEach((piece, pieceIndex) => {
+      // A space only separates words; the pieces of one word join directly.
+      const gap = used > 0 && pieceIndex === 0 ? 1 : 0;
+      if (used > 0 && used + gap + piece.length > cap) {
+        lines += 1;
+        used = piece.length;
+      } else used += gap + piece.length;
+    });
+  });
   return lines;
+};
+
+/** A "Topic › Subtopic" label with the end of its topic cut until `fits`, the subtopic whole. */
+const fitTopicPath = (label: string, cap: number, fits: (text: string) => boolean): string | undefined => {
+  const at = label.indexOf(TOPIC_PATH_SEPARATOR);
+  if (at <= 0) return undefined;
+  const tail = clampWords(label.slice(at), cap);
+  for (let kept = at - 1; kept >= 1; kept--) {
+    const head = clampWords(label.slice(0, kept).trimEnd(), cap);
+    // A word already cut to the slot carries the mark; a second would read as two.
+    const candidate = (head.endsWith(ELLIPSIS) ? head : head + ELLIPSIS) + tail;
+    if (fits(candidate)) return candidate;
+  }
+  return undefined;
 };
 
 /**
@@ -639,16 +665,11 @@ export const fitWrappedLabel = (label: string, boxWidth: number, lines: number):
   const clamped = clampWords(label, cap);
   if (fits(clamped)) return clamped;
 
-  const at = label.indexOf(TOPIC_PATH_SEPARATOR);
-  if (at > 0) {
-    const tail = clampWords(label.slice(at), cap);
-    for (let kept = at - 1; kept >= 1; kept--) {
-      const candidate = clampWords(label.slice(0, kept).trimEnd(), cap) + ELLIPSIS + tail;
-      if (fits(candidate)) return candidate;
-    }
-  }
+  const pathFit = fitTopicPath(label, cap, fits);
+  if (pathFit) return pathFit;
   for (let kept = clamped.length - 1; kept >= 1; kept--) {
-    const candidate = clamped.slice(0, kept).trimEnd() + ELLIPSIS;
+    const head = clamped.slice(0, kept).trimEnd();
+    const candidate = head.endsWith(ELLIPSIS) ? head : head + ELLIPSIS;
     if (fits(candidate)) return candidate;
   }
   return clamped.slice(0, 1) + ELLIPSIS;

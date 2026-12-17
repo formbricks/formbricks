@@ -882,6 +882,16 @@ describe("fitWrappedLabel", () => {
     expect(countLines(cut)).toBeLessThanOrEqual(3);
   });
 
+  test("does not double the mark when the cut lands inside an over-wide word", () => {
+    for (const label of [
+      "Integrations and third-party integrations › Webhooks",
+      "Sign-in › Two-factor authentication",
+      "Extraordinarily long single word that cannot ever fit here",
+    ]) {
+      expect(fitWrappedLabel(label, SLOT, 3)).not.toContain("……");
+    }
+  });
+
   test("cuts an ordinary label that overflows from its end", () => {
     const cut = fitWrappedLabel("one two three four five six seven eight nine ten", SLOT, 2);
 
