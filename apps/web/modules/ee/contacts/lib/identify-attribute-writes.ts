@@ -106,22 +106,25 @@ export const createIdentifyAttributeWriter = ({
   ): Promise<T> => {
     const attempt = (retrying: boolean) => {
       const limits = retrying ? IDENTIFY_RETRY_LIMITS : IDENTIFY_ATTEMPT_LIMITS;
-      return prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`
+      return prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`
           SELECT set_config('lock_timeout', ${limits.lock}, true),
                  set_config('statement_timeout', ${limits.statement}, true)
         `;
-        if (!(await lockWorkspaceDirectory(tx, workspaceId, directoryId))) {
-          throw new ContactDirectoryMissingError();
-        }
-        const [contact] = await tx.$queryRaw<{ id: string }[]>`
+          if (!(await lockWorkspaceDirectory(tx, workspaceId, directoryId))) {
+            throw new ContactDirectoryMissingError();
+          }
+          const [contact] = await tx.$queryRaw<{ id: string }[]>`
           SELECT "id" FROM "Contact"
           WHERE "id" = ${contactId} AND "directoryId" = ${directoryId}
           FOR SHARE
         `;
-        if (!contact) throw new ResourceNotFoundError("contact", contactId);
-        return write(tx, retrying);
-      });
+          if (!contact) throw new ResourceNotFoundError("contact", contactId);
+          return write(tx, retrying);
+        },
+        retrying ? { isolationLevel: "ReadCommitted" } : undefined
+      );
     };
 
     try {
