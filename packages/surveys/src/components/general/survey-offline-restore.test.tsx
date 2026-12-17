@@ -5,13 +5,13 @@ import { ApiClient } from "@/lib/api-client";
 import { addPendingResponse, countPendingResponsesStrict } from "@/lib/offline-storage";
 import { serializeSurveyState } from "@/lib/response-payload";
 import { SurveyState } from "@/lib/survey-state";
-import { buildSurvey, i18n, renderSurvey } from "./__fixtures__/rendered-survey";
+import { buildSurvey, i18n, renderSurvey, screen } from "./__fixtures__/rendered-survey";
 
 const survey = buildSurvey({
   elements: [{ id: "reason", type: "openText", headline: i18n("Why?"), inputType: "text" }],
 });
 
-const mountSurvey = () => {
+const mountSurvey = async () => {
   vi.spyOn(ApiClient.prototype, "createDisplay").mockResolvedValue({ ok: true, data: { id: "display" } });
   const onDisplayCreated = vi.fn();
   renderSurvey(survey, {
@@ -21,7 +21,8 @@ const mountSurvey = () => {
     workspaceId: "ws1234567890123456789012",
     onDisplayCreated,
   });
-  return onDisplayCreated;
+  await waitFor(() => expect(onDisplayCreated).toHaveBeenCalledOnce());
+  return screen.getByRole<HTMLInputElement>("textbox", { name: "Why?" });
 };
 
 afterEach(async () => {
@@ -60,15 +61,16 @@ test("a failed progress read still creates a display and syncs the queued answer
     return tx;
   });
 
-  const onDisplayCreated = mountSurvey();
-  await waitFor(() => expect(onDisplayCreated).toHaveBeenCalledOnce());
+  const field = await mountSurvey();
+  // A queued answer belongs to the previous response, never to the new respondent's form.
+  expect(field.value).toBe("");
   await waitFor(() => expect(createResponse).toHaveBeenCalledWith(expect.objectContaining({ data })));
   await waitFor(async () => expect(await countPendingResponsesStrict(survey.id)).toBe(0));
 });
 
 test("a survey without saved progress creates a display", async () => {
-  const onDisplayCreated = mountSurvey();
-  await waitFor(() => expect(onDisplayCreated).toHaveBeenCalledOnce());
+  const field = await mountSurvey();
+  expect(field.disabled).toBe(false);
 });
 
 test("a failed database open still creates a display", async () => {
@@ -79,6 +81,6 @@ test("a failed database open still creates a display", async () => {
     return request;
   });
 
-  const onDisplayCreated = mountSurvey();
-  await waitFor(() => expect(onDisplayCreated).toHaveBeenCalledOnce());
+  const field = await mountSurvey();
+  expect(field.disabled).toBe(false);
 });
