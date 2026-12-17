@@ -3585,6 +3585,7 @@
       "remove_all_filters_question": "すべてのフィルターを削除しますか？",
       "reset_all_filters": "すべてのフィルターをリセット",
       "save_as_new_segment": "新しいセグメントとして保存",
+      "save_as_new_segment_locked_hint": "ルールに閲覧権限のないアンケートが使われているため、新しいセグメントとして保存できません。",
       "save_segment_changes_before_saving": "アンケートを保存する前に、「対象者」でセグメントの変更を保存またはキャンセルしてください。",
       "save_your_filters_as_a_segment_to_use_it_in_other_surveys": "フィルターをセグメントとして保存すると、他のアンケートでも使えます",
       "search_segments": "セグメントを検索",

@@ -3585,6 +3585,7 @@
       "remove_all_filters_question": "¿Eliminar todos los filtros?",
       "reset_all_filters": "Restablecer todos los filtros",
       "save_as_new_segment": "Guardar como nuevo segmento",
+      "save_as_new_segment_locked_hint": "Una regla utiliza encuestas que no puedes ver, por lo que no puedes guardar esto como un segmento nuevo.",
       "save_segment_changes_before_saving": "Guarda o cancela los cambios de tu segmento en Público objetivo antes de guardar la encuesta.",
       "save_your_filters_as_a_segment_to_use_it_in_other_surveys": "Guarda tus filtros como un segmento para usarlo en otras encuestas",
       "search_segments": "Buscar segmentos",

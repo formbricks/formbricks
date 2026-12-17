@@ -3453,6 +3453,7 @@ checksums:
     workspace/segments/remove_all_filters_question: da2fb1c95894da4a59e4c82be7875f41
     workspace/segments/reset_all_filters: 0de0d7962a1179fac358cb1cf9546df3
     workspace/segments/save_as_new_segment: d9d42bdeabf936d4ec97325dbdca0012
+    workspace/segments/save_as_new_segment_locked_hint: 3b1c8ff2666f952d6c150a306db9719a
     workspace/segments/save_segment_changes_before_saving: 1566e598c9c0bac179f96e2aab8b8eb3
     workspace/segments/save_your_filters_as_a_segment_to_use_it_in_other_surveys: b0c5643248e21a485984b82700bc0c3e
     workspace/segments/search_segments: 2d59e7e5e11d8ed41047eb62e3b7f534

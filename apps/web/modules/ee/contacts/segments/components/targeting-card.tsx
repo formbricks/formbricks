@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ChevronDownIcon, ChevronUpIcon, PencilIcon, UsersIcon } from "lucide-react";
+import { AlertCircle, ChevronDownIcon, ChevronUpIcon, LockIcon, PencilIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
@@ -41,6 +41,7 @@ import { LoadSegmentModal } from "@/modules/ui/components/load-segment-modal";
 import { SaveAsNewSegmentModal } from "@/modules/ui/components/save-as-new-segment-modal";
 import { SegmentTitle } from "@/modules/ui/components/segment-title";
 import { TargetingIndicator } from "@/modules/ui/components/targeting-indicator";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { AddFilterModal } from "./add-filter-modal";
 import { SegmentEditor } from "./segment-editor";
 
@@ -94,6 +95,7 @@ export function TargetingCard({
   const { workspace } = useWorkspace();
   const workspaceBasePath = `/workspaces/${workspace?.id}`;
   const [segment, setSegment] = useState<TSegment | null>(localSurvey.segment);
+  const hasLockedRule = hasLockedSurveyInteractionRule(segment?.filters ?? []);
 
   const [addFilterModalOpen, setAddFilterModalOpen] = useState(false);
   const [saveAsNewSegmentModalOpen, setSaveAsNewSegmentModalOpen] = useState(false);
@@ -448,17 +450,22 @@ export function TargetingCard({
           )}
 
           {isSegmentEditorOpen && Boolean(segment?.filters.length) ? (
-            <Button
-              className="flex items-center gap-2"
-              // ENG-7539: a locked rule would lose the surveys the viewer can't see in a new segment.
-              disabled={hasLockedSurveyInteractionRule(segment?.filters ?? [])}
-              onClick={() => {
-                setSaveAsNewSegmentModalOpen(true);
-              }}
-              size="sm"
-              variant="secondary">
-              {t("workspace.segments.save_as_new_segment")}
-            </Button>
+            // ENG-7539: a locked rule would lose the surveys the viewer can't see in a new segment.
+            <TooltipRenderer
+              shouldRender={hasLockedRule}
+              tooltipContent={t("workspace.segments.save_as_new_segment_locked_hint")}>
+              <Button
+                className="flex items-center gap-2"
+                disabled={hasLockedRule}
+                onClick={() => {
+                  setSaveAsNewSegmentModalOpen(true);
+                }}
+                size="sm"
+                variant="secondary">
+                {hasLockedRule ? <LockIcon className="size-4" aria-hidden="true" /> : null}
+                {t("workspace.segments.save_as_new_segment")}
+              </Button>
+            </TooltipRenderer>
           ) : null}
 
           <AlertDialog

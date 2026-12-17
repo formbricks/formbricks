@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useSegmentFilterSurveys } from "../hooks/use-segment-editor-options";
 import {
   SegmentFilterItemConnector,
@@ -232,6 +233,14 @@ export function SurveyInteractionFilter({
           </SelectContent>
         </Select>
 
+        {isLocked ? (
+          // ENG-7539: the reason the rule's controls are disabled, as the lock icon's tooltip (UI rules).
+          <TooltipRenderer tooltipContent={t("workspace.segments.locked_rule_hint")} focusableTrigger>
+            <LockIcon className="size-4 shrink-0 text-slate-500" aria-hidden="true" />
+            <span className="sr-only">{t("workspace.segments.locked_rule_hint")}</span>
+          </TooltipRenderer>
+        ) : null}
+
         <SegmentFilterItemContextMenu
           filterId={resource.id}
           onAddFilterBelow={onAddFilterBelow}
@@ -271,9 +280,6 @@ export function SurveyInteractionFilter({
             <p className="text-xs text-slate-500">
               {t("workspace.segments.locked_rule_more_hidden_surveys", { count: hiddenSurveyCount })}
             </p>
-          ) : null}
-          {isLocked ? (
-            <p className="text-xs text-slate-500">{t("workspace.segments.locked_rule_hint")}</p>
           ) : null}
           {needsSurveySelection ? (
             <p className="text-xs text-red-500">{t("workspace.segments.select_at_least_one_survey")}</p>

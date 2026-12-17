@@ -3585,6 +3585,7 @@
       "remove_all_filters_question": "Alle Filter entfernen?",
       "reset_all_filters": "Alle Filter zurücksetzen",
       "save_as_new_segment": "Als neues Segment speichern",
+      "save_as_new_segment_locked_hint": "Eine Regel verwendet Umfragen, die du nicht sehen kannst. Deshalb kannst du dies nicht als neues Segment speichern.",
       "save_segment_changes_before_saving": "Speichere oder verwirf deine Segmentänderungen unter „Zielgruppe“, bevor du die Umfrage speicherst.",
       "save_your_filters_as_a_segment_to_use_it_in_other_surveys": "Speichere deine Filter als Segment, um es in anderen Umfragen zu verwenden",
       "search_segments": "Segmente durchsuchen",

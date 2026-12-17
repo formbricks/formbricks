@@ -3585,6 +3585,7 @@
       "remove_all_filters_question": "Tüm filtreler kaldırılsın mı?",
       "reset_all_filters": "Tüm filtreleri sıfırla",
       "save_as_new_segment": "Yeni segment olarak kaydet",
+      "save_as_new_segment_locked_hint": "Bir kural, göremediğin anketleri kullandığı için bunu yeni bir segment olarak kaydedemezsin.",
       "save_segment_changes_before_saving": "Anketi kaydetmeden önce Hedef kitle bölümündeki segment değişikliklerini kaydet veya iptal et.",
       "save_your_filters_as_a_segment_to_use_it_in_other_surveys": "Diğer anketlerde kullanmak için filtrelerini segment olarak kaydet",
       "search_segments": "Segmentlerde ara",

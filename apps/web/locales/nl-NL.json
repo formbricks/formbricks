@@ -3585,6 +3585,7 @@
       "remove_all_filters_question": "Alle filters verwijderen?",
       "reset_all_filters": "Reset alle filters",
       "save_as_new_segment": "Opslaan als nieuw segment",
+      "save_as_new_segment_locked_hint": "Een regel gebruikt enquêtes die je niet kunt bekijken. Daarom kun je dit niet opslaan als een nieuw segment.",
       "save_segment_changes_before_saving": "Sla je segmentwijzigingen onder Doelgroep op of annuleer ze voordat je de enquête opslaat.",
       "save_your_filters_as_a_segment_to_use_it_in_other_surveys": "Sla je filters op als segment om ze in andere enquêtes te gebruiken",
       "search_segments": "Segmenten zoeken",
