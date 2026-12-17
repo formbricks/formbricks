@@ -11,8 +11,8 @@ type TFetchClientMetadataResource = CimdOptions["fetchClientMetadataResource"];
 /**
  * Options for the `@better-auth/cimd` client discovery that lets MCP clients identify with a Client ID
  * Metadata Document instead of registering through DCR (ENG-2395). Used only by `createMcpCimdPlugin`
- * below, which tests compose with an in-process transport. Production passes the Node transport from `@better-auth/cimd/node`; no other transport may
- * be used for a fetch of client-supplied URLs, because resolving the host once, refusing every
+ * below, which tests compose with an in-process transport. Production passes the Node transport from
+ * `@better-auth/cimd/node`; no other transport may be used for a fetch of client-supplied URLs, because resolving the host once, refusing every
  * non-public address, pinning the connection and refusing redirects cannot be done by wrapping `fetch`
  * (the plugin's own warning on `CimdOptions.fetchClientMetadataResource`).
  *
@@ -31,7 +31,7 @@ const getMcpCimdOptions = (fetchClientMetadataResource: TFetchClientMetadataReso
   // Loopback and private-use-scheme redirects stay exempt, which local clients need.
   originBoundFields: ["redirect_uris", "post_logout_redirect_uris"],
   // Defence in depth: `createMcpCimdPlugin` already keeps an unlisted client_id away from the plugin, so
-  // this never refuses in practice. It is the plugin's own last check before it connects anywhere.
+  // this never refuses in practice. The plugin runs it after its own URL checks and before the fetch.
   isMetadataDocumentUrlAllowed: (clientIdUrl) => isCimdClientIdAllowed(clientIdUrl),
   // Pinned rather than left to the plugin default so a change of that default cannot move how long a
   // vendor's edit to its redirect URIs or name takes to reach us. The document's own `Cache-Control`
@@ -60,7 +60,7 @@ const getMcpCimdOptions = (fetchClientMetadataResource: TFetchClientMetadataReso
 /**
  * The `@better-auth/cimd` plugin with the allowlist in front of it (ENG-2395). The plugin's own
  * `isMetadataDocumentUrlAllowed` runs only after the resolver has taken a slot of its fetch budgets (120
- * fetches a minute in all, 30 per origin, 16 at once), so on its own an anonymous caller sending unlisted
+ * fetches a minute in all, 30 per origin, 16 at once and 4 per origin at once), so on its own an anonymous caller sending unlisted
  * client_ids to `/authorize` could spend those budgets and leave Claude and ChatGPT refused with
  * `temporarily_unavailable`. Here the client discovery claims a client_id only when it is listed, so an
  * unlisted one, stored or not, is an unknown client to oauth-provider (`invalid_client`) and never reaches

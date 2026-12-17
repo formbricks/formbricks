@@ -785,7 +785,8 @@ describe("consent → token with PKCE and the MCP audience", () => {
 
     published = false;
     vi.useFakeTimers({ toFake: ["Date"] });
-    // Past the plugin's one-second per-client pause, so the refresh may fetch again.
+    // A no-store document is read again on every call; the clock moves only so the refresh is not the
+    // same instant as the connect.
     vi.setSystemTime(Date.now() + 5_000);
     try {
       const refreshed = await tokenRequest(auth, {

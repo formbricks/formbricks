@@ -7,8 +7,8 @@ import { getMcpResourceUrl } from "@/modules/auth/lib/oauth-urls";
 
 /**
  * ENG-2395 against the real `auth` instance and real Postgres, with the production transport. No case
- * reaches the network: an unlisted client_id is refused by the allowlist before any fetch, and the
- * plugin's own URL checks refuse non-public hosts before that.
+ * reaches the network: an unlisted client_id, non-public hosts included, is refused by the allowlist
+ * before the plugin sees it (the plugin's own public-host check runs only once a fetch is under way).
  */
 const ALLOWLIST_REFUSAL = "Refused an MCP client_id document that is not on the CIMD allowlist";
 /** Public and resolvable, so only the allowlist stands between this and a real fetch. */
@@ -91,10 +91,11 @@ describe("Client ID Metadata Documents on the real auth instance (ENG-2395)", ()
     "https://127.0.0.1/client.json",
     "https://169.254.169.254/latest/meta-data",
     "https://localhost/client.json",
-  ])("refuses the non-public %s without creating a client", async (clientId) => {
+  ])("refuses %s at the allowlist without creating a client", async (clientId) => {
     const response = await authorizeAnonymously(clientId);
 
     expect(await oauthError(response)).toBe("invalid_client");
+    expect(warn).toHaveBeenCalledWith({ clientId }, ALLOWLIST_REFUSAL);
     expect(await prisma.oauthClient.count()).toBe(0);
   });
 
