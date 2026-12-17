@@ -245,6 +245,22 @@ describe("who may use CIMD", () => {
     expect(reachesLogin(result), JSON.stringify(result)).toBe(true);
   });
 
+  test("refused client_ids spend none of the fetch budget a listed client needs", async () => {
+    // The plugin's budgets (120 fetches a minute in all) are taken before its own fetch policy runs, so
+    // without the gate in front of it an anonymous caller could use them up with unlisted URLs and keep
+    // Claude from resolving.
+    const transport = createDocumentTransport({ [CLAUDE_DOCUMENT_URL]: CLAUDE_DOCUMENT });
+    const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
+
+    for (let i = 0; i < 130; i++) {
+      await authorizeAnonymously(auth, `https://attacker-${i}.example.com/client.json`, CLAUDE_CALLBACK);
+    }
+    const claude = await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+
+    expect(reachesLogin(claude), JSON.stringify(claude)).toBe(true);
+    expect(transport.calls).toEqual([CLAUDE_DOCUMENT_URL]);
+  });
+
   test("logs a refusal with origin and path only, never the query", async () => {
     const auth = createAuthInstance({
       cimdTransport: createDocumentTransport({}).fetchClientMetadataResource,
@@ -623,6 +639,74 @@ describe("caching and revalidation", () => {
   });
 });
 
+/**
+ * Sign up, authorize, consent and exchange the code with PKCE: the whole flow a CIMD client runs. Returns
+ * the token response and the callback the code was delivered to, for the assertions of each test.
+ */
+const connect = async (auth: TAuth, clientId: string, redirectUri: string) => {
+  const signUp = await auth.api.signUpEmail({
+    body: { email: "cimd-user@example.com", password: "a-long-test-password-1", name: "User" },
+    asResponse: true,
+  });
+  const cookie = signUp.headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ");
+  const { verifier, challenge } = await createPkcePair();
+  const resource = getMcpResourceUrl();
+
+  const authorize = await auth.handler(
+    new Request(
+      `${BASE_URL}/api/auth/oauth2/authorize?${new URLSearchParams({
+        client_id: clientId,
+        response_type: "code",
+        redirect_uri: redirectUri,
+        scope: "surveys:read offline_access",
+        state: "cimd-state",
+        code_challenge: challenge,
+        code_challenge_method: "S256",
+        resource,
+      })}`,
+      { headers: { cookie }, redirect: "manual" }
+    )
+  );
+  const consentLocation = new URL(authorize.headers.get("location") ?? "", BASE_URL);
+
+  const consent = await auth.handler(
+    new Request(`${BASE_URL}/api/auth/oauth2/consent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie, origin: BASE_URL },
+      body: JSON.stringify({ accept: true, oauth_query: consentLocation.search.slice(1) }),
+    })
+  );
+  const { url: callbackUrl } = (await consent.json()) as { url: string };
+  const callback = new URL(callbackUrl);
+
+  const token = await tokenRequest(auth, {
+    grant_type: "authorization_code",
+    code: callback.searchParams.get("code") ?? "",
+    redirect_uri: redirectUri,
+    client_id: clientId,
+    code_verifier: verifier,
+    resource,
+  });
+  return { consentLocation, callback, token };
+};
+
+const tokenRequest = async (auth: TAuth, body: Record<string, string>) => {
+  const response = await auth.handler(
+    new Request(`${BASE_URL}/api/auth/oauth2/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(body),
+    })
+  );
+  return {
+    status: response.status,
+    body: (await response.json()) as { access_token?: string; refresh_token?: string; error?: string },
+  };
+};
+
 describe("consent → token with PKCE and the MCP audience", () => {
   test.each([
     ["Claude", CLAUDE_DOCUMENT_URL, CLAUDE_DOCUMENT, CLAUDE_CALLBACK],
@@ -638,76 +722,85 @@ describe("consent → token with PKCE and the MCP audience", () => {
       withEmailPassword: true,
       cimdTransport: transport.fetchClientMetadataResource,
     });
-    const signUp = await auth.api.signUpEmail({
-      body: { email: "cimd-user@example.com", password: "a-long-test-password-1", name: "User" },
-      asResponse: true,
-    });
-    const cookie = signUp.headers
-      .getSetCookie()
-      .map((value) => value.split(";")[0])
-      .join("; ");
-    const { verifier, challenge } = await createPkcePair();
-    const resource = getMcpResourceUrl();
 
-    const authorize = await auth.handler(
-      new Request(
-        `${BASE_URL}/api/auth/oauth2/authorize?${new URLSearchParams({
-          client_id: clientId,
-          response_type: "code",
-          redirect_uri: redirectUri,
-          scope: "surveys:read offline_access",
-          state: "cimd-state",
-          code_challenge: challenge,
-          code_challenge_method: "S256",
-          resource,
-        })}`,
-        { headers: { cookie }, redirect: "manual" }
-      )
-    );
-    const consentLocation = new URL(authorize.headers.get("location") ?? "", BASE_URL);
+    const { consentLocation, callback, token } = await connect(auth, clientId, redirectUri);
+
     // Consent is never skipped for a CIMD client either.
     expect(consentLocation.pathname).toBe("/account/authorize");
     expect(consentLocation.searchParams.get("client_id")).toBe(clientId);
-
-    const consent = await auth.handler(
-      new Request(`${BASE_URL}/api/auth/oauth2/consent`, {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie, origin: BASE_URL },
-        body: JSON.stringify({ accept: true, oauth_query: consentLocation.search.slice(1) }),
-      })
-    );
-    const { url: callbackUrl } = (await consent.json()) as { url: string };
-    const callback = new URL(callbackUrl);
     expect(callback.searchParams.get("state")).toBe("cimd-state");
     expect(callback.searchParams.get("iss")).toBe(getAuthIssuerUrl());
     expect(callback.origin).toBe(new URL(redirectUri).origin);
-
-    const token = await auth.handler(
-      new Request(`${BASE_URL}/api/auth/oauth2/token`, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          grant_type: "authorization_code",
-          code: callback.searchParams.get("code") ?? "",
-          redirect_uri: redirectUri,
-          client_id: clientId,
-          code_verifier: verifier,
-          resource,
-        }),
-      })
-    );
-    const tokens = (await token.json()) as { access_token: string; refresh_token?: string };
-
-    expect(token.status, JSON.stringify(tokens)).toBe(200);
-    expect(tokens.refresh_token).toBeTruthy();
-    const claims = JSON.parse(Buffer.from(tokens.access_token.split(".")[1], "base64url").toString()) as {
-      aud: string | string[];
-      azp?: string;
-    };
-    expect([claims.aud].flat()).toContain(resource);
+    expect(token.status, JSON.stringify(token.body)).toBe(200);
+    expect(token.body.refresh_token).toBeTruthy();
+    const claims = JSON.parse(
+      Buffer.from((token.body.access_token ?? "").split(".")[1], "base64url").toString()
+    ) as { aud: string | string[]; azp?: string };
+    expect([claims.aud].flat()).toContain(getMcpResourceUrl());
     expect(claims.azp).toBe(clientId);
 
     expect(transport.calls.every((url) => url === clientId)).toBe(true);
+  });
+
+  test("a refresh token rotates, and the spent one is refused", async () => {
+    const transport = createDocumentTransport({ [CLAUDE_DOCUMENT_URL]: CLAUDE_DOCUMENT });
+    const auth = createAuthInstance({
+      withEmailPassword: true,
+      cimdTransport: transport.fetchClientMetadataResource,
+    });
+    const { token } = await connect(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+    const first = token.body.refresh_token ?? "";
+    const refresh = (refreshToken: string) =>
+      tokenRequest(auth, {
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: CLAUDE_DOCUMENT_URL,
+        resource: getMcpResourceUrl(),
+      });
+
+    const rotated = await refresh(first);
+    expect(rotated.status, JSON.stringify(rotated.body)).toBe(200);
+    expect(rotated.body.refresh_token).toBeTruthy();
+    expect(rotated.body.refresh_token).not.toBe(first);
+
+    expect((await refresh(first)).status).toBe(400);
+  });
+
+  test("a refresh re-reads the document, and fails closed while the vendor is down", async () => {
+    // no-store (what vscode.dev sends) makes every use of the client re-read the document, so the refresh
+    // below exercises the same resolve path a cache expiry would.
+    let published = true;
+    const transport = createDocumentTransport({
+      [CLAUDE_DOCUMENT_URL]: () =>
+        published
+          ? jsonResponse(CLAUDE_DOCUMENT, { headers: { "cache-control": "no-store" } })
+          : new Response("down", { status: 503 }),
+    });
+    const auth = createAuthInstance({
+      withEmailPassword: true,
+      cimdTransport: transport.fetchClientMetadataResource,
+    });
+    const { token } = await connect(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+    const callsBeforeRefresh = transport.calls.length;
+
+    published = false;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Past the plugin's one-second per-client pause, so the refresh may fetch again.
+    vi.setSystemTime(Date.now() + 5_000);
+    try {
+      const refreshed = await tokenRequest(auth, {
+        grant_type: "refresh_token",
+        refresh_token: token.body.refresh_token ?? "",
+        client_id: CLAUDE_DOCUMENT_URL,
+        resource: getMcpResourceUrl(),
+      });
+
+      expect(transport.calls.length).toBeGreaterThan(callsBeforeRefresh);
+      expect(refreshed.status).toBe(400);
+      expect(refreshed.body.access_token).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

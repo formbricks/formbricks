@@ -1,9 +1,8 @@
-import { cimd } from "@better-auth/cimd";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { jwt } from "better-auth/plugins";
-import { getMcpCimdOptions } from "./mcp-cimd-options";
+import { createMcpCimdPlugin } from "./mcp-cimd-options";
 import { prepareDcrRequest } from "./mcp-dcr-application-type";
 import { getMcpOauthProviderOptions } from "./mcp-oauth-provider-options";
 import { getAuthIssuerUrl, getMcpResourceUrl } from "./oauth-urls";
@@ -36,8 +35,8 @@ export const createAuthInstance = ({
   cimdTransport,
 }: {
   withEmailPassword?: boolean;
-  /** Adds the CIMD plugin with the production policy, fetching documents through this transport. */
-  cimdTransport?: Parameters<typeof getMcpCimdOptions>[0];
+  /** Adds the CIMD plugin as production composes it, fetching documents through this transport. */
+  cimdTransport?: Parameters<typeof createMcpCimdPlugin>[0];
 } = {}) => {
   // memoryAdapter needs every model it will touch declared up front — it does not create them
   // lazily. Better Auth 1.7 added the resource tables, and without them the plugin's boot-time
@@ -69,7 +68,7 @@ export const createAuthInstance = ({
         jwt: { issuer: getAuthIssuerUrl(), audience: getMcpResourceUrl() },
       }),
       oauthProvider(getMcpOauthProviderOptions()),
-      ...(cimdTransport ? [cimd(getMcpCimdOptions(cimdTransport))] : []),
+      ...(cimdTransport ? [createMcpCimdPlugin(cimdTransport)] : []),
     ],
   });
 };

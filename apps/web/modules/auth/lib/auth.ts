@@ -1,5 +1,4 @@
 import "server-only";
-import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { createId } from "@paralleldrive/cuid2";
@@ -22,7 +21,7 @@ import { authAfterHook, authBeforeHook } from "./auth-request-hooks";
 import { lastActivePlugin } from "./better-auth-last-active";
 import { betterAuthLogger, signInAuditPlugin } from "./better-auth-observability";
 import { twoFactorPlugin } from "./better-auth-two-factor";
-import { getMcpCimdOptions } from "./mcp-cimd-options";
+import { createMcpCimdPlugin } from "./mcp-cimd-options";
 import { getMcpOauthProviderOptions } from "./mcp-oauth-provider-options";
 import { recordOAuthConsentWrites } from "./oauth-consent-writes";
 import { getAuthBaseUrl, getAuthIssuerUrl, getMcpResourceUrl } from "./oauth-urls";
@@ -240,8 +239,8 @@ export const auth = betterAuth({
     oauthProvider(getMcpOauthProviderOptions()),
     // Client ID Metadata Documents (ENG-2395): a client may use an https URL as its client_id, and this
     // fetches the JSON document there, but only for a client_id on the allowlist. After oauthProvider(),
-    // which it extends. Options and policy in mcp-cimd-options.ts; DCR above is unchanged.
-    cimd(getMcpCimdOptions(fetchClientMetadataResource)),
+    // which it extends. Plugin, options and policy in mcp-cimd-options.ts; DCR above is unchanged.
+    createMcpCimdPlugin(fetchClientMetadataResource),
     // SSO via generic OAuth (Azure/OIDC + the BoxyHQ SAML bridge); empty config when no license or
     // providers are configured. The account-linking/provisioning hooks are a separate reviewed pass.
     genericOAuth({ config: ssoGenericOAuthConfig }),
