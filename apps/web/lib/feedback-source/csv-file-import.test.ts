@@ -1,4 +1,3 @@
-import { parse } from "csv-parse/sync";
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
 import {
@@ -8,12 +7,12 @@ import {
   CSV_FILE_TOO_LARGE_ERROR_CODE,
   CSV_INCONSISTENT_COLUMNS_ERROR_CODE,
   CSV_MAX_RECORDS_ERROR_CODE,
-  FEEDBACK_CSV_PARSE_OPTIONS,
   MAX_CSV_VALUES,
   createFeedbackCSVDataSchema,
   getTranslatedFeedbackSourceError,
 } from "@/modules/ee/unify-feedback/sources/types";
 import { CsvImportValidationError, type TCsvImportErrorCode, parseCsvImportFile } from "./csv-file-import";
+import { parseFeedbackCsv } from "./parse-feedback-csv";
 
 const createFile = (name: string, content: string, type = "text/csv", size?: number) => {
   const file = new File([content], name, { type });
@@ -44,7 +43,7 @@ describe("parseCsvImportFile", () => {
     expect(file.size).toBeGreaterThanOrEqual(14 * 1024 * 1024);
     expect(file.size).toBeLessThanOrEqual(MAX_CSV_VALUES.FILE_SIZE);
 
-    const rows = await parseCsvImportFile(file);
+    const { rows } = await parseCsvImportFile(file);
 
     expect(rows).toHaveLength(1);
     expect(rows[0].submission_id).toBe("sub-0");
@@ -109,7 +108,7 @@ describe("parseCsvImportFile and the preview schema agree", () => {
     values ? `${key}:${JSON.stringify(values)}` : key) as unknown as TFunction;
 
   const getPreviewMessage = (csv: string): string | undefined =>
-    createFeedbackCSVDataSchema(t).safeParse(parse(csv, FEEDBACK_CSV_PARSE_OPTIONS)).error?.issues[0].message;
+    createFeedbackCSVDataSchema(t).safeParse(parseFeedbackCsv(csv)).error?.issues[0].message;
 
   const getServerMessage = async (csv: string): Promise<string | undefined> =>
     parseCsvImportFile(createFile("data.csv", csv)).then(
@@ -125,6 +124,12 @@ describe("parseCsvImportFile and the preview schema agree", () => {
 
   test.each([
     ["valid", "submission_id,field_id\nsub-1,q1\nsub-2,q2", undefined],
+    ["empty trailing cell", "submission_id,value\nsub-1,", undefined],
+    [
+      "single short row",
+      "submission_id,value\nsub-1",
+      'workspace.unify.csv_inconsistent_columns:{"row":"1"}',
+    ],
     ["header only", "submission_id,field_id\n", "workspace.unify.csv_at_least_one_row"],
     [
       "over the record cap",

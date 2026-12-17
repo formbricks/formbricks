@@ -237,16 +237,6 @@ sub-002,2026-01-15T10:05:30Z,nps_comment,text,"Pricing page is confusing, please
 sub-003,2026-01-15T10:10:30Z,nps_comment,text,"Documentation could be clearer",carla@example.com,es
 `;
 
-/**
- * How every feedback-source CSV is parsed, in the upload preview and on the server import, so both
- * validate the same rows (ENG-1803).
- */
-export const FEEDBACK_CSV_PARSE_OPTIONS = {
-  columns: true,
-  relax_column_count: true,
-  skip_empty_lines: true,
-} as const;
-
 export const MAX_CSV_VALUES = {
   FILE_SIZE: 15 * 1024 * 1024, // 15MB
   RECORDS: 10_000, // 10,000 records
@@ -263,7 +253,10 @@ export type TCsvRowValidationIssue =
  * import (`parseCsvImportFile`), so both reject the same file with the same error (ENG-1803).
  * Returns the first rule the rows break, or `null` when they pass. `row` is 1-based over data rows.
  */
-export const validateCsvRows = (rows: Record<string, string>[]): TCsvRowValidationIssue | null => {
+export const validateCsvRows = (
+  rows: Record<string, string>[],
+  headers: string[]
+): TCsvRowValidationIssue | null => {
   if (rows.length === 0) {
     return { code: CSV_AT_LEAST_ONE_ROW_ERROR_CODE };
   }
@@ -272,16 +265,13 @@ export const validateCsvRows = (rows: Record<string, string>[]): TCsvRowValidati
     return { code: CSV_MAX_RECORDS_ERROR_CODE, max: MAX_CSV_VALUES.RECORDS };
   }
 
-  const firstRowKeys = Object.keys(rows[0]);
-  if (firstRowKeys.some((key) => key.trim() === "")) {
+  if (headers.some((key) => key.trim() === "")) {
     return { code: CSV_EMPTY_COLUMN_HEADERS_ERROR_CODE };
   }
 
-  const localeSort = (a: string, b: string) => a.localeCompare(b);
-  const firstRowKeysFingerprint = [...firstRowKeys].sort(localeSort).join(",");
-  for (let i = 1; i < rows.length; i++) {
-    const rowKeysFingerprint = Object.keys(rows[i]).sort(localeSort).join(",");
-    if (rowKeysFingerprint !== firstRowKeysFingerprint) {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (Object.keys(row).length !== headers.length || headers.some((header) => !Object.hasOwn(row, header))) {
       return { code: CSV_INCONSISTENT_COLUMNS_ERROR_CODE, row: i + 1 };
     }
   }
@@ -290,16 +280,18 @@ export const validateCsvRows = (rows: Record<string, string>[]): TCsvRowValidati
 };
 
 export const createFeedbackCSVDataSchema = (t: TFunction) =>
-  z.array(z.record(z.string(), z.string())).superRefine((rows, ctx) => {
-    const issue = validateCsvRows(rows);
-    if (issue) {
-      const { code, ...values } = issue;
-      ctx.addIssue({
-        code: "custom",
-        message: getTranslatedFeedbackSourceError(code, t, values),
-      });
-    }
-  });
+  z
+    .object({ headers: z.array(z.string()), rows: z.array(z.record(z.string(), z.string())) })
+    .superRefine(({ headers, rows }, ctx) => {
+      const issue = validateCsvRows(rows, headers);
+      if (issue) {
+        const { code, ...values } = issue;
+        ctx.addIssue({
+          code: "custom",
+          message: getTranslatedFeedbackSourceError(code, t, values),
+        });
+      }
+    });
 
 export type TFeedbackCSVData = z.infer<ReturnType<typeof createFeedbackCSVDataSchema>>;
 

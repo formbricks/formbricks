@@ -1,15 +1,14 @@
 "use client";
 
-import { parse } from "csv-parse/sync";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { parseFeedbackCsv } from "@/lib/feedback-source/parse-feedback-csv";
 import { Alert } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { FileDropZone } from "@/modules/ui/components/file-drop-zone";
 import {
-  FEEDBACK_CSV_PARSE_OPTIONS,
   SAMPLE_CSV_CONTENT,
   SAMPLE_CSV_FILE_NAME,
   TFieldMapping,
@@ -138,16 +137,13 @@ export function CsvFeedbackSourceUI({
 
     try {
       const csv = await file.text();
-      const records = parse(csv, FEEDBACK_CSV_PARSE_OPTIONS);
-
-      const result = createFeedbackCSVDataSchema(t).safeParse(records);
+      const result = createFeedbackCSVDataSchema(t).safeParse(parseFeedbackCsv(csv));
       if (!result.success) {
         setCsvError(result.error.issues[0].message);
         return;
       }
 
-      const validRecords = result.data;
-      const headers = Object.keys(validRecords[0]);
+      const { headers, rows: validRecords } = result.data;
 
       const preview: string[][] = [headers, ...buildCsvPreviewRows(headers, validRecords)];
       setCsvFile(file);

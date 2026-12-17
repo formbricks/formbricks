@@ -1,11 +1,11 @@
 "use client";
 
-import { parse } from "csv-parse/sync";
 import { Loader2Icon } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TFeedbackSourceFieldMapping } from "@formbricks/types/feedback-source";
+import { parseFeedbackCsv } from "@/lib/feedback-source/parse-feedback-csv";
 import {
   formatCsvMissingMappedSourceColumns,
   getMissingCsvMappedSourceColumns,
@@ -24,11 +24,7 @@ import {
 } from "@/modules/ui/components/dialog";
 import { FileDropZone } from "@/modules/ui/components/file-drop-zone";
 import { importCsvFile } from "../csv-import-client";
-import {
-  FEEDBACK_CSV_PARSE_OPTIONS,
-  createFeedbackCSVDataSchema,
-  getTranslatedFeedbackSourceError,
-} from "../types";
+import { createFeedbackCSVDataSchema, getTranslatedFeedbackSourceError } from "../types";
 import { validateCsvFile } from "../utils";
 
 interface CsvImportModalProps {
@@ -71,22 +67,18 @@ export function CsvImportModal({
 
     try {
       const csv = await file.text();
-      const records = parse(csv, FEEDBACK_CSV_PARSE_OPTIONS);
-      const result = createFeedbackCSVDataSchema(t).safeParse(records);
+      const result = createFeedbackCSVDataSchema(t).safeParse(parseFeedbackCsv(csv));
 
       if (!result.success) {
         setCsvError(result.error.issues[0].message);
         return;
       }
 
-      const missingMappedColumns = getMissingCsvMappedSourceColumns(
-        fieldMappings,
-        Object.keys(result.data[0])
-      );
+      const missingMappedColumns = getMissingCsvMappedSourceColumns(fieldMappings, result.data.headers);
       if (missingMappedColumns.length > 0) {
         const missingRequiredSourceColumns = getMissingRequiredCsvSourceColumns(
           fieldMappings,
-          Object.keys(result.data[0])
+          result.data.headers
         );
         const missingSourceColumns =
           missingRequiredSourceColumns.length > 0
@@ -103,8 +95,8 @@ export function CsvImportModal({
       }
 
       setCsvFile(file);
-      setParsedData(result.data);
-      setRowCount(result.data.length);
+      setParsedData(result.data.rows);
+      setRowCount(result.data.rows.length);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : t("common.failed_to_parse_csv");
       setCsvError(message);
