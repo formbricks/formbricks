@@ -625,6 +625,7 @@
     "quotas_description": "Limitez le nombre de réponses que vous recevez de la part des participants répondant à certains critères.",
     "read_docs": "Lire la documentation",
     "recipients": "Destinataires",
+    "redo": "Rétablir",
     "refresh": "Actualiser",
     "reload_page": "Recharger la page",
     "remove": "Retirer",

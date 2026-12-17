@@ -625,6 +625,7 @@
     "quotas_description": "Limit the amount of responses you receive from participants who meet certain criteria.",
     "read_docs": "Read docs",
     "recipients": "Recipients",
+    "redo": "Redo",
     "refresh": "Refresh",
     "reload_page": "Reload page",
     "remove": "Remove",

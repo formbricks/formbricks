@@ -65,6 +65,7 @@ import {
 import { ElementsView } from "@/modules/survey/editor/components/elements-view";
 import { EMBEDDED_DATA_CARD_ID } from "@/modules/survey/editor/components/embedded-data-card";
 import { FlowView } from "@/modules/survey/editor/components/flow-view";
+import { HistoryRevisionProvider } from "@/modules/survey/editor/components/history-revision-context";
 import { LoadingSkeleton } from "@/modules/survey/editor/components/loading-skeleton";
 import {
   OptionTextUnlocksProvider,
@@ -74,6 +75,7 @@ import { SettingsView } from "@/modules/survey/editor/components/settings-view";
 import { StylingView } from "@/modules/survey/editor/components/styling-view";
 import { SurveyEditorTabs } from "@/modules/survey/editor/components/survey-editor-tabs";
 import { SurveyMenuBar } from "@/modules/survey/editor/components/survey-menu-bar";
+import { useSurveyEditorHistory } from "@/modules/survey/editor/hooks/use-survey-editor-history";
 import { isCustomCssBlockingManualSave } from "@/modules/survey/editor/lib/custom-css-autosave";
 import { describeRuleSummary } from "@/modules/survey/editor/lib/flow-outline-text";
 import { hasSeenFlowTab, markFlowTabSeen } from "@/modules/survey/editor/lib/flow-tab-notice";
@@ -345,6 +347,9 @@ export const SurveyEditor = ({
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
   /** A manual save or publish is in flight; its response replaces the editor's survey when it lands. */
   const [isSurveyWritePending, setIsSurveyWritePending] = useState(false);
+  // ENG-7425. Undo and redo over `localSurvey`, off while a manual save or publish is in flight: its
+  // answer replaces the working copy.
+  const history = useSurveyEditorHistory({ localSurvey, setLocalSurvey, canEdit: !isSurveyWritePending });
   // ENG-7503. "Changes saved." shows when the save answers, but `survey` only follows once the refresh
   // that save starts has landed, so every reader of the stored survey takes the save's own answer until
   // then. The ref names the server survey when the answer lands, not when Save was clicked.
@@ -669,6 +674,8 @@ export const SurveyEditor = ({
     <div className="flex h-full w-full flex-col">
       <SurveyMenuBar
         setLocalSurvey={setLocalSurveyNonNull}
+        setLocalSurveyFromServer={history.setLocalSurveyFromServer}
+        history={history}
         localSurvey={localSurvey}
         survey={survey}
         persistedSurvey={persistedSurvey}
@@ -890,7 +897,9 @@ export const SurveyEditor = ({
     <FeatureUpsellProvider value={featureUpsell}>
       <EditorIssuesProvider value={issues}>
         <EditorValidationPassProvider value={validationPass}>
-          <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+          <OptionTextUnlocksProvider value={optionTextUnlocks}>
+            <HistoryRevisionProvider value={history.revision}>{editor}</HistoryRevisionProvider>
+          </OptionTextUnlocksProvider>
         </EditorValidationPassProvider>
       </EditorIssuesProvider>
     </FeatureUpsellProvider>
