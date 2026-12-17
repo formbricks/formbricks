@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Açılır pencereyi kapat",
         "takedown_close_intro": "Bu reklam öğeleri bu açılır pencereyi açar. Sitende gösterilenler, açılır pencere kapalı olduğu sürece Duraklatıldı olarak görünecek:",
         "takedown_close_title": "Bu açılır pencere kapatılsın mı?",
+        "takedown_openers_unknown": "Bu açılır pencereyi açan reklam öğeleri yüklenemedi. Bu pencereyi açan tüm reklam öğeleri de Duraklatıldı olarak görünecek.",
         "takedown_pause_button": "Açılır pencereyi duraklat",
         "takedown_pause_intro": "Bu reklam öğeleri bu açılır pencereyi açar. Sitende gösterilenler, açılır pencereyi devam ettirene kadar Duraklatıldı olarak görünecek:",
         "takedown_pause_title": "Bu açılır pencere duraklatılsın mı?",

@@ -51,16 +51,20 @@ export const PopupTakedownDialog = ({
       open={open}
       setOpen={setOpen}
       title={copy[kind].title}
-      description={copy[kind].intro}
+      description={
+        plan?.isOpenerListUnknown ? t("workspace.creatives.popup.takedown_openers_unknown") : copy[kind].intro
+      }
       body={
-        <ul className="space-y-1 text-sm whitespace-normal text-slate-700">
-          {plan?.openers.map((opener) => (
-            <li key={opener.id} className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate">{opener.name}</span>
-              <CreativeStatusPill state={opener.state} />
-            </li>
-          ))}
-        </ul>
+        plan?.isOpenerListUnknown ? null : (
+          <ul className="space-y-1 text-sm whitespace-normal text-slate-700">
+            {plan?.openers.map((opener) => (
+              <li key={opener.id} className="flex items-center justify-between gap-3">
+                <span className="min-w-0 truncate">{opener.name}</span>
+                <CreativeStatusPill state={opener.state} />
+              </li>
+            ))}
+          </ul>
+        )
       }
       buttonText={copy[kind].button}
       buttonVariant="default"

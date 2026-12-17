@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Pop-up sluiten",
         "takedown_close_intro": "Deze advertenties openen deze pop-up. De advertenties die op je site worden weergegeven, krijgen de status Gepauzeerd zolang de pop-up gesloten is:",
         "takedown_close_title": "Deze pop-up sluiten?",
+        "takedown_openers_unknown": "De advertentiematerialen die deze pop-up openen, konden niet worden geladen. Alle advertentiematerialen die deze pop-up openen, worden ook als gepauzeerd weergegeven.",
         "takedown_pause_button": "Pop-up pauzeren",
         "takedown_pause_intro": "Deze advertenties openen deze pop-up. De advertenties die op je site worden weergegeven, krijgen de status Gepauzeerd totdat je de pop-up hervat:",
         "takedown_pause_title": "Deze pop-up pauzeren?",

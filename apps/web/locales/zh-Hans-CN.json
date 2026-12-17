@@ -3056,6 +3056,7 @@
         "takedown_close_button": "关闭弹窗",
         "takedown_close_intro": "以下创意素材会打开此弹窗。在弹窗关闭期间，正在你的网站上展示的素材将显示为“已暂停”：",
         "takedown_close_title": "关闭此弹窗？",
+        "takedown_openers_unknown": "无法加载用于打开此弹窗的创意素材。所有用于打开此弹窗的创意素材也会显示为已暂停。",
         "takedown_pause_button": "暂停弹窗",
         "takedown_pause_intro": "以下创意素材会打开此弹窗。在你恢复弹窗之前，正在你的网站上展示的素材将显示为“已暂停”：",
         "takedown_pause_title": "暂停此弹窗？",

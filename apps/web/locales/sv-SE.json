@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Stäng popup-fönster",
         "takedown_close_intro": "Dessa annonsmaterial öppnar det här popup-fönstret. De som visas på din webbplats får statusen Pausad medan popup-fönstret är stängt:",
         "takedown_close_title": "Vill du stänga det här popup-fönstret?",
+        "takedown_openers_unknown": "Det gick inte att läsa in de annonsmaterial som öppnar det här popup-fönstret. Alla som öppnar det visas också som pausade.",
         "takedown_pause_button": "Pausa popup-fönster",
         "takedown_pause_intro": "Dessa annonsmaterial öppnar det här popup-fönstret. De som visas på din webbplats får statusen Pausad tills du återaktiverar popup-fönstret:",
         "takedown_pause_title": "Vill du pausa det här popup-fönstret?",

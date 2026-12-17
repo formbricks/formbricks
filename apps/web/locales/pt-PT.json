@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Fechar pop-up",
         "takedown_close_intro": "Estas peças criativas abrem este pop-up. As que estão a ser apresentadas no teu site aparecerão como «Em pausa» enquanto o pop-up estiver fechado:",
         "takedown_close_title": "Fechar este pop-up?",
+        "takedown_openers_unknown": "Não foi possível carregar os criativos que abrem este pop-up. Todos os que o abrem também serão apresentados como «Em pausa».",
         "takedown_pause_button": "Pausar pop-up",
         "takedown_pause_intro": "Estas peças criativas abrem este pop-up. As que estão a ser apresentadas no teu site aparecerão como «Em pausa» até retomares o pop-up:",
         "takedown_pause_title": "Pausar este pop-up?",

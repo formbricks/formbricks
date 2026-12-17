@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { TPopupOpener } from "./popup-opener-api";
-import { getPopupTakedownKind, planPopupTakedown } from "./popup-takedown";
+import { getPopupTakedownKind, planPopupTakedown, planUnknownPopupTakedown } from "./popup-takedown";
 
 const opener = (id: string, status: TPopupOpener["state"]["status"]): TPopupOpener => ({
   id,
@@ -33,5 +33,15 @@ describe("planPopupTakedown", () => {
     expect(planPopupTakedown({ type: "popup", kind: null, openers })).toBeNull();
     expect(planPopupTakedown({ type: "popup", kind: "pause", openers: [] })).toBeNull();
     expect(planPopupTakedown({ type: "banner", kind: "pause", openers })).toBeNull();
+  });
+});
+
+describe("planUnknownPopupTakedown", () => {
+  test("still asks, with no openers named and the list marked unknown, so the Pop-up can be stopped", () => {
+    expect(planUnknownPopupTakedown("pause")).toEqual({
+      kind: "pause",
+      openers: [],
+      isOpenerListUnknown: true,
+    });
   });
 });

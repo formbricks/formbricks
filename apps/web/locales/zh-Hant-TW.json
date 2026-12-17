@@ -3056,6 +3056,7 @@
         "takedown_close_button": "關閉彈出視窗",
         "takedown_close_intro": "這些創意素材會開啟此彈出視窗。關閉期間，目前在你的網站上顯示的素材會顯示為「已暫停」：",
         "takedown_close_title": "要關閉這個彈出視窗嗎？",
+        "takedown_openers_unknown": "無法載入會開啟此彈出視窗的廣告素材。所有會開啟此視窗的廣告素材也都會顯示為「已暫停」。",
         "takedown_pause_button": "暫停彈出視窗",
         "takedown_pause_intro": "這些創意素材會開啟此彈出視窗。在你恢復啟用此視窗之前，目前在你的網站上顯示的素材會顯示為「已暫停」：",
         "takedown_pause_title": "要暫停這個彈出視窗嗎？",

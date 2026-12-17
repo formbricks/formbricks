@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Pop-up schließen",
         "takedown_close_intro": "Diese Werbemittel öffnen dieses Pop-up. Diejenigen, die auf deiner Website angezeigt werden, erhalten den Status „Pausiert“, solange das Pop-up geschlossen ist:",
         "takedown_close_title": "Dieses Pop-up schließen?",
+        "takedown_openers_unknown": "Die Werbemittel, die dieses Pop-up öffnen, konnten nicht geladen werden. Alle Werbemittel, die es öffnen, werden ebenfalls als pausiert angezeigt.",
         "takedown_pause_button": "Pop-up pausieren",
         "takedown_pause_intro": "Diese Werbemittel öffnen dieses Pop-up. Diejenigen, die auf deiner Website angezeigt werden, erhalten den Status „Pausiert“, bis du das Pop-up wieder aktivierst:",
         "takedown_pause_title": "Dieses Pop-up pausieren?",

@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Cerrar ventana emergente",
         "takedown_close_intro": "Estas creatividades abren esta ventana emergente. Las que se muestran en tu sitio aparecerán como pausadas mientras la ventana esté cerrada:",
         "takedown_close_title": "¿Cerrar esta ventana emergente?",
+        "takedown_openers_unknown": "No se han podido cargar las creatividades que abren esta ventana emergente. Todas las que la abran también aparecerán como pausadas.",
         "takedown_pause_button": "Pausar ventana emergente",
         "takedown_pause_intro": "Estas creatividades abren esta ventana emergente. Las que se muestran en tu sitio aparecerán como pausadas hasta que la reanudes:",
         "takedown_pause_title": "¿Pausar esta ventana emergente?",

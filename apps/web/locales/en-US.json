@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Close Pop-up",
         "takedown_close_intro": "These creatives open this Pop-up. The ones showing on your site will show as Paused while it's closed:",
         "takedown_close_title": "Close this Pop-up?",
+        "takedown_openers_unknown": "The creatives that open this Pop-up couldn't be loaded. Any that open it will show as Paused too.",
         "takedown_pause_button": "Pause Pop-up",
         "takedown_pause_intro": "These creatives open this Pop-up. The ones showing on your site will show as Paused until you resume it:",
         "takedown_pause_title": "Pause this Pop-up?",

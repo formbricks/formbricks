@@ -13,6 +13,8 @@ export type TPopupTakedownPlan = Readonly<{
   kind: TPopupTakedownKind;
   /** Every creative that opens the Pop-up (drafts and paused ones too), in the order given. */
   openers: readonly TPopupOpener[];
+  /** The openers couldn't be read: the author may still stop the Pop-up, told the list is unknown. */
+  isOpenerListUnknown?: boolean;
 }>;
 
 /** What a status change does to a Pop-up's openers: a pause or a close takes them down, a resume doesn't. */
@@ -36,3 +38,13 @@ export const planPopupTakedown = ({
   openers: readonly TPopupOpener[];
 }>): TPopupTakedownPlan | null =>
   type === "popup" && kind && openers.length > 0 ? { kind, openers: [...openers] } : null;
+
+/**
+ * The confirmation when the openers can't be read: stopping a Pop-up never waits on that list, so the
+ * author confirms without it, told that any creative opening it goes off the site too.
+ */
+export const planUnknownPopupTakedown = (kind: TPopupTakedownKind): TPopupTakedownPlan => ({
+  kind,
+  openers: [],
+  isOpenerListUnknown: true,
+});

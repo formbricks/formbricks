@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Felugró ablak bezárása",
         "takedown_close_intro": "Az alábbi kreatívok nyitják meg ezt a felugró ablakot. Az Ön webhelyén megjelenő kreatívok az ablak zárt állapotának időtartama alatt „Szüneteltetve” állapotban jelennek meg:",
         "takedown_close_title": "Kívánja bezárni ezt a felugró ablakot?",
+        "takedown_openers_unknown": "Nem sikerült betölteni az ezen előugró ablakot megnyitó kreatívokat. Az ablakot megnyitó valamennyi kreatív szintén szüneteltetett állapotúként fog megjelenni.",
         "takedown_pause_button": "Felugró ablak szüneteltetése",
         "takedown_pause_intro": "Az alábbi kreatívok nyitják meg ezt a felugró ablakot. Az Ön webhelyén megjelenő kreatívok mindaddig „Szüneteltetve” állapotban jelennek meg, amíg Ön nem folytatja a felugró ablak megjelenítését:",
         "takedown_pause_title": "Kívánja szüneteltetni ezt a felugró ablakot?",

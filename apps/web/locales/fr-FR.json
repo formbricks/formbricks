@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Fermer la pop-up",
         "takedown_close_intro": "Ces créations ouvrent cette pop-up. Celles qui s’affichent sur ton site auront le statut « En pause » tant qu’elle sera fermée :",
         "takedown_close_title": "Fermer cette pop-up ?",
+        "takedown_openers_unknown": "Impossible de charger les créations publicitaires qui ouvrent cette fenêtre pop-up. Toutes celles qui l’ouvrent apparaîtront aussi comme étant en pause.",
         "takedown_pause_button": "Mettre la pop-up en pause",
         "takedown_pause_intro": "Ces créations ouvrent cette pop-up. Celles qui s’affichent sur ton site auront le statut « En pause » jusqu’à ce que tu la réactives :",
         "takedown_pause_title": "Mettre cette pop-up en pause ?",

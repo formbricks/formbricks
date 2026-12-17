@@ -3056,6 +3056,7 @@
         "takedown_close_button": "Închide fereastra pop-up",
         "takedown_close_intro": "Aceste materiale publicitare deschid această fereastră pop-up. Cele afișate pe site-ul tău vor apărea cu starea „În pauză” cât timp fereastra este închisă:",
         "takedown_close_title": "Închizi această fereastră pop-up?",
+        "takedown_openers_unknown": "Materialele publicitare care deschid această fereastră pop-up nu au putut fi încărcate. Toate cele care o deschid vor apărea și ele cu starea „În pauză”.",
         "takedown_pause_button": "Pune pe pauză fereastra pop-up",
         "takedown_pause_intro": "Aceste materiale publicitare deschid această fereastră pop-up. Cele afișate pe site-ul tău vor apărea cu starea „În pauză” până când reactivezi fereastra:",
         "takedown_pause_title": "Pui pe pauză această fereastră pop-up?",
