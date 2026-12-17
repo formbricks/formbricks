@@ -4,8 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { DEFAULT_REQUEST_BODY_LIMIT_BYTES } from "@/app/lib/api/request-body";
-import type { TSurveyImportDraftElement } from "../core/draft";
-import type { TSurveyImportAssembly } from "../core/draft";
+import type { TSurveyImportAssembly, TSurveyImportDraftElement } from "../core/draft";
 import { checkImportDraft } from "../core/final-gate";
 import { measureDraftBytes } from "../core/fit-draft";
 import type { TSurveyImportPipelineIssue } from "../core/report";
@@ -91,13 +90,16 @@ describe("fitQsfDraftToCreateLimit", () => {
     });
     const before = structuredClone(assembly);
 
-    const { dropped, keepIssue } = fitQsfDraftToCreateLimit(assembly, survey);
+    const { dropped, fitIssue } = fitQsfDraftToCreateLimit(assembly, survey);
 
     expect(dropped).toEqual([]);
     expect(assembly).toEqual(before);
-    expect(
-      keepIssue({ code: "translation_missing", severity: "warning", params: { language: "it-IT" } })
-    ).toBe(true);
+    const warning = {
+      code: "translation_missing",
+      severity: "warning",
+      params: { language: "it-IT" },
+    } as const;
+    expect(fitIssue(warning)).toEqual([warning]);
   });
 
   test("drops languages, last declared first, only as many as it takes", () => {
@@ -206,21 +208,26 @@ describe("fitQsfDraftToCreateLimit", () => {
     });
     const maxBytes = Math.floor(measureDraftBytes(assembly.document) / 6);
 
-    const { keepIssue } = fitQsfDraftToCreateLimit(assembly, survey, maxBytes);
+    const { fitIssue } = fitQsfDraftToCreateLimit(assembly, survey, maxBytes);
     const line = (issue: Partial<TSurveyImportPipelineIssue>): TSurveyImportPipelineIssue => ({
       code: "logic_not_imported",
       severity: "warning",
       ...issue,
     });
 
-    expect(keepIssue(line({ code: "translation_missing", params: { language: "de-DE", count: 2 } }))).toBe(
-      false
-    );
-    expect(keepIssue(line({ questionTag: "Q10", questionRef: "QID10" }))).toBe(false);
-    expect(keepIssue(line({ questionTag: "Q1", questionRef: "QID1" }))).toBe(true);
-    // Matched by question id, not by export tag, which two questions can share.
-    expect(keepIssue(line({ questionTag: "Q10", questionRef: "QID1" }))).toBe(true);
-    expect(keepIssue(line({ code: "formatting_dropped" }))).toBe(true);
+    const kept = [
+      line({ questionTag: "Q1", questionRef: "QID1" }),
+      // Matched by question id, not by export tag, which two questions can share.
+      line({ questionTag: "Q10", questionRef: "QID1" }),
+      line({ code: "formatting_dropped" }),
+    ];
+    const issues = [
+      line({ code: "translation_missing", params: { language: "de-DE", count: 2 } }),
+      line({ code: "ending_not_translated", params: { subject: "ending", languages: "de-DE" } }),
+      line({ questionTag: "Q10", questionRef: "QID10" }),
+      ...kept,
+    ];
+    expect(issues.flatMap(fitIssue)).toEqual(kept);
   });
 
   test("replaces every recall of a cut question with its fallback, and the create accepts the result", () => {
