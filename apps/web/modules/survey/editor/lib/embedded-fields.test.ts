@@ -100,7 +100,10 @@ describe("mintStorageKey", () => {
       ZSurveyVariable.parse(toLegacyVariable(mintStorageKey("computed", "Plan tier")))
     ).not.toThrow();
     // The mutation this guards: hand the same column an author-written address and it is refused.
-    expect(() => ZSurveyVariable.parse(toLegacyVariable("plan_tier"))).toThrow();
+    expect(ZSurveyVariable.safeParse(toLegacyVariable("plan_tier"))).toMatchObject({
+      success: false,
+      error: { issues: [{ path: ["id"], format: "cuid2" }] },
+    });
   });
 });
 
@@ -427,7 +430,7 @@ describe("getEmbeddedFieldErrorMessage", () => {
 
   const message = (code: TValidateIdErrorCode, label: string, field = "") => {
     const t = spyT();
-    return JSON.parse(getEmbeddedFieldErrorMessage({ code, field }, label, t));
+    return JSON.parse(getEmbeddedFieldErrorMessage({ code, field }, label, t)) as Record<string, string>;
   };
 
   test("names the control the author is looking at, not the entity", () => {

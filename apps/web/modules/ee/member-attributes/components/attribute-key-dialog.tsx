@@ -17,9 +17,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
-import { FormControl, FormError, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
+import {
+  FormControl,
+  FormDescription,
+  FormError,
+  FormField,
+  FormItem,
+  FormLabel,
+} from "@/modules/ui/components/form";
 import { Input } from "@/modules/ui/components/input";
-import { Muted } from "@/modules/ui/components/typography";
 import {
   useCreateMemberAttributeKey,
   useDeleteMemberAttributeKey,
@@ -163,6 +169,7 @@ export const AttributeKeyDialog = ({
                 render={({ field, fieldState: { error } }) => (
                   <FormItem>
                     <FormLabel>{t("common.label")}</FormLabel>
+                    <FormDescription>{t("workspace.settings.member_attributes.label_help")}</FormDescription>
                     <FormControl>
                       <Input
                         {...field}
@@ -177,9 +184,6 @@ export const AttributeKeyDialog = ({
                         }}
                       />
                     </FormControl>
-                    <Muted className="text-slate-500">
-                      {t("workspace.settings.member_attributes.label_help")}
-                    </Muted>
                     {error?.message && <FormError className="text-left">{error.message}</FormError>}
                   </FormItem>
                 )}
@@ -190,6 +194,11 @@ export const AttributeKeyDialog = ({
                 render={({ field, fieldState: { error } }) => (
                   <FormItem>
                     <FormLabel>{t("common.key")}</FormLabel>
+                    <FormDescription>
+                      {isEditing
+                        ? t("workspace.settings.member_attributes.key_locked_help")
+                        : t("workspace.settings.member_attributes.key_help")}
+                    </FormDescription>
                     <FormControl>
                       <Input
                         {...field}
@@ -202,11 +211,6 @@ export const AttributeKeyDialog = ({
                         }}
                       />
                     </FormControl>
-                    <Muted className="text-slate-500">
-                      {isEditing
-                        ? t("workspace.settings.member_attributes.key_locked_help")
-                        : t("workspace.settings.member_attributes.key_help")}
-                    </Muted>
                     {error?.message && <FormError className="text-left">{error.message}</FormError>}
                   </FormItem>
                 )}
@@ -231,12 +235,12 @@ export const AttributeKeyDialog = ({
             <DialogFooter>
               {isEditing && (
                 <div className="w-full">
-                  <Button type="button" variant="destructive" onClick={() => setIsDeleteOpen(true)}>
+                  <Button type="button" variant="secondary" onClick={() => setIsDeleteOpen(true)}>
                     {t("workspace.settings.member_attributes.delete_attribute")}
                   </Button>
                 </div>
               )}
-              <Button type="button" variant="outline" onClick={close}>
+              <Button type="button" variant="secondary" onClick={close}>
                 {t("common.cancel")}
               </Button>
               <Button type="submit" loading={isSaving}>
@@ -254,6 +258,7 @@ export const AttributeKeyDialog = ({
             if (!next) setDatasetsInUse(null);
           }}
           deleteWhat={attributeKey.label}
+          buttonLabel={t("workspace.settings.member_attributes.delete_attribute")}
           onDelete={onDelete}
           isDeleting={deleteMutation.isPending}
           disabled={datasetsInUse !== null}

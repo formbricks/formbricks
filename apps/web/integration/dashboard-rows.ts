@@ -1,5 +1,6 @@
 import { prisma } from "@formbricks/database";
-import type { DashboardUncheckedCreateInput, Prisma } from "@formbricks/database/prisma";
+import type { DashboardUncheckedCreateInput } from "@formbricks/database/prisma";
+import type { TWidgetLayout } from "@formbricks/types/analysis";
 
 /**
  * Dashboards and widgets as the integration suites seed them. Every dashboard has a page (ENG-7480) and
@@ -9,7 +10,7 @@ import type { DashboardUncheckedCreateInput, Prisma } from "@formbricks/database
 
 type TSeedWidget = {
   chartId: string;
-  layout: Prisma.InputJsonValue;
+  layout: TWidgetLayout;
   order?: number;
   pageId?: string;
 };

@@ -23,6 +23,7 @@ export const FEATURES = [
   "quota-management",
   "rbac",
   "feedback-directories",
+  "topic-labeling",
   "dashboards",
   "workflows",
   "data-retention",

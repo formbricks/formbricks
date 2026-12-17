@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 // The data migration under test (auto-discovered by the migration runner at deploy).
 import { backfillUserLastActiveAt } from "../../../packages/database/migration/20261007120001_backfill_user_last_active_at/migration";
@@ -8,7 +9,7 @@ import { backfillUserLastActiveAt } from "../../../packages/database/migration/2
  * ENG-3612: the `User.lastActiveAt` backfill against real Postgres. The runner supplies `run` with its
  * interactive transaction; the backfill only uses the autocommit `prisma` handle, which stands in here.
  */
-const runBackfill = () => backfillUserLastActiveAt.run!({ prisma, tx: prisma as never });
+const runBackfill = () => backfillUserLastActiveAt.run!(migrationContext);
 
 const DAY = 24 * 60 * 60 * 1000;
 

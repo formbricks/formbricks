@@ -10,6 +10,7 @@ import {
 import { ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
+import { whereAttributeKeysOfDirectory } from "@/lib/contacts/attribute-key-scope";
 import { NULL_BYTE_REASON, hasNullByte } from "@/lib/utils/postgres-text";
 import { retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
 import { validateInputs } from "@/lib/utils/validate";
@@ -17,7 +18,6 @@ import {
   getReservedFutureDefaultAttributeKeyIssue,
   isReservedFutureDefaultAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
-import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { TAttributeUpdateMessage } from "@/modules/ee/contacts/lib/attribute-messages";
 import { prepareNewSDKAttributeForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
@@ -109,8 +109,8 @@ const readCurrentAttributes = async (
   storedAttributes ? toContactAttributes(storedAttributes) : getContactAttributes(contactId);
 
 /** `email` or `userId` as text, or null when the payload leaves it out. */
-const toOptionalString = (value: unknown): string | null =>
-  value === null || value === undefined ? null : String(value);
+const toOptionalString = (value: string | number | boolean | undefined): string | null =>
+  value === undefined ? null : String(value);
 
 /**
  * The attributes to write once the identity rules ran: an email or userId another contact already
@@ -144,8 +144,8 @@ const resolveIdentityAttributes = ({
   const emailWasSubmitted = "email" in contactAttributesParam;
   const userIdWasSubmitted = "userId" in contactAttributesParam;
 
-  const submittedEmail = emailWasSubmitted ? emailValue?.trim() || "" : null;
-  const submittedUserId = userIdWasSubmitted ? userIdValue?.trim() || "" : null;
+  const submittedEmail = emailWasSubmitted ? (emailValue?.trim() ?? "") : null;
+  const submittedUserId = userIdWasSubmitted ? (userIdValue?.trim() ?? "") : null;
 
   const currentEmail = currentAttributes.email || "";
   const currentUserId = currentAttributes.userId || "";
@@ -359,7 +359,11 @@ const assertNoNullByte = (key: string, value: unknown): void => {
 };
 
 /** A raced key vanished before the re-read; retried once. */
-class RacedKeyVanishedError extends Error {}
+class RacedKeyVanishedError extends Error {
+  constructor() {
+    super("A raced attribute key vanished before the re-read");
+  }
+}
 
 const NEW_KEYS_MAX_ATTEMPTS = 2;
 

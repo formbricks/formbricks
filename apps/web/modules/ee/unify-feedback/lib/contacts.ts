@@ -1,5 +1,5 @@
 import { prisma } from "@formbricks/database";
-import { whereAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereAttributeKey } from "@/lib/contacts/attribute-key-scope";
 
 /**
  * Contact ids by either key a directory keeps unique, `email` or `userId`: a map of value ->

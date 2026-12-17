@@ -48,11 +48,14 @@ interface TurboTask {
   dependsOn?: string[];
   persistent?: boolean;
   env?: string[];
+  passThroughEnv?: string[];
   inputs?: string[];
 }
 
 interface TurboJson {
   globalDependencies?: string[];
+  globalEnv?: string[];
+  globalPassThroughEnv?: string[];
   tasks: Record<string, TurboTask>;
 }
 
@@ -142,6 +145,38 @@ describe("turbo.json task caching policy", () => {
     const dbSeed = turboJson.tasks["db:seed"];
     expect(dbSeed?.env, "db:seed must declare an env array").toBeDefined();
     expect(dbSeed.env).toContain("DATABASE_URL");
+  });
+
+  test("no env var is global: each is declared on the tasks that read it", () => {
+    // Env mode is strict, so globalEnv and globalPassThroughEnv reach every task in every package,
+    // builds included. Both lists carried credentials (SEED_API_KEY, and the MIGRATE_ and SHADOW_
+    // database URLs), so a build plugin in any package could read them (ENG-2322).
+    expect(turboJson.globalEnv ?? [], "declare the var on the tasks that read it, not in globalEnv").toEqual(
+      []
+    );
+    expect(
+      turboJson.globalPassThroughEnv ?? [],
+      "declare the var on the tasks that read it, not in globalPassThroughEnv"
+    ).toEqual([]);
+  });
+
+  test.each([
+    ["db:seed", ["SEED_API_KEY"]],
+    ["db:migrate:deploy", ["MIGRATE_DATABASE_URL"]],
+    ["db:migrate:dev", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["@formbricks/database#db:migrate:dev", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["db:setup", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["db:start", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["@formbricks/database#db:start", ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]],
+    ["db:push", ["SHADOW_DATABASE_URL"]],
+  ])("%s passes through the credential(s) that used to be global", (taskName, names) => {
+    // Uncached tasks, so pass-through rather than env: a credential has no business in a task hash.
+    // The pass-through keeps a shell-exported value (CI, a migration-only role) reaching them under
+    // strict env mode. Most of these scripts also load ../../.env through dotenv; db:migrate:deploy
+    // does not, and its DATABASE_URL fallback and ENCRYPTION_KEY were never declared on it.
+    expect(turboJson.tasks[taskName]?.passThroughEnv, `${taskName} passThroughEnv`).toEqual(
+      expect.arrayContaining(names)
+    );
   });
 
   test("root files that shape build outputs are declared as globalDependencies", () => {

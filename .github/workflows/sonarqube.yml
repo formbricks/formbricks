@@ -1,6 +1,6 @@
 name: SonarQube
 # Pushes to `main` only. Pull requests scan in pr.yml's `SonarQube` job, from the coverage its
-# unit-test run already produced, so the suite runs once per pull request (ENG-7529). The merge queue
+# unit and native runs already produced, so the suite runs once per pull request (ENG-7529). The merge queue
 # skips that job, so this run is the first scan of what the queue merged: one per push, which can
 # carry several pull requests.
 # This run is also the one that saves the Turborepo cache of package builds that pull requests restore.
@@ -20,9 +20,15 @@ jobs:
       coverage: true
       save-build-cache: true
 
+  integration:
+    name: Run Native Integration Tests
+    uses: ./.github/workflows/integration-tests.yml
+    with:
+      coverage: true
+
   sonarqube:
     name: SonarQube
-    needs: test
+    needs: [test, integration]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -30,7 +36,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -42,6 +48,7 @@ jobs:
       - uses: ./.github/actions/sonarqube-scan
         with:
           coverage: "true"
+          native-coverage: ${{ needs.integration.outputs.coverage-available }}
           # Nothing waits on this run: the gate's result shows on the commit's SonarCloud check.
           wait-for-quality-gate: "false"
           sonar-token: ${{ secrets.SONAR_TOKEN }}

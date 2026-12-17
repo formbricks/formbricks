@@ -9,7 +9,7 @@ vi.unmock("@/modules/auth/hooks/use-sign-out");
 // Hoisted so the (hoisted) vi.mock factories below can reference them.
 const { baSignOut, loggerError } = vi.hoisted(() => ({ baSignOut: vi.fn(), loggerError: vi.fn() }));
 vi.mock("@/modules/auth/lib/auth-client", () => ({
-  authClient: { signOut: (...args: unknown[]) => baSignOut(...args) },
+  authClient: { signOut: (...args: unknown[]): unknown => baSignOut(...args) },
 }));
 vi.mock("@formbricks/logger", () => ({ logger: { error: loggerError } }));
 const { logoutPlainBeforeNavigation } = vi.hoisted(() => ({

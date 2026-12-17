@@ -87,6 +87,7 @@ export async function purgeV3FeedbackDataset(params: TPurgeDatasetParams): Promi
  * A clash with what is stored is a 409, a workspace from another organization a 422.
  */
 const DATASET_CONFLICT_CODES = new Set([
+  "DIRECTORY_WORKSPACE_KNOWLEDGE_GRAPH_MISMATCH",
   "DIRECTORY_NAME_DUPLICATE",
   "DIRECTORY_HAS_FEEDBACK_SOURCES",
   "DIRECTORY_WORKSPACE_HAS_FEEDBACK_SOURCES",

@@ -1,0 +1,26 @@
+{
+  "groups": [
+    {
+      "group": "Start here",
+      "pages": ["integrate/overview"]
+    },
+    {
+      "group": "SDKs",
+      "pages": [
+        "surveys/website-app-surveys/framework-guides",
+        "surveys/website-app-surveys/sdk-compatibility",
+        "surveys/website-app-surveys/workspace-id-migration"
+      ]
+    },
+    {
+      "group": "Connect",
+      "pages": [
+        "platform/features/integrations/webhooks",
+        "platform/mcp/overview",
+        "platform/mcp/access",
+        "platform/mcp/setup"
+      ]
+    }
+  ],
+  "tab": "Integrate"
+}

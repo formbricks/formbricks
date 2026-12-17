@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
-import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import { type TLockedDashboard, lockDashboard } from "./dashboard-lock";
 import {
   addedLimitTeams,

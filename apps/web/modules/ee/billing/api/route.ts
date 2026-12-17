@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { logger } from "@formbricks/logger";
 import { RequestBodyTooLargeError, readRequestBodyWithLimit } from "@/app/lib/api/request-body";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { webhookHandler } from "@/modules/ee/billing/api/lib/stripe-webhook";
 
 export const POST = async (request: Request) => {
@@ -18,11 +19,11 @@ export const POST = async (request: Request) => {
     const result = await webhookHandler(body, signature);
 
     if (result.status !== 200) {
-      logger.error(`Webhook handler failed with status ${result.status}: ${result.message?.toString()}`);
-      return NextResponse.json(
-        { message: result.message?.toString() || "Webhook processing error" },
-        { status: result.status }
-      );
+      // A failed handler answers a string message; only a success carries the `{ received }` object.
+      const errorMessage =
+        (typeof result.message === "string" && result.message) || "Webhook processing error";
+      logger.error({ status: result.status }, "Stripe webhook handler failed");
+      return NextResponse.json({ message: errorMessage }, { status: result.status });
     }
 
     return NextResponse.json(result.message || { received: true }, { status: 200 });
@@ -31,10 +32,7 @@ export const POST = async (request: Request) => {
       return NextResponse.json({ message: "Payload Too Large" }, { status: 413 });
     }
 
-    logger.error(
-      error,
-      `Unhandled error in Stripe webhook POST handler: ${error instanceof Error ? error.message : String(error)}`
-    );
+    logger.error(loggableError(error), "Unhandled error in Stripe webhook POST handler");
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
 };

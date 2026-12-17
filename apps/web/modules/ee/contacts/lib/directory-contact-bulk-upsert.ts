@@ -1,12 +1,12 @@
 import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
-import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
-import { countDirectoryAttributeKeysForCap } from "@/modules/ee/contacts/lib/attribute-key-cap";
 import {
   whereAttributeKeysOfDirectory,
   whereDirectoryAttributeKey,
-} from "@/modules/ee/contacts/lib/attribute-key-scope";
+} from "@/lib/contacts/attribute-key-scope";
+import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
+import { countDirectoryAttributeKeysForCap } from "@/modules/ee/contacts/lib/attribute-key-cap";
 import {
   type TWorkspaceContactDirectory,
   withWorkspaceDirectory,

@@ -22,7 +22,7 @@ import { ApiResponseWithMeta } from "@/modules/api/v2/types/api-success";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
-} from "@/modules/ee/quotas/lib/evaluation-service";
+} from "@/modules/ee/license-check/lib/quotas-api";
 
 export const getResponses = async (
   workspaceIds: string[],
@@ -225,6 +225,7 @@ export const createResponseWithQuotaEvaluation = async (
       responseId: response.id,
       data: responseInput.data,
       variables: responseInput.variables,
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language is the default language too
       language: canonicalLanguage || "default",
       responseFinished: response.finished,
       // The row just written, so `reserved` quota operands resolve (ENG-1840).

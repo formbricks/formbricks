@@ -1,7 +1,7 @@
 "use client";
 
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { CheckIcon, ExternalLinkIcon, UploadIcon } from "lucide-react";
+import { ExternalLinkIcon, UploadIcon } from "lucide-react";
 import Link from "next/link";
 import { type ChangeEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -159,15 +159,6 @@ export const CustomCssCard = ({
           "flex w-full rounded-lg px-4 py-4 text-left focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none",
           disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-slate-50"
         )}>
-        {!isSettingsPage && (
-          <span className="flex items-center pr-5 pl-2">
-            <CheckIcon
-              strokeWidth={3}
-              className="size-7 rounded-full border border-green-300 bg-green-100 p-1.5 text-green-600"
-              aria-hidden
-            />
-          </span>
-        )}
         <span className="block">
           <span
             className={cn("block font-semibold text-slate-800", isSettingsPage ? "text-sm" : "text-base")}>

@@ -30,11 +30,16 @@ import {
   okVoid,
 } from "@/types/error";
 
-const migrateLocalStorage = (): { changed: boolean; newState?: TLegacyConfig } => {
-  const existingConfig = localStorage.getItem(JS_LOCAL_STORAGE_KEY);
+// Reads the config `Config` already parsed from storage rather than parsing it a second time (ENG-3777).
+const migrateLocalStorage = (config: Config): { changed: boolean; newState?: TLegacyConfig } => {
+  let parsedConfig: TLegacyConfig | undefined;
+  try {
+    parsedConfig = config.get() as unknown as TLegacyConfig;
+  } catch {
+    // The one error `get()` throws: "config is null", nothing was stored, so there is nothing to migrate.
+  }
 
-  if (existingConfig) {
-    let parsedConfig = JSON.parse(existingConfig) as TLegacyConfig;
+  if (parsedConfig) {
     let changed = false;
 
     // Migrate intermediate format: environmentId → workspaceId, environment → workspace
@@ -128,7 +133,7 @@ export const setup = async (
 
   let config = Config.getInstance();
 
-  const { changed, newState } = migrateLocalStorage();
+  const { changed, newState } = migrateLocalStorage(config);
 
   if (changed) {
     config.resetConfig();
@@ -459,14 +464,19 @@ export const tearDown = (): void => {
 
   logger.debug("Setting user state to default");
 
-  // clear the user state and set it to the default value
-  appConfig.update({
-    ...appConfig.get(),
-    user: DEFAULT_USER_STATE_NO_USER_ID,
-    filteredSurveys,
-    // The next user starts without a record of sent attributes (ENG-7954).
-    sentAttributes: undefined,
-  });
+  // clear the user state and set it to the default value. Written even if it matches what this tab last
+  // saved: another tab may have identified a user since, and logout must not leave that user in storage.
+  appConfig.update(
+    {
+      ...appConfig.get(),
+      user: DEFAULT_USER_STATE_NO_USER_ID,
+      filteredSurveys,
+      // The next user starts without a record of sent attributes (ENG-7954).
+      sentAttributes: undefined,
+    },
+    false
+  );
+  appConfig.save(true);
   // The anonymous visitor can be eligible for surveys the identified user was not.
   prefetchSurveysScriptIfEligible();
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { TI18nString } from "@formbricks/types/i18n";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
@@ -11,6 +11,7 @@ import type {
   TSurveyWelcomeCard,
 } from "@formbricks/types/surveys/types";
 import { md } from "@/lib/markdownIt";
+import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Editor } from "@/modules/ui/components/editor";
 
@@ -61,6 +62,11 @@ export function LocalizedEditor({
   const elements = useMemo(() => getElementsFromBlocks(localSurvey.blocks), [localSurvey.blocks]);
 
   const [, startTransition] = useTransition();
+  // The editor reads its text only when it mounts, so an undo or redo in the survey editor remounts it.
+  const historyRevision = useHistoryRevision();
+  // Only the field opening takes focus, not a remount for an undo or redo (focus in the field would
+  // leave the next undo shortcut to the text editor).
+  const [openedAtRevision] = useState(historyRevision);
 
   return (
     <div className="relative w-full">
@@ -72,12 +78,12 @@ export function LocalizedEditor({
         unwrapSingleCellTables
         excludedToolbarItems={["blockType"]}
         firstRender={firstRender}
-        focusOnMount={focusOnMount}
+        focusOnMount={focusOnMount && historyRevision === openedAtRevision}
         getText={() => {
           const text = value ? (value[selectedLanguageCode] ?? "") : "";
           return md.render(text);
         }}
-        key={`${elementId}-${id}-${selectedLanguageCode}`}
+        key={`${elementId}-${id}-${selectedLanguageCode}-${historyRevision}`}
         setFirstRender={setFirstRender}
         setText={(v: string) => {
           if (suppressUpdates?.()) {

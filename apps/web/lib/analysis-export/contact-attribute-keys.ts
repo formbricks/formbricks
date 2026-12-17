@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { whereAttributeKeysOfWorkspace } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereAttributeKeysOfWorkspace } from "@/lib/contacts/attribute-key-scope";
 
 /** More attribute columns than this make a file nobody reads; the keys past it are left out. */
 const MAX_CONTACT_ATTRIBUTE_COLUMNS = 100;

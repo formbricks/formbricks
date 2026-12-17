@@ -30,6 +30,18 @@ its identifiers are not in `fixtures.json` it runs against a generated cuid2 and
 403 — still a real contract check, just a shallower one. To exercise it against real data, add the
 resource in `packages/database/src/scripts/seed-contract-fixtures.ts`.
 
+The `V3 Taxonomy` operations require Hub and are excluded from this app-only job, which has no
+feedback store. Their public route runs with a real workspace API key, PostgreSQL and SpiceDB in
+`apps/web/app/api/v3/taxonomy/lib/assignment-operations.integration.test.ts`; real OAuth/MCP dispatch
+runs in `apps/web/modules/mcp/taxonomy-tools.integration.test.ts`. Both use a loopback Hub receiver
+at the external service boundary and parse successful responses through the generated public
+schema. Topic-tree reads also run through the real API-key wrapper in
+`apps/web/app/api/v3/taxonomy/lib/topic-operations.integration.test.ts` and the OAuth/MCP suite above,
+using Hub's bare response shape, generated flat metadata contracts and current dataset permissions.
+The Hub's native suite separately covers the tenant-scoped assignment query, current paths,
+plural matches and processing states. These checks do not establish live-provider quality or load
+acceptance.
+
 ## Running it locally
 
 Against a dev stack (`pnpm db:up`, app on `localhost:3000`):
@@ -64,8 +76,10 @@ Three things to know before reading the result:
   `contact-attribute-keys` and `segments` (the Contacts entitlement), are entitlement-gated. Without
   `ENTERPRISE_LICENSE_KEY` they answer a documented 403, so the run stays green but tests those
   operations shallowly. A licence is necessary but not sufficient: it also has to _grant_ the
-  feature. CI's key grants `contacts` and not `workflows` (ENG-2553), so the 13 workflow operations
-  are shallow there too — the job's post-boot probe says which state you are in on every run.
+  feature. Trusted CI uses the staging `DEVELOPMENT_LICENSE_KEY` when configured and supported
+  by the checked-out app. The Workflows probe then requires HTTP 200. Older heads and runs
+  without that secret use the existing `ENTERPRISE_LICENSE_KEY` when available (ENG-2553).
+  In this fallback mode and on forks, a Workflows 403 produces a warning.
 - **Chart and dashboard endpoints need the Dashboards feature.** `db:seed:contract` seeds a Feedback
   Dataset assigned to the seed workspace, charts, dashboards and widgets — one disposable victim per
   mutating operation, with layouts and the save's `expectedUpdatedAt` pinned so each answers its success
@@ -79,18 +93,13 @@ Three things to know before reading the result:
   the survey-wide pause (`/api/v3/creatives/pause`) included, answers the documented 403
   `creatives_not_entitled`, although the fixture workspace has seeded creatives. No fixture change is
   needed either way.
-- **The four `/tags` operations are session-only** (`auth: "session"`, and the spec declares only
-  `sessionAuth`), so an API key gets a documented 401 before any handler runs. They are checked
-  against that 401, which is a real assertion that they stay session-only — but no tag fixtures
-  exist, because nothing an API key sends can reach them.
 - **The eight `/feedbackRecords` operations are not exercised.** They are served by the API gateway
   (Envoy in Cloud, Traefik in the Docker install) straight to the Hub; the Next.js route under
   `/api/v3/feedbackRecords` is a local-dev proxy that needs a running Hub and answers 404 in
   production builds. CI has no Hub, so `schemathesis.toml` disables the `V3 Feedback Records` tag
   rather than test a proxy without an upstream. Their contract is checked by the Hub's own suite and
   the live smoke recorded in ENG-1259. The bundle therefore documents 63 operations and this job
-  exercises 55 — the four `/tags` operations carry `x-excluded` (no docs page, ENG-2533) but are
-  still tested.
+  exercises 55.
 - **The two survey visibility operations answer 403 to every API key** (ENG-3282, K-4), and this
   harness authenticates with one, so `GET`/`POST /api/v3/surveys/{surveyId}/visibility` are checked
   against their documented 403 on a real, readable fixture survey. Their 200/409/422/503 shapes are

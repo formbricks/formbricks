@@ -1,6 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
 import { prisma } from "@formbricks/database";
-import { type Prisma } from "@formbricks/database/prisma";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { type TConditionGroup } from "@formbricks/types/surveys/logic";
 import { i18nValue } from "@/playwright/utils/kitchen-sink";
@@ -250,10 +249,8 @@ export const seedLogicSurvey = async (workspaceId: string, userId: string): Prom
     name: "Logic survey",
     elements: "none",
     data: {
-      blocks: blocks as unknown as Prisma.InputJsonValue[],
-      endings: [
-        { id: createId(), type: "endScreen", headline: i18nValue(LOGIC_SURVEY.ending) },
-      ] as unknown as Prisma.InputJsonValue[],
+      blocks,
+      endings: [{ id: createId(), type: "endScreen", headline: i18nValue(LOGIC_SURVEY.ending) }],
     },
   });
 

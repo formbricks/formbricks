@@ -32,3 +32,11 @@ fill-missing = true
 [[operations]]
 include-tag = "V3 Feedback Records"
 enabled = false
+
+# Taxonomy operations also require Hub. The app-only job has no feedback store; the real route,
+# API-key/OAuth authorization, generated response contract and HTTP hand-off run in the native
+# assignment-operations.integration.test.ts and taxonomy-tools.integration.test.ts suites instead.
+# Hub's native PostgreSQL suite covers the tenant-scoped assignment query and live-tree semantics.
+[[operations]]
+include-tag = "V3 Taxonomy"
+enabled = false

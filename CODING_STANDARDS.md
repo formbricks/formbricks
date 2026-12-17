@@ -15,9 +15,9 @@ and exceptions. A warning is still actionable when CI does not block it.
 
 Static `unstable_cache` imports from `next/cache` are lint errors, and so are React component props that
 are not read-only (`formbricks/prefer-read-only-props`). `pnpm workflow:check` enforces explicit
-permission maps, called workflows included, that every local `workflow_call` caller grants the scopes the
-called jobs ask for, and runner hardening first for literal `ubuntu-*` runner labels, including version and
-architecture pins. Reviewers still judge whether requested token permissions are minimal and whether
+permission maps, called workflows included, write scopes only on jobs (never in the workflow-level map),
+that every local `workflow_call` caller grants the scopes the called jobs ask for, and runner hardening
+first for literal `ubuntu-*` runner labels, including version and architecture pins. Reviewers still judge whether requested token permissions are minimal and whether
 runner choices outside this check need hardening.
 
 `formbricks/no-tsx-unit-test` fails a `*.test.tsx`, `*.spec.tsx`, `*.test.jsx` or `*.spec.jsx` file,
@@ -337,6 +337,16 @@ raises them too — but that is a second pair of eyes, and its silence is not a 
 - A query on a model with an `isActive` or `deletedAt` column filters on that column, unless it is meant to
   read inactive or deleted rows.
 - `prisma.response.count()` takes a `where` only, never `skip` or `offset`.
+- Prisma errors are classified by the guards in `@formbricks/database/errors`
+  (`isPrismaKnownRequestError(error, PrismaErrorType.X)`, `isUniqueConstraintError`,
+  `isForeignKeyConstraintError`, `getUniqueConstraintFields`, `prismaErrorMetaIncludes`), never by a
+  standalone `error.code === "P2002"` or a `meta` read: `error.meta` is not public Prisma API and its shape
+  differs by engine and adapter, so the guards are the one place that reads it. A branch on `error.code`
+  inside an `instanceof Prisma.PrismaClientKnownRequestError` block that also handles the other codes may
+  stay. Import Prisma only through `@formbricks/database/prisma`: a second `@prisma/client` copy makes every
+  `instanceof` guard answer `false`, and oxlint's `no-restricted-imports` rejects the import outside
+  `packages/database`. A package that must stay free of the client (`packages/workflows`) keeps its own
+  duck-typed check, since importing the guards would create a build cycle.
 - When stored data contradicts its type (a legacy row, a loosely typed draft), parse it where it is read
   from the database, with the read schema ("Input Limits"), so the type holds for every caller. A `?? []`
   guard at a call site that needs a lint-disable comment, because the type says the value is never

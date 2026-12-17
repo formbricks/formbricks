@@ -1,8 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import { cache } from "@/lib/cache";
-import { getWorkspaceStateCacheKeys } from "@/lib/cache/workspace-state-keys";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
@@ -58,15 +57,13 @@ export async function* brandKitWorkspaceIdBatches(brandKitId: string): AsyncGene
 export const invalidateBrandKitCaches = async (brandKitId: string): Promise<void> => {
   try {
     for await (const workspaceIds of brandKitWorkspaceIdBatches(brandKitId)) {
-      const result = await cache.del(workspaceIds.flatMap(getWorkspaceStateCacheKeys));
-      if (!result.ok) {
-        logger.warn({ brandKitId }, "Could not invalidate the workspace states after a brand kit change");
-      }
+      await invalidateWorkspaceStates(workspaceIds, "brand kit change", { brandKitId });
     }
   } catch (error) {
+    // The batches' database reads; `invalidateWorkspaceStates` never throws.
     logger.warn(
       { err: loggableError(error), brandKitId },
-      "Could not invalidate the workspace states after a brand kit change"
+      "Could not invalidate the workspace state after a brand kit change"
     );
   }
 };

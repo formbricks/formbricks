@@ -13,7 +13,7 @@ import {
 } from "@/app/api/v3/lib/response";
 import { generateWebhookSecret } from "@/lib/crypto";
 import { capturePostHogEvent } from "@/lib/posthog";
-import { assertNewlyAttachedSurveysWorkspaceVisible } from "@/lib/survey/visibility/outbound";
+import { assertNewlyAttachedSurveysAttachable } from "@/lib/survey/visibility/outbound";
 import {
   getOrganizationIdFromWebhookId,
   getOrganizationIdFromWorkspaceId,
@@ -37,7 +37,8 @@ import { type TWebhookTestDeliveryResource, serializeCreatedWebhook } from "../s
 /**
  * Webhooks, for the workspace's Webhooks integration page. Deprecated in favour of Workflows but still
  * shipped: these routes carry the server actions' checks over unchanged — `workspace.write` on the webhook's
- * workspace, the per-workspace state-mutation budget, the attach-time survey visibility guard and the
+ * workspace, the per-workspace state-mutation budget, the attach-time survey guard (the webhook's own
+ * workspace's surveys, workspace-visible) and the
  * webhook URL's SSRF validation inside the write.
  */
 
@@ -154,7 +155,7 @@ export async function createWebhookOperation({
 
   const { secret, ...webhookInput } = body;
   const webhook = await runRefusable(context, async () => {
-    await assertNewlyAttachedSurveysWorkspaceVisible(webhookInput.surveyIds ?? []);
+    await assertNewlyAttachedSurveysAttachable(workspaceId, webhookInput.surveyIds ?? []);
     return createWebhook(workspaceId, webhookInput, secret);
   });
   if (webhook instanceof Response) return webhook;
@@ -190,13 +191,13 @@ export async function updateWebhookOperation({
   const existing = await getWebhook(webhookId);
   if (auditLog) auditLog.oldObject = existing;
 
-  const updated = await runRefusable(context, async () => {
-    await assertNewlyAttachedSurveysWorkspaceVisible(
-      body.surveyIds ?? [],
-      existing.ok ? existing.data.surveyIds : []
-    );
-    return updateWebhook(webhookId, body);
-  });
+  // The guard diffs against the survey ids read under the save's row lock, not `existing` above: a save
+  // committed in between could otherwise have its removal undone by this one unchecked.
+  const updated = await runRefusable(context, () =>
+    updateWebhook(webhookId, body, (tx, stored) =>
+      assertNewlyAttachedSurveysAttachable(stored.workspaceId, body.surveyIds ?? [], stored.surveyIds, tx)
+    )
+  );
   if (updated instanceof Response) return updated;
 
   if (auditLog) auditLog.newObject = await getWebhook(webhookId);

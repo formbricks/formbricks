@@ -1,9 +1,9 @@
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { Prisma, Webhook } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 
 export const deleteWebhook = async (id: string): Promise<Omit<Webhook, "secret">> => {

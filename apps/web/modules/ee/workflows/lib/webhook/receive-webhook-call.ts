@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { prisma } from "@formbricks/database";
+import { isUniqueConstraintError } from "@formbricks/database/errors";
 import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import {
@@ -27,7 +28,6 @@ import { ALLOW_WORKFLOW_PLAIN_HTTP } from "@/lib/constants";
 import { hashSha256 } from "@/lib/crypto";
 import { UNTRUSTED_CLIENT_IP, getClientIpFromHeaders } from "@/lib/utils/client-ip";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
@@ -99,6 +99,7 @@ export const isSecureWebhookCall = (req: Request, allowPlainHttp: boolean): bool
   if (allowPlainHttp || LOCAL_HOSTNAMES.has(url.hostname)) return true;
 
   const forwarded = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty forwarded protocol falls back to the URL's
   const scheme = forwarded || url.protocol.replace(/:$/, "");
   return scheme === "https";
 };

@@ -173,10 +173,10 @@ export const ThemeStylingPreviewSurvey = ({
     shrink: previewSize.shrink,
   };
 
-  const { placement: surveyPlacement } = workspaceOverwrites || {};
-  const { clickOutsideClose: surveyClickOutsideClose } = workspaceOverwrites || {};
+  const { placement: surveyPlacement } = workspaceOverwrites ?? {};
+  const { clickOutsideClose: surveyClickOutsideClose } = workspaceOverwrites ?? {};
 
-  const placement = surveyPlacement || workspace.placement;
+  const placement = surveyPlacement ?? workspace.placement;
   const {
     overlay,
     color: overlayColor,

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { compareCodeUnits } from "../compare-code-units.mjs";
 import {
   LINEAR_TEAM_ID,
   createIssue,
@@ -73,8 +74,8 @@ function imageGroup(repo, image, entry) {
   const listed = [...entry.vulnerabilities].map(
     ([id, { severity, details }]) =>
       `- ${severity} ${id}: ${[...details]
-        .map(([detail, platforms]) => `${detail} (${[...platforms].sort().join(", ")})`)
-        .sort()
+        .map(([detail, platforms]) => `${detail} (${[...platforms].sort(compareCodeUnits).join(", ")})`)
+        .sort(compareCodeUnits)
         .join("; ")}`
   );
   const lower = [...entry.lower].filter((id) => !entry.vulnerabilities.has(id)).length;
@@ -114,7 +115,7 @@ export function description(repo, finding) {
   const scope = finding.scope.repository
     ? `Image repository: \`${finding.scope.repository}\``
     : `Scan image: \`${finding.scope.image}\``;
-  const scans = finding.scans ? `\n\nScanned:\n${[...finding.scans].sort().join("\n")}` : "";
+  const scans = finding.scans ? `\n\nScanned:\n${[...finding.scans].sort(compareCodeUnits).join("\n")}` : "";
   const occurrences = [...finding.occurrences].sort(
     (a, b) => a.startsWith("\n") - b.startsWith("\n") || a.localeCompare(b)
   );

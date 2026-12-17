@@ -17,6 +17,7 @@ import {
 type TTranslate = (key: string, values?: Record<string, string>) => string;
 
 const CATEGORY_LABELS: Record<TMcpPermissionCategory, (t: TTranslate) => string> = {
+  knowledgeGraphs: (t) => t("auth.oauth.grant.categories.knowledge_graphs"),
   surveys: (t) => t("auth.oauth.grant.categories.surveys"),
   responses: (t) => t("auth.oauth.grant.categories.responses"),
   workflows: (t) => t("auth.oauth.grant.categories.workflows"),
@@ -27,6 +28,7 @@ const CATEGORY_LABELS: Record<TMcpPermissionCategory, (t: TTranslate) => string>
 };
 
 const PERMISSION_LABELS: Record<TMcpPermission, (t: TTranslate) => string> = {
+  knowledgeGraphs: (t) => t("auth.oauth.grant.permissions.knowledge_graphs"),
   surveys: (t) => t("auth.oauth.grant.permissions.surveys"),
   creatives: (t) => t("auth.oauth.grant.permissions.creatives"),
   surveyStyling: (t) => t("auth.oauth.grant.permissions.survey_styling"),

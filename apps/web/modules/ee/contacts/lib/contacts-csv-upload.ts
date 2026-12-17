@@ -7,15 +7,15 @@ import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-k
 import { DatabaseError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
+import {
+  whereAttributeKeysOfDirectory,
+  whereDirectoryAttributeKey,
+} from "@/lib/contacts/attribute-key-scope";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   getReservedFutureDefaultAttributeKeyIssue,
   getReservedFutureDefaultAttributeKeys,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
-import {
-  whereAttributeKeysOfDirectory,
-  whereDirectoryAttributeKey,
-} from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { prepareAttributeColumnsForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
   type TWorkspaceContactDirectory,
@@ -212,7 +212,7 @@ const validateAndAdjustCsvAttributeTypes = (
   for (const [key, typeInfo] of attributeTypeMap) {
     if (typeInfo.dataType === "string") continue;
 
-    const values = attributeValuesByKey.get(key) || [];
+    const values = attributeValuesByKey.get(key) ?? [];
     const invalidValues = findInvalidValuesForType(values, typeInfo.dataType);
 
     if (invalidValues.length === 0) continue;

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { instrumentMcpServerWithTracing } from "./mcp-tracing";
 
 const mocks = vi.hoisted(() => ({
-  instrument: vi.fn(),
+  instrument: vi.fn<typeof import("@posthog/mcp").instrument>(),
   loggerWarn: vi.fn(),
 }));
 
@@ -72,7 +72,7 @@ describe("instrumentMcpServerWithTracing", () => {
     // The SDK types `beforeSend` as sync or async and nullable; this one returns the event synchronously.
     type TCaptureEvent = Parameters<NonNullable<MCPAnalyticsOptions["beforeSend"]>>[0];
     const getBeforeSend = (): ((event: TCaptureEvent) => TCaptureEvent) =>
-      mocks.instrument.mock.calls[0][2].beforeSend;
+      mocks.instrument.mock.calls[0][2]?.beforeSend as (event: TCaptureEvent) => TCaptureEvent;
 
     test("no-ops when properties is missing", () => {
       instrumentMcpServerWithTracing({});

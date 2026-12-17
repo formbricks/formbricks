@@ -8,7 +8,7 @@ import { formatSnakeCaseToTitleCase } from "@formbricks/types/safe-identifier";
 import {
   whereAttributeKeysOfDirectory,
   whereAttributeKeysOfWorkspace,
-} from "@/modules/ee/contacts/lib/attribute-key-scope";
+} from "@/lib/contacts/attribute-key-scope";
 import {
   type TAttributeKeySegmentUse,
   findSegmentsUsingAttributeKey,

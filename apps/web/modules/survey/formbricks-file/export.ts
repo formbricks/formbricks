@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TV3SurveyResourceVisibility } from "@/app/api/v3/surveys/serializers";
-import { whereAttributeKeysOfWorkspace } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereAttributeKeysOfWorkspace } from "@/lib/contacts/attribute-key-scope";
 import packageJson from "@/package.json";
 import type { TFormbricksFileAttributeKey } from "./envelope";
 import { type TFormbricksFile, getFormbricksFileAttributeKeys, writeFormbricksFile } from "./write";

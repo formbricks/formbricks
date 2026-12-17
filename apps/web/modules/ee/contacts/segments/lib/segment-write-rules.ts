@@ -43,7 +43,7 @@ export type TSegmentWriteActor = Readonly<{
 
 /** The message the server actions refused an invalid filter tree with: its first custom issue. */
 const invalidFiltersMessage = (issues: { code: string; message: string }[]) =>
-  issues.find((issue) => issue.code === "custom")?.message || "Invalid filters";
+  issues.find((issue) => issue.code === "custom")?.message ?? "Invalid filters";
 
 /**
  * ENG-7269: whether any of `surveyIds` (the surveys a segment write targets: the ones it is connected to,
@@ -59,15 +59,26 @@ const invalidFiltersMessage = (issues: { code: string; message: string }[]) =>
  */
 export const hasUnwritableTargetedSurveys = async (
   surveyIds: ReadonlyArray<string>,
-  { workspaceScope, visibleSurveyWhere }: Pick<TSegmentWriteActor, "workspaceScope" | "visibleSurveyWhere">
+  { workspaceScope, visibleSurveyWhere }: Pick<TSegmentWriteActor, "workspaceScope" | "visibleSurveyWhere">,
+  /** The write's transaction, for its re-check under its locks (ENG-7797). */
+  client?: Prisma.TransactionClient
 ): Promise<boolean> => {
   if (surveyIds.length === 0) return false;
+  // Without a transaction, the lookups use their own default client (and the request cache).
+  const through = client ? ([client] as const) : ([] as const);
 
-  const otherWorkspaceSurveyIds = new Set(await getOtherWorkspaceSurveyIds(workspaceScope, [...surveyIds]));
+  const otherWorkspaceSurveyIds = new Set(
+    await getOtherWorkspaceSurveyIds(workspaceScope, [...surveyIds], ...through)
+  );
   const checked = surveyIds.filter((surveyId) => !otherWorkspaceSurveyIds.has(surveyId));
   if (checked.length === 0) return false;
 
-  const writable = await getExistingWorkspaceSurveyIds(workspaceScope, checked, visibleSurveyWhere);
+  const writable = await getExistingWorkspaceSurveyIds(
+    workspaceScope,
+    checked,
+    visibleSurveyWhere,
+    ...through
+  );
   return writable.size < checked.length;
 };
 

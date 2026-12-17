@@ -4,7 +4,8 @@ import { ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   ZStoredSurveyVariables,
   ZSurveyHiddenFields,
-  ZSurveyUpdateInput,
+  getStoredCtaUrlCheck,
+  getZSurveyUpdateInput,
 } from "@formbricks/types/surveys/types";
 import { handleErrorResponse } from "@/app/api/v1/auth";
 import { deleteSurvey } from "@/app/api/v1/management/surveys/[surveyId]/lib/surveys";
@@ -222,13 +223,17 @@ export const PUT = withV1ApiWrapper({
         // fills what is still missing, which a positional fill here would defeat.
         surveyUpdate.blocks = transformQuestionsToBlocksWithoutCodeFill(
           surveyUpdate.questions ?? [],
+          // eslint-disable-next-line typescript/prefer-nullish-coalescing -- the body is not validated yet: a falsy non-array `endings` falls back to the stored ones, so the schema below rejects it with 400
           surveyUpdate.endings || result.survey.endings
         );
         surveyUpdate.questions = [];
       }
 
       const merged = { ...result.survey, ...surveyUpdate };
-      const inputValidation = ZSurveyUpdateInput.safeParse({
+      // A CTA URL the stored survey already holds may stay (ENG-2586).
+      const inputValidation = getZSurveyUpdateInput({
+        isStoredCtaUrl: getStoredCtaUrlCheck(result.survey, merged.status),
+      }).safeParse({
         ...merged,
         // Read by the validation and never output (ENG-6935): the rows this legacy write leaves the
         // survey with, so logic resolves a computed date the legacy `variables` can't say. A body's

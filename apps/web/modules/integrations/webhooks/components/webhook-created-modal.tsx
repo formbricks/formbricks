@@ -52,7 +52,17 @@ export const WebhookCreatedModal = ({ open, webhook, onClose }: WebhookCreatedMo
         <DialogBody className="space-y-4 pb-4">
           <div className="col-span-1">
             <Label>{t("workspace.integrations.webhooks.signing_secret")}</Label>
-            <div className="mt-1 flex">
+            <p className="mt-1 text-xs text-slate-500">
+              {t("workspace.integrations.webhooks.secret_copy_warning")}
+            </p>
+            <Link
+              href="https://formbricks.com/docs/platform/features/integrations/webhooks#webhook-security-with-standard-webhooks"
+              target="_blank"
+              className="mt-2 inline-flex items-center gap-1 text-xs text-slate-600 underline hover:text-slate-800">
+              {t("workspace.integrations.webhooks.learn_to_verify")}
+              <ExternalLinkIcon className="size-3" />
+            </Link>
+            <div className="mt-2 flex">
               <Input type="text" readOnly value={webhook.secret ?? ""} className="font-mono text-sm" />
               <Button
                 type="button"
@@ -72,16 +82,6 @@ export const WebhookCreatedModal = ({ open, webhook, onClose }: WebhookCreatedMo
                 )}
               </Button>
             </div>
-            <p className="mt-2 text-xs text-slate-500">
-              {t("workspace.integrations.webhooks.secret_copy_warning")}
-            </p>
-            <Link
-              href="https://formbricks.com/docs/platform/features/integrations/webhooks#webhook-security-with-standard-webhooks"
-              target="_blank"
-              className="mt-2 inline-flex items-center gap-1 text-xs text-slate-600 underline hover:text-slate-800">
-              {t("workspace.integrations.webhooks.learn_to_verify")}
-              <ExternalLinkIcon className="size-3" />
-            </Link>
           </div>
         </DialogBody>
 

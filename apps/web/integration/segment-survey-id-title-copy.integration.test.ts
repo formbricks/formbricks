@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError } from "@formbricks/types/errors";
+import type { TBaseFilters } from "@formbricks/types/segment";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import {
@@ -47,7 +48,7 @@ const BLOCKS = [
   },
 ];
 
-const ATTACKER_FILTERS = [
+const ATTACKER_FILTERS: TBaseFilters = [
   {
     id: "clfilter00000000000000001",
     connector: null,
@@ -409,9 +410,10 @@ describe("concurrent first saves of an app survey", () => {
     const results = await Promise.allSettled(Array.from({ length: 4 }, () => switchToApp(survey, true)));
 
     expect(results.some(({ status }) => status === "fulfilled")).toBe(true);
-    for (const result of results) {
-      if (result.status === "rejected") expect(result.reason).toBeInstanceOf(SurveySegmentChangedError);
-    }
+    const refusals = results.filter(
+      (result): result is PromiseRejectedResult => result.status === "rejected"
+    );
+    for (const { reason } of refusals) expect(reason).toBeInstanceOf(SurveySegmentChangedError);
     await expectOwnPrivateSegment(survey);
     expect(await prisma.segment.count({ where: { title: survey } })).toBe(1);
   });

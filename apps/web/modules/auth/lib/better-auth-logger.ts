@@ -1,6 +1,7 @@
 import "server-only";
 import type { BetterAuthOptions } from "better-auth";
 import { logger } from "@formbricks/logger";
+import { type TLoggableError, loggableError } from "@/lib/utils/loggable-error";
 import { getBetterAuthRequestContext } from "./better-auth-request-context";
 import { captureInternalAuthFault, getStateErrorCode } from "./better-auth-sentry-capture";
 
@@ -27,27 +28,50 @@ const EMAIL_IN_MESSAGE = /[^\s@]{1,64}@([\w-]{1,63}(?:\.[\w-]{1,63}){1,8})/g;
 export const redactEmailsInLogMessage = (message: unknown): unknown =>
   typeof message === "string" ? message.replace(EMAIL_IN_MESSAGE, "[redacted]@$1") : message;
 
-const SAFE_ERROR_NAMES = new Set([
-  "Error",
-  "TypeError",
-  "PrismaClientInitializationError",
-  "PrismaClientKnownRequestError",
-  "PrismaClientUnknownRequestError",
-]);
 const PRISMA_ERROR_CODE = /^P\d{4}$/;
 
+type TSafeErrorContext = TLoggableError & {
+  errorCode?: string;
+  causeErrName?: string;
+  causeErrStack?: string;
+};
+
 /**
- * Error and warning causes stay in application logs only as a small allowlisted summary. Passing the
- * Error to Pino's `err` serializer would also emit its message, stack, and enumerable properties, any of
- * which can contain credentials supplied by an upstream provider.
+ * The name and frames of the fault an error wraps, under `cause*` keys, or nothing. Better Auth's own
+ * `BetterAuthError` sets `stack = ""` and better-call's `APIError` keeps only its header, so neither has
+ * frames of its own; where one wraps an underlying fault, that fault's frames are the throw site. One
+ * level only, and never the message, like `loggableError` itself.
  */
-const getSafeErrorContext = (cause: Error): { errorType: string; errorCode?: string } => {
-  const errorType = SAFE_ERROR_NAMES.has(cause.name) ? cause.name : "Error";
+const getWrappedCauseContext = (error: Error): Pick<TSafeErrorContext, "causeErrName" | "causeErrStack"> => {
+  if (!(error.cause instanceof Error)) return {};
+  const wrapped = loggableError(error.cause);
+  if (!("errName" in wrapped)) return {};
+
+  return {
+    causeErrName: wrapped.errName,
+    ...(wrapped.errStack && { causeErrStack: wrapped.errStack }),
+  };
+};
+
+/**
+ * Error and warning causes reach application logs as `loggableError` writes them: the error's name and
+ * stack frames, never its message (ENG-7465). The faults that land here are mostly Better Auth's own
+ * classes (`BetterAuthError`, `StateError`, `APIError`), and without their name and a location a
+ * self-hoster, who has no Sentry, can't tell where one came from; those classes carry no frames of
+ * their own, so the fault they wrap supplies them. Passing the Error to Pino's `err` serializer instead
+ * would also emit its message, stack header and enumerable properties, any of which can contain
+ * credentials supplied by an upstream provider.
+ *
+ * `stackFrames` drops the `Name [code]: message` header, so a Prisma code is added on its own, and only
+ * when it has the `P####` shape.
+ */
+const getSafeErrorContext = (cause: Error): TSafeErrorContext => {
   const code = (cause as Error & { code?: unknown }).code;
 
   return {
-    errorType,
+    ...loggableError(cause),
     ...(typeof code === "string" && PRISMA_ERROR_CODE.test(code) && { errorCode: code }),
+    ...getWrappedCauseContext(cause),
   };
 };
 

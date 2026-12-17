@@ -60,7 +60,7 @@ describe("runAfterAuthHooks", () => {
       throw new Error("ctx.redirect"); // mirrors the real handler's ctx.redirect throw
     });
 
-    await expect(runAfterAuthHooks({} as never)).rejects.toThrow();
+    await expect(runAfterAuthHooks({} as never)).rejects.toThrow("ctx.redirect");
     // Pins the intended order: the audit runs before the redirect throw. Future-proofing today
     // (auditFailedAuthAfter only records /sign-in/email, so an SSO /callback rejection no-ops it either
     // way), but locks the contract for when the failed-auth audit is extended to SSO callback paths.

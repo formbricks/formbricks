@@ -42,7 +42,7 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
   // Initialize form with current values - memoize to prevent re-initialization
   const initialFormData = useMemo(() => {
     return {
-      slug: survey.slug || "",
+      slug: survey.slug ?? "",
     };
   }, [survey.slug]);
 
@@ -61,7 +61,7 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
 
   // ...and the form, which lives outside React state
   useEffect(() => {
-    reset({ slug: survey.slug || "" });
+    reset({ slug: survey.slug ?? "" });
   }, [survey.slug, reset]);
 
   const onSubmit = async (data: PrettyUrlFormData) => {
@@ -90,7 +90,7 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
   };
 
   const handleCancel = () => {
-    reset({ slug: survey.slug || "" });
+    reset({ slug: survey.slug ?? "" });
     setIsEditing(false);
   };
 
@@ -131,6 +131,7 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("workspace.surveys.share.pretty_url.slug_label")}</FormLabel>
+                <FormDescription>{t("workspace.surveys.share.pretty_url.slug_help")}</FormDescription>
                 <FormControl>
                   <PrettyUrlInput
                     value={field.value}
@@ -139,7 +140,6 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
                     disabled={isReadOnly || !isEditing}
                   />
                 </FormControl>
-                <FormDescription>{t("workspace.surveys.share.pretty_url.slug_help")}</FormDescription>
               </FormItem>
             )}
           />
@@ -170,7 +170,7 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
                 </Button>
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="secondary"
                   onClick={() => setShowRemoveDialog(true)}
                   disabled={isReadOnly}>
                   <Trash2 className="mr-2 size-4" />
@@ -186,6 +186,8 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
         open={showRemoveDialog}
         setOpen={setShowRemoveDialog}
         deleteWhat={t("workspace.surveys.share.pretty_url.title")}
+        title={t("workspace.surveys.share.pretty_url.remove_question")}
+        buttonLabel={t("workspace.surveys.share.pretty_url.remove")}
         onDelete={handleRemove}
         text={t("workspace.surveys.share.pretty_url.remove_description")}></DeleteDialog>
     </div>

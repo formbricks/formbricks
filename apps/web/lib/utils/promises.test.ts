@@ -21,10 +21,8 @@ describe("promises utilities", () => {
     };
 
     expect(isFulfilled(fulfilledResult)).toBe(true);
-
-    if (isFulfilled(fulfilledResult)) {
-      expect(fulfilledResult.value).toBe("success");
-    }
+    if (!isFulfilled(fulfilledResult)) throw new Error("expected isFulfilled to narrow");
+    expect(fulfilledResult.value).toBe("success");
   });
 
   test("isFulfilled returns false for rejected promises", () => {
@@ -43,10 +41,8 @@ describe("promises utilities", () => {
     };
 
     expect(isRejected(rejectedResult)).toBe(true);
-
-    if (isRejected(rejectedResult)) {
-      expect(rejectedResult.reason).toBe("error");
-    }
+    if (!isRejected(rejectedResult)) throw new Error("expected isRejected to narrow");
+    expect(rejectedResult.reason).toBe("error");
   });
 
   test("isRejected returns false for fulfilled promises", () => {
@@ -68,7 +64,8 @@ describe("promises utilities", () => {
   });
 
   test("type guard functions work correctly with Promise.allSettled", async () => {
-    const promises = [Promise.resolve("success"), Promise.reject("failure")];
+    const failure = new Error("failure");
+    const promises = [Promise.resolve("success"), Promise.reject(failure)];
 
     const results = await Promise.allSettled(promises);
 
@@ -79,6 +76,6 @@ describe("promises utilities", () => {
     expect(fulfilled[0].value).toBe("success");
 
     expect(rejected).toHaveLength(1);
-    expect(rejected[0].reason).toBe("failure");
+    expect(rejected[0].reason).toBe(failure);
   });
 });

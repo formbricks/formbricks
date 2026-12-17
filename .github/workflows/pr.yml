@@ -30,7 +30,17 @@ jobs:
       # test.yml checks the coverage thresholds against the queued merge commit.
       coverage: ${{ !startsWith(github.base_ref, 'release/') }}
 
-  # The required `SonarQube` check. It scans the coverage the unit-test run above already produced
+  # Native integration coverage is produced in this run, alongside the unit reports.
+  # Neither reusable test workflow receives repository secrets.
+  integration:
+    name: Run Native Integration Tests
+    uses: ./.github/workflows/integration-tests.yml
+    with:
+      # Only the SonarQube job reads this coverage (the suite has no thresholds), and the merge queue
+      # skips that job, so the queue collects none.
+      coverage: ${{ github.event_name != 'merge_group' && !startsWith(github.base_ref, 'release/') }}
+
+  # The required `SonarQube` check. It scans the coverage the unit and native runs above already produced
   # instead of running the whole suite a second time (ENG-7529); sonarqube.yml still scans pushes to
   # `main`. A job, not a reusable workflow, so the check keeps the bare name branch protection
   # requires. No `required` entry: it never had one. Fork pull requests get no SONAR_TOKEN, as before.
@@ -40,7 +50,7 @@ jobs:
   # `main`, which sonarqube.yml scans. A skipped job reports success, so the required check still passes.
   sonarqube:
     name: SonarQube
-    needs: test
+    needs: [test, integration]
     if: github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -49,7 +59,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -64,6 +74,7 @@ jobs:
       - uses: ./.github/actions/sonarqube-scan
         with:
           coverage: ${{ !startsWith(github.base_ref, 'release/') }}
+          native-coverage: ${{ needs.integration.outputs.coverage-available }}
           # The check fails when the quality gate fails, so a pull request into `main` cannot merge with
           # a red gate. Any other base (a backport, a stacked pull request) keeps the gate advisory;
           # `github.base_ref` is empty outside pull requests.
@@ -100,6 +111,7 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     # The secrets e2e.yml declares, named rather than inherited — see api-v3-contract-tests below.
     secrets:
+      DEVELOPMENT_LICENSE_KEY: ${{ secrets.DEVELOPMENT_LICENSE_KEY }}
       ENTERPRISE_LICENSE_KEY: ${{ secrets.ENTERPRISE_LICENSE_KEY }}
       E2E_STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
 
@@ -111,7 +123,7 @@ jobs:
       contents: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Checkout Repository
@@ -130,6 +142,7 @@ jobs:
     # Named rather than `inherit`: this job builds and runs PR-head code, and the licence is the only
     # secret it declares. Inheriting would hand it every other repository and organisation secret too.
     secrets:
+      DEVELOPMENT_LICENSE_KEY: ${{ secrets.DEVELOPMENT_LICENSE_KEY }}
       ENTERPRISE_LICENSE_KEY: ${{ secrets.ENTERPRISE_LICENSE_KEY }}
 
   required:
@@ -139,6 +152,7 @@ jobs:
         lint,
         typecheck,
         test,
+        integration,
         helm-chart-validation,
         coderabbit-config-validation,
         e2e-test,
@@ -155,7 +169,7 @@ jobs:
       contents: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: fail if conditional jobs failed

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migrations under test (auto-discovered by the migration runner at deploy).
@@ -7,16 +8,17 @@ import { grantAudienceWriteScope } from "../../../packages/database/migration/20
 import { grantAudienceWriteScopeToClients } from "../../../packages/database/migration/20261209130001_grant_audience_write_scope_to_clients/migration";
 // The later organization write repair (ENG-7746), so the chain runs as an upgraded instance runs it.
 import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
+import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261214110013_grant_knowledge_graph_scopes/migration";
 
 /**
  * ENG-7746 against real Postgres: the two repairs that let upgraded instances grant `audience:write`, the
  * write scope the contact tools added to the once read-only `audience` family. Same shape as the ENG-6581
  * dashboards suite: write goes only to clients that hold a write scope.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in.
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`).
  */
-const runResourceGrant = () => grantAudienceWriteScope.run!({ prisma, tx: prisma as never });
-const runClientGrant = () => grantAudienceWriteScopeToClients.run!({ prisma, tx: prisma as never });
+const runResourceGrant = () => grantAudienceWriteScope.run!(migrationContext);
+const runClientGrant = () => grantAudienceWriteScopeToClients.run!(migrationContext);
 
 /** What an upgraded instance holds after ENG-7151 and ENG-7479, before this change. */
 const PRE_ENG7746_SCOPES = [
@@ -77,7 +79,8 @@ describe("ENG-7746 audience write scope grant on the MCP resource", () => {
     await seedResource(MCP_IDENTIFIER, PRE_ENG7746_SCOPES);
 
     await runResourceGrant();
-    await grantOrganizationWriteScope.run!({ prisma, tx: prisma as never });
+    await grantOrganizationWriteScope.run!(migrationContext);
+    await grantKnowledgeGraphScopes.run!(migrationContext);
 
     const allowed = new Set(await resourceScopesOf(MCP_IDENTIFIER));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);

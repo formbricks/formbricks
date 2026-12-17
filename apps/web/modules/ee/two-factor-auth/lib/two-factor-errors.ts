@@ -63,7 +63,7 @@ export const toTwoFactorDialogError = (error: unknown): TTwoFactorDialogError =>
         : banner("unknown");
     }
     case 409:
-      return banner((error.code && CONFLICT_REASONS[error.code]) || "unknown");
+      return banner((error.code ? CONFLICT_REASONS[error.code] : undefined) ?? "unknown");
     case 403:
       return banner("not_available");
     case 401:
@@ -77,7 +77,7 @@ export const toTwoFactorDialogError = (error: unknown): TTwoFactorDialogError =>
           : { retryAfterMinutes: Math.max(1, Math.ceil(error.retryAfter / 60)) }),
       };
     default:
-      return banner((error.code && SERVER_REASONS[error.code]) || "unknown");
+      return banner((error.code ? SERVER_REASONS[error.code] : undefined) ?? "unknown");
   }
 };
 

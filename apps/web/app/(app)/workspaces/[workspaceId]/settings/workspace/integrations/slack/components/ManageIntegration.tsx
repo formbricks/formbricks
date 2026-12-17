@@ -156,7 +156,7 @@ export const ManageIntegration = ({
       <DeleteDialog
         open={isDeleteIntegrationModalOpen}
         setOpen={setIsDeleteIntegrationModalOpen}
-        deleteWhat={t("workspace.integrations.slack.slack_integration")}
+        deleteWhat={t("common.mid_sentence.integration")}
         onDelete={handleDeleteIntegration}
         text={t("workspace.integrations.delete_integration_confirmation")}
         isDeleting={isDeleting}

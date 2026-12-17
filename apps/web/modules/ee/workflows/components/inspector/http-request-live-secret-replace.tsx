@@ -43,7 +43,7 @@ export const LiveSecretReplace = ({
         <AlertDescription>{t("workspace.workflows.http_request_secret_live_warning")}</AlertDescription>
       </Alert>
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+        <Button type="button" variant="secondary" size="sm" onClick={onDone}>
           {t("common.cancel")}
         </Button>
         <Button

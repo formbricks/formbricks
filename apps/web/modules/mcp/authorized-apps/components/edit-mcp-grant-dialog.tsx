@@ -105,7 +105,7 @@ export const EditMcpGrantDialog = ({
             disabled={!draft.canSubmit}
             loading={updateGrant.isPending}
             onClick={handleSave}>
-            {t("common.save_changes")}
+            {t("common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -39,6 +39,8 @@ const getPlanFeatureLabel = (feature: TPlanFeature, t: TFunction): string => {
       return t("workspace.settings.billing.legacy_switch_feature_quota_management");
     case "rbac":
       return t("workspace.settings.billing.legacy_switch_feature_rbac");
+    case "topic-labeling":
+      return t("workspace.unify.topics_and_subtopics");
     case "feedback-directories":
       return t("workspace.settings.billing.legacy_switch_feature_feedback_directories");
     case "dashboards":
@@ -125,7 +127,6 @@ export const LegacySwitchModal = ({
         )
       }
       buttonText={t("workspace.settings.billing.legacy_switch_confirm")}
-      buttonVariant="destructive"
       cancelButtonText={t("common.cancel")}
       onConfirm={onConfirm}
     />
