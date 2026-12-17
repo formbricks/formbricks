@@ -12,6 +12,62 @@ import { createFakeRenderer, openPage, resetPage, settle } from "@/tests/page";
 
 // The web shell's setup: what it saves, announces and adds to the page, on success and on failure.
 
+/** A Pop-up with a Button and no survey, shown when `checkout` is tracked. */
+const popupOnCheckout = {
+  id: "popup-button",
+  type: "popup",
+  defaultLanguage: "en-US",
+  languages: [{ default: true, enabled: true, language: { code: "en-US", alias: null } }],
+  languageMatch: { keys: {}, bases: {} },
+  surveyLanguageMatch: null,
+  autoSelectLanguage: false,
+  content: {
+    sections: [
+      {
+        id: "s",
+        background: { type: "none" },
+        contentPosition: "middle",
+        contentBackground: null,
+        items: [{ id: "b", type: "button", label: { "en-US": "Join" } }],
+      },
+    ],
+  },
+  accessibleName: null,
+  labels: { close: { "en-US": "Close" } },
+  style: {
+    width: 480,
+    overlay: null,
+    frame: {
+      light: { backgroundColor: "#ffffff", textColor: "#0f172a", borderColor: null },
+      dark: { backgroundColor: "#0b0f17", textColor: "#f8fafc", borderColor: null },
+      borderRadius: 8,
+      padding: { desktop: 24, phone: 16 },
+    },
+    headline: { light: "#0f172a", dark: "#f8fafc", fontSize: 24, fontWeight: 700 },
+    text: { light: "#334155", dark: "#cbd5e1", fontSize: 14, fontWeight: 400 },
+    button: {
+      light: { backgroundColor: "#1e40af", textColor: "#ffffff", borderColor: null },
+      dark: { backgroundColor: "#1e40af", textColor: "#ffffff", borderColor: null },
+      desktop: { fontSize: 16, paddingX: 12, paddingY: 12 },
+      phone: { fontSize: 16, paddingX: 12, paddingY: 12 },
+      borderRadius: 8,
+      fontWeight: 500,
+    },
+    pageFont: false,
+    customCss: null,
+  },
+  survey: null,
+  delaySeconds: 0,
+  showOn: "action",
+  triggers: ["checkout"],
+  conditions: null,
+  displayPercentage: null,
+  startAt: null,
+  endAt: null,
+  closeOnClickOutside: true,
+  destination: { type: "link", url: "https://example.com/beta" },
+};
+
 const workspaceWith = (...surveys: ReturnType<typeof makeSurvey>[]) =>
   makeWorkspaceState(surveys.length > 0 ? surveys : [makeSurvey("survey-1", codeAction("checkout"))]);
 
@@ -151,6 +207,22 @@ describe("setup", () => {
     // The Targeting list's 404, then the environment.
     expect(page.server.requests).toHaveLength(2);
     expect(document.getElementById("formbricks-live-region")).not.toBeNull();
+  });
+
+  test("a setup for another server, which SDK Core refuses, leaves the Pop-up loading from the first", async () => {
+    const workspace = makeWorkspaceState([], undefined, {
+      actionClasses: [codeAction("checkout")],
+      popups: [popupOnCheckout],
+    });
+    const page = await openPage({ workspace, hasTargetingList: true });
+    await page.setup();
+
+    await page.setup({ appUrl: "https://other.formbricks.test" });
+    await page.formbricks.track("checkout");
+    await settle();
+
+    const script = document.head.querySelector<HTMLScriptElement>("script[src*='/js/sdk/web-popup.js']");
+    expect(script?.src).toBe(`${APP_URL}/js/sdk/web-popup.js?v=dev`);
   });
 
   test("a setup SDK Core's 60 s recovery completes gets the page listeners, live region and first page check", async () => {

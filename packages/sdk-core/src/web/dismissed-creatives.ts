@@ -31,7 +31,10 @@ export const rememberDismissed = (id: string): void => {
   writeStored(DISMISSED_AREA, DISMISSED_KEY, JSON.stringify([...ids]));
 };
 
-/** Read storage again next time, for when the SDK takes its creatives off the page. */
+/**
+ * Read storage again next time, for when the SDK takes its creatives off the page. With storage blocked
+ * this document's copy is the only one, so it stays.
+ */
 export const forgetDismissed = (): void => {
-  dismissed = null;
+  if (readStored(DISMISSED_KEY) !== undefined) dismissed = null;
 };

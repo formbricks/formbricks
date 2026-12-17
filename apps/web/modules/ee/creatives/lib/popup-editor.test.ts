@@ -3,6 +3,7 @@ import type { TPopupContent, TPopupItem, TPopupSection } from "./popup";
 import {
   createPopupItem,
   createPopupSection,
+  createPopupUploadTracker,
   getPopupAddContentBlock,
   getPopupContentIssues,
   getPopupErrorRowIds,
@@ -359,5 +360,39 @@ describe("patchPopupItem and patchPopupSection", () => {
         background: { type: "photo", url: "/storage/w/public/hero.png" },
       },
     ]);
+  });
+});
+
+describe("createPopupUploadTracker", () => {
+  /** An upload the test finishes by hand, returning `url`. */
+  const deferredUpload = (url: string) => {
+    let finish: () => void = () => undefined;
+    const done = new Promise<{ url: string }>((resolve) => {
+      finish = () => resolve({ url });
+    });
+    return { run: () => done, finish };
+  };
+
+  test("drops an earlier upload that finishes after a newer one for the same target", async () => {
+    const uploads = createPopupUploadTracker();
+    const first = deferredUpload("/storage/ws/public/first.png");
+    const second = deferredUpload("/storage/ws/public/second.png");
+    const firstDone = uploads.track("image-1", first.run);
+    const secondDone = uploads.track("image-1", second.run);
+
+    second.finish();
+    expect(uploads.accepts("image-1", (await secondDone).url)).toBe(true);
+    first.finish();
+    expect(uploads.accepts("image-1", (await firstDone).url)).toBe(false);
+  });
+
+  test("lands an upload that is its target's latest, whatever other targets upload", async () => {
+    const uploads = createPopupUploadTracker();
+    const image = await uploads.track("image-1", async () => ({ url: "/storage/ws/public/a.png" }));
+    await uploads.track("section-1", async () => ({ url: "/storage/ws/public/b.png" }));
+
+    expect(uploads.accepts("image-1", image.url)).toBe(true);
+    // A file no tracked upload returned (a removal passes none) is never held back.
+    expect(uploads.accepts("image-1", "/storage/ws/public/stored.png")).toBe(true);
   });
 });

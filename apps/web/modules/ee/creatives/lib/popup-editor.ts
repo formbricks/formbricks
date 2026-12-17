@@ -106,6 +106,36 @@ export const patchPopupSection = (
 ): TPopupSection[] =>
   sections.map((section) => (section.id === sectionId ? { ...section, ...patch } : section));
 
+/**
+ * The uploads started for each Image item and Section photo (a `target` id), so only the latest one's
+ * file lands: an earlier upload that finishes after it, from a row closed and opened again meanwhile, is
+ * dropped rather than replacing the newer file. One tracker serves the editor page, as an upload outlives
+ * the row that started it.
+ */
+export const createPopupUploadTracker = () => {
+  let lastAttempt = 0;
+  const latestByTarget = new Map<string, number>();
+  const attemptByUrl = new Map<string, number>();
+  return {
+    /** Runs `upload` as the target's latest attempt, remembering which attempt the URL it returns is. */
+    track: async <T extends { url?: string }>(target: string, upload: () => Promise<T>): Promise<T> => {
+      lastAttempt += 1;
+      const attempt = lastAttempt;
+      latestByTarget.set(target, attempt);
+      const result = await upload();
+      if (result.url) attemptByUrl.set(result.url, attempt);
+      return result;
+    },
+    /** Whether `url` may land on the target: its latest upload's, or a file no tracked upload returned. */
+    accepts: (target: string, url: string): boolean => {
+      const attempt = attemptByUrl.get(url);
+      return attempt === undefined || attempt === latestByTarget.get(target);
+    },
+  };
+};
+
+export const popupUploads = createPopupUploadTracker();
+
 /** Why Add content shows a type disabled: a Pop-up holds one survey or one Button, never both. */
 export type TPopupAddContentBlock = "survey_or_button" | "one_survey" | "one_button";
 

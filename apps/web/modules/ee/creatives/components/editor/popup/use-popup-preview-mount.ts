@@ -32,6 +32,14 @@ const scrollToSurvey = (host: HTMLElement, container: HTMLElement): void => {
   if (offset < 0) scroller.scrollTop += offset;
 };
 
+/**
+ * Unmounts the survey drawn into `container`, so its listeners go with it, through the renderer's
+ * `unmountSurvey` (`packages/surveys`); a renderer without it leaves the tree to go with the container.
+ */
+const unmountSurveyTree = (container: HTMLElement): void => {
+  globalThis.window.formbricksSurveys?.unmountSurvey?.(container);
+};
+
 /** What a visitor's presses would do on a site; the editor says it instead of doing it. */
 export type TPopupPreviewActions = Readonly<{
   onActivate: () => void;
@@ -159,8 +167,8 @@ export const usePopupPreviewMount = ({
 
     return () => {
       isCurrent = false;
-      // The survey bundle offers no unmount: like the website script (`removeSurveyFromPage`) and the
-      // survey editor's preview, the container goes, with the survey's tree in it.
+      // Replaced or taken off: the survey's tree is unmounted first, so it keeps no window listeners.
+      unmountSurveyTree(container);
       container.remove();
       if (containerRef.current === container) containerRef.current = null;
       globalThis.window.formbricksSurveys?.removeCustomCss?.();

@@ -150,15 +150,21 @@ describe("a Pop-up holding a survey", () => {
     expect(document.getElementById("formbricks-popup-survey")?.isConnected).toBe(true);
   });
 
-  test("the X takes the Pop-up and its survey's CSS off, and answers popup.closed", async () => {
-    const renderer = createFakeRenderer();
+  test("the X unmounts its survey, takes the Pop-up and the survey's CSS off, and answers popup.closed", async () => {
+    // Unmounted while still on the page, so the survey's effects clean up its listeners.
+    const unmountSurvey = vi.fn((container: HTMLElement) => container.isConnected);
+    const renderer = { ...createFakeRenderer(), unmountSurvey };
     window.formbricksSurveys = renderer;
     const answer = vi.fn<(message: unknown) => void>();
     await createPopupDisplay(answer, getAppUrl).show(view(), SURVEY);
+    const container = document.getElementById("formbricks-popup-survey");
 
     hostOf()?.shadowRoot?.querySelector<HTMLButtonElement>(".fb-creative-popup-dismiss")?.click();
 
     expect(hostOf()).toBeNull();
+    expect(container).not.toBeNull();
+    expect(unmountSurvey).toHaveBeenCalledWith(container);
+    expect(unmountSurvey).toHaveReturnedWith(true);
     expect(renderer.removeCustomCss).toHaveBeenCalled();
     expect(answer).toHaveBeenLastCalledWith({ type: "popup.closed", id: "popup-1" });
   });

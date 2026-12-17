@@ -4,11 +4,16 @@ import { POPUP_PADDING } from "./style";
 
 /**
  * The width a Pop-up's Image is drawn at on desktop, in px, from the editor form (`null` for an Image
- * not in it): the renderer's own layout (`getPopupImageWidth`) with the padding and corner radius the
- * custom styles set. The kit's roundness is left out: no kit radius reaches the size where content keeps
- * out of the corners.
+ * not in it): the renderer's own layout (`getPopupImageWidth`) with the padding the custom styles set and
+ * the frame's corner radius. `frameRadius` is that radius as the look resolved it (`style.frame.borderRadius`
+ * from `getPopupStyle`, the kit's roundness unless the custom styles set one); without it, only a custom
+ * radius counts.
  */
-export const getPopupImageDrawnWidth = (form: TCreativeEditorForm, itemId: string): number | null => {
+export const getPopupImageDrawnWidth = (
+  form: TCreativeEditorForm,
+  itemId: string,
+  frameRadius?: number
+): number | null => {
   if (form.styling.type !== "popup" || form.content.type !== "popup") return null;
   const { width, theme } = form.styling;
   const custom = theme.customStyles ? theme : null;
@@ -18,7 +23,7 @@ export const getPopupImageDrawnWidth = (form: TCreativeEditorForm, itemId: strin
     return getPopupImageWidth({
       width,
       padding: custom?.padding.desktop ?? POPUP_PADDING.desktop,
-      borderRadius: custom?.borderRadius ?? 0,
+      borderRadius: frameRadius ?? custom?.borderRadius ?? 0,
       contentPosition: section.contentPosition,
       contentBackground: section.contentBackground !== null,
       imageWidth: item.width,

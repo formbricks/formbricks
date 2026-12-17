@@ -52,8 +52,9 @@ export const getPopupContrastWarning = (
       for (const kind of kinds) ratios.push(getContrastRatio(style[kind][appearance], frame));
       return;
     }
-    // A surface without a dark value keeps its light colour in dark, and the texts on it keep theirs.
-    const side = appearance === "dark" && surface.dark ? "dark" : "light";
+    // A surface without a dark value, or with the same one, keeps its light colour in dark, and the texts
+    // on it keep theirs, as `renderPopup` draws them.
+    const side = appearance === "dark" && surface.dark && surface.dark !== surface.light ? "dark" : "light";
     const background = side === "dark" ? (surface.dark ?? surface.light) : surface.light;
     const fitted = style.sectionText?.[index];
     const at = side === "dark" ? 1 : 0;

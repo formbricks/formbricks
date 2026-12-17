@@ -289,7 +289,7 @@ export function registerCreativeTools(server: McpServer): void {
     {
       title: "Duplicate creative",
       description:
-        "Copy a creative into a new draft named '<name> (copy)', without its counts. A Destination survey that can no longer be one is dropped.",
+        "Copy a creative into a new draft named '<name> (copy)', without its counts. A Destination survey that can no longer be one, or an archived Destination Pop-up, is dropped.",
       inputSchema: ZMcpCreativeIdInput,
       outputSchema: ZMcpCreativeOutput,
       audit: { action: "created", targetType: "creative" },
@@ -356,7 +356,7 @@ export function registerCreativeTools(server: McpServer): void {
     {
       title: "Restore creative",
       description:
-        "Bring an archived creative back, always as a draft whatever status it had: to show it again, publish it with patch_creative (status). A survey that can no longer be its Destination is unlinked.",
+        "Bring an archived creative back, always as a draft whatever status it had: to show it again, publish it with patch_creative (status). A survey that can no longer be its Destination, or an archived Destination Pop-up, is unlinked; restoring the Pop-up later doesn't link it again.",
       inputSchema: ZMcpCreativeIdInput,
       outputSchema: ZMcpCreativeOutput,
       audit: { action: "restored", targetType: "creative", targetIdArg: "creativeId" },

@@ -203,10 +203,13 @@ export const CreativeEditor = ({
 
   const submit = async (intent: TCreativeSaveIntent, { confirmed = false } = {}) => {
     if (flag(intent, getIssues(intent))) return;
+    // The Pop-ups it opens are read now: one may have started or stopped since the editor read it.
+    setPendingIntent(intent);
+    const popups = await popupPicks.readStates(queryClient, form.destination);
     // A Save never takes it live by itself (`save-status.ts`); Publish is the author going live.
     const { body, keptPaused } = keepSaveFromGoingLive(creative, buildCreativePatch(form, creative, intent), {
       surveys: toSurveyStates([...knownSurveys.values()]),
-      popups: popupPicks.states,
+      popups,
       // oxlint-disable-next-line react/purity -- submit() runs from click/confirm handlers, never during render
       now: new Date(),
     });
@@ -335,7 +338,7 @@ export const CreativeEditor = ({
                       setKnownSurveys((current) => new Map(current).set(survey.id, survey)),
                   }}
                   issues={issues}
-                  popup={popupContext}
+                  popup={{ ...popupContext, frameRadius: popupLook?.style.frame.borderRadius }}
                   popupPicker={popupPicks.picker}
                 />
               )}

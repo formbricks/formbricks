@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -23,6 +23,7 @@ import {
 } from "../../lib/editor-form";
 import { getPopupHeldSurveyId } from "../../lib/popup";
 import { POPUP_MAX_TEXT_LENGTH, POPUP_MAX_TEXT_RUNS } from "../../lib/popup-limits";
+import { readPopupStatuses } from "../../lib/popup-opener-api";
 import type { TPublishIssue } from "../../lib/publish-check";
 import { getPopupStates, toPopupStatuses } from "../../lib/save-status";
 import { getCreativeStyle } from "../../lib/style";
@@ -236,8 +237,8 @@ export const useCreativeEditorToasts = ({ onResume }: { onResume: () => void }) 
 
 /**
  * The Pop-ups an opener's On click picker offers and the editor remembers (the form keeps only the id):
- * the stored one, each one picked since load with its name for the preview's toast, and their statuses
- * for the Save rule (`save-status.ts`).
+ * the stored one, and each one picked since load with its name for the preview's toast and its status for
+ * the picker. The Save rule (`save-status.ts`) reads their statuses fresh at Save (`readStates`).
  */
 export const usePopupPicks = (creative: Pick<TCreativeResource, "destination">) => {
   const [picked, setPicked] = useState<ReadonlyMap<string, TPopupChoice>>(() => new Map());
@@ -251,7 +252,19 @@ export const usePopupPicks = (creative: Pick<TCreativeResource, "destination">) 
   };
   const picker: TPopupPickerContext = {
     linkedPopup,
+    getPickedPopup: (popupId) => picked.get(popupId) ?? null,
     onPickPopup: (popup) => setPicked((current) => new Map(current).set(popup.id, popup)),
   };
-  return { picker, getName, states: getPopupStates(creative, toPopupStatuses(picked)) };
+  /**
+   * The statuses of the stored Pop-up and the one `destination` opens, read at Save: either may have
+   * started or stopped since the editor loaded or picked it.
+   */
+  const readStates = (client: QueryClient, destination: TCreativeEditorForm["destination"]) => {
+    const known = getPopupStates(creative, toPopupStatuses(picked));
+    const popupIds = [linkedPopup?.id, destination.type === "popup" ? destination.popupId : null].filter(
+      (id): id is string => typeof id === "string"
+    );
+    return popupIds.length === 0 ? Promise.resolve(known) : readPopupStatuses(client, popupIds, known);
+  };
+  return { picker, getName, readStates };
 };

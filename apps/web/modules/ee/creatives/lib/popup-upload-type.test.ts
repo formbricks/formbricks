@@ -3,7 +3,7 @@ import { getFileStreamForDownload } from "@/modules/storage/service";
 import { isOverFileSizeLimit } from "@/modules/ui/components/file-input/lib/file-size";
 import type { TCreativeState } from "./creative";
 import { POPUP_MAX_IMAGE_SIZE_MB } from "./popup-limits";
-import { POPUP_MAX_IMAGE_BYTES, checkAddedPopupUploads } from "./popup-upload-type";
+import { POPUP_MAX_IMAGE_BYTES, PopupUploadReadError, checkAddedPopupUploads } from "./popup-upload-type";
 
 const { WORKSPACE_ID, UPLOAD_URL } = vi.hoisted(() => {
   const workspaceId = "clws1234567890123456789012";
@@ -45,6 +45,7 @@ const tooLargeParams = async () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe("checkAddedPopupUploads: the 5 MB limit", () => {
@@ -73,5 +74,59 @@ describe("checkAddedPopupUploads: the 5 MB limit", () => {
     storeFile(PNG_HEAD.length, PNG_HEAD.length);
     const checked = await checkAddedPopupUploads({} as TCreativeState, null, WORKSPACE_ID);
     expect(checked).toMatchObject({ tooLargeParams: [], wrongTypeParams: [], missingParams: [] });
+  });
+});
+
+describe("checkAddedPopupUploads: storage failing", () => {
+  const check = () => checkAddedPopupUploads({} as TCreativeState, null, WORKSPACE_ID);
+
+  test("a body that fails after storage answered is a storage failure, not a plain error", async () => {
+    vi.mocked(getFileStreamForDownload).mockResolvedValue({
+      ok: true,
+      data: {
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.error(new Error("socket hang up"));
+          },
+        }),
+        contentType: "image/png",
+        contentLength: PNG_HEAD.length,
+      },
+    });
+
+    const failure = await check().catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(PopupUploadReadError);
+    expect(failure).toMatchObject({ code: "unknown" });
+  });
+
+  test("a body that arrives after the timeout is cancelled without a read", async () => {
+    const timeout = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    const pull = vi.fn();
+    const cancel = vi.fn();
+    let answer: (value: Awaited<ReturnType<typeof getFileStreamForDownload>>) => void = () => undefined;
+    vi.mocked(getFileStreamForDownload).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+
+    const checked = check();
+    // Wait for the read to reach storage before the timeout fires.
+    await vi.waitFor(() => expect(getFileStreamForDownload).toHaveBeenCalled());
+    timeout.abort();
+    await expect(checked).rejects.toMatchObject({ code: "timeout" });
+    answer({
+      ok: true,
+      data: {
+        body: new ReadableStream<Uint8Array>({ pull, cancel }, { highWaterMark: 0 }),
+        contentType: "image/png",
+        contentLength: PNG_HEAD.length,
+      },
+    });
+
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
+    expect(pull).not.toHaveBeenCalled();
   });
 });

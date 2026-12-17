@@ -173,7 +173,8 @@ type TOpeningPopup<T> = T extends unknown
 /**
  * One entry of the Targeting list's `data.popupOpeners` (ADR 0108): a Feedback button or a Banner whose
  * Destination is a Pop-up. Never in `data.creatives`, never in `/environment`. `surveyLanguageMatch` is
- * the languages of the survey its Pop-up holds, so it hides when that survey would be skipped.
+ * the languages of the survey its Pop-up holds; whether it hides because its Pop-up's survey would be
+ * skipped is read from that Pop-up's own (`resolvePopupOpeners`), which also covers a Button's survey.
  */
 export type TPopupOpenerPayload = TOpeningPopup<TCreativePayload>;
 

@@ -18,6 +18,7 @@ import { getOverlayBackground, getOverlayPreset } from "@formbricks/types/overla
 import type { TBaseStyling, TStylingColor } from "@formbricks/types/styling";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import { STYLE_DEFAULTS } from "@/lib/styling/constants";
+import { POPUP_MAX_BORDER_RADIUS } from "./popup-limits";
 
 /**
  * A creative's look (ENG-3998, ENG-3580, ENG-3865): computed here, on the server for the environment
@@ -328,7 +329,11 @@ export const getPopupStyle = (
   const frame: TPopupStyle["frame"] = {
     light: colors.light,
     dark: colors.dark,
-    borderRadius: custom?.borderRadius ?? toPx(kit.roundness, toPx(STYLE_DEFAULTS.roundness, 8)),
+    // The kit's roundness has no cap, so it gets the custom radius's: past it, the corner inset would leave
+    // the content no width.
+    borderRadius:
+      custom?.borderRadius ??
+      Math.min(toPx(kit.roundness, toPx(STYLE_DEFAULTS.roundness, 8)), POPUP_MAX_BORDER_RADIUS),
     padding: {
       desktop: desktopPadding,
       phone: custom?.padding.phone ?? custom?.padding.desktop ?? POPUP_PADDING.phone,

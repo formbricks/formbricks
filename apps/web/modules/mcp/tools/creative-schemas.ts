@@ -82,7 +82,10 @@ export const ZMcpListCreativesInput = z.strictObject({
     })
     .describe("Optional supported v3 creative filters.")
     .optional(),
-  surveyId: z.cuid2().optional().describe("Only creatives whose Destination is this survey."),
+  surveyId: z
+    .cuid2()
+    .optional()
+    .describe("Only creatives whose Destination is this survey, and Pop-ups whose Survey item holds it."),
   popupId: z.cuid2().optional().describe("Only creatives whose Destination is this Pop-up."),
   sortBy: z
     .enum(["updatedAt", "createdAt", "name"])

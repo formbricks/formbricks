@@ -144,10 +144,17 @@ const drawItem = (doc: Document, item: TPopupItemView, onClick: () => void): Ele
 
 /**
  * A Section: its photo (decorative, behind), then its content with the items in order. One without a
- * background is `data-plain`, so two of them in a row share the space between them.
+ * background is `data-plain`, so two of them in a row share the space between them. `data-index` keys its
+ * colours (`popupCss`), so they stay on it when a Section before it is taken off (`drawImage`).
  */
-const drawSection = (doc: Document, section: TPopupSectionView, onClick: () => void): HTMLElement => {
+const drawSection = (
+  doc: Document,
+  section: TPopupSectionView,
+  index: number,
+  onClick: () => void
+): HTMLElement => {
   const element = createElement(doc, "div", `${POPUP_ROOT_CLASS}-section`);
+  element.dataset.index = `${index}`;
   element.dataset.position = section.contentPosition;
   if (section.background.type === "none") element.dataset.plain = "";
   if (section.background.type === "photo" && section.background.url) {
@@ -180,7 +187,7 @@ const fillDialog = (doc: Document, dialog: HTMLElement, view: TPopupView, onClic
   // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back too
   dismiss.setAttribute("aria-label", view.closeLabel || DEFAULT_CLOSE_LABEL);
   const { scrollTop } = body;
-  body.replaceChildren(...view.sections.map((section) => drawSection(doc, section, onClick)));
+  body.replaceChildren(...view.sections.map((section, index) => drawSection(doc, section, index, onClick)));
   body.scrollTop = scrollTop;
 
   const heading = body.querySelector(`.${POPUP_ROOT_CLASS}-headline`);

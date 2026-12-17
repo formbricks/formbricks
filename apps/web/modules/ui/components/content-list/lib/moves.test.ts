@@ -246,10 +246,10 @@ describe("after a drag", () => {
     // Meanwhile the caller edited the list: b's text changed.
     const now = makeSections();
     now[0].items[1] = { ...now[0].items[1], text: { value: "edited" } };
-    const replayed = replayDrop(now, dropped, "a");
+    const replayed = replayDrop(now, atStart, dropped, "a");
     expect(ids(replayed)).toEqual(["s1:bc", "s2:d", "s3:a"]);
     expect(replayed[0].items[0].text).toEqual({ value: "edited" });
-    expect(ids(replayDrop(makeSections(), moveSection(atStart, "s3", 0), "s3"))).toEqual([
+    expect(ids(replayDrop(makeSections(), atStart, moveSection(atStart, "s3", 0), "s3"))).toEqual([
       "s3:",
       "s1:abc",
       "s2:d",
@@ -258,7 +258,14 @@ describe("after a drag", () => {
 
   test("replayDrop returns the list itself when the row ends where it started", () => {
     const now = makeSections();
-    expect(replayDrop(now, makeSections(), "b")).toBe(now);
-    expect(replayDrop(now, makeSections(), "s2")).toBe(now);
+    expect(replayDrop(now, makeSections(), makeSections(), "b")).toBe(now);
+    expect(replayDrop(now, makeSections(), makeSections(), "s2")).toBe(now);
+  });
+
+  test("replayDrop keeps a row menu move made during a drag that moved nothing", () => {
+    // A keyboard drag of a starts; meanwhile the row menu moves b up, then the drag ends in place.
+    const atStart = makeSections();
+    const now = moveItem(atStart, "b", "s1", 0);
+    expect(replayDrop(now, atStart, atStart, "a")).toBe(now);
   });
 });

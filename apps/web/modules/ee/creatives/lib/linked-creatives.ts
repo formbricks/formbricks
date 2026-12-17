@@ -1,5 +1,5 @@
 import "server-only";
-import type { Prisma } from "@formbricks/database/prisma";
+import type { CreativeUncheckedUpdateManyInput, Prisma } from "@formbricks/database/prisma";
 import type { TAuditEventInput } from "@/modules/ee/audit-logs/lib/handler";
 
 /**
@@ -65,17 +65,35 @@ export const hasLinkedCreatives = async (
  * the author's intent, and a creative left without the Destination it needs says so in its warnings
  * (and comes back from a restore as a Draft).
  */
-export const unlinkSurveyCreatives = async (
+export const unlinkSurveyCreatives = (
   tx: TCreativeClient,
   { surveyId, workspaceId, include }: TSurveyRef & Readonly<{ include: "archived" | "all" }>
+): Promise<TLinkedCreative[]> =>
+  unlinkInPages(
+    tx,
+    { surveyId, workspaceId, ...(include === "archived" && { archivedAt: { not: null } }) },
+    { surveyId: null },
+    `Survey ${surveyId}`
+  );
+
+/**
+ * Clears `clear` on every creative `where` matches, a page of `LINKED_CREATIVES_READ_LIMIT` at a time, and
+ * returns them all for their audit entries. More than `MAX_UNLINK_PAGES` pages throws, rolling back the
+ * caller's transaction, rather than loop on unbounded or leave some creatives linked.
+ */
+const unlinkInPages = async (
+  tx: TCreativeClient,
+  where: Prisma.CreativeWhereInput,
+  clear: CreativeUncheckedUpdateManyInput,
+  owner: string
 ): Promise<TLinkedCreative[]> => {
   const unlinked: TLinkedCreative[] = [];
   // Each page is unlinked before the next read, so that read only finds the rest: the loop ends after
   // ceil(linked / limit) passes with every creative unlinked, each returned for its audit entry. One read
-  // past the ceiling tells a survey with exactly that many apart from one with more.
+  // past the ceiling tells exactly that many apart from more.
   for (let pageIndex = 0; pageIndex <= MAX_UNLINK_PAGES; pageIndex++) {
     const page = await tx.creative.findMany({
-      where: { surveyId, workspaceId, ...(include === "archived" && { archivedAt: { not: null } }) },
+      where,
       select: { id: true, name: true },
       orderBy: BY_NAME,
       take: LINKED_CREATIVES_READ_LIMIT,
@@ -83,15 +101,12 @@ export const unlinkSurveyCreatives = async (
     if (page.length === 0) return unlinked;
     if (pageIndex === MAX_UNLINK_PAGES) break;
 
-    await tx.creative.updateMany({
-      where: { id: { in: page.map(({ id }) => id) }, surveyId },
-      data: { surveyId: null },
-    });
+    await tx.creative.updateMany({ where: { ...where, id: { in: page.map(({ id }) => id) } }, data: clear });
     unlinked.push(...page);
     if (page.length < LINKED_CREATIVES_READ_LIMIT) return unlinked;
   }
   throw new Error(
-    `Survey ${surveyId} has more than ${MAX_UNLINK_PAGES * LINKED_CREATIVES_READ_LIMIT} creatives to unlink`
+    `${owner} has more than ${MAX_UNLINK_PAGES * LINKED_CREATIVES_READ_LIMIT} creatives to unlink`
   );
 };
 
@@ -276,16 +291,20 @@ export const findPopupOpeners = (
     take: LINKED_CREATIVES_READ_LIMIT,
   });
 
-/** Clears the Destination of the Pop-up's archived openers and returns them, for their audit entries. */
+/**
+ * Clears the Destination of the Pop-up's archived openers and returns them, for their audit entries:
+ * bounded like `unlinkSurveyCreatives`, throwing past `MAX_UNLINK_PAGES` pages.
+ */
 export const unlinkArchivedPopupOpeners = (
   tx: TCreativeClient,
   { popupId, workspaceId }: TPopupRef
 ): Promise<TLinkedCreative[]> =>
-  tx.creative.updateManyAndReturn({
-    where: { popupId, workspaceId, archivedAt: { not: null } },
-    data: { popupId: null },
-    select: { id: true, name: true },
-  });
+  unlinkInPages(
+    tx,
+    { popupId, workspaceId, archivedAt: { not: null } },
+    { popupId: null },
+    `Pop-up ${popupId}`
+  );
 
 /** The archived openers a Pop-up delete unlinked: their Destination updated to nothing. */
 export const toUnlinkedPopupOpenerAuditEvents = (

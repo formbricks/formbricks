@@ -331,8 +331,9 @@ const runSetup = async (
   } else {
     // Every show from earlier in this run belongs to the state thrown away, even when a failed forced
     // refresh already left the SDK not set up. An open show means a config is loaded, which closeSurvey reads.
-    forgetClosedShows();
+    // Forgotten after the close, which ends an open Pop-up's show and so keeps it as closed.
     if (wasSetUp || hasOpenShows()) closeSurvey();
+    forgetClosedShows();
     await setupFromScratch(target, configInput, usersToCarry(existingConfig, changed, target));
   }
 
@@ -358,8 +359,9 @@ export const tearDown = (): void => {
     filteredSurveys,
   });
 
-  forgetClosedShows();
+  // After the close: closing an open Pop-up ends its survey's show, which keeps it as closed.
   closeSurvey();
+  forgetClosedShows();
 };
 
 /** For iOS `cleanup`: drops a saved error state, and the user it holds, so the next setup starts fresh. */

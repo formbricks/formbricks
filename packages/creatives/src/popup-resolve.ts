@@ -67,6 +67,22 @@ const getPopupSurveyId = ({ survey, destination }: TPopupPayload): string | null
   (destination?.type === "survey" && destination.opensAs === "popup" ? destination.surveyId : null);
 
 /**
+ * Whether a Pop-up's survey (held, or opened by its Button) can open: listed for the SDK, and not skipped
+ * for the language the site set (the browser's never skips one). True for a Pop-up without one.
+ */
+const canOpenPopupSurvey = (
+  popup: TPopupPayload,
+  surveyIds: ReadonlySet<string>,
+  language: TVisitorLanguage | undefined
+): boolean => {
+  const surveyId = getPopupSurveyId(popup);
+  return (
+    surveyId === null ||
+    (surveyIds.has(surveyId) && chooseLanguage(popup.surveyLanguageMatch, false, language, "skip") !== null)
+  );
+};
+
+/**
  * A Pop-up's texts in the visitor's language, or `null` when this script must not draw it: a Section
  * background, a content item or a Destination kind it doesn't know (the whole Pop-up, never in part), or
  * a Button with nothing to open. A missing, disabled or empty translation falls back to the default
@@ -165,13 +181,9 @@ export const resolvePopups = ({
     );
     nextChangeAt = ahead.length > 0 ? Math.min(...ahead) : null;
 
-    const surveyId = getPopupSurveyId(popup);
     if (
       !isWithinSchedule(startAt, endAt, page.now) ||
-      (surveyId !== null &&
-        (!surveyIds.has(surveyId) ||
-          // Only the language the site set skips a survey; the browser's never does.
-          chooseLanguage(popup.surveyLanguageMatch, false, page.language, "skip") === null)) ||
+      !canOpenPopupSurvey(popup, surveyIds, page.language) ||
       !matchesPage(popup, page)
     ) {
       continue;
@@ -209,9 +221,9 @@ const STAND_IN_DESTINATION: TCreativeDestination = { type: "link", url: "" };
 /**
  * Which creatives that open a Pop-up the page shows (spec 8.2): the creative's own rules, as `resolve`
  * applies them to any creative, and a Pop-up its press can open: in the list (it is Active), within its
- * schedule, drawable by this script, and with the survey it holds listed and not skipped for the language
- * the site set. The Pop-up's Show on, Show when, share of visitors and delay never apply: a press always
- * opens it.
+ * schedule, drawable by this script, and with the survey it holds or its Button opens listed and not
+ * skipped for the language the site set. The Pop-up's Show on, Show when, share of visitors and delay
+ * never apply: a press always opens it.
  */
 export const resolvePopupOpeners = ({
   openers,
@@ -228,13 +240,9 @@ export const resolvePopupOpeners = ({
     const startAt = toTime(popup.startAt);
     const endAt = toTime(popup.endAt);
     for (const time of [startAt, endAt]) if (time !== null && time > page.now) boundaries.push(time);
-    const heldSurveyId = popup.survey?.surveyId;
     return (
       isWithinSchedule(startAt, endAt, page.now) &&
-      (heldSurveyId === undefined ||
-        (surveyIds.has(heldSurveyId) &&
-          // Only the language the site set skips a survey; the browser's never does.
-          chooseLanguage(opener.surveyLanguageMatch, false, page.language, "skip") !== null)) &&
+      canOpenPopupSurvey(popup, surveyIds, page.language) &&
       getPopupView(popup, page.language) !== null
     );
   };

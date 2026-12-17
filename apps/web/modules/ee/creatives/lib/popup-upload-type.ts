@@ -44,6 +44,24 @@ export class PopupUploadReadError extends Error {
 }
 
 /**
+ * The body's next chunk. A body that fails after storage answered (a dropped connection) is storage
+ * failing too, so it throws `PopupUploadReadError` like a failed request, never a plain error.
+ */
+const readChunk = async (
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  signal: AbortSignal
+): Promise<ReadableStreamReadResult<Uint8Array>> => {
+  let chunk: ReadableStreamReadResult<Uint8Array>;
+  try {
+    chunk = await reader.read();
+  } catch {
+    throw new PopupUploadReadError(signal.aborted ? "timeout" : StorageErrorCode.Unknown);
+  }
+  if (signal.aborted) throw new PopupUploadReadError("timeout");
+  return chunk;
+};
+
+/**
  * The file's first bytes, `"tooLarge"` for a file over the limit, or `null` when there is no such file.
  * Only the first bytes are read when storage gives the file's size; without one (a length of 0, which no
  * image has) the bytes are counted until the limit is passed, so an unknown size never lets a file through.
@@ -76,9 +94,11 @@ const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Arra
   let length = 0;
   let total = 0;
   try {
+    // Storage answered after the timeout: the listener above never fires for a past abort, so nothing
+    // is read and `finally` cancels the body.
+    if (signal.aborted) throw new PopupUploadReadError("timeout");
     while (sizeKnown ? length < IMAGE_SIGNATURE_BYTES : total <= POPUP_MAX_IMAGE_BYTES) {
-      const { done, value } = await reader.read();
-      if (signal.aborted) throw new PopupUploadReadError("timeout");
+      const { done, value } = await readChunk(reader, signal);
       if (done) break;
       const part = value.subarray(0, IMAGE_SIGNATURE_BYTES - length);
       head.set(part, length);

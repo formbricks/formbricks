@@ -134,4 +134,18 @@ describe("Pop-up contrast warning", () => {
     const fitted = { ...style, sectionText: [navy] };
     expect(getPopupContrastWarning(fitted, [section], "light")).toBeNull();
   });
+
+  test("in dark, checks the light text colours on a surface whose dark value is its light one, as drawn", () => {
+    // Black light texts and white dark texts on a Section that is white in both appearances.
+    const style = popupStyle("#ffffff", "#000000", "#000000");
+    const white = {
+      background: { type: "color" as const, color: { light: "#ffffff", dark: "#ffffff" } },
+      contentBackground: null,
+      items: [{ type: "headline" }, { type: "text" }],
+    };
+
+    expect(getPopupContrastWarning(style, [white], "dark")).toBeNull();
+    const reversed = { ...style, headline: { ...style.headline, light: "#ffffff", dark: "#000000" } };
+    expect(getPopupContrastWarning(reversed, [white], "dark")).toEqual({ appearance: "dark", ratio: 1 });
+  });
 });

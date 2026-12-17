@@ -380,6 +380,13 @@ describe("getPopupStyle", () => {
     expect(style.customCss).toBeNull();
   });
 
+  test("caps an inherited kit roundness at the custom radius's limit, so content keeps its width", () => {
+    expect(getPopupStyle(popup(), { ...KIT, roundness: 999 }).frame.borderRadius).toBe(100);
+    expect(
+      getPopupStyle(popup({}, { customStyles: true }), { ...KIT, roundness: "999px" }).frame.borderRadius
+    ).toBe(100);
+  });
+
   test("the backdrop is the survey overlay: a preset, a custom colour, or none", () => {
     expect(getPopupStyle(popup({ overlay: "dark" }), KIT).overlay).toBe("rgba(49, 65, 88, 0.8)");
     expect(getPopupStyle(popup({ overlay: "light" }), KIT).overlay).toBe("rgba(144, 161, 185, 0.5)");

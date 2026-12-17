@@ -135,6 +135,8 @@ export const ContentList = <TSection extends TContentListSection>({
   const justCrossed = useRef(false);
   const [internalOpenIds, setInternalOpenIds] = useState<readonly string[]>(defaultOpenIds ?? []);
   const [draft, setDraft] = useState<readonly TSection[] | null>(null);
+  // The list as the drag found it, to tell on drop whether the drag moved anything.
+  const dragStartList = useRef<readonly TSection[]>(sections);
   const [activeDrag, setActiveDrag] = useState<TActiveDrag | null>(null);
   const [sectionToDelete, setSectionToDelete] = useState<string | null>(null);
 
@@ -186,8 +188,8 @@ export const ContentList = <TSection extends TContentListSection>({
     });
   };
 
-  // After the delete dialog: wait until it has closed and handed focus back (to a menu button that is
-  // gone), then focus the neighbouring Section's menu. Bounded, in case another dialog stays open.
+  // After the delete dialog: wait until it has closed, then focus a Section's menu (the neighbour's after a
+  // delete, its own after a cancel). Bounded, in case another dialog stays open.
   const focusRowMenuAfterDialog = (rowId: string, framesLeft = 30) => {
     requestAnimationFrame(() => {
       if (document.querySelector('[role="dialog"]') && framesLeft > 0) {
@@ -220,6 +222,7 @@ export const ContentList = <TSection extends TContentListSection>({
 
   const handleDragStart = ({ active }: DragStartEvent) => {
     setActiveDrag({ id: String(active.id), kind: readSortableData(active.data)?.kind ?? "item" });
+    dragStartList.current = sections;
     setDraft(sections);
   };
 
@@ -265,7 +268,7 @@ export const ContentList = <TSection extends TContentListSection>({
     endDrag();
     // The drag ran on a copy of the list taken when it started; replay where the row ended up onto the
     // list as it is now, and say nothing when it ends where it started.
-    const replayed = replayDrop(sections, next, activeDrag.id, limits);
+    const replayed = replayDrop(sections, dragStartList.current, next, activeDrag.id, limits);
     if (!hasSameOrder(replayed, sections)) commit(replayed);
   };
 
@@ -358,7 +361,10 @@ export const ContentList = <TSection extends TContentListSection>({
       <ConfirmationModal
         open={pendingSection !== undefined}
         setOpen={(open) => {
-          if (!open) setSectionToDelete(null);
+          if (open) return;
+          // Cancelled: the dialog has no trigger to hand focus back to, so the Section's menu takes it.
+          if (sectionToDelete) focusRowMenuAfterDialog(sectionToDelete);
+          setSectionToDelete(null);
         }}
         title={t("common.content_list.delete_section_title")}
         body={t("common.content_list.delete_section_body")}

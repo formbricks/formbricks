@@ -237,10 +237,10 @@ const getRestoreColumns = (
   return columns;
 };
 
-/** How many times a restore re-reads a creative relinked to another survey before its lock was taken. */
+/** How many times a restore re-reads a creative relinked to another survey or Pop-up before its lock was taken. */
 const RESTORE_ATTEMPTS = 2;
 
-type TRelinked = { relinkedTo: string };
+type TRelinked = { relinkedTo: { surveyId: string | null; popupId: string | null } };
 
 /**
  * Restores an archived creative (a restored one is returned as it is). Its survey is re-checked under
@@ -248,10 +248,10 @@ type TRelinked = { relinkedTo: string };
  * brings back as Draft a creative left without the Destination it needs.
  *
  * The survey is locked before the creative (see the lock order above), so it is the one `surveyId` names,
- * read before the transaction. A creative relinked to another survey before the row lock was taken is
- * restored again against that survey; anything that keeps moving after that is not a state a restore
- * can explain. The Pop-up an opener opens is locked before the creative too, and unlinked when it is
- * archived or gone.
+ * read before the transaction. The Pop-up an opener opens is locked before the creative too, and unlinked
+ * when it is archived or gone. A creative relinked to another survey or Pop-up before the row lock was
+ * taken is restored again against that one; anything that keeps moving after that is not a state a
+ * restore can explain.
  */
 export const restoreCreative = async (
   creativeId: string,
@@ -260,25 +260,30 @@ export const restoreCreative = async (
   popupId: string | null = null
 ): Promise<TCreativeChange> => {
   let surveyToLock = surveyId;
+  let popupToCheck = popupId;
   for (let attempt = 1; attempt <= RESTORE_ATTEMPTS; attempt++) {
     const restored = await runInCreativeTransaction(async (tx): Promise<TCreativeChange | TRelinked> => {
       const survey = surveyToLock ? await lockDestinationSurvey(tx, surveyToLock, workspaceId) : null;
-      const popupIssue = popupId
-        ? await getDestinationPopupIssue(tx, popupId, { workspaceId, creativeId })
+      const popupIssue = popupToCheck
+        ? await getDestinationPopupIssue(tx, popupToCheck, { workspaceId, creativeId })
         : null;
       const before = await lockCreativeRecord(tx, creativeId, workspaceId);
       if (!before) throw new ResourceNotFoundError("creative", creativeId);
       if (!before.archivedAt) return { before, after: before };
-      if (before.surveyId && before.surveyId !== surveyToLock) return { relinkedTo: before.surveyId };
+      const surveyMoved = before.surveyId !== null && before.surveyId !== surveyToLock;
+      const popupMoved = before.popupId !== null && before.popupId !== popupToCheck;
+      if (surveyMoved || popupMoved) {
+        return { relinkedTo: { surveyId: before.surveyId, popupId: before.popupId } };
+      }
 
-      // An opener relinked meanwhile keeps its new Pop-up: that write checked it.
-      const columns = getRestoreColumns(before, survey, before.popupId === popupId ? popupIssue : null);
+      const columns = getRestoreColumns(before, survey, popupIssue);
       return { before, after: await updateCreativeLifecycleColumns(tx, creativeId, workspaceId, columns) };
     }).catch(rethrowGone(creativeId));
     if ("after" in restored) return restored;
-    surveyToLock = restored.relinkedTo;
+    surveyToLock = restored.relinkedTo.surveyId;
+    popupToCheck = restored.relinkedTo.popupId;
   }
-  throw new Error(`Creative ${creativeId} kept changing its survey while it was being restored`);
+  throw new Error(`Creative ${creativeId} kept changing its Destination while it was being restored`);
 };
 
 /**

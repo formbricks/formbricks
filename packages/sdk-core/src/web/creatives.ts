@@ -231,7 +231,7 @@ const handleDestinationOpened = (view: TPressedView | TPopupOpenerView): void =>
  */
 const openSurveyForCreative = async (
   survey: TTargetingSurvey,
-  creativeId: string,
+  press: TPressedView,
   close: readonly string[]
 ): Promise<void> => {
   const timeoutStack = TimeoutStack.getInstance();
@@ -242,12 +242,12 @@ const openSurveyForCreative = async (
   if (close.length > 0) closeSurvey();
   setIsSurveyRunning(false);
 
-  creativeOpeners.set(survey.id, creativeId);
+  creativeOpeners.set(survey.id, press.id);
   // A press whose survey never shows leaves nothing behind, or a later ordinary show of that survey would
   // pass as this press: no show conditions, and a click counted for this creative.
   const forgetThisPress = (): void => {
-    // A later press for the same survey replaced both entries: they are that press's now.
-    if (creativeOpeners.get(survey.id) !== creativeId) return;
+    // A later press for the same survey, of this creative too, replaced both entries: they are its now.
+    if (pendingCreativeClicks.get(survey.id) !== press) return;
     creativeOpeners.delete(survey.id);
     pendingCreativeClicks.delete(survey.id);
   };
@@ -291,8 +291,10 @@ const openDestination = (view: TPressedView, closeFirst: () => void): void => {
   }
   // Only a press that opens something closes the Pop-up.
   closeFirst();
-  pendingCreativeClicks.set(survey.id, view);
-  void openSurveyForCreative(survey, view.id, click.close);
+  // A copy per press, so a press that is called off can tell its own entries from a later one's.
+  const press = { ...view };
+  pendingCreativeClicks.set(survey.id, press);
+  void openSurveyForCreative(survey, press, click.close);
 };
 
 const isPopupOpener = (view: TDrawnCreativeView): view is TPopupOpenerView =>

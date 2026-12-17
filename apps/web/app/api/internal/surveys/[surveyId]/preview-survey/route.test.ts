@@ -38,8 +38,8 @@ const SURVEY = {
   createdBy: "cluser2222222222222222222",
 };
 
-const read = () =>
-  GET(new NextRequest(`http://localhost/api/internal/surveys/${SURVEY_ID}/preview-survey`), {
+const read = (query = "") =>
+  GET(new NextRequest(`http://localhost/api/internal/surveys/${SURVEY_ID}/preview-survey${query}`), {
     params: Promise.resolve({ surveyId: SURVEY_ID }),
   });
 
@@ -95,6 +95,11 @@ describe("GET /api/internal/surveys/{surveyId}/preview-survey", () => {
   test("answers the uniform 403 for a survey deleted since the check", async () => {
     mocks.getSurvey.mockResolvedValue(null);
     expect((await read()).status).toBe(403);
+  });
+
+  test("rejects an unknown query parameter with 400, reading nothing", async () => {
+    expect((await read("?unexpected=x")).status).toBe(400);
+    expect(mocks.getSurvey).not.toHaveBeenCalled();
   });
 
   test("answers 401 without a session", async () => {

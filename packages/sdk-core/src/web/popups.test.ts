@@ -170,6 +170,44 @@ describe("its delay", () => {
     expect(harness.requests(isSurveyRequest("survey-1"))).toHaveLength(1);
   });
 
+  test("a survey shown meanwhile whose display starts the cooldown keeps it from opening when it ends", async () => {
+    const triggered = makeSurvey({ id: "survey-2", triggers: [{ actionClass: makeActionClass() }] });
+    const harness = await setUp([popup({ delaySeconds: 10 })], {
+      surveys: [heldSurvey({ recontactDays: 1 }), triggered],
+    });
+    await visit(harness);
+    await harness.run("track", { code: "checkout" });
+    harness.receive({ type: "survey.displayCreated", id: harness.showIdOf("survey-2") });
+    harness.receive({ type: "survey.closed", id: harness.showIdOf("survey-2") });
+
+    await harness.advance(10_000);
+
+    expect(shownPopupIds(harness)).toEqual([]);
+  });
+
+  test("a language change meanwhile keeps the delay and shows it in the new language", async () => {
+    const harness = await setUp([
+      buttonPopup({
+        delaySeconds: 5,
+        languageMatch: {
+          keys: { "en-us": "default", "de-de": "de-DE" },
+          bases: { en: "default", de: "de-DE" },
+        },
+        labels: { close: { "en-US": "Close", "de-DE": "Schließen" } },
+      }),
+    ]);
+    await visit(harness);
+    await harness.advance(2_000);
+
+    // As the web shell's `setLanguage` does.
+    await harness.run("setLanguage", { language: "de-DE" });
+    await harness.run("redrawCreatives", {});
+    await harness.advance(3_000);
+
+    const [show] = webMessages(harness, "popup.show");
+    expect(show.view).toMatchObject({ id: "popup-button", language: "de-DE", closeLabel: "Schließen" });
+  });
+
   test("ends with a survey on screen: the Pop-up is skipped, not queued", async () => {
     const triggered = makeSurvey({ id: "survey-2", triggers: [{ actionClass: makeActionClass() }] });
     const harness = await setUp([buttonPopup({ delaySeconds: 5 })], { surveys: [heldSurvey(), triggered] });
@@ -267,6 +305,19 @@ describe("while it is open", () => {
 
     await harness.run("track", { code: "checkout" });
     expect(harness.shownSurveyIds()).toEqual(["survey-2"]);
+  });
+
+  test("its survey's display reported after logout doesn't count for whoever comes next", async () => {
+    const harness = await setUp([popup()]);
+    await visit(harness);
+    const showId = webMessages(harness, "popup.show")[0].survey?.id;
+
+    await harness.run("logout", undefined);
+    harness.receive({ type: "survey.displayCreated", id: showId });
+
+    const saved = harness.lastSaved() as { user: { data: { displays: unknown[]; lastDisplayAt: unknown } } };
+    expect(saved.user.data.displays).toEqual([]);
+    expect(saved.user.data.lastDisplayAt).toBeNull();
   });
 });
 
@@ -382,6 +433,25 @@ describe("counting", () => {
       { creativeId: "popup-1", type: "impression" },
       { creativeId: "popup-1", type: "click" },
     ]);
+  });
+
+  test("first answers saved after the visitor closed it still count its Click, once", async () => {
+    const harness = await setUp([popup()]);
+    await visit(harness);
+    const showId = webMessages(harness, "popup.show")[0].survey?.id;
+    harness.receive({ type: "popup.shown", id: "popup-1" });
+
+    harness.receive({ type: "popup.closed", id: "popup-1" });
+    harness.receive({ type: "survey.responseCreated", id: showId, responseId: "response-1" });
+    harness.receive({ type: "survey.finished", id: showId, responseId: "response-1" });
+    await harness.advance(2_000);
+
+    expect(sentEvents(harness)).toEqual([
+      { creativeId: "popup-1", type: "impression" },
+      { creativeId: "popup-1", type: "click" },
+    ]);
+    // Only the open Pop-up closes as its survey finishes.
+    expect(webMessages(harness, "popup.close")).toEqual([]);
   });
 
   test("a Pop-up the shell never showed counts nothing", async () => {

@@ -19,6 +19,7 @@ import { CreativeEditor } from "./components/editor/creative-editor";
 import { CreativeSummary } from "./components/summary/creative-summary";
 import { authorizeCreativePage } from "./lib/authorization";
 import { toLinkedSurveyOption } from "./lib/destination-options";
+import { getPopupHeldSurveyId } from "./lib/popup";
 import { getCreativesRouteAuth } from "./lib/route-auth";
 
 // Server entry points for the Creatives routes. Each runs the Creatives route gate (the workspace auth
@@ -101,6 +102,12 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
     record.survey ? getSurveyBrandKitLook(record.survey.id) : null,
   ]);
 
+  const initialCreative = serializeV3Creative(record, new Date());
+  // The survey a Pop-up's Survey item holds takes the held-survey rules; one its Button opens is a
+  // Destination survey like any other.
+  const holdsSurvey =
+    initialCreative.type === "popup" && getPopupHeldSurveyId(initialCreative.content) !== null;
+
   // Creative texts are keyed by canonical codes only, as the v3 API takes them (ENG-4003).
   const workspaceLanguageCodes = workspaceLanguages
     .map(({ code }) => code)
@@ -118,12 +125,10 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
       <CreativeEditor
         workspaceId={workspaceId}
         siteName={workspace.name}
-        initialCreative={serializeV3Creative(record, new Date())}
+        initialCreative={initialCreative}
         // Only the survey it already opens (or a Pop-up holds): the picker searches the ones the editor can
         // read (ENG-3868).
-        linkedSurvey={
-          record.survey ? toLinkedSurveyOption(record.survey, { held: record.type === "popup" }) : null
-        }
+        linkedSurvey={record.survey ? toLinkedSurveyOption(record.survey, { held: holdsSurvey }) : null}
         actionOptions={actionClasses.map(({ id, name }) => ({ id, name }))}
         defaultKitStyling={workspace.styling}
         linkedSurveyBrandKit={linkedSurveyBrandKit}

@@ -8,6 +8,7 @@ export interface TSurveyRenderer {
   setNonce?: (nonce: string | undefined) => void;
   setAppearance?: (appearance: string) => void;
   removeCustomCss?: () => void;
+  unmountSurvey?: (container: HTMLElement) => void;
 }
 
 /**

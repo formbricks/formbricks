@@ -65,6 +65,8 @@ interface TClickedPopup {
 let pending: TPendingPopup | null = null;
 let clicked: TClickedPopup | null = null;
 let open: TOpenPopup | null = null;
+/** The Pop-up last taken off: its survey's first answers may still be saving, and still count its Click. */
+let lastClosed: TOpenPopup | null = null;
 /** The Pop-up whose survey's show is being handed out right now (`sendPopupSurveyShow`). */
 let opening: TOpenPopup | null = null;
 /**
@@ -109,6 +111,7 @@ const endPopup = (tellShell: boolean): TOpenPopup | null => {
   const closed = open;
   if (!closed) return null;
   open = null;
+  lastClosed = closed;
   if (tellShell) sendWebMessage({ type: "popup.close" });
   if (closed.showId) receiveSurveyEnd({ type: "survey.closed", id: closed.showId });
   setIsSurveyRunning(false);
@@ -194,16 +197,17 @@ export const getOpeningPopupId = (): string | undefined => opening?.view.id;
 
 /**
  * Its survey's answers, as SDK Core received them: the first answers sent are the Pop-up's Click, once per
- * showing (a Welcome card's Start is not), and a survey without an ending card closes it when it finishes.
+ * showing (a Welcome card's Start is not), also when they were saved after the Pop-up closed, and a survey
+ * without an ending card closes it when it finishes.
  */
 export const watchPopupSurvey = (type: unknown, showId: string): void => {
-  const shown = open;
-  if (shown?.showId !== showId) return;
+  const shown = [open, lastClosed].find((popup) => popup?.showId === showId);
+  if (!shown) return;
   if (type === "survey.responseCreated" && !shown.isClicked) {
     shown.isClicked = true;
     countClick(shown.view.id);
   }
-  if (type === "survey.finished" && !shown.hasEnding) closePopup();
+  if (type === "survey.finished" && !shown.hasEnding && shown === open) closePopup();
 };
 
 /**
@@ -214,10 +218,13 @@ const schedulePopup = (view: TPopupView, payload: TPopupPayload, page: string | 
   const survey = view.survey ? findSurvey(view.survey.surveyId) : undefined;
   if (view.survey && !survey) return;
   const timerId = waitAndFetch(survey ?? null, payload.delaySeconds * 1000, view.id, {
+    // The view as it is now (a language change updates it), and only while it may still open: a survey
+    // shown during the delay can have started a cooldown.
     onReady: (heldSurvey) => {
-      if (pending?.timerId !== timerId) return;
+      const waiting = pending;
+      if (waiting?.timerId !== timerId) return;
       cancelPending();
-      showPopup(view, survey, heldSurvey);
+      if (isEligible(waiting.view)) showPopup(waiting.view, survey, heldSurvey);
     },
     onFetchFailed: (error) => {
       Logger.getInstance().error(`Pop-up "${view.id}": survey fetch failed (${String(error)}).`);
@@ -293,9 +300,10 @@ export const reconcilePopups = ({
   if (!getIsSetup()) return nextChangeAt;
   const candidates = views.filter(isEligible);
   const waiting = pending;
-  if (waiting && (waiting.page !== countedPage || !candidates.some(({ id }) => id === waiting.view.id))) {
-    cancelPending();
-  }
+  const stillWaiting = candidates.find(({ id }) => id === waiting?.view.id);
+  // Still matching on the same page view: it keeps its delay, in the language the visitor has now.
+  if (waiting && stillWaiting && waiting.page === countedPage) waiting.view = stillWaiting;
+  else cancelPending();
 
   const fresh = candidates.filter(({ id }) => !tried.has(id));
   for (const { id } of fresh) tried.add(id);

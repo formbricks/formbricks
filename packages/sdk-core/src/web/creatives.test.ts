@@ -328,7 +328,7 @@ describe("pressing a creative", () => {
     expect(harness.messages("survey.show")[0].props.survey).toEqual({ ...survey, delay: 0, autoClose: null });
   });
 
-  test("a second press while the survey's fetch is out opens it once", async () => {
+  test("a second press while the survey's fetch is out opens it once, as that press's", async () => {
     const survey = makeSurvey({ questions: [{ id: "q1" }] });
     const list = makeTargetingList({ surveys: [survey] });
     const harness = await createHarness({ build: "web" });
@@ -353,6 +353,11 @@ describe("pressing a creative", () => {
 
     expect(harness.requests(isSurveyRequest())).toHaveLength(2);
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+    // The first press, called off, took only its own entries with it.
+    expect(harness.messages("survey.show")[0].props).toMatchObject({
+      creativeId: "creative-1",
+      autoFocus: true,
+    });
   });
 
   test("a press whose survey fetch failed leaves nothing behind for the survey's next ordinary show", async () => {

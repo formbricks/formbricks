@@ -69,10 +69,8 @@ describe("invalidateBrandKitCaches", () => {
     await invalidateBrandKitCaches("kit-1");
 
     expect(prisma.workspace.findMany).not.toHaveBeenCalled();
+    // Which workspaces the query selects is read from PostgreSQL in `kit-cache.integration.test.ts`.
     expect(mocks.cacheDel).toHaveBeenCalledWith([...stateKeys("ws-a"), ...stateKeys("ws-b")]);
-    // A Pop-up wears its kit in the Targeting list (ADR 0109), so its workspace is reached too.
-    const [query] = vi.mocked(prisma.$queryRaw).mock.calls[0] as unknown as [TemplateStringsArray];
-    expect(query.join("?")).toContain('FROM "Creative" WHERE "brandKitId" = ?');
   });
 
   test("an unknown kit invalidates nothing", async () => {

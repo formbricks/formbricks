@@ -61,6 +61,8 @@ export type TPopupContentContext = Readonly<{
   brandKitLogoUrl: string | null | undefined;
   /** The survey the stored Pop-up holds, which stays selectable in its picker whatever it became. */
   storedHeldSurveyId: string | null;
+  /** The frame's corner radius as the look resolved it, kit fallback included; unknown until the look loads. */
+  frameRadius?: number;
 }>;
 
 const ITEM_ICONS: Record<TPopupItemType, LucideIcon> = {
@@ -251,6 +253,7 @@ export const PopupContent = ({
               brandKitLogoUrl: context.brandKitLogoUrl,
               surveyPicker,
               heldSurveyId: context.storedHeldSurveyId,
+              frameRadius: context.frameRadius,
               setDestination: (destination) => setForm((current) => ({ ...current, destination })),
               issues,
             }}

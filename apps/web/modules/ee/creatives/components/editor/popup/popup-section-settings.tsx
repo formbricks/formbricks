@@ -2,14 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { handleFileUpload } from "@/modules/storage/file-upload";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { ContentListSetting } from "@/modules/ui/components/content-list";
 import { FileInput } from "@/modules/ui/components/file-input";
 import { Label } from "@/modules/ui/components/label";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
 import type { TPopupSection } from "../../../lib/popup";
+import { popupUploads } from "../../../lib/popup-editor";
 import { POPUP_IMAGE_EXTENSIONS, POPUP_MAX_IMAGE_SIZE_MB } from "../../../lib/popup-limits";
 import { PopupColorField } from "./popup-color-field";
+
+const PHOTO_EXTENSIONS = [...POPUP_IMAGE_EXTENSIONS];
 
 /** A colour a new background starts with: white, the same in dark until the author sets one. */
 const NEW_COLOR = { light: "#ffffff", dark: null };
@@ -86,14 +90,19 @@ export const PopupSectionSettings = ({
           </Label>
           <FileInput
             id={`${id}-photo`}
-            allowedFileExtensions={[...POPUP_IMAGE_EXTENSIONS]}
+            allowedFileExtensions={PHOTO_EXTENSIONS}
             maxSizeInMB={POPUP_MAX_IMAGE_SIZE_MB}
             workspaceId={workspaceId}
             isStorageConfigured={isStorageConfigured}
             fileUrl={background.type === "photo" ? background.url : undefined}
+            uploadFile={(file) =>
+              popupUploads.track(section.id, () => handleFileUpload(file, workspaceId, PHOTO_EXTENSIONS))
+            }
             onFileUpload={(urls) => {
               if (choiceRef.current !== "photo") return;
               const url = urls?.[0];
+              // An earlier upload finishing after a newer one leaves the newer photo in place.
+              if (url && !popupUploads.accepts(section.id, url)) return;
               setIsPickingPhoto(!url);
               onPatch({ background: url ? { type: "photo", url } : { type: "none" } });
             }}

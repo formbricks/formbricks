@@ -52,6 +52,12 @@ describe("getPopupImageDrawnWidth", () => {
     expect(getPopupImageDrawnWidth(custom, "image-1")).toBe(340);
   });
 
+  test("takes the resolved frame radius, which falls back to the kit's roundness", () => {
+    // A kit radius of 100 with custom styles off: its 30 px corner inset beats the 24 px padding.
+    expect(getPopupImageDrawnWidth(form({}), "image-1", 100)).toBe(340);
+    expect(getPopupImageDrawnWidth(form({}, { customStyles: true }), "image-1", 100)).toBe(340);
+  });
+
   test("is null for an item that isn't an Image of the Pop-up", () => {
     expect(getPopupImageDrawnWidth(form({}), "missing")).toBeNull();
   });

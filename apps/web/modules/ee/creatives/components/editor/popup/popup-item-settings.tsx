@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import { handleFileUpload } from "@/modules/storage/file-upload";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { ContentListSetting } from "@/modules/ui/components/content-list";
 import { Editor } from "@/modules/ui/components/editor";
@@ -16,6 +17,7 @@ import type { TCreativeEditorForm } from "../../../lib/editor-form";
 import { HELD_SURVEY_TYPES, type TPopupItem } from "../../../lib/popup";
 import {
   type TPopupItemPatch,
+  popupUploads,
   readPopupRichText,
   readPopupText,
   withPopupText,
@@ -44,6 +46,8 @@ export type TPopupItemSettingsContext = Readonly<{
   surveyPicker: TSurveyPickerContext;
   /** The survey the stored Pop-up holds, which stays selectable whatever it became. */
   heldSurveyId: string | null;
+  /** The frame's corner radius as the look resolved it, for the drawn image width. */
+  frameRadius?: number;
   setDestination: (destination: TCreativeEditorForm["destination"]) => void;
   issues: readonly TPublishIssue[];
 }>;
@@ -91,7 +95,7 @@ const ImageSettings = ({ item, onChange, onPatch, hasError, context }: TItemProp
       : null;
   const alt = readPopupText(item.alt, context.language);
   const naturalWidth = useNaturalWidth(item.source === "upload" ? item.url : null);
-  const drawnWidth = getPopupImageDrawnWidth(context.form, item.id);
+  const drawnWidth = getPopupImageDrawnWidth(context.form, item.id, context.frameRadius);
   // Drawn wider than the file is, an image is stretched and looks blurry (a 40 px icon at Full width).
   const isStretched = naturalWidth !== null && drawnWidth !== null && naturalWidth < drawnWidth;
   return (
@@ -133,7 +137,15 @@ const ImageSettings = ({ item, onChange, onPatch, hasError, context }: TItemProp
             workspaceId={context.workspaceId}
             isStorageConfigured={context.isStorageConfigured}
             fileUrl={item.url ?? undefined}
-            onFileUpload={(urls) => onPatch({ url: urls?.[0] ?? null })}
+            uploadFile={(file) =>
+              popupUploads.track(item.id, () => handleFileUpload(file, context.workspaceId, IMAGE_EXTENSIONS))
+            }
+            onFileUpload={(urls) => {
+              const url = urls?.[0] ?? null;
+              // An earlier upload finishing after a newer one leaves the newer file in place.
+              if (url && !popupUploads.accepts(item.id, url)) return;
+              onPatch({ url });
+            }}
           />
         </ContentListSetting>
       )}

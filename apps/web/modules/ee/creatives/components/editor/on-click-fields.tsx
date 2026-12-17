@@ -17,7 +17,7 @@ import type { TDestinationSurveyOption } from "../../lib/destination-options";
 import { DESTINATION_SURVEY_TYPES, destinationSurveySearchQuery } from "../../lib/destination-survey-api";
 import type { TCreativeDisplayStatus } from "../../lib/display-status";
 import type { TCreativeEditorForm } from "../../lib/editor-form";
-import { type TPopupOption, popupOptionsQuery } from "../../lib/popup-opener-api";
+import { popupOptionsQuery } from "../../lib/popup-opener-api";
 import { type TPublishIssue, isValidLink } from "../../lib/publish-check";
 import { getSurveyPickState, withPinnedSurveyOptions } from "../../lib/survey-picker";
 import { CREATIVE_TYPE_ICONS } from "../creative-icons";
@@ -196,6 +196,8 @@ export type TPopupChoice = { id: string; name: string; status?: TCreativeDisplay
 export type TPopupPickerContext = {
   /** The Pop-up the stored creative opens, kept listed whatever the search shows. */
   linkedPopup: TPopupChoice | null;
+  /** A Pop-up picked since load, by id: the editor keeps it, so it stays listed across tab switches. */
+  getPickedPopup: (popupId: string) => TPopupChoice | null;
   /** Remembers a picked Pop-up's name and status; the form keeps only its id. */
   onPickPopup: (popup: TPopupChoice) => void;
 };
@@ -208,12 +210,14 @@ const PopupPicker = ({
   workspaceId,
   popupId,
   linkedPopup,
+  getPickedPopup,
   onChange,
   isInvalid,
 }: Readonly<{
   workspaceId: string;
   popupId: string | null;
   linkedPopup: TPopupChoice | null;
+  getPickedPopup: TPopupPickerContext["getPickedPopup"];
   onChange: (popup: TPopupChoice) => void;
   isInvalid: boolean;
 }>) => {
@@ -228,23 +232,21 @@ const PopupPicker = ({
     isPlaceholderData,
     error,
   } = useQuery(popupOptionsQuery({ workspaceId, search: debouncedSearch }));
-  const toOption = ({ id, name, state }: TPopupOption): TComboboxOption => ({
+  const toOption = ({ id, name, status }: TPopupChoice): TComboboxOption => ({
     value: id,
     label: name,
     icon: CREATIVE_TYPE_ICONS.popup,
-    meta: { badge: getStatusBadge(state.status, t).label },
+    ...(status && { meta: { badge: getStatusBadge(status, t).label } }),
   });
-  // The Pop-up picked here, kept with its status: a later search that leaves it out still lists it.
-  const [pickedOption, setPickedOption] = useState<TPopupOption | null>(null);
-  const options = results.map(toOption);
+  const options = results.map(({ id, name, state }) => toOption({ id, name, status: state.status }));
   const isListed = (id: string) => options.some(({ value }) => value === id);
-  if (pickedOption?.id === popupId && !isListed(pickedOption.id)) options.push(toOption(pickedOption));
+  // The Pop-up picked earlier, kept by the editor with its status: a later search that leaves it out, or
+  // a tab switch that drew this picker anew, still lists it.
+  const pickedEarlier = popupId ? getPickedPopup(popupId) : null;
+  if (pickedEarlier && !isListed(pickedEarlier.id)) options.push(toOption(pickedEarlier));
   // The stored Pop-up stays selectable while a search leaves it out.
-  if (linkedPopup && !isListed(linkedPopup.id)) {
-    options.push({ value: linkedPopup.id, label: linkedPopup.name, icon: CREATIVE_TYPE_ICONS.popup });
-  }
-  const picked =
-    results.find(({ id }) => id === popupId) ?? (pickedOption?.id === popupId ? pickedOption : undefined);
+  if (linkedPopup && !isListed(linkedPopup.id)) options.push(toOption(linkedPopup));
+  const pickedStatus = results.find(({ id }) => id === popupId)?.state.status ?? pickedEarlier?.status;
   const getEmptyText = () => {
     if (error) return getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"));
     if (isFetching) return t("common.loading");
@@ -268,7 +270,6 @@ const PopupPicker = ({
         onChangeValue={(value, option) => {
           if (typeof value !== "string" || !option) return;
           const result = results.find(({ id }) => id === value);
-          if (result) setPickedOption(result);
           onChange({ id: value, name: option.label, status: result?.state.status });
         }}
         onSearchChange={setSearch}
@@ -277,7 +278,7 @@ const PopupPicker = ({
         iconClassName="size-4 shrink-0 text-slate-500"
         comboboxClasses={cn("max-w-none bg-white", isInvalid && "border-red-500")}
       />
-      {picked && picked.state.status !== "active" && (
+      {pickedStatus && pickedStatus !== "active" && (
         <Alert variant="warning" size="small" alertRole="status">
           <AlertDescription className="whitespace-normal">
             {t("workspace.creatives.editor.popup_not_active")}
@@ -406,6 +407,7 @@ export const OnClickChoices = ({
                 workspaceId={surveyPicker.workspaceId}
                 popupId={destination.popupId}
                 linkedPopup={popupPicker.linkedPopup}
+                getPickedPopup={popupPicker.getPickedPopup}
                 onChange={(popup) => {
                   popupPicker.onPickPopup(popup);
                   onChange({ type: "popup", popupId: popup.id });

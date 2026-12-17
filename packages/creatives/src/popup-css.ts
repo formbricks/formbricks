@@ -94,7 +94,8 @@ const TEXT_CLASS = `.${POPUP_ROOT_CLASS}-text`;
 
 /**
  * The Sections' author colours: a Section background and a content background each, per appearance, and
- * the text colours fitted to them.
+ * the text colours fitted to them. Keyed on the Section's `data-index`, not its position, which changes
+ * when a failed image takes a Section off.
  */
 const sectionColorsCss = (
   sections: readonly TPopupSectionView[],
@@ -102,7 +103,7 @@ const sectionColorsCss = (
 ): string =>
   sections
     .map(({ background, contentBackground }, index) => {
-      const section = `.${POPUP_ROOT_CLASS}-section:nth-child(${index + 1})`;
+      const section = `.${POPUP_ROOT_CLASS}-section[data-index="${index}"]`;
       const text = sectionText?.[index];
       // A content background is drawn only behind items (`data-background`), never as an empty card.
       const content = `${section}>.${POPUP_ROOT_CLASS}-content[data-background]`;

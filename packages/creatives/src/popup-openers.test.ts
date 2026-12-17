@@ -2,9 +2,11 @@ import { describe, expect, test, vi } from "vitest";
 import { EN_ES, popupPayload } from "./__fixtures__/popup";
 import { type TResolvePopupOpenersInput, resolvePopupOpeners } from "./popup-resolve";
 import { DEFAULT_CREATIVE_STYLE } from "./style";
-import type { TPopupOpenerPayload } from "./types";
+import type { TPopupOpenerPayload, TPopupPayload } from "./types";
 
 const NOW = Date.parse("2026-12-20T10:00:00.000Z");
+const ENGLISH_ONLY = { keys: { "en-us": "default", en: "default" }, bases: { en: "default" } };
+const SPANISH_PAGE = { now: NOW, language: { explicit: "es-US", browser: [] } };
 
 /** A Banner whose button opens `popup-1`, as `data.popupOpeners` carries it. */
 const opener = (overrides: Partial<TPopupOpenerPayload> = {}): TPopupOpenerPayload =>
@@ -86,13 +88,32 @@ describe("resolvePopupOpeners", () => {
   });
 
   test("hides an opener whose Pop-up's held survey lacks the language the site set", () => {
-    const englishOnly = opener({
-      surveyLanguageMatch: { keys: { "en-us": "default", en: "default" }, bases: { en: "default" } },
-    });
-    const page = { now: NOW, language: { explicit: "es-US", browser: [] } };
+    const englishOnly = popupPayload({ surveyLanguageMatch: ENGLISH_ONLY });
 
-    expect(shownIds({ openers: [englishOnly], page })).toEqual([]);
-    expect(shownIds({ page })).toEqual(["opener-1"]);
+    expect(shownIds({ popups: [englishOnly], page: SPANISH_PAGE })).toEqual([]);
+    expect(shownIds({ page: SPANISH_PAGE })).toEqual(["opener-1"]);
+  });
+
+  test("hides an opener whose Pop-up's Button opens a survey that can't open: not listed, or lacking the language", () => {
+    const buttonOnly = (surveyLanguageMatch: TPopupPayload["surveyLanguageMatch"]): TPopupPayload =>
+      popupPayload({
+        survey: null,
+        content: {
+          sections: [
+            {
+              ...popupPayload().content.sections[0],
+              items: [{ id: "button", type: "button", label: { "en-US": "Sign up" } }],
+            },
+          ],
+        },
+        destination: { type: "survey", surveyId: "survey-2", opensAs: "popup" },
+        surveyLanguageMatch,
+      });
+    const surveys = [{ id: "survey-2" }];
+
+    expect(shownIds({ popups: [buttonOnly(EN_ES)], surveys: [] })).toEqual([]);
+    expect(shownIds({ popups: [buttonOnly(ENGLISH_ONLY)], surveys, page: SPANISH_PAGE })).toEqual([]);
+    expect(shownIds({ popups: [buttonOnly(EN_ES)], surveys, page: SPANISH_PAGE })).toEqual(["opener-1"]);
   });
 
   test("shows an opener of a Pop-up without a survey, whatever surveys are listed", () => {

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
+import { runInNewContext } from "node:vm";
 import { getPopupDrawingUrl } from "@/lib/popup-drawing";
 import { POPUP_DRAWING_FILE_NAME, PUBLISHED_POPUP_DRAWING_NAME } from "@/publish/publish-popup-drawing";
 import { buildPopupDrawingFile } from "@/tests/build";
@@ -17,7 +18,11 @@ describe("the Pop-up's drawing file", () => {
     expect(chunk.fileName).toBe(POPUP_DRAWING_FILE_NAME);
     // Tests build without the hash, which the shell then sends as `dev`.
     expect(getPopupDrawingUrl("")).toBe(`/js/sdk/${PUBLISHED_POPUP_DRAWING_NAME}?v=dev`);
-    expect(chunk.code).toMatch(/^var formbricksPopupDrawing=\(function\(\w+\)\{/);
+    // Run as a classic script, it leaves on the global what the shell calls (`TPopupDrawing`).
+    const page: { formbricksPopupDrawing?: Record<string, unknown> } = {};
+    runInNewContext(chunk.code, page);
+    expect(typeof page.formbricksPopupDrawing?.renderPopup).toBe("function");
+    expect(typeof page.formbricksPopupDrawing?.loadPopupImages).toBe("function");
     expect(chunk.code).not.toMatch(/\beval\s*\(|new\s+Function\s*\(/);
     // None of the web shell comes with it.
     expect(chunk.code).not.toContain("formbricks-js");

@@ -43,12 +43,14 @@ describe("renderPopup: look", () => {
       })
     );
 
-    expect(css).toContain(".fb-creative-popup .fb-creative-popup-section:nth-child(1){background:#ffeeaa}");
     expect(css).toContain(
-      ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-section:nth-child(1){background:#332200}"
+      '.fb-creative-popup .fb-creative-popup-section[data-index="0"]{background:#ffeeaa}'
     );
     expect(css).toContain(
-      ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-section:nth-child(2)>.fb-creative-popup-content[data-background]{background:#ffffff}"
+      '.fb-creative-popup[data-appearance=dark] .fb-creative-popup-section[data-index="0"]{background:#332200}'
+    );
+    expect(css).toContain(
+      '.fb-creative-popup[data-appearance=dark] .fb-creative-popup-section[data-index="1"]>.fb-creative-popup-content[data-background]{background:#ffffff}'
     );
   });
 
@@ -223,21 +225,21 @@ describe("renderPopup: look", () => {
         },
       })
     );
-    const second = ".fb-creative-popup-section:nth-child(2)>* .fb-creative-popup";
+    const second = '.fb-creative-popup-section[data-index="1"]>* .fb-creative-popup';
 
-    expect(css).not.toContain(".fb-creative-popup-section:nth-child(1)>*");
+    expect(css).not.toContain('.fb-creative-popup-section[data-index="0"]>*');
     expect(css).toContain(`.fb-creative-popup ${second}-headline{color:#ffffff}`);
     expect(css).toContain(`.fb-creative-popup[data-appearance=dark] ${second}-headline{color:#fafafa}`);
     expect(css).toContain(`.fb-creative-popup ${second}-text{color:#eeeeee}`);
     expect(css).toContain(`.fb-creative-popup[data-appearance=dark] ${second}-text{color:#dddddd}`);
     // The Section itself and its focus rings take the fitted Headline colour, so they show on that
     // surface too (the cue that more is below reads the Section's colour).
-    expect(css).toContain(".fb-creative-popup .fb-creative-popup-section:nth-child(2){color:#ffffff}");
+    expect(css).toContain('.fb-creative-popup .fb-creative-popup-section[data-index="1"]{color:#ffffff}');
     expect(css).toContain(
-      ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-section:nth-child(2){color:#fafafa}"
+      '.fb-creative-popup[data-appearance=dark] .fb-creative-popup-section[data-index="1"]{color:#fafafa}'
     );
     expect(css).toContain(
-      ".fb-creative-popup .fb-creative-popup-section:nth-child(2) :focus-visible{outline-color:#ffffff}"
+      '.fb-creative-popup .fb-creative-popup-section[data-index="1"] :focus-visible{outline-color:#ffffff}'
     );
   });
 
@@ -281,7 +283,7 @@ describe("renderPopup: look", () => {
   });
 
   test("puts the light frame colour behind a Section photo, so its kept light text reads if the photo fails", () => {
-    expect(draw().css).toContain(".fb-creative-popup-section:nth-child(1){background:#fefefe}");
+    expect(draw().css).toContain('.fb-creative-popup-section[data-index="0"]{background:#fefefe}');
   });
 
   test("draws no empty card for a Section whose content background has no items", () => {

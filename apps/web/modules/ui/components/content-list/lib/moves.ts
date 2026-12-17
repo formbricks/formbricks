@@ -303,16 +303,19 @@ export const hasSameOrder = (a: readonly TContentListSection[], b: readonly TCon
   );
 
 /**
- * Replays where a drag left a row onto `sections`, the list as it is now: the drag ran on a copy taken
- * when it started, and the caller may have changed the list since. Returns `sections` itself when the
- * row ends where it already is, or when its place no longer exists.
+ * Replays where a drag left a row onto `sections`, the list as it is now: the drag ran on `started`, a
+ * copy taken when it began, and the caller may have changed the list since. Returns `sections` itself
+ * when the drag moved nothing (a move from the row menu meanwhile stays), when the row ends where it
+ * already is, or when its place no longer exists.
  */
 export const replayDrop = <TSection extends TContentListSection>(
   sections: readonly TSection[],
+  started: readonly TSection[],
   dropped: readonly TSection[],
   rowId: string,
   limits?: TContentListLimits
 ): readonly TSection[] => {
+  if (hasSameOrder(dropped, started)) return sections;
   const sectionIndex = dropped.findIndex((section) => section.id === rowId);
   if (sectionIndex !== -1) return moveSection(sections, rowId, sectionIndex);
   const at = findItemPosition(dropped, rowId);

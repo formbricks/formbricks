@@ -203,6 +203,15 @@ export const setNonce = (nonce: string | undefined): void => {
  */
 export { removeCustomCss };
 
+/**
+ * Unmounts the survey drawn into `container` (an inline survey's), so its effects clean up, window
+ * listeners included, before the host removes the container: for a host that replaces a survey in place,
+ * such as the editor's Pop-up preview.
+ */
+export const unmountSurvey = (container: HTMLElement): void => {
+  render(null, container);
+};
+
 export const onFilePick = (files: { name: string; type: string; base64: string }[]) => {
   const fileUploadEvent = new CustomEvent(FILE_PICK_EVENT, { detail: files });
   globalThis.dispatchEvent(fileUploadEvent);
@@ -218,6 +227,7 @@ if (globalThis.window !== undefined) {
     setNonce,
     setAppearance,
     removeCustomCss,
+    unmountSurvey,
     // The SDK resolves an app survey's display language through this, so js-core stays free of the
     // canonical language table this bundle already carries for the renderer. `satisfies` keeps what
     // is assigned here in step with the declared global (./vite-env.d.ts).

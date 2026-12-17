@@ -276,8 +276,11 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     // Read before setup runs: SDK Core says a survey can show while it sets up.
     prefetchFrom = config.prefetch === false ? null : (config.appUrl ?? config.apiHost ?? null);
     wirePageOnSetup = null;
-    appUrl = config.appUrl ?? config.apiHost;
+    // Known before setup ends for the first setup, as a creative's press can open a Pop-up meanwhile; a
+    // later one moves it only once SDK Core took it, since SDK Core refuses another server.
+    appUrl ??= config.appUrl ?? config.apiHost;
     const result = await run("setup", config);
+    if ("ok" in result) appUrl = config.appUrl ?? config.apiHost;
     // Also after a failed setup, as the old JS Core did: the panel shows what happened on the page.
     if (isDebug && appUrl) loadDebugPanel(appUrl);
     if (!("ok" in result)) {

@@ -60,12 +60,18 @@ export const createPopupDisplay = (
 
   let current: TShownPopup | null = null;
 
-  /** Takes the Pop-up off the page, survey and its custom CSS included. */
+  /**
+   * Takes the Pop-up off the page, survey and its custom CSS included. The survey is unmounted first, so
+   * its listeners go with it: a detached survey's Ctrl/Cmd+Enter could still submit.
+   */
   const takeOff = (): void => {
     const shown = current;
     current = null;
+    const renderer = shown?.showId ? window.formbricksSurveys : undefined;
+    const container = document.getElementById(SURVEY_CONTAINER_ID);
+    if (container) renderer?.unmountSurvey?.(container);
     shown?.handle?.remove();
-    if (shown?.showId) window.formbricksSurveys?.removeCustomCss?.();
+    renderer?.removeCustomCss?.();
   };
 
   const mountSurvey = (

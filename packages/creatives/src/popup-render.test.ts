@@ -172,6 +172,32 @@ describe("renderPopup", () => {
     expect(first.matches(".fb-creative-popup-section:last-child")).toBe(true);
   });
 
+  test("keeps each Section's colours on it when a failed image takes a Section before it off", () => {
+    const { shadow, css } = draw(
+      popupView({
+        sections: [
+          section({
+            background: { type: "color", color: { light: "#ffeeaa" } },
+            items: [{ id: "1", type: "image", url: "https://app.test/a.png", width: "full", alt: "" }],
+          }),
+          section({
+            background: { type: "color", color: { light: "#1e293b" } },
+            items: [{ id: "2", type: "headline", text: "Hello" }],
+          }),
+        ],
+      })
+    );
+    const colourSelector = (color: string): string =>
+      new RegExp(`\\.fb-creative-popup (\\S+)\\{background:${color}\\}`).exec(css)?.[1] ?? "";
+
+    shadow.querySelector("img")?.dispatchEvent(new Event("error"));
+    const sections = shadow.querySelectorAll(".fb-creative-popup-section");
+
+    expect(sections).toHaveLength(1);
+    expect(sections[0].matches(colourSelector("#1e293b"))).toBe(true);
+    expect(sections[0].matches(colourSelector("#ffeeaa"))).toBe(false);
+  });
+
   test("a Section photo that fails keeps its Section, with its frame colour, though its content is gone", () => {
     const { shadow } = draw(
       popupView({
