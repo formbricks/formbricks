@@ -36,14 +36,14 @@ const mockCache = {
 };
 
 const mockLicenseCache = ({
-  previousResult = null,
+  previousResult,
   license,
 }: {
   previousResult?: Record<string, unknown>;
   license?: { status: TEnterpriseLicenseDetails["status"]; features: Partial<TEnterpriseLicenseFeatures> };
 }) => {
   mockCache.get.mockImplementation((key: string) => {
-    if (key.includes(":previous_result")) return Promise.resolve({ ok: true, data: previousResult });
+    if (key.includes(":previous_result")) return Promise.resolve({ ok: true, data: previousResult ?? null });
     if (key.includes(":status") && license) return Promise.resolve({ ok: true, data: { value: license } });
     return Promise.resolve({ ok: true, data: null });
   });
