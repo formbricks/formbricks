@@ -208,6 +208,18 @@ describe("applyImportCodes", () => {
     ]);
   });
 
+  test("an uncoded Other whose default makes an option's code its text column: the option falls back", () => {
+    const { blocks, issues } = apply([multi("e1", ["c1", "other"])], {
+      e1: source("R1", "Q1", { c1: "1_text" }),
+    });
+
+    const choices = (blocks[0].elements[0] as { choices: TDraftChoice[] }).choices;
+    expect(choices.map((option) => option.code)).toEqual(["2", "1"]);
+    expect(issues).toEqual([
+      expect.objectContaining({ questionRef: "R1", params: { values: "1_text", codes: "2" } }),
+    ]);
+  });
+
   test("a single select keeps an option code equal to Other's code plus _text: it exports no column per option", () => {
     const single = {
       ...multi("e1", ["c1", "other"]),

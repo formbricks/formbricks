@@ -119,6 +119,8 @@ class ImportCodeAssigner<TBlock extends { elements: TSurveyImportDraftElement[] 
       if (dropped === null) break;
       current = fillMissingCodes(dropped, this.embeddedDataNames);
     }
+    const unclashed = this.dropOtherTextClashes(current);
+    if (unclashed) current = fillMissingCodes(unclashed, this.embeddedDataNames);
     // The safety net: a draft the checks still refuse keeps none of the file's codes, as imports did
     // before ADR 0106, so it always saves.
     if (validateSurveyCodes({ blocks: current, embeddedDataNames: this.embeddedDataNames }).length > 0) {
@@ -190,32 +192,35 @@ class ImportCodeAssigner<TBlock extends { elements: TSurveyImportDraftElement[] 
       this.fileAnswerCodes.set(answerKey(element.id, key, option.id), value);
       return { ...option, code };
     });
-    // Only a multi select exports a column per option, next to Other's text column.
-    const checked =
-      element.type === "multipleChoiceMulti" ? this.withoutOtherTextClash(element.id, key, coded) : coded;
-    return { ...element, [key]: checked };
+    return { ...element, [key]: coded };
   }
 
   /**
-   * Options without a file code equal to Other's code plus `_text`: the export would give both the
-   * option and Other's text the same column. `validateSurveyCodes` checks only across questions.
+   * The blocks without a file code equal to Other's code plus `_text` in a multi select, or `null` when
+   * there is none: the export would give the option and Other's text the same column. Run after the
+   * defaults are filled, since Other may get its code there. `validateSurveyCodes` checks only across
+   * questions.
    */
-  private withoutOtherTextClash<T extends { id: string; code?: string }>(
-    elementId: string,
-    key: TAnswerCodeList,
-    options: T[]
-  ): T[] {
-    const otherCode = options.find((option) => option.id === "other")?.code;
-    if (otherCode === undefined) return options;
-    return options.map((option) => {
-      const fileKey = answerKey(elementId, key, option.id);
-      const value = this.fileAnswerCodes.get(fileKey);
-      if (option.code !== `${otherCode}_text` || value === undefined) return option;
-      this.fileAnswerCodes.delete(fileKey);
-      this.note(elementId).values.push({ key, optionId: option.id, value });
-      const { code: _code, ...rest } = option;
-      return rest as T;
-    });
+  private dropOtherTextClashes(blocks: TBlock[]): TBlock[] | null {
+    let dropped = false;
+    const next = blocks.map((block) => ({
+      ...block,
+      elements: block.elements.map((element) => {
+        if (element.type !== "multipleChoiceMulti") return element;
+        const otherCode = element.choices.find((option) => option.id === "other")?.code;
+        if (otherCode === undefined) return element;
+        const choices = element.choices.map((option) => {
+          if (option.code !== `${otherCode}_text`) return option;
+          const refused = this.refuseAnswerCode(element, "choices", option.id);
+          if (refused.length === 0) return option;
+          dropped = true;
+          const { code: _code, ...rest } = option;
+          return rest;
+        });
+        return { ...element, choices };
+      }),
+    }));
+    return dropped ? next : null;
   }
 
   /**
