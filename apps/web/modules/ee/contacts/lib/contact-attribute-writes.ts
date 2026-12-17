@@ -8,14 +8,9 @@ import { TAttributeUpdateMessage } from "./attribute-messages";
 import { prepareNewSDKAttributeForStorage } from "./attribute-storage";
 import { TDirectoryAttributeKey } from "./contact-attribute-keys";
 import { compareCodeUnits } from "./directory-contact-bulk-plan";
-import { type TIdentifyAttributeWriter } from "./identify-attribute-writes";
+import { type TAttributeWrite, type TIdentifyAttributeWriter } from "./identify-attribute-writes";
 import { formatValidationError, validateAndParseAttributeValue } from "./validate-attribute-type";
 
-type TExistingAttributeWrite = {
-  key: string;
-  attributeKeyId: string;
-  columns: { value: string; valueNumber: number | null; valueDate: Date | null };
-};
 export type TNewAttributeWrite = { key: string; value: string | number };
 
 /** The attributes whose key exists (type-checked), and the ones that will create a key. */
@@ -23,8 +18,8 @@ export const splitAttributesByKey = (
   contactAttributes: Record<string, string | number>,
   contactAttributeKeyMap: Map<string, TDirectoryAttributeKey>,
   messages: TAttributeUpdateMessage[]
-): { existingAttributes: TExistingAttributeWrite[]; newAttributes: TNewAttributeWrite[] } => {
-  const existingAttributes: TExistingAttributeWrite[] = [];
+): { existingAttributes: TAttributeWrite[]; newAttributes: TNewAttributeWrite[] } => {
+  const existingAttributes: TAttributeWrite[] = [];
   const newAttributes: { key: string; value: string | number }[] = [];
 
   for (const [key, value] of Object.entries(contactAttributes)) {
@@ -38,6 +33,7 @@ export const splitAttributesByKey = (
         existingAttributes.push({
           key,
           attributeKeyId: attributeKey.id,
+          dataType: attributeKey.dataType,
           columns: validationResult.parsedValue,
         });
       } else {
@@ -66,7 +62,7 @@ export const splitAttributesByKey = (
 export const upsertExistingAttributes = async (
   contactId: string,
   workspaceId: string,
-  existingAttributes: TExistingAttributeWrite[],
+  existingAttributes: TAttributeWrite[],
   identifyWriter: TIdentifyAttributeWriter | undefined
 ): Promise<void> => {
   const orderedExistingAttributes = [...existingAttributes].sort((a, b) =>
@@ -90,7 +86,7 @@ export const upsertExistingAttributes = async (
 const upsertAttributeValue = (
   client: Pick<Prisma.TransactionClient, "contactAttribute">,
   contactId: string,
-  { attributeKeyId, columns }: TExistingAttributeWrite
+  { attributeKeyId, columns }: TAttributeWrite
 ) => {
   const values = { value: columns.value, valueNumber: columns.valueNumber, valueDate: columns.valueDate };
   return client.contactAttribute.upsert({
@@ -152,11 +148,11 @@ export const createAttributeKeysAndValues = async ({
     });
     const createdKeyIds = new Map(createdKeys.map(({ key, id }) => [key, id]));
 
-    const attributesToWrite: TExistingAttributeWrite[] = [];
+    const attributesToWrite: TAttributeWrite[] = [];
     const racedAttributes: TNewAttributeWrite[] = [];
-    for (const { key, value, columns } of orderedNewAttributes) {
+    for (const { key, value, dataType, columns } of orderedNewAttributes) {
       const attributeKeyId = createdKeyIds.get(key);
-      if (attributeKeyId) attributesToWrite.push({ key, attributeKeyId, columns });
+      if (attributeKeyId) attributesToWrite.push({ key, attributeKeyId, dataType, columns });
       else racedAttributes.push({ key, value });
     }
 

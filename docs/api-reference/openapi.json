@@ -1543,14 +1543,14 @@
                 "example": {
                   "code": "conflict",
                   "details": {},
-                  "message": "Contact attributes changed before the identify update could be retried."
+                  "message": "Contact data changed during the identify update."
                 },
                 "schema": {
                   "type": "object"
                 }
               }
             },
-            "description": "Contact attributes changed while the identify write was being retried."
+            "description": "The contact identity, attribute keys, or attribute values changed during the identify update. Earlier write phases may have committed. Reconcile with current contact state before resubmitting."
           },
           "500": {
             "content": {

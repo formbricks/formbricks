@@ -384,6 +384,7 @@ export const updateAttributes = async (
   const changedExistingAttributes = selectChangedWrites(existingAttributes, storedAttributes);
   const identifyWriter = createIdentifyAttributeWriter({
     contactId,
+    userId,
     workspaceId,
     directoryId,
     storedAttributes,

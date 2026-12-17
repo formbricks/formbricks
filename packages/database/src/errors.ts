@@ -77,7 +77,12 @@ export const prismaErrorMetaIncludes = (
 /** The fields used to classify transient pg errors; the adapter's raw details can contain PII. */
 type TPostgresErrorCause = { kind?: unknown; originalCode?: unknown; originalMessage?: unknown };
 
-const driverAdapterCauseOf = (error: unknown): TPostgresErrorCause | undefined => {
+const postgresErrorCauseOf = (error: unknown): TPostgresErrorCause | undefined => {
+  // Prisma 7.10 wraps the adapter cause in P2010 for raw SQL and P2039 for model operations.
+  if (isPrismaKnownRequestError(error)) {
+    const meta = error.meta as { driverAdapterError?: { cause?: TPostgresErrorCause } } | undefined;
+    if (meta?.driverAdapterError?.cause) return meta.driverAdapterError.cause;
+  }
   if (!(error instanceof Error) || typeof error.cause !== "object" || error.cause === null) return undefined;
   return error.cause;
 };
@@ -86,11 +91,7 @@ const driverAdapterCauseOf = (error: unknown): TPostgresErrorCause | undefined =
 export const getPostgresTimeoutReason = (
   error: unknown
 ): "lock_timeout" | "statement_timeout" | undefined => {
-  // Prisma 7.10 places the same adapter cause inside P2010 (raw SQL) and P2039 (model operations).
-  const meta = isPrismaKnownRequestError(error)
-    ? (error.meta as { driverAdapterError?: { cause?: TPostgresErrorCause } } | undefined)
-    : undefined;
-  const cause = meta?.driverAdapterError?.cause ?? driverAdapterCauseOf(error);
+  const cause = postgresErrorCauseOf(error);
   if (cause?.originalCode === "55P03") return "lock_timeout";
   if (
     cause?.originalCode === "57014" &&
@@ -108,16 +109,15 @@ const CONFLICT_SQLSTATES = new Set(["40001", "40P01"]);
 /**
  * True for a transaction the database aborted over a clash with a concurrent one, which is safe to
  * run again: a `Serializable` write conflict or a deadlock. Prisma reports both as P2034 on an
- * interactive transaction. The pg driver adapter can instead throw its own error, whose `cause` names
- * the kind (`TransactionWriteConflict`) and the SQLSTATE (40001, measured against real Postgres for a
- * Serializable read/write dependency), or surface a deadlock as a plain error whose message carries
+ * interactive transaction. The pg adapter can also report the conflict via its own cause, directly
+ * or nested in Prisma's P2010 raw-query error, or surface a deadlock as a plain error whose message carries
  * "deadlock detected" or SQLSTATE 40P01 (the shape seen in Sentry for ENG-2038).
  */
 export const isTransactionConflictError = (error: unknown): boolean => {
   if (isPrismaKnownRequestError(error, PrismaErrorType.TransactionConflict)) {
     return true;
   }
-  const cause = driverAdapterCauseOf(error);
+  const cause = postgresErrorCauseOf(error);
   if (
     cause?.kind === "TransactionWriteConflict" ||
     (typeof cause?.originalCode === "string" && CONFLICT_SQLSTATES.has(cause.originalCode))

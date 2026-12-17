@@ -1,11 +1,16 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { Pool } from "pg";
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import * as bulkAttributes from "@/modules/ee/contacts/lib/directory-contact-bulk-sql";
-import { IdentifyAttributeWriteConflictError } from "@/modules/ee/contacts/lib/identify-attribute-writes";
+import {
+  IdentifyAttributeWriteConflictError,
+  createIdentifyAttributeWriter,
+} from "@/modules/ee/contacts/lib/identify-attribute-writes";
 import { updateUser } from "./update-user";
 
 const USER_ID = "eng-3728-user";
@@ -27,12 +32,21 @@ const createIdentifyWorkspace = async () => {
   return { workspaceId, directoryId };
 };
 
+// A blocker, identify and a queued directory edit can fill Prisma's application pool.
+const lockMonitor = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+afterAll(async () => {
+  await lockMonitor.end();
+});
+
 const waitForWaiter = async (blockerPid: number): Promise<number> => {
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
-    const [waiting] = await prisma.$queryRaw<{ pid: number }[]>`
-      SELECT pid FROM pg_stat_activity WHERE ${blockerPid}::int = ANY(pg_blocking_pids(pid))
-    `;
+    const {
+      rows: [waiting],
+    } = await lockMonitor.query<{ pid: number }>(
+      "SELECT pid FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))",
+      [blockerPid]
+    );
     if (waiting) return waiting.pid;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -46,6 +60,86 @@ const watchRetry = () => {
   });
   return { warn, retried: retried.promise };
 };
+
+/** Keep a changed row uncommitted until the second identify attempt waits on it. */
+const expectConflictAfterRetry = async (
+  workspaceId: string,
+  change: (tx: Prisma.TransactionClient) => Promise<unknown>
+) => {
+  const changed = Promise.withResolvers<number>();
+  const release = Promise.withResolvers<void>();
+  const competitor = prisma.$transaction(
+    async (tx) => {
+      await change(tx);
+      const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      changed.resolve(pid);
+      await release.promise;
+    },
+    { timeout: 25_000 }
+  );
+  const { warn, retried } = watchRetry();
+  const pid = await Promise.race([
+    changed.promise,
+    competitor.then(() => {
+      throw new Error("The competing transaction ended before identify reached the lock");
+    }),
+  ]);
+  const identify = updateUser(workspaceId, USER_ID, "desktop", { plan: "new" });
+  try {
+    await Promise.race([retried, identify]);
+    await waitForWaiter(pid);
+  } finally {
+    release.resolve();
+    await competitor;
+  }
+  await expect(identify).rejects.toThrow(IdentifyAttributeWriteConflictError);
+  expect(warn).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ reason: "lock_timeout" }),
+    "Retrying identify attribute transaction"
+  );
+};
+
+describe("identify validates the contact and key definitions under lock", () => {
+  test("preserves an attribute after the directory changes its key type", async () => {
+    const { workspaceId, directoryId } = await createIdentifyWorkspace();
+    await updateUser(workspaceId, USER_ID, "desktop", { plan: "initial" });
+    const key = await prisma.contactAttributeKey.findUniqueOrThrow({
+      where: { directoryId_key: { directoryId, key: "plan" } },
+    });
+
+    await expectConflictAfterRetry(workspaceId, (tx) =>
+      tx.contactAttributeKey.update({ where: { id: key.id }, data: { dataType: "number" } })
+    );
+
+    expect(
+      await prisma.contactAttribute.findFirstOrThrow({
+        where: { attributeKeyId: key.id },
+        select: { value: true, valueNumber: true, attributeKey: { select: { dataType: true } } },
+      })
+    ).toEqual({ value: "initial", valueNumber: null, attributeKey: { dataType: "number" } });
+  });
+
+  test("preserves a contact reassigned to a different user ID during a failed attempt", async () => {
+    const { workspaceId } = await createIdentifyWorkspace();
+    const { state } = await updateUser(workspaceId, USER_ID, "desktop", { plan: "initial" });
+    const contactId = state.data?.contactId ?? "";
+    const userAttribute = await prisma.contactAttribute.findFirstOrThrow({
+      where: { contactId, attributeKey: { key: "userId" } },
+    });
+
+    await expectConflictAfterRetry(workspaceId, (tx) =>
+      tx.contactAttribute.update({ where: { id: userAttribute.id }, data: { value: "different-user" } })
+    );
+
+    expect(
+      await prisma.contactAttribute.findMany({
+        where: { contactId },
+        orderBy: { attributeKey: { key: "asc" } },
+        select: { value: true },
+      })
+    ).toEqual([{ value: "initial" }, { value: "different-user" }]);
+  });
+});
 
 describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
   const holdLastAttribute = async (addEmptyAttribute = false) => {
@@ -131,6 +225,33 @@ describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
       "Retrying identify attribute transaction"
     );
     expect(await readValues(held.contactId)).toEqual(["from identify", "from identify"]);
+  });
+
+  test("retries a PostgreSQL statement cancellation once", async () => {
+    const { workspaceId, directoryId } = await createIdentifyWorkspace();
+    const { state } = await updateUser(workspaceId, USER_ID, "desktop");
+    const writer = createIdentifyAttributeWriter({
+      contactId: state.data?.contactId ?? "",
+      userId: USER_ID,
+      workspaceId,
+      directoryId,
+      storedAttributes: [],
+    });
+    const { warn } = watchRetry();
+    const write = vi.fn(async (tx: Prisma.TransactionClient, retrying: boolean) => {
+      if (!retrying) {
+        await tx.$queryRaw`SELECT set_config('statement_timeout', '30ms', true)`;
+        await tx.$queryRaw`SELECT 1 FROM pg_sleep(0.2)`;
+      }
+      return retrying;
+    });
+
+    await expect(writer?.run("test.identify", write)).resolves.toBe(true);
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ reason: "statement_timeout" }),
+      "Retrying identify attribute transaction"
+    );
   });
 
   test("a sustained block uses one retry and leaves the whole attribute batch unchanged", async () => {

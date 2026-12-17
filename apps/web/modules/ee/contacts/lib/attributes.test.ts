@@ -910,7 +910,10 @@ describe("updateAttributes with the stored attributes the caller loaded", () => 
     vi.mocked(hasUserIdAttribute).mockResolvedValue(false);
     vi.mocked(prisma.contact.findFirst, { partial: true }).mockResolvedValue({ id: contactId });
     vi.mocked(lockWorkspaceDirectory).mockResolvedValue({ id: directoryId, matchingKey: "email" });
-    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: contactId }]);
+    vi.mocked(prisma.$queryRaw)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: contactId }])
+      .mockResolvedValueOnce(typedKeys);
     runTransactionCallbacks();
   });
 

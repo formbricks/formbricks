@@ -4,7 +4,6 @@ import { prisma } from "@formbricks/database";
 import { getPostgresTimeoutReason, isTransactionConflictError } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
-import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { ContactDirectoryMissingError, lockWorkspaceDirectory } from "./contact-directory";
 import { upsertAttributesInBatches } from "./directory-contact-bulk-sql";
 import { type TStoredContactAttribute, hasSameAttributeValue } from "./stored-attributes";
@@ -15,8 +14,7 @@ const IDENTIFY_ATTEMPT_LIMITS = { lock: "8s", statement: "10s" };
 const IDENTIFY_RETRY_LIMITS = { lock: "12s", statement: "14s" };
 const IDENTIFY_RETRY_START_BUDGET_MS = 12_000;
 
-type TAttributeWrite = {
-  attributeKeyId: string;
+export type TAttributeWrite = Pick<TStoredContactAttribute, "key" | "attributeKeyId" | "dataType"> & {
   columns: Pick<TStoredContactAttribute, "value" | "valueNumber" | "valueDate">;
 };
 
@@ -25,7 +23,7 @@ type TLockedAttribute = Pick<TStoredContactAttribute, "id" | "attributeKeyId" | 
 
 export class IdentifyAttributeWriteConflictError extends Error {
   constructor() {
-    super("Contact attributes changed before the identify update could be retried.");
+    super("Contact data changed during the identify update.");
     this.name = "IdentifyAttributeWriteConflictError";
   }
 }
@@ -33,11 +31,13 @@ export class IdentifyAttributeWriteConflictError extends Error {
 /** One retry across both identify transactions. Backoff starts after the failed transaction ends. */
 export const createIdentifyAttributeWriter = ({
   contactId,
+  userId,
   workspaceId,
   directoryId,
   storedAttributes,
 }: {
   contactId: string;
+  userId: string;
   workspaceId: string;
   directoryId: string;
   storedAttributes: TStoredContactAttribute[] | undefined;
@@ -55,6 +55,23 @@ export const createIdentifyAttributeWriter = ({
   ): Promise<void> => {
     if (attributes.length === 0) return;
 
+    const attributeKeyIds = attributes.map(({ attributeKeyId }) => attributeKeyId);
+    // A concurrent key edit may leave its existing value rows untouched. Hold the key definitions
+    // used for validation until the write commits, including those observed during key creation.
+    const keys = await tx.$queryRaw<Pick<TStoredContactAttribute, "id" | "key" | "dataType">[]>`
+      SELECT "id", "key", "dataType" FROM "ContactAttributeKey"
+      WHERE "directoryId" = ${directoryId} AND "id" = ANY(${attributeKeyIds}::text[])
+      ORDER BY "id" COLLATE "C"
+      FOR SHARE
+    `;
+    const keysById = new Map(keys.map((key) => [key.id, key]));
+    for (const attribute of attributes) {
+      const key = keysById.get(attribute.attributeKeyId);
+      if (key?.key !== attribute.key || key.dataType !== attribute.dataType) {
+        throw new IdentifyAttributeWriteConflictError();
+      }
+    }
+
     let verifiedExistingIds: string[] | undefined;
     if (retrying) {
       // In Read Committed the new-key path can still converge with a concurrent key creator. Lock
@@ -63,7 +80,7 @@ export const createIdentifyAttributeWriter = ({
         SELECT "id", "attributeKeyId", "updated_at" AS "updatedAt", "value", "valueNumber", "valueDate"
         FROM "ContactAttribute"
         WHERE "contactId" = ${contactId}
-          AND "attributeKeyId" = ANY(${attributes.map(({ attributeKeyId }) => attributeKeyId)}::text[])
+          AND "attributeKeyId" = ANY(${attributeKeyIds}::text[])
         ORDER BY "attributeKeyId" COLLATE "C"
         FOR UPDATE
       `;
@@ -115,12 +132,18 @@ export const createIdentifyAttributeWriter = ({
           if (!(await lockWorkspaceDirectory(tx, workspaceId, directoryId))) {
             throw new ContactDirectoryMissingError();
           }
-          const [contact] = await tx.$queryRaw<{ id: string }[]>`
-          SELECT "id" FROM "Contact"
-          WHERE "id" = ${contactId} AND "directoryId" = ${directoryId}
-          FOR SHARE
-        `;
-          if (!contact) throw new ResourceNotFoundError("contact", contactId);
+          // Recheck the public identity, not just the internal contact ID: an admin may have
+          // changed or removed the userId while the original request waited or was rolling back.
+          const [identity] = await tx.$queryRaw<{ id: string }[]>`
+            SELECT contact."id" FROM "Contact" AS contact
+            JOIN "ContactAttribute" AS identity ON identity."contactId" = contact."id"
+            JOIN "ContactAttributeKey" AS identity_key ON identity_key."id" = identity."attributeKeyId"
+            WHERE contact."id" = ${contactId} AND contact."directoryId" = ${directoryId}
+              AND identity_key."directoryId" = ${directoryId} AND identity_key."key" = 'userId'
+              AND identity."value" = ${userId}
+            FOR SHARE OF contact, identity, identity_key
+          `;
+          if (!identity) throw new IdentifyAttributeWriteConflictError();
           return write(tx, retrying);
         },
         retrying ? { isolationLevel: "ReadCommitted" } : undefined
