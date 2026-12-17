@@ -128,7 +128,7 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
     expect(queryText(tx, 0)).not.toContain("FOR UPDATE");
     for (const call of [1, 2, 3]) {
       expect(queryText(tx, call)).toMatch(
-        /WITH picked AS MATERIALIZED[\s\S]*ORDER BY "created_at", "id"[\s\S]*LIMIT \?[\s\S]*DELETE FROM "Response" r USING picked p/
+        /WITH picked AS MATERIALIZED[\s\S]*ORDER BY "created_at", "id"[\s\S]*LIMIT \?[\s\S]*DELETE FROM "Response" r USING picked p WHERE r\."id" = p\."id" AND r\."surveyId" = \?/
       );
     }
     // Keyset paging: the first batch starts at the beginning, each later one after the last row returned.
