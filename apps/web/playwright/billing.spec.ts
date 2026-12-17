@@ -23,7 +23,7 @@ import {
 } from "./utils/seed";
 
 test.describe("Billing on Formbricks Cloud", () => {
-  test("the Free Contacts upsell hydrates through email obfuscation", async ({ page, users }) => {
+  test("the Free Contacts upsell hydrates through email obfuscation", async ({ baseURL, page, users }) => {
     const user = await users.create({ withoutWorkspace: true });
     const { organizationId, workspaceId } = await createCloudOrganization({
       userId: user.id,
@@ -32,30 +32,34 @@ test.describe("Billing on Formbricks Cloud", () => {
     });
     await user.login();
 
-    // Cloudflare rewrites email addresses in HTML before its deferred decoder runs. React can hydrate
-    // in between, while the server component payload still contains the original sample addresses.
+    // Chromium blocks the dev server socket on intercepted documents without this permission.
+    await page.context().grantPermissions(["local-network-access"], { origin: baseURL });
+    // Replay Cloudflare's email rewrite before its deferred decoder runs.
+    await page.route(/\/(contacts|segments|contact-directories)$/, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replaceAll(
+        />[\w.+-]+@[\w.-]+</g,
+        '><a href="/cdn-cgi/l/email-protection">[email protected]</a><'
+      );
+      await route.fulfill({ response, body });
+    });
+
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (/hydrat|React error #418/i.test(message.text())) errors.push(message.text());
+    });
     for (const path of [
       `/workspaces/${workspaceId}/contacts`,
       `/workspaces/${workspaceId}/segments`,
       `/organizations/${organizationId}/settings/contact-directories`,
     ]) {
-      await page.route(
-        path,
-        async (route) => {
-          const response = await route.fetch();
-          const body = (await response.text()).replaceAll(
-            />[\w.+-]+@[\w.-]+</g,
-            '><a href="/cdn-cgi/l/email-protection">[email protected]</a><'
-          );
-          await route.fulfill({ response, body });
-        },
-        { times: 1 }
-      );
       await page.goto(path);
       const upsell = page.getByRole("region", { name: "Send each survey to the right people" });
       await expect(upsell).toContainText("lena@northwind.example");
+      expect(errors, path).toEqual([]);
+      // Wait for interactivity before leaving the server-rendered page.
+      await clickUntilVisible(page.getByRole("button", { name: /Account/ }), page.getByRole("menu"));
     }
     expect(errors).toEqual([]);
   });
