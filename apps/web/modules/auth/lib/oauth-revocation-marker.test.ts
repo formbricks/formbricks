@@ -32,7 +32,7 @@ vi.mock("./secondary-storage", () => ({
 const requestState = vi.hoisted(() => new Map<object, unknown>());
 vi.mock("@better-auth/core/context", async () => {
   const { mockRequestState } = await import("./__mocks__/request-state");
-  return { ...mockRequestState(requestState), hasRequestState: () => true };
+  return { ...mockRequestState(requestState), hasRequestState: () => Promise.resolve(true) };
 });
 
 const CODE = "the-code";
