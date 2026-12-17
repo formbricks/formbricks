@@ -72,11 +72,16 @@ describe("workspaceIdOrAliasOpenApiMeta", () => {
     expect(schema).not.toHaveProperty("oneOf");
   });
 
-  test("documents the alias as a nullable, non-empty string", () => {
+  test("documents the alias as any value, and a non-empty string only where it stands alone", () => {
     const { schema } = createSchema(ZBody, { io: "input" });
-    expect((schema as { properties?: Record<string, unknown> }).properties?.environmentId).toMatchObject({
-      anyOf: [{ type: "string", minLength: 1 }, { type: "null" }],
-      deprecated: true,
+    const { properties, anyOf } = schema as {
+      properties: Record<string, Record<string, unknown>>;
+      anyOf: unknown[];
+    };
+    expect(properties.environmentId).toEqual({ deprecated: true, description: expect.any(String) });
+    expect(anyOf).toContainEqual({
+      required: ["environmentId"],
+      properties: { environmentId: { type: "string", minLength: 1 } },
     });
   });
 

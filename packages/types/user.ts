@@ -42,6 +42,12 @@ export const ZUserName = z
   .regex(new RegExp(`^[${USER_NAME_ALLOWED_CHARS}]+$`, "u"), "Invalid name format");
 
 /**
+ * {@link ZUserName} as one pattern over the raw input, for API docs. ZUserName trims before it matches,
+ * so the input may carry surrounding whitespace but needs a non-blank, allowed character in between.
+ */
+export const USER_NAME_UNTRIMMED_PATTERN = String.raw`^\s*(?=\S)[${USER_NAME_ALLOWED_CHARS}]+\s*$`;
+
+/**
  * Normalize an untrusted display name (e.g. an SSO identity-provider name) into a value that always
  * satisfies {@link ZUserName}: characters outside the allowlist collapse to a single space, internal
  * whitespace is collapsed, and the result is trimmed. External IdP names are untrusted input, so we

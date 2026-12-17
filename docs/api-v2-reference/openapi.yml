@@ -2131,12 +2131,8 @@ paths:
                   deprecated: true
                   description: Deprecated alias for workspaceId. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
-                    present. Ignored when it is null, empty or not a string, so
-                    it must be a non-empty string when sent alone.
-                  anyOf:
-                    - type: string
-                      minLength: 1
-                    - type: "null"
+                    present. Any value is accepted beside a workspaceId and
+                    ignored; sent alone, it must be a non-empty string.
                 contacts:
                   maxItems: 250
                   type: array
@@ -2172,6 +2168,10 @@ paths:
                     - workspaceId
                 - required:
                     - environmentId
+                  properties:
+                    environmentId:
+                      type: string
+                      minLength: 1
       responses:
         "200":
           description: Contacts uploaded successfully.
@@ -2277,12 +2277,8 @@ paths:
                   deprecated: true
                   description: Deprecated alias for workspaceId. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
-                    present. Ignored when it is null, empty or not a string, so
-                    it must be a non-empty string when sent alone.
-                  anyOf:
-                    - type: string
-                      minLength: 1
-                    - type: "null"
+                    present. Any value is accepted beside a workspaceId and
+                    ignored; sent alone, it must be a non-empty string.
                 attributes:
                   type: object
                   propertyNames:
@@ -2296,6 +2292,10 @@ paths:
                     - workspaceId
                 - required:
                     - environmentId
+                  properties:
+                    environmentId:
+                      type: string
+                      minLength: 1
       responses:
         "201":
           description: Contact created successfully.
@@ -3256,12 +3256,8 @@ paths:
                   deprecated: true
                   description: Deprecated alias for workspaceId. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
-                    present. Ignored when it is null, empty or not a string, so
-                    it must be a non-empty string when sent alone.
-                  anyOf:
-                    - type: string
-                      minLength: 1
-                    - type: "null"
+                    present. Any value is accepted beside a workspaceId and
+                    ignored; sent alone, it must be a non-empty string.
               required:
                 - name
                 - url
@@ -3273,6 +3269,10 @@ paths:
                     - workspaceId
                 - required:
                     - environmentId
+                  properties:
+                    environmentId:
+                      type: string
+                      minLength: 1
       responses:
         "201":
           description: Webhook created successfully.
@@ -4717,7 +4717,7 @@ paths:
                 name:
                   type: string
                   minLength: 1
-                  pattern: ^\s*[\p{L}\p{M},.&()\d'-][\p{L}\p{M} ',.&()\d-]*\s*$
+                  pattern: ^\s*(?=\S)[\p{L}\p{M} ',.&()\d-]+\s*$
                   example: John Doe
                   description: The name of the user
                 email:
@@ -4863,7 +4863,7 @@ paths:
                 name:
                   type: string
                   minLength: 1
-                  pattern: ^\s*[\p{L}\p{M},.&()\d'-][\p{L}\p{M} ',.&()\d-]*\s*$
+                  pattern: ^\s*(?=\S)[\p{L}\p{M} ',.&()\d-]+\s*$
                   example: John Doe
                   description: The name of the user
                 email:
@@ -5167,12 +5167,8 @@ components:
           deprecated: true
           description: Deprecated alias for workspaceId. Provide either workspaceId or
             environmentId; workspaceId takes precedence when both are present.
-            Ignored when it is null, empty or not a string, so it must be a
-            non-empty string when sent alone.
-          anyOf:
-            - type: string
-              minLength: 1
-            - type: "null"
+            Any value is accepted beside a workspaceId and ignored; sent alone,
+            it must be a non-empty string.
       required:
         - key
         - name
@@ -5183,6 +5179,10 @@ components:
             - workspaceId
         - required:
             - environmentId
+          properties:
+            environmentId:
+              type: string
+              minLength: 1
     contactAttributeKeyId:
       type: string
       format: cuid2

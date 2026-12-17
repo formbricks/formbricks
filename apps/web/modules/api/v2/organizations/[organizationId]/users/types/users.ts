@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ZUser } from "@formbricks/database/zod/users";
+import { USER_NAME_UNTRIMMED_PATTERN } from "@formbricks/types/user";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
 
 export const ZGetUsersFilter = ZGetFilter.extend({
@@ -20,10 +21,7 @@ export const ZGetUsersFilter = ZGetFilter.extend({
 export type TGetUsersFilter = z.infer<typeof ZGetUsersFilter>;
 
 // Doc-only overrides: runtime validation is unchanged, so what the API accepts and refuses stays the same.
-// The server trims the name before matching it, so a request may carry surrounding whitespace.
-const requestNameOpenApiMeta = {
-  override: { pattern: String.raw`^\s*[\p{L}\p{M},.&()\d'-][\p{L}\p{M} ',.&()\d-]*\s*$` },
-};
+const requestNameOpenApiMeta = { override: { pattern: USER_NAME_UNTRIMMED_PATTERN } };
 // `assertCanAssignRole` never enables dashboard_viewer on the `managementApi` channel, so the route answers 403
 // for it; the request enum leaves it out.
 const requestRoleOpenApiMeta = {

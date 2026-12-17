@@ -21,11 +21,23 @@ export const workspaceIdOrAliasFields = {
     .describe(
       "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
     ),
-  environmentId: z.string().min(1).nullish().catch(undefined).meta({
-    deprecated: true,
-    description:
-      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present. Ignored when it is null, empty or not a string, so it must be a non-empty string when sent alone.",
-  }),
+  environmentId: z
+    .string()
+    .min(1)
+    .nullish()
+    .catch(undefined)
+    .meta({
+      deprecated: true,
+      description:
+        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present. Any value is accepted beside a workspaceId and ignored; sent alone, it must be a non-empty string.",
+      // Documented as any value, as the server treats it; `workspaceIdOrAliasOpenApiMeta` constrains it in
+      // the one branch that relies on it.
+      override: ({ jsonSchema }) => {
+        delete jsonSchema.anyOf;
+        delete jsonSchema.type;
+        delete jsonSchema.minLength;
+      },
+    }),
 };
 
 /** Rejects a body that names neither `workspaceId` nor its `environmentId` alias. */
@@ -39,5 +51,15 @@ export const refineWorkspaceIdOrAlias = (data: TWorkspaceIdOrAlias, ctx: z.Refin
   }
 };
 
-/** OpenAPI form of `refineWorkspaceIdOrAlias`. */
-export const workspaceIdOrAliasOpenApiMeta = requireAnyOfOpenApiMeta(["workspaceId", "environmentId"]);
+/** OpenAPI form of `refineWorkspaceIdOrAlias`: the alias counts only as a non-empty string. */
+export const workspaceIdOrAliasOpenApiMeta = {
+  override: {
+    anyOf: [
+      { required: ["workspaceId"] },
+      {
+        required: ["environmentId"],
+        properties: { environmentId: { type: "string" as const, minLength: 1 } },
+      },
+    ],
+  },
+};

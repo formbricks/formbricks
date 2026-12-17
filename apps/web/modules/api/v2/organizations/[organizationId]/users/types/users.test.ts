@@ -14,7 +14,7 @@ describe.each([
   const { properties } = documented(schema);
   const namePattern = new RegExp(properties.name.pattern ?? "", "u");
 
-  test.each(["John Doe", "  John Doe  ", "\tJohn Doe\n", "O'Brien-Smith, Jr."])(
+  test.each(["John Doe", "  John Doe  ", "\tJohn Doe\n", "O'Brien-Smith, Jr.", "Élodie", "e\u0301mile"])(
     "documents a name the server accepts, %j, as valid",
     (name) => {
       expect(schema.safeParse({ name }).error?.issues.some((i) => i.path[0] === "name")).toBeFalsy();
