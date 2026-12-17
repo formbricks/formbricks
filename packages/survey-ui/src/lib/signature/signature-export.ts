@@ -1,9 +1,12 @@
 import { type SignatureContext2D, renderSignatureImage } from "./signature-draw";
-import { type SignatureValue, resolveSignatureContent } from "./signature-model";
+import { SIGNATURE_ASPECT_RATIO, type SignatureValue, resolveSignatureContent } from "./signature-model";
 
-/** The exported PNG is always this size, whatever the device, pad size or pixel ratio. */
+/**
+ * The exported PNG is always this size, whatever the device, pad size or pixel ratio. Its height comes
+ * from the pad's ratio, so strokes stored as fractions of the pad land on the image unstretched.
+ */
 export const SIGNATURE_EXPORT_WIDTH = 900;
-export const SIGNATURE_EXPORT_HEIGHT = 450;
+export const SIGNATURE_EXPORT_HEIGHT = SIGNATURE_EXPORT_WIDTH / SIGNATURE_ASPECT_RATIO;
 export const SIGNATURE_PNG_FILE_NAME = "signature.png";
 export const SIGNATURE_PNG_MIME_TYPE = "image/png";
 
