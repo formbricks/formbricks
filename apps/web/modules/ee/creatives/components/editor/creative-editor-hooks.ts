@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { DEFAULT_CREATIVE_STYLE } from "@formbricks/creatives";
@@ -23,9 +24,11 @@ import {
 import { getPopupHeldSurveyId } from "../../lib/popup";
 import { POPUP_MAX_TEXT_LENGTH, POPUP_MAX_TEXT_RUNS } from "../../lib/popup-limits";
 import type { TPublishIssue } from "../../lib/publish-check";
+import { getPopupStates, toPopupStatuses } from "../../lib/save-status";
 import { getCreativeStyle } from "../../lib/style";
 import { type TCreativeStylingForm, toStyleSource, withTheme } from "../../lib/styling-form";
 import type { TCreativeCustomCssConfig } from "./custom-css-panel";
+import type { TPopupChoice, TPopupPickerContext } from "./on-click-fields";
 import type { TPopupContentContext } from "./popup/popup-content";
 import type { TCreativeActionOption } from "./settings-tab";
 
@@ -229,4 +232,26 @@ export const useCreativeEditorToasts = ({ onResume }: { onResume: () => void }) 
   };
 
   return { issueMessages, changedSinceOpened, saved, previewActivated };
+};
+
+/**
+ * The Pop-ups an opener's On click picker offers and the editor remembers (the form keeps only the id):
+ * the stored one, each one picked since load with its name for the preview's toast, and their statuses
+ * for the Save rule (`save-status.ts`).
+ */
+export const usePopupPicks = (creative: Pick<TCreativeResource, "destination" | "displayStatusReason">) => {
+  const [picked, setPicked] = useState<ReadonlyMap<string, TPopupChoice>>(() => new Map());
+  const linkedPopup =
+    creative.destination?.type === "popup"
+      ? { id: creative.destination.popupId, name: creative.destination.popupName }
+      : null;
+  const getName = (popupId: string | null): string | null => {
+    if (!popupId) return null;
+    return picked.get(popupId)?.name ?? (linkedPopup?.id === popupId ? linkedPopup.name : null);
+  };
+  const picker: TPopupPickerContext = {
+    linkedPopup,
+    onPickPopup: (popup) => setPicked((current) => new Map(current).set(popup.id, popup)),
+  };
+  return { picker, getName, states: getPopupStates(creative, toPopupStatuses(picked)) };
 };

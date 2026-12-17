@@ -41,12 +41,7 @@ import {
   getPublishIssues,
   getSaveIssues,
 } from "../../lib/publish-check";
-import {
-  getPopupStates,
-  keepSaveFromGoingLive,
-  toPopupStatuses,
-  toSurveyStates,
-} from "../../lib/save-status";
+import { keepSaveFromGoingLive, toSurveyStates } from "../../lib/save-status";
 import { CREATIVE_CSS_SCOPE } from "../../lib/style";
 import type { TCreativeDevice } from "../../lib/styling-form";
 import { canChangeCreativeStatus } from "../../lib/summary";
@@ -63,13 +58,13 @@ import {
   useCreativeEditorToasts,
   usePickedSurvey,
   usePopupContentContext,
+  usePopupPicks,
 } from "./creative-editor-hooks";
 import { CreativeEditorNotices } from "./creative-editor-notices";
 import { CreativePreview } from "./creative-preview";
 import { EditorPanelsProvider } from "./editor-primitives";
 import { EditorTabs } from "./editor-tabs";
 import { LanguageTab } from "./language-tab";
-import type { TPopupChoice } from "./on-click-fields";
 import { getPopupSettings } from "./popup/popup-settings";
 import { PopupStylingTab } from "./popup/popup-styling-tab";
 import { usePopupEditorLook } from "./popup/use-popup-editor-look";
@@ -106,9 +101,6 @@ export const CreativeEditor = ({
   const [knownSurveys, setKnownSurveys] = useState<ReadonlyMap<string, TDestinationSurveyOption>>(
     () => new Map(linkedSurvey ? [[linkedSurvey.id, linkedSurvey]] : [])
   );
-  // The Pop-ups picked since load (the form keeps only the id): names for the preview's toast, statuses
-  // for the Save rule.
-  const [pickedPopups, setPickedPopups] = useState<ReadonlyMap<string, TPopupChoice>>(() => new Map());
   const [activeTab, setActiveTab] = useState<TCreativeEditorTab>("content");
   // The folding panels that are open, kept here so they stay open across tab switches.
   const [openPanels, setOpenPanels] = useState(() => getInitialOpenPanels(form.styling));
@@ -160,14 +152,7 @@ export const CreativeEditor = ({
   const issues = flaggedBy ? getIssues(flaggedBy) : [];
   const tabsWithIssues = new Set([...issues.map((issue) => PUBLISH_ISSUE_TABS[issue]), serverIssueTab]);
   const linkedSurveyId = creative.destination?.type === "survey" ? creative.destination.surveyId : null;
-  const linkedPopup =
-    creative.destination?.type === "popup"
-      ? { id: creative.destination.popupId, name: creative.destination.popupName }
-      : null;
-  const getPopupName = (popupId: string | null): string | null => {
-    if (!popupId) return null;
-    return pickedPopups.get(popupId)?.name ?? (linkedPopup?.id === popupId ? linkedPopup.name : null);
-  };
+  const popupPicks = usePopupPicks(creative);
   const { pickedSurvey, kitStyling } = usePickedSurvey({
     form,
     knownSurveys,
@@ -221,7 +206,7 @@ export const CreativeEditor = ({
     // A Save never takes it live by itself (`save-status.ts`); Publish is the author going live.
     const { body, keptPaused } = keepSaveFromGoingLive(creative, buildCreativePatch(form, creative, intent), {
       surveys: toSurveyStates([...knownSurveys.values()]),
-      popups: getPopupStates(creative, toPopupStatuses(pickedPopups)),
+      popups: popupPicks.states,
       // oxlint-disable-next-line react/purity -- submit() runs from click/confirm handlers, never during render
       now: new Date(),
     });
@@ -351,11 +336,7 @@ export const CreativeEditor = ({
                   }}
                   issues={issues}
                   popup={popupContext}
-                  popupPicker={{
-                    linkedPopup,
-                    onPickPopup: (popup) =>
-                      setPickedPopups((current) => new Map(current).set(popup.id, popup)),
-                  }}
+                  popupPicker={popupPicks.picker}
                 />
               )}
               {activeTab === "language" && (
@@ -431,7 +412,7 @@ export const CreativeEditor = ({
                 toasts.previewActivated(
                   form.destination,
                   form.destination.type === "popup"
-                    ? getPopupName(form.destination.popupId)
+                    ? popupPicks.getName(form.destination.popupId)
                     : (pickedSurvey?.name ?? null)
                 ),
               onDismiss: () => toast(t("workspace.creatives.editor.preview_dismiss")),
