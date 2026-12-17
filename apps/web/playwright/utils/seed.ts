@@ -5,6 +5,7 @@ import {
   type SurveyUncheckedCreateInput,
 } from "@formbricks/database/prisma";
 import { type TResponseData } from "@formbricks/types/responses";
+import { type TBaseFilters } from "@formbricks/types/segment";
 import { type TSurveyEnding } from "@formbricks/types/surveys/types";
 import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { buildKitchenSinkQuestions, i18nValue } from "./kitchen-sink";
@@ -64,6 +65,19 @@ const resolveQuestions = (
   }
   return buildOpenTextQuestions() as unknown as TLegacyQuestions;
 };
+
+export const emailSegmentFilters = (email: string): TBaseFilters => [
+  {
+    id: createId(),
+    connector: null,
+    resource: {
+      id: createId(),
+      root: { type: "attribute", contactAttributeKey: "email" },
+      qualifier: { operator: "equals" },
+      value: email,
+    },
+  },
+];
 
 /** The private segment `lib/survey/service.ts` `createPrivateSegmentForSurvey` gives a new app survey. */
 const createPrivateSegment = async (workspaceId: string): Promise<string> => {
