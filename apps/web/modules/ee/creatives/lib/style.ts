@@ -162,10 +162,16 @@ const getSurveyCardStyle = (
  * background set without a text colour. Dark: the author's dark value where set; otherwise a background
  * or text colour set here keeps its light pair (so its contrast holds), a border keeps its light value,
  * and a colour left to the workspace follows the workspace dark palette.
+ *
+ * `onlyLightValuesPair` (Pop-ups): only a colour set for light alone carries its light pair into dark. A
+ * colour with its own dark value is the author's choice for dark, so a colour left empty beside it follows
+ * the kit's dark palette, as the editor says, and as the survey inside the Pop-up does: one dark Text
+ * colour never turns the dark frame light around a dark survey.
  */
 const applyCustomColors = (
   base: Pick<TCreativeElementStyle, "light" | "dark">,
-  theme: Pick<TCreativeStyleSource["styling"]["theme"], "backgroundColor" | "textColor" | "borderColor">
+  theme: Pick<TCreativeStyleSource["styling"]["theme"], "backgroundColor" | "textColor" | "borderColor">,
+  onlyLightValuesPair = false
 ): Pick<TCreativeElementStyle, "light" | "dark"> => {
   const { backgroundColor, textColor, borderColor } = theme;
   const lightBackground = backgroundColor?.light ?? base.light.backgroundColor;
@@ -175,7 +181,9 @@ const applyCustomColors = (
     borderColor: borderColor?.light ?? base.light.borderColor,
   };
 
-  const keepsLightPair = backgroundColor !== null || textColor !== null;
+  const carriesPair = (color: typeof backgroundColor): boolean =>
+    color !== null && !(onlyLightValuesPair && color.dark);
+  const keepsLightPair = carriesPair(backgroundColor) || carriesPair(textColor);
   const darkBackground =
     backgroundColor?.dark ?? (keepsLightPair ? light.backgroundColor : base.dark.backgroundColor);
   const derivedDarkText = keepsLightPair ? light.textColor : base.dark.textColor;
@@ -315,7 +323,7 @@ export const getPopupStyle = (
   const { theme } = styling;
   const custom = theme.customStyles ? theme : null;
 
-  const colors = custom ? applyCustomColors(card, custom) : card;
+  const colors = custom ? applyCustomColors(card, custom, true) : card;
   const desktopPadding = custom?.padding.desktop ?? POPUP_PADDING.desktop;
   const frame: TPopupStyle["frame"] = {
     light: colors.light,

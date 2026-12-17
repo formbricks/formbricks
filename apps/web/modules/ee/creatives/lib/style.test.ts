@@ -415,6 +415,31 @@ describe("getPopupStyle", () => {
     expect(style.customCss).toEqual({ light: ".fb-creative-popup{color:red}" });
   });
 
+  test("in dark, a colour left empty beside one set for dark follows the kit's dark palette, not the light one", () => {
+    const kit: TWorkspaceStyling = {
+      ...KIT,
+      cardBackgroundColor: { light: "#fafafa", dark: "#0d1426" },
+      cardBorderColor: { light: "#cccccc", dark: "#334155" },
+    };
+    // Only a dark Text colour: the editor stores the light colour on screen beside it.
+    const darkTextOnly = getPopupStyle(
+      popup({}, { customStyles: true, textColor: { light: "#222222", dark: "#1e293b" } }),
+      kit
+    );
+    expect(darkTextOnly.frame.dark).toEqual({
+      backgroundColor: "#0d1426",
+      textColor: "#1e293b",
+      borderColor: "#334155",
+    });
+
+    // A colour set for light alone still carries its light pair into dark, so its contrast holds.
+    const lightTextOnly = getPopupStyle(
+      popup({}, { customStyles: true, textColor: { light: "#222222" } }),
+      kit
+    );
+    expect(lightTextOnly.frame.dark).toMatchObject({ backgroundColor: "#fafafa", textColor: "#222222" });
+  });
+
   test("custom styles that are off are kept but not applied, CSS included", () => {
     const style = getPopupStyle(
       popup({}, { customStyles: false, backgroundColor: { light: "#111111" }, borderRadius: 0 }),
