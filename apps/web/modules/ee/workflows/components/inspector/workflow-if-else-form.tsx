@@ -110,7 +110,7 @@ const ConditionStepForm = <TNode extends TConditionStepNode>({
     getLeftOperandOptions: () => leftOptions,
     getOperatorOptions: (condition) =>
       getVariableOperatorOptions({
-        path: String(condition.leftOperand.value),
+        path: condition.leftOperand.value,
         operator: condition.operator,
         survey,
         typeHint: typeHintOf(condition.leftOperand.value),
@@ -119,7 +119,7 @@ const ConditionStepForm = <TNode extends TConditionStepNode>({
     getValueProps: (condition) => {
       // A choice question offers its choices, stored by id (DC11), as the survey flow editor does.
       // A label typed before then stays visible and editable until a choice is picked.
-      const question = getChoiceQuestion(String(condition.leftOperand.value), survey);
+      const question = getChoiceQuestion(condition.leftOperand.value, survey);
       if (question) {
         return {
           show: !isPresenceOperator(condition.operator),
@@ -148,7 +148,7 @@ const ConditionStepForm = <TNode extends TConditionStepNode>({
     // question's list operators pick several choices instead.
     renderValueInput: (condition) => {
       if (!isListOperator(condition.operator)) return undefined;
-      if (getChoiceQuestion(String(condition.leftOperand.value), survey)) return undefined;
+      if (getChoiceQuestion(condition.leftOperand.value, survey)) return undefined;
       const value = condition.rightOperand?.value;
       return (
         <Input
@@ -166,6 +166,7 @@ const ConditionStepForm = <TNode extends TConditionStepNode>({
       );
     },
     leftOperandPlaceholder: t("workspace.workflows.variable_picker_search"),
+    leftOperandSearchPlaceholder: t("workspace.workflows.variable_picker_search"),
   };
 
   const callbacks: TConditionsEditorCallbacks = {

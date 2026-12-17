@@ -26,7 +26,7 @@ try {
   // Starting at / proves that client-side redirects also execute, as on Apollo's blank page.
   await page.goto(origin, { waitUntil: "load", timeout });
   await expect(page).toHaveURL(/\/auth\/login/);
-  await page.getByRole("button", { name: "Log in with Email", exact: true }).click();
+  await page.getByRole("button", { name: "Log in with email", exact: true }).click();
   await expect(page.locator('input[name="email"]')).toBeVisible();
   // SSR markup alone cannot pass this: the password toggle needs the client runtime to hydrate.
   await page.getByRole("button", { name: "Show password", exact: true }).click();

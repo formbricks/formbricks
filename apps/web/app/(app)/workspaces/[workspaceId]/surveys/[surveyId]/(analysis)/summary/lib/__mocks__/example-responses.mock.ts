@@ -54,5 +54,8 @@ export const getOpenTextRowsFromPrompt = (
   const contextStart = prompt.indexOf(marker);
   if (contextStart === -1) throw new Error("Expected survey context in prompt");
 
-  return JSON.parse(prompt.slice(contextStart + marker.length)).rows;
+  const context = JSON.parse(prompt.slice(contextStart + marker.length)) as {
+    rows: ReturnType<typeof getOpenTextRowsFromPrompt>;
+  };
+  return context.rows;
 };

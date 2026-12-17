@@ -427,7 +427,7 @@ export const AddIntegrationModal = ({
               type="submit"
               loading={isLinkingDatabase}
               disabled={mapping.filter((m) => m.error).length > 0}>
-              {selectedIntegration ? t("common.update") : t("workspace.integrations.notion.link_database")}
+              {selectedIntegration ? t("common.save") : t("workspace.integrations.notion.link_database")}
             </Button>
           </DialogFooter>
         </form>

@@ -6,6 +6,7 @@ import {
   getFullScreenPreviewStyles,
   getModalBackground,
   getPlacementStyle,
+  getPreviewBlockId,
   getPreviewPageUrl,
   getSlidingAnimationClass,
   isInsideSurveyRoot,
@@ -189,5 +190,29 @@ describe("resolvePreviewLanguageCode", () => {
 
   test("does not treat the default language's own code as a non-default pick", () => {
     expect(resolvePreviewLanguageCode("en", enabled)).toBe("default");
+  });
+});
+
+describe("getPreviewBlockId", () => {
+  const survey = {
+    welcomeCardEnabled: true,
+    blocks: [{ id: "block-1", elements: [{ id: "q1" }, { id: "q2" }] }],
+    endings: [{ id: "ending-1" }],
+  } as unknown as Parameters<typeof getPreviewBlockId>[0];
+
+  test("finds the block holding a question, or the ending itself", () => {
+    expect(getPreviewBlockId(survey, "q2")).toBe("block-1");
+    expect(getPreviewBlockId(survey, "ending-1")).toBe("ending-1");
+  });
+
+  test("goes to the welcome card only while it is on", () => {
+    expect(getPreviewBlockId(survey, "start")).toBe("start");
+    expect(getPreviewBlockId({ ...survey, welcomeCardEnabled: false }, "start")).toBeNull();
+  });
+
+  test("ignores the editor's other cards and unknown ids", () => {
+    for (const id of ["", "hidden", "multiLanguage", "fb-variables-abc", "missing"]) {
+      expect(getPreviewBlockId(survey, id)).toBeNull();
+    }
   });
 });

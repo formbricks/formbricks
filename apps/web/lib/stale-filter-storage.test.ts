@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe("removeStaleFilterStorage", () => {
   test("removes the old Surveys, Workflows and Creatives filter keys", () => {
-    const removeItem = vi.fn();
+    const removeItem = vi.fn<Storage["removeItem"]>();
     vi.stubGlobal("localStorage", { removeItem });
     removeStaleFilterStorage();
     expect(removeItem.mock.calls.map(([key]) => key)).toEqual(STALE_FILTER_STORAGE_KEYS);

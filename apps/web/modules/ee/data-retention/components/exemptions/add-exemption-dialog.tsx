@@ -154,7 +154,7 @@ export const AddExemptionDialog = ({
                   <FormItem>
                     <FormLabel>{t("workspace.settings.data_retention.policy")}</FormLabel>
                     {/* Not FormDescription: it renders the control's own id, which would duplicate it. */}
-                    <Muted id={policyHelpId} className="block text-slate-500">
+                    <Muted id={policyHelpId} className="block text-xs text-slate-500">
                       {t("workspace.settings.data_retention.exemption_policy_help")}
                     </Muted>
                     <Select

@@ -518,6 +518,7 @@ const refuseDashboardReplace = (
         ],
       });
   }
+  throw new Error("Unhandled dashboard replace refusal", { cause: result satisfies never });
 };
 
 /** Runs a whole-dashboard write and answers with the dashboard, or with why it was refused. */

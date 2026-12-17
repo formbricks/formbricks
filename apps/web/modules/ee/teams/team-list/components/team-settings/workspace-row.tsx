@@ -8,6 +8,7 @@ import { ZTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
 import { Button } from "@/modules/ui/components/button";
 import { FormError, FormField, FormItem } from "@/modules/ui/components/form";
 import { InputCombobox } from "@/modules/ui/components/input-combo-box";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 export interface WorkspaceRowProps {
   index: number;
@@ -100,15 +101,18 @@ export function WorkspaceRow(props: Readonly<WorkspaceRowProps>) {
         }}
       />
       {workspaceCount > 1 && (
-        <Button
-          size="icon"
-          type="button"
-          variant="secondary"
-          className="shrink-0"
-          disabled={!isOwnerOrManager}
-          onClick={() => onRemoveWorkspace(index)}>
-          <Trash2Icon className="size-4" />
-        </Button>
+        <TooltipRenderer tooltipContent={t("common.remove")}>
+          <Button
+            size="icon"
+            type="button"
+            variant="ghost"
+            aria-label={t("common.remove")}
+            className="shrink-0"
+            disabled={!isOwnerOrManager}
+            onClick={() => onRemoveWorkspace(index)}>
+            <Trash2Icon className="size-4" />
+          </Button>
+        </TooltipRenderer>
       )}
     </div>
   );

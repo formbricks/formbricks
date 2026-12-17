@@ -1,9 +1,9 @@
 "use client";
 
 import type { useStore } from "jotai";
-import toast from "react-hot-toast";
 import type { TWorkflowDefinition } from "@formbricks/workflows";
 import { workflowUndoAtom } from "@/modules/ee/workflows/state/editor";
+import { actionToast } from "@/modules/ui/components/action-toast";
 
 interface TUndoToastInput {
   message: string;
@@ -18,21 +18,13 @@ interface TUndoToastInput {
  * history, so Redo can bring it back. After another edit, Undo is the toolbar's and the button does nothing.
  */
 export const showUndoToast = ({ message, undoLabel, previous, store }: TUndoToastInput) =>
-  toast.success(
-    (instance) => (
-      <div className="flex items-center gap-3">
-        <span>{message}</span>
-        <button
-          type="button"
-          className="text-sm font-medium text-black underline hover:text-slate-700"
-          onClick={() => {
-            toast.dismiss(instance.id);
-            const history = store.get(workflowUndoAtom);
-            if (history?.undoesTo(previous)) history.undo();
-          }}>
-          {undoLabel}
-        </button>
-      </div>
-    ),
-    { duration: 6000 }
-  );
+  actionToast.success(message, {
+    duration: 6000,
+    action: {
+      label: undoLabel,
+      onClick: () => {
+        const history = store.get(workflowUndoAtom);
+        if (history?.undoesTo(previous)) history.undo();
+      },
+    },
+  });

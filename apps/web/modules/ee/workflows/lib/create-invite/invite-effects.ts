@@ -78,6 +78,7 @@ const readContactEmail = async (contactId: string | null): Promise<string | null
     where: { contactId, attributeKey: { key: "email" } },
     select: { value: true },
   });
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty attribute value counts as missing
   return attribute?.value || null;
 };
 

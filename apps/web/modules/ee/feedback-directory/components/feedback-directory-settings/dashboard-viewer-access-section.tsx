@@ -33,6 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { Muted } from "@/modules/ui/components/typography";
 
 /** The Email attribute in the attribute picker: conditions store it as `attributeKeyId: null`. */
@@ -210,7 +211,7 @@ export const DashboardViewerAccessSection = ({
         <Label id={`${sectionId}-title`}>
           {t("workspace.settings.feedback_directories.dashboard_viewer_access")}
         </Label>
-        <Muted className="block text-slate-500">
+        <Muted className="block text-xs text-slate-500">
           {t("workspace.settings.feedback_directories.dashboard_viewer_access_description")}
         </Muted>
         {current?.conditions.length === 0 && (
@@ -329,15 +330,20 @@ export const DashboardViewerAccessSection = ({
                 </SelectContent>
               </Select>
               {canEdit && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => removeCondition(condition.id)}
-                  disabled={disabled}
-                  aria-label={t("workspace.settings.feedback_directories.dashboard_viewer_access_remove")}>
-                  <TrashIcon className="size-4" />
-                </Button>
+                <TooltipRenderer
+                  tooltipContent={t(
+                    "workspace.settings.feedback_directories.dashboard_viewer_access_remove"
+                  )}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => removeCondition(condition.id)}
+                    disabled={disabled}
+                    aria-label={t("workspace.settings.feedback_directories.dashboard_viewer_access_remove")}>
+                    <TrashIcon className="size-4" />
+                  </Button>
+                </TooltipRenderer>
               )}
               {repeatedIds.has(condition.id) && (
                 <Muted className="block w-full text-amber-700">

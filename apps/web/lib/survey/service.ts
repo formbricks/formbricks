@@ -114,6 +114,7 @@ import {
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { hasMatrixElement, syncQuotaMatrixConditions } from "@/modules/ee/quotas/lib/quotas";
+import { getSurveyNotDeletingWhere } from "@/modules/survey/archive/lib/purge-eligibility";
 import { handleTriggerUpdates } from "@/modules/survey/lib/trigger-updates";
 import {
   isSurveySchedulingDue,
@@ -741,6 +742,18 @@ const getIsQuotasEnabledForWorkspace = async (workspaceId: string): Promise<bool
   const organization = await getOrganizationByWorkspaceId(workspaceId);
   return organization ? getIsQuotasEnabled(organization.id) : false;
 };
+
+/**
+ * ENG-6934: the blocks to sync into the quotas' matrix conditions, or undefined when the save writes no
+ * matrix element or the workspace isn't licensed for quotas. Resolved outside the transaction.
+ */
+const blocksNeedingQuotaMatrixSync = async (
+  blocks: unknown,
+  workspaceId: string
+): Promise<readonly unknown[] | undefined> =>
+  Array.isArray(blocks) && hasMatrixElement(blocks) && (await getIsQuotasEnabledForWorkspace(workspaceId))
+    ? blocks
+    : undefined;
 
 /** Every segment id named by a (possibly half-built) filter tree, read without assuming its shape. */
 const collectReferencedSegmentIds = (node: unknown, found: Set<string> = new Set()): Set<string> => {
@@ -1409,6 +1422,15 @@ const buildSurveyWriteData = ({
   return writeData;
 };
 
+/** Whether the survey is gone or being deleted (`purgingAt` set), so a save that missed it finds no survey. */
+const isSurveyGoneOrDeleting = async (
+  tx: Prisma.TransactionClient,
+  scope: Pick<TSurvey, "id" | "workspaceId">
+): Promise<boolean> => {
+  const survey = await tx.survey.findUnique({ where: scope, select: { purgingAt: true } });
+  return !survey || Boolean(survey.purgingAt);
+};
+
 /** The survey row's write in `updateSurveyInternal`, on the guards that call explains. */
 const writeSurveyRow = async (
   tx: Prisma.TransactionClient,
@@ -1423,20 +1445,22 @@ const writeSurveyRow = async (
   // first, and may already hold answers, must not lose its texts to this one.
   const writesLiveSurvey = currentSurvey.status !== "draft" || (data.status ?? "draft") !== "draft";
   const guardsEarlierTexts = writesLiveSurvey && Array.isArray(data.blocks);
+  const scope = { id: surveyId, workspaceId: currentSurvey.workspaceId };
+  // Keep the upload elements the delete uses to identify flat file keys throughout the batches (ENG-7803).
+  const writable = { ...scope, ...getSurveyNotDeletingWhere() };
   try {
     await tx.survey.update({
       where: skipValidation
-        ? { id: surveyId, workspaceId: currentSurvey.workspaceId, status: "draft", archivedAt: null }
-        : {
-            id: surveyId,
-            workspaceId: currentSurvey.workspaceId,
-            ...(guardsEarlierTexts ? { updatedAt: currentSurvey.updatedAt } : {}),
-          },
+        ? { ...writable, status: "draft", archivedAt: null }
+        : { ...writable, ...(guardsEarlierTexts ? { updatedAt: currentSurvey.updatedAt } : {}) },
       data,
       select: { id: true },
     });
   } catch (error) {
     const matchedNoRow = isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound);
+    if (matchedNoRow && (await isSurveyGoneOrDeleting(tx, scope))) {
+      throw new ResourceNotFoundError("Survey", surveyId);
+    }
     if (skipValidation && matchedNoRow) {
       throw new OperationNotAllowedError("Only draft surveys can be updated without validation");
     }
@@ -1611,12 +1635,7 @@ export const updateSurveyInternal = async (
 
     data = buildSurveyWriteData({ data, updatedSurvey, currentSurvey, customCssWrite });
 
-    // ENG-6934: the quotas' matrix conditions follow a row or column reorder only where quotas are
-    // licensed, as every other quota write is. The license is resolved here, outside the transaction.
-    const syncsQuotaMatrix =
-      Array.isArray(data.blocks) &&
-      hasMatrixElement(data.blocks) &&
-      (await getIsQuotasEnabledForWorkspace(currentSurvey.workspaceId));
+    const quotaMatrixBlocks = await blocksNeedingQuotaMatrixSync(data.blocks, currentSurvey.workspaceId);
 
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {
@@ -1670,7 +1689,7 @@ export const updateSurveyInternal = async (
         await runSegmentWriteIn("afterSurveyRow", segmentWrite, tx);
 
         // ENG-6934: the quotas' matrix conditions follow a row or column reorder, as the blocks' do.
-        if (syncsQuotaMatrix) await syncQuotaMatrixConditions(tx, surveyId, data.blocks);
+        if (quotaMatrixBlocks) await syncQuotaMatrixConditions(tx, surveyId, quotaMatrixBlocks);
 
         // ENG-1978: write the saved fields into the EmbeddedData tables in the same transaction, so a
         // survey never commits without them. ENG-2412: from the PAYLOAD — the rows are the only place

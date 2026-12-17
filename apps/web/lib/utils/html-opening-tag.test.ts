@@ -54,15 +54,11 @@ describe("html opening tag scanner", () => {
         const expected = asRegex(name, wordBoundary).exec(source);
         const actual = findOpeningTag(source, name, { requireWordBoundary: wordBoundary });
 
-        if (expected === null) {
-          expect(actual, `input: ${JSON.stringify(source.slice(0, 60))}`).toBeNull();
-          continue;
-        }
-        expect(actual, `input: ${JSON.stringify(source.slice(0, 60))}`).toEqual({
-          index: expected.index,
-          length: expected[0].length,
-          attributes: expected[1],
-        });
+        expect(actual, `input: ${JSON.stringify(source.slice(0, 60))}`).toEqual(
+          expected === null
+            ? null
+            : { index: expected.index, length: expected[0].length, attributes: expected[1] }
+        );
       }
     }
   );

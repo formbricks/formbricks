@@ -90,8 +90,6 @@ export const SurveyNameCell = ({
 };
 
 export type TSurveyRowState = {
-  isArchived: boolean;
-  isScheduled: boolean;
   visibilityMarker: TRowVisibilityMarker | null;
   isAuthorGone: boolean;
   canMakeVisible: boolean;
@@ -112,7 +110,6 @@ export const getSurveyRowState = ({
   workspaceBasePath: string;
 }): TSurveyRowState => {
   const isArchived = survey.archivedAt !== null;
-  const isScheduled = !isArchived && survey.status === "paused" && survey.publishOn !== null;
   const visibilityMarker = getRowVisibilityMarker({
     enforced: surveyVisibilityGate.enforced,
     visibility: survey.visibility,
@@ -134,8 +131,6 @@ export const getSurveyRowState = ({
   }
 
   return {
-    isArchived,
-    isScheduled,
     visibilityMarker,
     isAuthorGone,
     canMakeVisible,

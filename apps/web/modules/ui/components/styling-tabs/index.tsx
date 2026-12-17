@@ -49,7 +49,7 @@ export const StylingTabs = <T extends string | number>({
       className={cn("flex flex-col gap-2", className)}>
       <>
         {label && <Label className="font-semibold">{label}</Label>}
-        {subLabel && <p className="text-sm font-normal text-slate-500">{subLabel}</p>}
+        {subLabel && <p className="text-xs font-normal text-slate-500">{subLabel}</p>}
       </>
 
       <div

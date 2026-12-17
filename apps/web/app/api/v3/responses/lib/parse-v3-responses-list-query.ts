@@ -11,6 +11,7 @@ import {
   computeFilterFingerprint,
   decodeKeysetCursor,
 } from "@/app/api/v3/lib/keyset-cursor";
+import { readTrimmedQueryParam } from "@/app/api/v3/lib/query-params";
 import { zPostgresText } from "@/lib/utils/postgres-text";
 
 /**
@@ -196,14 +197,14 @@ const readScope = (searchParams: URLSearchParams) => {
 
   return {
     workspaceId: searchParams.get("workspaceId") ?? undefined,
-    surveyId: searchParams.get("surveyId")?.trim() || undefined,
-    contactId: searchParams.get("contactId")?.trim() || undefined,
-    inviteId: searchParams.get("inviteId")?.trim() || undefined,
-    [CREATED_AT_GTE]: searchParams.get(CREATED_AT_GTE)?.trim() || undefined,
-    [CREATED_AT_GT]: searchParams.get(CREATED_AT_GT)?.trim() || undefined,
-    [CREATED_AT_LTE]: searchParams.get(CREATED_AT_LTE)?.trim() || undefined,
-    [CREATED_AT_LT]: searchParams.get(CREATED_AT_LT)?.trim() || undefined,
-    [FINISHED_EQ]: searchParams.get(FINISHED_EQ)?.trim() || undefined,
+    surveyId: readTrimmedQueryParam(searchParams, "surveyId"),
+    contactId: readTrimmedQueryParam(searchParams, "contactId"),
+    inviteId: readTrimmedQueryParam(searchParams, "inviteId"),
+    [CREATED_AT_GTE]: readTrimmedQueryParam(searchParams, CREATED_AT_GTE),
+    [CREATED_AT_GT]: readTrimmedQueryParam(searchParams, CREATED_AT_GT),
+    [CREATED_AT_LTE]: readTrimmedQueryParam(searchParams, CREATED_AT_LTE),
+    [CREATED_AT_LT]: readTrimmedQueryParam(searchParams, CREATED_AT_LT),
+    [FINISHED_EQ]: readTrimmedQueryParam(searchParams, FINISHED_EQ),
     [LANGUAGE_IN]: languages.length > 0 ? languages : undefined,
     [ID_IN]: ids.length > 0 ? ids : undefined,
   };
@@ -294,9 +295,9 @@ export const parseV3ResponsesListQuery = (
   const parsed = ZListQuery.safeParse({
     ...readScope(searchParams),
     limit: searchParams.get("limit") ?? undefined,
-    cursor: searchParams.get("cursor")?.trim() || undefined,
-    includeTotalCount: searchParams.get("includeTotalCount")?.trim() || undefined,
-    sortBy: searchParams.get("sortBy")?.trim() || undefined,
+    cursor: readTrimmedQueryParam(searchParams, "cursor"),
+    includeTotalCount: readTrimmedQueryParam(searchParams, "includeTotalCount"),
+    sortBy: readTrimmedQueryParam(searchParams, "sortBy"),
   });
 
   if (!parsed.success) {
@@ -350,7 +351,7 @@ export const parseV3ResponsesCountQuery = (
 
   const parsed = ZCountQuery.safeParse({
     ...readScope(searchParams),
-    precision: searchParams.get("precision")?.trim() || undefined,
+    precision: readTrimmedQueryParam(searchParams, "precision"),
   });
 
   if (!parsed.success) {

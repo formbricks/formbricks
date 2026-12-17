@@ -20,7 +20,7 @@ vi.mock("@formbricks/database", () => ({
 
 // Mock reactCache
 vi.mock("react", () => ({
-  cache: vi.fn((fn) => fn), // reactCache(fn) returns fn, which is then invoked
+  cache: vi.fn(<T>(fn: T) => fn), // reactCache(fn) returns fn, which is then invoked
 }));
 
 const mockPrismaWorkspace = prisma.workspace as Mocked<typeof prisma.workspace>;

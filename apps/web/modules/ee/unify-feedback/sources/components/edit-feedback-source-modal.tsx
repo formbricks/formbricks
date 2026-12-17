@@ -452,7 +452,7 @@ export const EditFeedbackSourceModal = ({
                     : handleUpdateCsvFeedbackSource
                 }
                 disabled={saveChangesDisabled}>
-                {t("workspace.unify.save_changes")}
+                {t("common.save")}
               </Button>
             </>
           )}

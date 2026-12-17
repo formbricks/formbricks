@@ -63,7 +63,7 @@ const SegmentDetail = ({
 
       setSegment({
         ...updatedSurvey.segment,
-        description: updatedSurvey.segment.description || "",
+        description: updatedSurvey.segment.description ?? "",
         filters: parsedFilters.data,
         surveys: updatedSurvey.segment.surveys,
       });

@@ -174,7 +174,7 @@ describe("Quota Evaluation Service", () => {
     surveyId: mockSurveyId,
     finished: false,
     data: mockResponseData,
-    ttc: null,
+    ttc: {},
     contactAttributes: {},
     ingestFlags: null,
     calBookings: null,

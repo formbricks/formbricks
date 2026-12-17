@@ -179,7 +179,7 @@ export const CreateWorkspaceModal = ({
                       <FormLabel>{t("common.team")}</FormLabel>
                       <FormControl>
                         <MultiSelect
-                          value={field.value || []}
+                          value={field.value ?? []}
                           options={organizationTeamsOptions}
                           onChange={(teamIds) => field.onChange(teamIds)}
                           placeholder={t("common.select_teams")}

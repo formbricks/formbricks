@@ -7,8 +7,13 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/modules/ui/components/command";
 import { Badge } from "@/modules/ui/components/multi-select/badge";
-import { splitPastedInput, splitTypedInput } from "@/modules/ui/components/multi-select/lib/typed-input";
-import { addChips } from "@/modules/ui/components/tags-combobox/lib/chips";
+import {
+  type TCreateOption,
+  getCreateCandidate,
+  splitPastedInput,
+  splitTypedInput,
+} from "@/modules/ui/components/multi-select/lib/typed-input";
+import { addChips, hasChip } from "@/modules/ui/components/tags-combobox/lib/chips";
 import { NO_AUTOFILL_PROPS } from "@/modules/ui/lib/no-autofill";
 import { cn } from "@/modules/ui/lib/utils";
 
@@ -73,9 +78,6 @@ interface MultiSelectProps<T extends string, K extends TOption<T>["value"][]> {
    */
   emptyMessage?: string;
 }
-
-/** The "Add …" entry for typed text; it never reaches `onChange` as such, only the text does. */
-type TCreateOption = { value: string; isCreate: true };
 
 export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
   props: Readonly<MultiSelectProps<T, K>>
@@ -259,9 +261,10 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
     [disabled, options, selected]
   );
 
+  const selectedValues = React.useMemo(() => selected.map((option) => option.value), [selected]);
   const selectableOptions = React.useMemo(() => {
     return options
-      .filter((o) => !selected.some((s) => s.value === o.value))
+      .filter((o) => !(creatable ? hasChip(selectedValues, o.value) : selectedValues.includes(o.value)))
       .filter((o) => {
         if (!inputValue) return true;
         const needle = inputValue.toLowerCase();
@@ -269,17 +272,12 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
         // description all surface the option.
         return [o.label, o.group, o.description].some((field) => field?.toLowerCase().includes(needle));
       });
-  }, [options, selected, inputValue]);
+  }, [options, selectedValues, inputValue, creatable]);
 
-  // The typed text as a value of its own, unless it is already chosen or is exactly an offered option.
-  const createCandidate = React.useMemo((): TCreateOption | null => {
-    const text = inputValue.trim();
-    if (!creatable || text === "") return null;
-    const needle = text.toLowerCase();
-    const taken = [...selected.map((s) => s.value as string), ...selectableOptions.map((o) => o.label)];
-    if (taken.some((existing) => existing.toLowerCase() === needle)) return null;
-    return { value: text, isCreate: true };
-  }, [creatable, inputValue, selected, selectableOptions]);
+  const createCandidate = React.useMemo(
+    () => (creatable ? getCreateCandidate(inputValue, selectedValues, selectableOptions) : null),
+    [creatable, inputValue, selectedValues, selectableOptions]
+  );
 
   // Cluster consecutive options that share a `group` into labelled sections, preserving the caller's
   // ordering. Options without a group form a single unlabelled section. Because empty groups are

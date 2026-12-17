@@ -119,7 +119,7 @@ export const PasswordConfirmationModal = ({
                 variant="default"
                 loading={isSubmitting}
                 disabled={isSubmitting || !isDirty || oldEmail.toLowerCase() === newEmail.toLowerCase()}>
-                {t("common.confirm")}
+                {t("auth.email-change.change_email")}
               </Button>
             </DialogFooter>
           </form>
