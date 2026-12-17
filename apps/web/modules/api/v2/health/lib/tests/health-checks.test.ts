@@ -60,35 +60,22 @@ describe("Health Checks", () => {
       expect(prisma.$queryRaw).toHaveBeenCalledWith(["SELECT 1"]);
     });
 
-    test("should return unhealthy when database query fails", async () => {
-      const dbError = new Error("Database connection failed");
-      vi.mocked(prisma.$queryRaw).mockRejectedValue(dbError);
+    test.each(["Database connection failed", "ECONNREFUSED"])(
+      "returns unhealthy when the database query fails with %s",
+      async (message) => {
+        vi.mocked(prisma.$queryRaw).mockRejectedValue(new Error(message));
 
-      const result = await checkDatabaseHealth();
+        const result = await checkDatabaseHealth();
 
-      expect(result).toEqual({
-        ok: false,
-        error: {
-          type: "internal_server_error",
-          details: [{ field: "main_database", issue: "Database health check failed" }],
-        },
-      });
-    });
-
-    test("should handle different types of database errors", async () => {
-      const networkError = new Error("ECONNREFUSED");
-      vi.mocked(prisma.$queryRaw).mockRejectedValue(networkError);
-
-      const result = await checkDatabaseHealth();
-
-      expect(result).toEqual({
-        ok: false,
-        error: {
-          type: "internal_server_error",
-          details: [{ field: "main_database", issue: "Database health check failed" }],
-        },
-      });
-    });
+        expect(result).toEqual({
+          ok: false,
+          error: {
+            type: "internal_server_error",
+            details: [{ field: "main_database", issue: "Database health check failed" }],
+          },
+        });
+      }
+    );
   });
 
   describe("checkCacheHealth", () => {

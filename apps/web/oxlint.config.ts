@@ -222,9 +222,8 @@ export default defineConfig(
         rules: {
           // runtime-only env read in integration/gen-boolean-client.mjs; hashing it in turbo.json is tracked separately (ENG-1682)
           "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
-          // Backlog: an `expect` in a `catch` or an `if` can be skipped. Every other workspace enforces
-          // it; apps/web turns it on path by path (ENG-7405).
-          "vitest/no-conditional-expect": "off", // 902
+          // Web tests opt in by path below (ENG-7405).
+          "vitest/no-conditional-expect": "off",
           /*
            * React Compiler-era react-hooks rules (ENG-2366), implemented natively by oxlint under
            * `react/`. Each carries the strongest severity its remaining violation count allows, on the
@@ -380,10 +379,7 @@ export default defineConfig(
             rules: { "eslint/no-shadow": "error" },
           },
           {
-            // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
-            // anything (ENG-7405). On for every test outside modules/ (ENG-7984, ENG-7985, ENG-7986), except
-            // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). The rest of
-            // modules/ is covered in stages below.
+            // Outside modules/, only six survey tests remain (ENG-8249).
             files: TEST_FILES,
             excludeFiles: [
               "modules/**",
@@ -392,7 +388,7 @@ export default defineConfig(
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
-            // Module tests (ENG-7986, ENG-7992). Two API directories still have 61 conditional assertions.
+            // Module tests except 61 API sites (ENG-7986, ENG-7992).
             files: TEST_FILES.map(
               (pattern) =>
                 `modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,response-pipeline,settings,setup,show-conditions,storage,survey-invites,traefik-auth,ui,workspaces}/${pattern}`
