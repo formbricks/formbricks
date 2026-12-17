@@ -13,11 +13,13 @@ const calls = () => vi.mocked(global.fetch).mock.calls;
 /** Answers each batch-delete with its own size deleted, unless `answer` says otherwise for that call. */
 const answerBatches = (answer: (ids: string[], call: number) => Response | undefined = () => undefined) => {
   let call = 0;
-  vi.mocked(global.fetch).mockImplementation(async (_url, init) => {
-    const { ids: sent } = requestJsonBody(init) as { ids: string[] };
-    call += 1;
-    return answer(sent, call) ?? json({ data: { deleted: sent.length } });
-  });
+  vi.mocked(global.fetch).mockImplementation((_url, init) =>
+    Promise.try(() => {
+      const { ids: sent } = requestJsonBody(init) as { ids: string[] };
+      call += 1;
+      return answer(sent, call) ?? json({ data: { deleted: sent.length } });
+    })
+  );
 };
 
 describe("deleteResponses", () => {
@@ -79,13 +81,15 @@ describe("deleteResponses", () => {
 
   test("a 403 from batch-delete (a readWrite member, no workspace manage) falls back to the internal delete", async () => {
     const refusal = { status: 403, detail: "You are not allowed to perform this action" };
-    vi.mocked(global.fetch).mockImplementation(async (url, init) => {
-      if ((url as string).startsWith("/api/v3/responses/batch-delete")) {
-        const { ids: sent } = requestJsonBody(init) as { ids: string[] };
-        return sent[0] === "resp0" ? json({ data: { deleted: sent.length } }) : json(refusal, 403);
-      }
-      return new Response(null, { status: 204 });
-    });
+    vi.mocked(global.fetch).mockImplementation((url, init) =>
+      Promise.try(() => {
+        if ((url as string).startsWith("/api/v3/responses/batch-delete")) {
+          const { ids: sent } = requestJsonBody(init) as { ids: string[] };
+          return sent[0] === "resp0" ? json({ data: { deleted: sent.length } }) : json(refusal, 403);
+        }
+        return new Response(null, { status: 204 });
+      })
+    );
 
     const result = await deleteResponses({
       workspaceId: WORKSPACE_ID,
@@ -134,7 +138,7 @@ describe("deleteResponses", () => {
   });
 
   test("with decrementQuotas, keeps the per-response internal delete that gives quota places back", async () => {
-    vi.mocked(global.fetch).mockImplementation(async () => new Response(null, { status: 204 }));
+    vi.mocked(global.fetch).mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
 
     const result = await deleteResponses({ workspaceId: WORKSPACE_ID, ids: ids(3), decrementQuotas: true });
 
