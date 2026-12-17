@@ -17,7 +17,7 @@ import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
-} from "@/modules/ee/quotas/lib/evaluation-service";
+} from "@/modules/ee/license-check/lib/quotas-api";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
