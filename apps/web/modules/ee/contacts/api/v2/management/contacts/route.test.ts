@@ -1,3 +1,4 @@
+import { mockGetWorkspaceContactDirectory } from "./__mocks__/contact-directory";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
 import type { TWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
@@ -7,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   authenticatedApiClient: vi.fn(),
   can: vi.fn(),
   createContact: vi.fn(),
-  getWorkspaceContactDirectory: vi.fn<(workspaceId: string) => Promise<TWorkspaceContactDirectory | null>>(),
 }));
 
 vi.mock("@/modules/api/v2/auth/authenticated-api-client", () => ({
@@ -18,12 +18,6 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: v
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn() }));
 vi.mock("@/app/lib/api/api-error-reporter", () => ({ reportApiError: vi.fn() }));
 vi.mock("@/modules/api/v2/management/lib/workspace-resolver", () => ({ resolveBodyIdsV2: vi.fn() }));
-vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
-  getWorkspaceContactDirectory: mocks.getWorkspaceContactDirectory,
-  // The route reads the directory again after the guard; both go through the same mock.
-  requireWorkspaceContactDirectory: mocks.getWorkspaceContactDirectory,
-}));
 vi.mock("./lib/contact", () => ({ createContact: mocks.createContact }));
 
 const workspaceId = "clworkspace0000000000000a";
@@ -54,7 +48,7 @@ describe("POST /management/contacts", () => {
   });
 
   test("a workspace with no contact directory gets 403 with the directory message and nothing is created", async () => {
-    mocks.getWorkspaceContactDirectory.mockResolvedValue(null);
+    mockGetWorkspaceContactDirectory.mockResolvedValue(null);
 
     const response = await callPost({ email: "a@example.com" });
 
@@ -75,11 +69,11 @@ describe("POST /management/contacts", () => {
     const response = await callPost({ email: "a@example.com" });
 
     expect(response.status).toBe(403);
-    expect(mocks.getWorkspaceContactDirectory).not.toHaveBeenCalled();
+    expect(mockGetWorkspaceContactDirectory).not.toHaveBeenCalled();
   });
 
   test("a userId directory requires userId", async () => {
-    mocks.getWorkspaceContactDirectory.mockResolvedValue({ id: "dir-1", matchingKey: "userId" });
+    mockGetWorkspaceContactDirectory.mockResolvedValue({ id: "dir-1", matchingKey: "userId" });
 
     const response = await callPost({ email: "a@example.com" });
 
@@ -95,7 +89,7 @@ describe("POST /management/contacts", () => {
   });
 
   test("an email directory still rejects an invalid email", async () => {
-    mocks.getWorkspaceContactDirectory.mockResolvedValue({ id: "dir-1", matchingKey: "email" });
+    mockGetWorkspaceContactDirectory.mockResolvedValue({ id: "dir-1", matchingKey: "email" });
 
     const response = await callPost({ email: "not-an-email" });
 
@@ -105,7 +99,7 @@ describe("POST /management/contacts", () => {
 
   test("creates the contact in the workspace's directory", async () => {
     const directory: TWorkspaceContactDirectory = { id: "dir-1", matchingKey: "userId" };
-    mocks.getWorkspaceContactDirectory.mockResolvedValue(directory);
+    mockGetWorkspaceContactDirectory.mockResolvedValue(directory);
     mocks.createContact.mockResolvedValue({
       ok: true,
       data: { id: "c1", createdAt: new Date("2026-01-01"), workspaceId, attributes: { userId: "user-1" } },
