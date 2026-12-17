@@ -22,7 +22,7 @@ const mountSurvey = async () => {
     onDisplayCreated,
   });
   await waitFor(() => expect(onDisplayCreated).toHaveBeenCalledOnce());
-  return screen.getByRole<HTMLInputElement>("textbox", { name: "Why?" });
+  return screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Why?" });
 };
 
 afterEach(async () => {
