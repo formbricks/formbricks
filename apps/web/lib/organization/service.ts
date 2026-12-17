@@ -2,6 +2,7 @@ import "server-only";
 import { cache as reactCache } from "react";
 import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
@@ -26,7 +27,6 @@ import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-stat
 import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { CLOUD_FREE_PLAN_LIMITS } from "@/modules/ee/billing/lib/cloud-plan";

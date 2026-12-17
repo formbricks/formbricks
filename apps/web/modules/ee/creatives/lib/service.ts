@@ -1,5 +1,6 @@
 import "server-only";
-import { Prisma } from "@formbricks/database/prisma";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import type { TCreativeState } from "./creative";
@@ -141,7 +142,7 @@ export const createCreative = async ({
   });
 
 const isRecordGone = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+  isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound);
 
 /** A creative deleted while the request was in flight reads like one the caller can't see (403). */
 const rethrowGone =

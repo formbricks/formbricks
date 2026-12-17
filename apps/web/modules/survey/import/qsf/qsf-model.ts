@@ -25,6 +25,12 @@ export interface TQsfOption {
   textEntry: boolean;
   /** `ExclusiveAnswer`: a "None of the above" that clears the other choices. */
   exclusive: boolean;
+  /**
+   * The option's `RecodeValues` entry, cut short: file text, which the assembly makes its answer code
+   * when it is a valid one (ADR 0106). Only on the list Qualtrics recodes: a matrix's `Answers` (its
+   * scale points), any other question's `Choices`.
+   */
+  recode?: string;
 }
 
 /** One condition of a display, skip or branch rule, compacted for the prompt: no HTML, no descriptions. */
@@ -59,10 +65,12 @@ export interface TQsfQuestion {
   /** The `QID`, checked against the reader's `QID<number>` pattern. */
   ref: string;
   /**
-   * `DataExportTag`, cut to `SURVEY_IMPORT_MAX_NAME_CHARS`. File text: used for element ids and report
-   * lines.
+   * `DataExportTag`, cut to `SURVEY_IMPORT_MAX_NAME_CHARS`. File text: the question code (cleaned and
+   * checked, ADR 0106) and the report lines.
    */
   exportTag: string;
+  /** The file gives no `DataExportTag`, so `exportTag` is the QID and no label of the file's. */
+  exportTagMissing?: true;
   /** Global position in flow order, which the assembly keeps. */
   position: number;
   pageId: string;
