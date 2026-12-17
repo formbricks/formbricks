@@ -1,13 +1,16 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { findStaleTopicValues, getTopicValueGroups } from "@/modules/ee/analysis/charts/lib/topic-fields";
 import { listChartFieldValues } from "@/modules/ee/analysis/lib/api-client";
 import { QUESTION_LABEL_DIMENSION_ID } from "@/modules/ee/analysis/lib/dimension-value-lookup";
+import { isTopicDimensionId } from "@/modules/ee/analysis/lib/schema-definition";
 import { FieldTypeIcon } from "@/modules/ee/unify-feedback/lib/field-type-icons";
 import { formatFieldTypeLabel } from "@/modules/ee/unify-feedback/lib/utils";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import {
   Command,
   CommandEmpty,
@@ -26,7 +29,14 @@ interface FilterValueComboboxProps {
   dimension: string;
   value: string;
   onChange: (value: string | null) => void;
+  /**
+   * Picks several values, as `equals` on a topic field keeps the records of any of them (ENG-6990): the
+   * picks, and the whole new list on a change. `value` and `onChange` are then not used.
+   */
+  multiple?: { values: readonly string[]; onChange: (values: string[]) => void };
 }
+
+const VALUES_STALE_MS = 1000 * 60 * 5;
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -54,14 +64,56 @@ function useDebounce<T>(value: T, delay: number): T {
  *
  * For the question-label dimension each value also carries its field type, rendered as the
  * question-type icon so questions are recognizable at a glance.
+ *
+ * A topic field's values are the dataset's current labels, subtopics nested under their topic. A picked
+ * value that is no longer among them (renamed or regenerated since the filter was saved) is flagged and
+ * can be taken off.
  */
-export function FilterValueCombobox({
+export function FilterValueCombobox(props: Readonly<FilterValueComboboxProps>) {
+  const { t } = useTranslation();
+  const { workspaceId, feedbackDirectoryId, dimension, value, multiple } = props;
+  const isTopicField = isTopicDimensionId(dimension);
+  const single = value ? [value] : [];
+  const picked = multiple ? [...multiple.values] : single;
+
+  // The whole list, unnarrowed by the search, is what a picked topic is checked against.
+  const { data: currentValues } = useQuery({
+    queryKey: ["dimensionValues", workspaceId, feedbackDirectoryId, dimension, ""],
+    queryFn: ({ signal }) =>
+      listChartFieldValues({ workspaceId, datasetId: feedbackDirectoryId, field: dimension, signal }),
+    enabled: isTopicField,
+    staleTime: VALUES_STALE_MS,
+  });
+  const staleValues = isTopicField
+    ? findStaleTopicValues(
+        picked,
+        currentValues?.map((item) => item.value)
+      )
+    : [];
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <FilterValuePicker {...props} picked={picked} staleValues={staleValues} />
+      {staleValues.length > 0 && (
+        <Alert variant="warning" alertRole="status">
+          <AlertDescription>
+            {t("workspace.analysis.charts.topic_values_not_current", { values: staleValues.join(", ") })}
+          </AlertDescription>
+        </Alert>
+      )}
+    </div>
+  );
+}
+
+function FilterValuePicker({
   workspaceId,
   feedbackDirectoryId,
   dimension,
-  value,
   onChange,
-}: Readonly<FilterValueComboboxProps>) {
+  multiple,
+  picked,
+  staleValues,
+}: Readonly<FilterValueComboboxProps & { picked: string[]; staleValues: string[] }>) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -100,6 +152,27 @@ export function FilterValueCombobox({
     if (!nextOpen) setSearch("");
   };
 
+  // A topic field nests its subtopics under their topic; every other field is one flat list.
+  const valueGroups = isTopicDimensionId(dimension)
+    ? getTopicValueGroups(
+        dimension,
+        values.map((item) => item.value).filter((item) => !staleValues.includes(item))
+      )
+    : [{ heading: undefined, options: values.map((item) => ({ value: item.value, label: item.value })) }];
+  const fieldTypeOf = new Map(values.map((item) => [item.value, item.fieldType]));
+
+  const toggle = (item: string) => {
+    if (!multiple) {
+      onChange(item);
+      handleOpenChange(false);
+      return;
+    }
+    multiple.onChange(
+      multiple.values.includes(item) ? multiple.values.filter((v) => v !== item) : [...multiple.values, item]
+    );
+  };
+  const triggerLabel = picked.join(", ");
+
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
@@ -118,9 +191,12 @@ export function FilterValueCombobox({
             // comboboxes beside it.
             "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:ring-2 focus:ring-slate-400 focus:ring-offset-1 focus:outline-hidden hover:enabled:border-slate-400 disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:ring-2 data-[state=open]:ring-slate-400 data-[state=open]:ring-offset-1"
           )}>
-          <span className={cn("truncate", !value && "text-slate-500")} title={value || undefined}>
-            {value || t("workspace.analysis.charts.select_value")}
+          <span
+            className={cn("truncate", !triggerLabel && "text-slate-500")}
+            title={triggerLabel || undefined}>
+            {triggerLabel || t("workspace.analysis.charts.select_value")}
           </span>
+          {staleValues.length > 0 && <TriangleAlertIcon className="size-4 shrink-0 text-amber-600" />}
           <ChevronDownIcon className="size-4 shrink-0 opacity-50" />
         </button>
       </PopoverTrigger>
@@ -167,44 +243,61 @@ export function FilterValueCombobox({
               {!isLoading && !error && (
                 <CommandEmpty>{t("workspace.analysis.charts.no_values_found")}</CommandEmpty>
               )}
-              {!isLoading && !error && values.length > 0 && (
-                <CommandGroup className="overflow-visible">
-                  {values.map((item) => {
-                    const isSelected = value === item.value;
-
-                    // Three columns: type icon, label, and the tick — which only renders when
-                    // selected and sits on the right, so an unselected row spends none of its
-                    // width on an empty checkmark gutter.
-                    return (
-                      <CommandItem
-                        key={item.value}
-                        value={item.value}
-                        className="gap-2"
-                        onSelect={() => {
-                          onChange(item.value);
-                          handleOpenChange(false);
-                        }}>
-                        {showFieldTypeIcons && (
-                          <FieldTypeIcon
-                            fieldType={item.fieldType}
-                            className={cn(
-                              "size-4 shrink-0",
-                              isSelected ? "text-slate-900" : "text-slate-500"
-                            )}
-                            aria-label={item.fieldType ? formatFieldTypeLabel(item.fieldType, t) : undefined}
-                          />
-                        )}
-                        <span
-                          className={cn("flex-1 truncate", isSelected && "font-medium text-slate-900")}
-                          title={item.value}>
-                          {item.value}
-                        </span>
-                        {isSelected && <CheckIcon className="ml-auto size-4 shrink-0" />}
-                      </CommandItem>
-                    );
-                  })}
+              {!isLoading && !error && staleValues.length > 0 && (
+                <CommandGroup
+                  className="overflow-visible"
+                  heading={t("workspace.analysis.charts.topic_values_not_current_group")}>
+                  {staleValues.map((item) => (
+                    <CommandItem key={item} value={item} className="gap-2" onSelect={() => toggle(item)}>
+                      <span className="flex-1 truncate font-medium text-amber-700" title={item}>
+                        {item}
+                      </span>
+                      <CheckIcon className="ml-auto size-4 shrink-0" />
+                    </CommandItem>
+                  ))}
                 </CommandGroup>
               )}
+              {!isLoading &&
+                !error &&
+                valueGroups.map((group) => (
+                  <CommandGroup
+                    key={group.heading ?? ""}
+                    className="overflow-visible"
+                    heading={group.heading}>
+                    {group.options.map((item) => {
+                      const isSelected = picked.includes(item.value);
+                      const fieldType = fieldTypeOf.get(item.value);
+
+                      // Three columns: type icon, label, and the tick — which only renders when
+                      // selected and sits on the right, so an unselected row spends none of its
+                      // width on an empty checkmark gutter.
+                      return (
+                        <CommandItem
+                          key={item.value}
+                          value={item.value}
+                          className="gap-2"
+                          onSelect={() => toggle(item.value)}>
+                          {showFieldTypeIcons && (
+                            <FieldTypeIcon
+                              fieldType={fieldType}
+                              className={cn(
+                                "size-4 shrink-0",
+                                isSelected ? "text-slate-900" : "text-slate-500"
+                              )}
+                              aria-label={fieldType ? formatFieldTypeLabel(fieldType, t) : undefined}
+                            />
+                          )}
+                          <span
+                            className={cn("flex-1 truncate", isSelected && "font-medium text-slate-900")}
+                            title={item.value}>
+                            {item.label}
+                          </span>
+                          {isSelected && <CheckIcon className="ml-auto size-4 shrink-0" />}
+                        </CommandItem>
+                      );
+                    })}
+                  </CommandGroup>
+                ))}
             </CommandList>
           </div>
         </Command>

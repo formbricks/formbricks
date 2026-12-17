@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { EmbeddedFieldRenameButton } from "@/modules/ee/analysis/charts/components/embedded-field-rename-button";
+import { TopicPairingHints } from "@/modules/ee/analysis/charts/components/topic-pairing-hint";
+import { getTopicPairingHints } from "@/modules/ee/analysis/charts/lib/topic-fields";
 import { getEmbeddedFieldDisplayName } from "@/modules/ee/analysis/lib/embedded-field-label-limits";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import {
   FEEDBACK_FIELDS,
   VALUE_ID_DIMENSION_ID,
   VALUE_TEXT_DIMENSION_ID,
+  getFieldById,
   getTranslatedFieldDescription,
   getTranslatedFieldLabel,
 } from "@/modules/ee/analysis/lib/schema-definition";
@@ -24,6 +28,12 @@ interface DimensionsPanelProps {
   isMatrix?: boolean;
   /** The dataset's embedded-data keys, offered as groupings under their own names (ENG-6893). */
   embeddedFields?: readonly TEmbeddedChartField[];
+  /** The dataset's topic fields (ENG-6990), listed under their own heading; empty when it has no taxonomy. */
+  topicFields?: readonly { name: string }[];
+  /** The chart's measures, so a topic field that does not suit them is flagged. */
+  selectedMeasures?: readonly string[];
+  /** The dataset loaded and has no topics: says where to generate them instead of leaving the fields missing. */
+  showTopicsEmptyState?: boolean;
   /**
    * With a workspace, a chosen imported field's chip carries a ✎ that renames the key across the workspace.
    * Built-in fields keep their translated names.
@@ -39,6 +49,9 @@ export function DimensionsPanel({
   hideTitle = false,
   isMatrix = false,
   embeddedFields = [],
+  topicFields = [],
+  selectedMeasures = [],
+  showTopicsEmptyState = false,
   workspaceId,
   onEmbeddedFieldRenamed,
 }: Readonly<DimensionsPanelProps>) {
@@ -58,7 +71,16 @@ export function DimensionsPanel({
     description: getTranslatedFieldDescription(d.id, d.description, t),
     icon: d.isGenerated ? <AiIcon /> : undefined,
     // Headed only beside a second group, as the filter field picker does.
-    group: embeddedFields.length > 0 ? t("workspace.analysis.charts.dimensions") : undefined,
+    group:
+      embeddedFields.length > 0 || topicFields.length > 0
+        ? t("workspace.analysis.charts.dimensions")
+        : undefined,
+  }));
+  const topicOptions = topicFields.map((field) => ({
+    value: field.name,
+    label: getTranslatedFieldLabel(field.name, t),
+    description: getTranslatedFieldDescription(field.name, getFieldById(field.name)?.description, t),
+    group: t("workspace.analysis.charts.topics"),
   }));
   // Under one "Embedded data" heading, as the filter field picker groups them (U15).
   // Listed under the workspace's name for a key, when it renamed it; the key itself is the description.
@@ -93,7 +115,7 @@ export function DimensionsPanel({
             : t("workspace.analysis.charts.group_by_description")}
         </p>
         <MultiSelect
-          options={[...dimensionOptions, ...embeddedOptions]}
+          options={[...dimensionOptions, ...topicOptions, ...embeddedOptions]}
           value={selectedDimensions}
           onChange={onDimensionsChange}
           placeholder={t("workspace.analysis.charts.select_dimensions")}
@@ -109,6 +131,17 @@ export function DimensionsPanel({
               {selectedDimensions[1] ? fieldLabel(selectedDimensions[1]) : "\u2013"}
             </dd>
           </dl>
+        )}
+        <TopicPairingHints hints={getTopicPairingHints(selectedMeasures, selectedDimensions)} />
+        {showTopicsEmptyState && topicFields.length === 0 && (
+          <p className="text-xs text-slate-500">
+            {t("workspace.analysis.charts.topics_empty_state")}{" "}
+            {workspaceId && (
+              <Link className="font-medium underline" href={`/workspaces/${workspaceId}/unify/taxonomy`}>
+                {t("workspace.analysis.charts.topics_empty_state_link")}
+              </Link>
+            )}
+          </p>
         )}
         {suggestsOptionGrouping && (
           // Full size so it wraps: this one is several sentences, and truncated it says nothing.

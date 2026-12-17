@@ -29,7 +29,10 @@ import {
   type TValueFormatter,
   pivotsMeasuresIntoCategories,
 } from "@/modules/ee/analysis/charts/lib/measure-pivot";
-import { computeResponseBase } from "@/modules/ee/analysis/charts/lib/response-base";
+import {
+  computeResponseBase,
+  isResponseBaseMisleading,
+} from "@/modules/ee/analysis/charts/lib/response-base";
 import {
   buildSeriesModel,
   createGroupValueFormatter,
@@ -136,6 +139,8 @@ function SeriesChartRenderer({
  * rows carry it (the server adds it to the query; see withResponseBaseMeasure).
  */
 const resolveResponseBase = (query: TChartQuery, data: TChartDataRow[]): TResponseBase | undefined => {
+  // A response in two topics is a row under each, so the base summed over the rows would count it twice.
+  if (isResponseBaseMisleading(query)) return undefined;
   const key = getResponseBaseMeasureId(query.measures ?? []);
   const family = key ? getResponseBaseFamily(key) : undefined;
   if (!key || !family) return undefined;
