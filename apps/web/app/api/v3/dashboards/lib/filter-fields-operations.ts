@@ -7,7 +7,6 @@ import { problemForbidden, problemUnauthorized, successResponse } from "@/app/ap
 import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { getNumericEmbeddedFields } from "@/modules/ee/analysis/dashboards/lib/embedded-field-types";
 import { getDatasetChartFields } from "@/modules/ee/analysis/lib/dataset-chart-fields";
-import { getDatasetTopics } from "@/modules/ee/analysis/lib/dataset-topics";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import { TOPIC_FIELDS } from "@/modules/ee/analysis/lib/schema-definition";
 import { authorizeDashboardRead, refuseUnlessDashboardDatasetReadable } from "./chart-data-operations";
@@ -88,16 +87,16 @@ export async function listV3DashboardFilterFields({
     const perDataset = await mapWithConcurrency(datasetIds, DATASET_KEYS_CONCURRENCY, async (datasetId) => {
       const refused = await refuseUnlessDashboardDatasetReadable(access, datasetId, row, context);
       if (refused) return { embeddedFields: [], hasTopics: false };
-      const [{ embeddedFields }, topics] = await Promise.all([
-        getDatasetChartFields({
+      const { embeddedFields, topics } = await getDatasetChartFields(
+        {
           datasetId,
           workspaceId: access.workspaceId,
           organizationId: access.organizationId,
           actor,
-        }),
-        getDatasetTopics({ datasetId, organizationId: access.organizationId }),
-      ]);
-      return { embeddedFields, hasTopics: topics.status === "active" };
+        },
+        { withTopics: true }
+      );
+      return { embeddedFields, hasTopics: topics?.status === "active" };
     });
 
     const merged = mergeFields(

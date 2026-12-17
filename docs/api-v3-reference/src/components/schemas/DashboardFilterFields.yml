@@ -1,8 +1,9 @@
 type: object
 description: >-
-  The embedded-data fields a filter on the dashboard can use: each key of the Feedback Datasets its
-  charts read, once, in key order, with the type the key has on this dashboard. Datasets the caller
-  cannot read through the dashboard are left out.
+  The fields a filter on the dashboard can use beyond the built-in ones: each embedded-data key of the
+  Feedback Datasets its charts read, once, in key order, with the type the key has on this dashboard, and
+  the four topic fields (`topicFields`) when one of those datasets has topics. Datasets the caller cannot
+  read through the dashboard are left out.
 required:
   - fields
   - topicFields
