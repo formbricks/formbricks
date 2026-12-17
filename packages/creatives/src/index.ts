@@ -11,6 +11,23 @@ export {
   getCountedPage,
 } from "./events";
 export { type TVisitorLanguage, matchLanguage, toLanguageBase, toLanguageKey } from "./language";
+// The Pop-up (ADR 0106, 0107): only the web shell and the editor preview import these. The old script
+// must not: its size test checks that none of it reaches its bundle.
+export { POPUP_IMAGE_WAIT_MS, getPopupImageUrls, loadPopupImages } from "./popup-images";
+export {
+  POPUP_ROOT_CLASS,
+  POPUP_SURVEY_SLOT,
+  renderPopup,
+  type TPopupCloseReason,
+  type TPopupHandle,
+  type TRenderPopupOptions,
+} from "./popup-render";
+export {
+  getPopupView,
+  resolvePopups,
+  type TResolvePopupsInput,
+  type TResolvePopupsResult,
+} from "./popup-resolve";
 export {
   CREATIVE_INSET_PROPERTY,
   CREATIVE_PHONE_MEDIA,

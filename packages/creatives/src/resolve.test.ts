@@ -185,6 +185,36 @@ describe("resolve", () => {
     });
   });
 
+  // ADR 0107: a script copy meets types and Destination kinds released after it. Before, anything that
+  // was not a feedback button was drawn as a banner.
+  describe("skips what it doesn't know, never drawing it as something else", () => {
+    test("a creative of a type it doesn't know", () => {
+      const future = { ...banner({ id: "future" }), type: "sidebar" } as unknown as TBannerPayload;
+
+      expect(shownIds(resolve(input({ creatives: [future, banner()] })))).toEqual(["banner-1"]);
+    });
+
+    test("a Pop-up, which travels in its own field and only the newer script draws", () => {
+      const popup = { ...banner({ id: "popup" }), type: "popup" } as unknown as TBannerPayload;
+
+      expect(shownIds(resolve(input({ creatives: [popup] })))).toEqual([]);
+    });
+
+    test("a creative whose Destination kind it doesn't know", () => {
+      const opener = banner({
+        id: "opener",
+        content: { ...banner().content, button: { label: { "en-US": "Open" } } },
+        destination: { type: "popup", popupId: "popup-1" } as unknown as TBannerPayload["destination"],
+      });
+      const futureButton = button({
+        id: "future-button",
+        destination: { type: "chat" } as unknown as TFeedbackButtonPayload["destination"],
+      });
+
+      expect(shownIds(resolve(input({ creatives: [opener, futureButton, button()] })))).toEqual(["button-1"]);
+    });
+  });
+
   describe("show on", () => {
     test("shows an action creative only once one of its actions fired on the page", () => {
       const onAction = button({ showOn: "action", triggers: ["Checkout"] });

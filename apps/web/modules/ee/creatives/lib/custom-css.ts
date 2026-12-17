@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { createCacheKey } from "@formbricks/cache";
-import { CREATIVE_ROOT_CLASS, type TCreativeCustomCss } from "@formbricks/creatives";
+import { CREATIVE_ROOT_CLASS, POPUP_ROOT_CLASS, type TCreativeCustomCss } from "@formbricks/creatives";
 import { logger } from "@formbricks/logger";
 import type { TCustomCssInput } from "@formbricks/types/custom-css";
 import { cache } from "@/lib/cache";
@@ -27,13 +27,10 @@ import { CREATIVE_CSS_SCOPE } from "./style";
  */
 export { CREATIVE_CSS_SCOPE };
 
-/**
- * The class each creative's own CSS is scoped to. The Pop-up's is named here until its renderer, which
- * draws that class, lands in `@formbricks/creatives`.
- */
+/** The class each creative's own CSS is scoped to: the root element its renderer draws. */
 const CREATIVE_CSS_ROOT_CLASS: Record<TCreativeType, string> = {
   ...CREATIVE_ROOT_CLASS,
-  popup: "fb-creative-popup",
+  popup: POPUP_ROOT_CLASS,
 };
 
 export const getCreativeCssRoot = (type: TCreativeType): TCustomCssRoot => ({

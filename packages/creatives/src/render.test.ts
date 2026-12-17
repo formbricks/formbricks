@@ -310,6 +310,13 @@ describe("render", () => {
     });
   });
 
+  test("draws nothing for a type it doesn't know, never a feedback button or a banner (ADR 0107)", () => {
+    const unknown = { ...feedbackButton(), type: "sidebar" } as unknown as TFeedbackButtonView;
+
+    expect(() => render(unknown, { onClick: vi.fn() })).toThrow(Error);
+    expect(document.body.children).toHaveLength(0);
+  });
+
   test("renders into the given root", () => {
     const root = document.createElement("section");
     document.body.append(root);

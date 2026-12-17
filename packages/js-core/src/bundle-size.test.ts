@@ -36,16 +36,21 @@ import { build } from "vite";
  * Raised from 21 700 for ENG-3777 (~21.72 KB): the stored config is parsed once and written only when it
  * changed, the user state's 60 s expiry tick is kept in memory and written on `pagehide`, and logout
  * forces its write (~81 B).
+ * Unchanged by Pop-ups (ADR 0107; ~21.75 KB): the old script gains only the rule that skips a creative
+ * whose type or Destination kind it doesn't know (~35 B), never the Pop-up's drawing code (checked below).
  */
 const JS_CORE_MAX_GZIP_BYTES = 21_750;
 
 /**
  * The creatives renderer on its own: `resolve`, `render` and their helpers (about 6 KB gz).
  * Raised from 6 000 for the ENG-3926 evaluator it shares with surveys (~0.3 KB; ~6.15 KB).
+ * Raised from 6 250 for Pop-ups (~9.77 KB; at most 10 250 for the project): `renderPopup` with its
+ * stylesheet, focus handling and survey slot, `resolvePopups` and `loadPopupImages` (~3.5 KB). Only the web
+ * shell and the editor preview carry them.
  */
-const CREATIVES_MAX_GZIP_BYTES = 6_250;
+const CREATIVES_MAX_GZIP_BYTES = 9_850;
 
-const gzippedSize = async (entry: string): Promise<number> => {
+const buildBundle = async (entry: string): Promise<string> => {
   const output = await build({
     configFile: false,
     logLevel: "silent",
@@ -58,15 +63,23 @@ const gzippedSize = async (entry: string): Promise<number> => {
   });
   const [result] = Array.isArray(output) ? output : [output];
   if (!("output" in result)) throw new Error("expected a finished build, not a watcher");
-  const code = result.output.map((chunk) => (chunk.type === "chunk" ? chunk.code : "")).join("");
-  return gzipSync(code).length;
+  return result.output.map((chunk) => (chunk.type === "chunk" ? chunk.code : "")).join("");
 };
+
+const gzippedSize = async (entry: string): Promise<number> => gzipSync(await buildBundle(entry)).length;
 
 describe("bundle size", () => {
   test("js-core stays within its budget", async () => {
     expect(await gzippedSize(resolve(import.meta.dirname, "index.ts"))).toBeLessThanOrEqual(
       JS_CORE_MAX_GZIP_BYTES
     );
+  }, 60_000);
+
+  test("js-core carries none of the Pop-up's drawing code (ADR 0107)", async () => {
+    const code = await buildBundle(resolve(import.meta.dirname, "index.ts"));
+
+    // The Pop-up's stylesheet names its root class; the old script draws no Pop-up.
+    expect(code).not.toContain("fb-creative-popup");
   }, 60_000);
 
   test("the creatives renderer stays within its budget", async () => {

@@ -1,0 +1,167 @@
+import { type TVisitorLanguage, chooseLanguage } from "./language";
+import {
+  type TCreativePage,
+  type TResolveSurvey,
+  isWithinSchedule,
+  matchesPage,
+  toTime,
+  withVisitorLanguage,
+} from "./resolve";
+import type {
+  TCreativeText,
+  TCreativeTextRun,
+  TPopupItemPayload,
+  TPopupItemView,
+  TPopupPayload,
+  TPopupSectionView,
+  TPopupView,
+} from "./types";
+
+/**
+ * Which Pop-ups a page shows, and a Pop-up's texts in the visitor's language. Kept apart from `resolve`,
+ * which the old script bundles: none of this may reach its bundle (ADR 0107). The rules a Pop-up shares
+ * with the other creatives (schedule, Show when, share of visitors, language) are `resolve`'s own helpers;
+ * the loop and the text picking are repeated here rather than shared, because sharing them costs the old
+ * script bytes it does not have.
+ */
+
+/** The Section backgrounds and content item types this script draws. Anything else skips the Pop-up. */
+const SECTION_BACKGROUNDS: readonly string[] = ["none", "color", "photo"];
+const ITEM_TYPES: readonly string[] = ["image", "headline", "text", "survey", "button"];
+
+export interface TResolvePopupsInput {
+  /** The Targeting list's `data.popups`, newest first. */
+  popups: readonly TPopupPayload[];
+  /** The app surveys the SDK can open: a Pop-up whose survey is missing, or skipped for language, is not shown. */
+  surveys: readonly TResolveSurvey[];
+  page: TCreativePage;
+  /** This visitor's share-of-visitors roll for a Pop-up, in [0, 100) (see `createShareRolls`). */
+  getShareRoll: (popupId: string) => number;
+}
+
+export interface TResolvePopupsResult {
+  /** The Pop-ups that may open on their own on this page, in payload order (newest first). */
+  popups: TPopupView[];
+  /** The next start or end time still ahead, in epoch ms on the server's clock, or `null`. */
+  nextChangeAt: number | null;
+}
+
+/** The app survey a Pop-up holds, else the one its Button opens in the website survey card. */
+const getPopupSurveyId = ({ survey, destination }: TPopupPayload): string | null =>
+  survey?.surveyId ??
+  (destination?.type === "survey" && destination.opensAs === "popup" ? destination.surveyId : null);
+
+/**
+ * A Pop-up's texts in the visitor's language, or `null` when this script must not draw it: a Section
+ * background, a content item or a Destination kind it doesn't know (the whole Pop-up, never in part), or
+ * a Button with nothing to open. A missing, disabled or empty translation falls back to the default
+ * language, text by text. Used on its own when a creative opens the Pop-up, which skips its show rules.
+ */
+export const getPopupView = (popup: TPopupPayload, visitor?: TVisitorLanguage): TPopupView | null => {
+  const destination = popup.destination as { type: string } | null;
+  if (destination && destination.type !== "link" && destination.type !== "survey") return null;
+
+  const chosen = chooseLanguage(popup.languageMatch, popup.autoSelectLanguage, visitor, "fallback");
+  const fallback = popup.defaultLanguage;
+  const code = chosen && chosen !== "default" ? chosen : fallback;
+  const pick = (text: TCreativeText | null | undefined): string => {
+    const own = text?.[code];
+    return own?.trim() ? own : (text?.[fallback] ?? "");
+  };
+  const pickRuns = (runs: Record<string, TCreativeTextRun[]>): TCreativeTextRun[] => {
+    const own = runs[code] as TCreativeTextRun[] | undefined;
+    return own?.some(({ text }) => text.trim()) ? own : (runs[fallback] ?? []);
+  };
+
+  const toItem = (item: TPopupItemPayload): TPopupItemView => {
+    switch (item.type) {
+      case "image":
+        return { id: item.id, type: "image", url: item.url, width: item.width, alt: pick(item.alt) };
+      case "headline":
+        return { id: item.id, type: "headline", text: pick(item.text) };
+      case "text":
+        return { id: item.id, type: "text", runs: pickRuns(item.text) };
+      case "button":
+        return { id: item.id, type: "button", label: pick(item.label) };
+      default:
+        return { id: item.id, type: "survey" };
+    }
+  };
+
+  const sections: TPopupSectionView[] = [];
+  let hasButton = false;
+  for (const { items, ...section } of popup.content.sections) {
+    if (
+      !SECTION_BACKGROUNDS.includes(section.background.type) ||
+      items.some(({ type }) => !ITEM_TYPES.includes(type))
+    ) {
+      return null;
+    }
+    hasButton ||= items.some(({ type }) => type === "button");
+    sections.push({ ...section, items: items.map(toItem) });
+  }
+  if (hasButton && !popup.destination) return null;
+
+  return {
+    id: popup.id,
+    type: "popup",
+    sections,
+    accessibleName: pick(popup.accessibleName) || null,
+    closeLabel: pick(popup.labels.close) || undefined,
+    style: popup.style,
+    closeOnClickOutside: popup.closeOnClickOutside,
+    survey: popup.survey,
+    destination: popup.destination && withVisitorLanguage(popup.destination, visitor),
+  };
+};
+
+/**
+ * Decides which Pop-ups may open on their own on this page right now (spec 8.1, the rules a Banner
+ * follows: schedule, page view or action, Show when, share of visitors), and when that can next change.
+ * A Pop-up opened only by a creative (`showOn: "creative"`) never is. A Pop-up whose survey (held, or
+ * opened by its Button) the SDK can't open, or skips for the language the site set, is left out. The
+ * held survey's own Display options, cooldown and segment are the SDK's to apply; so is picking one.
+ */
+export const resolvePopups = ({
+  popups,
+  surveys,
+  page,
+  getShareRoll,
+}: TResolvePopupsInput): TResolvePopupsResult => {
+  const surveyIds = new Set(surveys.map(({ id }) => id));
+  const shown: TPopupView[] = [];
+  let nextChangeAt: number | null = null;
+
+  for (const popup of popups) {
+    if (popup.showOn === "creative") continue;
+    const startAt = toTime(popup.startAt);
+    const endAt = toTime(popup.endAt);
+    // `nextChangeAt` is itself still ahead, so this keeps the earliest boundary of every Pop-up.
+    const ahead: number[] = [nextChangeAt, startAt, endAt].filter(
+      (time): time is number => time !== null && time > page.now
+    );
+    nextChangeAt = ahead.length > 0 ? Math.min(...ahead) : null;
+
+    const surveyId = getPopupSurveyId(popup);
+    if (
+      !isWithinSchedule(startAt, endAt, page.now) ||
+      (surveyId !== null &&
+        (!surveyIds.has(surveyId) ||
+          // Only the language the site set skips a survey; the browser's never does.
+          chooseLanguage(popup.surveyLanguageMatch, false, page.language, "skip") === null)) ||
+      !matchesPage(popup, page)
+    ) {
+      continue;
+    }
+
+    const view = getPopupView(popup, page.language);
+    if (!view) continue;
+
+    // Last, so a visitor is only ever rolled for a Pop-up that would otherwise show.
+    if (popup.displayPercentage !== null && getShareRoll(popup.id) >= popup.displayPercentage) continue;
+
+    shown.push(view);
+  }
+
+  return { popups: shown, nextChangeAt };
+};

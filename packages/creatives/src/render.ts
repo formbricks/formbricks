@@ -46,12 +46,12 @@ export interface TRenderOptions {
 export const CREATIVE_PHONE_MEDIA = "(max-width: 767.98px)";
 
 /** Under the survey popup (`z-999999`), so an open survey covers the button that opened it. */
-const Z_INDEX = 999998;
+export const Z_INDEX = 999998;
 
 /** The survey font: the stack the survey renderer sets on `#fbjs`, which loads nothing. */
-const SURVEY_FONT = "Inter,Helvetica,Arial,sans-serif";
+export const SURVEY_FONT = "Inter,Helvetica,Arial,sans-serif";
 
-const colorsCss = ({ backgroundColor, textColor, borderColor }: TCreativeColors): string =>
+export const colorsCss = ({ backgroundColor, textColor, borderColor }: TCreativeColors): string =>
   `color:${textColor};background:${backgroundColor};border:${borderColor ? "1px solid " + borderColor : "0"}`;
 
 /**
@@ -59,7 +59,11 @@ const colorsCss = ({ backgroundColor, textColor, borderColor }: TCreativeColors)
  * only when Page font is on), and the creative's own CSS last. The order statement makes its dark layer
  * win over its light one; inside the shadow root nothing else uses those layers.
  */
-const withSharedCss = ({ pageFont, customCss }: TCreativeStyle, rules: string, hostCss = ""): string =>
+export const withSharedCss = (
+  { pageFont, customCss }: Pick<TCreativeStyle, "pageFont" | "customCss">,
+  rules: string,
+  hostCss = ""
+): string =>
   `:host{all:initial${hostCss}${pageFont ? ";font-family:inherit" : ""}}${rules}` +
   (customCss ? `@layer fb-survey-dark,fb-survey;${customCss.light ?? ""}${customCss.dark ?? ""}` : "");
 
@@ -153,7 +157,7 @@ const feedbackButtonCss = (
 };
 
 /** Font size and padding of one element on one device. */
-const deviceSizeCss = ({ fontSize, paddingX, paddingY }: TCreativeSize): string =>
+export const deviceSizeCss = ({ fontSize, paddingX, paddingY }: TCreativeSize): string =>
   `font-size:${fontSize}px;padding:${paddingY}px ${paddingX}px`;
 
 /**
@@ -231,13 +235,13 @@ const DEFAULT_DISMISS_LABEL = "Dismiss";
 const BANNER_SLOT = "[data-formbricks-slot=banner-top]";
 
 /** The link schemes banner text allows (`CreativeTextRun.href`); anything else stays plain text. */
-const SAFE_HREF = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/))/i;
+export const SAFE_HREF = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/))/i;
 
 /**
  * Banner text as DOM nodes, never as HTML: each run is a text node inside its formatting elements, and
  * consecutive runs with the same link share one link.
  */
-const drawMessage = (doc: Document, runs: readonly TCreativeTextRun[]): HTMLElement => {
+export const drawMessage = (doc: Document, runs: readonly TCreativeTextRun[]): HTMLElement => {
   const message = doc.createElement("p");
   message.className = "fb-creative-banner-message";
   let link: HTMLAnchorElement | null = null;
@@ -270,7 +274,7 @@ const drawMessage = (doc: Document, runs: readonly TCreativeTextRun[]): HTMLElem
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-const drawButton = (doc: Document, className: string, onPress: () => void): HTMLButtonElement => {
+export const drawButton = (doc: Document, className: string, onPress: () => void): HTMLButtonElement => {
   const button = doc.createElement("button");
   button.type = "button";
   button.className = className;
@@ -286,7 +290,7 @@ const setAttributes = (element: Element, attributes: Record<string, string>): vo
  * A 24 × 24 line icon drawn in the text colour. Decorative: the control it sits in is named by its
  * text or its `aria-label`, never by the icon.
  */
-const drawIcon = (doc: Document, d: string, attributes: Record<string, string>): SVGSVGElement => {
+export const drawIcon = (doc: Document, d: string, attributes: Record<string, string>): SVGSVGElement => {
   const icon = doc.createElementNS(SVG_NS, "svg");
   setAttributes(icon, {
     viewBox: "0 0 24 24",
@@ -363,6 +367,10 @@ export const render = (
   { onClick, onDismiss = () => undefined, nonce, root, appearance = "light", device }: TRenderOptions
 ): HTMLElement => {
   const isBanner = view.type === "banner";
+  // An explicit switch (ADR 0107): `resolve` never hands over a type it doesn't know; nothing is drawn
+  // as another type if one gets here anyway.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- see above
+  if (!isBanner && view.type !== "feedbackButton") throw new Error();
 
   const parent =
     root ?? (isBanner ? document.querySelector<HTMLElement>(BANNER_SLOT) : null) ?? document.body;
