@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { zCreativeResource, zCreativeStats, zPausedCreatives } from "@formbricks/api-v3-schemas";
+import { StorageErrorCode } from "@formbricks/storage";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
@@ -23,6 +24,7 @@ import type {
   TCreativeDayDeviceCount,
   TCreativePageCount,
 } from "@/modules/ee/creatives/lib/stats-repository";
+import { getFileStreamForDownload } from "@/modules/storage/service";
 import {
   archiveV3Creative,
   createV3Creative,
@@ -2037,6 +2039,38 @@ describe("Pop-ups", () => {
     const [problem] = (await readBody(refused)).invalid_params;
     expect(problem.name).toBe("content.sections[0].items[0].url");
     expect(problem.reason).toContain("PNG, JPEG, WebP or GIF");
+  });
+
+  test("a file is read once: an unchanged upload isn't read again, another workspace's is never read", async () => {
+    const created = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
+    const { id } = (await readBody(created)).data;
+    expect(vi.mocked(getFileStreamForDownload)).toHaveBeenCalledTimes(1);
+
+    vi.mocked(getFileStreamForDownload).mockClear();
+    const renamed = await patchV3Creative({ ...base, creativeId: id, body: patch({ name: "Renamed" }) });
+    expect(renamed.status).toBe(200);
+    expect(vi.mocked(getFileStreamForDownload)).not.toHaveBeenCalled();
+
+    const foreign = `/storage/${OTHER_WORKSPACE_ID}/public/hero--fid--abc.png`;
+    const refused = await createV3Creative({ ...base, body: popup(popupContent(imageItem(foreign))) });
+    expect(refused.status).toBe(422);
+    expect(vi.mocked(getFileStreamForDownload)).not.toHaveBeenCalled();
+  });
+
+  test("a missing file is refused, but storage failing fails the write instead of refusing the file", async () => {
+    vi.mocked(getFileStreamForDownload).mockResolvedValueOnce({
+      ok: false,
+      error: { code: StorageErrorCode.FileNotFoundError },
+    });
+    const missing = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
+    expect(missing.status).toBe(422);
+
+    vi.mocked(getFileStreamForDownload).mockResolvedValueOnce({
+      ok: false,
+      error: { code: StorageErrorCode.Unknown },
+    });
+    const failing = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
+    expect(failing.status).toBe(500);
   });
 
   test("a brand kit logo Image has no url of its own", async () => {

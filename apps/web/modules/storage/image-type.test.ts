@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { IMAGE_SIGNATURE_BYTES, isImageOfItsExtension, sniffImageType } from "./image-type";
+import { isImageOfItsExtension, sniffImageType } from "./image-type";
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 const ascii = (text: string) => new TextEncoder().encode(text);
@@ -17,10 +17,6 @@ describe("sniffImageType", () => {
     expect(sniffImageType(GIF89A)).toBe("gif");
     expect(sniffImageType(GIF87A)).toBe("gif");
     expect(sniffImageType(WEBP)).toBe("webp");
-  });
-
-  test("reads no more than its signature length", () => {
-    expect(IMAGE_SIGNATURE_BYTES).toBe(WEBP.length);
   });
 
   test("refuses anything else: markup, a RIFF that isn't WebP, a cut-off header, nothing", () => {

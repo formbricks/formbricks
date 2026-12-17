@@ -43,7 +43,9 @@ export const POPUP_MAX_CUSTOM_CSS_BYTES = 20_000;
 
 /**
  * An Image's or a Section photo's file: the types a Pop-up shows (no SVG, which can carry scripts, and no
- * HEIC, which browsers can't show) and its size. The storage route decides the type from the file's bytes.
+ * HEIC, which browsers can't show) and its size. Storage serves a file with the type its extension names;
+ * a Pop-up save also reads the first bytes of each file it first shows and refuses one that is not an
+ * image of that type (`popup-upload-type.ts`), as defence in depth.
  */
 export const POPUP_IMAGE_EXTENSIONS = ["png", "jpeg", "jpg", "webp", "gif"] as const;
 export const POPUP_MAX_IMAGE_SIZE_MB = 5;

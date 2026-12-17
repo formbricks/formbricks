@@ -133,6 +133,11 @@ describe("getPopupContentIssues", () => {
     const named: TPopupContent = { ...contentWith(button("Go")), accessibleName: { "en-US": "Offer" } };
     expect(getPopupContentIssues(named, "en-US")).toEqual([]);
   });
+
+  test("a blank Headline is marked even with a name left in the hidden screen-reader field", () => {
+    const hidden: TPopupContent = { ...contentWith(headline(" ")), accessibleName: { "en-US": "Offer" } };
+    expect(getPopupContentIssues(hidden, "en-US")).toEqual([{ issue: "popup_name_missing", rowId: "h1" }]);
+  });
 });
 
 describe("getPopupErrorRowIds", () => {

@@ -1,19 +1,37 @@
 import "server-only";
-import { logger } from "@formbricks/logger";
-import { loggableError } from "@/lib/utils/loggable-error";
+import { StorageErrorCode } from "@formbricks/storage";
 import { IMAGE_SIGNATURE_BYTES, isImageOfItsExtension } from "@/modules/storage/image-type";
 import { getFileStreamForDownload } from "@/modules/storage/service";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
+import type { TCreativeState } from "./creative";
+import { getInstanceOrigins, isWorkspaceUploadUrl } from "./popup-uploads";
+import type { TCheckedUploads } from "./service";
+import { getAddedPopupUploads } from "./write-rules";
 
 /**
  * The type of a Pop-up's Image or Section photo, read from the file's bytes. An upload goes from the
  * browser straight to storage on a signed URL, so the server never sees it arrive; it reads the first
- * bytes back when a save first shows the file, and refuses one that is not a PNG, JPEG, WebP or GIF of
- * the type its name says (the type storage serves it with).
+ * bytes back when a write first shows the file, before the write's transaction, and refuses one that is
+ * not a PNG, JPEG, WebP or GIF of the type its name says. Storage serves every file with the type its
+ * extension names (and `nosniff`), so this is defence in depth: a file that lies about its type is
+ * refused rather than served as a broken image.
  */
 
-/** The file's first bytes, or `null` when it can't be read (missing, or storage failing). */
-const readFileHead = async (url: string): Promise<Uint8Array | null> => {
+/** How long one file's first bytes may take to read before the write gives up (503 to the caller). */
+const UPLOAD_READ_TIMEOUT_MS = 2000;
+/** Files read at once: a Pop-up can add up to 110, and each read holds a storage connection. */
+const UPLOAD_READ_CONCURRENCY = 4;
+
+/** Storage could not be asked about a file (failing, or too slow): the write fails, nothing is refused. */
+export class PopupUploadReadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PopupUploadReadError";
+  }
+}
+
+/** The file's first bytes, or `null` when there is no such file. Throws when storage can't answer. */
+const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Array | null> => {
   const file = parseStorageFileUrl(url);
   if (!file) return null;
   let fileName: string;
@@ -24,43 +42,82 @@ const readFileHead = async (url: string): Promise<Uint8Array | null> => {
     return null;
   }
   const stream = await getFileStreamForDownload(fileName, file.storageId, file.accessType);
-  if (!stream.ok) return null;
+  if (!stream.ok) {
+    if (stream.error.code === StorageErrorCode.FileNotFoundError) return null;
+    throw new PopupUploadReadError(`Storage could not read the upload (${stream.error.code})`);
+  }
   const reader = stream.data.body.getReader();
+  const onAbort = () => void reader.cancel().catch(() => undefined);
+  signal.addEventListener("abort", onAbort, { once: true });
   const head = new Uint8Array(IMAGE_SIGNATURE_BYTES);
   let length = 0;
   try {
     while (length < IMAGE_SIGNATURE_BYTES) {
       const { done, value } = await reader.read();
+      if (signal.aborted) throw new PopupUploadReadError("Reading the upload timed out");
       if (done) break;
       const part = value.subarray(0, IMAGE_SIGNATURE_BYTES - length);
       head.set(part, length);
       length += part.length;
     }
   } finally {
+    signal.removeEventListener("abort", onAbort);
     // Only the head is needed: the rest of the object is never downloaded.
     await reader.cancel().catch(() => undefined);
   }
   return head.subarray(0, length);
 };
 
+/** Whether the upload is an image of its extension's type; `false` for a missing file. */
+const isUploadOfItsType = async (url: string): Promise<boolean> => {
+  const signal = AbortSignal.timeout(UPLOAD_READ_TIMEOUT_MS);
+  const timedOut = new Promise<never>((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new PopupUploadReadError("Reading the upload timed out")), {
+      once: true,
+    });
+  });
+  const head = await Promise.race([readFileHead(url, signal), timedOut]);
+  return head !== null && isImageOfItsExtension(head, parseStorageFileUrl(url)?.fileName ?? "");
+};
+
+/** Runs `task` over `items`, at most `limit` at a time, keeping their order. */
+const mapWithConcurrency = async <T, R>(
+  items: readonly T[],
+  limit: number,
+  task: (item: T) => Promise<R>
+): Promise<R[]> => {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await task(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+};
+
 /**
- * The `invalid_params` names of the uploads whose bytes are not an image of their extension's type. A file
- * that can't be read is refused too: nothing would show for it.
+ * Reads the files a write adds to a Pop-up (against `previous`, the creative as last read), before the
+ * write's transaction. Only this workspace's own uploads are read: any other URL is refused by the write
+ * rules without a read. Returns the URLs it read and the `invalid_params` names of those that are not an
+ * image of their type (or don't exist), for the write to refuse with its other reference problems. Throws `PopupUploadReadError` when storage can't answer.
  */
-export const findUploadsOfWrongType = async (
-  uploads: readonly { path: string; url: string }[]
-): Promise<string[]> => {
-  const verdicts = await Promise.all(
-    uploads.map(async ({ path, url }) => {
-      try {
-        const head = await readFileHead(url);
-        const fileName = parseStorageFileUrl(url)?.fileName ?? "";
-        return head !== null && isImageOfItsExtension(head, fileName) ? null : path;
-      } catch (error) {
-        logger.error(loggableError(error), "Could not read a Pop-up upload's type");
-        return path;
-      }
-    })
+export const checkAddedPopupUploads = async (
+  state: TCreativeState,
+  previous: TCreativeState | null,
+  workspaceId: string
+): Promise<TCheckedUploads> => {
+  const origins = getInstanceOrigins();
+  const uploads = getAddedPopupUploads(state, previous).filter(({ url }) =>
+    isWorkspaceUploadUrl(url, workspaceId, origins)
   );
-  return verdicts.filter((path): path is string => path !== null);
+  const urls = [...new Set(uploads.map(({ url }) => url))];
+  const verdicts = await mapWithConcurrency(urls, UPLOAD_READ_CONCURRENCY, isUploadOfItsType);
+  const wrongUrls = new Set(urls.filter((_url, index) => !verdicts[index]));
+  return {
+    urls: new Set(urls),
+    wrongTypeParams: uploads.filter(({ url }) => wrongUrls.has(url)).map(({ path }) => path),
+  };
 };

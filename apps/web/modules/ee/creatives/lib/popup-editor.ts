@@ -127,9 +127,12 @@ export const getPopupContentIssues = (
     }
   }
   const headlines = items.filter((item) => item.type === "headline");
+  // With a Headline the screen-reader name is hidden and not sent (`toPopupContentBody`): only a Headline
+  // can name the Pop-up then.
   const isNamed =
-    headlines.some((item) => !isBlank(readPopupText(item.text, defaultLanguage))) ||
-    !isBlank(readPopupText(content.accessibleName, defaultLanguage));
+    headlines.length > 0
+      ? headlines.some((item) => !isBlank(readPopupText(item.text, defaultLanguage)))
+      : !isBlank(readPopupText(content.accessibleName, defaultLanguage));
   if (!isNamed) issues.push({ issue: "popup_name_missing", rowId: headlines[0]?.id ?? null });
   return issues;
 };

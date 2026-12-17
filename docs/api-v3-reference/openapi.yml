@@ -25832,7 +25832,7 @@ components:
       additionalProperties: false
     PopupSectionBackgroundPhoto:
       type: object
-      description: A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**. The file must be a PNG, JPEG, WebP or GIF image of the type its name says, told from its bytes when a write first shows it (**422** otherwise).
+      description: A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**. The file is served with the type its extension names; as a further check, a write that first shows a file reads its first bytes and answers **422** when it is missing or not a PNG, JPEG, WebP or GIF image of that type.
       required:
         - type
         - url
@@ -25860,7 +25860,7 @@ components:
       description: 'A Section''s background: none, a colour or a photo.'
     PopupItemImage:
       type: object
-      description: 'An image. `source: brandKitLogo` shows the logo of the Pop-up''s brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative''s workspace (`/storage/{workspaceId}/public/…`, relative or on this instance''s URL). An external URL or a `data:` URL answers **422**, and so does a file that is not a PNG, JPEG, WebP or GIF image of the type its name says, told from its bytes when a write first shows it. Publishing needs a `url` for an upload.'
+      description: 'An image. `source: brandKitLogo` shows the logo of the Pop-up''s brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative''s workspace (`/storage/{workspaceId}/public/…`, relative or on this instance''s URL). An external URL or a `data:` URL answers **422**. The file is served with the type its extension names; as a further check, a write that first shows a file reads its first bytes and answers **422** when it is missing or not a PNG, JPEG, WebP or GIF image of that type. Publishing needs a `url` for an upload.'
       required:
         - id
         - type
@@ -26043,7 +26043,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CreativeText'
             - type: 'null'
-          description: The name screen readers announce for the dialog. `null` uses the first `headline` item. The creative's `name` is never announced.
+          description: The name screen readers announce for the dialog. `null` uses the first `headline` item. The creative's `name` is never announced. The Formbricks editor offers this name only while the Pop-up has no `headline` item, and a save from the editor sends `null` once it has one, so the Headline names the dialog.
         sections:
           type: array
           minItems: 1

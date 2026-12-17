@@ -15,6 +15,7 @@ import {
   removeCreativeLanguage,
   updateTranslation,
 } from "./languages-form";
+import type { TPopupContent } from "./popup";
 import type { TCreativeStylingForm } from "./styling-form";
 
 // Fixtures go through the contract's own schema, so they are resources a GET could return.
@@ -676,9 +677,11 @@ describe("Pop-up form", () => {
     const removed = { ...form, languages: removeCreativeLanguage(form.languages, "de-DE") };
     const promoted = makeDefaultLanguage(form, "de-DE");
 
-    expect(buildCreativePatch(removed, withSurvey, "save").content).toMatchObject({
+    const removedContent = buildCreativePatch(removed, withSurvey, "save").content as TPopupContent;
+    expect(removedContent).toMatchObject({
       sections: [{ items: [{ text: { "en-US": "Join" } }, { surveyId: heldSurveyId }] }],
     });
+    expect(removedContent.sections[0].items[0]).not.toHaveProperty(["text", "de-DE"]);
     expect(promoted.content).toEqual(form.content);
     expect(buildCreativePatch(promoted, withSurvey, "save")).toMatchObject({
       defaultLanguage: "de-DE",

@@ -11,7 +11,6 @@ import {
   unlinkArchivedPopupOpeners,
 } from "./linked-creatives";
 import { getPopupHeldSurveyId } from "./popup";
-import { findUploadsOfWrongType } from "./popup-upload-type";
 import { getInstanceOrigins, isWorkspaceUploadUrl } from "./popup-uploads";
 import {
   getCreativeLanguageRequests,
@@ -143,6 +142,19 @@ const getBrandKitIssue = async (
 };
 
 /**
+ * What the write's operation found reading a Pop-up's new uploads before the transaction: the URLs it
+ * read and the `invalid_params` names of those that aren't an image of their type.
+ */
+export type TCheckedUploads = Readonly<{
+  urls: ReadonlySet<string>;
+  wrongTypeParams: readonly string[];
+}>;
+
+const NO_CHECKED_UPLOADS: TCheckedUploads = { urls: new Set(), wrongTypeParams: [] };
+
+const uploadNotRead = (): Error => new Error("A Pop-up upload reached the write without its type being read");
+
+/**
  * Checks what a write newly references, against `previous` (the stored state, `null` on a create): the
  * survey it links (a Destination survey, or the survey a Pop-up holds), the Pop-up it opens, a Pop-up's
  * kit and files, and every action it shows on. A reference already stored is not checked again: an
@@ -155,9 +167,15 @@ const assertCreativeReferences = async (
     creativeId,
     state,
     previous,
+    checkedUploads = NO_CHECKED_UPLOADS,
+    uncheckedError = uploadNotRead,
   }: {
     workspaceId: string;
     creativeId: string | null;
+    /** The uploads whose bytes were read before the transaction (`checkAddedPopupUploads`). */
+    checkedUploads?: TCheckedUploads;
+    /** What an added upload that was never read throws. */
+    uncheckedError?: () => Error;
     state: TCreativeState;
     previous: TCreativeState | null;
   }
@@ -189,10 +207,13 @@ const assertCreativeReferences = async (
   const invalidUploadParams = addedUploads
     .filter(({ url }) => !isWorkspaceUploadUrl(url, workspaceId, origins))
     .map(({ path }) => path);
-  // Only this workspace's own files are read, and only those the write adds: an unrelated edit reads none.
-  const wrongTypeUploadParams = await findUploadsOfWrongType(
-    addedUploads.filter(({ path }) => !invalidUploadParams.includes(path))
-  );
+  // Their bytes were read before the transaction, against the creative as read then. One added since
+  // (the stored creative changed in between) was never read: the write is refused, not let through.
+  if (
+    addedUploads.some(({ path, url }) => !invalidUploadParams.includes(path) && !checkedUploads.urls.has(url))
+  ) {
+    throw uncheckedError();
+  }
 
   const actionClassIds = state.distribution.triggers.map(({ actionClassId }) => actionClassId);
   const found = new Set(await findWorkspaceActionClassIds(tx, workspaceId, actionClassIds));
@@ -204,7 +225,7 @@ const assertCreativeReferences = async (
     popupIssue,
     brandKitIssue,
     invalidUploadParams,
-    wrongTypeUploadParams,
+    wrongTypeUploadParams: checkedUploads.wrongTypeParams,
     missingActionClassIds,
   });
   if (problems.length > 0) throw new CreativeReferenceError(problems);
@@ -232,14 +253,22 @@ export const createCreative = async ({
   workspaceId,
   createdBy,
   state,
+  checkedUploads,
 }: {
   workspaceId: string;
   createdBy: string | null;
   state: TCreativeState;
+  checkedUploads?: TCheckedUploads;
 }): Promise<TCreativeRecord> =>
   runInCreativeTransaction(async (tx) => {
     const created = await withDefaultBrandKit(workspaceId, state, tx);
-    await assertCreativeReferences(tx, { workspaceId, creativeId: null, state: created, previous: null });
+    await assertCreativeReferences(tx, {
+      workspaceId,
+      creativeId: null,
+      state: created,
+      previous: null,
+      checkedUploads,
+    });
     return insertCreativeRecord(tx, {
       workspaceId,
       type: created.type,
@@ -283,6 +312,7 @@ export const updateCreative = async ({
   surveyIdToLink,
   popupIdToLink = null,
   plan,
+  checkedUploads,
 }: {
   creativeId: string;
   workspaceId: string;
@@ -291,6 +321,8 @@ export const updateCreative = async ({
   /** The Pop-up the change may link as a Destination, locked before the creative like a survey. */
   popupIdToLink?: string | null;
   plan: TCreativeChangePlan;
+  /** Read against the creative as the operation loaded it (`updatedAt`); refused as changed if it moved. */
+  checkedUploads?: TCheckedUploads & { readAgainstUpdatedAt: Date };
 }): Promise<TCreativeChange> =>
   runInCreativeTransaction(async (tx) => {
     // Their facts are read again under these same locks by `assertCreativeReferences`, if it links them.
@@ -305,7 +337,18 @@ export const updateCreative = async ({
     const previous = toCreativeState(before);
     const next = await plan(previous);
     // Rechecked against the stored links, so relinking a survey a Restrict unlinked meanwhile is refused.
-    await assertCreativeReferences(tx, { workspaceId, creativeId, state: next, previous });
+    await assertCreativeReferences(tx, {
+      workspaceId,
+      creativeId,
+      state: next,
+      previous,
+      checkedUploads,
+      // Read against the creative as loaded before the write; it changed since, so the caller re-reads.
+      uncheckedError: () =>
+        checkedUploads?.readAgainstUpdatedAt
+          ? new CreativeChangedError(checkedUploads.readAgainstUpdatedAt, before.updatedAt)
+          : uploadNotRead(),
+    });
     const after = await replaceCreativeRecord(tx, creativeId, workspaceId, {
       row: toCreativeRowData(next),
       actionClassIds: actionClassIdsOf(next),

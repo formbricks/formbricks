@@ -41,6 +41,8 @@ import {
   toUnlinkedPopupOpenerAuditEvents,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { getPopupHeldSurveyId } from "@/modules/ee/creatives/lib/popup";
+import { checkAddedPopupUploads } from "@/modules/ee/creatives/lib/popup-upload-type";
+import { toCreativeState } from "@/modules/ee/creatives/lib/record";
 import {
   type TCreativeRecord,
   findCreativeRecord,
@@ -392,10 +394,13 @@ export async function createV3Creative({
       await assertNewBrandKitUsable(authentication, authorized.workspaceId, state.styling.brandKitId, null);
     }
 
+    // A Pop-up's new files are read before the transaction, so storage is never waited on inside it.
+    const checkedUploads = await checkAddedPopupUploads(state, null, authorized.workspaceId);
     const record = await createCreative({
       workspaceId: authorized.workspaceId,
       createdBy: getV3SessionUserId(authentication),
       state,
+      checkedUploads,
     });
     const resource = serializeV3Creative(record, now);
     recordAudit(auditLog, authorized.organizationId, record.id, { newObject: resource });
@@ -427,6 +432,23 @@ export async function getV3Creative(params: Omit<TCreativeOperationParams, "audi
 const getSurveyIdToLink = (changes: Omit<TV3PatchCreativeBody, "expectedUpdatedAt">): string | null => {
   if (changes.destination?.type === "survey") return changes.destination.surveyId;
   return changes.content && "sections" in changes.content ? getPopupHeldSurveyId(changes.content) : null;
+};
+
+/**
+ * Reads the files a patch adds to a Pop-up, against the creative as loaded, before the write's
+ * transaction (`checkAddedPopupUploads`). A patch the plan will refuse anyway reads nothing.
+ */
+const checkPatchUploads = async (
+  record: TCreativeRecord,
+  changes: Omit<TV3PatchCreativeBody, "expectedUpdatedAt">,
+  now: Date
+) => {
+  const loaded = toCreativeState(record);
+  const planned = applyCreativePatch(loaded, changes, now);
+  const checked = planned.ok
+    ? await checkAddedPopupUploads(planned.state, loaded, record.workspaceId)
+    : { urls: new Set<string>(), wrongTypeParams: [] };
+  return { ...checked, readAgainstUpdatedAt: record.updatedAt };
 };
 
 export async function patchV3Creative(
@@ -477,6 +499,7 @@ export async function patchV3Creative(
       surveyIdToLink: getSurveyIdToLink(changes),
       popupIdToLink: changes.destination?.type === "popup" ? changes.destination.popupId : null,
       plan,
+      checkedUploads: await checkPatchUploads(record, changes, now),
     });
 
     return successResponse(auditChange(auditLog, organizationId, change, now), { requestId });
