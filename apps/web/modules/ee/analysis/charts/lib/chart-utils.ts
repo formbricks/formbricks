@@ -4,6 +4,7 @@ import {
   EMOTIONS_DIMENSION_ID,
   SENTIMENT_DIMENSION_ID,
   type TEmotionValue,
+  TOPIC_PATH_SEPARATOR,
   type TSentimentValue,
   type TValueBandPolarity,
   VALUE_BAND_DIMENSION_ID,
@@ -512,6 +513,21 @@ export const getCategoryLabelLineClamp = (): number => CATEGORY_AXIS_LABEL_LINES
 const ELLIPSIS = "…";
 
 /**
+ * A "Topic › Subtopic" label cut to `capacity` characters by shortening the topic and keeping the
+ * subtopic whole: a cut through the middle can drop the separator and read as one run-on word. Undefined
+ * when the label is no path, or the subtopic leaves the topic too little room to say anything.
+ */
+const truncateTopicPath = (label: string, capacity: number): string | undefined => {
+  const at = label.indexOf(TOPIC_PATH_SEPARATOR);
+  if (at <= 0) return undefined;
+  const tail = label.slice(at); // the separator and the subtopic
+  const topicRoom = capacity - tail.length;
+  // Keep at least two characters of the topic besides the mark.
+  if (topicRoom < ELLIPSIS.length + 2) return undefined;
+  return label.slice(0, topicRoom - ELLIPSIS.length) + ELLIPSIS + tail;
+};
+
+/**
  * A category label cut to what its box can show, from the middle.
  *
  * Question labels in one survey share their opening words — "CSAT with clarity of screening
@@ -531,6 +547,9 @@ export const truncateLabelToBox = (label: string, boxWidth: number, lines: numbe
   // Too little room to say anything from both ends: one end plus the mark reads better than two
   // single characters around it.
   if (capacity <= ELLIPSIS.length + 1) return label.slice(0, capacity - ELLIPSIS.length) + ELLIPSIS;
+
+  const topicPathCut = truncateTopicPath(label, capacity);
+  if (topicPathCut) return topicPathCut;
 
   const kept = capacity - ELLIPSIS.length;
   const head = Math.ceil(kept / 2);

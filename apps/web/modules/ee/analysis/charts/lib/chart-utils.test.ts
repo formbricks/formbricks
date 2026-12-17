@@ -722,6 +722,37 @@ describe("category label truncation", () => {
     expect(truncateLabelToBox(CLARITY_SCREENING, BOX_WIDTH, 1).length).toBeLessThanOrEqual(capacity);
   });
 
+  // ENG-6990: a middle cut through "Topic › Subtopic" can drop the separator and glue two halves together.
+  describe("a topic path", () => {
+    const PATH = "Onboarding and account setup › Two-factor authentication";
+
+    test("cuts the topic and keeps the subtopic whole", () => {
+      const cut = truncateLabelToBox(PATH, BOX_WIDTH, 2);
+
+      expect(cut.endsWith(" › Two-factor authentication")).toBe(true);
+      expect(cut).toContain("…");
+      expect(cut.length).toBeLessThanOrEqual(Math.floor(BOX_WIDTH / 6.5) * 2);
+    });
+
+    test("leaves a path that fits alone", () => {
+      expect(truncateLabelToBox("Billing › Refunds", BOX_WIDTH, 1)).toBe("Billing › Refunds");
+    });
+
+    test("falls back to cutting the whole label when the subtopic alone fills the box", () => {
+      const cut = truncateLabelToBox("A › " + "Very long subtopic name ".repeat(4), BOX_WIDTH, 1);
+
+      expect(cut.length).toBeLessThanOrEqual(Math.floor(BOX_WIDTH / 6.5));
+      expect(cut).toContain("…");
+    });
+
+    test("a rotated axis cuts the topic and keeps the subtopic", () => {
+      const cut = truncateRotatedLabel("Onboarding and account setup › Two-factor");
+
+      expect(cut.endsWith(" › Two-factor")).toBe(true);
+      expect(cut).toContain("…");
+    });
+  });
+
   test("says something rather than nothing in a box with no room", () => {
     expect(truncateLabelToBox("Nationality", 10, 1)).toBe("…");
     expect(truncateLabelToBox("Nationality", 20, 1)).toContain("…");
