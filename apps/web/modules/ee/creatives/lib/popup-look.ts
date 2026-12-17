@@ -91,10 +91,37 @@ const fitSurveyButtonToSurface = (
 };
 
 /**
+ * The survey's progress indicator, fitted to the track it fills like the button fill is to the surface:
+ * one too close to its track to tell progress by (under 3:1, as with the kit's brand colour on a dark
+ * track) is nudged, keeping its hue, until it shows. `null` when it already shows in both appearances, or
+ * the progress bar is hidden.
+ */
+const fitSurveyProgressToTrack = (
+  styling: TWorkspaceStylingInput,
+  dark: ReturnType<typeof resolveDarkColors>
+): Pick<TWorkspaceStylingInput, "progressIndicatorBgColor"> | null => {
+  if (styling.hideProgressBar) return null;
+  const fill = normalizeHex(
+    styling.progressIndicatorBgColor?.light ?? STYLE_DEFAULTS.progressIndicatorBgColor?.light ?? ""
+  );
+  const track = normalizeHex(
+    styling.progressTrackBgColor?.light ?? STYLE_DEFAULTS.progressTrackBgColor?.light ?? ""
+  );
+  const darkTrack = normalizeHex(dark.progressTrackBgColor ?? "");
+  if (!fill || !track || !darkTrack) return null;
+  const darkFill = normalizeHex(dark.progressIndicatorBgColor ?? "") ?? fill;
+  const light = ensureReadable(fill, track, NON_TEXT_CONTRAST_RATIO);
+  const darkFitted = ensureReadable(darkFill, darkTrack, NON_TEXT_CONTRAST_RATIO);
+  if (light === fill && darkFitted === darkFill) return null;
+  return { progressIndicatorBgColor: { light, dark: darkFitted } };
+};
+
+/**
  * The kit's theme fitted to what the survey sits on inside the Pop-up. The embedded survey is transparent,
  * so its card colour becomes that surface (what the renderer derives from the card then matches it), and
  * each question text colour is nudged, keeping its hue, until it reads on it (WCAG AA), in light and dark.
- * The button's fill likewise, until it shows against it (`fitSurveyButtonToSurface`).
+ * The button's fill likewise, until it shows against it (`fitSurveyButtonToSurface`), and the progress
+ * indicator against its track (`fitSurveyProgressToTrack`).
  */
 export const fitSurveyStylingToSurface = (
   kitStyling: TWorkspaceStylingInput,
@@ -108,12 +135,19 @@ export const fitSurveyStylingToSurface = (
     const stored: TStylingColor | null | undefined = styling[key];
     const light = normalizeHex(stored?.light ?? STYLE_DEFAULTS[key]?.light ?? "");
     if (!light) continue;
+    // On a surface that looks the same in dark, the light colour is the start in dark too, as for the
+    // Pop-up's own Headline and Text (`getPopupSectionText`), so the two never differ in hue there.
+    const darkStart = surface.light === surface.dark ? light : (normalizeHex(dark[key] ?? "") ?? light);
     fitted[key] = {
       light: ensureReadable(light, surface.light),
-      dark: ensureReadable(normalizeHex(dark[key] ?? "") ?? light, surface.dark),
+      dark: ensureReadable(darkStart, surface.dark),
     };
   }
-  return { ...fitted, ...fitSurveyButtonToSurface(styling, dark, surface) };
+  return {
+    ...fitted,
+    ...fitSurveyButtonToSurface(styling, dark, surface),
+    ...fitSurveyProgressToTrack(styling, dark),
+  };
 };
 
 /**

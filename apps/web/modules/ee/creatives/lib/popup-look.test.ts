@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { getContrastRatio } from "@formbricks/types/colors";
+import { resolveDarkColors } from "@formbricks/types/dark-palette";
 import { DEFAULT_POPUP_STYLING } from "./popup";
 import {
   fitSurveyStylingToSurface,
@@ -159,6 +160,23 @@ describe("fitSurveyStylingToSurface", () => {
     );
   });
 
+  test("a progress indicator its dark track would hide is nudged until it shows; one that shows is kept", () => {
+    const kit = { brandColor: { light: "#1e40af" }, progressIndicatorBgColor: { light: "#1e40af" } };
+    const fitted = fitSurveyStylingToSurface(kit, { light: "#ffffff", dark: "#0d1426" });
+    const darkTrack = resolveDarkColors(kit).progressTrackBgColor ?? "";
+
+    expect(getContrastRatio("#1e40af", darkTrack)).toBeLessThan(3);
+    expect(getContrastRatio(fitted.progressIndicatorBgColor?.dark ?? "", darkTrack)).toBeGreaterThanOrEqual(
+      3
+    );
+    // In light it already shows on its light track: kept as the kit set it.
+    expect(fitted.progressIndicatorBgColor?.light).toBe("#1e40af");
+    // A hidden progress bar has nothing to fit.
+    expect(
+      fitSurveyStylingToSurface({ ...kit, hideProgressBar: true }, { light: "#ffffff", dark: "#0d1426" })
+    ).not.toHaveProperty("progressIndicatorBgColor.dark");
+  });
+
   test("question texts that would not read on the Pop-up's surface are made readable, light and dark", () => {
     const fitted = fitSurveyStylingToSurface(
       { elementHeadlineColor: { light: "#1e2a5a" }, elementDescriptionColor: { light: "#334155" } },
@@ -174,6 +192,8 @@ describe("fitSurveyStylingToSurface", () => {
       const color = fitted[key];
       expect(getContrastRatio(color?.light ?? "", "#0f172a")).toBeGreaterThanOrEqual(4.5);
       expect(getContrastRatio(color?.dark ?? "", "#0f172a")).toBeGreaterThanOrEqual(4.5);
+      // The surface looks the same in dark: so do the texts on it, as the Pop-up's own Headline does.
+      expect(color?.dark).toBe(color?.light);
     }
   });
 
