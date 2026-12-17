@@ -1,6 +1,7 @@
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
+import type { PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
 import { SurveyState } from "./survey-state";
 
 export interface QueueConfig {
@@ -121,4 +122,38 @@ export function removePendingDbId(pendingDbIds: Map<TResponseUpdate, number>, db
       return;
     }
   }
+}
+
+function belongsToLiveResponse(snapshot: SerializedSurveyState, live: SurveyState): boolean {
+  if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId;
+  if (snapshot.displayId) return snapshot.displayId === live.displayId;
+  // A restored form can have queued answers from before either id was assigned.
+  return live.restoredFromProgress;
+}
+
+/** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
+export function createReplayStateSelector(live: SurveyState, pendingIds: Iterable<number>) {
+  const liveIds = new Set(pendingIds);
+  let replay: SurveyState | undefined;
+
+  return (entry: PendingResponseEntry): SurveyState => {
+    if (entry.id !== undefined && liveIds.has(entry.id)) return live;
+
+    const snapshot = entry.surveyStateSnapshot;
+    if (belongsToLiveResponse(snapshot, live)) return live;
+
+    // Keep a newly created id for later pages of the same replay, never for the next respondent.
+    if (!replay || replay.displayId !== snapshot.displayId) {
+      replay = new SurveyState(live.surveyId, {
+        userId: snapshot.userId,
+        contactId: snapshot.contactId,
+        singleUseId: snapshot.singleUseId,
+        pinAuthToken: live.pinAuthToken,
+      });
+      replay.updateDisplayId(snapshot.displayId);
+    }
+    const state = replay;
+    if (entry.responseUpdate.finished) replay = undefined;
+    return state;
+  };
 }

@@ -1,17 +1,17 @@
-import { cleanup, waitFor } from "@testing-library/preact";
+import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
 import "fake-indexeddb/auto";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiClient } from "@/lib/api-client";
-import { addPendingResponse, countPendingResponsesStrict } from "@/lib/offline-storage";
+import { addPendingResponse, countPendingResponsesStrict, saveSurveyProgress } from "@/lib/offline-storage";
 import { serializeSurveyState } from "@/lib/response-payload";
 import { SurveyState } from "@/lib/survey-state";
-import { buildSurvey, i18n, renderSurvey, screen } from "./__fixtures__/rendered-survey";
+import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures__/rendered-survey";
 
 const survey = buildSurvey({
   elements: [{ id: "reason", type: "openText", headline: i18n("Why?"), inputType: "text" }],
 });
 
-const mountSurvey = async () => {
+const mountSurvey = async (onResponseCreated = vi.fn()) => {
   vi.spyOn(ApiClient.prototype, "createDisplay").mockResolvedValue({ ok: true, data: { id: "display" } });
   const onDisplayCreated = vi.fn();
   renderSurvey(survey, {
@@ -20,6 +20,7 @@ const mountSurvey = async () => {
     appUrl: "http://localhost:3000",
     workspaceId: "ws1234567890123456789012",
     onDisplayCreated,
+    onResponseCreated,
   });
   await waitFor(() => expect(onDisplayCreated).toHaveBeenCalledOnce());
   return screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Why?" });
@@ -35,22 +36,13 @@ afterEach(async () => {
   });
 });
 
-test("a failed progress read still creates a display and syncs the queued answer", async () => {
-  const data = { reason: "Queued offline" };
-  await addPendingResponse({
-    surveyId: survey.id,
-    responseUpdate: { finished: true, data, ttc: {}, variables: {} },
-    surveyStateSnapshot: serializeSurveyState(new SurveyState(survey.id)),
-    createdAt: Date.now(),
-  });
-  const createResponse = vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue({
-    ok: true,
-    data: { id: "response", quotaFull: false },
-  });
-
+const failProgressRequests = () => {
   // Fail the progress read and subsequent snapshot/cleanup requests, leaving the queue available.
   const transaction = IDBDatabase.prototype.transaction;
-  vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(function (this: IDBDatabase, ...args) {
+  return vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(function (
+    this: IDBDatabase,
+    ...args
+  ) {
     const tx = transaction.apply(this, args);
     if (tx.objectStoreNames.contains("surveyProgress")) {
       // Wait until the caller has issued its request so it receives an asynchronous AbortError.
@@ -60,13 +52,68 @@ test("a failed progress read still creates a display and syncs the queued answer
     }
     return tx;
   });
+};
 
-  const field = await mountSurvey();
-  // A queued answer belongs to the previous response, never to the new respondent's form.
-  expect(field.value).toBe("");
-  await waitFor(() => expect(createResponse).toHaveBeenCalledWith(expect.objectContaining({ data })));
-  await waitFor(async () => expect(await countPendingResponsesStrict(survey.id)).toBe(0));
-});
+test.each([
+  { progress: "unreadable", queuedId: null },
+  { progress: "expired", queuedId: "previous" },
+  { progress: "missing", queuedId: "previous" },
+  { progress: "resumed", queuedId: "previous" },
+  { progress: "resumed", queuedId: null },
+])(
+  "the next answer targets the right response with $progress progress and queued id $queuedId",
+  async ({ progress, queuedId }) => {
+    const resume = progress === "resumed";
+    if (resume || progress === "expired") {
+      await saveSurveyProgress({
+        surveyId: survey.id,
+        blockId: survey.blocks[0].id,
+        responseData: {},
+        ttc: {},
+        currentVariables: {},
+        history: [],
+        selectedLanguage: "default",
+        surveyStateSnapshot: serializeSurveyState(new SurveyState(survey.id, { responseId: "saved" })),
+        updatedAt: resume ? Date.now() : 0,
+      });
+    }
+    const data = { reason: "Queued offline" };
+    await addPendingResponse({
+      surveyId: survey.id,
+      responseUpdate: { finished: !resume || queuedId !== null, data, ttc: {}, variables: {} },
+      surveyStateSnapshot: serializeSurveyState(new SurveyState(survey.id, { responseId: queuedId })),
+      createdAt: Date.now(),
+    });
+    const createResponse = vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue({
+      ok: true,
+      data: { id: "created", quotaFull: false },
+    });
+    const updateResponse = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue({
+      ok: true,
+      data: { quotaFull: false },
+    });
+    const failure = progress === "unreadable" ? failProgressRequests() : undefined;
+    const onResponseCreated = vi.fn();
+    const field = await mountSurvey(onResponseCreated);
+    expect(field.value).toBe("");
+    await waitFor(async () => expect(await countPendingResponsesStrict(survey.id)).toBe(0));
+    failure?.mockRestore();
+    expect(onResponseCreated).not.toHaveBeenCalled();
+    const replayId = queuedId ?? (resume ? "saved" : null);
+    const replay = replayId ? updateResponse : createResponse;
+    const replayTarget = replayId ? { responseId: replayId } : { displayId: null };
+    expect(replay).toHaveBeenCalledWith(expect.objectContaining({ data, ...replayTarget }));
+
+    const answer = { reason: "Next answer" };
+    fireEvent.input(field, { target: { value: answer.reason } });
+    fireEvent.click(navButton("common.finish"));
+    const submit = resume ? updateResponse : createResponse;
+    const target = resume ? { responseId: "saved" } : { displayId: "display" };
+    await waitFor(() =>
+      expect(submit).toHaveBeenCalledWith(expect.objectContaining({ data: answer, ...target }))
+    );
+  }
+);
 
 test("a survey without saved progress creates a display", async () => {
   const field = await mountSurvey();

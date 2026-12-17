@@ -20,6 +20,7 @@ import {
 } from "./response-queue-errors";
 import {
   type QueueConfig,
+  createReplayStateSelector,
   delay,
   getProcessedDbIdsPendingRemoval,
   pendingDbIdsByDisplay,
@@ -305,10 +306,8 @@ export class ResponseQueue {
    * Drains all persisted pending responses by sending them to the server in order.
    * Reads directly from IndexedDB to avoid object-identity issues with the in-memory queue.
    *
-   * responseId propagation: If a snapshot has responseId=null, the first sendResponse call
-   * will create a new response and set surveyState.responseId. Subsequent entries with
-   * null responseId in their snapshot will correctly use the now-set responseId because
-   * we only restore from snapshot when it has a non-null value.
+   * Only this display's entries may update the live form. Older entries carry their response id
+   * forward within the replay, even when multiple pages were saved before the first create succeeded.
    */
   async syncPersistedResponses(
     onProgress?: (synced: number, total: number) => void
@@ -337,8 +336,9 @@ export class ResponseQueue {
 
       const processedDbIds = new Set<number>();
 
+      const stateFor = createReplayStateSelector(this.surveyState, this.pendingDbIds.values());
       for (const entry of entriesToSync) {
-        const outcome = await this.syncPersistedEntry(entry, processedDbIds);
+        const outcome = await this.syncPersistedEntry(entry, processedDbIds, stateFor(entry));
         if (outcome === "stop") {
           removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
           return { success: false, syncedCount };
@@ -371,22 +371,23 @@ export class ResponseQueue {
    * response in the previous iteration sets the responseId for updates).
    */
   private async sendPersistedEntry(
-    entry: PendingResponseEntry
+    entry: PendingResponseEntry,
+    state: SurveyState
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     if (entry.surveyStateSnapshot.responseId) {
-      this.surveyState.updateResponseId(entry.surveyStateSnapshot.responseId);
+      state.updateResponseId(entry.surveyStateSnapshot.responseId);
     }
 
-    const result = await this.sendResponse(entry.responseUpdate);
+    const result = await this.sendResponse(entry.responseUpdate, state);
 
     // If updateResponse returned 404, the original createResponse likely never reached
     // the server. Reset responseId and retry as a fresh createResponse.
-    if (!result.ok && result.error?.status === 404 && this.surveyState.responseId !== null) {
-      this.surveyState.responseId = null;
+    if (!result.ok && result.error?.status === 404 && state.responseId !== null) {
+      state.responseId = null;
       if (entry.surveyStateSnapshot.displayId) {
-        this.surveyState.updateDisplayId(entry.surveyStateSnapshot.displayId);
+        state.updateDisplayId(entry.surveyStateSnapshot.displayId);
       }
-      return this.sendResponse(entry.responseUpdate);
+      return this.sendResponse(entry.responseUpdate, state);
     }
     return result;
   }
@@ -399,9 +400,10 @@ export class ResponseQueue {
    */
   private async syncPersistedEntry(
     entry: PendingResponseEntry,
-    processedDbIds: Set<number>
+    processedDbIds: Set<number>,
+    state: SurveyState
   ): Promise<"synced" | "skipped" | "stop"> {
-    const result = await this.sendPersistedEntry(entry);
+    const result = await this.sendPersistedEntry(entry, state);
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return "stop";
@@ -525,37 +527,38 @@ export class ResponseQueue {
   }
 
   async sendResponse(
-    responseUpdate: TResponseUpdate
+    responseUpdate: TResponseUpdate,
+    state = this.surveyState
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     try {
       let response;
-      if (this.surveyState.responseId !== null) {
+      if (state.responseId !== null) {
         response = await this.api.updateResponse({
           ...responseUpdate,
-          responseId: this.surveyState.responseId,
+          responseId: state.responseId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          pinAuthToken: this.surveyState.pinAuthToken || null,
-          inviteToken: this.surveyState.inviteToken ?? undefined,
+          pinAuthToken: state.pinAuthToken || null,
+          inviteToken: state.inviteToken ?? undefined,
         });
 
         if (!response.ok) {
           return err(response.error);
         }
       } else {
-        const createPayload = getResponseCreatePayload(responseUpdate, this.surveyState);
+        const createPayload = getResponseCreatePayload(responseUpdate, state);
         response = await this.api.createResponse({
           ...createPayload,
-          surveyId: this.surveyState.surveyId,
+          surveyId: state.surveyId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          contactId: this.surveyState.contactId || null,
+          contactId: state.contactId || null,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          userId: this.surveyState.userId || null,
+          userId: state.userId || null,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          singleUseId: this.surveyState.singleUseId || null,
-          displayId: this.surveyState.displayId,
+          singleUseId: state.singleUseId || null,
+          displayId: state.displayId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          pinAuthToken: this.surveyState.pinAuthToken || null,
-          inviteToken: this.surveyState.inviteToken ?? undefined,
+          pinAuthToken: state.pinAuthToken || null,
+          inviteToken: state.inviteToken ?? undefined,
           recaptchaToken: this.responseRecaptchaToken ?? undefined,
         });
 
@@ -563,11 +566,11 @@ export class ResponseQueue {
           return err(response.error);
         }
 
-        this.surveyState.updateResponseId(response.data.id);
-        this.surveyState.disableBootstrapResponseCreate();
-        this.config.onResponseCreated?.(response.data.id);
-        if (this.config.setSurveyState) {
-          this.config.setSurveyState(this.surveyState);
+        state.updateResponseId(response.data.id);
+        state.disableBootstrapResponseCreate();
+        if (state === this.surveyState) {
+          this.config.onResponseCreated?.(response.data.id);
+          this.config.setSurveyState?.(state);
         }
       }
 
