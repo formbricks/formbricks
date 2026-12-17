@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "Volg trends over tijd.",
         "time_dimension_toggle_description_range_only": "Beperk deze grafiek tot een datumbereik, zonder te groeperen op tijd.",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field} komt overeen met elk antwoord uit de reacties waarin een onderwerp wordt genoemd. Wil je antwoorden, sentiment en emoties op onderwerp filteren? Filter dan op {suggestion}.",
+        "topic_hint_filter_use_response_field": "Een score hoort bij de reactie, niet bij het antwoord waarin het onderwerp wordt genoemd. Daarom levert filteren op {field} geen scores op. Filter in plaats daarvan op {suggestion}.",
         "topic_hint_use_record_field": "{field} telt elk antwoord binnen de reacties waarin een onderwerp wordt genoemd. Wil je antwoorden tellen of sentiment en emoties per onderwerp vergelijken? Groepeer dan op {suggestion}.",
         "topic_hint_use_response_field": "Een score hoort bij de reactie, niet bij het antwoord met het onderwerp. Daarom levert een score per {field} geen resultaten op. Gebruik in plaats daarvan {suggestion}.",
         "topic_value_unclassified": "Niet geclassificeerd",

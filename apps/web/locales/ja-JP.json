@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "時間の経過に伴うトレンドを監視します。",
         "time_dimension_toggle_description_range_only": "このチャートを日付範囲に絞り込みます。時間ごとのグループ化は行いません。",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field} は、トピックに言及している回答データに含まれるすべての個別回答に一致します。個別回答、センチメント、感情をトピックで絞り込むには、代わりに {suggestion} を使ってください。",
+        "topic_hint_filter_use_response_field": "スコアは、トピックを含む個別回答ではなく、回答データ全体に紐づいているため、{field} でスコアを絞り込んでも何も見つかりません。代わりに {suggestion} を使って絞り込んでください。",
         "topic_hint_use_record_field": "{field}では、あるトピックに言及している回答全体に含まれる、すべての個別回答がカウントされます。トピックごとに個別回答の件数を集計したり、センチメントや感情を比較したりするには、代わりに{suggestion}でグループ化してください。",
         "topic_hint_use_response_field": "スコアは、トピックが付いた個別回答ではなく、回答全体に紐づいているため、{field}別にスコアを集計しても結果は表示されません。代わりに{suggestion}を使ってください。",
         "topic_value_unclassified": "未分類",

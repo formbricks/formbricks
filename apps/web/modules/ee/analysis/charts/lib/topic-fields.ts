@@ -1,3 +1,4 @@
+import { FIELD_VALUE_LOOKUP_LIMIT } from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import {
   FEEDBACK_FIELDS,
   RESPONSE_SUBTOPIC_DIMENSION_ID,
@@ -14,9 +15,6 @@ import {
  * Logic behind the topic fields in the chart builder (ENG-6990): which pairing of measure and topic field
  * draws nothing, and how a topic filter's values are listed and checked against the current taxonomy.
  */
-
-/** Most values the topic values lookup returns (`FIELD_VALUE_LOOKUP_LIMIT`); a longer list is cut. */
-export const TOPIC_VALUES_LOOKUP_LIMIT = 100;
 
 /** A topic field in use and the field of the other kind that suits the chart's measures. */
 export type TTopicPairingHint = { from: string; to: string };
@@ -92,19 +90,43 @@ export const getTopicValueGroups = (field: string, labels: readonly string[]): T
   return [...groups].map(([heading, options]) => ({ heading, options }));
 };
 
+/** Whether the values lookup cut its list at the limit, so a value may exist beyond it. */
+const isCut = (current: readonly string[]): boolean => current.length >= FIELD_VALUE_LOOKUP_LIMIT;
+
 /**
- * The picked values the current taxonomy no longer has: a topic renamed, removed or regenerated since the
- * filter was saved. `current` is what the values lookup answered, undefined until it has. A list cut at the
- * lookup limit may simply not reach the value, so nothing is flagged then; the server still refuses a stale
- * value when the chart is saved or previewed.
+ * The picked values a list cut at the lookup limit does not show: each is looked up by its own name
+ * (`search`) to tell a topic beyond the first page from one that is gone. Empty while the list is unknown
+ * or whole.
  */
-export const findStaleTopicValues = (
+export const topicValuesToVerify = (
   picked: readonly string[],
   current: readonly string[] | undefined
 ): string[] => {
-  if (!current || current.length >= TOPIC_VALUES_LOOKUP_LIMIT) return [];
-  const known = new Set(current);
-  return picked.filter((value) => !known.has(value));
+  if (!current || !isCut(current)) return [];
+  const shown = new Set(current);
+  return picked.filter((value) => !shown.has(value));
+};
+
+/**
+ * The picked values the current taxonomy no longer has: a topic renamed, removed or regenerated since the
+ * filter was saved. `current` is the values lookup's first page, undefined until it has answered. When that
+ * page is cut at the limit, `verified` holds what the lookup answered when searched for each value
+ * (`topicValuesToVerify`); a value is flagged once its own search does not list it, and not before it
+ * answers. The server still refuses a stale value when the chart is saved or previewed.
+ */
+export const findStaleTopicValues = (
+  picked: readonly string[],
+  current: readonly string[] | undefined,
+  verified: ReadonlyMap<string, readonly string[]>
+): string[] => {
+  if (!current) return [];
+  const shown = new Set(current);
+  return picked.filter((value) => {
+    if (shown.has(value)) return false;
+    if (!isCut(current)) return true;
+    const found = verified.get(value);
+    return found !== undefined && !found.includes(value);
+  });
 };
 
 /** The topic fields a dataset's field catalog lists, which it does only with an active taxonomy. */

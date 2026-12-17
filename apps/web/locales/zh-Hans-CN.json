@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "监控随时间变化的趋势。",
         "time_dimension_toggle_description_range_only": "将此图表限定为某个日期范围，不按时间分组。",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field} 会匹配提及某个主题的回复中的所有答案。要按主题筛选答案、情感倾向和情绪，请改用 {suggestion} 进行筛选。",
+        "topic_hint_filter_use_response_field": "分数属于整条回复，而不属于包含该主题的答案，因此按 {field} 筛选分数不会得到任何结果。请改用 {suggestion} 进行筛选。",
         "topic_hint_use_record_field": "{field} 会统计提到某个主题的回复中的所有回答。要按主题统计回答数量或比较情感倾向和情绪，请改为按 {suggestion} 分组。",
         "topic_hint_use_response_field": "评分属于整份回复，而不属于带有主题的具体回答，因此按 {field} 查看评分不会得到任何结果。请改用 {suggestion}。",
         "topic_value_unclassified": "未分类",

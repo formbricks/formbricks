@@ -64,8 +64,11 @@ export function createDefaultFilterRow(): FilterRow {
   return { id: crypto.randomUUID(), field, operator: getDefaultFilterOperator(field), values: null };
 }
 
-/** A topic field as the dataset's field catalog lists it, with the operators the API accepts on it. */
-export type TTopicFilterField = { name: string; filterOperators: readonly string[] };
+/**
+ * A topic field of a dataset: its catalog listing carries the operators the API accepts on it; the
+ * dashboard's field list names only the field, and its operators are then the field's own.
+ */
+export type TTopicFilterField = { name: string; filterOperators?: readonly string[] };
 
 /**
  * The operators a field offers in the filter editor. A topic field takes them from the catalog field when
@@ -77,7 +80,7 @@ export function getFilterOperatorsForField(
   topicFields: readonly TTopicFilterField[] = []
 ): readonly string[] {
   const catalogField = topicFields.find((field) => field.name === fieldId);
-  if (catalogField) return catalogField.filterOperators;
+  if (catalogField?.filterOperators) return catalogField.filterOperators;
   if (isResponseTopicDimensionId(fieldId)) return RESPONSE_TOPIC_FILTER_OPERATORS;
   return getFilterOperatorsForType(getFilterFieldType(fieldId));
 }
@@ -95,6 +98,15 @@ export type TDatasetFilterFields = {
 /** A dataset that adds nothing: no embedded-data keys, no answerable questions. */
 const NO_DATASET_FIELDS: TDatasetFilterFields = { embeddedFields: [], answerQuestions: [] };
 
+/** The ids of the groups `getFilterFieldOptions` lists, so a caller that takes some of them names them here. */
+export const FILTER_FIELD_GROUP = {
+  dimensions: "dimensions",
+  topics: "topics",
+  measures: "measures",
+  embeddedData: "embeddedData",
+  answerToQuestion: "answerToQuestion",
+} as const;
+
 export function getFilterFieldOptions(
   t: TFunction,
   dataset: TDatasetFilterFields = NO_DATASET_FIELDS
@@ -102,7 +114,7 @@ export function getFilterFieldOptions(
   return [
     {
       label: t("workspace.analysis.charts.dimensions"),
-      value: "dimensions",
+      value: FILTER_FIELD_GROUP.dimensions,
       options: orderDimensionOptions(
         FEEDBACK_FIELDS.dimensions.map((d) => ({
           value: d.id,
@@ -118,7 +130,7 @@ export function getFilterFieldOptions(
       ? [
           {
             label: t("workspace.analysis.charts.topics"),
-            value: "topics",
+            value: FILTER_FIELD_GROUP.topics,
             options: dataset.topicFields.map((field) => ({
               value: field.name,
               label: getTranslatedFieldLabel(field.name, t),
@@ -128,7 +140,7 @@ export function getFilterFieldOptions(
       : []),
     {
       label: t("workspace.analysis.charts.measures"),
-      value: "measures",
+      value: FILTER_FIELD_GROUP.measures,
       // Only continuous aggregate measures (scores + averages) make sense as filters — you
       // threshold them (e.g. NPS score > 50, average sentiment > 0.5). Count measures are
       // excluded: filtering by a count is either a no-op here or redundant with a dimension
@@ -142,7 +154,7 @@ export function getFilterFieldOptions(
       ? [
           {
             label: t("workspace.analysis.charts.embedded_data"),
-            value: "embeddedData",
+            value: FILTER_FIELD_GROUP.embeddedData,
             // Each key under its own name, as collected (ENG-6893).
             options: dataset.embeddedFields.map((field) => ({
               value: field.name,
@@ -155,7 +167,7 @@ export function getFilterFieldOptions(
       ? [
           {
             label: t("workspace.analysis.charts.answer_to_question"),
-            value: "answerToQuestion",
+            value: FILTER_FIELD_GROUP.answerToQuestion,
             options: dataset.answerQuestions.map((question) => ({
               value: toAnswerBuilderField(question.id),
               label: question.label,

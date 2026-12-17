@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { TDatasetFieldsStatus } from "@/modules/ee/analysis/charts/hooks/chart-field-catalog-query";
+import type { TTopicFilterField } from "@/modules/ee/analysis/charts/lib/filter-conditions";
 import { listDashboardFilterFields } from "@/modules/ee/analysis/lib/api-client";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import { dashboardKeys } from "@/modules/ee/analysis/lib/query";
@@ -12,7 +13,7 @@ export type TDashboardEmbeddedFields = TDatasetFieldsStatus & {
   /** The keys that are numbers on this dashboard (`type: "number"`), by member. */
   numericFields: ReadonlySet<string>;
   /** The topic fields, listed when a chart's dataset has an active taxonomy (ENG-6990). */
-  topicFields: { name: string }[];
+  topicFields: TTopicFilterField[];
 };
 
 /** How long the app reuses a dashboard's filter fields; the server answers from its own cached key lists. */
@@ -20,12 +21,12 @@ const FILTER_FIELDS_STALE_MS = 5 * 60 * 1000;
 
 const NO_FIELDS: TEmbeddedChartField[] = [];
 const NO_NUMERIC_FIELDS: ReadonlySet<string> = new Set();
-const NO_TOPIC_FIELDS: { name: string }[] = [];
+const NO_TOPIC_FIELDS: TTopicFilterField[] = [];
 
 type TSelectedFields = {
   embeddedFields: TEmbeddedChartField[];
   numericFields: ReadonlySet<string>;
-  topicFields: { name: string }[];
+  topicFields: TTopicFilterField[];
 };
 
 /**

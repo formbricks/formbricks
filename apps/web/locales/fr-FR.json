@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "Surveille les tendances dans le temps.",
         "time_dimension_toggle_description_range_only": "Limiter ce graphique à une plage de dates, sans regroupement temporel.",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field} sélectionne toutes les réponses individuelles des réponses globales qui mentionnent un sujet. Pour filtrer les réponses individuelles, le sentiment et les émotions par sujet, utilise plutôt {suggestion}.",
+        "topic_hint_filter_use_response_field": "Une note est associée à la réponse globale, et non à la réponse individuelle qui mentionne le sujet. Filtrer une note par {field} ne donne donc aucun résultat. Utilise plutôt {suggestion} comme filtre.",
         "topic_hint_use_record_field": "{field} comptabilise toutes les réponses individuelles des réponses globales qui mentionnent un thème. Pour compter les réponses écrites ou comparer le sentiment et les émotions par thème, regroupe plutôt les données par {suggestion}.",
         "topic_hint_use_response_field": "Un score est associé à la réponse globale, et non à la réponse écrite qui porte sur le thème. Un score par {field} ne donne donc aucun résultat. Utilise plutôt {suggestion}.",
         "topic_value_unclassified": "Non classé",

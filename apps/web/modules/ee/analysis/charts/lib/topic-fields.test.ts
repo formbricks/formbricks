@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { FIELD_VALUE_LOOKUP_LIMIT } from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import {
-  TOPIC_VALUES_LOOKUP_LIMIT,
   findStaleTopicValues,
   getTopicPairingHints,
   getTopicValueGroups,
   splitTopicPath,
   toTopicFilterFields,
+  topicValuesToVerify,
 } from "./topic-fields";
 
 const TOPIC = "FeedbackRecords.topic";
@@ -98,22 +99,47 @@ describe("getTopicValueGroups", () => {
   });
 });
 
+describe("topicValuesToVerify", () => {
+  test("is empty while the list is unknown or whole: a missing value is then simply not current", () => {
+    expect(topicValuesToVerify(["Old"], undefined)).toEqual([]);
+    expect(topicValuesToVerify(["Old"], ["Billing"])).toEqual([]);
+  });
+
+  test("asks for the picked values a list cut at the lookup limit does not show", () => {
+    const capped = Array.from({ length: FIELD_VALUE_LOOKUP_LIMIT }, (_, i) => `Topic ${i}`);
+    expect(topicValuesToVerify(["Topic 3", "Beyond"], capped)).toEqual(["Beyond"]);
+  });
+});
+
 describe("findStaleTopicValues", () => {
+  const capped = Array.from({ length: FIELD_VALUE_LOOKUP_LIMIT }, (_, i) => `Topic ${i}`);
+
   test("flags a picked value the current taxonomy no longer has", () => {
-    expect(findStaleTopicValues(["Billing", "Old name"], ["Billing", "Pricing"])).toEqual(["Old name"]);
+    expect(findStaleTopicValues(["Billing", "Old name"], ["Billing", "Pricing"], new Map())).toEqual([
+      "Old name",
+    ]);
   });
 
   test("flags nothing when every picked value is current", () => {
-    expect(findStaleTopicValues(["Billing"], ["Billing"])).toEqual([]);
+    expect(findStaleTopicValues(["Billing"], ["Billing"], new Map())).toEqual([]);
   });
 
   test("flags nothing while the list is unknown", () => {
-    expect(findStaleTopicValues(["Billing"], undefined)).toEqual([]);
+    expect(findStaleTopicValues(["Billing"], undefined, new Map())).toEqual([]);
   });
 
-  test("flags nothing when the list was cut at the lookup limit, since the value may be beyond it", () => {
-    const capped = Array.from({ length: TOPIC_VALUES_LOOKUP_LIMIT }, (_, i) => `Topic ${i}`);
-    expect(findStaleTopicValues(["Missing"], capped)).toEqual([]);
+  test("in a long taxonomy, flags a value the search for it does not find", () => {
+    const verified = new Map([["Renamed", ["Renamed topic", "Topic 1"]]]);
+    expect(findStaleTopicValues(["Renamed"], capped, verified)).toEqual(["Renamed"]);
+  });
+
+  test("in a long taxonomy, keeps a value the search finds", () => {
+    const verified = new Map([["Beyond", ["Beyond", "Beyond two"]]]);
+    expect(findStaleTopicValues(["Beyond"], capped, verified)).toEqual([]);
+  });
+
+  test("in a long taxonomy, flags nothing until the search has answered", () => {
+    expect(findStaleTopicValues(["Beyond"], capped, new Map())).toEqual([]);
   });
 });
 

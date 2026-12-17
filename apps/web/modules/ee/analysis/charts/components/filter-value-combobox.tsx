@@ -1,11 +1,15 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { findStaleTopicValues, getTopicValueGroups } from "@/modules/ee/analysis/charts/lib/topic-fields";
-import { listChartFieldValues } from "@/modules/ee/analysis/lib/api-client";
+import { chartFieldValuesQuery } from "@/modules/ee/analysis/charts/hooks/chart-field-values-query";
+import {
+  findStaleTopicValues,
+  getTopicValueGroups,
+  topicValuesToVerify,
+} from "@/modules/ee/analysis/charts/lib/topic-fields";
 import { QUESTION_LABEL_DIMENSION_ID } from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import { isTopicDimensionId } from "@/modules/ee/analysis/lib/schema-definition";
 import { FieldTypeIcon } from "@/modules/ee/unify-feedback/lib/field-type-icons";
@@ -23,20 +27,16 @@ import { LoadingSpinner } from "@/modules/ui/components/loading-spinner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import { cn } from "@/modules/ui/lib/utils";
 
-interface FilterValueComboboxProps {
+/** One value, or (`multiple`) several: as `equals` on a topic field keeps the records of any of them. */
+type TFilterValueSelection =
+  | { multiple?: false; value: string; onChange: (value: string | null) => void }
+  | { multiple: true; values: readonly string[]; onChange: (values: string[]) => void };
+
+type FilterValueComboboxProps = {
   workspaceId: string;
   feedbackDirectoryId: string;
   dimension: string;
-  value: string;
-  onChange: (value: string | null) => void;
-  /**
-   * Picks several values, as `equals` on a topic field keeps the records of any of them (ENG-6990): the
-   * picks, and the whole new list on a change. `value` and `onChange` are then not used.
-   */
-  multiple?: { values: readonly string[]; onChange: (values: string[]) => void };
-}
-
-const VALUES_STALE_MS = 1000 * 60 * 5;
+} & TFilterValueSelection;
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -56,6 +56,11 @@ function useDebounce<T>(value: T, delay: number): T {
   return debouncedValue;
 }
 
+const getPickedValues = (selection: TFilterValueSelection): string[] => {
+  if (selection.multiple) return [...selection.values];
+  return selection.value ? [selection.value] : [];
+};
+
 /**
  * Pick-list for a filter value, backed by the distinct stored values of a low-cardinality
  * string dimension. Selecting a real stored value guarantees an exact match for the
@@ -71,29 +76,56 @@ function useDebounce<T>(value: T, delay: number): T {
  */
 export function FilterValueCombobox(props: Readonly<FilterValueComboboxProps>) {
   const { t } = useTranslation();
-  const { workspaceId, feedbackDirectoryId, dimension, value, multiple } = props;
+  const { workspaceId, feedbackDirectoryId, dimension } = props;
   const isTopicField = isTopicDimensionId(dimension);
-  const single = value ? [value] : [];
-  const picked = multiple ? [...multiple.values] : single;
+  const picked = getPickedValues(props);
 
-  // The whole list, unnarrowed by the search, is what a picked topic is checked against.
-  const { data: currentValues } = useQuery({
-    queryKey: ["dimensionValues", workspaceId, feedbackDirectoryId, dimension, ""],
-    queryFn: ({ signal }) =>
-      listChartFieldValues({ workspaceId, datasetId: feedbackDirectoryId, field: dimension, signal }),
-    enabled: isTopicField,
-    staleTime: VALUES_STALE_MS,
-  });
-  const staleValues = isTopicField
-    ? findStaleTopicValues(
-        picked,
-        currentValues?.map((item) => item.value)
-      )
-    : [];
+  // The whole first page, unnarrowed by the search, is what a picked topic is checked against.
+  const { data: currentValues } = useQuery(
+    chartFieldValuesQuery({
+      workspaceId,
+      datasetId: feedbackDirectoryId,
+      field: dimension,
+      enabled: isTopicField,
+    })
+  );
+  const current = currentValues?.map((item) => item.value);
+  // A long taxonomy's first page may not reach a picked topic: it is searched for by its own name.
+  const toVerify = isTopicField ? topicValuesToVerify(picked, current) : [];
+  const verified = useQueries({
+    queries: toVerify.map((value) =>
+      chartFieldValuesQuery({ workspaceId, datasetId: feedbackDirectoryId, field: dimension, search: value })
+    ),
+  }).map((result) => result.data?.map((item) => item.value));
+  const verifiedByValue = new Map(
+    toVerify.flatMap((value, index) => {
+      const found = verified[index];
+      return found ? [[value, found] as const] : [];
+    })
+  );
+  const staleValues = isTopicField ? findStaleTopicValues(picked, current, verifiedByValue) : [];
+  const onPick = (item: string) => {
+    if (!props.multiple) {
+      props.onChange(item);
+      return;
+    }
+    props.onChange(
+      props.values.includes(item) ? props.values.filter((value) => value !== item) : [...props.values, item]
+    );
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <FilterValuePicker {...props} picked={picked} staleValues={staleValues} />
+      <FilterValuePicker
+        workspaceId={workspaceId}
+        feedbackDirectoryId={feedbackDirectoryId}
+        dimension={dimension}
+        isTopicField={isTopicField}
+        picked={picked}
+        staleValues={staleValues}
+        onPick={onPick}
+        closesOnPick={!props.multiple}
+      />
       {staleValues.length > 0 && (
         <Alert variant="warning" alertRole="status">
           <AlertDescription>
@@ -109,11 +141,21 @@ function FilterValuePicker({
   workspaceId,
   feedbackDirectoryId,
   dimension,
-  onChange,
-  multiple,
+  isTopicField,
   picked,
   staleValues,
-}: Readonly<FilterValueComboboxProps & { picked: string[]; staleValues: string[] }>) {
+  onPick,
+  closesOnPick,
+}: Readonly<{
+  workspaceId: string;
+  feedbackDirectoryId: string;
+  dimension: string;
+  isTopicField: boolean;
+  picked: string[];
+  staleValues: string[];
+  onPick: (value: string) => void;
+  closesOnPick: boolean;
+}>) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -132,18 +174,14 @@ function FilterValuePicker({
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["dimensionValues", workspaceId, feedbackDirectoryId, dimension, debouncedSearch],
-    queryFn: ({ signal }) =>
-      listChartFieldValues({
-        workspaceId,
-        datasetId: feedbackDirectoryId,
-        field: dimension,
-        search: debouncedSearch || undefined,
-        signal,
-      }),
-    enabled: open,
+    ...chartFieldValuesQuery({
+      workspaceId,
+      datasetId: feedbackDirectoryId,
+      field: dimension,
+      search: debouncedSearch,
+      enabled: open,
+    }),
     placeholderData: keepPreviousData,
-    staleTime: 1000 * 60 * 5, // 5 minutes cache validity
   });
 
   // Reset the transient search term whenever the popover closes.
@@ -153,7 +191,7 @@ function FilterValuePicker({
   };
 
   // A topic field nests its subtopics under their topic; every other field is one flat list.
-  const valueGroups = isTopicDimensionId(dimension)
+  const valueGroups = isTopicField
     ? getTopicValueGroups(
         dimension,
         values.map((item) => item.value).filter((item) => !staleValues.includes(item))
@@ -162,14 +200,8 @@ function FilterValuePicker({
   const fieldTypeOf = new Map(values.map((item) => [item.value, item.fieldType]));
 
   const toggle = (item: string) => {
-    if (!multiple) {
-      onChange(item);
-      handleOpenChange(false);
-      return;
-    }
-    multiple.onChange(
-      multiple.values.includes(item) ? multiple.values.filter((v) => v !== item) : [...multiple.values, item]
-    );
+    onPick(item);
+    if (closesOnPick) handleOpenChange(false);
   };
   const triggerLabel = picked.join(", ");
 

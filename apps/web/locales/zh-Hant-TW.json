@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "監控隨時間變化的趨勢。",
         "time_dimension_toggle_description_range_only": "將此圖表限定於某個日期範圍，不依時間分組。",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field} 會比對提及某個主題的回覆中的所有答案。若要依主題篩選答案、情感傾向和情緒，請改用 {suggestion} 篩選。",
+        "topic_hint_filter_use_response_field": "分數屬於整份回覆，而不是包含該主題的個別答案，因此使用 {field} 篩選分數時，找不到任何結果。請改用 {suggestion} 篩選。",
         "topic_hint_use_record_field": "{field} 會計入提及某個主題的回覆中的每一則答案。若要依主題計算答案數量，或比較情感傾向和情緒，請改用 {suggestion} 分組。",
         "topic_hint_use_response_field": "分數屬於整份回覆，而非帶有主題的個別答案，因此依 {field} 查看分數會找不到結果。請改用 {suggestion}。",
         "topic_value_unclassified": "未分類",

@@ -442,6 +442,19 @@ describe("buildToolbarProperties: topic fields (ENG-6990)", () => {
     expect(topic?.loadOptions).toBeDefined();
   });
 
+  test("a topic's empty pick reads Unclassified, not (No value)", () => {
+    const properties = build([
+      { name: "FeedbackRecords.topic" },
+      { name: "FeedbackRecords.responseSubtopic" },
+    ]);
+    for (const id of ["FeedbackRecords.topic", "FeedbackRecords.responseSubtopic"]) {
+      expect(properties.find((property) => property.id === id)?.options?.[0]).toEqual({
+        value: NO_VALUE_PICK,
+        label: "workspace.analysis.charts.topic_value_unclassified",
+      });
+    }
+  });
+
   test("a response topic offers only is, is not set and is set", () => {
     const properties = build([{ name: "FeedbackRecords.responseTopic" }]);
     expect(properties.find(({ id }) => id === "FeedbackRecords.responseTopic")?.ruleOperators).toEqual(

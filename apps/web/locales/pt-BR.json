@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "Monitore tendências ao longo do tempo.",
         "time_dimension_toggle_description_range_only": "Delimite este gráfico a um intervalo de datas, sem agrupar por tempo.",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field} corresponde a todas as respostas individuais dos registros de resposta que mencionam um tópico. Para filtrar respostas individuais, sentimento e emoções por tópico, filtre por {suggestion}.",
+        "topic_hint_filter_use_response_field": "A pontuação está associada ao registro de resposta, não à resposta individual que contém o tópico. Por isso, filtrar uma pontuação por {field} não retorna resultados. Filtre por {suggestion}.",
         "topic_hint_use_record_field": "{field} conta todas as respostas individuais das respostas completas que mencionam um tópico. Para contar respostas individuais ou comparar sentimento e emoções por tópico, agrupe por {suggestion}.",
         "topic_hint_use_response_field": "A pontuação está associada à resposta completa, não à resposta individual que tem o tópico. Por isso, uma pontuação por {field} não retorna resultados. Use {suggestion}.",
         "topic_value_unclassified": "Sem classificação",

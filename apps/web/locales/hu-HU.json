@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "Időbeni trendek megfigyelése.",
         "time_dimension_toggle_description_range_only": "A diagram hatókörének korlátozása egy dátumtartományra, idő szerinti csoportosítás nélkül.",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "A(z) {field} mező az adott témát említő kitöltések valamennyi válaszát kiválasztja. A válaszok, a hangvétel és az érzelmek téma szerinti szűréséhez kérjük, ehelyett a(z) {suggestion} mező alapján szűrjön.",
+        "topic_hint_filter_use_response_field": "A pontszám a kitöltéshez tartozik, nem pedig a témát tartalmazó válaszhoz, ezért a(z) {field} mező alapján szűrt pontszám nem ad találatot. Kérjük, ehelyett a(z) {suggestion} mező alapján szűrjön.",
         "topic_hint_use_record_field": "A(z) {field} minden választ beleszámít azokból a kitöltésekből, amelyek megemlítenek egy témát. A válaszok témánkénti megszámlálásához, illetve a hangulat és az érzelmek témánkénti összehasonlításához kérjük, ehelyett a(z) {suggestion} mező szerint csoportosítson.",
         "topic_hint_use_response_field": "A pontszám a kitöltéshez tartozik, nem pedig a témával rendelkező válaszhoz, ezért a(z) {field} szerinti pontszám nem ad eredményt. Kérjük, ehelyett a(z) {suggestion} mezőt használja.",
         "topic_value_unclassified": "Besorolatlan",

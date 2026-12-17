@@ -23,6 +23,7 @@ import {
 import { getDatasetChartFields } from "@/modules/ee/analysis/lib/dataset-chart-fields";
 import { getDatasetTopics } from "@/modules/ee/analysis/lib/dataset-topics";
 import {
+  FIELD_VALUE_LOOKUP_LIMIT,
   buildDimensionValueQuery,
   collectDimensionValues,
 } from "@/modules/ee/analysis/lib/dimension-value-lookup";
@@ -119,12 +120,6 @@ export async function getV3ChartFieldCatalog({
     return mapV3ThrownError(error, { log, requestId, instance, operation: "charts.fields" });
   }
 }
-
-/**
- * Most distinct values a lookup returns. A pick-list, not an export: a field with more values is
- * narrowed server-side with `search`.
- */
-export const FIELD_VALUE_LOOKUP_LIMIT = 100;
 
 /**
  * A topic field's values (ENG-6989): the dataset's current topic labels, from its active taxonomy rather

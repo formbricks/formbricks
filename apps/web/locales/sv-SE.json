@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "Övervaka trender över tid.",
         "time_dimension_toggle_description_range_only": "Begränsa det här diagrammet till ett datumintervall, utan att gruppera efter tid.",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field} matchar alla svar i de svarsposter som nämner ett ämne. Om du vill filtrera svar, sentiment och känslor efter ämne ska du filtrera på {suggestion} i stället.",
+        "topic_hint_filter_use_response_field": "Ett poängvärde hör till svarsposten, inte till det svar som innehåller ämnet. Därför ger filtrering av poängvärden med {field} inga träffar. Filtrera på {suggestion} i stället.",
         "topic_hint_use_record_field": "{field} räknar alla svar i de enkätsvar som nämner ett ämne. Om du vill räkna svar eller jämföra sentiment och känslor per ämne ska du gruppera efter {suggestion} i stället.",
         "topic_hint_use_response_field": "En poäng hör till enkätsvaret, inte till det enskilda svar som har ämnet, så en poäng uppdelad efter {field} ger inga resultat. Använd {suggestion} i stället.",
         "topic_value_unclassified": "Oklassificerat",

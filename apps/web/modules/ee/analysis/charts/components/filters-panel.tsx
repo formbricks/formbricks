@@ -149,12 +149,9 @@ export function FiltersPanel({
         workspaceId={topicWorkspaceId}
         feedbackDirectoryId={topicDatasetId}
         dimension={condition.leftOperand.value}
-        value=""
-        onChange={() => {}}
-        multiple={{
-          values: pickedValues,
-          onChange: (values) => updateRow(condition.id, { values: values.length > 0 ? values : null }),
-        }}
+        multiple
+        values={pickedValues}
+        onChange={(values) => updateRow(condition.id, { values: values.length > 0 ? values : null })}
       />
     );
   };
@@ -333,6 +330,7 @@ export function FiltersPanel({
       />
       <div className="mt-2 space-y-2 empty:hidden">
         <TopicPairingHints
+          context="filters"
           hints={getTopicPairingHints(selectedMeasures, collectFilterFieldIds(shownFilters))}
         />
       </div>

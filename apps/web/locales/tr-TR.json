@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "Zaman içindeki eğilimleri izle.",
         "time_dimension_toggle_description_range_only": "Bu grafiği zamana göre gruplamadan bir tarih aralığıyla kapsamlandır.",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field}, bir konudan bahseden yanıtların içindeki tüm cevaplarla eşleşir. Cevapları, duygu eğilimini ve duyguları konuya göre filtrelemek için bunun yerine {suggestion} alanını kullan.",
+        "topic_hint_filter_use_response_field": "Puan, konuyu içeren cevaba değil, yanıtın tamamına aittir. Bu yüzden {field} alanına göre filtrelenen bir puan için sonuç bulunamaz. Bunun yerine {suggestion} alanına göre filtrele.",
         "topic_hint_use_record_field": "{field}, bir konudan bahseden yanıtlardaki tüm cevapları sayar. Cevapları saymak veya duygu durumunu ve duyguları konuya göre karşılaştırmak için bunun yerine {suggestion} alanına göre gruplandır.",
         "topic_hint_use_response_field": "Puan, konuyu içeren cevaba değil, yanıta aittir. Bu nedenle {field} alanına göre puan aramak sonuç vermez. Bunun yerine {suggestion} kullan.",
         "topic_value_unclassified": "Sınıflandırılmamış",

@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "Monitorizează tendințele în timp.",
         "time_dimension_toggle_description_range_only": "Limitează acest grafic la un interval de date, fără grupare pe timp.",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field} include toate răspunsurile individuale din formularele completate care menționează un subiect. Pentru a filtra răspunsurile individuale, sentimentul și emoțiile după subiect, filtrează după {suggestion}.",
+        "topic_hint_filter_use_response_field": "Scorul este asociat formularului completat, nu răspunsului individual care conține subiectul, așa că filtrarea unui scor după {field} nu găsește nimic. Filtrează după {suggestion}.",
         "topic_hint_use_record_field": "{field} numără fiecare răspuns din răspunsurile la sondaj care menționează o temă. Pentru a număra răspunsurile sau a compara sentimentul și emoțiile în funcție de temă, grupează în schimb după {suggestion}.",
         "topic_hint_use_response_field": "Scorul este asociat răspunsului la sondaj, nu răspunsului care are tema, așa că gruparea scorului după {field} nu returnează nimic. Folosește în schimb {suggestion}.",
         "topic_value_unclassified": "Neclasificat",

@@ -2377,6 +2377,8 @@
         "time_dimension_toggle_description": "Monitor trends over time.",
         "time_dimension_toggle_description_range_only": "Scope this chart to a date range, without grouping by time.",
         "tooltip_response_base": "n = {count}",
+        "topic_hint_filter_use_record_field": "{field} matches every answer of the responses that mention a topic. To filter answers, sentiment and emotions by topic, filter by {suggestion} instead.",
+        "topic_hint_filter_use_response_field": "A score sits on the response, not on the answer that has the topic, so a score filtered by {field} finds nothing. Filter by {suggestion} instead.",
         "topic_hint_use_record_field": "{field} counts every answer of the responses that mention a topic. To count answers or compare sentiment and emotions by topic, group by {suggestion} instead.",
         "topic_hint_use_response_field": "A score sits on the response, not on the answer that has the topic, so a score by {field} finds nothing. Use {suggestion} instead.",
         "topic_value_unclassified": "Unclassified",
