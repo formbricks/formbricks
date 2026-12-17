@@ -66,13 +66,13 @@ describe("Health Checks", () => {
 
       const result = await checkDatabaseHealth();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([
-          { field: "main_database", issue: "Database health check failed" },
-        ]);
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "internal_server_error",
+          details: [{ field: "main_database", issue: "Database health check failed" }],
+        },
+      });
     });
 
     test("should handle different types of database errors", async () => {
@@ -81,13 +81,13 @@ describe("Health Checks", () => {
 
       const result = await checkDatabaseHealth();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([
-          { field: "main_database", issue: "Database health check failed" },
-        ]);
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "internal_server_error",
+          details: [{ field: "main_database", issue: "Database health check failed" }],
+        },
+      });
     });
   });
 
@@ -109,13 +109,13 @@ describe("Health Checks", () => {
 
       const result = await checkCacheHealth();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([
-          { field: "cache_database", issue: "Cache service not available" },
-        ]);
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "internal_server_error",
+          details: [{ field: "cache_database", issue: "Cache service not available" }],
+        },
+      });
     });
 
     test("should return unhealthy when Redis is not available", async () => {
@@ -124,11 +124,13 @@ describe("Health Checks", () => {
 
       const result = await checkCacheHealth();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([{ field: "cache_database", issue: "Redis not available" }]);
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "internal_server_error",
+          details: [{ field: "cache_database", issue: "Redis not available" }],
+        },
+      });
       expect(mockCacheService.isRedisAvailable).toHaveBeenCalled();
     });
 
@@ -139,13 +141,13 @@ describe("Health Checks", () => {
 
       const result = await checkCacheHealth();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([
-          { field: "cache_database", issue: "Redis health check failed" },
-        ]);
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "internal_server_error",
+          details: [{ field: "cache_database", issue: "Redis health check failed" }],
+        },
+      });
     });
 
     test("should handle cache service initialization exceptions", async () => {
@@ -154,13 +156,13 @@ describe("Health Checks", () => {
 
       const result = await checkCacheHealth();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([
-          { field: "cache_database", issue: "Redis health check failed" },
-        ]);
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "internal_server_error",
+          details: [{ field: "cache_database", issue: "Redis health check failed" }],
+        },
+      });
     });
 
     test("should verify isRedisAvailable is called asynchronously", async () => {
@@ -275,11 +277,13 @@ describe("Health Checks", () => {
 
       const result = await performHealthChecks();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([{ field: "health", issue: "Failed to perform health checks" }]);
-      }
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "internal_server_error",
+          details: [{ field: "health", issue: "Failed to perform health checks" }],
+        },
+      });
 
       // Restore original Promise.all
       Promise.all = originalPromiseAll;

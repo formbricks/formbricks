@@ -15,20 +15,14 @@ describe("Tests for getWorkspaceId", () => {
     vi.mocked(fetchWorkspaceId).mockResolvedValue(ok({ workspaceId: "ws-id" }));
 
     const result = await getWorkspaceId("survey-id", false);
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({ workspaceId: "ws-id" });
-    }
+    expect(result).toEqual({ ok: true, data: { workspaceId: "ws-id" } });
   });
 
   test("should return workspaceId for responseId", async () => {
     vi.mocked(fetchWorkspaceId).mockResolvedValue(ok({ workspaceId: "ws-id" }));
 
     const result = await getWorkspaceId("response-id", true);
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({ workspaceId: "ws-id" });
-    }
+    expect(result).toEqual({ ok: true, data: { workspaceId: "ws-id" } });
   });
 
   test("should return error if fetchWorkspaceId fails", async () => {
@@ -37,10 +31,7 @@ describe("Tests for getWorkspaceId", () => {
     );
 
     const result = await getWorkspaceId("invalid-id", true);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.type).toBe("not_found");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "not_found" } });
   });
 });
 
@@ -63,13 +54,13 @@ describe("getWorkspaceIdFromSurveyIds", () => {
       data: [wsId1, wsId2],
     });
     const result = await getWorkspaceIdFromSurveyIds(["survey1", "survey2"]);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
+    expect(result).toEqual({
+      ok: false,
+      error: {
         type: "bad_request",
         details: [{ field: "surveyIds", issue: "not all surveys are in the same workspace" }],
-      });
-    }
+      },
+    });
   });
 
   test("returns error when API call fails", async () => {

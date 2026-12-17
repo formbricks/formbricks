@@ -383,7 +383,7 @@ export default defineConfig(
             // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
             // anything (ENG-7405). On for every test outside modules/ (ENG-7984, ENG-7985, ENG-7986), except
             // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). The rest of
-            // modules/ is ENG-7987 to ENG-7989 and ENG-7992.
+            // modules/ is covered in stages below.
             files: TEST_FILES,
             excludeFiles: [
               "modules/**",
@@ -392,8 +392,12 @@ export default defineConfig(
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
-            // The same rule for the tests in modules/auth and modules/brand-kits (ENG-7986).
-            files: TEST_FILES.map((pattern) => `modules/{auth,brand-kits}/${pattern}`),
+            // Module tests (ENG-7986, ENG-7992). Two API directories still have 61 conditional assertions.
+            files: TEST_FILES.map(
+              (pattern) =>
+                `modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,response-pipeline,settings,setup,show-conditions,storage,survey-invites,traefik-auth,ui,workspaces}/${pattern}`
+            ),
+            excludeFiles: ["modules/api/v2/{organizations,roles}/**"],
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {

@@ -7,8 +7,8 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
  * the tests under `app/api/v3/` and `app/api/internal/`, except six tests directly in
  * `app/api/v3/surveys/` that still have a backlog (ENG-8249). ENG-7985 turns it on for the rest of
  * `app/`, `integration/`, `scripts/`, `lingodotdev/` and the root-level tests. ENG-7986 turns it on for
- * `lib/`, `modules/auth/` and `modules/brand-kits/`; the rest of `modules/` is still to do. An `expect` inside a `catch` or an `if` can be skipped, so the test passes without
- * asserting anything.
+ * `lib/`, `modules/auth/` and `modules/brand-kits/`; ENG-7992 extends this to more modules below.
+ * An `expect` inside a `catch` or an `if` can be skipped, so the test passes without asserting anything.
  */
 
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
@@ -57,6 +57,27 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
     file: "modules/brand-kits/lib/no-conditional-expect.test.ts",
     severity: "error",
   },
+  "modules/api/v2/management": {
+    file: "modules/api/v2/management/lib/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "modules/api/v2/organizations (backlog)": {
+    file: "modules/api/v2/organizations/users/no-conditional-expect.test.ts",
+    severity: undefined,
+  },
+  "modules/api/v2/roles (backlog)": {
+    file: "modules/api/v2/roles/lib/no-conditional-expect.test.ts",
+    severity: undefined,
+  },
+  "modules/survey-invites": {
+    file: "modules/survey-invites/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "modules/workspaces": {
+    file: "modules/workspaces/settings/lib/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "modules/api source file": { file: "modules/api/lib/no-conditional-expect.ts", severity: undefined },
   "modules (not yet)": { file: "modules/survey/no-conditional-expect.test.ts", severity: undefined },
   "modules, a name that starts with auth (not yet)": {
     file: "modules/authorization/no-conditional-expect.test.ts",
