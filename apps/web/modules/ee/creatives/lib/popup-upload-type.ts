@@ -21,8 +21,9 @@ import { getAddedPopupUploads } from "./popup-write-rules";
  */
 
 /**
- * The largest file a Pop-up shows. The editor's file input counts a megabyte as 1,000,000 bytes, so the
- * server does too: a file the editor takes is never refused here, and the reason's "5 MB" means the same.
+ * The largest file a Pop-up shows. The editor's file input counts a megabyte as 1,000,000 bytes
+ * (`isOverFileSizeLimit`), so the server does too: a file the editor takes is never refused here, and the
+ * reason's "5 MB" means the same.
  */
 export const POPUP_MAX_IMAGE_BYTES = POPUP_MAX_IMAGE_SIZE_MB * 1_000_000;
 
@@ -31,10 +32,13 @@ const UPLOAD_READ_TIMEOUT_MS = 2000;
 /** Files read at once: a Pop-up can add up to 110, and each read holds a storage connection. */
 const UPLOAD_READ_CONCURRENCY = 4;
 
-/** Storage could not be asked about a file (failing, or too slow): the write fails, nothing is refused. */
+/**
+ * Storage could not be asked about a file (failing, or too slow): the write fails, nothing is refused.
+ * `code` is storage's error code, or `timeout`: safe to log, unlike a message.
+ */
 export class PopupUploadReadError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(readonly code: string) {
+    super(`Storage could not read the upload (${code})`);
     this.name = "PopupUploadReadError";
   }
 }
@@ -58,7 +62,7 @@ const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Arra
   const stream = await getFileStreamForDownload(fileName, file.storageId, file.accessType);
   if (!stream.ok) {
     if (stream.error.code === StorageErrorCode.FileNotFoundError) return null;
-    throw new PopupUploadReadError(`Storage could not read the upload (${stream.error.code})`);
+    throw new PopupUploadReadError(stream.error.code);
   }
   const reader = stream.data.body.getReader();
   const sizeKnown = stream.data.contentLength > 0;
@@ -74,7 +78,7 @@ const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Arra
   try {
     while (sizeKnown ? length < IMAGE_SIGNATURE_BYTES : total <= POPUP_MAX_IMAGE_BYTES) {
       const { done, value } = await reader.read();
-      if (signal.aborted) throw new PopupUploadReadError("Reading the upload timed out");
+      if (signal.aborted) throw new PopupUploadReadError("timeout");
       if (done) break;
       const part = value.subarray(0, IMAGE_SIGNATURE_BYTES - length);
       head.set(part, length);
@@ -97,7 +101,7 @@ type TUploadVerdict = "image" | "missing" | "wrongType" | "tooLarge";
 const readUploadVerdict = async (url: string): Promise<TUploadVerdict> => {
   const signal = AbortSignal.timeout(UPLOAD_READ_TIMEOUT_MS);
   const timedOut = new Promise<never>((_resolve, reject) => {
-    signal.addEventListener("abort", () => reject(new PopupUploadReadError("Reading the upload timed out")), {
+    signal.addEventListener("abort", () => reject(new PopupUploadReadError("timeout")), {
       once: true,
     });
   });

@@ -55,6 +55,17 @@ describe("createSurveyDisplay: the focus after a survey a press opened", () => {
     expect(deepActive()).toBe(button);
   });
 
+  test("goes back to the pressed creative when SDK Core takes the survey off (logout) too", async () => {
+    const { button } = pressCreative();
+    const display = createSurveyDisplay(vi.fn());
+    await display.show("show-1", props(true));
+
+    display.close("show-1");
+
+    expect(document.getElementById("survey")).toBeNull();
+    expect(deepActive()).toBe(button);
+  });
+
   test("stays on the body when the pressed creative is gone (a Banner dismissed by the press)", async () => {
     const { host } = pressCreative();
     await createSurveyDisplay(vi.fn()).show("show-1", props(true));

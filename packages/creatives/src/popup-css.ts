@@ -36,6 +36,9 @@ const DISMISS_SIZE = { desktop: 32, phone: 44 } as const;
  */
 export const getDismissInset = (radius: number): number => Math.max(12, Math.ceil(radius * 0.3));
 
+/** The dialog's drop shadow. */
+const DIALOG_SHADOW = "0 25px 50px -12px #0004";
+
 /** The share of a Section's width that content set to sit left or right takes on desktop. */
 const SIDE_CONTENT_SHARE = 0.6;
 
@@ -192,11 +195,11 @@ export const popupCss = (
   const inset = getDismissInset(frame.borderRadius);
   // The X takes the frame's colours, so it shows on a photo too; focus rings take the frame's text colour.
   // The box that scrolls also gets a ring around the dialog, in the frame's two colours, which shows
-  // whatever Section sits under its own ring.
+  // whatever Section sits under its own ring; the dialog keeps its drop shadow.
   const frameCss = (scope: string, colors: TCreativeColors): string =>
     `${scope}{${colorsCss(colors)}}${scope} ${root}-dismiss{background:${colors.backgroundColor};color:${colors.textColor}}` +
     `${scope} :focus-visible{outline-color:${colors.textColor}}` +
-    `${scope}:has(>div:focus-visible){box-shadow:0 0 0 2px ${colors.backgroundColor},0 0 0 4px ${colors.textColor}}`;
+    `${scope}:has(>div:focus-visible){box-shadow:0 0 0 2px ${colors.backgroundColor},0 0 0 4px ${colors.textColor},${DIALOG_SHADOW}}`;
   const deviceRules =
     device === undefined
       ? `${deviceCss(view, false, true)}@media ${CREATIVE_PHONE_MEDIA}{${deviceCss(view, true, true)}}`
@@ -221,7 +224,7 @@ export const popupCss = (
       `.fb-creative-layer[data-anchored]{align-items:flex-start}` +
       `.fb-creative-backdrop{position:absolute;inset:0;background:${style.overlay ?? "transparent"}}` +
       // The dialog never outgrows the layer: it scrolls inside, and the X stays put above what scrolls.
-      `${root}{all:initial;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:${width}px;max-width:100%;max-height:100%;overflow:hidden;border-radius:${frame.borderRadius}px;box-shadow:0 25px 50px -12px #0004;font-family:${style.pageFont ? "inherit" : SURVEY_FONT};font-size:${text.fontSize}px;line-height:1.5;pointer-events:auto;outline:none}` +
+      `${root}{all:initial;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:${width}px;max-width:100%;max-height:100%;overflow:hidden;border-radius:${frame.borderRadius}px;box-shadow:${DIALOG_SHADOW};font-family:${style.pageFont ? "inherit" : SURVEY_FONT};font-size:${text.fontSize}px;line-height:1.5;pointer-events:auto;outline:none}` +
       `${root} :focus-visible{outline:2px solid;outline-offset:2px}` +
       frameCss(root, frame.light) +
       frameCss(`${root}[data-appearance=dark]`, frame.dark) +

@@ -82,17 +82,25 @@ const createElement = <K extends keyof HTMLElementTagNameMap>(
   return element;
 };
 
+/** What a failed image can leave empty: its content, then its Section. */
+const EMPTIED = `.${POPUP_ROOT_CLASS}-content,.${POPUP_ROOT_CLASS}-section`;
+
 /**
  * An image. One that fails to load (a file deleted after publishing, a CDN error) is taken off, so no
- * broken-image box or alt text is left behind, and so is content it leaves empty, with its spacing; a
- * Section photo leaves its frame colour.
+ * broken-image box or alt text is left behind, and so is content it leaves empty, with its spacing, and a
+ * Section left with nothing to show: the next Section then is the first or last one, and keeps clear of
+ * the X and the rounded corners. A Section photo leaves its frame colour.
  */
 const drawImage = (doc: Document, url: string, alt: string, className?: string): HTMLImageElement => {
   const image = createElement(doc, "img", className);
   image.onerror = () => {
-    const content = image.parentElement;
+    let emptied = image.parentElement;
     image.remove();
-    if (content?.childElementCount === 0) content.remove();
+    while (emptied?.childElementCount === 0 && emptied.matches(EMPTIED)) {
+      const parent: HTMLElement | null = emptied.parentElement;
+      emptied.remove();
+      emptied = parent;
+    }
   };
   image.src = url;
   image.alt = alt;
@@ -285,7 +293,20 @@ export const renderPopup = (view: TPopupView, options: TRenderPopupOptions): TPo
     for (const element of [layer, dialog, ...Array.from(body.children)]) observer?.observe(element);
   };
   watch();
-  body.addEventListener("scroll", () => markOverflow(body), { passive: true });
+  // Scrolling marks the box once a frame at most: the cue reads the layout to find the Section at its edge.
+  let frame = 0;
+  const onScroll = (): void => {
+    const win = doc.defaultView;
+    if (!win) {
+      markOverflow(body);
+      return;
+    }
+    frame ||= win.requestAnimationFrame(() => {
+      frame = 0;
+      markOverflow(body);
+    });
+  };
+  body.addEventListener("scroll", onScroll, { passive: true });
   const takeOff = (): void => {
     observer?.disconnect();
     host.remove();

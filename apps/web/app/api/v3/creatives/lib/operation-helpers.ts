@@ -188,7 +188,10 @@ export const mapWriteError = (
   }
   if (error instanceof PopupUploadReadError) {
     // A storage outage is a server fault, not the request's: v3 answers 502 for it (`problem-response.ts`).
-    log.error({ ...loggableError(error), statusCode: 502 }, "Creative uploads could not be read");
+    log.error(
+      { ...loggableError(error), storageErrorCode: error.code, statusCode: 502 },
+      "Creative uploads could not be read"
+    );
     return problemBadGateway(
       requestId,
       "Storage could not be reached to check the Pop-up's images. Try again shortly.",

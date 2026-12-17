@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getFileStreamForDownload } from "@/modules/storage/service";
+import { isOverFileSizeLimit } from "@/modules/ui/components/file-input/lib/file-size";
 import type { TCreativeState } from "./creative";
+import { POPUP_MAX_IMAGE_SIZE_MB } from "./popup-limits";
 import { POPUP_MAX_IMAGE_BYTES, checkAddedPopupUploads } from "./popup-upload-type";
 
 const { WORKSPACE_ID, UPLOAD_URL } = vi.hoisted(() => {
@@ -46,8 +48,9 @@ beforeEach(() => {
 });
 
 describe("checkAddedPopupUploads: the 5 MB limit", () => {
-  test("counts a megabyte as 1,000,000 bytes, as the editor's file input does", () => {
-    expect(POPUP_MAX_IMAGE_BYTES).toBe(5_000_000);
+  test("takes exactly what the editor's file input takes, so a change to either is caught", () => {
+    expect(isOverFileSizeLimit(POPUP_MAX_IMAGE_BYTES, POPUP_MAX_IMAGE_SIZE_MB)).toBe(false);
+    expect(isOverFileSizeLimit(POPUP_MAX_IMAGE_BYTES + 1, POPUP_MAX_IMAGE_SIZE_MB)).toBe(true);
   });
 
   test("takes a file of exactly the limit and refuses one byte more, by the size storage gives", async () => {

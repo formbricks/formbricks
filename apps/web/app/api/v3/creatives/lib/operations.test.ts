@@ -2090,7 +2090,11 @@ describe("Pop-ups", () => {
     expect(await readBody(failing)).toMatchObject({ code: "bad_gateway" });
     // A server fault, logged at error by name and frames, never by message (CODING_STANDARDS "Errors").
     expect(mockLog.error).toHaveBeenCalledWith(
-      expect.objectContaining({ statusCode: 502, errName: "PopupUploadReadError" }),
+      expect.objectContaining({
+        statusCode: 502,
+        errName: "PopupUploadReadError",
+        storageErrorCode: StorageErrorCode.Unknown,
+      }),
       "Creative uploads could not be read"
     );
     expect(JSON.stringify(mockLog.error.mock.calls)).not.toContain("Storage could not read the upload");

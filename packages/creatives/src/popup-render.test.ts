@@ -4,6 +4,8 @@ import { draw, mountSurvey, press, removeDrawn, withItems } from "./__fixtures__
 import { POPUP_CLASS_NAMES, getAnchoredTop } from "./popup-render";
 import type { TPopupItemView } from "./types";
 
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
 /**
  * The Pop-up's DOM contract: what a visitor's browser, a screen reader and the shell rely on. jsdom
  * follows `.focus()` calls and dispatched keys, but it lays nothing out and moves no focus on Tab by
@@ -102,16 +104,27 @@ describe("renderPopup", () => {
 
   test("takes off an image that fails to load, leaving no broken box or alt text; a photo leaves its Section", () => {
     const { shadow } = draw(
-      withItems({ id: "1", type: "image", url: "https://app.test/gone.png", width: "full", alt: "A photo" })
+      popupView({
+        sections: [
+          section({
+            background: { type: "photo", url: "https://app.test/header.jpg" },
+            items: [{ id: "1", type: "headline", text: "Hello" }],
+          }),
+          section({
+            items: [
+              { id: "2", type: "image", url: "https://app.test/gone.png", width: "full", alt: "A photo" },
+              { id: "3", type: "headline", text: "Below" },
+            ],
+          }),
+        ],
+      })
     );
     const header = shadow.querySelector(".fb-creative-popup-section");
-    const photo = header?.querySelector("img");
-    const image = shadow.querySelector(".fb-creative-popup-image");
 
-    photo?.dispatchEvent(new Event("error"));
-    image?.dispatchEvent(new Event("error"));
+    for (const image of Array.from(shadow.querySelectorAll("img"))) image.dispatchEvent(new Event("error"));
 
     expect(shadow.querySelectorAll("img")).toHaveLength(0);
+    expect(shadow.textContent).not.toContain("A photo");
     expect(header?.isConnected).toBe(true);
   });
 
@@ -135,8 +148,49 @@ describe("renderPopup", () => {
 
     for (const image of Array.from(shadow.querySelectorAll("img"))) image.dispatchEvent(new Event("error"));
 
-    expect(onlyImage.querySelector(".fb-creative-popup-content")).toBeNull();
+    // A Section left with nothing to show goes, so the next one is the first and keeps clear of the X.
+    expect(onlyImage.isConnected).toBe(false);
     expect(withHeadline.querySelector(".fb-creative-popup-content")?.textContent).toBe("Still here");
+    expect(withHeadline.matches(".fb-creative-popup-section:first-child")).toBe(true);
+  });
+
+  test("a failed image in the last Section leaves the corner inset to the Section before it", () => {
+    const { shadow } = draw(
+      popupView({
+        sections: [
+          section({ items: [{ id: "1", type: "headline", text: "Hello" }] }),
+          section({
+            items: [{ id: "2", type: "image", url: "https://app.test/a.png", width: "full", alt: "" }],
+          }),
+        ],
+      })
+    );
+    const [first] = Array.from(shadow.querySelectorAll(".fb-creative-popup-section"));
+
+    shadow.querySelector("img")?.dispatchEvent(new Event("error"));
+
+    expect(first.matches(".fb-creative-popup-section:last-child")).toBe(true);
+  });
+
+  test("a Section photo that fails keeps its Section, with its frame colour, though its content is gone", () => {
+    const { shadow } = draw(
+      popupView({
+        sections: [
+          section({
+            background: { type: "photo", url: "https://app.test/photo.jpg" },
+            items: [{ id: "1", type: "image", url: "https://app.test/a.png", width: "full", alt: "" }],
+          }),
+        ],
+      })
+    );
+    const photoSection = shadow.querySelector(".fb-creative-popup-section");
+
+    shadow.querySelector(".fb-creative-popup-image")?.dispatchEvent(new Event("error"));
+    expect(photoSection?.isConnected).toBe(true);
+    shadow.querySelector("img")?.dispatchEvent(new Event("error"));
+    // Nothing left to show at all: the Section goes, never the box that scrolls.
+    expect(photoSection?.isConnected).toBe(false);
+    expect(shadow.querySelector(".fb-creative-popup")?.lastElementChild?.localName).toBe("div");
   });
 
   test("marks Sections without a background, so two in a row share the space between them", () => {
@@ -267,7 +321,7 @@ describe("renderPopup", () => {
       expect(dialog.hasAttribute("aria-labelledby")).toBe(false);
     });
 
-    test("names the box that scrolls as the dialog only while it overflows, so the name isn't read twice", () => {
+    test("names the box that scrolls as the dialog only while it overflows, so the name isn't read twice", async () => {
       const named = draw(withItems({ id: "1", type: "headline", text: "First" }));
       const box = named.dialog.lastElementChild as HTMLElement;
       expect(box.hasAttribute("role")).toBe(false);
@@ -277,6 +331,8 @@ describe("renderPopup", () => {
       Object.defineProperty(box, "clientHeight", { configurable: true, value: 400 });
       Object.defineProperty(box, "scrollHeight", { configurable: true, value: 1200 });
       box.dispatchEvent(new Event("scroll"));
+      // Marked on the next frame, once per frame however often it scrolls.
+      await nextFrame();
       expect(box.getAttribute("role")).toBe("group");
       expect(box.getAttribute("aria-labelledby")).toBe(named.dialog.getAttribute("aria-labelledby"));
       expect(box.hasAttribute("data-more")).toBe(true);
@@ -288,11 +344,13 @@ describe("renderPopup", () => {
       Object.defineProperty(unnamedBox, "clientHeight", { configurable: true, value: 400 });
       Object.defineProperty(unnamedBox, "scrollHeight", { configurable: true, value: 1200 });
       unnamedBox.dispatchEvent(new Event("scroll"));
+      await nextFrame();
       expect(unnamedBox.getAttribute("aria-label")).toBe("Sign up for reminders");
 
       // Scrolled to the end: no more below, still a named stop.
       Object.defineProperty(unnamedBox, "scrollTop", { configurable: true, value: 800 });
       unnamedBox.dispatchEvent(new Event("scroll"));
+      await nextFrame();
       expect(unnamedBox.hasAttribute("data-more")).toBe(false);
       expect(unnamedBox.style.getPropertyValue("--fb-more")).toBe("");
       expect(unnamedBox.getAttribute("role")).toBe("group");

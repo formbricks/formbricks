@@ -153,10 +153,10 @@ describe("renderPopup: look", () => {
     // ring of its own around itself in the frame's two colours, which shows whatever Section is under it.
     expect(css).toContain(".fb-creative-popup>div:focus-visible{outline-offset:-2px}");
     expect(css).toContain(
-      ".fb-creative-popup:has(>div:focus-visible){box-shadow:0 0 0 2px #fefefe,0 0 0 4px #0f172a}"
+      ".fb-creative-popup:has(>div:focus-visible){box-shadow:0 0 0 2px #fefefe,0 0 0 4px #0f172a,0 25px 50px -12px #0004}"
     );
     expect(css).toContain(
-      ".fb-creative-popup[data-appearance=dark]:has(>div:focus-visible){box-shadow:0 0 0 2px #0b1120,0 0 0 4px #f8fafc}"
+      ".fb-creative-popup[data-appearance=dark]:has(>div:focus-visible){box-shadow:0 0 0 2px #0b1120,0 0 0 4px #f8fafc,0 25px 50px -12px #0004}"
     );
     // The cue that more is below takes the colour `markOverflow` reads from the Section at the edge.
     expect(css).toContain("color-mix(in srgb,var(--fb-more,currentColor) 25%,#0000)");

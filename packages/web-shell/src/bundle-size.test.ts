@@ -106,8 +106,11 @@ const WEB_SHELL_MAX_GZIP_BYTES = 36_900;
  * Raised to 5,500 by the third QA round's fixes (5,452 B gz, same margin, to the next 100): the cue that
  * more is below in the colour of the Section at the edge, a ring around the dialog for the box that
  * scrolls, content a failed image leaves empty taken off, and the image widths the editor shares.
+ * Raised to 5,600 by the fourth review round (5,547 B gz, same margin, to the next 100): a Section a failed
+ * image leaves empty goes too, so the next one keeps clear of the X; the scroll cue's layout read once per
+ * frame; the drop shadow kept under the focus ring.
  */
-const POPUP_DRAWING_MAX_GZIP_BYTES = 5_500;
+const POPUP_DRAWING_MAX_GZIP_BYTES = 5_600;
 
 /** A class only the Pop-up's stylesheet writes: the shell itself must not carry it. */
 const POPUP_DRAWING_MARKER = "fb-creative-popup-fade";
