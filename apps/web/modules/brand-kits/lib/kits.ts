@@ -589,10 +589,11 @@ const moveUsesToReplacement = async (
 
 /**
  * Delete a kit, and answer what it was; its images filed under it go too. A kit nothing uses is deleted
- * as is. A kit used by a survey, a workflow (ADR 0097) or as a Workspace default kit, or the Organization
- * default kit, throws `BrandKitInUseError` with what uses it, unless `replacementBrandKitId` names another
- * kit of the organization: its surveys, workflows, Workspace defaults and Organization default move to
- * that kit in the same transaction (`moveUsesToReplacement`), so no survey is left without a kit. Without
+ * as is. A kit used by a survey, a Pop-up (ADR 0108), a workflow (ADR 0097) or as a Workspace default kit,
+ * or the Organization default kit, throws `BrandKitInUseError` with what uses it, unless
+ * `replacementBrandKitId` names another kit of the organization: its surveys, Pop-ups, workflows,
+ * Workspace defaults and Organization default move to that kit in the same transaction
+ * (`moveUsesToReplacement`), so no survey or Pop-up is left without a kit. Without
  * a replacement, steps that don't count as use (archived workflows, versions that aren't live) move to
  * their workspace's default kit in the same transaction, so a restored workflow never names a gone kit. The kit rows are locked and
  * read under the lock; the NO ACTION foreign keys refuse a use that lands after the check, which answers
