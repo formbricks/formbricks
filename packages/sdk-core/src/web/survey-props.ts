@@ -3,6 +3,7 @@ import { Config } from "@/lib/common/config";
 import { getActiveState } from "@/lib/workspace/active-state";
 import type { TWorkspaceStateSettings, TWorkspaceStateSurvey } from "@/types/config";
 import { takeCreativeOpener } from "@/web/creatives";
+import { getOpeningPopupId } from "@/web/popups";
 import { getVisitSnapshot } from "@/web/visit-store";
 
 /**
@@ -30,8 +31,9 @@ export const extendSurveyProps = (
     ...props,
     // Sent as the response's `meta.action`.
     action,
-    // Sent with the display and the response, so both record the creative (ENG-4001).
-    creativeId: takeCreativeOpener(survey.id),
+    // Sent with the display and the response, so both record the creative (ENG-4001): the one pressed to
+    // open it, or the Pop-up that holds it.
+    creativeId: getOpeningPopupId() ?? takeCreativeOpener(survey.id),
     // The visit at the moment the survey shows (ENG-3876), saved as the response's visit fields.
     visit: getVisitSnapshot() ?? undefined,
     // Only the web SDK passes it: an app survey on a web page is the one with a page font to take.

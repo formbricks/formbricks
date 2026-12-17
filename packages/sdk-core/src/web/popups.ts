@@ -4,20 +4,19 @@ import {
   type TPopupView,
   resolvePopups,
 } from "@formbricks/creatives";
-import { isDebugEnabled } from "@/bridge/host";
-import { type TTimerId, startTimer } from "@/bridge/timers";
-import { ApiClient } from "@/lib/common/api";
+import { type TTimerId } from "@/bridge/timers";
+import type { TSurveyProps } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { getIsSetup } from "@/lib/common/status";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
 import { getSurveyExclusionReason } from "@/lib/common/utils";
+import { isScheduled, startShow, waitAndFetch } from "@/lib/survey/show";
 import {
   getIsSurveyRunning,
   receiveSurveyEnd,
   resolveDisplayLanguage,
   setIsSurveyRunning,
-  showSurveyInPopup,
 } from "@/lib/survey/widget";
 import { getActiveState } from "@/lib/workspace/active-state";
 import type { TTargetingSurvey, TWorkspaceStateSurvey } from "@/types/config";
@@ -46,10 +45,16 @@ interface TOpenPopup {
   view: TPopupView;
   showId: string | null;
   isShown: boolean;
+  /** Its first answers were sent: the Click of this showing is counted. */
+  isClicked: boolean;
+  /** Its survey has an ending card, which stays until the visitor closes the Pop-up. */
+  hasEnding: boolean;
 }
 
 let pending: TPendingPopup | null = null;
 let open: TOpenPopup | null = null;
+/** The Pop-up whose survey's show is being handed out right now (`sendPopupSurveyShow`). */
+let opening: TOpenPopup | null = null;
 /**
  * The Pop-ups that had their turn on this page view: scheduled, skipped for a newer one, or skipped
  * because the slot was taken. None starts again before the next page view (or, for one shown on an
@@ -58,11 +63,7 @@ let open: TOpenPopup | null = null;
 const tried = new Set<string>();
 let triedPage: string | null = null;
 
-const isPendingAlive = (): boolean =>
-  !!pending &&
-  TimeoutStack.getInstance()
-    .getTimeouts()
-    .some(({ timeoutId }) => timeoutId === pending?.timerId);
+const isPendingAlive = (): boolean => !!pending && isScheduled(pending.timerId);
 
 const cancelPending = (): void => {
   if (pending) TimeoutStack.getInstance().remove(pending.timerId);
@@ -111,50 +112,70 @@ export const closePopup = (): void => {
 const showPopup = (
   view: TPopupView,
   survey: TTargetingSurvey | undefined,
-  full: TWorkspaceStateSurvey | null
+  heldSurvey: TWorkspaceStateSurvey | null
 ): void => {
   const logger = Logger.getInstance();
   // Skipped, not queued: a survey or another Pop-up is open (or a survey waits out its own delay).
-  if (getIsSurveyRunning() || open) {
-    logger.debug(`Pop-up "${view.id}" skipped: a survey or another Pop-up is open.`);
+  if (getIsSurveyRunning()) {
+    logger.debug(`Pop-up "${view.id}" skipped: the survey slot is taken.`);
     return;
   }
-  const config = Config.getInstance().peek();
-  const languageCode = survey && config ? resolveDisplayLanguage(survey, config.user.data.language) : null;
-  if (survey && (!full || !languageCode)) return;
+  const config = Config.getInstance().get();
+  const languageCode = survey ? resolveDisplayLanguage(survey, config.user.data.language) : null;
+  if (survey && (!heldSurvey || !languageCode)) return;
 
   setIsSurveyRunning(true);
-  const shown: TOpenPopup = { view, showId: null, isShown: false };
+  const shown: TOpenPopup = {
+    view,
+    showId: null,
+    isShown: false,
+    isClicked: false,
+    hasEnding: (heldSurvey?.endings.length ?? 0) > 0,
+  };
   open = shown;
-  try {
-    if (!survey || !full || !languageCode) {
-      sendWebMessage({ type: "popup.show", view, survey: null });
-      return;
-    }
-    let isClicked = false;
-    showSurveyInPopup(survey, full, languageCode, {
-      creativeId: view.id,
-      send: (id, props) => {
-        shown.showId = id;
-        sendWebMessage({ type: "popup.show", view, survey: { id, props } });
-        return true;
-      },
-      // The first answers sent are the Pop-up's Click, once per showing (a Welcome card's Start is not).
-      onResponseCreated: () => {
-        if (isClicked) return;
-        isClicked = true;
-        countClick(view.id);
-      },
-      // An ending card stays until the visitor closes the Pop-up; without one nothing is left to show.
-      onFinished: () => {
-        if (open === shown && full.endings.length === 0) closePopup();
-      },
-    });
-  } catch {
-    // Its props could not be built: the slot is freed rather than held by a Pop-up that never shows.
-    logger.error(`Pop-up "${view.id}" could not be shown.`);
-    if (open === shown) closePopup();
+  if (!survey || !heldSurvey || !languageCode) {
+    sendWebMessage({ type: "popup.show", view, survey: null });
+    return;
   }
+  // Its survey's show goes out as any survey's, then `sendPopupSurveyShow` sends it in `popup.show`.
+  opening = shown;
+  try {
+    startShow(survey, heldSurvey, languageCode);
+  } catch (error) {
+    // Its props could not be built: the slot is freed rather than held by a Pop-up that never shows.
+    logger.error(
+      `Pop-up "${view.id}" could not be shown (${error instanceof Error ? error.name : "error"}).`
+    );
+    if (open === shown) closePopup();
+  } finally {
+    opening = null;
+  }
+};
+
+/** The extension hook every survey show passes: the survey of the Pop-up opening now goes in `popup.show`. */
+export const sendPopupSurveyShow = (id: string, props: TSurveyProps): true | undefined => {
+  const shown = opening;
+  if (!shown) return undefined;
+  shown.showId = id;
+  sendWebMessage({ type: "popup.show", view: shown.view, survey: { id, props } });
+  return true;
+};
+
+/** The Pop-up whose survey is being shown: its Display and response record the Pop-up (ADR 0008). */
+export const getOpeningPopupId = (): string | undefined => opening?.view.id;
+
+/**
+ * Its survey's answers, as SDK Core received them: the first answers sent are the Pop-up's Click, once per
+ * showing (a Welcome card's Start is not), and a survey without an ending card closes it when it finishes.
+ */
+export const watchPopupSurvey = (type: unknown, showId: string): void => {
+  const shown = open;
+  if (shown?.showId !== showId) return;
+  if (type === "survey.responseCreated" && !shown.isClicked) {
+    shown.isClicked = true;
+    countClick(shown.view.id);
+  }
+  if (type === "survey.finished" && !shown.hasEnding) closePopup();
 };
 
 /**
@@ -162,45 +183,21 @@ const showPopup = (
  * skips it: nothing opens, nothing is counted, nothing retries before the next page view.
  */
 const schedulePopup = (view: TPopupView, payload: TPopupPayload, page: string | null): void => {
-  const config = Config.getInstance().peek();
   const survey = view.survey ? findSurvey(view.survey.surveyId) : undefined;
   if (view.survey && !survey) return;
-  // From `/environment` a survey is complete already; Pop-ups only come with a Targeting list.
-  let full: TWorkspaceStateSurvey | null =
-    survey && !config?.targeting ? (survey as TWorkspaceStateSurvey) : null;
-  let hasDelayEnded = false;
-
-  const isMine = (): boolean => pending?.timerId === timerId && isPendingAlive();
-  const showWhenReady = (): void => {
-    if (!hasDelayEnded || (survey && !full) || !isMine()) return;
-    cancelPending();
-    showPopup(view, survey, full);
-  };
-
-  const timerId = startTimer(() => {
-    hasDelayEnded = true;
-    showWhenReady();
-  }, payload.delaySeconds * 1000);
-  TimeoutStack.getInstance().add(`popup:${view.id}`, timerId);
+  const timerId = waitAndFetch(survey ?? null, payload.delaySeconds * 1000, view.id, {
+    onReady: (heldSurvey) => {
+      if (pending?.timerId !== timerId) return;
+      cancelPending();
+      showPopup(view, survey, heldSurvey);
+    },
+    onFetchFailed: (error) => {
+      Logger.getInstance().error(`Pop-up "${view.id}": survey fetch failed (${String(error)}).`);
+      if (pending?.timerId === timerId) pending = null;
+    },
+  });
   pending = { view, page, timerId };
   if (payload.delaySeconds > 0) sendWebMessage({ type: "popup.prepare", view });
-
-  if (survey && !full && config) {
-    void new ApiClient({ appUrl: config.appUrl, workspaceId: config.workspaceId, isDebug: isDebugEnabled() })
-      .getSurvey(survey.id)
-      .then((fetched) => {
-        if (!isMine()) return;
-        if (!fetched.ok) {
-          Logger.getInstance().error(
-            `Pop-up "${view.id}": its survey could not be fetched (${String(fetched.error)}). Skipping.`
-          );
-          cancelPending();
-          return;
-        }
-        full = fetched.data;
-        showWhenReady();
-      });
-  }
 };
 
 export interface TReconcilePopupsInput {
@@ -270,16 +267,20 @@ export const handlePopupClosed = (id: string): void => {
   if (closed?.isShown && !closed.view.survey) rememberDismissed(id);
 };
 
+/** The open Pop-up, when it is the one `id` names. */
+export const getOpenPopup = (id: string): TPopupView | null => (open?.view.id === id ? open.view : null);
+
+/** The survey the open Pop-up holds: a creative's press for it opens it in the website survey card. */
+export const getOpenPopupSurveyId = (): string | undefined => open?.view.survey?.surveyId;
+
 /**
- * `popup.click`: the Button was pressed. The Pop-up closes, counts as closed for the visit and frees the
- * slot before its Destination opens; returns it so the caller opens that, as for a banner's button.
+ * Its Button opened its Destination: the Pop-up closes, counts as closed for the visit and frees the slot
+ * before the Destination's survey opens.
  */
-export const takeClickedPopup = (id: string): TPopupView | null => {
-  if (open?.view.id !== id) return null;
-  const { view } = open;
+export const closeClickedPopup = (id: string): void => {
+  if (open?.view.id !== id) return;
   endPopup(true);
   rememberDismissed(id);
-  return view;
 };
 
 /** Takes the Pop-up off and forgets this page view, for when the SDK takes its creatives off the page. */

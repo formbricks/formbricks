@@ -22,6 +22,11 @@ export interface TWebExtensions {
   /** After the 60 s check stored a refreshed workspace state (the old creatives reconcile). */
   onWorkspaceRefreshed?: () => void;
   /**
+   * How a survey's show reaches the shell, when the web build sends it its own way (a Pop-up's survey, in
+   * `popup.show`): `true` when it took the show, `undefined` to send `survey.show` as usual.
+   */
+  sendSurveyShow?: (id: string, props: TSurveyProps) => boolean | undefined;
+  /**
    * `closeSurvey()` with no survey (logout, a user switch, a forced setup, a creative's press closing
    * what is open), before the open shows are closed: the web build closes an open Pop-up.
    */

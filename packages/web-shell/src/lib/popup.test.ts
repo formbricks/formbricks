@@ -145,6 +145,18 @@ describe("a Pop-up holding a survey", () => {
     expect(answer.mock.calls.map(([message]) => message)).toEqual([{ type: "popup.closed", id: "popup-1" }]);
   });
 
+  test("an appearance set while the renderer loads is the one the survey opens in", async () => {
+    const renderer = createFakeRenderer();
+    window.formbricksSurveys = renderer;
+    const display = createPopupDisplay(vi.fn());
+
+    const shown = display.show(view(), SURVEY);
+    display.update("survey-3", "dark");
+    await shown;
+
+    expect(lastRender(renderer)).toMatchObject({ appearance: "dark" });
+  });
+
   test("SDK Core's close takes it off without an answer, also while it loads", async () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;

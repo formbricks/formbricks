@@ -9,9 +9,8 @@ import {
 import type { TSurveyProps, TWebToCore } from "@formbricks/sdk-core/web";
 import { resolveCreativeAppearance } from "@/lib/creatives";
 import { log } from "@/lib/logger";
-import { executeRecaptcha, loadRecaptchaScript } from "@/lib/recaptcha";
 import { loadRenderer, setRendererAppearance } from "@/lib/renderer";
-import type { TSurveyAnswer } from "@/lib/survey-display";
+import { type TSurveyAnswer, getSurveyAnswerCallbacks, loadSurveyRenderer } from "@/lib/survey-display";
 
 /**
  * Drawing the Pop-up SDK Core shows (`popup.show`, spec 7, ADR 0106). `renderPopup` draws it in its own
@@ -31,14 +30,9 @@ interface TShownPopup {
   /** The held survey's show, `null` without a survey. */
   showId: string | null;
   handle: TPopupHandle | null;
+  /** The survey's appearance, kept up to date by `survey.update` while the renderer loads. */
+  appearance: string;
 }
-
-/** The survey renderer, with reCAPTCHA first for a spam-protected survey. */
-const loadSurveyRenderer = async (props: TSurveyProps) => {
-  const renderer = await loadRenderer(props.appUrl);
-  if (props.isSpamProtectionEnabled) await loadRecaptchaScript(props.recaptchaSiteKey);
-  return renderer;
-};
 
 /** A new card of the survey starts at its top: the Pop-up scrolls back to it when it is above the view. */
 const scrollToSurvey = (host: HTMLElement, container: HTMLElement): void => {
@@ -63,7 +57,8 @@ export const createPopupDisplay = (answer: (message: TPopupAnswer | TSurveyAnswe
     host: HTMLElement,
     renderer: Awaited<ReturnType<typeof loadRenderer>>,
     { id, props }: { id: string; props: TSurveyProps },
-    look: NonNullable<TPopupView["survey"]>["look"]
+    look: NonNullable<TPopupView["survey"]>["look"],
+    appearance: string
   ): void => {
     const container = document.createElement("div");
     container.id = SURVEY_CONTAINER_ID;
@@ -72,23 +67,20 @@ export const createPopupDisplay = (answer: (message: TPopupAnswer | TSurveyAnswe
     let isFirstCard = true;
     renderer.renderSurvey({
       ...props,
+      ...getSurveyAnswerCallbacks(id, props, answer),
+      appearance,
       mode: "inline",
       containerId: SURVEY_CONTAINER_ID,
       embedded: true,
       look,
       // The Pop-up takes the focus as it opens; the survey must not pull it to its first field.
       autoFocus: false,
-      onDisplayCreated: () => answer({ type: "survey.displayCreated", id }),
-      onResponseCreated: (responseId?: string) => answer({ type: "survey.responseCreated", id, responseId }),
-      onFinished: (responseId?: string) => answer({ type: "survey.finished", id, responseId }),
       // Embedded, the survey never closes itself: the Pop-up's X does, and SDK Core on its end.
       onClose: () => undefined,
       onPageChange: () => {
         if (!isFirstCard) scrollToSurvey(host, container);
         isFirstCard = false;
       },
-      getSetIsResponseSendingFinished: () => undefined,
-      getRecaptchaToken: () => executeRecaptcha(props.recaptchaSiteKey),
     });
   };
 
@@ -98,7 +90,12 @@ export const createPopupDisplay = (answer: (message: TPopupAnswer | TSurveyAnswe
     survey: { id: string; props: TSurveyProps } | null
   ): Promise<void> => {
     takeOff();
-    const shown: TShownPopup = { view, showId: survey?.id ?? null, handle: null };
+    const shown: TShownPopup = {
+      view,
+      showId: survey?.id ?? null,
+      handle: null,
+      appearance: survey?.props.appearance ?? "",
+    };
     current = shown;
     const fail = (error: unknown): void => {
       log("error", `Pop-up "${view.id}" could not be shown: ${String(error)}`);
@@ -132,7 +129,9 @@ export const createPopupDisplay = (answer: (message: TPopupAnswer | TSurveyAnswe
         },
       });
       shown.handle = handle;
-      if (survey && renderer && view.survey) mountSurvey(handle.host, renderer, survey, view.survey.look);
+      if (survey && renderer && view.survey) {
+        mountSurvey(handle.host, renderer, survey, view.survey.look, shown.appearance);
+      }
       answer({ type: "popup.shown", id: view.id });
     } catch (error) {
       fail(error);
@@ -147,7 +146,9 @@ export const createPopupDisplay = (answer: (message: TPopupAnswer | TSurveyAnswe
     },
     /** `survey.update` for its survey: `setAppearance()` switches the survey in place. */
     update: (showId: string, appearance: string): void => {
-      if (current?.showId === showId) setRendererAppearance(appearance);
+      if (current?.showId !== showId) return;
+      current.appearance = appearance;
+      setRendererAppearance(appearance);
     },
     /** The creatives' appearance changed: the Pop-up's frame switches in place, keeping the survey. */
     redraw: (): void => {

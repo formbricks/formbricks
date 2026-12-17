@@ -7,11 +7,14 @@ import {
 } from "@formbricks/creatives";
 import {
   APP_URL,
+  type TUserStateJson,
   WORKSPACE_ID,
   environmentBody,
+  inMinutes,
   makeActionClass,
   makeSurvey,
   makeTargetingList,
+  makeUserState,
 } from "@/tests/fixtures";
 import { type THarness, createHarness, isSurveyRequest, isTargetingRequest } from "@/tests/harness";
 import type { TWorkspaceStateSurvey } from "@/types/config";
@@ -122,25 +125,50 @@ const setUp = async (
     surveys = [heldSurvey()],
     stored = FRESH_STORAGE,
     surveyReply,
+    creatives = [],
+    user,
   }: {
     surveys?: TWorkspaceStateSurvey[];
     stored?: Partial<Record<string, string | null>>;
     surveyReply?: { status: number; body: string };
+    creatives?: TCreativePayload[];
+    /** An identified user, set up with their id. */
+    user?: TUserStateJson;
   } = {}
 ): Promise<THarness> => {
   const harness = await createHarness({ build: "web" });
   harness.serveTargeting({ surveys });
+  if (user) harness.serve({ user });
   const list = makeTargetingList({ surveys, actionClasses: [makeActionClass()] });
   harness.route(isTargetingRequest, () => ({
     status: 200,
-    body: environmentBody({ ...list, data: { ...list.data, popups } }),
+    body: environmentBody({ ...list, data: { ...list.data, creatives, popups } }),
   }));
   if (surveyReply) harness.route(isSurveyRequest(), () => surveyReply);
   harness.start({ platform: "web-shell" });
   harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored });
-  await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL });
+  await harness.run("setup", {
+    workspaceId: WORKSPACE_ID,
+    appUrl: APP_URL,
+    ...(user ? { userId: user.data.userId } : {}),
+  });
   return harness;
 };
+
+/** A feedback button that opens `destination`. */
+const feedbackButton = (destination: TCreativePayload["destination"]): TCreativePayload =>
+  ({
+    ...buttonPopup(),
+    id: "creative-1",
+    type: "feedbackButton",
+    content: { label: { "en-US": "Feedback" }, icon: null },
+    position: { desktop: { edge: "right", offset: 50 }, phone: null },
+    style: DEFAULT_CREATIVE_STYLE,
+    destination,
+  }) as unknown as TCreativePayload;
+
+/** A segment with no filters: the anonymous visitor and every identified user see its surveys. */
+const OPEN_SEGMENT = { id: "segment-open", hasFilters: false };
 
 const visit = async (harness: THarness, path = PAGE.path): Promise<void> => {
   const page = pageAt(path);
@@ -317,33 +345,9 @@ describe("while it is open", () => {
   });
 
   test("a feedback button's press wins: the Pop-up closes and its Destination opens", async () => {
-    const harness = await createHarness({ build: "web" });
-    const surveys = [heldSurvey()];
-    harness.serveTargeting({ surveys });
-    const list = makeTargetingList({ surveys });
-    const feedbackButton = {
-      ...buttonPopup(),
-      id: "creative-1",
-      type: "feedbackButton",
-      content: { label: { "en-US": "Feedback" }, icon: null },
-      position: { desktop: { edge: "right", offset: 50 }, phone: null },
-      style: DEFAULT_CREATIVE_STYLE,
-      destination: { type: "link", url: "https://example.com/help" },
-    } as unknown as TCreativePayload;
-    harness.route(isTargetingRequest, () => ({
-      status: 200,
-      body: environmentBody({
-        ...list,
-        data: {
-          ...list.data,
-          creatives: [feedbackButton],
-          popups: [buttonPopup({ style: { ...STYLE, overlay: null } })],
-        },
-      }),
-    }));
-    harness.start({ platform: "web-shell" });
-    harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored: FRESH_STORAGE });
-    await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL });
+    const harness = await setUp([buttonPopup({ style: { ...STYLE, overlay: null } })], {
+      creatives: [feedbackButton({ type: "link", url: "https://example.com/help" })],
+    });
     await visit(harness);
     harness.receive({ type: "popup.shown", id: "popup-button" });
 
@@ -353,6 +357,60 @@ describe("while it is open", () => {
     expect(webMessages(harness, "creative.openTab")).toEqual([
       { type: "creative.openTab", url: "https://example.com/help" },
     ]);
+  });
+
+  test("a press for the survey the Pop-up holds closes the Pop-up and opens it in the survey card", async () => {
+    const harness = await setUp([popup({ style: { ...STYLE, overlay: null } })], {
+      creatives: [feedbackButton({ type: "survey", surveyId: "survey-1", opensAs: "popup" })],
+    });
+    await visit(harness);
+    harness.receive({ type: "popup.shown", id: "popup-1" });
+
+    harness.receive({ type: "creative.click", id: "creative-1" });
+    await harness.advance(1);
+
+    expect(webMessages(harness, "popup.close")).toHaveLength(1);
+    expect(harness.messages("survey.show")[0].props).toMatchObject({
+      survey: { id: "survey-1" },
+      creativeId: "creative-1",
+    });
+  });
+
+  test("a press whose survey isn't loaded opens nothing and leaves the Pop-up open", async () => {
+    const harness = await setUp([buttonPopup({ style: { ...STYLE, overlay: null } })], {
+      creatives: [feedbackButton({ type: "survey", surveyId: "survey-gone", opensAs: "popup" })],
+    });
+    await visit(harness);
+    harness.receive({ type: "popup.shown", id: "popup-button" });
+
+    harness.receive({ type: "creative.click", id: "creative-1" });
+    await harness.advance(1);
+
+    expect(webMessages(harness, "popup.close")).toEqual([]);
+    expect(harness.messages("survey.show")).toEqual([]);
+  });
+
+  test.each([
+    ["logout", "logout", undefined],
+    ["a switch to another user", "setUserId", { userId: "user-2" }],
+  ])("%s closes it and frees the slot", async (_, name, args) => {
+    const triggered = makeSurvey({
+      id: "survey-2",
+      triggers: [{ actionClass: makeActionClass() }],
+      segment: OPEN_SEGMENT,
+    });
+    const harness = await setUp([buttonPopup()], {
+      surveys: [heldSurvey(), triggered],
+      user: makeUserState({ userId: "user-1", segments: [OPEN_SEGMENT.id] }, inMinutes(60)),
+    });
+    await visit(harness);
+    harness.receive({ type: "popup.shown", id: "popup-button" });
+
+    await harness.run(name, args);
+    expect(webMessages(harness, "popup.close")).toHaveLength(1);
+
+    await harness.run("track", { code: "checkout" });
+    expect(harness.shownSurveyIds()).toEqual(["survey-2"]);
   });
 });
 

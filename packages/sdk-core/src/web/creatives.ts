@@ -12,7 +12,8 @@ import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { getIsSetup } from "@/lib/common/status";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
-import { closeSurvey, getOpenSurveyIds, renderWidget, setIsSurveyRunning } from "@/lib/survey/widget";
+import { getOpenSurveyIds } from "@/lib/survey/show";
+import { closeSurvey, renderWidget, setIsSurveyRunning } from "@/lib/survey/widget";
 import { getActiveState } from "@/lib/workspace/active-state";
 import type { TTargetingSurvey } from "@/types/config";
 import { countClick, countImpressions, stopCountingCreatives } from "@/web/creative-events";
@@ -21,12 +22,14 @@ import { sendWebMessage } from "@/web/host";
 import { WEB_STORAGE_KEYS } from "@/web/messages";
 import { getPageFacts, readStored, writeStored } from "@/web/page";
 import {
+  closeClickedPopup,
   closePopup,
+  getOpenPopup,
+  getOpenPopupSurveyId,
   getShownPopupId,
   reconcilePopups,
   removePopups,
   retryPopupsOnAction,
-  takeClickedPopup,
 } from "@/web/popups";
 import { getShowConditionsContext } from "@/web/visit";
 
@@ -137,15 +140,22 @@ const drawCreatives = (): void => {
       page,
       getShareRoll,
     });
-    const nextPopupChangeAt = reconcilePopups({
-      popups: workspace.data.popups ?? [],
-      surveys: workspace.data.surveys,
-      page,
-      getShareRoll,
-      countedPage: pageView.page,
-    });
-
     showCreatives(creatives.filter(({ id }) => !isDismissed(id)));
+    let nextPopupChangeAt: number | null = null;
+    try {
+      nextPopupChangeAt = reconcilePopups({
+        popups: workspace.data.popups ?? [],
+        surveys: workspace.data.surveys,
+        page,
+        getShareRoll,
+        countedPage: pageView.page,
+      });
+    } catch (error) {
+      // A Pop-up that can't be decided on must never take the banners and feedback buttons with it.
+      Logger.getInstance().error(
+        `Could not show Pop-ups (${error instanceof Error ? error.name : "error"}).`
+      );
+    }
     // With none shown too: a page view with no creatives still ends the last one, so coming back to
     // that page counts its creatives again. An open Pop-up counts on every page view it stays on.
     const popupId = getShownPopupId();
@@ -237,12 +247,18 @@ const openSurveyForCreative = async (
  * Opens what a creative, or a Pop-up's Button, opens: a tab, or a survey in the website survey card. The
  * click wins (ADR 0006): an open Pop-up closes first, whatever the press opens. Never the survey trigger.
  */
-const openDestination = (view: TPressedView): void => {
-  const click = resolveClick(view, getOpenSurveyIds());
+const openDestination = (view: TPressedView, closeFirst: () => void): void => {
+  // The open Pop-up closes first (spec 8.2), so its own survey counts as not open: a press for it opens it
+  // in the website survey card.
+  const popupSurveyId = getOpenPopupSurveyId();
+  const click = resolveClick(
+    view,
+    getOpenSurveyIds().filter((id) => id !== popupSurveyId)
+  );
   if (click.kind === "none") return;
-  closePopup();
 
   if (click.kind === "openTab") {
+    closeFirst();
     sendWebMessage({ type: "creative.openTab", url: click.url });
     handleDestinationOpened(view);
     return;
@@ -255,6 +271,8 @@ const openDestination = (view: TPressedView): void => {
     Logger.getInstance().debug(`Creative "${view.id}" opens survey "${click.surveyId}", which isn't loaded.`);
     return;
   }
+  // Only a press that opens something closes the Pop-up.
+  closeFirst();
   pendingCreativeClicks.set(survey.id, view);
   void openSurveyForCreative(survey, view.id, click.close);
 };
@@ -262,13 +280,17 @@ const openDestination = (view: TPressedView): void => {
 /** `creative.click`: what pressing the creative does. */
 export const handleCreativeClick = (id: string): void => {
   const view = shownViews.find((shown) => shown.id === id);
-  if (view) openDestination(view);
+  // The click wins (ADR 0006): an open Pop-up closes first, whatever the press opens.
+  if (view) openDestination(view, closePopup);
 };
 
-/** `popup.click`: the Pop-up's Button, which opens its Destination as a banner's button does. */
+/**
+ * `popup.click`: the Pop-up's Button opens its Destination as a banner's button does, and the Pop-up
+ * closes for the visit before it does.
+ */
 export const handlePopupClick = (id: string): void => {
-  const view = takeClickedPopup(id);
-  if (view) openDestination(view);
+  const view = getOpenPopup(id);
+  if (view) openDestination(view, () => closeClickedPopup(id));
 };
 
 /** `creative.dismiss`: the visitor closed a banner. */
