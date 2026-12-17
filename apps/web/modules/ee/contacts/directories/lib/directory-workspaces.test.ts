@@ -33,18 +33,17 @@ const join = () =>
     locked: [{ id: WORKSPACE, contactDirectoryId: null }],
   });
 
-/** Only incoming public segments use a VALUES list. Existing shared titles are freed in place. */
+/** The public segment write binds the destination followed by the (id, title) pairs. */
 const publicAdoptions = () =>
-  tx.$executeRaw.mock.calls.filter(([sql]) =>
-    (sql as TemplateStringsArray).join("").includes("FROM (VALUES")
+  tx.$executeRaw.mock.calls.filter(
+    ([, directoryId, rows]) => directoryId === DIRECTORY && rows instanceof Prisma.Sql
   );
 
 /** The (id, title) pairs of the one rename statement, from its VALUES list. */
 const renamedRows = (): [string, string][] => {
   const calls = publicAdoptions();
   expect(calls).toHaveLength(1);
-  const [, directoryId, values] = calls[0] as [unknown, string, Prisma.Sql];
-  expect(directoryId).toBe(DIRECTORY);
+  const [, , values] = calls[0] as [unknown, string, Prisma.Sql];
   const flat = values.values as string[];
   return Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
 };
