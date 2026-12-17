@@ -270,6 +270,7 @@ export const ResponseTable = ({
       <ListTable
         table={table}
         testId="response-table"
+        virtualizeRows
         isLoading={isFetchingFirstPage}
         hasFilters={toolbar.filterState.hasFilters}
         onClearFilters={toolbar.filterState.clearFilters}
