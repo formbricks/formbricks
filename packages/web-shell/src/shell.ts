@@ -182,6 +182,9 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
       case "popup.close":
         popupDisplay.close();
         return;
+      case "popup.update":
+        popupDisplay.translate(message.view);
+        return;
       default:
       // A message this shell doesn't know: ignored (ADR 0070).
     }

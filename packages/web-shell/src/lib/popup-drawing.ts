@@ -8,7 +8,8 @@ import type { TPopupDrawing } from "@/types/global";
 
 /**
  * Content hash of the file this shell was built with, inlined by the build (`vite.config.ts`) and sent as
- * `?v=`, the survey renderer's pattern: a cache never hands a newer shell an older file. The name itself
+ * `?v=`, the survey renderer's pattern: a cache keyed by the URL serves a newer shell its own file (except
+ * an old pod's answer cached during a rolling deploy, ADR 0109). The name itself
  * is fixed (`/js/sdk/web-popup.js`), so a shell from an earlier build, which the CDN may keep for 30 days,
  * still finds the file; the drawing contract only grows (`TPopupView`), so the newer file draws for it.
  * Absent in tests, which ask for `?v=dev`.

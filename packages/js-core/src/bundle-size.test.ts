@@ -51,14 +51,21 @@ const JS_CORE_MAX_GZIP_BYTES = 21_750;
  * Raised to 10 200 for creatives that open a Pop-up (~10.1 KB, still within the project's 10 250):
  * `resolvePopupOpeners`, which decides which of them show and whether their Pop-up can open (~0.3 KB).
  * Only the web shell carries it; the old script gains nothing (checked above).
- * Raised to the project's 10 250 by the first QA round's fixes (~10.24 KB): the Pop-up's reset against
- * page CSS, its own `lang` and direction, the X kept inside a rounded corner, the box that scrolls as a
- * Tab stop, text colours fitted per Section and the kit logo's background. No room is left: the next
- * Pop-up change must pay for itself.
+ * Raised to the project's 10 250 by the first QA round's fixes (~10.24 KB).
+ *
+ * Re-scoped to the creatives code every page loads (~7.13 KB), lowered to 7 200 (same 40 B margin, to the
+ * next 100). The project's 10 250 was set while the Pop-up's drawing code (`renderPopup` with its
+ * stylesheet and focus handling, and `loadPopupImages`) came with every page's script. Since ADR 0109 it
+ * loads from `web-popup.js` only on a page that shows a Pop-up, and the web shell's size test holds that
+ * file to its own budget. So this measures the renderer without those two modules, and the project's
+ * 10 250 still caps it.
  */
-const CREATIVES_MAX_GZIP_BYTES = 10_250;
+const CREATIVES_MAX_GZIP_BYTES = 7_200;
 
-const buildBundle = async (entry: string): Promise<string> => {
+/** The Pop-up's drawing code, which loads on its own (ADR 0109): left out of the renderer's budget. */
+const POPUP_DRAWING_MODULES = /[/\\]popup-(?:render|images)(?:\.ts)?$/;
+
+const buildBundle = async (entry: string, external?: RegExp): Promise<string> => {
   const output = await build({
     configFile: false,
     logLevel: "silent",
@@ -66,7 +73,7 @@ const buildBundle = async (entry: string): Promise<string> => {
     build: {
       write: false,
       lib: { entry, name: "bundle", formats: ["umd"], fileName: "bundle" },
-      rollupOptions: { output: { inlineDynamicImports: true } },
+      rollupOptions: { external, output: { inlineDynamicImports: true } },
     },
   });
   const [result] = Array.isArray(output) ? output : [output];
@@ -90,8 +97,12 @@ describe("bundle size", () => {
     expect(code).not.toContain("fb-creative-popup");
   }, 60_000);
 
-  test("the creatives renderer stays within its budget", async () => {
+  test("the creatives renderer every page loads stays within its budget", async () => {
     const creativesEntry = resolve(import.meta.dirname, "../../creatives/src/index.ts");
-    expect(await gzippedSize(creativesEntry)).toBeLessThanOrEqual(CREATIVES_MAX_GZIP_BYTES);
+    const code = await buildBundle(creativesEntry, POPUP_DRAWING_MODULES);
+
+    // The drawing code really is left out, so the budget can't silently measure it again.
+    expect(code).not.toContain("fb-creative-popup-fade");
+    expect(gzipSync(code).length).toBeLessThanOrEqual(CREATIVES_MAX_GZIP_BYTES);
   }, 60_000);
 });

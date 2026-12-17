@@ -142,3 +142,8 @@ pod stops.
 2. Wait until no pod of the previous release serves traffic any more.
 3. Then create and publish Pop-ups. A draft saved earlier counts too, so ask your team to wait with
    Pop-ups until the rollout is done.
+
+On later upgrades, if a CDN caches `/js/*` in front of Formbricks, purge `/js/sdk/*` once the rollout has
+finished. During the rollout a page can get the new website script from a new pod and the Pop-up drawing
+file (`/js/sdk/web-popup.js`) from an old one, and the CDN can keep that older copy for up to 30 days. It
+keeps working, but draws Pop-ups without what the newer release added to them.

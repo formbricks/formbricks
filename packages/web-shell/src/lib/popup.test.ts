@@ -125,6 +125,31 @@ describe("a Pop-up holding a survey", () => {
     ]);
   });
 
+  test("reports the survey's language switch, and redraws its own texts in the language SDK Core sends", async () => {
+    const renderer = createFakeRenderer();
+    window.formbricksSurveys = renderer;
+    const answer = vi.fn<(message: unknown) => void>();
+    const display = createPopupDisplay(answer, getAppUrl);
+    await display.show(view(), SURVEY);
+
+    (lastRender(renderer) as unknown as { onLanguageChange: (code: string) => void }).onLanguageChange(
+      "de-DE"
+    );
+    expect(answer).toHaveBeenLastCalledWith({ type: "popup.language", id: "popup-1", language: "de-DE" });
+
+    const german = view({ language: "de-DE", closeLabel: "Schließen" });
+    german.sections[0].items[0] = { id: "h", type: "headline", text: "Bleiben Sie dran" };
+    display.translate(german);
+    // Another Pop-up's texts never land in this one.
+    display.translate({ ...german, id: "popup-2", closeLabel: "Fermer" });
+
+    const shadow = document.querySelector("[data-formbricks-creative]")?.shadowRoot;
+    expect(shadow?.querySelector(".fb-creative-popup")?.getAttribute("lang")).toBe("de-DE");
+    expect(shadow?.querySelector("h2")?.textContent).toBe("Bleiben Sie dran");
+    expect(shadow?.querySelector(".fb-creative-popup-dismiss")?.getAttribute("aria-label")).toBe("Schließen");
+    expect(document.getElementById("formbricks-popup-survey")?.isConnected).toBe(true);
+  });
+
   test("the X takes the Pop-up and its survey's CSS off, and answers popup.closed", async () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;

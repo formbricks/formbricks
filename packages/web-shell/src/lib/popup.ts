@@ -22,7 +22,10 @@ import { type TSurveyAnswer, getSurveyAnswerCallbacks, loadSurveyRenderer } from
 /** The renderer finds its container by id; one Pop-up is on a page at a time. */
 const SURVEY_CONTAINER_ID = "formbricks-popup-survey";
 
-type TPopupAnswer = Extract<TWebToCore, { type: "popup.shown" | "popup.click" | "popup.closed" }>;
+type TPopupAnswer = Extract<
+  TWebToCore,
+  { type: "popup.shown" | "popup.click" | "popup.closed" | "popup.language" }
+>;
 
 interface TShownPopup {
   /** The held survey's show, `null` without a survey. */
@@ -69,7 +72,7 @@ export const createPopupDisplay = (
     host: HTMLElement,
     renderer: Awaited<ReturnType<typeof loadRenderer>>,
     { id, props }: { id: string; props: TSurveyProps },
-    look: NonNullable<TPopupView["survey"]>["look"],
+    view: TPopupView,
     appearance: string
   ): void => {
     const container = document.createElement("div");
@@ -84,7 +87,7 @@ export const createPopupDisplay = (
       mode: "inline",
       containerId: SURVEY_CONTAINER_ID,
       embedded: true,
-      look,
+      look: view.survey?.look,
       // The Pop-up takes the focus as it opens; the survey must not pull it to its first field.
       autoFocus: false,
       // Embedded, the survey never closes itself: the Pop-up's X does, and SDK Core on its end.
@@ -93,6 +96,8 @@ export const createPopupDisplay = (
         if (!isFirstCard) scrollToSurvey(host, container);
         isFirstCard = false;
       },
+      // The visitor's language switch: SDK Core answers with the Pop-up's own texts in it (`translate`).
+      onLanguageChange: (language: string) => answer({ type: "popup.language", id: view.id, language }),
     });
   };
 
@@ -142,7 +147,7 @@ export const createPopupDisplay = (
       });
       shown.handle = handle;
       if (survey && renderer && view.survey) {
-        mountSurvey(handle.host, renderer, survey, view.survey.look, shown.appearance);
+        mountSurvey(handle.host, renderer, survey, view, shown.appearance);
       }
       answer({ type: "popup.shown", id: view.id });
     } catch (error) {
@@ -165,6 +170,13 @@ export const createPopupDisplay = (
       if (current?.showId !== showId) return;
       current.appearance = appearance;
       setRendererAppearance(appearance);
+    },
+    /**
+     * `popup.update`: the Pop-up's own texts in the language its survey switched to, redrawn in place. A
+     * drawing file older than this shell can't (ADR 0109): its texts stay.
+     */
+    translate: (view: TPopupView): void => {
+      if (current?.handle?.host.dataset.formbricksCreative === view.id) current.handle.update?.(view);
     },
     /** The creatives' appearance changed: the Pop-up's frame switches in place, keeping the survey. */
     redraw: (): void => {

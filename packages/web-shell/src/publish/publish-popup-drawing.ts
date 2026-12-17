@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 
@@ -11,8 +11,9 @@ import type { Plugin } from "vite";
  * The name stays fixed because `/js/*` is cached at the CDN for 30 days: a shell from an earlier build
  * still asks for the same file and gets the newer one, which keeps working for it because the drawing
  * contract only grows (`TPopupDrawing`). A name with the hash in it would 404 for every such shell, and
- * its Pop-ups would silently stop showing until the cache expired. The query still moves with the bytes,
- * so a new shell never gets an older file from a cache.
+ * its Pop-ups would silently stop showing until the cache expired. The query moves with the bytes, so a
+ * cache keyed by the URL serves a new shell its own file, except an answer an old server gave for the new
+ * query during a rolling deploy (ADR 0109).
  */
 
 /** What the drawing pass writes to its own folder under `dist/`, apart from the files copied as they are. */
@@ -20,8 +21,6 @@ export const POPUP_DRAWING_DIST_DIR = "popup";
 export const POPUP_DRAWING_FILE_NAME = "index-popup.js";
 /** The name the server serves it under, beside `web.umd.cjs`. */
 export const PUBLISHED_POPUP_DRAWING_NAME = "web-popup.js";
-/** A copy an earlier development build published with its hash in the name; removed. */
-const HASHED_COPY = /^web-popup-[0-9a-f]{12}\.js$/;
 
 /** The first 12 hex characters of the file's SHA-256: the shell's `?v=` query. */
 export const hashPopupDrawing = (bytes: Uint8Array): string =>
@@ -39,9 +38,6 @@ export const publishPopupDrawing = async ({
   const bytes = await readFile(builtFile);
   await mkdir(outputDir, { recursive: true });
   await writeFile(join(outputDir, PUBLISHED_POPUP_DRAWING_NAME), bytes);
-  for (const name of await readdir(outputDir)) {
-    if (HASHED_COPY.test(name)) await rm(join(outputDir, name));
-  }
   return hashPopupDrawing(bytes);
 };
 

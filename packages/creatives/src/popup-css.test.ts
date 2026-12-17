@@ -133,10 +133,15 @@ describe("renderPopup: look", () => {
 
     expect(phone).toContain(".fb-creative-layer{padding:12px}");
     expect(phone).toContain(".fb-creative-popup{width:100%}");
+    // In landscape up to its own width; a forced phone preview never (the editor's window is landscape).
+    expect(draw().css).toContain(
+      ".fb-creative-popup-headline{font-size:22px}@media (orientation:landscape){.fb-creative-popup{width:480px}}}"
+    );
     expect(phone).not.toContain("border-radius");
     const forced = draw(popupView(), { device: "phone" }).css;
     expect(forced).toContain(".fb-creative-popup{width:100%}");
     expect(forced).toContain("border-radius:16px");
+    expect(forced).not.toContain("orientation");
     expect(draw(popupView(), { device: "desktop" }).css).not.toContain(".fb-creative-popup{width:100%}");
   });
 
@@ -165,6 +170,16 @@ describe("renderPopup: look", () => {
     expect(round).toContain("top:30px;right:30px");
     // 30 px inset + 32 px X + 8 px.
     expect(round).toContain(":not([data-position=left])>.fb-creative-popup-content{margin-top:70px}");
+    // Content keeps out of the corners as the X does, Left content too, every Section's sides aligned.
+    expect(round).toContain(".fb-creative-popup-content{margin-left:30px;margin-right:30px}");
+    expect(round).toContain(
+      ".fb-creative-popup-section:first-child>.fb-creative-popup-content{margin-top:30px}"
+    );
+    expect(round).toContain(
+      ".fb-creative-popup-section:last-child>.fb-creative-popup-content{margin-bottom:30px}"
+    );
+    // Within the padding, nothing more.
+    expect(at(40)).not.toContain(":last-child>.fb-creative-popup-content{margin-bottom");
   });
 
   test("resets what the dialog and its layer would inherit from the host, and sits above other creatives", () => {
@@ -205,6 +220,20 @@ describe("renderPopup: look", () => {
     expect(css).toContain(`.fb-creative-popup[data-appearance=dark] ${second}-headline{color:#fafafa}`);
     expect(css).toContain(`.fb-creative-popup ${second}-text{color:#eeeeee}`);
     expect(css).toContain(`.fb-creative-popup[data-appearance=dark] ${second}-text{color:#dddddd}`);
+    // Focus rings take the fitted Headline colour, so they show on that surface too.
+    expect(css).toContain(
+      ".fb-creative-popup .fb-creative-popup-section:nth-child(2) :focus-visible{outline-color:#ffffff}"
+    );
+  });
+
+  test("draws the Headline a size smaller on phones, and breaks only words that don't fit", () => {
+    const { css } = draw();
+
+    // ×1.25 of the question size instead of ×1.5: 26 px becomes 22 px.
+    expect(POPUP_STYLE.headline.fontSize).toBe(26);
+    expect(phoneRules(css)).toContain(".fb-creative-popup-headline{font-size:22px");
+    expect(css).toContain("line-height:1.25;overflow-wrap:break-word}");
+    expect(css).not.toContain("anywhere}");
   });
 
   test("puts the kit logo's background colour behind a Brand kit logo Image only", () => {

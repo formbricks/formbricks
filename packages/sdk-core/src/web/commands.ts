@@ -15,7 +15,7 @@ import type { TPageFacts, TVisitEvent, TWebCommandArgs, TWebDevice } from "@/web
 import { runNoCodeAction } from "@/web/no-code";
 import { getPageFacts, setDevice, setPageFacts, setStoredValues } from "@/web/page";
 import { checkPageUrl } from "@/web/page-url";
-import { handlePopupClosed, handlePopupShown } from "@/web/popups";
+import { handlePopupClosed, handlePopupLanguage, handlePopupShown } from "@/web/popups";
 import { receiveVisitEvent } from "@/web/visit";
 
 /**
@@ -133,6 +133,11 @@ const webEvents: Record<string, (message: Record<string, unknown>) => void> = {
   },
   "popup.closed": (message) => {
     if (typeof message.id === "string") handlePopupClosed(message.id);
+  },
+  "popup.language": (message) => {
+    if (typeof message.id === "string" && typeof message.language === "string") {
+      handlePopupLanguage(message.id, message.language);
+    }
   },
 };
 

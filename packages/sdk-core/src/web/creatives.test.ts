@@ -302,7 +302,8 @@ describe("pressing a creative", () => {
 
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
     const [show] = harness.messages("survey.show");
-    expect(show.props).toMatchObject({ creativeId: "creative-1" });
+    // The visitor asked for it: it takes the focus, overlay or not.
+    expect(show.props).toMatchObject({ creativeId: "creative-1", autoFocus: true });
     expect(show.props).not.toHaveProperty("action");
   });
 
@@ -384,6 +385,7 @@ describe("pressing a creative", () => {
     await harness.advance(2_000);
 
     expect(harness.messages("survey.show")[0].props).not.toHaveProperty("creativeId");
+    expect(harness.messages("survey.show")[0].props).not.toHaveProperty("autoFocus");
     const clicks = sentEvents(harness)
       .flatMap(({ body }) => (body as { events: { type: string }[] }).events)
       .filter(({ type }) => type === "click");

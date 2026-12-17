@@ -2,6 +2,8 @@ import {
   type TCreativePage,
   type TPopupPayload,
   type TPopupView,
+  getPopupView,
+  matchLanguage,
   resolvePopups,
 } from "@formbricks/creatives";
 import { type TTimerId } from "@/bridge/timers";
@@ -324,6 +326,27 @@ export const handlePopupClosed = (id: string): void => {
   if (open?.view.id !== id) return;
   const closed = endPopup(false);
   if (closed?.isShown && !closed.view.survey) rememberDismissed(id);
+};
+
+/**
+ * `popup.language`: the survey inside switched to `language` (one of its codes, or `"default"`). The
+ * Pop-up's own texts follow when the Pop-up has that language, so the dialog never shows two; otherwise
+ * they stay as they are.
+ */
+export const handlePopupLanguage = (id: string, language: string): void => {
+  const shown = open;
+  const config = Config.getInstance().peek();
+  if (shown?.view.id !== id || !shown.view.survey || !config) return;
+  const code =
+    language === "default"
+      ? findSurvey(shown.view.survey.surveyId)?.languages.find((entry) => entry.default)?.language.code
+      : language;
+  const payload = getActiveState(config).data.popups?.find((popup) => popup.id === id);
+  if (!code || !payload || matchLanguage(payload.languageMatch, code) === null) return;
+  const view = getPopupView(payload, { explicit: code, browser: [] });
+  if (!view || view.language === shown.view.language) return;
+  shown.view = view;
+  sendWebMessage({ type: "popup.update", view });
 };
 
 /** The open Pop-up, when it is the one `id` names. */

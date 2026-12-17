@@ -54,7 +54,7 @@ Pick an Intercept survey for the Survey item. It runs inside the Pop-up from its
 - **What doesn't apply:** the survey's own triggers, show conditions, share of visitors, delay, auto-close, placement and overlay. The Pop-up's own **Settings** decide when it opens.
 - **Its look:** the questions wear the Pop-up's [brand kit](#styling), not the survey's own styling. The progress bar, **Back** and the language switch follow the survey's settings.
 - **Its end:** an ending card stays until the visitor closes the Pop-up. A survey without an ending card closes the Pop-up when it is done, and a redirect ending redirects as it does for a website survey. Closing the Pop-up halfway keeps the answers given so far; the next time, the survey starts over.
-- **Languages:** the Pop-up shows in the languages its survey has. A visitor whose site sets a language the survey lacks doesn't see the Pop-up.
+- **Languages:** the Pop-up shows in the languages its survey has. A visitor whose site sets a language the survey lacks doesn't see the Pop-up. When the visitor picks another language in the survey's language switch, the Pop-up's own texts change to it too, if the Pop-up has that language.
 
 On the survey's side, the survey editor says that a Pop-up shows the survey and follows its **Display & Recontact** settings, and those settings stay editable. The survey can go live without an action of its own. It can't be deleted or turned into a link survey while a Pop-up holds it: pick another survey in the Pop-up first.
 
@@ -141,7 +141,7 @@ A survey shown inside a Pop-up counts a display for the survey, which counts tow
 
 ## Images
 
-Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A larger file, or one whose content doesn't match its extension, is refused when you save, through the API and MCP too. They are stored on your Formbricks instance and loaded from it, so a site with a strict Content Security Policy must allow images from its Formbricks domain in `img-src`. The Pop-up waits up to 3 seconds for its images before it shows.
+Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A larger file, or one whose content doesn't match its extension, is refused when you save, through the API and MCP too. They are stored on your Formbricks instance and loaded from it, so a site with a strict Content Security Policy must allow images from its Formbricks domain in `img-src`. The Pop-up waits up to 3 seconds for its images before it shows. An image that can't be loaded (a file deleted after publishing) is left out, and a Section photo leaves the Pop-up's background.
 
 ## Limits
 
@@ -161,7 +161,7 @@ Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A l
 ## Accessibility
 
 - A Pop-up is a dialog, announced by its first Headline or by its **Name for screen readers**.
-- When it opens, focus moves into it. With an overlay, focus stays inside until it closes, and the page behind can't be clicked. With **No overlay**, the page stays usable.
+- When it opens, focus moves into it. A survey a Pop-up's Button opens in the website survey card takes the focus. With an overlay, focus stays inside until it closes, and the page behind can't be clicked. With **No overlay**, the page stays usable.
 - The X closes it, and so does the Esc key while focus is in the Pop-up. When it closes, focus goes back to where it was.
 - It fades in briefly, and not at all for visitors who ask their system for reduced motion. The page behind still scrolls.
 
@@ -171,6 +171,7 @@ Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A l
 - **Dropdowns and date pickers can be cut off.** When a Pop-up is taller than the screen, it scrolls inside, and a dropdown or date picker of the survey near its bottom edge can be cut off.
 - **One look at a time.** A Pop-up and a website survey never show together, so the brand kit of a survey inside never meets another survey's look on the page.
 - **Text sizes are fixed in pixels.** A visitor's browser zoom enlarges the Pop-up with the page, but the browser's default font size setting doesn't change its text.
+- **GIFs keep moving.** An animated GIF loops as the file says, also for visitors who ask their system for reduced motion, and there is no control to pause it. Use one that stops within 5 seconds, or a still image.
 - **Transparent images in dark mode.** An Image has no dark-mode version: a transparent logo with dark lettering sits on the dark background in dark mode. Give it a content background, or use an image with its own background.
 
 ## Your website script

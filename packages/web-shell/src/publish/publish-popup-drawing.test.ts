@@ -16,12 +16,12 @@ afterEach(async () => {
 });
 
 describe("publishPopupDrawing", () => {
-  test("serves the built bytes under the one fixed name, drops hashed copies and returns the hash", async () => {
+  test("serves the built bytes under the one fixed name and returns the hash", async () => {
     const builtFile = join(workDir, "index-popup.js");
     const outputDir = join(workDir, "public", "js", "sdk");
     await writeFile(builtFile, "drawing v2");
     await mkdir(outputDir, { recursive: true });
-    for (const name of ["web-popup.js", "web-popup-0123456789ab.js", "web.umd.cjs", "web-debug.js"]) {
+    for (const name of ["web-popup.js", "web.umd.cjs", "web-debug.js"]) {
       await writeFile(join(outputDir, name), "old");
     }
 

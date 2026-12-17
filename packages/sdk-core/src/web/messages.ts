@@ -67,7 +67,9 @@ export type TWebToCore =
   /** The Pop-up's Button was pressed. */
   | { type: "popup.click"; id: string }
   /** The visitor closed the Pop-up (X, Esc, backdrop), or the shell could not show it. Never for `popup.close`. */
-  | { type: "popup.closed"; id: string };
+  | { type: "popup.closed"; id: string }
+  /** The survey inside the Pop-up switched its language: a code of the survey's, or `"default"`. */
+  | { type: "popup.language"; id: string; language: string };
 
 /** Web build → shell. None needs an answer. */
 export type TWebToShell =
@@ -94,7 +96,9 @@ export type TWebToShell =
    */
   | { type: "popup.show"; view: TPopupView; survey: { id: string; props: TSurveyProps } | null }
   /** Takes the Pop-up off the page, survey included; nothing is answered. */
-  | { type: "popup.close" };
+  | { type: "popup.close" }
+  /** The open Pop-up's own texts in the language its survey switched to (`popup.language`). */
+  | { type: "popup.update"; view: TPopupView };
 
 /** The web-only commands. They are queued and answered like the shared ones. */
 export interface TWebCommandArgs {

@@ -36,6 +36,8 @@ describe("opening on its own", () => {
     const [show] = webMessages(harness, "popup.show");
     expect(show.view).toMatchObject({ id: "popup-1", type: "popup" });
     expect(show.survey?.props).toMatchObject({ survey: { id: "survey-1" }, creativeId: "popup-1" });
+    // The Pop-up takes the focus itself; its survey is no press's.
+    expect(show.survey?.props).not.toHaveProperty("autoFocus");
     // The survey runs inside the Pop-up, never in the website survey card.
     expect(harness.messages("survey.show")).toEqual([]);
   });
@@ -338,7 +340,11 @@ describe("closing", () => {
     harness.receive({ type: "survey.displayCreated", id: harness.showIdOf("survey-1") });
     await harness.advance(2_000);
 
-    expect(harness.messages("survey.show")[0].props).toMatchObject({ creativeId: "popup-button" });
+    // The visitor asked for it, and the Pop-up's gone: the survey takes the focus, overlay or not.
+    expect(harness.messages("survey.show")[0].props).toMatchObject({
+      creativeId: "popup-button",
+      autoFocus: true,
+    });
     expect(sentEvents(harness)).toContainEqual({ creativeId: "popup-button", type: "click" });
   });
 
@@ -386,5 +392,62 @@ describe("counting", () => {
     await harness.advance(2_000);
 
     expect(sentEvents(harness)).toEqual([]);
+  });
+});
+
+describe("the survey's language switch", () => {
+  const twoLanguages = () =>
+    popup({
+      languageMatch: {
+        keys: { "en-us": "default", "de-de": "de-DE" },
+        bases: { en: "default", de: "de-DE" },
+      },
+      content: {
+        sections: [
+          {
+            id: "s",
+            background: { type: "none" },
+            contentPosition: "middle",
+            contentBackground: null,
+            items: [
+              { id: "h", type: "headline", text: { "en-US": "Stay in touch", "de-DE": "Bleiben Sie dran" } },
+              { id: "survey", type: "survey" },
+            ],
+          },
+        ],
+      },
+      labels: { close: { "en-US": "Close", "de-DE": "Schließen" } },
+    });
+  const languages = [
+    { default: true, enabled: true, language: { code: "en-US", alias: null } },
+    { default: false, enabled: true, language: { code: "de-DE", alias: null } },
+  ];
+  const headlineOf = (view: { sections: { items: { type: string; text?: unknown }[] }[] }) =>
+    view.sections[0].items[0].text;
+
+  test("redraws the Pop-up's own texts in the language the survey switched to, and back", async () => {
+    const harness = await setUp([twoLanguages()], { surveys: [heldSurvey({ languages })] });
+    await visit(harness);
+    harness.receive({ type: "popup.shown", id: "popup-1" });
+
+    harness.receive({ type: "popup.language", id: "popup-1", language: "de-DE" });
+    harness.receive({ type: "popup.language", id: "popup-1", language: "default" });
+
+    const updates = webMessages(harness, "popup.update").map(({ view }) => view);
+    expect(updates.map(({ language }) => language)).toEqual(["de-DE", "en-US"]);
+    expect(headlineOf(updates[0])).toBe("Bleiben Sie dran");
+    expect(updates[0].closeLabel).toBe("Schließen");
+  });
+
+  test("leaves them when the Pop-up lacks that language, or nothing changed", async () => {
+    const harness = await setUp([twoLanguages()], { surveys: [heldSurvey({ languages })] });
+    await visit(harness);
+
+    // The survey reports its first language as it mounts: the same, so nothing is redrawn.
+    harness.receive({ type: "popup.language", id: "popup-1", language: "default" });
+    harness.receive({ type: "popup.language", id: "popup-1", language: "fr-FR" });
+    harness.receive({ type: "popup.language", id: "another-popup", language: "de-DE" });
+
+    expect(webMessages(harness, "popup.update")).toEqual([]);
   });
 });

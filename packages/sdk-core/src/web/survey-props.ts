@@ -27,13 +27,19 @@ export const extendSurveyProps = (
   action: string | undefined
 ): TSurveyProps => {
   const { settings, recaptchaSiteKey } = getActiveState(Config.getInstance().get()).data;
+  const popupId = getOpeningPopupId();
+  const pressedBy = popupId ? undefined : takeCreativeOpener(survey.id);
   return {
     ...props,
     // Sent as the response's `meta.action`.
     action,
     // Sent with the display and the response, so both record the creative (ENG-4001): the one pressed to
     // open it, or the Pop-up that holds it.
-    creativeId: getOpeningPopupId() ?? takeCreativeOpener(survey.id),
+    creativeId: popupId ?? pressedBy,
+    // The visitor asked for a survey a press opened, so it takes the focus, overlay or not: a keyboard
+    // visitor lands in it, also when the press was a Pop-up's Button and the Pop-up is gone. A survey
+    // that opens by itself without an overlay leaves the focus on the page (the renderer's default).
+    ...(pressedBy ? { autoFocus: true } : {}),
     // The visit at the moment the survey shows (ENG-3876), saved as the response's visit fields.
     visit: getVisitSnapshot() ?? undefined,
     // Only the web SDK passes it: an app survey on a web page is the one with a page font to take.

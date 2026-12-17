@@ -1,5 +1,5 @@
 import { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS, popupCss, toColors } from "./popup-css";
-import { holdFocus } from "./popup-focus";
+import { holdFocus, markOverflow } from "./popup-focus";
 import { drawButton, drawIcon, drawMessage } from "./render";
 import type { TPopupItemView, TPopupSectionView, TPopupView } from "./types";
 
@@ -46,6 +46,12 @@ export interface TPopupHandle {
   /** The element added to the page. The shell mounts the survey into a child with `slot="survey"`. */
   host: HTMLElement;
   /**
+   * Redraws the Pop-up's own texts, its name, `lang` and the X's name from a view of the same Pop-up in
+   * another language (the survey inside switched to it), keeping the survey and the scroll position.
+   * Absent from a drawing file older than the shell (ADR 0109): the texts then stay as they are.
+   */
+  update?: (view: TPopupView) => void;
+  /**
    * Takes the Pop-up off the page and stops listening. Focus goes back to where it was before the
    * Pop-up opened, when it was inside the Pop-up (or nowhere). Safe to call more than once.
    */
@@ -76,15 +82,25 @@ const createElement = <K extends keyof HTMLElementTagNameMap>(
   return element;
 };
 
+/**
+ * An image. One that fails to load (a file deleted after publishing, a CDN error) is taken off, so no
+ * broken-image box or alt text is left behind; a Section photo leaves its frame colour.
+ */
+const drawImage = (doc: Document, url: string, alt: string, className?: string): HTMLImageElement => {
+  const image = createElement(doc, "img", className);
+  image.onerror = () => image.remove();
+  image.src = url;
+  image.alt = alt;
+  image.decoding = "async";
+  return image;
+};
+
 /** One content item, or nothing for an empty text or an item this script doesn't know. */
 const drawItem = (doc: Document, item: TPopupItemView, onClick: () => void): Element | null => {
   switch (item.type) {
     case "image": {
       if (!item.url) return null;
-      const image = createElement(doc, "img", `${POPUP_ROOT_CLASS}-image`);
-      image.src = item.url;
-      image.alt = item.alt;
-      image.decoding = "async";
+      const image = drawImage(doc, item.url, item.alt, `${POPUP_ROOT_CLASS}-image`);
       image.dataset.width = item.width;
       if (item.logo) image.dataset.logo = "";
       return image;
@@ -113,16 +129,16 @@ const drawItem = (doc: Document, item: TPopupItemView, onClick: () => void): Ele
   }
 };
 
-/** A Section: its photo (decorative, behind), then its content with the items in order. */
+/**
+ * A Section: its photo (decorative, behind), then its content with the items in order. One without a
+ * background is `data-plain`, so two of them in a row share the space between them.
+ */
 const drawSection = (doc: Document, section: TPopupSectionView, onClick: () => void): HTMLElement => {
   const element = createElement(doc, "div", `${POPUP_ROOT_CLASS}-section`);
   element.dataset.position = section.contentPosition;
+  if (section.background.type === "none") element.dataset.plain = "";
   if (section.background.type === "photo" && section.background.url) {
-    const photo = createElement(doc, "img");
-    photo.src = section.background.url;
-    photo.alt = "";
-    photo.decoding = "async";
-    element.append(photo);
+    element.append(drawImage(doc, section.background.url, ""));
   }
   const content = createElement(doc, "div", `${POPUP_ROOT_CLASS}-content`);
   for (const item of section.items) {
@@ -142,11 +158,33 @@ const drawSection = (doc: Document, section: TPopupSectionView, onClick: () => v
 };
 
 /**
- * The dialog: the X first (so it is the first stop for Tab), then the Sections in a box that scrolls.
- * Named by its first Headline, else by its accessible name; the box that scrolls carries the same name,
- * since it becomes a Tab stop while it overflows (see `holdFocus`). Its `lang` is the language its texts
- * are in, and its direction follows them (`dir="auto"`), never the page's: Left and Right stay where the
- * author put them.
+ * Fills the dialog with a view's texts: its Sections, its name (its first Headline, else its accessible
+ * name), its `lang` and the X's name. On opening, and again for a view in another language (`update`).
+ */
+const fillDialog = (doc: Document, dialog: HTMLElement, view: TPopupView, onClick: () => void): void => {
+  const [dismiss, body] = Array.from(dialog.children) as HTMLElement[];
+  if (view.language) dialog.lang = view.language;
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back too
+  dismiss.setAttribute("aria-label", view.closeLabel || DEFAULT_CLOSE_LABEL);
+  const { scrollTop } = body;
+  body.replaceChildren(...view.sections.map((section) => drawSection(doc, section, onClick)));
+  body.scrollTop = scrollTop;
+
+  const heading = body.querySelector(`.${POPUP_ROOT_CLASS}-headline`);
+  dialog.removeAttribute("aria-label");
+  if (heading) {
+    heading.id = `${POPUP_ROOT_CLASS}-name`;
+    dialog.setAttribute("aria-labelledby", heading.id);
+  } else {
+    dialog.removeAttribute("aria-labelledby");
+    if (view.accessibleName) dialog.setAttribute("aria-label", view.accessibleName);
+  }
+};
+
+/**
+ * The dialog: the X first (so it is the first stop for Tab), then the Sections in a box that scrolls,
+ * which takes the dialog's name while it overflows (`markOverflow`). Its direction follows its texts
+ * (`dir="auto"`), never the page's: Left and Right stay where the author put them.
  */
 const drawDialog = (
   doc: Document,
@@ -161,25 +199,11 @@ const drawDialog = (
   // The dark palette and the Pop-up's dark CSS key on it, as on `#fbjs`.
   dialog.dataset.appearance = appearance;
   dialog.dir = "auto";
-  if (view.language) dialog.lang = view.language;
 
   const dismiss = drawButton(doc, `${POPUP_ROOT_CLASS}-dismiss`, () => onClose("dismiss"));
-  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back too
-  dismiss.setAttribute("aria-label", view.closeLabel || DEFAULT_CLOSE_LABEL);
   dismiss.append(drawIcon(doc, "M18 6 6 18M6 6l12 12", { width: "16", height: "16" }));
-
-  const body = createElement(doc, "div");
-  body.setAttribute("role", "group");
-  body.append(...view.sections.map((section) => drawSection(doc, section, onClick)));
-
-  const heading = body.querySelector(`.${POPUP_ROOT_CLASS}-headline`);
-  if (heading) heading.id = `${POPUP_ROOT_CLASS}-name`;
-  for (const named of [dialog, body]) {
-    if (heading) named.setAttribute("aria-labelledby", heading.id);
-    else if (view.accessibleName) named.setAttribute("aria-label", view.accessibleName);
-  }
-
-  dialog.append(dismiss, body);
+  dialog.append(dismiss, createElement(doc, "div"));
+  fillDialog(doc, dialog, view, onClick);
   return dialog;
 };
 
@@ -225,7 +249,35 @@ export const renderPopup = (view: TPopupView, options: TRenderPopupOptions): TPo
   const isInside = (element: Element | null): boolean =>
     !!element && (host.contains(element) || shadow.contains(element));
   const release = preview ? null : holdFocus(doc, dialog, isInside, isModal, onClose);
-  const takeOff = (): void => host.remove();
+
+  // Sizes change after the Pop-up opens (its survey's cards, late images, the viewport): the box that
+  // scrolls is marked again, and on a site the dialog keeps its top where it first showed, moving up only
+  // as far as it must to stay in view, rather than re-centring on every survey card. The margin is set
+  // through the CSSOM, which a strict CSP allows.
+  const body = dialog.lastElementChild as HTMLElement;
+  let top = -1;
+  const fit = (): void => {
+    markOverflow(body);
+    if (preview) return;
+    const space = Number.parseFloat(getComputedStyle(layer).paddingTop);
+    const room = layer.clientHeight - space - dialog.offsetHeight;
+    if (top < 0) top = dialog.offsetTop;
+    top = Math.max(space, Math.min(top, room));
+    layer.dataset.anchored = "";
+    dialog.style.marginTop = `${(top - space).toString()}px`;
+  };
+  const View = doc.defaultView?.ResizeObserver;
+  const observer = View ? new View(fit) : null;
+  const watch = (): void => {
+    observer?.disconnect();
+    for (const element of [layer, dialog, ...Array.from(body.children)]) observer?.observe(element);
+  };
+  watch();
+  body.addEventListener("scroll", () => markOverflow(body), { passive: true });
+  const takeOff = (): void => {
+    observer?.disconnect();
+    host.remove();
+  };
 
   let isRemoved = false;
   return {
@@ -235,6 +287,12 @@ export const renderPopup = (view: TPopupView, options: TRenderPopupOptions): TPo
       isRemoved = true;
       if (release) release(takeOff);
       else takeOff();
+    },
+    update: (next) => {
+      if (isRemoved) return;
+      fillDialog(doc, dialog, next, options.onClick);
+      watch();
+      markOverflow(body);
     },
   };
 };

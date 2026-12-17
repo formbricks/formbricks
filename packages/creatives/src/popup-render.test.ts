@@ -100,6 +100,33 @@ describe("renderPopup", () => {
     expect(css).not.toContain("url(");
   });
 
+  test("takes off an image that fails to load, leaving no broken box or alt text; a photo leaves its Section", () => {
+    const { shadow } = draw(
+      withItems({ id: "1", type: "image", url: "https://app.test/gone.png", width: "full", alt: "A photo" })
+    );
+    const header = shadow.querySelector(".fb-creative-popup-section");
+    const photo = header?.querySelector("img");
+    const image = shadow.querySelector(".fb-creative-popup-image");
+
+    photo?.dispatchEvent(new Event("error"));
+    image?.dispatchEvent(new Event("error"));
+
+    expect(shadow.querySelectorAll("img")).toHaveLength(0);
+    expect(header?.isConnected).toBe(true);
+  });
+
+  test("marks Sections without a background, so two in a row share the space between them", () => {
+    const { shadow, css } = draw(
+      popupView({
+        sections: [section({ background: { type: "none" } }), section({ background: { type: "none" } })],
+      })
+    );
+
+    const sections = Array.from(shadow.querySelectorAll<HTMLElement>(".fb-creative-popup-section"));
+    expect(sections.map(({ dataset }) => dataset.plain)).toEqual(["", ""]);
+    expect(css).toContain("[data-plain]+[data-plain]>.fb-creative-popup-content{margin-top:0}");
+  });
+
   test("draws text runs with their formatting, never as markup, and opens web links in a new tab", () => {
     const { shadow } = draw(
       withItems({
@@ -216,14 +243,73 @@ describe("renderPopup", () => {
       expect(dialog.hasAttribute("aria-labelledby")).toBe(false);
     });
 
-    test("names the box that scrolls as the dialog, since it becomes a Tab stop when it overflows", () => {
+    test("names the box that scrolls as the dialog only while it overflows, so the name isn't read twice", () => {
       const named = draw(withItems({ id: "1", type: "headline", text: "First" }));
-      const box = named.dialog.lastElementChild;
-      expect(box?.getAttribute("role")).toBe("group");
-      expect(box?.getAttribute("aria-labelledby")).toBe(named.dialog.getAttribute("aria-labelledby"));
+      const box = named.dialog.lastElementChild as HTMLElement;
+      expect(box.hasAttribute("role")).toBe(false);
+      expect(box.hasAttribute("aria-labelledby")).toBe(false);
+
+      // jsdom lays nothing out: the heights are set by hand, then a scroll marks it again.
+      Object.defineProperty(box, "clientHeight", { configurable: true, value: 400 });
+      Object.defineProperty(box, "scrollHeight", { configurable: true, value: 1200 });
+      box.dispatchEvent(new Event("scroll"));
+      expect(box.getAttribute("role")).toBe("group");
+      expect(box.getAttribute("aria-labelledby")).toBe(named.dialog.getAttribute("aria-labelledby"));
+      expect(box.hasAttribute("data-more")).toBe(true);
 
       const unnamed = draw(withItems({ id: "1", type: "survey" }));
-      expect(unnamed.dialog.lastElementChild?.getAttribute("aria-label")).toBe("Sign up for reminders");
+      const unnamedBox = unnamed.dialog.lastElementChild as HTMLElement;
+      Object.defineProperty(unnamedBox, "clientHeight", { configurable: true, value: 400 });
+      Object.defineProperty(unnamedBox, "scrollHeight", { configurable: true, value: 1200 });
+      unnamedBox.dispatchEvent(new Event("scroll"));
+      expect(unnamedBox.getAttribute("aria-label")).toBe("Sign up for reminders");
+
+      // Scrolled to the end: no more below, still a named stop.
+      Object.defineProperty(unnamedBox, "scrollTop", { configurable: true, value: 800 });
+      unnamedBox.dispatchEvent(new Event("scroll"));
+      expect(unnamedBox.hasAttribute("data-more")).toBe(false);
+      expect(unnamedBox.getAttribute("role")).toBe("group");
+    });
+
+    test("redraws its own texts, name and language in place for a view in another language", () => {
+      const view = popupView({
+        language: "en-US",
+        closeLabel: "Close",
+        sections: [
+          section({
+            items: [
+              { id: "1", type: "headline", text: "Hello" },
+              { id: "2", type: "survey" },
+            ],
+          }),
+        ],
+      });
+      const { host, dialog, shadow, update } = draw(view);
+      const { input } = mountSurvey(host);
+
+      update?.({
+        ...view,
+        language: "de-DE",
+        closeLabel: "Schließen",
+        sections: [
+          section({
+            items: [
+              { id: "1", type: "headline", text: "Hallo" },
+              { id: "2", type: "survey" },
+            ],
+          }),
+        ],
+      });
+
+      expect(dialog.lang).toBe("de-DE");
+      expect(shadow.querySelector(".fb-creative-popup-headline")?.textContent).toBe("Hallo");
+      expect(shadow.querySelector(".fb-creative-popup-dismiss")?.getAttribute("aria-label")).toBe(
+        "Schließen"
+      );
+      expect(dialog.getAttribute("aria-labelledby")).toBe("fb-creative-popup-name");
+      // The survey stays mounted, in the new slot.
+      expect(input.isConnected).toBe(true);
+      expect(shadow.querySelector("slot")?.assignedElements()).toEqual([input.parentElement]);
     });
 
     test("carries the language of its texts and takes its direction from them, not from the page", () => {

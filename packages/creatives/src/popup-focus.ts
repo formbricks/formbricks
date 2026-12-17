@@ -44,6 +44,27 @@ const getTabbables = (dialog: Element): HTMLElement[] => {
 };
 
 /**
+ * The box that scrolls, while it overflows: a Tab stop, so a keyboard can scroll a long Pop-up with nothing
+ * to focus further down (WCAG 2.1.1), a group named as the dialog, so that stop is announced (only then:
+ * otherwise the name would be read twice), and `data-more` while there is more below, for the cue at its
+ * bottom edge. The survey and the images change its height after the Pop-up opens, so `renderPopup` calls
+ * it as sizes change and as it scrolls.
+ */
+export const markOverflow = (scroller: HTMLElement): void => {
+  const overflows = scroller.scrollHeight > scroller.clientHeight;
+  scroller.tabIndex = overflows ? 0 : -1;
+  scroller.toggleAttribute(
+    "data-more",
+    scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1
+  );
+  for (const name of ["role", "aria-labelledby", "aria-label"]) {
+    const value = name === "role" ? "group" : scroller.parentElement?.getAttribute(name);
+    if (overflows && value) scroller.setAttribute(name, value);
+    else scroller.removeAttribute(name);
+  }
+};
+
+/**
  * Moves focus into the dialog and, until the returned function runs, listens on the page: Esc closes
  * while focus is in the Pop-up, or lost behind a modal one; not while it is in the page behind a
  * non-modal one, nor in a survey dropdown drawn outside the Pop-up, which closes on its own. Behind a
@@ -69,10 +90,8 @@ export const holdFocus = (
       return;
     }
     if (event.key !== "Tab") return;
-    // The box that scrolls is a Tab stop while it overflows, so a keyboard can scroll a long Pop-up
-    // with nothing to focus further down (WCAG 2.1.1). Checked as Tab is pressed: the survey and the
-    // images change its height after the Pop-up opens.
-    scroller.tabIndex = scroller.scrollHeight > scroller.clientHeight ? 0 : -1;
+    // Checked again as Tab is pressed, where the browser can't tell the Pop-up of a size change.
+    markOverflow(scroller);
     if (!isModal || !isHere) return;
 
     const tabbables = getTabbables(dialog);

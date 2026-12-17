@@ -82,10 +82,12 @@ const sectionColorsCss = (
           ? appearanceRules(content, "background", contentColors) +
             `${content}{border-radius:${Math.round(frame.borderRadius * 0.75)}px}`
           : "") +
-        // Headline and Text colours the server fitted to this Section's surface, in both appearances.
+        // Headline and Text colours the server fitted to this Section's surface, in both appearances, and
+        // focus rings in the Headline's, so they show on that surface too.
         (text
           ? appearanceRules(`${section}>* ${HEADLINE_CLASS}`, "color", text.headline) +
-            appearanceRules(`${section}>* ${TEXT_CLASS}`, "color", text.text)
+            appearanceRules(`${section}>* ${TEXT_CLASS}`, "color", text.text) +
+            appearanceRules(`${section} :focus-visible`, "outline-color", text.headline)
           : "")
       );
     })
@@ -93,31 +95,49 @@ const sectionColorsCss = (
 
 /**
  * What changes with the device: the margin around the dialog, the space in Sections and content
- * backgrounds, the X, the first Section's room for the X, and content set to sit left or right, which
- * takes the full width on phones.
+ * backgrounds, the X, the first Section's room for the X, content in the rounded corners, and on phones
+ * a smaller Headline and content set to sit left or right taking the full width.
+ *
+ * `onSite`: drawn on a site, where the viewport is the phone's, rather than forced for a preview.
  */
-const deviceCss = (view: TPopupView, isPhone: boolean): string => {
-  const padding = view.style.frame.padding[isPhone ? "phone" : "desktop"];
+const deviceCss = (view: TPopupView, isPhone: boolean, onSite: boolean): string => {
+  const { frame, headline, width } = view.style;
+  const padding = frame.padding[isPhone ? "phone" : "desktop"];
   const dismiss = DISMISS_SIZE[isPhone ? "phone" : "desktop"];
+  const inset = getDismissInset(frame.borderRadius);
   // Room the first Section's content keeps above it where the X could sit over it.
-  const dismissClearance = getDismissInset(view.style.frame.borderRadius) + dismiss + 8;
+  const dismissClearance = inset + dismiss + 8;
   const root = `.${POPUP_ROOT_CLASS}`;
   const content = `${root}-content`;
   const side = `${root}-section:not([data-position=middle])>${content}`;
   // The X sits over the top right of the first Section: content that reaches there starts below it. On
   // phones content set to sit left reaches there too; both selectors weigh the same on both devices.
   const first = `${root}-section:first-child`;
+  const last = `${root}-section:last-child`;
   const firstNotLeft = `${first}:not([data-position=left])>${content}`;
   const firstReachesDismiss = isPhone ? `${first}>${content},${firstNotLeft}` : firstNotLeft;
+  // Content keeps out of the rounded corners as the X does, so a large radius never cuts off its text:
+  // the first Section's top, the last one's bottom, and every Section's sides, so their edges line up.
+  const corner =
+    inset > padding
+      ? `${content}{margin-left:${inset}px;margin-right:${inset}px}` +
+        `${first}>${content}{margin-top:${inset}px}${last}>${content}{margin-bottom:${inset}px}`
+      : "";
+  // In landscape on a site, a phone gives the dialog up to its own width (a forced preview can't tell).
+  const landscape = onSite ? `@media (orientation:landscape){${root}{width:${width}px}}` : "";
   return (
     `.fb-creative-layer{padding:${VIEWPORT_MARGIN[isPhone ? "phone" : "desktop"]}px}` +
     `${content}{margin:${padding}px}${content}[data-background]{padding:${padding}px}` +
+    corner +
     `${firstReachesDismiss}{margin-top:${Math.max(padding, dismissClearance)}px}` +
     `${root}-dismiss{width:${dismiss}px;height:${dismiss}px}` +
     `${root}-button{${deviceSizeCss(view.style.button[isPhone ? "phone" : "desktop"])}}` +
-    // On phones the dialog takes the viewport's width less the margin, whatever its width; corners stay.
+    // On phones the dialog takes the viewport's width less the margin, whatever its width (in landscape
+    // up to its width); corners stay. The Headline is a size smaller (×1.25 of the question size).
     (isPhone
-      ? `${root}{width:100%}${side}{justify-self:stretch;width:auto}`
+      ? `${root}{width:100%}${side}{justify-self:stretch;width:auto}` +
+        `${root}-headline{font-size:${Math.round((headline.fontSize * 5) / 6)}px}` +
+        landscape
       : `${side}{width:${SIDE_CONTENT_WIDTH}}`)
   );
 };
@@ -143,8 +163,8 @@ export const popupCss = (
     `${scope} :focus-visible{outline-color:${colors.textColor}}`;
   const deviceRules =
     device === undefined
-      ? `${deviceCss(view, false)}@media ${CREATIVE_PHONE_MEDIA}{${deviceCss(view, true)}}`
-      : deviceCss(view, device === "phone");
+      ? `${deviceCss(view, false, true)}@media ${CREATIVE_PHONE_MEDIA}{${deviceCss(view, true, true)}}`
+      : deviceCss(view, device === "phone", false);
   const fade = preview
     ? ""
     : `.fb-creative-layer{animation:fb-creative-popup-fade .2s ease-out}@keyframes fb-creative-popup-fade{from{opacity:0}}` +
@@ -161,6 +181,8 @@ export const popupCss = (
     // or Banner drawn later must not land above its backdrop. Survey dropdowns (1,000,000) open above it.
     `.fb-creative-layer{all:initial;${style.pageFont ? "font-family:inherit;" : ""}position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center}` +
       `.fb-creative-layer[data-modal=false]{pointer-events:none}` +
+      // Once shown, the dialog keeps its top (`renderPopup`) instead of re-centring as it changes height.
+      `.fb-creative-layer[data-anchored]{align-items:flex-start}` +
       `.fb-creative-backdrop{position:absolute;inset:0;background:${style.overlay ?? "transparent"}}` +
       // The dialog never outgrows the layer: it scrolls inside, and the X stays put above what scrolls.
       `${root}{all:initial;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:${width}px;max-width:100%;max-height:100%;overflow:hidden;border-radius:${frame.borderRadius}px;box-shadow:0 25px 50px -12px #0004;font-family:${style.pageFont ? "inherit" : SURVEY_FONT};font-size:${text.fontSize}px;line-height:1.5;pointer-events:auto;outline:none}` +
@@ -168,6 +190,8 @@ export const popupCss = (
       frameCss(root, frame.light) +
       frameCss(`${root}[data-appearance=dark]`, frame.dark) +
       `${root}>div{min-height:0;overflow:hidden auto;overscroll-behavior:contain}${root}>div:focus-visible{outline-offset:-2px}` +
+      // While there is more below (`data-more`), a soft shade at the box's bottom edge says so.
+      `${root}>div[data-more]::after{content:"";position:sticky;bottom:0;display:block;height:24px;margin-top:-24px;background:linear-gradient(#0000,color-mix(in srgb,currentColor 25%,#0000));pointer-events:none}` +
       `${root}-dismiss{all:unset;position:absolute;top:${inset}px;right:${inset}px;z-index:1;display:grid;place-items:center;border-radius:50%;cursor:pointer;box-shadow:0 1px 3px #0003}` +
       // A Section stacks its photo and its content in one grid cell: it is as tall as the photo at the
       // Section's width (at most square at the dialog's width), or as its content when that is taller,
@@ -176,12 +200,14 @@ export const popupCss = (
       `${root}-section>img{grid-area:1/1;width:100%;height:auto;min-height:100%;max-height:${width}px;align-self:stretch;object-fit:cover}` +
       `${root}-content{grid-area:1/1;position:relative;align-self:center;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}` +
       `[data-position=middle]>${root}-content{align-items:center;text-align:center}` +
+      // Two Sections without a background in a row share the space between them, as one would.
+      `[data-plain]+[data-plain]>${root}-content{margin-top:0}` +
       // Left and right are the sides the author picked, whatever the text direction.
       `[data-position=left]>${root}-content{justify-self:left}[data-position=right]>${root}-content{justify-self:right}` +
       `${root}-image{max-width:100%;height:auto}` +
       `[data-width=small]{width:25%}[data-width=medium]{width:50%}[data-width=full]{width:100%}` +
-      `${root}-headline{margin:0;align-self:stretch;font-size:${headline.fontSize}px;font-weight:${headline.fontWeight};line-height:1.25;overflow-wrap:anywhere}` +
-      `${root}-text{margin:0;align-self:stretch;font-weight:${text.fontWeight};white-space:pre-line;overflow-wrap:anywhere}` +
+      `${root}-headline{margin:0;align-self:stretch;font-size:${headline.fontSize}px;font-weight:${headline.fontWeight};line-height:1.25;overflow-wrap:break-word}` +
+      `${root}-text{margin:0;align-self:stretch;font-weight:${text.fontWeight};white-space:pre-line;overflow-wrap:break-word}` +
       `${root}-text a{color:inherit;text-decoration:underline}` +
       appearanceRules(`${root}-headline`, "color", [headline.light, headline.dark]) +
       appearanceRules(`${root}-text`, "color", [text.light, text.dark]) +
