@@ -913,6 +913,7 @@ describe("updateAttributes with the stored attributes the caller loaded", () => 
     vi.mocked(prisma.$queryRaw)
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: contactId }])
+      .mockResolvedValueOnce(typedKeys)
       .mockResolvedValueOnce(typedKeys);
     runTransactionCallbacks();
   });

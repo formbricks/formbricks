@@ -61,142 +61,54 @@ const watchRetry = () => {
   return { warn, retried: retried.promise };
 };
 
-/** Keep a changed row uncommitted until the second identify attempt waits on it. */
-const expectConflictAfterRetry = async (
-  workspaceId: string,
-  change: (tx: Prisma.TransactionClient) => Promise<unknown>
-) => {
-  const changed = Promise.withResolvers<number>();
+test("returns a conflict while management holds the contact lock during user ID reassignment", async () => {
+  const { workspaceId } = await createIdentifyWorkspace();
+  const { state } = await updateUser(workspaceId, USER_ID, "desktop", { plan: "initial" });
+  const contactId = state.data?.contactId;
+  if (!contactId) throw new Error("Identify did not return a contact ID");
+  const userAttribute = await prisma.contactAttribute.findFirstOrThrow({
+    where: { contactId, attributeKey: { key: "userId" } },
+  });
+  const changed = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const competitor = prisma.$transaction(
     async (tx) => {
-      await change(tx);
-      const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
-      changed.resolve(pid);
+      await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR UPDATE`;
+      await tx.contactAttribute.update({
+        where: { id: userAttribute.id },
+        data: { value: "different-user" },
+      });
+      changed.resolve();
       await release.promise;
     },
     { timeout: 25_000 }
   );
-  const { warn, retried } = watchRetry();
-  const pid = await Promise.race([
-    changed.promise,
-    competitor.then(() => {
-      throw new Error("The competing transaction ended before identify reached the lock");
-    }),
-  ]);
-  const identify = updateUser(workspaceId, USER_ID, "desktop", { plan: "new" });
+  const { warn } = watchRetry();
   try {
-    await Promise.race([retried, identify]);
-    await waitForWaiter(pid);
+    await Promise.race([
+      changed.promise,
+      competitor.then(() => {
+        throw new Error("The competitor ended before Identify checked the contact");
+      }),
+    ]);
+    await expect(updateUser(workspaceId, USER_ID, "desktop", { plan: "new" })).rejects.toThrow(
+      IdentifyAttributeWriteConflictError
+    );
   } finally {
     release.resolve();
     await competitor;
   }
-  await expect(identify).rejects.toThrow(IdentifyAttributeWriteConflictError);
   expect(warn).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ reason: "lock_timeout" }),
     "Retrying identify attribute transaction"
   );
-};
-
-describe("identify validates the contact and key definitions under lock", () => {
-  test("allows a bulk rename to finish while identify waits on its first definition", async () => {
-    const { workspaceId, directoryId } = await createIdentifyWorkspace();
-    // Reverse the IDs relative to the key names so this also catches ID-ordered definition locks.
-    await prisma.contactAttributeKey.createMany({
-      data: [
-        { id: "z-first-key", directoryId, key: "alpha", name: "Alpha" },
-        { id: "a-second-key", directoryId, key: "omega", name: "Omega" },
-      ],
-    });
-    const { state } = await updateUser(workspaceId, USER_ID, "desktop", { alpha: "old", omega: "old" });
-    const contactId = state.data?.contactId;
-    if (!contactId) throw new Error("Identify did not return a contact ID");
-    const locked = Promise.withResolvers<number>();
-    const rename = Promise.withResolvers<void>();
-    const bulk = prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "ContactAttributeKey" WHERE "id" = 'z-first-key' FOR NO KEY UPDATE`;
-      const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
-      locked.resolve(pid);
-      await rename.promise;
-      await bulkAttributes.upsertAttributeKeysInBatches(
-        tx,
-        new Map(
-          ["alpha", "omega", "userId"].map((key) => [
-            key,
-            { key, name: `Renamed ${key}`, dataType: "string", rename: true },
-          ])
-        ),
-        workspaceId,
-        directoryId,
-        new Map()
-      );
-    });
-    const pid = await Promise.race([
-      locked.promise,
-      bulk.then(() => {
-        throw new Error("Bulk rename ended before identifying the held lock");
-      }),
-    ]);
-    const { warn } = watchRetry();
-    const identify = updateUser(workspaceId, USER_ID, "desktop", { alpha: "new", omega: "new" });
-    try {
-      await waitForWaiter(pid);
-    } finally {
-      rename.resolve();
-    }
-    await Promise.all([bulk, identify]);
-    expect(warn).not.toHaveBeenCalledWith(expect.anything(), "Retrying identify attribute transaction");
-    expect(
-      await prisma.contactAttribute.findMany({
-        where: { contactId, attributeKey: { key: { in: ["alpha", "omega"] } } },
-        select: { value: true },
-      })
-    ).toEqual([{ value: "new" }, { value: "new" }]);
-    expect(
-      await prisma.contactAttributeKey.count({ where: { directoryId, name: { startsWith: "Renamed " } } })
-    ).toBe(3);
-  });
-
-  test("preserves an attribute after the directory changes its key type", async () => {
-    const { workspaceId, directoryId } = await createIdentifyWorkspace();
-    await updateUser(workspaceId, USER_ID, "desktop", { plan: "initial" });
-    const key = await prisma.contactAttributeKey.findUniqueOrThrow({
-      where: { directoryId_key: { directoryId, key: "plan" } },
-    });
-
-    await expectConflictAfterRetry(workspaceId, (tx) =>
-      tx.contactAttributeKey.update({ where: { id: key.id }, data: { dataType: "number" } })
-    );
-
-    expect(
-      await prisma.contactAttribute.findFirstOrThrow({
-        where: { attributeKeyId: key.id },
-        select: { value: true, valueNumber: true, attributeKey: { select: { dataType: true } } },
-      })
-    ).toEqual({ value: "initial", valueNumber: null, attributeKey: { dataType: "number" } });
-  });
-
-  test("preserves a contact reassigned to a different user ID during a failed attempt", async () => {
-    const { workspaceId } = await createIdentifyWorkspace();
-    const { state } = await updateUser(workspaceId, USER_ID, "desktop", { plan: "initial" });
-    const contactId = state.data?.contactId ?? "";
-    const userAttribute = await prisma.contactAttribute.findFirstOrThrow({
-      where: { contactId, attributeKey: { key: "userId" } },
-    });
-
-    await expectConflictAfterRetry(workspaceId, (tx) =>
-      tx.contactAttribute.update({ where: { id: userAttribute.id }, data: { value: "different-user" } })
-    );
-
-    expect(
-      await prisma.contactAttribute.findMany({
-        where: { contactId },
-        orderBy: { attributeKey: { key: "asc" } },
-        select: { value: true },
-      })
-    ).toEqual([{ value: "initial" }, { value: "different-user" }]);
-  });
+  expect(
+    await prisma.contactAttribute.findMany({
+      where: { contactId },
+      orderBy: { attributeKey: { key: "asc" } },
+      select: { value: true },
+    })
+  ).toEqual([{ value: "initial" }, { value: "different-user" }]);
 });
 
 describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
@@ -240,6 +152,7 @@ describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
     return {
       contactId,
       workspaceId,
+      directoryId,
       blockerPid,
       emptyAttribute,
 
@@ -266,6 +179,57 @@ describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
         select: { value: true },
       })
     ).map(({ value }) => value);
+
+  test("lets a bulk definition rename commit while Identify waits on a contact value", async () => {
+    const held = await holdLastAttribute();
+    const { warn } = watchRetry();
+    const identify = held.identify();
+    try {
+      await waitForWaiter(held.blockerPid);
+      await prisma.$transaction(async (tx) => {
+        // Make the test fail promptly if Identify still holds a conflicting definition lock.
+        await tx.$queryRaw`SELECT set_config('lock_timeout', '1s', true)`;
+        await bulkAttributes.upsertAttributeKeysInBatches(
+          tx,
+          new Map(
+            ["attr_a", "attr_b", "userId"].map((key) => [
+              key,
+              { key, name: `Renamed ${key}`, dataType: "string", rename: true },
+            ])
+          ),
+          held.workspaceId,
+          held.directoryId,
+          new Map()
+        );
+      });
+    } finally {
+      await held.releaseBlocker();
+      await identify;
+    }
+    expect(warn).not.toHaveBeenCalledWith(expect.anything(), "Retrying identify attribute transaction");
+    expect(await readValues(held.contactId)).toEqual(["from identify", "from identify"]);
+    expect(
+      await prisma.contactAttributeKey.count({
+        where: { directoryId: held.directoryId, name: { startsWith: "Renamed " } },
+      })
+    ).toBe(3);
+  });
+
+  test("rolls back the batch when an attribute type changes while Identify waits on a value", async () => {
+    const held = await holdLastAttribute();
+    const identify = held.identify().catch((error: unknown) => error);
+    try {
+      await waitForWaiter(held.blockerPid);
+      await prisma.contactAttributeKey.update({
+        where: { directoryId_key: { directoryId: held.directoryId, key: held.blockedKey } },
+        data: { dataType: "number" },
+      });
+    } finally {
+      await held.releaseBlocker();
+    }
+    expect(await identify).toBeInstanceOf(IdentifyAttributeWriteConflictError);
+    expect(await readValues(held.contactId)).toEqual(["initial", "initial"]);
+  });
 
   test("commits both values after a real PostgreSQL lock timeout and a fresh transaction", async () => {
     const held = await holdLastAttribute();

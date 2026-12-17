@@ -5,7 +5,6 @@ import { getPostgresTimeoutReason, isTransactionConflictError } from "@formbrick
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ContactDirectoryMissingError, lockWorkspaceDirectory } from "./contact-directory";
-import { compareCodeUnits } from "./directory-contact-bulk-plan";
 import { upsertAttributesInBatches } from "./directory-contact-bulk-sql";
 import { type TStoredContactAttribute, hasSameAttributeValue } from "./stored-attributes";
 
@@ -23,11 +22,23 @@ type TLockedAttribute = Pick<TStoredContactAttribute, "id" | "attributeKeyId" | 
   TAttributeWrite["columns"];
 
 export class IdentifyAttributeWriteConflictError extends Error {
-  constructor() {
-    super("Contact data changed during the identify update.");
+  constructor(options?: ErrorOptions) {
+    super("Contact data is busy or changed during the identify update.", options);
     this.name = "IdentifyAttributeWriteConflictError";
   }
 }
+
+/** A busy guard aborts the transaction and is a conflict if the retry cannot get past it. */
+const lockIdentifyRows = async <T>(query: Promise<T>): Promise<T> => {
+  try {
+    return await query;
+  } catch (error) {
+    if (getPostgresTimeoutReason(error) === "lock_timeout") {
+      throw new IdentifyAttributeWriteConflictError({ cause: error });
+    }
+    throw error;
+  }
+};
 
 /** One retry across both identify transactions. Backoff starts after the failed transaction ends. */
 export const createIdentifyAttributeWriter = ({
@@ -48,40 +59,36 @@ export const createIdentifyAttributeWriter = ({
   const startedAt = performance.now();
   const storedByKeyId = new Map(storedAttributes.map((attribute) => [attribute.attributeKeyId, attribute]));
   let retryUsed = false;
+  let expectedUserId = userId;
 
   const upsert = async (
     tx: Prisma.TransactionClient,
     attributes: TAttributeWrite[],
-    retrying: boolean,
-    createdKeys = false
+    retrying: boolean
   ): Promise<void> => {
     if (attributes.length === 0) return;
 
-    // Bulk contact writes acquire definition locks by key, separate from the value locks' ID
-    // order. A phase that already inserted new keys can't acquire all the locks in that order,
-    // so back out on a busy definition and use the bounded retry instead of waiting in a cycle.
-    const orderedDefinitions = attributes.toSorted((a, b) => compareCodeUnits(a.key, b.key));
-    const attributeKeyIds = orderedDefinitions.map(({ attributeKeyId }) => attributeKeyId);
-    const attributeKeys = orderedDefinitions.map(({ key }) => key);
-    const lockMode = createdKeys
-      ? Prisma.sql`FOR SHARE OF definition NOWAIT`
-      : Prisma.sql`FOR SHARE OF definition`;
-    const keys = await tx.$queryRaw<Pick<TStoredContactAttribute, "id" | "key" | "dataType">[]>`
-      SELECT definition."id", definition."key", definition."dataType"
-      FROM unnest(${attributeKeyIds}::text[], ${attributeKeys}::text[])
-        WITH ORDINALITY AS input("id", "key", "position")
-      JOIN "ContactAttributeKey" AS definition ON definition."id" = input."id" AND definition."key" = input."key"
-      WHERE definition."directoryId" = ${directoryId}
-      ORDER BY input."position"
-      ${lockMode}
-    `;
-    const keysById = new Map(keys.map((key) => [key.id, key]));
-    for (const attribute of attributes) {
-      const key = keysById.get(attribute.attributeKeyId);
-      if (key?.key !== attribute.key || key.dataType !== attribute.dataType) {
-        throw new IdentifyAttributeWriteConflictError();
+    const attributeKeyIds = attributes.map(({ attributeKeyId }) => attributeKeyId);
+    const checkDefinitions = async (lock: Prisma.Sql) => {
+      const keys = await lockIdentifyRows(tx.$queryRaw<
+        Pick<TStoredContactAttribute, "id" | "key" | "dataType">[]
+      >`
+        SELECT "id", "key", "dataType" FROM "ContactAttributeKey"
+        WHERE "directoryId" = ${directoryId} AND "id" = ANY(${attributeKeyIds}::text[])
+        ${lock}
+      `);
+      const keysById = new Map(keys.map((key) => [key.id, key]));
+      for (const attribute of attributes) {
+        const key = keysById.get(attribute.attributeKeyId);
+        if (key?.key !== attribute.key || key.dataType !== attribute.dataType) {
+          throw new IdentifyAttributeWriteConflictError();
+        }
       }
-    }
+    };
+
+    // Keep the definitions in place while waiting on value locks. KEY SHARE still allows
+    // display-name and type edits, so check again with SHARE just before committing.
+    await checkDefinitions(Prisma.sql`FOR KEY SHARE NOWAIT`);
 
     let verifiedExistingIds: string[] | undefined;
     if (retrying) {
@@ -119,22 +126,30 @@ export const createIdentifyAttributeWriter = ({
       createdAt: now,
       updatedAt: now,
     }));
-    if (!verifiedExistingIds) {
+    if (verifiedExistingIds) {
+      const written = await upsertAttributesInBatches(tx, rows, verifiedExistingIds);
+      if (written !== rows.length) throw new IdentifyAttributeWriteConflictError();
+    } else {
       await upsertAttributesInBatches(tx, rows);
-      return;
     }
-    const written = await upsertAttributesInBatches(tx, rows, verifiedExistingIds);
-    if (written !== rows.length) throw new IdentifyAttributeWriteConflictError();
+
+    // A definition editor could already hold the definition and be waiting on our value locks.
+    // Roll back and use the bounded retry when upgrading the lock would block.
+    await checkDefinitions(Prisma.sql`FOR SHARE NOWAIT`);
   };
 
   const run = async <T>(
     operation: string,
     write: (tx: Prisma.TransactionClient, retrying: boolean) => Promise<T>,
-    canRetry?: (error: unknown) => boolean
+    { canRetry, nextUserId }: { canRetry?: (error: unknown) => boolean; nextUserId?: string } = {}
   ): Promise<T> => {
-    const attempt = (retrying: boolean) => {
+    const identityLock =
+      nextUserId === undefined
+        ? Prisma.sql`FOR SHARE OF identity NOWAIT`
+        : Prisma.sql`FOR NO KEY UPDATE OF identity NOWAIT`;
+    const attempt = async (retrying: boolean): Promise<T> => {
       const limits = retrying ? IDENTIFY_RETRY_LIMITS : IDENTIFY_ATTEMPT_LIMITS;
-      return prisma.$transaction(
+      const result = await prisma.$transaction(
         async (tx) => {
           await tx.$queryRaw`
           SELECT set_config('lock_timeout', ${limits.lock}, true),
@@ -145,30 +160,37 @@ export const createIdentifyAttributeWriter = ({
           }
           // Recheck the public identity, not just the internal contact ID: an admin may have
           // changed or removed the userId while the original request waited or was rolling back.
-          // The definition lock protects the directory/key lookup while allowing display-name edits.
-          const [identity] = await tx.$queryRaw<{ id: string }[]>`
+          // Fail fast when an identity change is in flight so the SDK need not time out waiting for it.
+          // KEY SHARE on the definition still allows display-name edits.
+          const [identity] = await lockIdentifyRows(tx.$queryRaw<{ id: string }[]>`
             SELECT contact."id" FROM "Contact" AS contact
             JOIN "ContactAttribute" AS identity ON identity."contactId" = contact."id"
             JOIN "ContactAttributeKey" AS identity_key ON identity_key."id" = identity."attributeKeyId"
             WHERE contact."id" = ${contactId} AND contact."directoryId" = ${directoryId}
               AND identity_key."directoryId" = ${directoryId} AND identity_key."key" = 'userId'
-              AND identity."value" = ${userId}
-            FOR SHARE OF contact, identity
-            FOR KEY SHARE OF identity_key
-          `;
+              AND identity."value" = ${expectedUserId}
+            FOR SHARE OF contact NOWAIT
+            ${identityLock}
+            FOR KEY SHARE OF identity_key NOWAIT
+          `);
           if (!identity) throw new IdentifyAttributeWriteConflictError();
           return write(tx, retrying);
         },
         retrying ? { isolationLevel: "ReadCommitted" } : undefined
       );
+      // A public identify payload can update its own userId before creating new attributes.
+      // Only the value committed by this request can replace its original identity binding.
+      expectedUserId = nextUserId ?? expectedUserId;
+      return result;
     };
 
     try {
       return await attempt(false);
     } catch (error) {
+      const timeoutError = error instanceof IdentifyAttributeWriteConflictError ? error.cause : error;
       const reason = isTransactionConflictError(error)
         ? "transaction_conflict"
-        : getPostgresTimeoutReason(error);
+        : getPostgresTimeoutReason(timeoutError);
       const retryReason = reason ?? (canRetry?.(error) ? "attribute_key_vanished" : undefined);
       const backoffMs = 25 + Math.random() * 50;
       if (

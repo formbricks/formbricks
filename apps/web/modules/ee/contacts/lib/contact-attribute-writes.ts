@@ -69,8 +69,10 @@ export const upsertExistingAttributes = async (
     compareCodeUnits(a.attributeKeyId, b.attributeKeyId)
   );
   if (identifyWriter) {
-    return identifyWriter.run("updateAttributes.existingAttributes", (tx, retrying) =>
-      identifyWriter.upsert(tx, orderedExistingAttributes, retrying)
+    return identifyWriter.run(
+      "updateAttributes.existingAttributes",
+      (tx, retrying) => identifyWriter.upsert(tx, orderedExistingAttributes, retrying),
+      { nextUserId: orderedExistingAttributes.find(({ key }) => key === "userId")?.columns.value }
     );
   }
   await retryOnDeadlock(
@@ -175,7 +177,7 @@ export const createAttributeKeysAndValues = async ({
 
     attributesToWrite.sort((a, b) => compareCodeUnits(a.attributeKeyId, b.attributeKeyId));
     if (identifyWriter) {
-      await identifyWriter.upsert(tx, attributesToWrite, retrying, createdKeyIds.size > 0);
+      await identifyWriter.upsert(tx, attributesToWrite, retrying);
     } else {
       for (const attribute of attributesToWrite) {
         await upsertAttributeValue(tx, contactId, attribute);
@@ -200,11 +202,9 @@ export const createAttributeKeysAndValues = async ({
   };
 
   const { createdKeyIds, racedCount, typeMessages } = identifyWriter
-    ? await identifyWriter.run(
-        operation,
-        writeKeysAndValues,
-        (error) => error instanceof RacedKeyVanishedError
-      )
+    ? await identifyWriter.run(operation, writeKeysAndValues, {
+        canRetry: (error) => error instanceof RacedKeyVanishedError,
+      })
     : await writeWithoutIdentifySnapshot();
   for (const { key, dataType } of orderedNewAttributes.filter((attribute) =>
     createdKeyIds.has(attribute.key)

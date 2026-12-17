@@ -165,6 +165,26 @@ describe("updateUser through the contact directory", () => {
     ).toEqual([{ value: "enterprise" }]);
   });
 
+  test("writes a new attribute when the same identify request changes its user ID", async () => {
+    const organizationId = await createOrganization();
+    const { workspaceId, directoryId } = await createWorkspaceWithContactDirectory(organizationId);
+    await createDirectoryDefaultKeys(directoryId);
+    const { state } = await updateUser(workspaceId, USER_ID, "desktop", {
+      userId: "updated-user",
+      plan: "pro",
+    });
+
+    const contactId = state.data?.contactId;
+    if (!contactId) throw new Error("Identify did not return a contact ID");
+    expect(
+      await prisma.contactAttribute.findMany({
+        where: { contactId },
+        orderBy: { attributeKey: { key: "asc" } },
+        select: { value: true },
+      })
+    ).toEqual([{ value: "pro" }, { value: "updated-user" }]);
+  });
+
   test("the email and userId checks count contacts across the whole directory", async () => {
     const organizationId = await createOrganization();
     const { workspaceId, directoryId } = await createWorkspaceWithContactDirectory(organizationId);
