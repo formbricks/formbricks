@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { SURVEY_FLOW_FIXTURE_IDS, surveyFlowFixture } from "./test-fixtures/survey-flow-fixture";
-import { type TSurvey, TSurveyQuestionTypeEnum, ZSurvey, getStoredCtaUrlCheck, getZSurvey } from "./types";
+import {
+  type TSurvey,
+  TSurveyQuestionTypeEnum,
+  ZSurvey,
+  getStoredCtaUrlCheck,
+  getZSurvey,
+  getZSurveyCreateInput,
+} from "./types";
 
 /**
  * The survey-level checks of `surveyRefinement` outside logic: the model, block and element labels
@@ -55,6 +62,55 @@ const expectElementIssue = (
 describe("survey refinement (blocks model)", () => {
   test("the fixture is valid", () => {
     expect(issuesOf(surveyFlowFixture)).toEqual([]);
+  });
+
+  test("an import keeps unfinished welcome card translations only while the survey is a draft", () => {
+    const language = (id: string, code: string, isDefault: boolean) => ({
+      default: isDefault,
+      enabled: true,
+      language: {
+        id,
+        code,
+        workspaceId: ids.workspace,
+        alias: null,
+        createdAt: surveyFlowFixture.createdAt,
+        updatedAt: surveyFlowFixture.updatedAt,
+      },
+    });
+    const survey = {
+      name: "Feedback",
+      languages: [language("english", "en-US", true), language("french", "fr-FR", false)],
+      welcomeCard: {
+        enabled: true,
+        headline: { default: "Welcome", "fr-FR": "Bienvenue" },
+        subheader: { default: "Tell us what you think", "fr-FR": "" },
+        buttonLabel: { default: "Start", "fr-FR": "" },
+      },
+      blocks: [
+        {
+          id: ids.blocks.overall,
+          name: "Feedback",
+          elements: [
+            {
+              id: "feedback",
+              type: "openText",
+              headline: { default: "Why?", "fr-FR": "Pourquoi ?" },
+              required: false,
+            },
+          ],
+        },
+      ],
+    };
+    const schema = getZSurveyCreateInput({ importDraft: true });
+    const draft = schema.parse({ ...survey, status: "draft" });
+    expect(draft.languages[1].enabled).toBe(true);
+    expect(draft.welcomeCard.subheader?.["fr-FR"]).toBe("");
+    expect(draft.welcomeCard.buttonLabel?.["fr-FR"]).toBe("");
+
+    const live = schema.safeParse({ ...survey, status: "inProgress" });
+    expect(live.error?.issues.map(({ path }) => path.join("."))).toEqual(
+      expect.arrayContaining(["welcomeCard.welcomeCardSubheader", "welcomeCard.buttonLabel"])
+    );
   });
 
   test("refuses a survey with neither questions nor elements", () => {

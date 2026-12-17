@@ -4,7 +4,9 @@ import { BlocksIcon, BrushIcon, CodeXmlIcon, LanguagesIcon, TagIcon, UsersIcon }
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
+import { getHiddenSettingsItems } from "@/app/(app)/workspaces/[workspaceId]/lib/settings-sections";
 import { SecondaryNavigation } from "@/modules/ui/components/secondary-navigation";
+import { useFeatureUpsellContext } from "@/modules/upsell/components/feature-upsell-context";
 
 interface WorkspaceConfigNavigationProps {
   readonly activeId: string;
@@ -15,6 +17,8 @@ export const WorkspaceConfigNavigation = ({ activeId, loading }: WorkspaceConfig
   const { t } = useTranslation();
   const pathname = usePathname();
   const { workspace } = useWorkspace();
+  const { featureAccess } = useFeatureUpsellContext();
+  const hiddenItems = getHiddenSettingsItems(featureAccess);
   const workspaceBasePath = `/workspaces/${workspace?.id}`;
 
   const navigation = [
@@ -51,6 +55,7 @@ export const WorkspaceConfigNavigation = ({ activeId, loading }: WorkspaceConfig
       label: t("common.team_access"),
       icon: <UsersIcon className="size-5" />,
       href: `${workspaceBasePath}/settings/workspace/teams`,
+      hidden: hiddenItems.teams,
       current: pathname?.includes("/teams"),
     },
     {

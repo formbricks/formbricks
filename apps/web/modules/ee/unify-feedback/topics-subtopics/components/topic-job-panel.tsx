@@ -64,7 +64,10 @@ export const TopicJobPanel = ({
       count: unfinished,
     }),
     budget_paused: t("workspace.unify.topic_management.budget_paused"),
-    records_unfinished: t("workspace.unify.topic_management.records_unfinished", { count: unfinished }),
+    records_unfinished: t("workspace.unify.topic_management.records_unfinished", {
+      count: unfinished,
+      retry: resumable ? "resume" : "refresh",
+    }),
     records_unfinished_unknown: t("workspace.unify.topic_management.records_unfinished_unknown"),
     outcome: labels.outcome[shownState],
   };
