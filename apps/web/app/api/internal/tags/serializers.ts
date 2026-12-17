@@ -16,3 +16,14 @@ export const serializeTag = (tag: TTag): TTagResource => ({
   createdAt: tag.createdAt.toISOString(),
   updatedAt: tag.updatedAt.toISOString(),
 });
+
+/** A workspace tag as the tags settings page lists it, with the responses carrying it. */
+export type TCountedTagResource = TTagResource & {
+  /** Responses currently carrying this tag that the caller may read. Zero when none do. */
+  count: number;
+};
+
+export const serializeCountedTag = (tag: TTag, count: number): TCountedTagResource => ({
+  ...serializeTag(tag),
+  count,
+});

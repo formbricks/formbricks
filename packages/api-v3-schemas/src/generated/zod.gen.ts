@@ -959,7 +959,7 @@ export const zResponseUnresolvedEntry = z.strictObject({
 export type ResponseUnresolvedEntryZodType = z.infer<typeof zResponseUnresolvedEntry>;
 
 /**
- * A tag applied to a response, as a lightweight reference. Deliberately **not** the full `TagResource`: that shape carries a `count` of how many responses hold the tag, which would mean an extra aggregate per tag on every row of every page. Read tags in full — with counts and timestamps — from `GET /api/v3/tags`.
+ * A tag applied to a response, as a lightweight reference: its id and name. Tags themselves are managed in the Formbricks app, not through this API.
  *
  */
 export const zResponseTag = z.strictObject({

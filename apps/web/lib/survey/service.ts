@@ -73,6 +73,7 @@ import {
   SurveyWriteAfterCommitError,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
+import { isDeadlockError, retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
 import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
@@ -95,8 +96,12 @@ import {
   checkReferencedSegmentsForRecursion,
   getAddedSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
-import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import {
+  SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE,
+  SegmentSurveysChangedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { lockSavedSegmentTarget } from "@/modules/ee/contacts/segments/lib/segment-target-lock";
 import { isSurveyIdTitleHeldByOtherSegment } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
@@ -2482,7 +2487,19 @@ export const createSurvey = async (
   }
 };
 
-export const loadNewSegmentInSurvey = async (surveyId: string, newSegmentId: string): Promise<TSurvey> => {
+/**
+ * "Load segment": makes the survey target a shared segment of its workspace's contact directory, dropping
+ * its own private segment when nothing else uses it. ENG-7798: the caller's sight of every survey the
+ * segment's filters read was checked before this call; the write holds the segment and the segments it
+ * nests and repeats that check under the locks ({@link lockSavedSegmentTarget}), so a filter edit landing in
+ * between can't attach filters `actor` can't use. A deadlock with such an edit re-runs the whole write; one
+ * that outlasts the retries throws `SegmentSurveysChangedError`.
+ */
+export const loadNewSegmentInSurvey = async (
+  surveyId: string,
+  newSegmentId: string,
+  actor: TSurveyActorContext
+): Promise<TSurvey> => {
   validateInputs([surveyId, ZId], [newSegmentId, ZId]);
   try {
     const currentSurvey = await getSurvey(surveyId);
@@ -2516,24 +2533,36 @@ export const loadNewSegmentInSurvey = async (surveyId: string, newSegmentId: str
       throw new InvalidInputError(SHARED_SEGMENT_ONLY_MESSAGE);
     }
 
-    const prismaSurvey = await prisma.survey.update({
-      where: { id: surveyId, workspaceId: currentSurvey.workspaceId },
-      select: selectSurvey,
-      data: {
-        segment: {
-          // `isPrivate` and `directoryId` repeat the checks in the write.
-          connect: { id: newSegmentId, isPrivate: false, directoryId },
-        },
-      },
-    });
+    const { workspaceId } = currentSurvey;
+    const prismaSurvey = await retryOnDeadlock(
+      () =>
+        prisma.$transaction(async (tx) => {
+          await lockSavedSegmentTarget(tx, { workspaceId, segmentId: newSegmentId, directoryId, actor });
 
-    if (currentSurveySegment?.isPrivate && currentSurveySegment.title === currentSurvey.id) {
-      // Only once no survey uses it any more (ENG-6957) and no other segment nests it (ENG-7269).
-      await deletePrivateSegmentIfUnused(currentSurveySegment.id, currentSurvey.workspaceId);
-    }
+          const updated = await tx.survey.update({
+            where: { id: surveyId, workspaceId },
+            select: selectSurvey,
+            data: {
+              segment: {
+                // `isPrivate` and `directoryId` repeat the checks in the write.
+                connect: { id: newSegmentId, isPrivate: false, directoryId },
+              },
+            },
+          });
+
+          if (currentSurveySegment?.isPrivate && currentSurveySegment.title === currentSurvey.id) {
+            // Only once no survey uses it any more (ENG-6957) and no other segment nests it (ENG-7269).
+            await deletePrivateSegmentIfUnused(currentSurveySegment.id, workspaceId, tx);
+          }
+          return updated;
+        }),
+      { operation: "loadNewSegmentInSurvey", surveyId, segmentId: newSegmentId }
+    );
 
     return transformPrismaSurvey<TSurvey>(prismaSurvey);
   } catch (error) {
+    // Still deadlocked with a segment write after the retries: the segment changed meanwhile.
+    if (isDeadlockError(error)) throw new SegmentSurveysChangedError();
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
     }

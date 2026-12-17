@@ -126,8 +126,8 @@ so the REST route and the tool spend from one bucket.
 
 ### Tag tools
 
-`list_tags` (Tags: Read), `update_tag` and `merge_tags` (Tags: Write), over `GET /api/v3/tags`,
-`PATCH /api/v3/tags/{tagId}` and `POST /api/v3/tags/{tagId}/merge`. Tags is its own permission in the
+`list_tags` (Tags: Read), `update_tag` and `merge_tags` (Tags: Write), over the operations behind
+`GET /api/internal/tags`, `PATCH /api/internal/tags/{tagId}` and `POST /api/internal/tags/{tagId}/merge`. Tags is its own permission in the
 Responses category, capped by the `responses` scopes.
 
 - `list_tags` returns each tag with `count`, the responses carrying it that the caller may read.
@@ -137,5 +137,5 @@ Responses category, capped by the `responses` scopes.
   misspelling; no tagging is lost. There is no `delete_tag`.
 
 The edit and merge tools take no workspace: the operation resolves it from the tag, and refuses a merge
-across workspaces. The tag tools answer **OAuth callers only**. `/api/v3/tags` is session-only, so an
+across workspaces. The tag tools answer **OAuth callers only**. `/api/internal/tags` is session-only, so an
 API key has never had tag access, and the tools refuse one with a `403` rather than widen what a key can do.
