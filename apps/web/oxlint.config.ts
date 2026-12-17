@@ -365,6 +365,14 @@ export default defineConfig(
             rules: { "typescript/no-unsafe-return": "error" },
           },
           {
+            // Enforce require-await as each group of tests clears its backlog (ENG-7997).
+            files: TEST_FILES.map(
+              (glob) =>
+                `app/api/v3/{brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/${glob}`
+            ),
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // A function that returns a value on one path and nothing on another (ENG-7872). `modules/`
             // still has a backlog (ENG-7871); once it reaches zero, drop this override and the "off" above.
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],

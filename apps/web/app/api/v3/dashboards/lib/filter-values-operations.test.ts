@@ -33,31 +33,31 @@ vi.mock("./service", () => ({
   keepChartsOnPages: <TRow>(row: TRow) => row,
 }));
 vi.mock("./dashboard-read-access", () => ({
-  getReadablePageIdsCached: vi.fn(
-    async (_access: unknown, _row: unknown, pageIds: string[]) => new Set(pageIds)
+  getReadablePageIdsCached: vi.fn((_access: unknown, _row: unknown, pageIds: string[]) =>
+    Promise.resolve(new Set(pageIds))
   ),
 }));
 vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
-  getViewerAccessClaimForDataset: vi.fn(async () => null),
+  getViewerAccessClaimForDataset: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("./chart-data-operations", () => ({
   authorizeDashboardRead: vi.fn(),
   refuseUnlessDashboardDatasetReadable: vi.fn(),
 }));
 vi.mock("@/app/api/v3/lib/operation-rate-limit", () => ({
-  applyV3OperationRateLimit: vi.fn(async () => null),
+  applyV3OperationRateLimit: vi.fn().mockResolvedValue(null),
   getV3RateLimitPrincipal: vi.fn(() => "clus000000000000000000001"),
-  reserveV3OperationRateLimit: vi.fn(async () => ({ settle: settleMock })),
+  reserveV3OperationRateLimit: vi.fn(() => Promise.resolve({ settle: settleMock })),
 }));
 vi.mock("@/app/api/v3/charts/lib/data-operations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/data-operations")>()),
   holdChartQuerySlot: vi.fn(async (_context: unknown, run: () => Promise<unknown>) => ({
     value: await run(),
   })),
-  getOrganizationReportingTimeZone: vi.fn(async () => "UTC"),
+  getOrganizationReportingTimeZone: vi.fn().mockResolvedValue("UTC"),
 }));
 vi.mock("@/lib/cache", () => ({ cache: { get: vi.fn(), set: vi.fn(), tryLock: vi.fn(), del: vi.fn() } }));
-const { settleMock } = vi.hoisted(() => ({ settleMock: vi.fn(async () => undefined) }));
+const { settleMock } = vi.hoisted(() => ({ settleMock: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/modules/ee/analysis/api/lib/cube-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/analysis/api/lib/cube-client")>()),
   executeTenantScopedQuery: vi.fn(),
@@ -65,10 +65,10 @@ vi.mock("@/modules/ee/analysis/api/lib/cube-client", async (importOriginal) => (
 vi.mock("@/modules/ee/analysis/dashboards/lib/dataset-fields", () => ({ getDatasetFieldMatcher: vi.fn() }));
 vi.mock("@/modules/ee/analysis/charts/lib/option-grouping", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/analysis/charts/lib/option-grouping")>()),
-  resolveDatasetValueLabels: vi.fn(async () => ({})),
+  resolveDatasetValueLabels: vi.fn(() => Promise.resolve({})),
 }));
 vi.mock("@/modules/ee/analysis/lib/dataset-embedded-keys", () => ({
-  getEmbeddedKeysForQuery: vi.fn(async () => ["Plan"]),
+  getEmbeddedKeysForQuery: vi.fn(() => Promise.resolve(["Plan"])),
 }));
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) },
@@ -288,13 +288,13 @@ describe("checking the datasets (C8)", () => {
       ]) as never
     );
     const order: string[] = [];
-    vi.mocked(refuseUnlessDashboardDatasetReadable).mockImplementation(async (_access, datasetId) => {
+    vi.mocked(refuseUnlessDashboardDatasetReadable).mockImplementation((_access, datasetId) => {
       order.push(`authorize:${datasetId}`);
-      return null;
+      return Promise.resolve(null);
     });
-    vi.mocked(getDatasetFieldMatcher).mockImplementation(async ({ datasetId }) => {
+    vi.mocked(getDatasetFieldMatcher).mockImplementation(({ datasetId }) => {
       order.push(`keys:${datasetId}`);
-      return () => true;
+      return Promise.resolve(() => true);
     });
 
     expect((await list(SOURCE_FILTER.id)).status).toBe(200);
@@ -317,8 +317,8 @@ describe("checking the datasets (C8)", () => {
     );
     // The unreadable dataset lacks the field: it is refused all the same, as nobody asked whether it has it.
     vi.mocked(getDatasetFieldMatcher).mockResolvedValue(() => false);
-    vi.mocked(refuseUnlessDashboardDatasetReadable).mockImplementation(async (_access, datasetId) =>
-      datasetId === "clds000000000000000000002" ? new Response(null, { status: 403 }) : null
+    vi.mocked(refuseUnlessDashboardDatasetReadable).mockImplementation((_access, datasetId) =>
+      Promise.resolve(datasetId === "clds000000000000000000002" ? new Response(null, { status: 403 }) : null)
     );
 
     expect((await list(SOURCE_FILTER.id)).status).toBe(403);
@@ -367,9 +367,10 @@ describe("values shown by a label (an answer's option)", () => {
         chartOf(2, { measures: [COUNT] }, DATASET_B),
       ]) as never
     );
-    vi.mocked(resolveDatasetValueLabels).mockImplementation(
-      async (_field, _workspaceId, datasetId): Promise<Record<string, string>> =>
+    vi.mocked(resolveDatasetValueLabels).mockImplementation((_field, _workspaceId, datasetId) =>
+      Promise.resolve<Record<string, string>>(
         datasetId === DATASET_A ? { late: "Late" } : { ontime: "On time" }
+      )
     );
   });
 
@@ -409,10 +410,8 @@ describe("values shown by a label (an answer's option)", () => {
   });
 
   test("a dataset lacking the field gives no labels", async () => {
-    vi.mocked(getDatasetFieldMatcher).mockImplementation(
-      async ({ datasetId }) =>
-        () =>
-          datasetId === DATASET_A
+    vi.mocked(getDatasetFieldMatcher).mockImplementation(({ datasetId }) =>
+      Promise.resolve(() => datasetId === DATASET_A)
     );
     vi.mocked(executeTenantScopedQuery).mockResolvedValue([] as never);
 
@@ -573,9 +572,9 @@ describe("in-flight chart query slots", () => {
       }
     });
     const slotsHeldByQuery: number[] = [];
-    vi.mocked(executeTenantScopedQuery).mockImplementation(async () => {
+    vi.mocked(executeTenantScopedQuery).mockImplementation(() => {
       slotsHeldByQuery.push(inSlot);
-      return [] as never;
+      return Promise.resolve([] as never);
     });
 
     expect((await list(SOURCE_FILTER.id)).status).toBe(200);
@@ -592,7 +591,7 @@ describe("in-flight chart query slots", () => {
     vi.mocked(executeTenantScopedQuery).mockResolvedValue([] as never);
     vi.mocked(holdChartQuerySlot)
       .mockImplementationOnce(async (_context, run) => ({ value: await run() }))
-      .mockImplementationOnce(async () => ({ refused: new Response(null, { status: 429 }) }));
+      .mockResolvedValueOnce({ refused: new Response(null, { status: 429 }) });
 
     expect((await list(SOURCE_FILTER.id)).status).toBe(429);
     expect(executeTenantScopedQuery).toHaveBeenCalledTimes(1);

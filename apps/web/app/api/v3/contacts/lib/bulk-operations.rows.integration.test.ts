@@ -22,7 +22,7 @@ import { ZV3CreateContactBody, ZV3PatchContactBody } from "@/app/api/v3/contacts
 const entitlement = vi.hoisted(() => ({ contacts: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(entitlement.contacts)),
 }));
 
 beforeAll(seed, 120_000);

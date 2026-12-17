@@ -18,11 +18,11 @@ vi.mock("./service", () => ({
   keepChartsOnPages: <TRow>(row: TRow) => row,
 }));
 vi.mock("./dashboard-read-access", () => ({
-  refuseUnlessDashboardOpenable: vi.fn(async () => null),
-  getReadablePageIdsCached: vi.fn(async () => new Set(["page"])),
+  refuseUnlessDashboardOpenable: vi.fn().mockResolvedValue(null),
+  getReadablePageIdsCached: vi.fn(() => Promise.resolve(new Set(["page"]))),
 }));
 vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
-  getViewerAccessClaimForDataset: vi.fn(async () => null),
+  getViewerAccessClaimForDataset: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("./chart-data-operations", () => ({
@@ -74,10 +74,12 @@ describe("listV3DashboardFilterFields", () => {
       .mockReturnValue({ type: "user", id: "user_1" } as never);
     vi.mocked(getDatasetChartFields)
       .mockReset()
-      .mockImplementation(async ({ datasetId }) => ({
-        embeddedFields:
-          datasetId === DS_A ? [fieldOf("Tier"), fieldOf("Plan")] : [fieldOf("Plan"), fieldOf("Region")],
-      }));
+      .mockImplementation(({ datasetId }) =>
+        Promise.resolve({
+          embeddedFields:
+            datasetId === DS_A ? [fieldOf("Tier"), fieldOf("Plan")] : [fieldOf("Plan"), fieldOf("Region")],
+        })
+      );
   });
 
   test("lists the keys of the dashboard's charts' datasets once each, in key order, each dataset read once", async () => {
@@ -101,8 +103,8 @@ describe("listV3DashboardFilterFields", () => {
 
   test("leaves out a dataset the caller cannot read through the dashboard, without naming its keys", async () => {
     vi.mocked(getDashboardChartsRow).mockResolvedValue(rowWith([DS_A, DS_C]) as never);
-    vi.mocked(refuseUnlessDashboardDatasetReadable).mockImplementation(async (_access, datasetId) =>
-      datasetId === DS_C ? new Response(null, { status: 403 }) : null
+    vi.mocked(refuseUnlessDashboardDatasetReadable).mockImplementation((_access, datasetId) =>
+      Promise.resolve(datasetId === DS_C ? new Response(null, { status: 403 }) : null)
     );
 
     const response = await list();
