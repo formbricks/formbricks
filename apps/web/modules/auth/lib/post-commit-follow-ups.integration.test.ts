@@ -30,7 +30,7 @@ vi.mock("@/modules/account/lib/account-deletion-audit", () => ({
   queueAccountDeletionAuditEvent: vi.fn(async () => {}),
 }));
 // The internal route reads the request headers through Next, which has no request scope in a test.
-vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
+vi.mock("next/headers", () => ({ headers: vi.fn(() => Promise.resolve(new Headers())) }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getIsMultiOrgEnabled: vi.fn(),

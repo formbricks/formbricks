@@ -26,8 +26,8 @@ vi.mock("next/server", async (importOriginal) =>
 );
 
 vi.mock("next/headers", () => ({
-  cookies: vi.fn(async () => ({ get: () => undefined, delete: () => undefined })),
-  headers: vi.fn(async () => new Headers()),
+  cookies: vi.fn(() => Promise.resolve({ get: () => undefined, delete: () => undefined })),
+  headers: vi.fn(() => Promise.resolve(new Headers())),
 }));
 
 // Pinned rather than inherited from `.env`: either reset flag at its other value routes every user away
@@ -44,8 +44,8 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 // The SSO buttons are licence-gated; there is no licence in this environment.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsSsoEnabled: vi.fn(async () => true),
-  getIsSamlSsoEnabled: vi.fn(async () => true),
+  getIsSsoEnabled: vi.fn().mockResolvedValue(true),
+  getIsSamlSsoEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 /** Send the request and let its after-response work finish, as a real request would. */
@@ -62,7 +62,7 @@ const requestReset = async (email: string) => {
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>();
-  return { ...actual, queueAuditEventBackground: vi.fn(async () => undefined) };
+  return { ...actual, queueAuditEventBackground: vi.fn().mockResolvedValue(undefined) };
 });
 
 const SSO_EMAIL = "silvija@corporate-example.com";

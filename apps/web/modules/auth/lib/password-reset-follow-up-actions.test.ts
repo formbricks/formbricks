@@ -71,9 +71,9 @@ describe("passwordResetFollowUps", () => {
 
   test("starts the revocation before waiting on the notice", async () => {
     let revocationStartedFirst = false;
-    vi.mocked(prisma.user.findUnique).mockImplementation((async () => {
+    vi.mocked(prisma.user.findUnique).mockImplementation((() => {
       revocationStartedFirst = vi.mocked(revokeOAuthGrantsAfterPasswordReset).mock.calls.length === 1;
-      return null;
+      return Promise.resolve(null);
     }) as never);
 
     await passwordResetFollowUps(createdCredential("user_1"), resetRequest());

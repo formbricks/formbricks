@@ -12,15 +12,17 @@ import {
 const storage = vi.hoisted(() => new Map<string, { value: string; ttl?: number }>());
 vi.mock("./secondary-storage", () => ({
   redisSecondaryStorage: {
-    get: vi.fn(async (key: string) => storage.get(key)?.value ?? null),
-    set: vi.fn(async (key: string, value: string, ttl?: number) => {
+    get: vi.fn((key: string) => Promise.resolve(storage.get(key)?.value ?? null)),
+    set: vi.fn((key: string, value: string, ttl?: number) => {
       storage.set(key, { value, ttl });
+      return Promise.resolve();
     }),
     // The Lua script's contract: the stored number never goes down, and the TTL is refreshed either way.
-    setMax: vi.fn(async (key: string, value: number, ttl: number) => {
+    setMax: vi.fn((key: string, value: number, ttl: number) => {
       const stored = Number(storage.get(key)?.value);
       const next = Number.isFinite(stored) && stored >= value ? stored : value;
       storage.set(key, { value: String(next), ttl });
+      return Promise.resolve();
     }),
   },
 }));
@@ -32,8 +34,11 @@ vi.mock("@better-auth/core/context", () => ({
   defineRequestState: (init: () => unknown) => {
     const ref = {};
     return {
-      get: async () => (requestState.has(ref) ? requestState.get(ref) : init()),
-      set: async (value: unknown) => void requestState.set(ref, value),
+      get: () => Promise.try(() => (requestState.has(ref) ? requestState.get(ref) : init())),
+      set: (value: unknown) => {
+        requestState.set(ref, value);
+        return Promise.resolve();
+      },
     };
   },
   hasRequestState: () => true,

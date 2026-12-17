@@ -77,8 +77,8 @@ describe("Invite Management", () => {
     const tx = { invite: { deleteMany: vi.fn() } };
 
     beforeEach(() => {
-      vi.mocked(prisma.$transaction).mockImplementation((async (callback: (client: unknown) => unknown) =>
-        callback(tx)) as never);
+      vi.mocked(prisma.$transaction).mockImplementation(((callback: (client: unknown) => unknown) =>
+        Promise.try(callback, tx)) as never);
       vi.mocked(readInviteAttributeValues).mockResolvedValue(VALUES);
       tx.invite.deleteMany.mockResolvedValue({ count: 1 });
       vi.mocked(createTeamMembership).mockResolvedValue(["team-1"]);

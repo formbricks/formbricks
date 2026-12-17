@@ -313,6 +313,11 @@ export default defineConfig(
             },
           },
           {
+            // Enforce require-await in module tests as each group clears its backlog (ENG-8004).
+            files: TEST_FILES.map((glob) => `modules/{account,ai,analysis,auth,billing}/${glob}`),
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
             // ENG-7970). A site where the wider fallback is meant keeps `||` with an inline disable and its
             // reason. modules/survey (ENG-8248) is still to do; the last piece removes the "off" above and these

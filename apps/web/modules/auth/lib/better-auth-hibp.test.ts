@@ -18,8 +18,10 @@ const { proxyDispatcherSentinel } = vi.hoisted(() => ({
 vi.mock("@/lib/proxy-dispatcher", () => ({ proxyDispatcher: proxyDispatcherSentinel }));
 
 // Fake fetch Response for the range endpoint.
-const rangeOk = (body: string) => ({ ok: true, status: 200, text: async () => body }) as unknown as Response;
-const rangeErr = (status: number) => ({ ok: false, status, text: async () => "" }) as unknown as Response;
+const rangeOk = (body: string) =>
+  ({ ok: true, status: 200, text: () => Promise.resolve(body) }) as unknown as Response;
+const rangeErr = (status: number) =>
+  ({ ok: false, status, text: () => Promise.resolve("") }) as unknown as Response;
 
 // Minimal AuthHookContext: the handler only reads `path` and `body`.
 const ctxFor = (path: string, body: Record<string, unknown>) => ({ path, body }) as never;
