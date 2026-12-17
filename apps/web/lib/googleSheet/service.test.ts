@@ -4,6 +4,7 @@ import {
   OperationNotAllowedError,
   ResourceNotFoundError,
   UnknownError,
+  ValidationError,
 } from "@formbricks/types/errors";
 import { TIntegrationGoogleSheets } from "@formbricks/types/integration/google-sheet";
 import {
@@ -244,7 +245,9 @@ describe("writeData", () => {
   });
 
   test("rejects legacy labels that do not line up with the labels, before touching the sheet", async () => {
-    await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"], [])).rejects.toThrow();
+    await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"], [])).rejects.toThrow(
+      ValidationError
+    );
     expect(sheetsMock.update).not.toHaveBeenCalled();
     expect(sheetsMock.append).not.toHaveBeenCalled();
   });

@@ -195,11 +195,10 @@ describe("matchLabelsToColumns properties", () => {
     for (const { labels, legacyLabels } of surveys) {
       for (const start of [[], [...new Set(legacyLabels)]]) {
         const names = fieldNames(start, labels, legacyLabels);
-        names.forEach((name, i) =>
-          names.forEach((other, j) => {
-            if (name === other) expect(legacyLabels[i]).toBe(legacyLabels[j]);
-          })
+        const sharedWithDifferentLegacy = names.flatMap((name, i) =>
+          names.flatMap((other, j) => (name === other && legacyLabels[i] !== legacyLabels[j] ? [[i, j]] : []))
         );
+        expect(sharedWithDifferentLegacy).toEqual([]);
         const fields = [...new Set([...start, ...names])];
         expect(fieldNames(fields, labels, legacyLabels)).toEqual(names);
       }
