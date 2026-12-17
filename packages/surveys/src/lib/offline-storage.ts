@@ -187,15 +187,31 @@ export const getPendingResponses = async (surveyId: string): Promise<PendingResp
   }
 };
 
-export const removePendingResponseStrict = async (id: number): Promise<void> => {
+export interface NextReplayPage {
+  id: number;
+  responseId: string;
+}
+
+// Commit both changes together so a retry can never see the first page removed without its
+// response id on the next page. Read the row again to avoid restoring one another tab removed.
+export const removePendingResponseStrict = async (id: number, nextPage?: NextReplayPage): Promise<void> => {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_PENDING_RESPONSES, "readwrite");
-    const store = tx.objectStore(STORE_PENDING_RESPONSES);
-    const request = store.delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
 
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed"));
+    const store = tx.objectStore(STORE_PENDING_RESPONSES);
+    store.delete(id);
+    if (!nextPage) return;
+
+    const request = store.get(nextPage.id);
+    request.onsuccess = () => {
+      const pending = request.result as PendingResponseEntry | undefined;
+      if (!pending || pending.surveyStateSnapshot.responseId) return;
+      pending.surveyStateSnapshot.responseId = nextPage.responseId;
+      store.put(pending);
+    };
   });
 };
 

@@ -1,7 +1,7 @@
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
-import type { PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
+import type { NextReplayPage, PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
 import { SurveyState } from "./survey-state";
 
 export interface QueueConfig {
@@ -36,7 +36,9 @@ export const syncingBySurvey = new Map<string, boolean>();
 
 export const requestInProgressBySurvey = new Map<string, boolean>();
 
-export const processedDbIdsPendingRemovalBySurvey = new Map<string, Set<number>>();
+// A failed delete must retry the same transaction, including any response id written to the next page.
+type PendingRemovals = Map<number, NextReplayPage | undefined>;
+export const processedDbIdsPendingRemovalBySurvey = new Map<string, PendingRemovals>();
 
 // The answers waiting to be sent, and their IndexedDB ids, are shared the same way, but per display of the
 // survey: a display that ends with an unsent answer must not hand it to the next one. The survey component
@@ -104,13 +106,13 @@ export function removeProcessedQueueItemsByDbId(
   }
 }
 
-export function getProcessedDbIdsPendingRemoval(surveyId?: string): Set<number> {
-  if (!surveyId) return new Set();
+export function getProcessedDbIdsPendingRemoval(surveyId?: string): PendingRemovals {
+  if (!surveyId) return new Map();
 
   const existingIds = processedDbIdsPendingRemovalBySurvey.get(surveyId);
   if (existingIds) return existingIds;
 
-  const ids = new Set<number>();
+  const ids: PendingRemovals = new Map();
   processedDbIdsPendingRemovalBySurvey.set(surveyId, ids);
   return ids;
 }
@@ -131,29 +133,43 @@ function belongsToLiveResponse(snapshot: SerializedSurveyState, live: SurveyStat
   return live.restoredFromProgress;
 }
 
+export interface ReplayEntry {
+  entry: PendingResponseEntry;
+  state: SurveyState;
+  nextPageId?: number;
+}
+
 /** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
-export function createReplayStateSelector(live: SurveyState, pendingIds: Iterable<number>) {
+export function prepareReplay(
+  entries: PendingResponseEntry[],
+  live: SurveyState,
+  pendingIds: Iterable<number>
+): ReplayEntry[] {
   const liveIds = new Set(pendingIds);
-  let replay: SurveyState | undefined;
+  let previous: ReplayEntry | undefined;
 
-  return (entry: PendingResponseEntry): SurveyState => {
-    if (entry.id !== undefined && liveIds.has(entry.id)) return live;
-
+  return entries.map((entry) => {
     const snapshot = entry.surveyStateSnapshot;
-    if (belongsToLiveResponse(snapshot, live)) return live;
+    if ((entry.id !== undefined && liveIds.has(entry.id)) || belongsToLiveResponse(snapshot, live)) {
+      return { entry, state: live };
+    }
 
-    // Keep a newly created id for later pages of the same replay, never for the next respondent.
-    if (!replay || replay.displayId !== snapshot.displayId) {
-      replay = new SurveyState(live.surveyId, {
+    // Link only pages of the same unfinished replay. Live entries never inherit a replay id.
+    let state: SurveyState;
+    if (previous && previous.state.displayId === snapshot.displayId) {
+      state = previous.state;
+      if (!snapshot.responseId) previous.nextPageId = entry.id;
+    } else {
+      state = new SurveyState(live.surveyId, {
         userId: snapshot.userId,
         contactId: snapshot.contactId,
         singleUseId: snapshot.singleUseId,
         pinAuthToken: live.pinAuthToken,
       });
-      replay.updateDisplayId(snapshot.displayId);
+      state.updateDisplayId(snapshot.displayId);
     }
-    const state = replay;
-    if (entry.responseUpdate.finished) replay = undefined;
-    return state;
-  };
+    const page = { entry, state };
+    previous = entry.responseUpdate.finished ? undefined : page;
+    return page;
+  });
 }

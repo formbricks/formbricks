@@ -5,6 +5,7 @@ import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import { ApiClient } from "./api-client";
 import {
+  type NextReplayPage,
   type PendingResponseEntry,
   addPendingResponse,
   countPendingResponsesStrict,
@@ -20,10 +21,11 @@ import {
 } from "./response-queue-errors";
 import {
   type QueueConfig,
-  createReplayStateSelector,
+  type ReplayEntry,
   delay,
   getProcessedDbIdsPendingRemoval,
   pendingDbIdsByDisplay,
+  prepareReplay,
   queueByDisplay,
   removePendingDbId,
   removeProcessedQueueItemsByDbId,
@@ -122,29 +124,36 @@ export class ResponseQueue {
   private async removePendingResponseFromIndexedDB(
     dbId: number,
     context: string,
-    options: { removeTrackedDbIdOnSuccess?: boolean } = {}
+    options: { removeTrackedDbIdOnSuccess?: boolean; nextPage?: NextReplayPage } = {}
   ): Promise<boolean> {
     try {
-      await removePendingResponseStrict(dbId);
+      if (options.nextPage) {
+        await removePendingResponseStrict(dbId, options.nextPage);
+      } else {
+        await removePendingResponseStrict(dbId);
+      }
       getProcessedDbIdsPendingRemoval(this.config.surveyId).delete(dbId);
       if (options.removeTrackedDbIdOnSuccess ?? true) {
         removePendingDbId(this.pendingDbIds, dbId);
       }
       return true;
     } catch (error) {
-      getProcessedDbIdsPendingRemoval(this.config.surveyId).add(dbId);
+      getProcessedDbIdsPendingRemoval(this.config.surveyId).set(dbId, options.nextPage);
       this.logOfflinePersistenceError(context, error);
       return false;
     }
   }
 
   private async retryProcessedDbIdCleanup() {
-    for (const dbId of Array.from(getProcessedDbIdsPendingRemoval(this.config.surveyId))) {
-      await this.removePendingResponseFromIndexedDB(
+    for (const [dbId, nextPage] of Array.from(getProcessedDbIdsPendingRemoval(this.config.surveyId))) {
+      const removed = await this.removePendingResponseFromIndexedDB(
         dbId,
-        "Failed to remove processed response from IndexedDB"
+        "Failed to remove processed response from IndexedDB",
+        { nextPage }
       );
+      if (!removed && nextPage) return false;
     }
+    return true;
   }
 
   add(responseUpdate: TResponseUpdate) {
@@ -327,7 +336,7 @@ export class ResponseQueue {
     let syncedCount = 0;
 
     try {
-      await this.retryProcessedDbIdCleanup();
+      if (!(await this.retryProcessedDbIdCleanup())) return { success: false, syncedCount };
       const entries = await getPendingResponsesStrict(this.config.surveyId);
       const entriesToSync = entries.filter((entry) => {
         return entry.id === undefined || !getProcessedDbIdsPendingRemoval(this.config.surveyId).has(entry.id);
@@ -336,9 +345,9 @@ export class ResponseQueue {
 
       const processedDbIds = new Set<number>();
 
-      const stateFor = createReplayStateSelector(this.surveyState, this.pendingDbIds.values());
-      for (const entry of entriesToSync) {
-        const outcome = await this.syncPersistedEntry(entry, processedDbIds, stateFor(entry));
+      const replay = prepareReplay(entriesToSync, this.surveyState, this.pendingDbIds.values());
+      for (const page of replay) {
+        const outcome = await this.syncPersistedEntry(page, processedDbIds);
         if (outcome === "stop") {
           removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
           return { success: false, syncedCount };
@@ -399,9 +408,8 @@ export class ResponseQueue {
    * entry stays for the next attempt, or an entry IndexedDB would not let go of.
    */
   private async syncPersistedEntry(
-    entry: PendingResponseEntry,
-    processedDbIds: Set<number>,
-    state: SurveyState
+    { entry, state, nextPageId }: ReplayEntry,
+    processedDbIds: Set<number>
   ): Promise<"synced" | "skipped" | "stop"> {
     const result = await this.sendPersistedEntry(entry, state);
 
@@ -414,7 +422,13 @@ export class ResponseQueue {
       result.ok
         ? "Failed to remove synced response from IndexedDB"
         : "Failed to remove stale response from IndexedDB",
-      { removeTrackedDbIdOnSuccess: false }
+      {
+        removeTrackedDbIdOnSuccess: false,
+        nextPage:
+          result.ok && nextPageId !== undefined && state.responseId
+            ? { id: nextPageId, responseId: state.responseId }
+            : undefined,
+      }
     );
     processedDbIds.add(entry.id);
     if (!removed) return "stop";
