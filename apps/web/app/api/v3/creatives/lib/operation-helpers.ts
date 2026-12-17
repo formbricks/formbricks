@@ -16,6 +16,7 @@ import {
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
 import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
@@ -186,8 +187,8 @@ export const mapWriteError = (
     });
   }
   if (error instanceof PopupUploadReadError) {
-    // A transient storage outage, not a fault of the request: v3 answers 502 for that (`response.ts`).
-    log.warn({ statusCode: 502, err: error.message }, "Creative uploads could not be read");
+    // A storage outage is a server fault, not the request's: v3 answers 502 for it (`problem-response.ts`).
+    log.error({ ...loggableError(error), statusCode: 502 }, "Creative uploads could not be read");
     return problemBadGateway(
       requestId,
       "Storage could not be reached to check the Pop-up's images. Try again shortly.",

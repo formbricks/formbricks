@@ -14,13 +14,17 @@ import { getAddedPopupUploads } from "./popup-write-rules";
  * browser straight to storage on a signed URL, so the server never sees it arrive; it reads the first
  * bytes back when a write first shows the file, before the write's transaction, and refuses one that is
  * not a PNG, JPEG, WebP or GIF of the type its name says, or one over 5 MB (its size comes with the read,
- * so a file uploaded another way than the editor's, under a larger limit, is refused too). Storage serves
+ * so a file uploaded another way than the editor's, under a larger limit, is refused too; when storage
+ * doesn't say the size, the file's bytes are counted up to the limit). Storage serves
  * every file with the type its extension names (and `nosniff`), so the type check is defence in depth: a
  * file that lies about its type is refused rather than served as a broken image.
  */
 
-/** The largest file a Pop-up shows, as the editor's file input allows it. */
-const POPUP_MAX_IMAGE_BYTES = POPUP_MAX_IMAGE_SIZE_MB * 1024 * 1024;
+/**
+ * The largest file a Pop-up shows. The editor's file input counts a megabyte as 1,000,000 bytes, so the
+ * server does too: a file the editor takes is never refused here, and the reason's "5 MB" means the same.
+ */
+export const POPUP_MAX_IMAGE_BYTES = POPUP_MAX_IMAGE_SIZE_MB * 1_000_000;
 
 /** How long one file's first bytes may take to read before the write gives up (502 to the caller). */
 const UPLOAD_READ_TIMEOUT_MS = 2000;
@@ -36,8 +40,10 @@ export class PopupUploadReadError extends Error {
 }
 
 /**
- * The file's first bytes, `"tooLarge"` for a file over the limit (nothing more is read), or `null` when
- * there is no such file. Throws when storage can't answer.
+ * The file's first bytes, `"tooLarge"` for a file over the limit, or `null` when there is no such file.
+ * Only the first bytes are read when storage gives the file's size; without one (a length of 0, which no
+ * image has) the bytes are counted until the limit is passed, so an unknown size never lets a file through.
+ * Throws when storage can't answer.
  */
 const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Array | "tooLarge" | null> => {
   const file = parseStorageFileUrl(url);
@@ -55,7 +61,8 @@ const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Arra
     throw new PopupUploadReadError(`Storage could not read the upload (${stream.error.code})`);
   }
   const reader = stream.data.body.getReader();
-  if (stream.data.contentLength > POPUP_MAX_IMAGE_BYTES) {
+  const sizeKnown = stream.data.contentLength > 0;
+  if (sizeKnown && stream.data.contentLength > POPUP_MAX_IMAGE_BYTES) {
     await reader.cancel().catch(() => undefined);
     return "tooLarge";
   }
@@ -63,20 +70,23 @@ const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Arra
   signal.addEventListener("abort", onAbort, { once: true });
   const head = new Uint8Array(IMAGE_SIGNATURE_BYTES);
   let length = 0;
+  let total = 0;
   try {
-    while (length < IMAGE_SIGNATURE_BYTES) {
+    while (sizeKnown ? length < IMAGE_SIGNATURE_BYTES : total <= POPUP_MAX_IMAGE_BYTES) {
       const { done, value } = await reader.read();
       if (signal.aborted) throw new PopupUploadReadError("Reading the upload timed out");
       if (done) break;
       const part = value.subarray(0, IMAGE_SIGNATURE_BYTES - length);
       head.set(part, length);
       length += part.length;
+      total += value.length;
     }
   } finally {
     signal.removeEventListener("abort", onAbort);
-    // Only the head is needed: the rest of the object is never downloaded.
+    // Only what the checks need is read: the rest of the object is never downloaded.
     await reader.cancel().catch(() => undefined);
   }
+  if (total > POPUP_MAX_IMAGE_BYTES) return "tooLarge";
   return head.subarray(0, length);
 };
 

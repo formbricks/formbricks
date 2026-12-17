@@ -61,9 +61,8 @@ vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() })
 vi.mock("@/app/api/v3/lib/audit", () => ({ queueV3AuditLog: vi.fn(), skipV3AuditLog: vi.fn() }));
 // The instance's licence (ENG-6602): `full` unless a test says otherwise.
 vi.mock("@/modules/ee/creatives/lib/access", () => ({ getCreativesAccess: vi.fn() }));
-vi.mock("@formbricks/logger", () => ({
-  logger: { withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() })) },
-}));
+const mockLog = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() }));
+vi.mock("@formbricks/logger", () => ({ logger: { withContext: vi.fn(() => mockLog) } }));
 
 const WORKSPACE_ID = "clws1234567890123456789012";
 const OTHER_WORKSPACE_ID = "clwo1234567890123456789012";
@@ -2089,6 +2088,12 @@ describe("Pop-ups", () => {
     // A transient storage outage: 502, as v3 answers one, nothing written.
     expect(failing.status).toBe(502);
     expect(await readBody(failing)).toMatchObject({ code: "bad_gateway" });
+    // A server fault, logged at error by name and frames, never by message (CODING_STANDARDS "Errors").
+    expect(mockLog.error).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 502, errName: "PopupUploadReadError" }),
+      "Creative uploads could not be read"
+    );
+    expect(JSON.stringify(mockLog.error.mock.calls)).not.toContain("Storage could not read the upload");
   });
 
   test("a file over 5 MB is refused, whatever upload path it came from", async () => {
@@ -2102,7 +2107,7 @@ describe("Pop-ups", () => {
           },
         }),
         contentType: "image/png",
-        contentLength: 5 * 1024 * 1024 + 1,
+        contentLength: 5_000_001,
       },
     });
     const refused = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
