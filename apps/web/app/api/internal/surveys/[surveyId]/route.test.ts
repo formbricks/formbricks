@@ -236,6 +236,45 @@ describe("PUT /api/internal/surveys/{surveyId}", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/workspaces/${WORKSPACE_ID}/surveys/${SURVEY_ID}`);
   });
 
+  // ENG-2586: the request schema leaves the CTA URL format to `updateSurvey`, which reads the stored
+  // survey and keeps a URL it already holds. The scheme gate still refuses here, before any write.
+  describe("a CTA button URL", () => {
+    const withCta = (buttonUrl: string) => {
+      const survey = buildSavedSurvey({ status: "inProgress" });
+      return {
+        ...survey,
+        blocks: [
+          ...survey.blocks,
+          {
+            id: "clctablock0000000000000001",
+            name: "CTA",
+            elements: [
+              {
+                id: "cta_link",
+                type: "cta",
+                headline: { default: "Find out more" },
+                required: false,
+                buttonExternal: true,
+                buttonUrl,
+                ctaButtonLabel: { default: "Open" },
+              },
+            ],
+          },
+        ],
+      };
+    };
+
+    test("hands a URL that fails today's format check to updateSurvey, which knows the stored survey", async () => {
+      expect((await save(withCta("mailto:support"))).status).toBe(200);
+      expect(mocks.updateSurvey).toHaveBeenCalled();
+    });
+
+    test("refuses an unsafe scheme before the write", async () => {
+      expect((await save(withCta("javascript:alert(1)"))).status).toBe(400);
+      expect(mocks.updateSurvey).not.toHaveBeenCalled();
+    });
+  });
+
   test("revives every date the survey carries before ZSurvey and the write read it", async () => {
     const survey = buildSavedSurvey({ status: "inProgress" });
 

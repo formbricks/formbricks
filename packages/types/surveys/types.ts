@@ -12,6 +12,7 @@ import {
   ZStorageUrl,
   ZSurveyStructureId,
   getZSafeUrl,
+  isSafeLinkUrl,
 } from "../common";
 import { ZContactAttributes } from "../contact-attribute";
 import { ZCustomCssStored } from "../custom-css";
@@ -1385,6 +1386,7 @@ interface TElementLocation {
   elementIndex: number;
   languages: TSurveyLanguage[];
   ctx: z.RefinementCtx;
+  options: TSurveyRefinementOptions;
 }
 
 const elementPath = (loc: TElementLocation, ...rest: (string | number)[]): (string | number)[] => [
@@ -1492,6 +1494,11 @@ const validateCtaElement = (
     elementLabelIssue(loc, "ctaButtonLabel", element.ctaButtonLabel ?? {}),
     elementPath(loc, "ctaButtonLabel")
   );
+
+  // A URL the stored survey already holds on this element is kept as it is: it was accepted by the format
+  // check of its day (ENG-2586). The scheme gate in the element schema still applies, and so does `required`.
+  const buttonUrl = element.buttonUrl?.trim();
+  if (buttonUrl && loc.options.isStoredCtaUrl?.(element.id, element.buttonUrl ?? "")) return;
 
   // Validate buttonUrl when buttonExternal is enabled
   addIssueIfAny(
@@ -1695,7 +1702,11 @@ const addIssues = (issues: z.core.$ZodIssue[], ctx: z.RefinementCtx): void => {
   });
 };
 
-const validateBlocks = (survey: TSurveyInput, ctx: z.RefinementCtx): void => {
+const validateBlocks = (
+  survey: TSurveyInput,
+  ctx: z.RefinementCtx,
+  options: TSurveyRefinementOptions
+): void => {
   const { blocks, languages } = survey;
   // 1. Validate block IDs are unique
   validateUniqueBlockIds(blocks, ctx);
@@ -1707,7 +1718,7 @@ const validateBlocks = (survey: TSurveyInput, ctx: z.RefinementCtx): void => {
   blocks.forEach((block, blockIndex) => {
     // Validate each element in the block
     block.elements.forEach((element, elementIndex) => {
-      const loc: TElementLocation = { blockIndex, elementIndex, languages, ctx };
+      const loc: TElementLocation = { blockIndex, elementIndex, languages, ctx, options };
       validateElementTextLabels(element, loc);
       // Type-specific validation
       validateElementByType(element, loc);
@@ -1896,7 +1907,35 @@ const validateFollowUps = (survey: TSurveyInput, ctx: z.RefinementCtx): void => 
     });
 };
 
-export const surveyRefinement = (rawSurvey: TSurveyInput, ctx: z.RefinementCtx): void => {
+export interface TSurveyRefinementOptions {
+  /**
+   * Whether `url` is the external CTA button URL the stored survey already holds on the element `elementId`.
+   * Such a URL is not held to the current format check, so a survey saved before that check tightened stays
+   * savable (ENG-2586). Give it only where the stored survey is known, and not when a draft is published:
+   * publishing still requires a valid survey. The scheme gate and the required check still apply.
+   */
+  isStoredCtaUrl?: (elementId: string, url: string) => boolean;
+}
+
+/**
+ * The issue with a v1 question's CTA URL, or null. A URL the stored survey already holds on that question
+ * is kept, as for elements (ENG-2586); the legacy question schema has no scheme gate, so it is applied here.
+ */
+const getQuestionCtaUrlIssue = (
+  questionId: string,
+  buttonUrl: string,
+  options: TSurveyRefinementOptions
+): string | null => {
+  if (isSafeLinkUrl(buttonUrl) && options.isStoredCtaUrl?.(questionId, buttonUrl)) return null;
+  const parsed = getZSafeUrl.safeParse(buttonUrl);
+  return parsed.success ? null : parsed.error.issues[0].message;
+};
+
+export const surveyRefinement = (
+  rawSurvey: TSurveyInput,
+  ctx: z.RefinementCtx,
+  options: TSurveyRefinementOptions = {}
+): void => {
   const survey = withDerivedLegacyColumns(rawSurvey);
   const { questions, blocks, languages, isBackButtonHidden } = survey;
   let multiLangIssue: z.core.$ZodRawIssue | null;
@@ -2045,9 +2084,8 @@ export const surveyRefinement = (rawSurvey: TSurveyInput, ctx: z.RefinementCtx):
               path: ["questions", questionIndex, "buttonUrl"],
             });
           } else {
-            const parsedButtonUrl = getZSafeUrl.safeParse(question.buttonUrl);
-            if (!parsedButtonUrl.success) {
-              const errorMessage = parsedButtonUrl.error.issues[0].message;
+            const errorMessage = getQuestionCtaUrlIssue(question.id, question.buttonUrl, options);
+            if (errorMessage) {
               ctx.addIssue({
                 code: "custom",
                 message: `Question ${String(questionIndex + 1)}: ${errorMessage}`,
@@ -2234,7 +2272,7 @@ export const surveyRefinement = (rawSurvey: TSurveyInput, ctx: z.RefinementCtx):
     }
   }
 
-  if (hasBlocks) validateBlocks(survey, ctx);
+  if (hasBlocks) validateBlocks(survey, ctx, options);
 
   validateEndings(survey, ctx);
 
@@ -2244,14 +2282,64 @@ export const surveyRefinement = (rawSurvey: TSurveyInput, ctx: z.RefinementCtx):
 export const ZSurvey = ZSurveyBase.superRefine(surveyRefinement);
 
 /**
- * ENG-7539: `ZSurvey` with its segment's filters read as the app's editor sends back a redacted tree
+ * ENG-7539: `ZSurveyBase` with its segment's filters read as the app's editor sends back a redacted tree
  * (`ZEditedSegmentFilters`): a locked rule whose surveys are all hidden from the saver holds no survey id.
  * Only for the app's save, which puts the hidden ids back and then holds the segment to `ZSegment` before
  * it stores anything. `surveyRefinement` reads no segment, so the two passes equal one `ZSurvey`.
  */
-export const ZSurveyWithEditedSegment = ZSurveyBase.extend({
+const ZSurveyBaseWithEditedSegment = ZSurveyBase.extend({
   segment: ZSegment.extend({ filters: ZEditedSegmentFilters }).nullable(),
-}).superRefine(surveyRefinement);
+});
+
+export const ZSurveyWithEditedSegment = ZSurveyBaseWithEditedSegment.superRefine(surveyRefinement);
+
+/** `ZSurveyWithEditedSegment`, refined with `options`: the app's save, which knows the stored survey. */
+export const getZSurveyWithEditedSegment = (options: TSurveyRefinementOptions) =>
+  ZSurveyBaseWithEditedSegment.superRefine((survey, ctx) => {
+    surveyRefinement(survey, ctx, options);
+  });
+
+/** `ZSurvey`, refined with `options`: the editor's save, which knows the stored survey. */
+export const getZSurvey = (options: TSurveyRefinementOptions) =>
+  ZSurveyBase.superRefine((survey, ctx) => {
+    surveyRefinement(survey, ctx, options);
+  });
+
+const getStoredCtaUrl = (element: unknown): [string, string] | null => {
+  if (typeof element !== "object" || element === null) return null;
+  const { id, type, buttonExternal, buttonUrl } = element as Record<string, unknown>;
+  return type === TSurveyElementTypeEnum.CTA &&
+    buttonExternal === true &&
+    typeof id === "string" &&
+    typeof buttonUrl === "string"
+    ? [id, buttonUrl]
+    : null;
+};
+
+/**
+ * `isStoredCtaUrl` for a save of `storedSurvey` that leaves it with `nextStatus`, or `undefined` when the
+ * save publishes a draft, which still has to be valid in full (ENG-3975).
+ */
+export const getStoredCtaUrlCheck = (
+  storedSurvey: { status: string; blocks: readonly unknown[]; questions?: readonly unknown[] | null },
+  nextStatus: string | undefined
+): TSurveyRefinementOptions["isStoredCtaUrl"] => {
+  if (storedSurvey.status === "draft" && nextStatus !== undefined && nextStatus !== "draft") return undefined;
+  // Elements and v1 questions alike: a survey stored in the questions model keeps its URLs too. Keyed by
+  // id and URL together, so a URL is kept only on an id that already holds it. Elements and questions share
+  // ids on purpose: a v1 PUT turns questions into elements of the same id, which keep the questions' URLs.
+  const storedUrls = new Set<string>();
+  const add = (item: unknown) => {
+    const stored = getStoredCtaUrl(item);
+    if (stored) storedUrls.add(JSON.stringify(stored));
+  };
+  for (const block of storedSurvey.blocks) {
+    const elements = (block as { elements?: unknown } | null)?.elements;
+    if (Array.isArray(elements)) elements.forEach(add);
+  }
+  storedSurvey.questions?.forEach(add);
+  return (id, url) => storedUrls.has(JSON.stringify([id, url]));
+};
 
 /* eslint-disable sonarjs/cognitive-complexity -- the v1 questions-model validator is frozen: splitting it would re-mark its deprecated TSurveyQuestion* references as new code */
 const isInvalidOperatorsForQuestionType = (
@@ -4474,7 +4562,7 @@ const validateBlockLogic = (
 };
 
 // ZSurvey is refined, so update/create inputs start from ZSurveyBase and reapply the same refinement.
-export const ZSurveyUpdateInput = ZSurveyBase.omit({
+const ZSurveyUpdateInputShape = ZSurveyBase.omit({
   createdAt: true,
   updatedAt: true,
   followUps: true,
@@ -4503,16 +4591,22 @@ export const ZSurveyUpdateInput = ZSurveyBase.omit({
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date(),
     })
-  )
-  .superRefine(surveyRefinement)
-  // `embeddedFields` is read by the refinement and never output. This schema is the v1
-  // `PUT /api/v1/management/surveys/{id}` boundary, which re-parses the loaded survey merged with the
-  // caller's patch. Output, the key would hand `updateSurvey` a desired set on every legacy PUT, turning
-  // what the legacy columns say into a no-op, so the PUT stays a legacy write. Read, it is what logic
-  // resolves against that the legacy columns can't say (a computed date, ENG-6935): the route sets it
-  // to the rows the write will leave the survey with (`getLegacyWriteEmbeddedFields`), over whatever
-  // the caller sent.
-  .transform(({ embeddedFields: _validatedOnly, ...survey }) => survey);
+  );
+/** `ZSurveyUpdateInput`, refined with `options`: the v1 PUT, which knows the stored survey. */
+export const getZSurveyUpdateInput = (options: TSurveyRefinementOptions = {}) =>
+  ZSurveyUpdateInputShape.superRefine((survey, ctx) => {
+    surveyRefinement(survey, ctx, options);
+  })
+    // `embeddedFields` is read by the refinement and never output. This schema is the v1
+    // `PUT /api/v1/management/surveys/{id}` boundary, which re-parses the loaded survey merged with the
+    // caller's patch. Output, the key would hand `updateSurvey` a desired set on every legacy PUT, turning
+    // what the legacy columns say into a no-op, so the PUT stays a legacy write. Read, it is what logic
+    // resolves against that the legacy columns can't say (a computed date, ENG-6935): the route sets it
+    // to the rows the write will leave the survey with (`getLegacyWriteEmbeddedFields`), over whatever
+    // the caller sent.
+    .transform(({ embeddedFields: _validatedOnly, ...survey }) => survey);
+
+export const ZSurveyUpdateInput = getZSurveyUpdateInput();
 
 // Helper function to make all properties of a Zod object schema optional
 const makeSchemaOptional = <T extends z.ZodRawShape>(

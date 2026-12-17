@@ -39,7 +39,9 @@ describe("using a kit inside the write", () => {
   test("a Workspace default kit not available in the workspace is refused, and nothing is written", async () => {
     const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
     const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
-    const kit = await prisma.brandKit.create({ data: { organizationId, name: "AEG", styling: {} } });
+    const kit = await prisma.brandKit.create({
+      data: { organizationId, name: "AEG", styling: { allowStyleOverwrite: true } },
+    });
     await narrowTo(kit.id, germany.id);
 
     await expect(setWorkspaceDefaultBrandKit(austria.id, kit.id)).rejects.toBeInstanceOf(AuthorizationError);
@@ -64,7 +66,9 @@ describe("using a kit inside the write", () => {
   test("a narrowing that commits while the write waits on the kit refuses the write", async () => {
     const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
     const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
-    const kit = await prisma.brandKit.create({ data: { organizationId, name: "AEG", styling: {} } });
+    const kit = await prisma.brandKit.create({
+      data: { organizationId, name: "AEG", styling: { allowStyleOverwrite: true } },
+    });
 
     let locked!: () => void;
     const lockTaken = new Promise<void>((resolve) => (locked = resolve));
@@ -117,12 +121,22 @@ describe("using a kit inside the write", () => {
     // take the higher id first.
     const higher = (
       await prisma.brandKit.create({
-        data: { id: "clkitzzzzzzzzzzzzzzzzzzzz", organizationId, name: "Zanussi", styling: {} },
+        data: {
+          id: "clkitzzzzzzzzzzzzzzzzzzzz",
+          organizationId,
+          name: "Zanussi",
+          styling: { allowStyleOverwrite: true },
+        },
       })
     ).id;
     const lower = (
       await prisma.brandKit.create({
-        data: { id: "clkitaaaaaaaaaaaaaaaaaaaa", organizationId, name: "AEG", styling: {} },
+        data: {
+          id: "clkitaaaaaaaaaaaaaaaaaaaa",
+          organizationId,
+          name: "AEG",
+          styling: { allowStyleOverwrite: true },
+        },
       })
     ).id;
 

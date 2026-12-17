@@ -31,7 +31,6 @@ import {
   TSurveyElementSummaryHiddenFields,
   TSurveyElementSummaryMultipleChoice,
   TSurveyElementSummaryOpenText,
-  TSurveyElementSummaryPictureSelection,
   TSurveyElementSummaryRanking,
   TSurveyLanguage,
   TSurveySummary,
@@ -49,7 +48,7 @@ import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { validateInputs } from "@/lib/utils/validate";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import { displayEmbeddedValue } from "@/modules/embedded-data/lib/value-display";
-import { summarizeSignatureAnswers } from "./signature-summary";
+import { createSignatureSummaryAccumulator } from "./signature-summary";
 import { convertFloatTo2Decimal } from "./utils";
 
 interface TSurveySummaryResponse {
@@ -65,12 +64,14 @@ interface TSurveySummaryResponse {
   notShown?: TResponseNotShown | null;
 }
 
+type TNotShownLookup = (response: TSurveySummaryResponse, elementId: string) => boolean;
+
 /**
  * Whether a response's not-shown record lists an element (ENG-6936). Read from the record written at
  * answer time, never by re-running today's show-if, so editing a show-if leaves past results as
  * they were. Resolved once per response.
  */
-const createNotShownLookup = (survey: TSurvey) => {
+const createNotShownLookup = (survey: TSurvey): TNotShownLookup => {
   const resolved = new WeakMap<TSurveySummaryResponse, Set<string>>();
   return (response: TSurveySummaryResponse, elementId: string): boolean => {
     let notShown = resolved.get(response);
@@ -83,22 +84,22 @@ const createNotShownLookup = (survey: TSurvey) => {
 };
 
 /**
- * Option bases (ENG-6937): of `answered` (the respondents in an element's base), how many were not
- * shown each option, matrix row or matrix column, by id. Read from each response's record; a response
- * without one (`null`, from before 6.2) saw every option, as results read it today.
+ * Option bases (ENG-6937): adds one answered respondent (one in an element's base) to `counts`, the
+ * number not shown each option, matrix row or matrix column, by id. Read from the response's record; a
+ * response without one (`null`, from before 6.2) saw every option, as results read it today. Only ids
+ * in `knownIds` (the element's options or rows today) are counted, so ids in stored records cannot
+ * grow `counts` past the survey's own size.
  */
-const countOptionsNotShown = (
-  answered: readonly TSurveySummaryResponse[],
+const addOptionsNotShown = (
+  counts: Record<string, number>,
+  knownIds: ReadonlySet<string>,
+  response: TSurveySummaryResponse,
   recordKey: TNotShownRecordKey,
   elementId: string
-): Record<string, number> => {
-  const counts: Record<string, number> = {};
-  for (const response of answered) {
-    for (const optionId of new Set(getNotShownIds(response.notShown, recordKey, elementId))) {
-      counts[optionId] = (counts[optionId] ?? 0) + 1;
-    }
+): void => {
+  for (const optionId of new Set(getNotShownIds(response.notShown, recordKey, elementId))) {
+    if (knownIds.has(optionId)) counts[optionId] = (counts[optionId] ?? 0) + 1;
   }
-  return counts;
 };
 
 /**
@@ -162,51 +163,68 @@ const getBlockTimesForResponse = (
   }, {});
 };
 
+/**
+ * The summary's meta, folded one response at a time. `blockTimes` lets the caller share the per-block
+ * times it already worked out for the drop-off.
+ */
+const createMetaAccumulator = (survey: TSurvey) => {
+  let responseCount = 0;
+  let completedResponses = 0;
+  let ttcResponseCount = 0;
+  let ttcSum = 0;
+
+  return {
+    add: (
+      response: TSurveySummaryResponse,
+      blockTimes: Record<string, number> = getBlockTimesForResponse(response, survey)
+    ) => {
+      responseCount++;
+      if (response.finished) completedResponses++;
+
+      const responseBlockTtcTotal = Object.values(blockTimes).reduce((sum, ttc) => sum + ttc, 0);
+      // Fallback to _total for malformed surveys with no block mappings.
+      const responseTtcTotal =
+        responseBlockTtcTotal > 0 ? responseBlockTtcTotal : (response.ttc?._total ?? 0);
+      if (responseTtcTotal > 0) {
+        ttcResponseCount++;
+        ttcSum += responseTtcTotal;
+      }
+    },
+    finish: (displayCount: number, quotas: TSurveySummary["quotas"]): TSurveySummary["meta"] => {
+      const startsPercentage = displayCount > 0 ? (responseCount / displayCount) * 100 : 0;
+      const completedPercentage = displayCount > 0 ? (completedResponses / displayCount) * 100 : 0;
+      const dropOffCount = responseCount - completedResponses;
+      const dropOffPercentage = responseCount > 0 ? (dropOffCount / responseCount) * 100 : 0;
+      const ttcAverage = ttcResponseCount > 0 ? ttcSum / ttcResponseCount : 0;
+
+      const quotasCompleted = quotas.filter((quota) => quota.count >= quota.limit).length;
+      const quotasCompletedPercentage = quotas.length > 0 ? (quotasCompleted / quotas.length) * 100 : 0;
+
+      return {
+        displayCount: displayCount || 0,
+        totalResponses: responseCount,
+        startsPercentage: convertFloatTo2Decimal(startsPercentage),
+        completedResponses,
+        completedPercentage: convertFloatTo2Decimal(completedPercentage),
+        dropOffCount,
+        dropOffPercentage: convertFloatTo2Decimal(dropOffPercentage),
+        ttcAverage: convertFloatTo2Decimal(ttcAverage),
+        quotasCompleted,
+        quotasCompletedPercentage,
+      };
+    },
+  };
+};
+
 export const getSurveySummaryMeta = (
   survey: TSurvey,
   responses: TSurveySummaryResponse[],
   displayCount: number,
   quotas: TSurveySummary["quotas"]
 ): TSurveySummary["meta"] => {
-  const completedResponses = responses.filter((response) => response.finished).length;
-
-  let ttcResponseCount = 0;
-  const ttcSum = responses.reduce((acc, response) => {
-    const blockTimes = getBlockTimesForResponse(response, survey);
-    const responseBlockTtcTotal = Object.values(blockTimes).reduce((sum, ttc) => sum + ttc, 0);
-
-    // Fallback to _total for malformed surveys with no block mappings.
-    const responseTtcTotal = responseBlockTtcTotal > 0 ? responseBlockTtcTotal : (response.ttc?._total ?? 0);
-
-    if (responseTtcTotal > 0) {
-      ttcResponseCount++;
-      return acc + responseTtcTotal;
-    }
-    return acc;
-  }, 0);
-  const responseCount = responses.length;
-
-  const startsPercentage = displayCount > 0 ? (responseCount / displayCount) * 100 : 0;
-  const completedPercentage = displayCount > 0 ? (completedResponses / displayCount) * 100 : 0;
-  const dropOffCount = responseCount - completedResponses;
-  const dropOffPercentage = responseCount > 0 ? (dropOffCount / responseCount) * 100 : 0;
-  const ttcAverage = ttcResponseCount > 0 ? ttcSum / ttcResponseCount : 0;
-
-  const quotasCompleted = quotas.filter((quota) => quota.count >= quota.limit).length;
-  const quotasCompletedPercentage = quotas.length > 0 ? (quotasCompleted / quotas.length) * 100 : 0;
-
-  return {
-    displayCount: displayCount || 0,
-    totalResponses: responseCount,
-    startsPercentage: convertFloatTo2Decimal(startsPercentage),
-    completedResponses,
-    completedPercentage: convertFloatTo2Decimal(completedPercentage),
-    dropOffCount,
-    dropOffPercentage: convertFloatTo2Decimal(dropOffPercentage),
-    ttcAverage: convertFloatTo2Decimal(ttcAverage),
-    quotasCompleted,
-    quotasCompletedPercentage,
-  };
+  const meta = createMetaAccumulator(survey);
+  responses.forEach((response) => meta.add(response));
+  return meta.finish(displayCount, quotas);
 };
 
 // Determine whether a response interacted with a given element.
@@ -218,103 +236,114 @@ const wasElementSeen = (response: TSurveySummaryResponse, elementId: string): bo
   return (response.ttc != null && response.ttc[elementId] > 0) || response.data[elementId] !== undefined;
 };
 
+/** The drop-off, folded one response at a time; the display count is only known at the end. */
+const createDropOffAccumulator = (
+  survey: TSurvey,
+  elements: TSurveyElement[],
+  isNotShown: TNotShownLookup = createNotShownLookup(survey)
+) => {
+  const totalTtc: Record<string, number> = {};
+  const responseCounts: Record<string, number> = {};
+  for (const element of elements) {
+    totalTtc[element.id] = 0;
+    responseCounts[element.id] = 0;
+  }
+
+  const dropOffArr = new Array(elements.length).fill(0) as number[];
+  const impressionsArr = new Array(elements.length).fill(0) as number[];
+  const notShownArr = new Array(elements.length).fill(0) as number[];
+  const elementIdToBlockId = getElementIdToBlockIdMap(survey);
+
+  return {
+    add: (
+      response: TSurveySummaryResponse,
+      blockTimes: Record<string, number> = getBlockTimesForResponse(response, survey)
+    ) => {
+      // Calculate total time-to-completion per element
+      Object.keys(totalTtc).forEach((elementId) => {
+        const blockId = elementIdToBlockId[elementId];
+        const blockTtc = blockId ? (blockTimes[blockId] ?? 0) : 0;
+        if (blockTtc > 0 && !isNotShown(response, elementId)) {
+          totalTtc[elementId] += blockTtc;
+          responseCounts[elementId]++;
+        }
+      });
+
+      // Count impressions based on actual interaction data (ttc + response data)
+      // instead of replaying survey logic which is unreliable with branching
+      let lastSeenIdx = -1;
+
+      for (let i = 0; i < elements.length; i++) {
+        const element = elements[i];
+        // Not shown counts as neither seen nor skipped, so it is no impression and no drop-off either.
+        if (isNotShown(response, element.id)) {
+          notShownArr[i]++;
+          continue;
+        }
+        if (wasElementSeen(response, element.id)) {
+          impressionsArr[i]++;
+          lastSeenIdx = i;
+        }
+      }
+
+      // Attribute drop-off to the last element the respondent interacted with
+      if (!response.finished && lastSeenIdx >= 0) {
+        dropOffArr[lastSeenIdx]++;
+      }
+    },
+    finish: (displayCount: number): TSurveySummary["dropOff"] => {
+      const averageTtc: Record<string, number> = {};
+      Object.keys(totalTtc).forEach((elementId) => {
+        averageTtc[elementId] =
+          responseCounts[elementId] > 0 ? totalTtc[elementId] / responseCounts[elementId] : 0;
+      });
+
+      const dropOffPercentageArr = new Array(elements.length).fill(0) as number[];
+
+      // When the welcome card is disabled, the first element's impressions should equal displayCount
+      // because every survey display is an impression of the first element
+      if (!survey.welcomeCard.enabled) {
+        dropOffArr[0] = displayCount - impressionsArr[0];
+
+        dropOffPercentageArr[0] =
+          impressionsArr[0] - displayCount >= 0
+            ? 0
+            : ((displayCount - impressionsArr[0]) / displayCount) * 100 || 0;
+
+        impressionsArr[0] = displayCount;
+      } else {
+        dropOffPercentageArr[0] = impressionsArr[0] > 0 ? (dropOffArr[0] / impressionsArr[0]) * 100 : 0;
+      }
+
+      for (let i = 1; i < elements.length; i++) {
+        if (impressionsArr[i] !== 0) {
+          dropOffPercentageArr[i] = (dropOffArr[i] / impressionsArr[i]) * 100;
+        }
+      }
+
+      return elements.map((element, index) => ({
+        elementId: element.id,
+        elementType: element.type,
+        headline: getTextContent(getLocalizedValue(element.headline, "default")),
+        ttc: convertFloatTo2Decimal(averageTtc[element.id]) || 0,
+        impressions: impressionsArr[index] || 0,
+        dropOffCount: dropOffArr[index] || 0,
+        dropOffPercentage: convertFloatTo2Decimal(dropOffPercentageArr[index]) || 0,
+        notShownCount: notShownArr[index] || 0,
+      }));
+    },
+  };
+};
+
 export const getSurveySummaryDropOff = (
   survey: TSurvey,
   elements: TSurveyElement[],
   responses: TSurveySummaryResponse[],
   displayCount: number
 ): TSurveySummary["dropOff"] => {
-  const initialTtc = elements.reduce((acc: Record<string, number>, element) => {
-    acc[element.id] = 0;
-    return acc;
-  }, {});
-
-  const totalTtc = { ...initialTtc };
-  const responseCounts = { ...initialTtc };
-
-  const dropOffArr = new Array(elements.length).fill(0) as number[];
-  const impressionsArr = new Array(elements.length).fill(0) as number[];
-  const dropOffPercentageArr = new Array(elements.length).fill(0) as number[];
-  const notShownArr = new Array(elements.length).fill(0) as number[];
-  const elementIdToBlockId = getElementIdToBlockIdMap(survey);
-  const isNotShown = createNotShownLookup(survey);
-
-  responses.forEach((response) => {
-    // Calculate total time-to-completion per element
-    const blockTimes = getBlockTimesForResponse(response, survey);
-    Object.keys(totalTtc).forEach((elementId) => {
-      const blockId = elementIdToBlockId[elementId];
-      const blockTtc = blockId ? (blockTimes[blockId] ?? 0) : 0;
-      if (blockTtc > 0 && !isNotShown(response, elementId)) {
-        totalTtc[elementId] += blockTtc;
-        responseCounts[elementId]++;
-      }
-    });
-
-    // Count impressions based on actual interaction data (ttc + response data)
-    // instead of replaying survey logic which is unreliable with branching
-    let lastSeenIdx = -1;
-
-    for (let i = 0; i < elements.length; i++) {
-      const element = elements[i];
-      // Not shown counts as neither seen nor skipped, so it is no impression and no drop-off either.
-      if (isNotShown(response, element.id)) {
-        notShownArr[i]++;
-        continue;
-      }
-      if (wasElementSeen(response, element.id)) {
-        impressionsArr[i]++;
-        lastSeenIdx = i;
-      }
-    }
-
-    // Attribute drop-off to the last element the respondent interacted with
-    if (!response.finished && lastSeenIdx >= 0) {
-      dropOffArr[lastSeenIdx]++;
-    }
-  });
-
-  // Calculate the average time for each element
-  Object.keys(totalTtc).forEach((elementId) => {
-    totalTtc[elementId] = responseCounts[elementId] > 0 ? totalTtc[elementId] / responseCounts[elementId] : 0;
-  });
-
-  // When the welcome card is disabled, the first element's impressions should equal displayCount
-  // because every survey display is an impression of the first element
-  if (!survey.welcomeCard.enabled) {
-    dropOffArr[0] = displayCount - impressionsArr[0];
-    if (impressionsArr[0] > displayCount) dropOffPercentageArr[0] = 0;
-
-    dropOffPercentageArr[0] =
-      impressionsArr[0] - displayCount >= 0
-        ? 0
-        : ((displayCount - impressionsArr[0]) / displayCount) * 100 || 0;
-
-    impressionsArr[0] = displayCount;
-  } else {
-    dropOffPercentageArr[0] = impressionsArr[0] > 0 ? (dropOffArr[0] / impressionsArr[0]) * 100 : 0;
-  }
-
-  for (let i = 1; i < elements.length; i++) {
-    if (impressionsArr[i] !== 0) {
-      dropOffPercentageArr[i] = (dropOffArr[i] / impressionsArr[i]) * 100;
-    }
-  }
-
-  const dropOff = elements.map((element, index) => {
-    return {
-      elementId: element.id,
-      elementType: element.type,
-      headline: getTextContent(getLocalizedValue(element.headline, "default")),
-      ttc: convertFloatTo2Decimal(totalTtc[element.id]) || 0,
-      impressions: impressionsArr[index] || 0,
-      dropOffCount: dropOffArr[index] || 0,
-      dropOffPercentage: convertFloatTo2Decimal(dropOffPercentageArr[index]) || 0,
-      notShownCount: notShownArr[index] || 0,
-    };
-  });
-
-  return dropOff;
+  const dropOff = createDropOffAccumulator(survey, elements);
+  responses.forEach((response) => dropOff.add(response));
+  return dropOff.finish(displayCount);
 };
 
 const getLanguageCode = (surveyLanguages: TSurveyLanguage[], languageCode: string | null) => {
@@ -324,18 +353,36 @@ const getLanguageCode = (surveyLanguages: TSurveyLanguage[], languageCode: strin
   return language?.default ? "default" : language?.language.code || "default";
 };
 
-const computeNumericScaleStats = (
-  elementId: string,
-  range: number,
-  responses: TSurveySummaryResponse[]
-): {
-  choices: { rating: number; count: number; percentage: number }[];
-  choiceCountMap: Record<number, number>;
-  totalResponseCount: number;
-  totalRating: number;
-  dismissed: number;
-  average: number;
-} => {
+/**
+ * One element's summary, folded one response at a time (ENG-3754): `add` takes each response in its
+ * base, newest first, and `finish` builds the summary once all are in. Nothing keeps the responses
+ * themselves, only counts and the first `VALUES_LIMIT` samples, so memory stays flat however many
+ * responses a survey has.
+ */
+interface TElementSummaryAccumulator {
+  add: (response: TSurveySummaryResponse) => void;
+  finish: (dropOff: TSurveySummary["dropOff"]) => TSurveySummary["summary"][number] | undefined;
+}
+
+const VALUES_LIMIT = 50;
+
+/** The first `VALUES_LIMIT` samples and how many there were in all. */
+const createSampleList = <TSample>() => {
+  const samples: TSample[] = [];
+  let count = 0;
+  return {
+    add: (makeSample: () => TSample) => {
+      count++;
+      if (samples.length < VALUES_LIMIT) samples.push(makeSample());
+    },
+    get count() {
+      return count;
+    },
+    samples,
+  };
+};
+
+const createNumericScaleCounter = (elementId: string, range: number) => {
   const choiceCountMap: Record<number, number> = {};
   for (let i = 1; i <= range; i++) {
     choiceCountMap[i] = 0;
@@ -345,53 +392,54 @@ const computeNumericScaleStats = (
   let totalRating = 0;
   let dismissed = 0;
 
-  responses.forEach((response) => {
-    const answer = response.data[elementId];
-    if (typeof answer === "number") {
-      totalResponseCount++;
-      choiceCountMap[answer]++;
-      totalRating += answer;
-    } else if (response.ttc && response.ttc[elementId] > 0) {
-      dismissed++;
-    }
-  });
-
-  const choices = Object.entries(choiceCountMap).map(([label, count]) => ({
-    rating: Number.parseInt(label),
-    count,
-    percentage: totalResponseCount > 0 ? convertFloatTo2Decimal((count / totalResponseCount) * 100) : 0,
-  }));
-
-  const average = totalResponseCount > 0 ? convertFloatTo2Decimal(totalRating / totalResponseCount) : 0;
-
-  return { choices, choiceCountMap, totalResponseCount, totalRating, dismissed, average };
+  return {
+    add: (response: TSurveySummaryResponse) => {
+      const answer = response.data[elementId];
+      if (typeof answer === "number") {
+        totalResponseCount++;
+        // A score outside today's scale (the range was shortened, or a bad write) still counts in the
+        // total and average, as before, but gets no bucket: only 1..range are kept.
+        if (Object.hasOwn(choiceCountMap, answer)) choiceCountMap[answer]++;
+        totalRating += answer;
+      } else if (response.ttc && response.ttc[elementId] > 0) {
+        dismissed++;
+      }
+    },
+    result: () => {
+      const choices = Object.entries(choiceCountMap).map(([label, count]) => ({
+        rating: Number.parseInt(label),
+        count,
+        percentage: totalResponseCount > 0 ? convertFloatTo2Decimal((count / totalResponseCount) * 100) : 0,
+      }));
+      const average = totalResponseCount > 0 ? convertFloatTo2Decimal(totalRating / totalResponseCount) : 0;
+      return { choices, choiceCountMap, totalResponseCount, dismissed, average };
+    },
+  };
 };
 
-const VALUES_LIMIT = 50;
-
-const summarizeOpenTextElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.OpenText }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const values: TSurveyElementSummaryOpenText["samples"] = [];
-  responses.forEach((response) => {
-    const answer = response.data[element.id];
-    if (answer && typeof answer === "string") {
-      values.push({
-        id: response.id,
-        updatedAt: response.updatedAt,
-        value: answer,
-        contact: response.contact,
-        contactAttributes: response.contactAttributes,
-      });
-    }
-  });
-
+const createOpenTextAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.OpenText }>
+): TElementSummaryAccumulator => {
+  const values = createSampleList<TSurveyElementSummaryOpenText["samples"][number]>();
   return {
-    type: element.type,
-    element: element,
-    responseCount: values.length,
-    samples: values.slice(0, VALUES_LIMIT),
+    add: (response) => {
+      const answer = response.data[element.id];
+      if (answer && typeof answer === "string") {
+        values.add(() => ({
+          id: response.id,
+          updatedAt: response.updatedAt,
+          value: answer,
+          contact: response.contact,
+          contactAttributes: response.contactAttributes,
+        }));
+      }
+    },
+    finish: () => ({
+      type: element.type,
+      element: element,
+      responseCount: values.count,
+      samples: values.samples,
+    }),
   };
 };
 
@@ -405,172 +453,176 @@ const getPickedValues = (answer: unknown, isMulti: boolean): string[] => {
   return typeof answer === "string" ? [answer] : [];
 };
 
-const summarizeMultipleChoiceElement = (
+const createMultipleChoiceAccumulator = (
   survey: TSurvey,
   element: Extract<
     TSurveyElement,
     { type: TSurveyElementTypeEnum.MultipleChoiceSingle | TSurveyElementTypeEnum.MultipleChoiceMulti }
-  >,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const values: TSurveyElementSummaryMultipleChoice["choices"] = [];
-
+  >
+): TElementSummaryAccumulator => {
   const otherOption = element.choices.find((choice) => choice.id === "other");
   const noneOption = element.choices.find((choice) => choice.id === "none");
   const regularChoices = element.choices.filter((choice) => choice.id !== "other" && choice.id !== "none");
   const isMulti = element.type === TSurveyElementTypeEnum.MultipleChoiceMulti;
 
   const countById = new Map<string, number>();
-  const otherValues: TSurveyElementSummaryMultipleChoice["choices"][number]["others"] = [];
+  const otherValues =
+    createSampleList<NonNullable<TSurveyElementSummaryMultipleChoice["choices"][number]["others"]>[number]>();
   let totalSelectionCount = 0;
   let totalResponseCount = 0;
   let unmappedCount = 0;
-  const answered: TSurveySummaryResponse[] = [];
-
-  responses.forEach((response) => {
-    const languageCode = getLanguageCode(survey.languages, response.language);
-    let hasValidAnswer = false;
-
-    for (const value of getPickedValues(response.data[element.id], isMulti)) {
-      if (!value) continue;
-      // The option a pick names, else the "other" text (P51); an Other option's own text is Other too.
-      const option = findByLocalizedLabel(element.choices, value, languageCode);
-      const optionId = option && option.id !== "other" ? option.id : "other";
-      if (wasOptionNotShown(response, "options", element.id, optionId)) continue;
-
-      totalSelectionCount++;
-      hasValidAnswer = true;
-      if (optionId !== "other") countOne(countById, optionId);
-      else if (otherOption) {
-        otherValues.push({ value, contact: response.contact, contactAttributes: response.contactAttributes });
-      } else unmappedCount++;
-    }
-
-    if (hasValidAnswer) {
-      totalResponseCount++;
-      answered.push(response);
-    }
-  });
-
-  // ENG-6937: each option's base is who answered less who wasn't shown it.
-  const notShownCounts = countOptionsNotShown(answered, "options", element.id);
-
-  regularChoices.forEach((choice) => {
-    const count = countById.get(choice.id) ?? 0;
-    values.push({
-      value: getLocalizedValue(choice.label, "default"),
-      count,
-      ...getOptionBase(count, totalResponseCount, notShownCounts[choice.id], choice),
-    });
-  });
-
-  if (otherOption) {
-    values.push({
-      value: getLocalizedValue(otherOption.label, "default") || "Other",
-      count: otherValues.length,
-      ...getOptionBase(otherValues.length, totalResponseCount, notShownCounts.other, otherOption),
-      others: otherValues.slice(0, VALUES_LIMIT),
-    });
-  }
-
-  // Add "none" option at the end if it exists
-  const noneLabel = noneOption ? getLocalizedValue(noneOption.label, "default") : null;
-  if (noneOption && noneLabel) {
-    const noneCount = countById.get("none") ?? 0;
-    values.push({
-      value: noneLabel,
-      count: noneCount,
-      ...getOptionBase(noneCount, totalResponseCount, notShownCounts.none, noneOption),
-    });
-  }
+  const notShownCounts: Record<string, number> = {};
+  const choiceIds = new Set(element.choices.map((choice) => choice.id));
 
   return {
-    type: element.type,
-    element,
-    responseCount: totalResponseCount,
-    selectionCount: totalSelectionCount,
-    ...(unmappedCount > 0 ? { unmappedCount } : {}),
-    choices: values,
+    add: (response) => {
+      const languageCode = getLanguageCode(survey.languages, response.language);
+      let hasValidAnswer = false;
+
+      for (const value of getPickedValues(response.data[element.id], isMulti)) {
+        if (!value) continue;
+        // The option a pick names, else the "other" text (P51); an Other option's own text is Other too.
+        const option = findByLocalizedLabel(element.choices, value, languageCode);
+        const optionId = option && option.id !== "other" ? option.id : "other";
+        if (wasOptionNotShown(response, "options", element.id, optionId)) continue;
+
+        totalSelectionCount++;
+        hasValidAnswer = true;
+        if (optionId !== "other") countOne(countById, optionId);
+        else if (otherOption) {
+          otherValues.add(() => ({
+            value,
+            contact: response.contact,
+            contactAttributes: response.contactAttributes,
+          }));
+        } else unmappedCount++;
+      }
+
+      if (hasValidAnswer) {
+        totalResponseCount++;
+        // ENG-6937: each option's base is who answered less who wasn't shown it.
+        addOptionsNotShown(notShownCounts, choiceIds, response, "options", element.id);
+      }
+    },
+    finish: () => {
+      const values: TSurveyElementSummaryMultipleChoice["choices"] = [];
+
+      regularChoices.forEach((choice) => {
+        const count = countById.get(choice.id) ?? 0;
+        values.push({
+          value: getLocalizedValue(choice.label, "default"),
+          count,
+          ...getOptionBase(count, totalResponseCount, notShownCounts[choice.id], choice),
+        });
+      });
+
+      if (otherOption) {
+        values.push({
+          value: getLocalizedValue(otherOption.label, "default") || "Other",
+          count: otherValues.count,
+          ...getOptionBase(otherValues.count, totalResponseCount, notShownCounts.other, otherOption),
+          others: otherValues.samples,
+        });
+      }
+
+      // Add "none" option at the end if it exists
+      const noneLabel = noneOption ? getLocalizedValue(noneOption.label, "default") : null;
+      if (noneOption && noneLabel) {
+        const noneCount = countById.get("none") ?? 0;
+        values.push({
+          value: noneLabel,
+          count: noneCount,
+          ...getOptionBase(noneCount, totalResponseCount, notShownCounts.none, noneOption),
+        });
+      }
+
+      return {
+        type: element.type,
+        element,
+        responseCount: totalResponseCount,
+        selectionCount: totalSelectionCount,
+        ...(unmappedCount > 0 ? { unmappedCount } : {}),
+        choices: values,
+      };
+    },
   };
 };
 
-const summarizePictureSelectionElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.PictureSelection }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const values: TSurveyElementSummaryPictureSelection["choices"] = [];
+const createPictureSelectionAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.PictureSelection }>
+): TElementSummaryAccumulator => {
   const choiceCountMap: Record<string, number> = {};
-
   element.choices.forEach((choice) => {
     choiceCountMap[choice.id] = 0;
   });
   let totalResponseCount = 0;
   let totalSelectionCount = 0;
-  const answered: TSurveySummaryResponse[] = [];
-
-  responses.forEach((response) => {
-    const answer = response.data[element.id];
-    if (Array.isArray(answer)) {
-      totalResponseCount++;
-      answered.push(response);
-      answer.forEach((value) => {
-        if (wasOptionNotShown(response, "options", element.id, value)) return;
-        totalSelectionCount++;
-        choiceCountMap[value]++;
-      });
-    }
-  });
-
-  const notShownCounts = countOptionsNotShown(answered, "options", element.id);
-  element.choices.forEach((choice) => {
-    values.push({
-      id: choice.id,
-      imageUrl: choice.imageUrl,
-      count: choiceCountMap[choice.id],
-      ...getOptionBase(choiceCountMap[choice.id], totalResponseCount, notShownCounts[choice.id], choice),
-    });
-  });
+  const notShownCounts: Record<string, number> = {};
+  const choiceIds = new Set(element.choices.map((choice) => choice.id));
 
   return {
-    type: element.type,
-    element,
-    responseCount: totalResponseCount,
-    selectionCount: totalSelectionCount,
-    choices: values,
+    add: (response) => {
+      const answer = response.data[element.id];
+      if (Array.isArray(answer)) {
+        totalResponseCount++;
+        addOptionsNotShown(notShownCounts, choiceIds, response, "options", element.id);
+        answer.forEach((value) => {
+          if (wasOptionNotShown(response, "options", element.id, value)) return;
+          totalSelectionCount++;
+          // A pick of a choice since deleted still counts as a selection, but gets no bucket.
+          if (choiceIds.has(value)) choiceCountMap[value]++;
+        });
+      }
+    },
+    finish: () => ({
+      type: element.type,
+      element,
+      responseCount: totalResponseCount,
+      selectionCount: totalSelectionCount,
+      choices: element.choices.map((choice) => ({
+        id: choice.id,
+        imageUrl: choice.imageUrl,
+        count: choiceCountMap[choice.id],
+        ...getOptionBase(choiceCountMap[choice.id], totalResponseCount, notShownCounts[choice.id], choice),
+      })),
+    }),
   };
 };
 
 /** A Rating or CES element: the average, the count of each scale value and the dismissals. */
-const summarizeNumericScaleElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Rating | TSurveyElementTypeEnum.CES }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const stats = computeNumericScaleStats(element.id, element.range, responses);
-  const metrics = {
-    average: stats.average,
-    responseCount: stats.totalResponseCount,
-    choices: stats.choices,
-    dismissed: { count: stats.dismissed },
-  };
+const createNumericScaleAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Rating | TSurveyElementTypeEnum.CES }>
+): TElementSummaryAccumulator => {
+  const counter = createNumericScaleCounter(element.id, element.range);
+  return {
+    add: counter.add,
+    finish: () => {
+      const stats = counter.result();
+      const metrics = {
+        average: stats.average,
+        responseCount: stats.totalResponseCount,
+        choices: stats.choices,
+        dismissed: { count: stats.dismissed },
+      };
 
-  // Narrowed per type, so the compiler checks each `type` and `element` pair against its own summary.
-  if (element.type === TSurveyElementTypeEnum.CES) {
-    return { type: element.type, element, ...metrics };
-  }
-  return { type: element.type, element, ...metrics };
+      // Narrowed per type, so the compiler checks each `type` and `element` pair against its own summary.
+      if (element.type === TSurveyElementTypeEnum.CES) {
+        return { type: element.type, element, ...metrics };
+      }
+      return { type: element.type, element, ...metrics };
+    },
+  };
 };
 
-const summarizeNPSElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.NPS }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
+const createNPSAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.NPS }>
+): TElementSummaryAccumulator => {
   const data = {
     promoters: 0,
     passives: 0,
     detractors: 0,
     dismissed: 0,
     total: 0,
-    score: 0,
   };
 
   // Track individual score counts (0-10)
@@ -579,255 +631,259 @@ const summarizeNPSElement = (
     scoreCountMap[i] = 0;
   }
 
-  responses.forEach((response) => {
-    const value = response.data[element.id];
-    if (typeof value === "number") {
-      data.total++;
-      scoreCountMap[value]++;
-      if (value >= 9) {
-        data.promoters++;
-      } else if (value >= 7) {
-        data.passives++;
-      } else {
-        data.detractors++;
+  const percentageOf = (count: number) =>
+    data.total > 0 ? convertFloatTo2Decimal((count / data.total) * 100) : 0;
+
+  return {
+    add: (response) => {
+      const value = response.data[element.id];
+      if (typeof value === "number") {
+        data.total++;
+        // A score outside 0..10 still counts in the total and its group, as before, but gets no bucket.
+        if (Object.hasOwn(scoreCountMap, value)) scoreCountMap[value]++;
+        if (value >= 9) {
+          data.promoters++;
+        } else if (value >= 7) {
+          data.passives++;
+        } else {
+          data.detractors++;
+        }
+      } else if (response.ttc && response.ttc[element.id] > 0) {
+        data.total++;
+        data.dismissed++;
       }
-    } else if (response.ttc && response.ttc[element.id] > 0) {
-      data.total++;
-      data.dismissed++;
-    }
-  });
-
-  data.score =
-    data.total > 0 ? convertFloatTo2Decimal(((data.promoters - data.detractors) / data.total) * 100) : 0;
-
-  // Build choices array with individual score breakdown
-  const choices = Object.entries(scoreCountMap).map(([rating, count]) => ({
-    rating: Number.parseInt(rating),
-    count,
-    percentage: data.total > 0 ? convertFloatTo2Decimal((count / data.total) * 100) : 0,
-  }));
-
-  return {
-    type: element.type,
-    element,
-    responseCount: data.total,
-    total: data.total,
-    score: data.score,
-    promoters: {
-      count: data.promoters,
-      percentage: data.total > 0 ? convertFloatTo2Decimal((data.promoters / data.total) * 100) : 0,
     },
-    passives: {
-      count: data.passives,
-      percentage: data.total > 0 ? convertFloatTo2Decimal((data.passives / data.total) * 100) : 0,
-    },
-    detractors: {
-      count: data.detractors,
-      percentage: data.total > 0 ? convertFloatTo2Decimal((data.detractors / data.total) * 100) : 0,
-    },
-    dismissed: {
-      count: data.dismissed,
-      percentage: data.total > 0 ? convertFloatTo2Decimal((data.dismissed / data.total) * 100) : 0,
-    },
-    choices,
+    finish: () => ({
+      type: element.type,
+      element,
+      responseCount: data.total,
+      total: data.total,
+      score:
+        data.total > 0 ? convertFloatTo2Decimal(((data.promoters - data.detractors) / data.total) * 100) : 0,
+      promoters: { count: data.promoters, percentage: percentageOf(data.promoters) },
+      passives: { count: data.passives, percentage: percentageOf(data.passives) },
+      detractors: { count: data.detractors, percentage: percentageOf(data.detractors) },
+      dismissed: { count: data.dismissed, percentage: percentageOf(data.dismissed) },
+      // Build choices array with individual score breakdown
+      choices: Object.entries(scoreCountMap).map(([rating, count]) => ({
+        rating: Number.parseInt(rating),
+        count,
+        percentage: percentageOf(count),
+      })),
+    }),
   };
 };
 
-const summarizeCSATElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.CSAT }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const stats = computeNumericScaleStats(element.id, element.range, responses);
-
-  // CSAT: top 2 ratings out of 5 are "satisfied"
-  const satisfiedCount = (stats.choiceCountMap[4] || 0) + (stats.choiceCountMap[5] || 0);
-  const satisfiedPercentage =
-    stats.totalResponseCount > 0
-      ? convertFloatTo2Decimal((satisfiedCount / stats.totalResponseCount) * 100)
-      : 0;
-
+const createCSATAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.CSAT }>
+): TElementSummaryAccumulator => {
+  const counter = createNumericScaleCounter(element.id, element.range);
   return {
-    type: element.type,
-    element,
-    average: stats.average,
-    responseCount: stats.totalResponseCount,
-    choices: stats.choices,
-    dismissed: { count: stats.dismissed },
-    csat: { satisfiedCount, satisfiedPercentage },
+    add: counter.add,
+    finish: () => {
+      const stats = counter.result();
+
+      // CSAT: top 2 ratings out of 5 are "satisfied"
+      const satisfiedCount = (stats.choiceCountMap[4] || 0) + (stats.choiceCountMap[5] || 0);
+      const satisfiedPercentage =
+        stats.totalResponseCount > 0
+          ? convertFloatTo2Decimal((satisfiedCount / stats.totalResponseCount) * 100)
+          : 0;
+
+      return {
+        type: element.type,
+        element,
+        average: stats.average,
+        responseCount: stats.totalResponseCount,
+        choices: stats.choices,
+        dismissed: { count: stats.dismissed },
+        csat: { satisfiedCount, satisfiedPercentage },
+      };
+    },
   };
 };
 
-const summarizeCTAElement = (
+const createCTAAccumulator = (
   element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.CTA }>,
-  elements: TSurveyElement[],
-  responses: TSurveySummaryResponse[],
-  dropOff: TSurveySummary["dropOff"]
-): TSurveySummary["summary"][number] | undefined => {
-  // Only calculate summary for CTA elements with external buttons (CTR tracking is only meaningful for external links)
-  if (!element.buttonExternal) {
-    return undefined;
-  }
-
+  elements: TSurveyElement[]
+): TElementSummaryAccumulator => {
   const data = {
     clicked: 0,
     dismissed: 0,
   };
 
-  responses.forEach((response) => {
-    const value = response.data[element.id];
-    if (value === "clicked") {
-      data.clicked++;
-    } else if (value === "dismissed") {
-      data.dismissed++;
-    }
-  });
-
-  const totalResponses = data.clicked + data.dismissed;
-  const idx = elements.findIndex((q) => q.id === element.id);
-  const impressions = dropOff[idx].impressions;
-
   return {
-    type: element.type,
-    element,
-    impressionCount: impressions,
-    clickCount: data.clicked,
-    skipCount: data.dismissed,
-    responseCount: totalResponses,
-    ctr: {
-      count: data.clicked,
-      percentage: impressions > 0 ? convertFloatTo2Decimal((data.clicked / impressions) * 100) : 0,
+    add: (response) => {
+      const value = response.data[element.id];
+      if (value === "clicked") {
+        data.clicked++;
+      } else if (value === "dismissed") {
+        data.dismissed++;
+      }
+    },
+    finish: (dropOff) => {
+      // Only calculate summary for CTA elements with external buttons (CTR tracking is only meaningful for external links)
+      if (!element.buttonExternal) {
+        return undefined;
+      }
+
+      const totalResponses = data.clicked + data.dismissed;
+      const idx = elements.findIndex((q) => q.id === element.id);
+      const impressions = dropOff[idx].impressions;
+
+      return {
+        type: element.type,
+        element,
+        impressionCount: impressions,
+        clickCount: data.clicked,
+        skipCount: data.dismissed,
+        responseCount: totalResponses,
+        ctr: {
+          count: data.clicked,
+          percentage: impressions > 0 ? convertFloatTo2Decimal((data.clicked / impressions) * 100) : 0,
+        },
+      };
     },
   };
 };
 
-const summarizeConsentElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Consent }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
+const createConsentAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Consent }>
+): TElementSummaryAccumulator => {
   const data = {
     accepted: 0,
     dismissed: 0,
   };
 
-  responses.forEach((response) => {
-    const value = response.data[element.id];
-    if (value === "accepted") {
-      data.accepted++;
-    } else if (response.ttc && response.ttc[element.id] > 0) {
-      data.dismissed++;
-    }
-  });
-
-  const totalResponses = data.accepted + data.dismissed;
-
   return {
-    type: element.type,
-    element,
-    responseCount: totalResponses,
-    accepted: {
-      count: data.accepted,
-      percentage: totalResponses > 0 ? convertFloatTo2Decimal((data.accepted / totalResponses) * 100) : 0,
+    add: (response) => {
+      const value = response.data[element.id];
+      if (value === "accepted") {
+        data.accepted++;
+      } else if (response.ttc && response.ttc[element.id] > 0) {
+        data.dismissed++;
+      }
     },
-    dismissed: {
-      count: data.dismissed,
-      percentage: totalResponses > 0 ? convertFloatTo2Decimal((data.dismissed / totalResponses) * 100) : 0,
+    finish: () => {
+      const totalResponses = data.accepted + data.dismissed;
+
+      return {
+        type: element.type,
+        element,
+        responseCount: totalResponses,
+        accepted: {
+          count: data.accepted,
+          percentage: totalResponses > 0 ? convertFloatTo2Decimal((data.accepted / totalResponses) * 100) : 0,
+        },
+        dismissed: {
+          count: data.dismissed,
+          percentage:
+            totalResponses > 0 ? convertFloatTo2Decimal((data.dismissed / totalResponses) * 100) : 0,
+        },
+      };
     },
   };
 };
 
-const summarizeDateElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Date }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const values: TSurveyElementSummaryDate["samples"] = [];
-  responses.forEach((response) => {
-    const answer = response.data[element.id];
-    if (answer && typeof answer === "string") {
-      values.push({
-        id: response.id,
-        updatedAt: response.updatedAt,
-        value: answer,
-        contact: response.contact,
-        contactAttributes: response.contactAttributes,
-      });
-    }
-  });
-
+const createDateAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Date }>
+): TElementSummaryAccumulator => {
+  const values = createSampleList<TSurveyElementSummaryDate["samples"][number]>();
   return {
-    type: element.type,
-    element,
-    responseCount: values.length,
-    samples: values.slice(0, VALUES_LIMIT),
+    add: (response) => {
+      const answer = response.data[element.id];
+      if (answer && typeof answer === "string") {
+        values.add(() => ({
+          id: response.id,
+          updatedAt: response.updatedAt,
+          value: answer,
+          contact: response.contact,
+          contactAttributes: response.contactAttributes,
+        }));
+      }
+    },
+    finish: () => ({
+      type: element.type,
+      element,
+      responseCount: values.count,
+      samples: values.samples,
+    }),
   };
 };
 
-const summarizeFileUploadElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.FileUpload }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const values: TSurveyElementSummaryFileUpload["files"] = [];
-  responses.forEach((response) => {
-    const answer = response.data[element.id];
-    if (Array.isArray(answer)) {
-      values.push({
-        id: response.id,
-        updatedAt: response.updatedAt,
-        value: answer,
-        contact: response.contact,
-        contactAttributes: response.contactAttributes,
-      });
-    }
-  });
-
+const createFileUploadAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.FileUpload }>
+): TElementSummaryAccumulator => {
+  const values = createSampleList<TSurveyElementSummaryFileUpload["files"][number]>();
   return {
-    type: element.type,
-    element,
-    responseCount: values.length,
-    files: values.slice(0, VALUES_LIMIT),
+    add: (response) => {
+      const answer = response.data[element.id];
+      if (Array.isArray(answer)) {
+        values.add(() => ({
+          id: response.id,
+          updatedAt: response.updatedAt,
+          value: answer,
+          contact: response.contact,
+          contactAttributes: response.contactAttributes,
+        }));
+      }
+    },
+    finish: () => ({
+      type: element.type,
+      element,
+      responseCount: values.count,
+      files: values.samples,
+    }),
   };
 };
 
-const summarizeSignatureElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Signature }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
+const createSignatureAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Signature }>
+): TElementSummaryAccumulator => {
+  const signatures = createSignatureSummaryAccumulator(element.id);
   return {
-    type: element.type,
-    element,
-    ...summarizeSignatureAnswers(element.id, responses),
+    add: signatures.add,
+    finish: () => ({
+      type: element.type,
+      element,
+      ...signatures.finish(),
+    }),
   };
 };
 
-const summarizeCalElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Cal }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
+const createCalAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Cal }>
+): TElementSummaryAccumulator => {
   const data = {
     booked: 0,
     skipped: 0,
   };
 
-  responses.forEach((response) => {
-    const value = response.data[element.id];
-    if (value === "booked") {
-      data.booked++;
-    } else if (response.ttc && response.ttc[element.id] > 0) {
-      data.skipped++;
-    }
-  });
-  const totalResponses = data.booked + data.skipped;
-
   return {
-    type: element.type,
-    element,
-    responseCount: totalResponses,
-    booked: {
-      count: data.booked,
-      percentage: totalResponses > 0 ? convertFloatTo2Decimal((data.booked / totalResponses) * 100) : 0,
+    add: (response) => {
+      const value = response.data[element.id];
+      if (value === "booked") {
+        data.booked++;
+      } else if (response.ttc && response.ttc[element.id] > 0) {
+        data.skipped++;
+      }
     },
-    skipped: {
-      count: data.skipped,
-      percentage: totalResponses > 0 ? convertFloatTo2Decimal((data.skipped / totalResponses) * 100) : 0,
+    finish: () => {
+      const totalResponses = data.booked + data.skipped;
+
+      return {
+        type: element.type,
+        element,
+        responseCount: totalResponses,
+        booked: {
+          count: data.booked,
+          percentage: totalResponses > 0 ? convertFloatTo2Decimal((data.booked / totalResponses) * 100) : 0,
+        },
+        skipped: {
+          count: data.skipped,
+          percentage: totalResponses > 0 ? convertFloatTo2Decimal((data.skipped / totalResponses) * 100) : 0,
+        },
+      };
     },
   };
 };
@@ -874,119 +930,119 @@ const countMatrixCells = (
   return unmapped;
 };
 
-const summarizeMatrixElement = (
+const createMatrixAccumulator = (
   survey: TSurvey,
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Matrix }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Matrix }>
+): TElementSummaryAccumulator => {
   const counts = new Map<string, number>();
   let totalResponseCount = 0;
   let unmappedCount = 0;
-
-  const answered: TSurveySummaryResponse[] = [];
-  responses.forEach((response) => {
-    const answer = response.data[element.id];
-    if (!answer) return;
-    totalResponseCount++;
-    answered.push(response);
-    if (typeof answer !== "object" || Array.isArray(answer)) return;
-    const languageCode = getLanguageCode(survey.languages, response.language);
-    unmappedCount += countMatrixCells(element, response, answer, languageCode, counts);
-  });
-
-  // ENG-6937: a row shown to fewer than everyone who answered says so.
-  const rowsNotShown = countOptionsNotShown(answered, "rows", element.id);
-  const matrixSummary = element.rows.map((row, rowIndex) => {
-    const rowCounts = element.columns.map(
-      (_column, columnIndex) => counts.get(matrixCellKey(rowIndex, columnIndex)) ?? 0
-    );
-    const totalResponsesForRow = rowCounts.reduce((sum, count) => sum + count, 0);
-
-    const columnPercentages = element.columns.map((column, columnIdx) => ({
-      column: getLocalizedValue(column.label, "default"),
-      percentage:
-        totalResponsesForRow > 0
-          ? Number(((rowCounts[columnIdx] / totalResponsesForRow) * 100).toFixed(2))
-          : 0,
-    }));
-
-    const notShownCount = rowsNotShown[row.id];
-    return {
-      rowLabel: getLocalizedValue(row.label, "default"),
-      columnPercentages,
-      totalResponsesForRow,
-      ...(notShownCount ? { shownCount: totalResponseCount - notShownCount } : {}),
-      ...(row.hidden ? { hidden: true as const } : {}),
-    };
-  });
+  const rowsNotShown: Record<string, number> = {};
+  const rowIds = new Set(element.rows.map((row) => row.id));
 
   return {
-    type: element.type,
-    element,
-    responseCount: totalResponseCount,
-    ...(unmappedCount > 0 ? { unmappedCount } : {}),
-    data: matrixSummary,
-  };
-};
+    add: (response) => {
+      const answer = response.data[element.id];
+      if (!answer) return;
+      totalResponseCount++;
+      // ENG-6937: a row shown to fewer than everyone who answered says so.
+      addOptionsNotShown(rowsNotShown, rowIds, response, "rows", element.id);
+      if (typeof answer !== "object" || Array.isArray(answer)) return;
+      const languageCode = getLanguageCode(survey.languages, response.language);
+      unmappedCount += countMatrixCells(element, response, answer, languageCode, counts);
+    },
+    finish: () => {
+      const matrixSummary = element.rows.map((row, rowIndex) => {
+        const rowCounts = element.columns.map(
+          (_column, columnIndex) => counts.get(matrixCellKey(rowIndex, columnIndex)) ?? 0
+        );
+        const totalResponsesForRow = rowCounts.reduce((sum, count) => sum + count, 0);
 
-const summarizeAddressElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Address }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const values: TSurveyElementSummaryAddress["samples"] = [];
-  responses.forEach((response) => {
-    const answer = response.data[element.id];
-    if (Array.isArray(answer) && answer.length > 0) {
-      values.push({
-        id: response.id,
-        updatedAt: response.updatedAt,
-        value: answer,
-        contact: response.contact,
-        contactAttributes: response.contactAttributes,
+        const columnPercentages = element.columns.map((column, columnIdx) => ({
+          column: getLocalizedValue(column.label, "default"),
+          percentage:
+            totalResponsesForRow > 0
+              ? Number(((rowCounts[columnIdx] / totalResponsesForRow) * 100).toFixed(2))
+              : 0,
+        }));
+
+        const notShownCount = rowsNotShown[row.id];
+        return {
+          rowLabel: getLocalizedValue(row.label, "default"),
+          columnPercentages,
+          totalResponsesForRow,
+          ...(notShownCount ? { shownCount: totalResponseCount - notShownCount } : {}),
+          ...(row.hidden ? { hidden: true as const } : {}),
+        };
       });
-    }
-  });
 
-  return {
-    type: TSurveyElementTypeEnum.Address,
-    element,
-    responseCount: values.length,
-    samples: values.slice(0, VALUES_LIMIT),
+      return {
+        type: element.type,
+        element,
+        responseCount: totalResponseCount,
+        ...(unmappedCount > 0 ? { unmappedCount } : {}),
+        data: matrixSummary,
+      };
+    },
   };
 };
 
-const summarizeContactInfoElement = (
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.ContactInfo }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const values: TSurveyElementSummaryContactInfo["samples"] = [];
-  responses.forEach((response) => {
-    const answer = response.data[element.id];
-    if (Array.isArray(answer) && answer.length > 0) {
-      values.push({
-        id: response.id,
-        updatedAt: response.updatedAt,
-        value: answer,
-        contact: response.contact,
-        contactAttributes: response.contactAttributes,
-      });
-    }
-  });
-
+const createAddressAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Address }>
+): TElementSummaryAccumulator => {
+  const values = createSampleList<TSurveyElementSummaryAddress["samples"][number]>();
   return {
-    type: TSurveyElementTypeEnum.ContactInfo,
-    element,
-    responseCount: values.length,
-    samples: values.slice(0, VALUES_LIMIT),
+    add: (response) => {
+      const answer = response.data[element.id];
+      if (Array.isArray(answer) && answer.length > 0) {
+        values.add(() => ({
+          id: response.id,
+          updatedAt: response.updatedAt,
+          value: answer,
+          contact: response.contact,
+          contactAttributes: response.contactAttributes,
+        }));
+      }
+    },
+    finish: () => ({
+      type: TSurveyElementTypeEnum.Address,
+      element,
+      responseCount: values.count,
+      samples: values.samples,
+    }),
   };
 };
 
-const summarizeRankingElement = (
+const createContactInfoAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.ContactInfo }>
+): TElementSummaryAccumulator => {
+  const values = createSampleList<TSurveyElementSummaryContactInfo["samples"][number]>();
+  return {
+    add: (response) => {
+      const answer = response.data[element.id];
+      if (Array.isArray(answer) && answer.length > 0) {
+        values.add(() => ({
+          id: response.id,
+          updatedAt: response.updatedAt,
+          value: answer,
+          contact: response.contact,
+          contactAttributes: response.contactAttributes,
+        }));
+      }
+    },
+    finish: () => ({
+      type: TSurveyElementTypeEnum.ContactInfo,
+      element,
+      responseCount: values.count,
+      samples: values.samples,
+    }),
+  };
+};
+
+const createRankingAccumulator = (
   survey: TSurvey,
-  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Ranking }>,
-  responses: TSurveySummaryResponse[]
-): TSurveySummary["summary"][number] | undefined => {
-  const values: TSurveyElementSummaryRanking["choices"] = [];
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Ranking }>
+): TElementSummaryAccumulator => {
   const otherOption = element.choices.find((choice) => choice.id === "other");
   const rankingChoices = element.choices.filter((choice) => choice.id !== "other");
   let totalResponseCount = 0;
@@ -996,123 +1052,185 @@ const summarizeRankingElement = (
   let otherRankSum = 0;
   let otherCount = 0;
   let unmappedCount = 0;
-  const otherValues: NonNullable<TSurveyElementSummaryRanking["choices"][number]["others"]> = [];
-  const answered: TSurveySummaryResponse[] = [];
-
-  responses.forEach((response) => {
-    const answer = response.data[element.id];
-    if (!Array.isArray(answer)) return;
-    const languageCode = getLanguageCode(survey.languages, response.language);
-    totalResponseCount++;
-    answered.push(response);
-    answer.forEach((value: unknown, index) => {
-      if (typeof value !== "string") return;
-      const ranking = index + 1; // Calculate ranking based on index
-      const option = findByLocalizedLabel(rankingChoices, value, languageCode);
-      if (wasOptionNotShown(response, "options", element.id, option?.id ?? "other")) return;
-      if (option) {
-        countOne(rankSums, option.id, ranking);
-        countOne(countById, option.id);
-      } else if (otherOption) {
-        otherRankSum += ranking;
-        otherCount++;
-        if (value.trim() !== "") {
-          otherValues.push({
-            value,
-            contact: response.contact,
-            contactAttributes: response.contactAttributes,
-          });
-        }
-      } else if (value.trim() !== "") unmappedCount++;
-    });
-  });
-
-  // ENG-6937: an option shown to fewer than everyone who ranked says so.
-  const notShownCounts = countOptionsNotShown(answered, "options", element.id);
-  const rankingBase = (choice: (typeof element.choices)[number]) => {
-    const notShownCount = notShownCounts[choice.id];
-    return {
-      ...(notShownCount ? { shownCount: totalResponseCount - notShownCount } : {}),
-      ...(choice.hidden ? { hidden: true as const } : {}),
-    };
-  };
-
-  rankingChoices.forEach((choice) => {
-    const count = countById.get(choice.id) ?? 0;
-    const avgRanking = count > 0 ? (rankSums.get(choice.id) ?? 0) / count : 0;
-    values.push({
-      value: getLocalizedValue(choice.label, "default"),
-      count,
-      avgRanking: convertFloatTo2Decimal(avgRanking),
-      ...rankingBase(choice),
-    });
-  });
-
-  if (otherOption) {
-    values.push({
-      value: getLocalizedValue(otherOption.label, "default") || "Other",
-      count: otherCount,
-      avgRanking: convertFloatTo2Decimal(otherCount > 0 ? otherRankSum / otherCount : 0),
-      others: otherValues.slice(0, VALUES_LIMIT),
-      ...rankingBase(otherOption),
-    });
-  }
+  const otherValues =
+    createSampleList<NonNullable<TSurveyElementSummaryRanking["choices"][number]["others"]>[number]>();
+  const notShownCounts: Record<string, number> = {};
+  const choiceIds = new Set(element.choices.map((choice) => choice.id));
 
   return {
-    type: element.type,
-    element,
-    responseCount: totalResponseCount,
-    ...(unmappedCount > 0 ? { unmappedCount } : {}),
-    choices: values,
+    add: (response) => {
+      const answer = response.data[element.id];
+      if (!Array.isArray(answer)) return;
+      const languageCode = getLanguageCode(survey.languages, response.language);
+      totalResponseCount++;
+      // ENG-6937: an option shown to fewer than everyone who ranked says so.
+      addOptionsNotShown(notShownCounts, choiceIds, response, "options", element.id);
+      answer.forEach((value: unknown, index) => {
+        if (typeof value !== "string") return;
+        const ranking = index + 1; // Calculate ranking based on index
+        const option = findByLocalizedLabel(rankingChoices, value, languageCode);
+        if (wasOptionNotShown(response, "options", element.id, option?.id ?? "other")) return;
+        if (option) {
+          countOne(rankSums, option.id, ranking);
+          countOne(countById, option.id);
+        } else if (otherOption) {
+          otherRankSum += ranking;
+          otherCount++;
+          if (value.trim() !== "") {
+            otherValues.add(() => ({
+              value,
+              contact: response.contact,
+              contactAttributes: response.contactAttributes,
+            }));
+          }
+        } else if (value.trim() !== "") unmappedCount++;
+      });
+    },
+    finish: () => {
+      const values: TSurveyElementSummaryRanking["choices"] = [];
+      const rankingBase = (choice: (typeof element.choices)[number]) => {
+        const notShownCount = notShownCounts[choice.id];
+        return {
+          ...(notShownCount ? { shownCount: totalResponseCount - notShownCount } : {}),
+          ...(choice.hidden ? { hidden: true as const } : {}),
+        };
+      };
+
+      rankingChoices.forEach((choice) => {
+        const count = countById.get(choice.id) ?? 0;
+        const avgRanking = count > 0 ? (rankSums.get(choice.id) ?? 0) / count : 0;
+        values.push({
+          value: getLocalizedValue(choice.label, "default"),
+          count,
+          avgRanking: convertFloatTo2Decimal(avgRanking),
+          ...rankingBase(choice),
+        });
+      });
+
+      if (otherOption) {
+        values.push({
+          value: getLocalizedValue(otherOption.label, "default") || "Other",
+          count: otherCount,
+          avgRanking: convertFloatTo2Decimal(otherCount > 0 ? otherRankSum / otherCount : 0),
+          others: otherValues.samples,
+          ...rankingBase(otherOption),
+        });
+      }
+
+      return {
+        type: element.type,
+        element,
+        responseCount: totalResponseCount,
+        ...(unmappedCount > 0 ? { unmappedCount } : {}),
+        choices: values,
+      };
+    },
   };
 };
 
-/** The summary of one element, or undefined for an element type the summary leaves out. */
-const summarizeElement = (
+/** The accumulator for one element, or undefined for an element type the summary leaves out. */
+const createElementAccumulator = (
   survey: TSurvey,
   element: TSurveyElement,
-  elements: TSurveyElement[],
-  responses: TSurveySummaryResponse[],
-  dropOff: TSurveySummary["dropOff"]
-): TSurveySummary["summary"][number] | undefined => {
+  elements: TSurveyElement[]
+): TElementSummaryAccumulator | undefined => {
   switch (element.type) {
     case TSurveyElementTypeEnum.OpenText:
-      return summarizeOpenTextElement(element, responses);
+      return createOpenTextAccumulator(element);
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
     case TSurveyElementTypeEnum.MultipleChoiceMulti:
-      return summarizeMultipleChoiceElement(survey, element, responses);
+      return createMultipleChoiceAccumulator(survey, element);
     case TSurveyElementTypeEnum.PictureSelection:
-      return summarizePictureSelectionElement(element, responses);
+      return createPictureSelectionAccumulator(element);
     case TSurveyElementTypeEnum.Rating:
     case TSurveyElementTypeEnum.CES:
-      return summarizeNumericScaleElement(element, responses);
+      return createNumericScaleAccumulator(element);
     case TSurveyElementTypeEnum.NPS:
-      return summarizeNPSElement(element, responses);
+      return createNPSAccumulator(element);
     case TSurveyElementTypeEnum.CSAT:
-      return summarizeCSATElement(element, responses);
+      return createCSATAccumulator(element);
     case TSurveyElementTypeEnum.CTA:
-      return summarizeCTAElement(element, elements, responses, dropOff);
+      return createCTAAccumulator(element, elements);
     case TSurveyElementTypeEnum.Consent:
-      return summarizeConsentElement(element, responses);
+      return createConsentAccumulator(element);
     case TSurveyElementTypeEnum.Date:
-      return summarizeDateElement(element, responses);
+      return createDateAccumulator(element);
     case TSurveyElementTypeEnum.FileUpload:
-      return summarizeFileUploadElement(element, responses);
+      return createFileUploadAccumulator(element);
     case TSurveyElementTypeEnum.Signature:
-      return summarizeSignatureElement(element, responses);
+      return createSignatureAccumulator(element);
     case TSurveyElementTypeEnum.Cal:
-      return summarizeCalElement(element, responses);
+      return createCalAccumulator(element);
     case TSurveyElementTypeEnum.Matrix:
-      return summarizeMatrixElement(survey, element, responses);
+      return createMatrixAccumulator(survey, element);
     case TSurveyElementTypeEnum.Address:
-      return summarizeAddressElement(element, responses);
+      return createAddressAccumulator(element);
     case TSurveyElementTypeEnum.ContactInfo:
-      return summarizeContactInfoElement(element, responses);
+      return createContactInfoAccumulator(element);
     case TSurveyElementTypeEnum.Ranking:
-      return summarizeRankingElement(survey, element, responses);
+      return createRankingAccumulator(survey, element);
     default:
       return undefined;
   }
+};
+
+/** Every element's summary and each embedded field's samples, folded one response at a time. */
+const createElementSummariesAccumulator = (
+  survey: TSurvey,
+  elements: TSurveyElement[],
+  isNotShown: TNotShownLookup = createNotShownLookup(survey)
+) => {
+  const elementAccumulators = elements.flatMap((element) => {
+    const accumulator = createElementAccumulator(survey, element, elements);
+    return accumulator ? [{ elementId: element.id, accumulator }] : [];
+  });
+
+  // ENG-3233: the card is titled by the field's name and the samples are read by its storage key,
+  // which stays on `id` — the two are the same string only for a field nobody renamed.
+  const embeddedFields = labelEmbeddedFields(getIngestedEmbeddedFields(survey)).map(({ link, label }) => ({
+    link,
+    label,
+    values: createSampleList<TSurveyElementSummaryHiddenFields["samples"][number]>(),
+  }));
+
+  return {
+    add: (response: TSurveySummaryResponse) => {
+      for (const { elementId, accumulator } of elementAccumulators) {
+        // A respondent who was not shown the element is outside its base (ENG-6936): never counted as
+        // skipped or dismissed, and never in its percentages.
+        if (!isNotShown(response, elementId)) accumulator.add(response);
+      }
+
+      for (const { link, values } of embeddedFields) {
+        const answer = displayEmbeddedValue(response.data[link.storageKey]);
+        if (answer) {
+          values.add(() => ({
+            updatedAt: response.updatedAt,
+            value: answer,
+            contact: response.contact,
+            contactAttributes: response.contactAttributes,
+          }));
+        }
+      }
+    },
+    finish: (dropOff: TSurveySummary["dropOff"]): TSurveySummary["summary"] => {
+      const summary: TSurveySummary["summary"] = [];
+      for (const { accumulator } of elementAccumulators) {
+        const elementSummary = accumulator.finish(dropOff);
+        if (elementSummary) summary.push(elementSummary);
+      }
+      for (const { link, label, values } of embeddedFields) {
+        summary.push({
+          type: "hiddenField",
+          id: link.storageKey,
+          label,
+          responseCount: values.count,
+          samples: values.samples,
+        });
+      }
+      return summary;
+    },
+  };
 };
 
 export const getElementSummary = async (
@@ -1121,46 +1239,9 @@ export const getElementSummary = async (
   allResponses: TSurveySummaryResponse[],
   dropOff: TSurveySummary["dropOff"]
 ): Promise<TSurveySummary["summary"]> => {
-  const summary: TSurveySummary["summary"] = [];
-  const isNotShown = createNotShownLookup(survey);
-
-  for (const element of elements) {
-    // A respondent who was not shown the element is outside its base (ENG-6936): never counted as
-    // skipped or dismissed, and never in its percentages.
-    const responses = allResponses.filter((response) => !isNotShown(response, element.id));
-
-    const elementSummary = summarizeElement(survey, element, elements, responses, dropOff);
-    if (elementSummary) summary.push(elementSummary);
-  }
-
-  // ENG-3233: the card is titled by the field's name and the samples are read by its storage key,
-  // which stays on `id` — the two are the same string only for a field nobody renamed.
-  labelEmbeddedFields(getIngestedEmbeddedFields(survey)).forEach(({ link, label }) => {
-    let values: TSurveyElementSummaryHiddenFields["samples"] = [];
-    allResponses.forEach((response) => {
-      const answer = displayEmbeddedValue(response.data[link.storageKey]);
-      if (answer) {
-        values.push({
-          updatedAt: response.updatedAt,
-          value: answer,
-          contact: response.contact,
-          contactAttributes: response.contactAttributes,
-        });
-      }
-    });
-
-    summary.push({
-      type: "hiddenField",
-      id: link.storageKey,
-      label,
-      responseCount: values.length,
-      samples: values.slice(0, VALUES_LIMIT),
-    });
-
-    values = [];
-  });
-
-  return summary;
+  const summaries = createElementSummariesAccumulator(survey, elements);
+  allResponses.forEach((response) => summaries.add(response));
+  return summaries.finish(dropOff);
 };
 
 export const getSurveySummary = reactCache(
@@ -1178,14 +1259,36 @@ export const getSurveySummary = reactCache(
       const batchSize = 5000;
       const hasFilter = Object.keys(filterCriteria ?? {}).some((filterKey) => filterKey !== "createdAt");
 
+      // ENG-3754: each batch is folded into the summary and let go, so memory holds one batch, the
+      // counts and the samples, never every response. A filtered summary counts each batch's displays
+      // right after reading that batch, before the next fetch: the count is one row per matching
+      // response, so the batch counts add up to one query over every id. The fetch and its count are
+      // separate reads: a response deleted between them stays in the numerators but loses its
+      // display. The old single count after every page had the same gap over a longer window.
+      const isNotShown = createNotShownLookup(survey);
+      const meta = createMetaAccumulator(survey);
+      const dropOff = createDropOffAccumulator(survey, elements, isNotShown);
+      const elementSummaries = createElementSummariesAccumulator(survey, elements, isNotShown);
+      let filteredDisplayCount = 0;
+
       // Use cursor-based pagination instead of count + offset to avoid expensive queries
-      const responses: TSurveySummaryResponse[] = [];
       let cursor: TResponseCursor | undefined = undefined;
       let hasMore = true;
 
       while (hasMore) {
-        const batch = await getResponsesForSummary(surveyId, batchSize, filterCriteria, cursor);
-        responses.push(...batch);
+        const batch = await fetchResponsesForSummary(surveyId, batchSize, filterCriteria, cursor);
+        for (const response of batch) {
+          const blockTimes = getBlockTimesForResponse(response, survey);
+          meta.add(response, blockTimes);
+          dropOff.add(response, blockTimes);
+          elementSummaries.add(response);
+        }
+        if (hasFilter && batch.length > 0) {
+          filteredDisplayCount += await getDisplayCountBySurveyId(surveyId, {
+            createdAt: filterCriteria?.createdAt,
+            responseIds: batch.map((response) => response.id),
+          });
+        }
 
         const lastResponse = batch.at(-1);
         if (!lastResponse || batch.length < batchSize) {
@@ -1195,23 +1298,20 @@ export const getSurveySummary = reactCache(
         }
       }
 
-      const responseIds = hasFilter ? responses.map((response) => response.id) : [];
-
       const [displayCount, quotas] = await Promise.all([
-        getDisplayCountBySurveyId(surveyId, {
-          createdAt: filterCriteria?.createdAt,
-          ...(hasFilter && { responseIds }),
-        }),
+        hasFilter
+          ? filteredDisplayCount
+          : getDisplayCountBySurveyId(surveyId, { createdAt: filterCriteria?.createdAt }),
         getQuotasSummary(surveyId),
       ]);
 
-      const dropOff = getSurveySummaryDropOff(survey, elements, responses, displayCount);
-      const meta = getSurveySummaryMeta(survey, responses, displayCount, quotas);
-      const elementSummary = await getElementSummary(survey, elements, responses, dropOff);
+      const dropOffSummary = dropOff.finish(displayCount);
+      const metaSummary = meta.finish(displayCount, quotas);
+      const elementSummary = elementSummaries.finish(dropOffSummary);
 
       return {
-        meta,
-        dropOff,
+        meta: metaSummary,
+        dropOff: dropOffSummary,
         summary: elementSummary,
         quotas,
       };
@@ -1225,77 +1325,79 @@ export const getSurveySummary = reactCache(
   }
 );
 
-export const getResponsesForSummary = reactCache(
-  async (
-    surveyId: string,
-    limit: number,
-    filterCriteria?: TResponseFilterCriteria,
-    cursor?: TResponseCursor
-  ): Promise<TSurveySummaryResponseRow[]> => {
-    validateInputs(
-      [surveyId, ZId],
-      [limit, ZOptionalNumber],
-      [filterCriteria, ZResponseFilterCriteria.optional()],
-      [cursor, ZResponseCursor.optional()]
-    );
+// getSurveySummary calls this uncached: React's cache would keep the first batch (keyed by an
+// undefined cursor) alive until the request ends.
+const fetchResponsesForSummary = async (
+  surveyId: string,
+  limit: number,
+  filterCriteria?: TResponseFilterCriteria,
+  cursor?: TResponseCursor
+): Promise<TSurveySummaryResponseRow[]> => {
+  validateInputs(
+    [surveyId, ZId],
+    [limit, ZOptionalNumber],
+    [filterCriteria, ZResponseFilterCriteria.optional()],
+    [cursor, ZResponseCursor.optional()]
+  );
 
-    const queryLimit = limit ?? RESPONSES_PER_PAGE;
-    const survey = await getSurvey(surveyId);
-    if (!survey) return [];
-    try {
-      const whereClause: Prisma.ResponseWhereInput = {
-        surveyId,
-        ...buildWhereClause(survey, filterCriteria),
-      };
+  const queryLimit = limit ?? RESPONSES_PER_PAGE;
+  const survey = await getSurvey(surveyId);
+  if (!survey) return [];
+  try {
+    const whereClause: Prisma.ResponseWhereInput = {
+      surveyId,
+      ...buildWhereClause(survey, filterCriteria),
+    };
 
-      const [workspaceDirectoryId, responses] = await Promise.all([
-        getWorkspaceContactDirectoryId(survey.workspaceId),
-        prisma.response.findMany({
-          where: whereAfterResponseCursor(whereClause, cursor),
-          select: {
-            id: true,
-            createdAt: true,
-            data: true,
-            updatedAt: true,
-            contact: { select: resultsContactSelection },
-            contactAttributes: true,
-            language: true,
-            ttc: true,
-            finished: true,
-            notShown: true,
+    const [workspaceDirectoryId, responses] = await Promise.all([
+      getWorkspaceContactDirectoryId(survey.workspaceId),
+      prisma.response.findMany({
+        where: whereAfterResponseCursor(whereClause, cursor),
+        select: {
+          id: true,
+          createdAt: true,
+          data: true,
+          updatedAt: true,
+          contact: { select: resultsContactSelection },
+          contactAttributes: true,
+          language: true,
+          ttc: true,
+          finished: true,
+          notShown: true,
+        },
+        orderBy: [
+          {
+            createdAt: "desc",
           },
-          orderBy: [
-            {
-              createdAt: "desc",
-            },
-            {
-              id: "desc", // Secondary sort by ID for consistent pagination
-            },
-          ],
-          take: queryLimit,
-        }),
-      ]);
+          {
+            id: "desc", // Secondary sort by ID for consistent pagination
+          },
+        ],
+        take: queryLimit,
+      }),
+    ]);
 
-      const transformedResponses: TSurveySummaryResponseRow[] = responses.map((responsePrisma) => ({
-        id: responsePrisma.id,
-        createdAt: responsePrisma.createdAt,
-        data: (responsePrisma.data ?? {}) as TResponseData,
-        updatedAt: responsePrisma.updatedAt,
-        contact: toResultsResponseContact(responsePrisma.contact, workspaceDirectoryId),
-        contactAttributes: (responsePrisma.contactAttributes ?? {}) as TResponseContactAttributes,
-        language: responsePrisma.language,
-        ttc: (responsePrisma.ttc ?? {}) as TResponseTtc,
-        finished: responsePrisma.finished,
-        notShown: responsePrisma.notShown,
-      }));
+    const transformedResponses: TSurveySummaryResponseRow[] = responses.map((responsePrisma) => ({
+      id: responsePrisma.id,
+      createdAt: responsePrisma.createdAt,
+      data: (responsePrisma.data ?? {}) as TResponseData,
+      updatedAt: responsePrisma.updatedAt,
+      contact: toResultsResponseContact(responsePrisma.contact, workspaceDirectoryId),
+      contactAttributes: (responsePrisma.contactAttributes ?? {}) as TResponseContactAttributes,
+      language: responsePrisma.language,
+      ttc: (responsePrisma.ttc ?? {}) as TResponseTtc,
+      finished: responsePrisma.finished,
+      notShown: responsePrisma.notShown,
+    }));
 
-      return transformedResponses;
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        throw new DatabaseError(error.message);
-      }
-
-      throw error;
+    return transformedResponses;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      throw new DatabaseError(error.message);
     }
+
+    throw error;
   }
-);
+};
+
+export const getResponsesForSummary = reactCache(fetchResponsesForSummary);
