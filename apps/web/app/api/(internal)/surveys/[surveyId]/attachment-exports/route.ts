@@ -21,9 +21,11 @@ import { authorizeAttachmentExportAccess } from "@/modules/storage/attachment-ex
 import { MAX_ATTACHMENT_FILES } from "@/modules/storage/attachment-export/constants";
 import { isSameAttachmentExportFilter } from "@/modules/storage/attachment-export/same-filter";
 import {
+  type TAttachmentExportRow,
   createAttachmentExport,
   dispatchAttachmentExport,
   failUndispatchedAttachmentExport,
+  getActiveAttachmentExport,
   toAttachmentExportDto,
 } from "@/modules/storage/attachment-export/service";
 import { collectResponseAttachments } from "@/modules/storage/lib/collect-response-attachments";
@@ -79,6 +81,29 @@ export const POST = withV3ApiWrapper({
       );
     }
 
+    const respondWithActiveExport = (row: TAttachmentExportRow) => {
+      if (!isSameAttachmentExportFilter(row.filterCriteria, filterCriteria)) {
+        return problemConflict(
+          requestId,
+          "An attachments export with a different filter is still being prepared. Start this one once it is ready.",
+          instance,
+          { code: "attachment_export_filter_conflict" }
+        );
+      }
+
+      if (auditLog) {
+        auditLog.organizationId = organizationId;
+        auditLog.targetId = row.id;
+        auditLog.action = "queried";
+      }
+      return successResponse(toAttachmentExportDto(row), { requestId });
+    };
+
+    // Asking again should neither recount the files nor spend another export allowance.
+    const scope = { surveyId: survey.id, workspaceId, requestedById: userId };
+    const active = await getActiveAttachmentExport(scope);
+    if (active) return respondWithActiveExport(active);
+
     const organization = await getOrganization(organizationId);
     const timeZone = organization?.displayTimeZone ?? "UTC";
 
@@ -116,35 +141,19 @@ export const POST = withV3ApiWrapper({
     }
 
     const { row, created } = await createAttachmentExport({
-      surveyId: survey.id,
-      workspaceId,
-      requestedById: userId,
+      ...scope,
       filterCriteria,
       timeZone,
       fileCount,
       responseCount,
     });
 
-    // The one export in flight was started with another filter. Handing it back would email an archive of
-    // other responses than the ones asked for, so the user is told to wait for it instead.
-    if (!created && !isSameAttachmentExportFilter(row.filterCriteria, filterCriteria)) {
-      return problemConflict(
-        requestId,
-        "An attachments export with a different filter is still being prepared. Start this one once it is ready.",
-        instance,
-        { code: "attachment_export_filter_conflict" }
-      );
-    }
+    // A concurrent request may have won the unique insert after our lookup.
+    if (!created) return respondWithActiveExport(row);
 
     if (auditLog) {
       auditLog.organizationId = organizationId;
       auditLog.targetId = row.id;
-      // Asking again while one is in flight returns that one; nothing new was created.
-      if (!created) auditLog.action = "queried";
-    }
-
-    if (!created) {
-      return successResponse(toAttachmentExportDto(row), { requestId });
     }
 
     try {

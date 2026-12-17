@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   getOrganization: vi.fn(),
   collect: vi.fn(),
   checkRateLimit: vi.fn(),
+  getActive: vi.fn(),
   create: vi.fn(),
   dispatch: vi.fn(),
   failUndispatched: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock("@/modules/storage/lib/collect-response-attachments", () => ({
   collectResponseAttachments: mocks.collect,
 }));
 vi.mock("@/modules/storage/attachment-export/service", () => ({
+  getActiveAttachmentExport: mocks.getActive,
   createAttachmentExport: mocks.create,
   dispatchAttachmentExport: mocks.dispatch,
   failUndispatchedAttachmentExport: mocks.failUndispatched,
@@ -95,6 +97,7 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
     mocks.getOrganization.mockResolvedValue({ displayTimeZone: "Asia/Riyadh" });
     mocks.collect.mockResolvedValue({ entries: [], fileCount: 12, responseCount: 4, exceedsMaxFiles: false });
     mocks.checkRateLimit.mockResolvedValue({ ok: true, data: { allowed: true } });
+    mocks.getActive.mockResolvedValue(null);
     mocks.create.mockResolvedValue({ row, created: true });
     mocks.dispatch.mockResolvedValue(undefined);
     mocks.queueAuditEvent.mockResolvedValue(undefined);
@@ -260,6 +263,37 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
 
     expect(response.status).toBe(422);
     expect((await response.json()).code).toBe("attachment_export_empty");
+  });
+
+  test("returns the active export without charging an exhausted budget for the same filter", async () => {
+    const filterCriteria = { finished: true };
+    mocks.getActive.mockResolvedValue({ ...row, filterCriteria });
+    mocks.checkRateLimit.mockResolvedValue({ ok: true, data: { allowed: false, retryAfter: 120 } });
+
+    const response = await post({ filterCriteria });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { id: row.id, status: "queued" } });
+    expect(mocks.getActive).toHaveBeenCalledWith({
+      surveyId: SURVEY_ID,
+      workspaceId: WORKSPACE_ID,
+      requestedById: USER_ID,
+    });
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+  });
+
+  test("reports a different filter on an active export without spending the budget", async () => {
+    mocks.getActive.mockResolvedValue({ ...row, status: "running", filterCriteria: { finished: true } });
+    mocks.checkRateLimit.mockResolvedValue({ ok: true, data: { allowed: false, retryAfter: 120 } });
+
+    const response = await post();
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("attachment_export_filter_conflict");
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   test("answers 429 once the user's export budget is spent", async () => {
