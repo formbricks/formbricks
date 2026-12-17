@@ -66,6 +66,7 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     "surveyId",
     "elementId",
   ],
+  FeedbackSourceSurveyScope_pkey: ["workspaceId", "feedback_source_id", "surveyId"],
   InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key: [
     "inviteId",
     "attributeKeyId",
