@@ -102,9 +102,7 @@ describe("ZGeneratedSurveyDraft", () => {
     });
 
     expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.blocks[0].questions[0].range).toBe(7);
-    }
+    expect(result.data?.blocks[0].questions[0].range).toBe(7);
   });
 
   test("accepts numeric rating ranges returned by the model", () => {
@@ -130,9 +128,7 @@ describe("ZGeneratedSurveyDraft", () => {
     });
 
     expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.blocks[0].questions[0].range).toBe(10);
-    }
+    expect(result.data?.blocks[0].questions[0].range).toBe(10);
   });
 
   test("accepts non-upload generated question types supported by v3 create", () => {
@@ -231,11 +227,9 @@ describe("ZGeneratedSurveyDraft", () => {
     });
 
     expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues.map((issue) => issue.path.join("."))).toEqual(
-        expect.arrayContaining(["blocks.0.questions.0.rows", "blocks.0.questions.0.columns"])
-      );
-    }
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(
+      expect.arrayContaining(["blocks.0.questions.0.rows", "blocks.0.questions.0.columns"])
+    );
   });
 
   test("rejects invalid CSAT and CES ranges", () => {
@@ -267,11 +261,9 @@ describe("ZGeneratedSurveyDraft", () => {
     });
 
     expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues.map((issue) => issue.path.join("."))).toEqual(
-        expect.arrayContaining(["blocks.0.questions.0.range", "blocks.0.questions.1.range"])
-      );
-    }
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(
+      expect.arrayContaining(["blocks.0.questions.0.range", "blocks.0.questions.1.range"])
+    );
   });
 });
 
@@ -334,9 +326,7 @@ describe("ZGeneratedSurveyDraftForAI", () => {
     });
 
     expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.blocks[0].questions[0].range).toBe("5");
-    }
+    expect(result.data?.blocks[0].questions[0].range).toBe("5");
   });
 
   test("rejects numeric rating ranges before building the provider schema", () => {
@@ -410,9 +400,7 @@ describe("ZV3SurveyGenerateBody", () => {
       });
 
       expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.language).toBe(expected);
-      }
+      expect(result.data?.language).toBe(expected);
     }
   });
 
@@ -433,10 +421,8 @@ describe("ZV3SurveyGenerateBody", () => {
       });
 
       expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.language).toBe(expected);
-        expect(result.data.surveyLanguage).toBe(expected);
-      }
+      expect(result.data?.language).toBe(expected);
+      expect(result.data?.surveyLanguage).toBe(expected);
     }
   });
 
@@ -467,8 +453,6 @@ describe("ZV3SurveyGenerateBody", () => {
     });
 
     expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.language).toBe("zh-Hans-CN");
-    }
+    expect(result.data?.language).toBe("zh-Hans-CN");
   });
 });

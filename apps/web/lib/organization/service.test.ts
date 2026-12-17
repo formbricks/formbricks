@@ -535,9 +535,8 @@ describe("Organization Service", () => {
       expect(reconcileApiKeyRelationships).toHaveBeenCalledWith({
         apiKeyIds: ["api-key-1"],
       });
-      if (IS_FORMBRICKS_CLOUD) {
-        expect(cleanupStripeCustomer).toHaveBeenCalledWith("cus_123");
-      }
+      // The Stripe customer is cleaned up on Formbricks Cloud only.
+      expect(vi.mocked(cleanupStripeCustomer).mock.calls).toEqual(IS_FORMBRICKS_CLOUD ? [["cus_123"]] : []);
     });
 
     // ENG-7614: a failed purge used to be logged and forgotten, leaving the tenant's records in the Hub for good.

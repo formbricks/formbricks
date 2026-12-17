@@ -13,7 +13,7 @@ readonly CUBE_CONTAINER="formbricks-cube-ci"
 # The app's CUBEJS_API_URL must point here; 4000 is what .env.example ships.
 readonly CUBE_PORT="${CUBE_PORT:-4000}"
 # Same Hub release and digest the Helm chart deploys (charts/formbricks/values.yaml, hub.image).
-readonly HUB_IMAGE="${HUB_IMAGE_REF:-ghcr.io/formbricks/hub:0.14.3@sha256:63b85da9a0eb4346dd9350cd2bc82e9fe00b195756ad9a4bd50195ba874d10bc}"
+readonly HUB_IMAGE="${HUB_IMAGE_REF:-ghcr.io/formbricks/hub:0.15.0@sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65}"
 # Same Cube release the bundled install and the Helm chart run (cube.image.tag), pinned to its index.
 readonly CUBE_IMAGE="${CUBE_IMAGE_REF:-ghcr.io/formbricks/cube:1.8.20-1@sha256:1b8b6f2a13cd4d94012cc930f6910e43f1e3ae2eea4d0d2f7a9139f919c1a671}"
 

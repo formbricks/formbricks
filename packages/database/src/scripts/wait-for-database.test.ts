@@ -74,14 +74,10 @@ describe("parseDatabaseEndpoint", () => {
   test("rejects non-PostgreSQL URLs without echoing the value", () => {
     const secretUrl = "mysql://admin:super-secret@database/formbricks";
 
-    try {
-      parseDatabaseEndpoint(secretUrl);
-      expect.unreachable("Expected URL parsing to fail");
-    } catch (error) {
-      expect(String(error)).toContain("must use the postgres or postgresql protocol");
-      expect(String(error)).not.toContain("admin");
-      expect(String(error)).not.toContain("super-secret");
-    }
+    const parse = () => parseDatabaseEndpoint(secretUrl);
+
+    expect(parse).toThrow("must use the postgres or postgresql protocol");
+    expect(parse).not.toThrow(/admin|super-secret/);
   });
 });
 

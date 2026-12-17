@@ -19,7 +19,7 @@ export function NoFeedbackDirectoryAlert({ organizationId }: Readonly<NoFeedback
         {organizationId && (
           <Link
             className="mt-1 inline-block font-medium underline"
-            href={`/organizations/${organizationId}/settings/feedback-directories`}>
+            href={`/organizations/${organizationId}/settings/feedback-datasets`}>
             {t("workspace.analysis.charts.go_to_feedback_directories")}
           </Link>
         )}
