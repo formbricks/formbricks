@@ -2,6 +2,7 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import { DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS, WEBHOOK_DELIVERY_TIMEOUT_MS } from "@/lib/constants";
 import { generateStandardWebhookSignature } from "@/lib/crypto";
+import { fetchWithoutTracing } from "@/lib/utils/outbound-tracing";
 import { createPinnedDispatcher, validateAndResolveWebhookUrl } from "@/lib/utils/validate-webhook-url";
 
 /** The receiver did not answer within the delivery timeout. */
@@ -54,7 +55,7 @@ const fetchWithTimeout = async (
   }, timeoutMs);
 
   try {
-    return await fetch(url, {
+    return await fetchWithoutTracing(url, {
       ...options,
       signal: abortController.signal,
     });
