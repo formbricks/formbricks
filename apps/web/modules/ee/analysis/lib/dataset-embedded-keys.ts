@@ -4,7 +4,6 @@ import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
 import { acquireLock } from "@/lib/cache/lock";
 import { loggableError } from "@/lib/utils/loggable-error";
-import type { TCubeQueryActor } from "@/modules/ee/analysis/api/lib/cube-config";
 import {
   MAX_EMBEDDED_KEYS,
   MAX_RARE_EMBEDDED_KEYS,
@@ -14,6 +13,7 @@ import {
   isCompilableEmbeddedKey,
   selectEmbeddedKeys,
 } from "./embedded-data-fields";
+import { type TEmbeddedKeysScope, scanRankedKeys } from "./embedded-key-discovery";
 import { EmbeddedKeysNotReadyError, RareEmbeddedKeysConflictError } from "./embedded-keys-errors";
 import { getEmbeddedMemberName } from "./embedded-member-name";
 
@@ -53,8 +53,6 @@ const DISCOVERY_ROW_LIMIT = MAX_EMBEDDED_KEYS * 2;
  */
 const RESOLUTION_ROW_LIMIT = 2000;
 
-export const EMBEDDED_DATA_KEY_DIMENSION = "FeedbackRecords.embeddedDataKey";
-
 /** `failed` marks the brief "no keys" a failed scan leaves, apart from a dataset that has none. */
 type TCachedEmbeddedKeys = { keys: string[]; refreshedAt: number; failed?: true };
 
@@ -65,14 +63,14 @@ type TCachedEmbeddedKeys = { keys: string[]; refreshedAt: number; failed?: true 
 type TEmbeddedKeyCatalog =
   | { status: "ready"; keys: string[]; refreshedAt: number }
   | { status: "unavailable"; keys: string[] };
-type TCachedKeyResolution = { members: Record<string, string>; scannedAt: number; failed?: true };
-
-export type TEmbeddedKeysScope = {
-  datasetId: string;
-  workspaceId: string;
-  organizationId: string;
-  actor: TCubeQueryActor;
+type TCachedKeyResolution = {
+  members: Record<string, string>;
+  scannedAt: number;
+  failed?: true;
+  missed?: true;
 };
+
+export { EMBEDDED_DATA_KEY_DIMENSION, type TEmbeddedKeysScope } from "./embedded-key-discovery";
 
 const keysCacheKey = (datasetId: string) => createCacheKey.custom("analytics", datasetId, "embedded-keys");
 const keysLockKey = (datasetId: string) =>
@@ -94,33 +92,6 @@ const isCachedKeyResolution = (value: unknown): value is TCachedKeyResolution =>
   typeof (value as TCachedKeyResolution).members === "object" &&
   (value as TCachedKeyResolution).members !== null &&
   typeof (value as TCachedKeyResolution).scannedAt === "number";
-
-/**
- * The dataset's keys ranked by how many records carry them, through Cube like every other read of the
- * dataset, on the plain model: the keys are what it is finding out. Imported lazily: the Cube client
- * resolves a dataset's keys through this module.
- */
-const scanRankedKeys = async (scope: TEmbeddedKeysScope, limit: number): Promise<unknown[]> => {
-  const { executeTenantScopedQuery } = await import("@/modules/ee/analysis/api/lib/cube-client");
-  const rows = await executeTenantScopedQuery({
-    query: {
-      measures: ["FeedbackRecords.count"],
-      dimensions: [EMBEDDED_DATA_KEY_DIMENSION],
-      order: [
-        ["FeedbackRecords.count", "desc"],
-        [EMBEDDED_DATA_KEY_DIMENSION, "asc"],
-      ],
-      limit,
-    },
-    feedbackDirectoryId: scope.datasetId,
-    workspaceId: scope.workspaceId,
-    organizationId: scope.organizationId,
-    actor: scope.actor,
-    source: "charts.embeddedKeyDiscovery",
-    embeddedKeys: [],
-  });
-  return rows.map((row) => row[EMBEDDED_DATA_KEY_DIMENSION]);
-};
 
 const storeOrWarn = async (key: string, value: unknown, ttlMs: number, datasetId: string): Promise<void> => {
   const result = await cache.set(key, value, ttlMs);
@@ -216,21 +187,27 @@ export const getDatasetEmbeddedKeys = async (scope: TEmbeddedKeysScope): Promise
   (await readEmbeddedKeyCatalog(scope)).keys;
 
 /** Every key of the dataset (up to `RESOLUTION_ROW_LIMIT`), by the member it compiles to. */
-const scanAndStoreMembers = (scope: TEmbeddedKeysScope): Promise<TCachedKeyResolution> =>
+const scanAndStoreMembers = (
+  scope: TEmbeddedKeysScope,
+  wanted?: readonly string[]
+): Promise<TCachedKeyResolution> =>
   runOnce(membersCacheKey(scope.datasetId), async () => {
     const members: Record<string, string> = {};
     for (const key of await scanRankedKeys(scope, RESOLUTION_ROW_LIMIT)) {
       if (isCompilableEmbeddedKey(key)) members[getEmbeddedMemberName(key)] ??= key;
     }
     const stored: TCachedKeyResolution = { members, scannedAt: Date.now() };
+    if (wanted?.some((name) => members[name] === undefined)) stored.missed = true;
     await storeOrWarn(membersCacheKey(scope.datasetId), stored, EMBEDDED_KEYS_TTL_MS, scope.datasetId);
     return stored;
   });
 
-const firstMemberScan = async (scope: TEmbeddedKeysScope) => {
+const firstMemberScan = async (scope: TEmbeddedKeysScope, wanted?: readonly string[]) => {
   try {
-    return await scanAndStoreMembers(scope);
+    return await scanAndStoreMembers(scope, wanted);
   } catch (error) {
+    const { CubeQueryError } = await import("@/modules/ee/analysis/api/lib/cube-client");
+    if (!(error instanceof CubeQueryError)) throw error;
     logger.warn({ ...loggableError(error), datasetId: scope.datasetId }, "Embedded-key resolution failed");
     const failed: TCachedKeyResolution = { members: {}, scannedAt: Date.now(), failed: true };
     await storeOrWarn(membersCacheKey(scope.datasetId), failed, FAILED_SCAN_RETRY_MS, scope.datasetId);
@@ -238,25 +215,31 @@ const firstMemberScan = async (scope: TEmbeddedKeysScope) => {
   }
 };
 
-/** Throttle genuine misses, but allow another import as soon as all requested keys are found. */
-const refreshForValidation = (
-  scope: TEmbeddedKeysScope,
-  wanted: readonly string[],
-  previous?: TCachedKeyResolution
-) => {
+/** Only a confirmed miss throttles the next import. The lock itself covers just the scan. */
+const canAnswer = (entry: TCachedKeyResolution, wanted: readonly string[]) =>
+  (entry.missed === true && Date.now() - entry.scannedAt < EMBEDDED_KEYS_REFRESH_LOCK_MS) ||
+  wanted.every((name) => entry.members[name] !== undefined);
+
+const refreshForValidation = (scope: TEmbeddedKeysScope, wanted: readonly string[]) => {
   const key = membersLockKey(scope.datasetId);
   return runOnce(key, async () => {
     const lock = await acquireLock(
       key,
-      { ttlMs: EMBEDDED_KEYS_REFRESH_LOCK_MS, whenUnavailable: "refuse" },
+      { ttlMs: EMBEDDED_KEYS_REFRESH_LOCK_MS, waitMs: 5000, whenUnavailable: "refuse" },
       { name: "embedded key refresh", context: { datasetId: scope.datasetId } }
     );
-    if (lock.status === "unavailable") throw new EmbeddedKeysNotReadyError();
-    if (lock.status === "busy") return previous;
-
-    const fresh = await (previous ? scanAndStoreMembers(scope) : firstMemberScan(scope));
-    if (!fresh || wanted.every((member) => fresh.members[member] !== undefined)) await lock.release();
-    return fresh;
+    if (lock.status !== "acquired") throw new EmbeddedKeysNotReadyError();
+    try {
+      // Another instance may have refreshed the map while we waited.
+      const latest = await cache.get<unknown>(membersCacheKey(scope.datasetId));
+      if (!latest.ok) return undefined;
+      if (!isCachedKeyResolution(latest.data)) return await firstMemberScan(scope, wanted);
+      if (latest.data.failed) return undefined;
+      if (canAnswer(latest.data, wanted)) return latest.data;
+      return await scanAndStoreMembers(scope, wanted);
+    } finally {
+      await lock.release();
+    }
   });
 };
 
@@ -269,10 +252,9 @@ const loadKeyMembers = async (
   if (!cached.ok) return undefined;
   if (isCachedKeyResolution(cached.data)) {
     if (cached.data.failed) return undefined;
-    const { members, scannedAt } = cached.data;
-    if (wanted.every((member) => members[member] !== undefined)) return cached.data;
-    if (refreshOnMiss) return refreshForValidation(scope, wanted, cached.data);
-    if (Date.now() - scannedAt > EMBEDDED_KEYS_STALE_MS) {
+    if (canAnswer(cached.data, wanted)) return cached.data;
+    if (refreshOnMiss) return refreshForValidation(scope, wanted);
+    if (Date.now() - cached.data.scannedAt > EMBEDDED_KEYS_STALE_MS) {
       refreshInBackground(membersLockKey(scope.datasetId), scope.datasetId, () => scanAndStoreMembers(scope));
     }
     return cached.data;

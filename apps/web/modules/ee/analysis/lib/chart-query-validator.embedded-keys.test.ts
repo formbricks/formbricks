@@ -143,4 +143,27 @@ describe("chart validation after importing Embedded Data", () => {
     await expect(validate()).rejects.toBeInstanceOf(EmbeddedKeysNotReadyError);
     expect(request).toHaveBeenCalledTimes(1);
   });
+
+  test("uses the keys another instance discovered while acquiring the lock", async () => {
+    const request = await cubeWithKeys();
+    cache.tryLock.mockImplementationOnce(async () => {
+      stored.set(membersKey, {
+        members: { [getEmbeddedMemberName("tier")]: "tier", [getEmbeddedMemberName("region")]: "region" },
+        scannedAt: Date.now(),
+      });
+      return { ok: true, data: true };
+    });
+
+    await expect(validate()).resolves.toEqual({ ok: true, query });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test("a failed refresh never confirms a missing field", async () => {
+    const request = await cubeWithKeys("tier", "region");
+    request.mockImplementationOnce(() => {
+      throw new Error("Cube unavailable");
+    });
+    await expect(validate()).rejects.toMatchObject({ name: "CubeQueryError" });
+    await expect(validate()).resolves.toEqual({ ok: true, query });
+  });
 });
