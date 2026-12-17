@@ -1045,6 +1045,8 @@
     "export_json": "JSON exportálása",
     "file_help": "Az importálás lecseréli az ebben a szerkesztőben található tartalmat. A közzétételhez kérjük, mentse azt. Az exportálás a legutóbb mentett tartalmat tölti le.",
     "graph_id": "A tudásgráf azonosítója",
+    "import_file_limit": "A fájl mérete meghaladja az importáláshoz engedélyezett méretet. Kérjük, válasszon egy legfeljebb 1 MB méretű fájlt.",
+    "import_invalid_content": "Ez a fájl nem exportált tudásgráf. Kérjük, válasszon egy, a Formbricks rendszeréből exportált JSON-fájlt.",
     "import_json": "JSON importálása",
     "invalid_document": "Ez a tartalom nem menthető. Kérjük, távolítsa el a szokatlan karaktereket, vagy rövidítse le a tartalmat.",
     "item_count": "{count, plural, one {# elem} other {# elem}}",

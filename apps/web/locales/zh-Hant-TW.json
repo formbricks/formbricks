@@ -1045,6 +1045,8 @@
     "export_json": "匯出 JSON",
     "file_help": "匯入會取代此編輯器中的內容。儲存後即可發布。匯出則會下載上次儲存的內容。",
     "graph_id": "知識圖譜 ID",
+    "import_file_limit": "這個檔案太大，無法匯入。請選擇 1 MB 以下的檔案。",
+    "import_invalid_content": "這個檔案不是匯出的知識圖譜。請選擇從 Formbricks 匯出的 JSON 檔案。",
     "import_json": "匯入 JSON",
     "invalid_document": "無法儲存這份內容。請移除特殊字元或縮短內容。",
     "item_count": "{count, plural, other {# 個項目}}",

@@ -1045,6 +1045,8 @@
     "export_json": "Exportera JSON",
     "file_help": "Import ersätter innehållet i den här redigeraren. Spara för att publicera det. Export laddar ner det senast sparade innehållet.",
     "graph_id": "Kunskapsgrafens ID",
+    "import_file_limit": "Filen är för stor för att importera. Välj en fil på högst 1 MB.",
+    "import_invalid_content": "Filen är inte en exporterad kunskapsgraf. Välj en JSON-fil som exporterats från Formbricks.",
     "import_json": "Importera JSON",
     "invalid_document": "Det här innehållet kan inte sparas. Ta bort ovanliga tecken eller korta ner det.",
     "item_count": "{count, plural, one {# objekt} other {# objekt}}",

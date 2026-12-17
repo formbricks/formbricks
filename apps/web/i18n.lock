@@ -990,6 +990,8 @@ checksums:
     knowledge_graphs/export_json: 350bf9d5b7780f13cfb8ff829fdc94a3
     knowledge_graphs/file_help: 7a559392672e00a3c10d06f70debcdab
     knowledge_graphs/graph_id: 39e441094f46a59da24cb7fd94ca0bf8
+    knowledge_graphs/import_file_limit: bd5eff328c8360e8d802028516e05f11
+    knowledge_graphs/import_invalid_content: 1c3bd7442f3fb0f76cc50b4c1c95499b
     knowledge_graphs/import_json: f0400ebbfb2e0be361db625af62b5648
     knowledge_graphs/invalid_document: 3863dc375ce71dd0023e8ddec2dc94a8
     knowledge_graphs/item_count: ca6f4ebc175edcec8876868ba6d24a20

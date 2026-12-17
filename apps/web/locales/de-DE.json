@@ -1045,6 +1045,8 @@
     "export_json": "JSON exportieren",
     "file_help": "Der Import ersetzt den Inhalt in diesem Editor. Speichere ihn, um ihn zu veröffentlichen. Beim Export wird der zuletzt gespeicherte Inhalt heruntergeladen.",
     "graph_id": "Wissensgraph-ID",
+    "import_file_limit": "Diese Datei ist zu groß für den Import. Wähle eine Datei mit maximal 1 MB aus.",
+    "import_invalid_content": "Diese Datei ist kein Wissensgraph-Export. Wähle eine aus Formbricks exportierte JSON-Datei aus.",
     "import_json": "JSON importieren",
     "invalid_document": "Dieser Inhalt kann nicht gespeichert werden. Entferne ungewöhnliche Zeichen oder kürze ihn.",
     "item_count": "{count, plural, one {# Eintrag} other {# Einträge}}",

@@ -1045,6 +1045,8 @@
     "export_json": "Exportă JSON",
     "file_help": "Importul înlocuiește conținutul din acest editor. Salvează-l pentru a-l publica. Exportul descarcă ultimul conținut salvat.",
     "graph_id": "ID-ul grafului de cunoștințe",
+    "import_file_limit": "Acest fișier este prea mare pentru a fi importat. Alege un fișier de cel mult 1 MB.",
+    "import_invalid_content": "Acest fișier nu este un export al unui graf de cunoștințe. Alege un fișier JSON exportat din Formbricks.",
     "import_json": "Importă JSON",
     "invalid_document": "Acest conținut nu poate fi salvat. Elimină caracterele neobișnuite sau scurtează-l.",
     "item_count": "{count, plural, one {# element} few {# elemente} other {# de elemente}}",
