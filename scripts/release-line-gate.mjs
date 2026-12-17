@@ -248,12 +248,6 @@ async function githubRequest(token, path, accept = "application/vnd.github+json"
   return res;
 }
 
-/**
- * The branch behind the latest stable release and its lockfile, or null when the repository releases
- * from main: a latest release whose tag is not SemVer, or no such branch. Each case logs its reason. A
- * missing token, a missing release, any other API failure, or a branch without the lockfile throws
- * instead: closing tickets with the gate silently off is the failure this gate exists to stop.
- */
 // lockfileVersions reads pnpm 9 keys under `packages:`. Any other shape would read as "no vulnerable
 // version" and close tickets unchecked, so it fails closed like an unreadable lockfile.
 export function assertReadableLockfile(lockfile, branch) {
@@ -262,6 +256,12 @@ export function assertReadableLockfile(lockfile, branch) {
   }
 }
 
+/**
+ * The branch behind the latest stable release and its lockfile, or null when the repository releases
+ * from main: a latest release whose tag is not SemVer, or no such branch. Each case logs its reason. A
+ * missing token, a missing release, any other API failure, or a branch without the lockfile throws
+ * instead: closing tickets with the gate silently off is the failure this gate exists to stop.
+ */
 export async function loadReleaseLine(repo, token) {
   if (!token) throw new Error("GITHUB_TOKEN is not set, so the release line cannot be read");
   const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
