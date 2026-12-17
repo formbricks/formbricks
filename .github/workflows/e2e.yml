@@ -273,8 +273,14 @@ jobs:
             exit 1
           fi
 
-      - name: Disable rate limiting for E2E tests
+      - name: Bound E2E database pools and disable rate limiting
         run: |
+          database_url=$(node --env-file=.env --input-type=module -e '
+            const { withE2eServerPool } = await import(process.env.RUNNER_TEMP + "/formbricks-ci/e2e-database-pool.ts");
+            console.log(withE2eServerPool(process.env.DATABASE_URL));
+          ')
+          sed -i '/^DATABASE_URL=/d' .env
+          printf 'DATABASE_URL=%s\n' "$database_url" >> .env
           echo "RATE_LIMITING_DISABLED=1" >> .env
           echo "Rate limiting disabled for E2E tests"
         shell: bash
@@ -301,17 +307,10 @@ jobs:
       - name: Run isolated webhook receiver test app
         if: env.E2E_IS_FORK != 'true'
         run: |
-          DATABASE_URL=$(node --env-file=.env --input-type=module -e '
-            const { withPlaywrightWorkerPool } = await import(process.env.RUNNER_TEMP + "/formbricks-ci/e2e-database-pool.ts");
-            const url = new URL(withPlaywrightWorkerPool(process.env.DATABASE_URL));
-            url.searchParams.set("application_name", "formbricks-e2e-webhook");
-            console.log(url.href);
-          ')
-          export DATABASE_URL
           cd apps/web
           # Only this loopback server and its private Valkey queue can deliver to Playwright.
           # The default and billing servers retain private-address and redirect protection.
-          NODE_ENV=test BULLMQ_WORKER_ENABLED=1 DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS=1 \
+          PGAPPNAME=formbricks-e2e-webhook NODE_ENV=test BULLMQ_WORKER_ENABLED=1 DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS=1 \
             REDIS_URL=redis://localhost:6379/1 WEBAPP_URL=http://127.0.0.1:3002 \
             NEXTAUTH_URL=http://127.0.0.1:3002/api/auth BETTER_AUTH_URL=http://127.0.0.1:3002 \
             pnpm exec next start --hostname 127.0.0.1 -p 3002 > ../../app-webhook.log 2>&1 &

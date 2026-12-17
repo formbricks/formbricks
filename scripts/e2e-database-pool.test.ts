@@ -5,6 +5,7 @@ import {
   PLAYWRIGHT_WORKER_CONNECTION_LIMIT,
   PLAYWRIGHT_WORKER_POOL_TIMEOUT_SECONDS,
   e2eConnectionPeak,
+  withE2eServerPool,
   withPlaywrightWorkerPool,
 } from "./e2e-database-pool";
 
@@ -60,15 +61,22 @@ describe("withPlaywrightWorkerPool", () => {
 });
 
 describe("the E2E job's PostgreSQL connection budget", () => {
-  test("includes the isolated webhook server alongside eight Playwright workers", () => {
-    expect(e2eConnectionPeak({ cpus: 8, workers: 8 })).toBe(3 * 17 + 9 * PLAYWRIGHT_WORKER_CONNECTION_LIMIT);
+  test("caps all three apps and the outbox worker and releases idle clients between projects", () => {
+    const server = withE2eServerPool(DEV_DATABASE_URL);
+    expect(paramsOf(server).get("connection_limit")).toBe("8");
+    expect(paramsOf(server).get("max_idle_connection_lifetime")).toBe("5");
+    expect(paramsOf(server).get("schema")).toBe("public");
+    const worker = paramsOf(withPlaywrightWorkerPool(server));
+    expect(worker.get("connection_limit")).toBe(String(PLAYWRIGHT_WORKER_CONNECTION_LIMIT));
+    expect(worker.get("max_idle_connection_lifetime")).toBe("5");
+    expect(e2eConnectionPeak(8)).toBe(4 * 8 + 8 * PLAYWRIGHT_WORKER_CONNECTION_LIMIT);
   });
 
   // e2e.yml runs on an 8 vCPU runner by default and on GitHub's 4 vCPU one for forks, with one Playwright
   // worker per CPU. A worker being replaced after a failure can briefly overlap its successor, so the
   // budget keeps one worker's pool spare.
   test.each([4, 8])("fits under max_connections with %i CPUs and one worker per CPU", (cpus) => {
-    expect(e2eConnectionPeak({ cpus, workers: cpus })).toBeLessThanOrEqual(
+    expect(e2eConnectionPeak(cpus)).toBeLessThanOrEqual(
       E2E_POSTGRES_MAX_CONNECTIONS - PLAYWRIGHT_WORKER_CONNECTION_LIMIT
     );
   });

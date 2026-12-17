@@ -8,14 +8,15 @@
  * whose default `max_connections` is 100:
  *
  * - the app server (`pnpm start`, port 3000) and the Cloud server (`next start`, port 3001);
- * - the isolated webhook server (port 3002), capped like a Playwright worker;
+ * - the isolated webhook server (port 3002);
  * - the AuthZed CI outbox worker;
  * - one Playwright worker per CPU, each seeding fixtures through Prisma.
  *
- * On the 8 vCPU runner that is 12 pools of 17, up to 204 connections. A worker only needs a few at once,
- * but `Promise.all` seeding (39 surveys in js.spec.ts, four organizations in billing.spec.ts) grows its
- * pool to the cap and keeps it there, until a new worker's first query is refused with
- * "sorry, too many clients already". Capping the webhook server and workers at 4 brings the peak to 3 × 17 + 9 × 4 = 87.
+ * With eight workers, the default 17 connections per pool already exceed that limit. The billing
+ * project starts while Chromium is still active, so even idle pools from earlier requests can
+ * block its first query. Cap the servers and outbox worker too, and expire idle clients between
+ * bursts. This budgets 4 × 8 + 8 × 4 = 64 connections, leaving room for additional Next.js pools
+ * and replacement workers.
  *
  * The cap holds for one worker per CPU up to 8 CPUs. A larger E2E_RUNNER or E2E_WORKERS, or another
  * process with a Prisma client in e2e.yml, needs this budget (and its test) revisited first.
@@ -37,15 +38,20 @@ export const PLAYWRIGHT_WORKER_POOL_TIMEOUT_SECONDS = 30;
 /** Shown in `pg_stat_activity`, so a connection count can be split by process. */
 export const PLAYWRIGHT_WORKER_APPLICATION_NAME = "formbricks-e2e-worker";
 
-/** The main and Cloud servers and the outbox worker the job starts, each with the default pool. */
-const DEFAULT_POOL_PROCESSES = 3;
+const SERVER_CONNECTION_LIMIT = 8;
+const SERVER_PROCESSES = 4;
 
-/** `@formbricks/database`'s pool size when DATABASE_URL sets no `connection_limit`. */
-const defaultPoolSize = (cpus: number): number => Math.max(2 * cpus + 1, 2);
+/** The CI job applies this to its disposable .env after migrations and before starting any app. */
+export const withE2eServerPool = (databaseUrl: string): string => {
+  const url = new URL(databaseUrl);
+  url.searchParams.set("connection_limit", String(SERVER_CONNECTION_LIMIT));
+  url.searchParams.set("max_idle_connection_lifetime", "5");
+  return url.href;
+};
 
-/** The most connections the E2E job's processes can hold at once. */
-export const e2eConnectionPeak = ({ cpus, workers }: { cpus: number; workers: number }): number =>
-  DEFAULT_POOL_PROCESSES * defaultPoolSize(cpus) + (workers + 1) * PLAYWRIGHT_WORKER_CONNECTION_LIMIT;
+/** Connection budget for one pool per server process and one per Playwright worker. */
+export const e2eConnectionPeak = (workers: number): number =>
+  SERVER_PROCESSES * SERVER_CONNECTION_LIMIT + workers * PLAYWRIGHT_WORKER_CONNECTION_LIMIT;
 
 /**
  * DATABASE_URL for a Playwright process: `connection_limit` at most {@link PLAYWRIGHT_WORKER_CONNECTION_LIMIT}
