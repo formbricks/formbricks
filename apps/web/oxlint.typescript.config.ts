@@ -20,8 +20,7 @@ export const typescriptOverrides: OxlintOverride[] = [
       "typescript/no-unsafe-return": "off",
       // 226.
       "typescript/no-unsafe-argument": "off",
-      // Off in tests, which hold about 1,070 async mocks; source files enforce it in the override
-      // below.
+      // Test mocks need to keep returning promises. Enforce by directory (ENG-8004).
       "typescript/require-await": "off",
       // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
       // allowed. Any other promise passed where a void callback is expected handles its own
@@ -33,6 +32,10 @@ export const typescriptOverrides: OxlintOverride[] = [
       // (ENG-7970, ENG-7976, ENG-7977).
       "typescript/prefer-nullish-coalescing": "off",
     },
+  },
+  {
+    files: TEST_FILES.map((glob) => `modules/{account,ai,analysis,auth,billing}/${glob}`),
+    rules: { "typescript/require-await": "error" },
   },
   {
     // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
@@ -73,7 +76,7 @@ export const typescriptOverrides: OxlintOverride[] = [
     // An `async` function that neither awaits nor returns a promise wraps a plain value in one for
     // no reason. A stub whose signature requires a promise returns `Promise.resolve(…)`. A hook or
     // handler a library types as async, or a guard that blocks by rejecting, keeps `async` with an
-    // inline disable that says so. Tests and `integration/` keep their async mocks.
+    // inline disable that says so. The separate override above covers tests by directory.
     files: ["**/*.{ts,tsx,mts,cts}"],
     excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
     rules: { "typescript/require-await": "error" },

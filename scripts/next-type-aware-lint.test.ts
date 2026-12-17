@@ -33,6 +33,9 @@ const fixtures: Record<string, string> = {
 const fileFor = (rule: string) => `modules/next-type-aware/${rule.split("/")[1]}.ts`;
 const TEST_FILE = "modules/next-type-aware/unbound-method.test.ts";
 const ASYNC_MOCK_FILE = "modules/next-type-aware/require-await.test.ts";
+const REQUIRE_AWAIT_TEST_FILES = ["account", "ai", "analysis", "auth", "billing"].map(
+  (directory) => `modules/${directory}/require-await.test.ts`
+);
 
 let results: Record<string, FixtureDiagnostic[]>;
 
@@ -44,6 +47,9 @@ describe("apps/web enforces the type-aware recommended rules", () => {
         ...Object.fromEntries(Object.entries(fixtures).map(([rule, source]) => [fileFor(rule), source])),
         [TEST_FILE]: fixtures["typescript/unbound-method"],
         [ASYNC_MOCK_FILE]: fixtures["typescript/require-await"],
+        ...Object.fromEntries(
+          REQUIRE_AWAIT_TEST_FILES.map((file) => [file, fixtures["typescript/require-await"]])
+        ),
       },
       { typeAware: true }
     );
@@ -61,7 +67,13 @@ describe("apps/web enforces the type-aware recommended rules", () => {
     expect(results[TEST_FILE].map((d) => d.ruleId)).not.toContain("typescript/unbound-method");
   });
 
-  test("require-await stays off in tests so async mocks can return plain values", () => {
+  test.each(REQUIRE_AWAIT_TEST_FILES)("require-await also applies in %s", (file) => {
+    expect(results[file]).toContainEqual(
+      expect.objectContaining({ ruleId: "typescript/require-await", severity: "error" })
+    );
+  });
+
+  test("require-await stays off in tests outside the enabled directories", () => {
     expect(results[ASYNC_MOCK_FILE].map((d) => d.ruleId)).not.toContain("typescript/require-await");
   });
 });
