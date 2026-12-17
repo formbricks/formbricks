@@ -88,30 +88,31 @@ describe("fitQsfSurveyToCreateLimit", () => {
     };
   };
 
-  const asMultipleChoice: TQsfPlanGenerate = async (request) => ({
-    object: {
-      questions: refsInPrompt(request.prompt).map((ref) => ({
-        ref,
-        type: "multipleChoiceSingle",
-        required: false,
-        choicesFrom: "choices",
-        rowsFrom: null,
-        columnsFrom: null,
-        otherChoiceKey: null,
-        noneChoiceKey: null,
-        labelKey: null,
-        excludedKeys: [],
-        contactFields: [],
-        inputType: null,
-        scale: null,
-        range: null,
-        format: null,
-        logicNotes: [],
-      })),
-      skipped: [],
-      pages: [],
-    },
-  });
+  const asMultipleChoice: TQsfPlanGenerate = (request) =>
+    Promise.resolve({
+      object: {
+        questions: refsInPrompt(request.prompt).map((ref) => ({
+          ref,
+          type: "multipleChoiceSingle",
+          required: false,
+          choicesFrom: "choices",
+          rowsFrom: null,
+          columnsFrom: null,
+          otherChoiceKey: null,
+          noneChoiceKey: null,
+          labelKey: null,
+          excludedKeys: [],
+          contactFields: [],
+          inputType: null,
+          scale: null,
+          range: null,
+          format: null,
+          logicNotes: [],
+        })),
+        skipped: [],
+        pages: [],
+      },
+    });
 
   /** Read, sanitize and fit the survey, then plan and assemble what is left. */
   const fitAndAssemble = async (qsf: Record<string, unknown>, maxBytes: number) => {

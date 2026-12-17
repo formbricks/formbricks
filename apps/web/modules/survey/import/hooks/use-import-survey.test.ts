@@ -38,12 +38,14 @@ vi.mock("@/modules/survey/import/lib/import-stream-client", async (importOrigina
 }));
 
 vi.mock("@/modules/survey/list/lib/v3-surveys-client", () => ({
-  createV3Survey: vi.fn(async () => ({ id: "survey1" })),
+  createV3Survey: vi.fn(() => Promise.resolve({ id: "survey1" })),
 }));
 
 vi.mock("@/modules/survey/import/lib/survey-imports-client", () => ({
-  createSurveyFromImport: vi.fn(async () => ({ id: "survey2" })),
-  updateSurveyFromImport: vi.fn(async () => ({ id: "matched1", updatedAt: "2026-10-30T12:00:00.000Z" })),
+  createSurveyFromImport: vi.fn(() => Promise.resolve({ id: "survey2" })),
+  updateSurveyFromImport: vi.fn(() =>
+    Promise.resolve({ id: "matched1", updatedAt: "2026-10-30T12:00:00.000Z" })
+  ),
 }));
 
 const report = {
@@ -75,9 +77,10 @@ const qsfFile = (
 
 /** Scripts the import stream: events go to `onEvent` in order; a thrown error is a pre-stream refusal. */
 const streamWith = (events: TSurveyImportStreamEvent[], refusal?: Error) => {
-  vi.mocked(streamSurveyImportFile).mockImplementation(async (_body, { onEvent }) => {
-    if (refusal) throw refusal;
+  vi.mocked(streamSurveyImportFile).mockImplementation((_body, { onEvent }) => {
+    if (refusal) return Promise.reject(refusal);
     events.forEach(onEvent);
+    return Promise.resolve();
   });
 };
 
@@ -174,11 +177,11 @@ describe("useImportSurvey", () => {
     let answer: (kind: string) => void = () => undefined;
     excelCheck.getExcelExportFileKind.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
 
-    await act(async () => {
+    act(() => {
       void result.current.selectFile(new File(["sheet"], "Survey.xlsx"));
     });
     await act(async () => result.current.selectFile(formbricksFile()));
-    await act(async () => answer("export"));
+    await act(() => Promise.resolve(answer("export")));
 
     await waitFor(() => expect(streamSurveyImportFile).toHaveBeenCalledTimes(1));
     expect(vi.mocked(streamSurveyImportFile).mock.calls[0][0].file.name).toBe(
@@ -458,9 +461,7 @@ describe("useImportSurvey", () => {
     );
     let releaseSecond: () => void = () => undefined;
     vi.mocked(streamSurveyImportFile)
-      .mockImplementationOnce(async () => {
-        throw fieldRefusal;
-      })
+      .mockRejectedValueOnce(fieldRefusal)
       .mockImplementationOnce(async () => {
         await new Promise<void>((resolve) => {
           releaseSecond = resolve;
@@ -479,8 +480,8 @@ describe("useImportSurvey", () => {
     // The user picks another file, which goes up while the first one's refusal is still reading the file.
     act(() => result.current.pickAnotherFile());
     await act(async () => result.current.selectFile(formbricksFile("second.json")));
-    await act(async () => finishRead('{"survey":{"blocks":[]}}'));
-    await act(async () => releaseSecond());
+    await act(() => Promise.resolve(finishRead('{"survey":{"blocks":[]}}')));
+    await act(() => Promise.resolve(releaseSecond()));
 
     await waitFor(() => expect(result.current.errorCode).not.toBeNull());
     // The second file's refusal names no fields, so nothing from the first one may show under it.

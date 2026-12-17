@@ -22,13 +22,15 @@ const stored = (light: string, dark: string | null = null): TCustomCssStored => 
 const overriding = { overwriteThemeStyling: true };
 
 // Delivery as W2's contract describes it: compiled output only, `undefined` when withheld.
-const deliverCompiled = async (value: TCustomCssStored | null | undefined) =>
-  value
-    ? {
-        ...(value.light ? { light: value.light.compiled } : {}),
-        ...(value.dark ? { dark: value.dark.compiled } : {}),
-      }
-    : undefined;
+const deliverCompiled = (value: TCustomCssStored | null | undefined) =>
+  Promise.resolve(
+    value
+      ? {
+          ...(value.light ? { light: value.light.compiled } : {}),
+          ...(value.dark ? { dark: value.dark.compiled } : {}),
+        }
+      : undefined
+  );
 
 describe("resolveRespondentCustomCss", () => {
   beforeEach(() => {

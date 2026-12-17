@@ -47,9 +47,11 @@ const seen = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 // The draft's name is looked up in the workspace and suffixed in the user's language (English here).
-vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(async () => "en-US") }));
+vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(() => Promise.resolve("en-US")) }));
 vi.mock("@/lingodotdev/server", () => import("../core/__fixtures__/lingodotdev-server-en-us"));
-vi.mock("@/modules/survey/lib/permission", () => ({ getExternalUrlsPermission: vi.fn(async () => true) }));
+vi.mock("@/modules/survey/lib/permission", () => ({
+  getExternalUrlsPermission: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("node:timers/promises", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:timers/promises")>();
   return {
@@ -232,7 +234,7 @@ function buildLanguageVariantsQsf(variants: number) {
 }
 
 describe("event loop", () => {
-  test("prepareQsfImport never scans a 15 MB text for piped text", async () => {
+  test("prepareQsfImport never scans a 15 MB text for piped text", () => {
     // One question text of `${e://` repeated, no closing brace: every match attempt used to scan up to
     // 200 characters on, about 1.7 s for the whole text.
     const qsf = {
@@ -256,7 +258,7 @@ describe("event loop", () => {
     expect(seen.longestPipedScan).toBeLessThanOrEqual(SURVEY_IMPORT_MAX_TEXT_CHARS);
   });
 
-  test("prepareQsfImport scans piped text in time linear in the file, its noise spread over many texts", async () => {
+  test("prepareQsfImport scans piped text in time linear in the file, its noise spread over many texts", () => {
     // 302 texts of `${e://` repeated up to the sanitizer's length, no closing brace, in two questions'
     // texts and choices: about 15 MB. Each text is within the cap, so each is scanned; a pipe body that
     // ran up to 200 characters on from every `${` cost about 0.8 s over the file.
@@ -298,7 +300,7 @@ describe("event loop", () => {
     expect(used).toBeLessThanOrEqual(200);
   });
 
-  test("prepareQsfImport cuts every other long string from the file before it trims or matches it", async () => {
+  test("prepareQsfImport cuts every other long string from the file before it trims or matches it", () => {
     // Names cut before they are trimmed; codes, numbers, a message reference and a URL refused by
     // their length first.
     const pad = " ".repeat(3_000_000);
@@ -342,7 +344,7 @@ describe("event loop", () => {
   // counts at both sizes.
   test.each([20_000, 390_000])(
     "prepareQsfImport refuses %i Language key variants on their count, before reading any key",
-    async (variants) => {
+    (variants) => {
       const { qsf, reads, countedLanguage, firstKey } = buildLanguageVariantsQsf(variants);
       let refused: unknown;
 
@@ -366,7 +368,7 @@ describe("event loop", () => {
     }
   );
 
-  test("prepareQsfImport holds it for at most ~50 ms on the largest file", async () => {
+  test("prepareQsfImport holds it for at most ~50 ms on the largest file", () => {
     const qsf = loadQsfFixture("large-150.qsf");
 
     // Coarse, cold: ~7 ms on an idle laptop. Cold, the CPU time also counts the JIT compiling on other
@@ -487,30 +489,31 @@ describe("a draft too large for the create's request body", () => {
     };
   };
 
-  const answerAsMultipleChoice: TQsfPlanGenerate = async (request) => ({
-    object: {
-      questions: refsInPrompt(request.prompt).map((ref) => ({
-        ref,
-        type: "multipleChoiceSingle",
-        required: false,
-        choicesFrom: "choices",
-        rowsFrom: null,
-        columnsFrom: null,
-        otherChoiceKey: null,
-        noneChoiceKey: null,
-        labelKey: null,
-        excludedKeys: [],
-        contactFields: [],
-        inputType: null,
-        scale: null,
-        range: null,
-        format: null,
-        logicNotes: [],
-      })),
-      skipped: [],
-      pages: [],
-    },
-  });
+  const answerAsMultipleChoice: TQsfPlanGenerate = (request) =>
+    Promise.resolve({
+      object: {
+        questions: refsInPrompt(request.prompt).map((ref) => ({
+          ref,
+          type: "multipleChoiceSingle",
+          required: false,
+          choicesFrom: "choices",
+          rowsFrom: null,
+          columnsFrom: null,
+          otherChoiceKey: null,
+          noneChoiceKey: null,
+          labelKey: null,
+          excludedKeys: [],
+          contactFields: [],
+          inputType: null,
+          scale: null,
+          range: null,
+          format: null,
+          logicNotes: [],
+        })),
+        skipped: [],
+        pages: [],
+      },
+    });
 
   /** Run the import, measuring the longest the event loop is held once the stream is open. */
   const runQsf = async (qsf: Record<string, unknown>) => {

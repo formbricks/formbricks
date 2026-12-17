@@ -94,10 +94,12 @@ describe("deleteResponseFileUrls", () => {
   });
 
   test("in a mixed batch, deletes the owned file and refuses the foreign one", async () => {
-    mockedResolve.mockImplementation(async (id: string) =>
-      id === OWN_WORKSPACE
-        ? { id: OWN_WORKSPACE, organizationId: "org-1" }
-        : { id: id, organizationId: "org-2" }
+    mockedResolve.mockImplementation((id: string) =>
+      Promise.resolve(
+        id === OWN_WORKSPACE
+          ? { id: OWN_WORKSPACE, organizationId: "org-1" }
+          : { id: id, organizationId: "org-2" }
+      )
     );
 
     await deleteResponseFileUrls(
@@ -207,16 +209,19 @@ describe("deleteResponseFileUrls", () => {
     const own = (name: string) => `/storage/${OWN_WORKSPACE}/private/${name}`;
 
     beforeEach(() => {
-      mockedResolve.mockImplementation(async (id: string) => ({ id, organizationId: "org-1" }));
+      mockedResolve.mockImplementation((id: string) => Promise.resolve({ id, organizationId: "org-1" }));
     });
 
     test("reports storage errors and a throw, but not success, not-found or a refused key", async () => {
-      mockedDeleteFile.mockImplementation((async (_id: string, _access: string, fileName: string) => {
-        if (fileName === "s3-down.png") return { ok: false, error: { code: "s3_client_error" } };
-        if (fileName === "throws.png") throw new Error("socket hang up");
-        if (fileName === "gone.png") return { ok: false, error: { code: "file_not_found_error" } };
-        if (fileName === "refused.png") return { ok: false, error: { code: "invalid_input" } };
-        return { ok: true, data: undefined };
+      mockedDeleteFile.mockImplementation(((_id: string, _access: string, fileName: string) => {
+        if (fileName === "s3-down.png")
+          return Promise.resolve({ ok: false, error: { code: "s3_client_error" } });
+        if (fileName === "throws.png") return Promise.reject(new Error("socket hang up"));
+        if (fileName === "gone.png")
+          return Promise.resolve({ ok: false, error: { code: "file_not_found_error" } });
+        if (fileName === "refused.png")
+          return Promise.resolve({ ok: false, error: { code: "invalid_input" } });
+        return Promise.resolve({ ok: true, data: undefined });
       }) as never);
 
       const result = await deleteResponseFileUrls(
@@ -251,12 +256,12 @@ describe("deleteResponseFileUrls", () => {
   // ENG-3721: a response file URL carries the file name the respondent chose, which can be personal data.
   test("never logs a file name, whatever the outcome", async () => {
     const secret = "passport_jane_doe.pdf";
-    mockedResolve.mockImplementation(async (id: string) =>
-      id === OWN_WORKSPACE ? { id, organizationId: "org-1" } : { id, organizationId: "org-2" }
+    mockedResolve.mockImplementation((id: string) =>
+      Promise.resolve(
+        id === OWN_WORKSPACE ? { id, organizationId: "org-1" } : { id, organizationId: "org-2" }
+      )
     );
-    mockedDeleteFile.mockImplementation(async () => {
-      throw new Error("socket hang up");
-    });
+    mockedDeleteFile.mockRejectedValue(new Error("socket hang up"));
     mockedDeleteFile.mockResolvedValueOnce({ ok: false, error: { code: "s3_client_error" } } as never);
 
     await deleteResponseFileUrls(

@@ -77,30 +77,31 @@ const tooLong = () =>
   });
 
 /** A model that answers every question asked as a two-choice question. */
-const answerEverything: TQsfPlanGenerate = async (request) => ({
-  object: {
-    questions: refsInPrompt(request.prompt).map((ref) => ({
-      ref,
-      type: "multipleChoiceSingle",
-      required: false,
-      choicesFrom: "choices",
-      rowsFrom: null,
-      columnsFrom: null,
-      otherChoiceKey: null,
-      noneChoiceKey: null,
-      labelKey: null,
-      excludedKeys: [],
-      contactFields: [],
-      inputType: null,
-      scale: null,
-      range: null,
-      format: null,
-      logicNotes: [],
-    })),
-    skipped: [],
-    pages: [],
-  },
-});
+const answerEverything: TQsfPlanGenerate = (request) =>
+  Promise.resolve({
+    object: {
+      questions: refsInPrompt(request.prompt).map((ref) => ({
+        ref,
+        type: "multipleChoiceSingle",
+        required: false,
+        choicesFrom: "choices",
+        rowsFrom: null,
+        columnsFrom: null,
+        otherChoiceKey: null,
+        noneChoiceKey: null,
+        labelKey: null,
+        excludedKeys: [],
+        contactFields: [],
+        inputType: null,
+        scale: null,
+        range: null,
+        format: null,
+        logicNotes: [],
+      })),
+      skipped: [],
+      pages: [],
+    },
+  });
 
 describe("chunkQuestions", () => {
   test("cuts a large survey into chunks of a fixed expected output, as many as it takes", async () => {
@@ -162,35 +163,12 @@ describe("planQsfImport", () => {
       const survey = readQsf(buildOversizedLogicQsf());
       const texts = await sanitizeQsfTexts(survey, new AbortController().signal);
       const sizes: number[] = [];
-      const generate: TQsfPlanGenerate = async (request) => {
+      const generate: TQsfPlanGenerate = (request) => {
         sizes.push(request.system.length + request.prompt.length);
         // Conditions, rules and operands are cut to the tier's bounds.
         expect(request.prompt).not.toContain("v".repeat(61));
         expect(request.prompt).toContain('"moreConditions"');
-        return {
-          object: {
-            questions: refsInPrompt(request.prompt).map((ref) => ({
-              ref,
-              type: "multipleChoiceSingle",
-              required: false,
-              choicesFrom: "choices",
-              rowsFrom: null,
-              columnsFrom: null,
-              otherChoiceKey: null,
-              noneChoiceKey: null,
-              labelKey: null,
-              excludedKeys: [],
-              contactFields: [],
-              inputType: null,
-              scale: null,
-              range: null,
-              format: null,
-              logicNotes: [],
-            })),
-            skipped: [],
-            pages: [],
-          },
-        };
+        return answerEverything(request);
       };
 
       const result = await planQsfImport({
@@ -354,7 +332,7 @@ describe("planQsfImport", () => {
   test("drops what is still wrong after the retry, and no report line carries the plan's links", async () => {
     const hostile = loadRecordedPlan("hostile");
 
-    const result = await plan("simple.qsf", async () => ({ object: hostile }));
+    const result = await plan("simple.qsf", () => Promise.resolve({ object: hostile }));
 
     expect(result.calls).toBe(2);
     expect(result.plan.questions.size).toBe(0);
@@ -364,24 +342,28 @@ describe("planQsfImport", () => {
 
   test("counts the tokens of calls that failed, from their counts and never their text", async () => {
     const calls: number[] = [];
-    const generate: TQsfPlanGenerate = async () => {
+    const generate: TQsfPlanGenerate = () => {
       calls.push(calls.length);
       if (calls.length === 1)
-        throw new AIOutputTokenLimitError({
-          maxOutputTokens: SURVEY_IMPORT_AI_MAX_OUTPUT_TOKENS_PER_CALL,
-          reasoningTokens: 6000,
-        });
+        return Promise.reject(
+          new AIOutputTokenLimitError({
+            maxOutputTokens: SURVEY_IMPORT_AI_MAX_OUTPUT_TOKENS_PER_CALL,
+            reasoningTokens: 6000,
+          })
+        );
       if (calls.length === 2) {
-        throw new NoObjectGeneratedError({
-          response: { id: "r", timestamp: new Date(), modelId: "m" },
-          usage: { inputTokens: 900, outputTokens: 1234 } as never,
-          finishReason: "stop",
-        });
+        return Promise.reject(
+          new NoObjectGeneratedError({
+            response: { id: "r", timestamp: new Date(), modelId: "m" },
+            usage: { inputTokens: 900, outputTokens: 1234 } as never,
+            finishReason: "stop",
+          })
+        );
       }
-      return {
+      return Promise.resolve({
         object: { questions: [], skipped: [], pages: [] },
         usage: { inputTokens: 100, outputTokens: 10 },
-      };
+      });
     };
 
     const result = await plan("simple.qsf", generate);
@@ -396,9 +378,9 @@ describe("planQsfImport", () => {
 
   test("counts a call that ran out of tokens without saying how many as its whole budget", async () => {
     let calls = 0;
-    const generate: TQsfPlanGenerate = async () => {
+    const generate: TQsfPlanGenerate = () => {
       calls += 1;
-      throw new AIOutputTokenLimitError({});
+      return Promise.reject(new AIOutputTokenLimitError({}));
     };
 
     const result = await plan("legacy-object-payload.qsf", generate);
@@ -429,12 +411,14 @@ describe("planQsfImport", () => {
 
   test("never makes more calls than the cap, and drops what is left instead of failing", async () => {
     // Out of tokens after a hundred, so the output budget is not what stops it.
-    const generate = vi.fn<TQsfPlanGenerate>(async () => {
-      throw new AIOutputTokenLimitError({
-        maxOutputTokens: SURVEY_IMPORT_AI_MAX_OUTPUT_TOKENS_PER_CALL,
-        outputTokens: 100,
-      });
-    });
+    const generate = vi.fn<TQsfPlanGenerate>(() =>
+      Promise.reject(
+        new AIOutputTokenLimitError({
+          maxOutputTokens: SURVEY_IMPORT_AI_MAX_OUTPUT_TOKENS_PER_CALL,
+          outputTokens: 100,
+        })
+      )
+    );
 
     const result = await plan("large-150.qsf", generate);
 
@@ -487,9 +471,7 @@ describe("planQsfImport", () => {
   });
 
   test("stops calling once the import's output tokens are spent, dropping the rest", async () => {
-    const generate = vi.fn<TQsfPlanGenerate>(async () => {
-      throw tooLong();
-    });
+    const generate = vi.fn<TQsfPlanGenerate>(() => Promise.reject(tooLong()));
 
     const result = await plan("large-150.qsf", generate);
 
@@ -522,9 +504,9 @@ describe("planQsfImport", () => {
   });
 
   test("ends in the import's timeout only when the calls ran out of time before any question was planned", async () => {
-    const generate = vi.fn<TQsfPlanGenerate>(async () => {
-      throw new DOMException("The operation timed out.", "TimeoutError");
-    });
+    const generate = vi.fn<TQsfPlanGenerate>(() =>
+      Promise.reject(new DOMException("The operation timed out.", "TimeoutError"))
+    );
 
     await expect(plan("simple.qsf", generate)).rejects.toBeInstanceOf(SurveyImportTimeoutError);
     // The chunk, then its two halves: a timed-out call is split like one that ran out of tokens.
@@ -551,9 +533,9 @@ describe("planQsfImport", () => {
 
   test("lets an AbortError through when the import itself was stopped, not as a timeout", async () => {
     const controller = new AbortController();
-    const generate = vi.fn<TQsfPlanGenerate>(async () => {
+    const generate = vi.fn<TQsfPlanGenerate>(() => {
       controller.abort(new DOMException("Stopped", "AbortError"));
-      throw new DOMException("Delay was aborted", "AbortError");
+      return Promise.reject(new DOMException("Delay was aborted", "AbortError"));
     });
 
     const error = await plan("simple.qsf", generate, { signal: controller.signal }).catch(
@@ -578,9 +560,7 @@ describe("planQsfImport", () => {
   });
 
   test("does not call it a timeout when the calls ran out, not the time", async () => {
-    const generate = vi.fn<TQsfPlanGenerate>(async () => {
-      throw tooLong();
-    });
+    const generate = vi.fn<TQsfPlanGenerate>(() => Promise.reject(tooLong()));
 
     const result = await plan("simple.qsf", generate);
 
@@ -594,9 +574,9 @@ describe("planQsfImport", () => {
     async (callTimeoutMs) => {
       const hostile = loadRecordedPlan("hostile");
       const timeouts: number[] = [];
-      const generate: TQsfPlanGenerate = async (request) => {
+      const generate: TQsfPlanGenerate = (request) => {
         timeouts.push(request.timeout);
-        return { object: hostile };
+        return Promise.resolve({ object: hostile });
       };
 
       // 20 s left, 5 s of which are kept for assembly.

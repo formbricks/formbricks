@@ -62,14 +62,14 @@ describe("link-survey metadata", () => {
     googleBot: { index: false, follow: true, noimageindex: true },
   };
   const answeredWith = (finished: boolean) =>
-    vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => ({ id: "r1", finished }));
+    vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve({ id: "r1", finished }));
 
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(notFound).mockImplementation(() => {
       throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
     });
-    vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => null);
+    vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve(null));
 
     vi.mocked(getBasicSurveyMetadata).mockResolvedValue({
       title: mockSurveyName,

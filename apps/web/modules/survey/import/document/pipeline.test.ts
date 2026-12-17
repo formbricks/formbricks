@@ -36,7 +36,7 @@ vi.mock("server-only", () => ({}));
 // Only the AI call and the database the naming reads are replaced; the readers, checks, assembly and
 // the create's own checks run for real.
 vi.mock("@/lib/ai/service", () => ({ generateOrganizationAIObject: mocks.generateOrganizationAIObject }));
-vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(async () => "en-US") }));
+vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(() => Promise.resolve("en-US")) }));
 vi.mock("@/lingodotdev/server", () => import("../core/__fixtures__/lingodotdev-server-en-us"));
 vi.mock("../core/final-gate", async (importOriginal) => {
   const original = await importOriginal<typeof import("../core/final-gate")>();
@@ -44,8 +44,8 @@ vi.mock("../core/final-gate", async (importOriginal) => {
   return {
     ...original,
     // The pipeline's own way in, through a mock that runs the real check unless a test says otherwise.
-    checkImportDraftInSlices: async (document: Parameters<typeof original.checkImportDraft>[0]) =>
-      mocks.checkImportDraft(document),
+    checkImportDraftInSlices: (document: Parameters<typeof original.checkImportDraft>[0]) =>
+      Promise.resolve(mocks.checkImportDraft(document)),
   };
 });
 

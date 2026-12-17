@@ -155,9 +155,9 @@ describe("deleteSurvey", () => {
     marked = true,
   }: { deleted?: object; locked?: boolean; marked?: boolean } = {}) => {
     const tx = {
-      $queryRaw: vi.fn(async (strings: TemplateStringsArray) => {
-        if (isResponseDelete(strings)) return lateResponses;
-        return locked ? [{ workspaceId, organizationId }] : [];
+      $queryRaw: vi.fn((strings: TemplateStringsArray) => {
+        if (isResponseDelete(strings)) return Promise.resolve(lateResponses);
+        return Promise.resolve(locked ? [{ workspaceId, organizationId }] : []);
       }),
       survey: {
         findFirst: vi.fn().mockResolvedValue(marked ? { id: surveyId } : null),
@@ -187,37 +187,38 @@ describe("deleteSurvey", () => {
 
   test("marks the survey, deletes its rows in batches, then deletes it guarded on the mark", async () => {
     const callOrder: string[] = [];
-    vi.mocked(markSurveyDeleting).mockImplementation(async () => {
+    vi.mocked(markSurveyDeleting).mockImplementation(() => {
       callOrder.push("mark");
+      return Promise.resolve();
     });
-    vi.mocked(deleteSurveyRowsInBatches).mockImplementation(async () => {
+    vi.mocked(deleteSurveyRowsInBatches).mockImplementation(() => {
       callOrder.push("batches");
-      return { responses: 0, displays: 0 };
+      return Promise.resolve({ responses: 0, displays: 0 });
     });
     const tx = mockTransaction();
-    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) => {
+    tx.$queryRaw.mockImplementation((strings: TemplateStringsArray) => {
       if (isResponseDelete(strings)) {
         callOrder.push("late responses");
-        return [];
+        return Promise.resolve([]);
       }
       callOrder.push("lock");
-      return [{ workspaceId, organizationId }];
+      return Promise.resolve([{ workspaceId, organizationId }]);
     });
-    tx.survey.delete.mockImplementation(async () => {
+    tx.survey.delete.mockImplementation(() => {
       callOrder.push("delete");
-      return mockDeletedSurveyLink;
+      return Promise.resolve(mockDeletedSurveyLink);
     });
-    vi.mocked(deleteSurveyInvitesInBatches).mockImplementation(async () => {
+    vi.mocked(deleteSurveyInvitesInBatches).mockImplementation(() => {
       callOrder.push("invites");
-      return 0;
+      return Promise.resolve(0);
     });
-    vi.mocked(enqueueSurveyDeletionCleanups).mockImplementation(async () => {
+    vi.mocked(enqueueSurveyDeletionCleanups).mockImplementation(() => {
       callOrder.push("enqueue");
-      return { drainNowIds: ["cleanup-1"] };
+      return Promise.resolve({ drainNowIds: ["cleanup-1"] });
     });
-    vi.mocked(drainDeletionCleanups).mockImplementation(async () => {
+    vi.mocked(drainDeletionCleanups).mockImplementation(() => {
       callOrder.push("drain");
-      return { done: 1, again: 0, failed: 0 };
+      return Promise.resolve({ done: 1, again: 0, failed: 0 });
     });
 
     const deleted = await deleteSurvey(surveyId);
@@ -272,10 +273,12 @@ describe("deleteSurvey", () => {
 
   test("rolls back the final transaction when late responses exceed a batch so a retry can drain them", async () => {
     const tx = mockTransaction();
-    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
-      isResponseDelete(strings)
-        ? Array.from({ length: SURVEY_PURGE_ROW_BATCH_SIZE + 1 }, () => lateResponses[0])
-        : [{ workspaceId, organizationId }]
+    tx.$queryRaw.mockImplementation((strings: TemplateStringsArray) =>
+      Promise.resolve(
+        isResponseDelete(strings)
+          ? Array.from({ length: SURVEY_PURGE_ROW_BATCH_SIZE + 1 }, () => lateResponses[0])
+          : [{ workspaceId, organizationId }]
+      )
     );
 
     await expect(deleteSurvey(surveyId)).rejects.toThrow("late responses");
@@ -409,16 +412,17 @@ describe("deleteSurvey", () => {
     test("unlinks the creatives still pointing at it before the delete and hands them over once it commits", async () => {
       const callOrder: string[] = [];
       const tx = mockTransaction();
-      vi.mocked(unlinkSurveyCreatives).mockImplementation(async () => {
+      vi.mocked(unlinkSurveyCreatives).mockImplementation(() => {
         callOrder.push("unlink");
-        return [linked[0]];
+        return Promise.resolve([linked[0]]);
       });
-      tx.survey.delete.mockImplementation(async () => {
+      tx.survey.delete.mockImplementation(() => {
         callOrder.push("delete");
-        return mockDeletedSurveyLink;
+        return Promise.resolve(mockDeletedSurveyLink);
       });
-      const onCreativesUnlinked = vi.fn(async () => {
+      const onCreativesUnlinked = vi.fn(() => {
         callOrder.push("unlinked");
+        return Promise.resolve();
       });
 
       await deleteSurvey(surveyId, { onCreativesUnlinked });
@@ -460,21 +464,22 @@ describe("deleteSurvey", () => {
   describe("the archive purge", () => {
     test("marks the survey, deletes its rows in batches, then deletes it guarded on the mark", async () => {
       const callOrder: string[] = [];
-      vi.mocked(markSurveyPurging).mockImplementation(async () => {
+      vi.mocked(markSurveyPurging).mockImplementation(() => {
         callOrder.push("mark");
+        return Promise.resolve();
       });
-      vi.mocked(deleteSurveyRowsInBatches).mockImplementation(async () => {
+      vi.mocked(deleteSurveyRowsInBatches).mockImplementation(() => {
         callOrder.push("batches");
-        return { responses: 0, displays: 0 };
+        return Promise.resolve({ responses: 0, displays: 0 });
       });
-      vi.mocked(deleteSurveyInvitesInBatches).mockImplementation(async () => {
+      vi.mocked(deleteSurveyInvitesInBatches).mockImplementation(() => {
         callOrder.push("invites");
-        return 0;
+        return Promise.resolve(0);
       });
       const tx = mockTransaction();
-      tx.survey.delete.mockImplementation(async () => {
+      tx.survey.delete.mockImplementation(() => {
         callOrder.push("delete");
-        return mockDeletedSurveyLink;
+        return Promise.resolve(mockDeletedSurveyLink);
       });
 
       await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).resolves.toEqual(mockDeletedSurveyLink);

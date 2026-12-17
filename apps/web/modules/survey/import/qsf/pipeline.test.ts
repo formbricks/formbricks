@@ -30,7 +30,7 @@ const aiTimeoutEnv = vi.hoisted(() => ({ multiplier: 1 }));
 
 vi.mock("server-only", () => ({}));
 // The draft's name is looked up in the workspace and suffixed in the user's language (English here).
-vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(async () => "en-US") }));
+vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(() => Promise.resolve("en-US")) }));
 vi.mock("@/lingodotdev/server", () => import("../core/__fixtures__/lingodotdev-server-en-us"));
 vi.mock("@/lib/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/env")>();
@@ -56,8 +56,8 @@ vi.mock("../core/final-gate", async (importOriginal) => {
     ...original,
     checkImportDraft: mocks.checkImportDraft,
     // The pipeline's own way in: through the same mock, so a test can make the gate fail.
-    checkImportDraftInSlices: async (document: Parameters<typeof original.checkImportDraft>[0]) =>
-      mocks.checkImportDraft(document),
+    checkImportDraftInSlices: (document: Parameters<typeof original.checkImportDraft>[0]) =>
+      Promise.resolve(mocks.checkImportDraft(document)),
   };
 });
 

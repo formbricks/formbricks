@@ -298,8 +298,8 @@ describe("deleteMembership", () => {
         invite: { updateMany: vi.fn() },
         $queryRaw: vi.fn(),
       };
-      vi.mocked(prisma.$transaction).mockImplementation(async (transaction) =>
-        (transaction as (client: unknown) => unknown)(tx)
+      vi.mocked(prisma.$transaction).mockImplementation((transaction) =>
+        Promise.resolve((transaction as (client: unknown) => unknown)(tx))
       );
 
       await expect(deleteMembership(userId, organizationId, ACTOR_ID)).rejects.toThrow(ValidationError);

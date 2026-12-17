@@ -103,8 +103,8 @@ const record = (overrides: Partial<TSurveyInviteRecord> = {}): TSurveyInviteReco
 
 /** The directory: contacts the lookup finds, by how a row names them. */
 const directory = (found: Record<string, string>) => {
-  mockResolveSurveyInviteContacts.mockImplementation(
-    async () => (ref: TSurveyInviteContactRef) => found[Object.values(ref)[0]] ?? null
+  mockResolveSurveyInviteContacts.mockResolvedValue(
+    (ref: TSurveyInviteContactRef) => found[Object.values(ref)[0]] ?? null
   );
 };
 
@@ -115,10 +115,12 @@ const tx = {
 
 const insertEchoing = (skip: string[] = []) => {
   tx.surveyInvite.createManyAndReturn.mockImplementation(
-    async ({ data }: { data: (Partial<TSurveyInviteRecord> & { tokenHash: string })[] }) =>
-      data
-        .filter((row) => !skip.includes(row.externalReference ?? ""))
-        .map((row, i) => ({ ...record(), ...row, id: `new${i}` }))
+    ({ data }: { data: (Partial<TSurveyInviteRecord> & { tokenHash: string })[] }) =>
+      Promise.resolve(
+        data
+          .filter((row) => !skip.includes(row.externalReference ?? ""))
+          .map((row, i) => ({ ...record(), ...row, id: `new${i}` }))
+      )
   );
 };
 
@@ -150,8 +152,8 @@ beforeEach(() => {
   mockGetIsContactsEnabled.mockResolvedValue(true);
   directory({});
   prisma.surveyInvite.findMany.mockResolvedValue([]);
-  prisma.$transaction.mockImplementation((async (callback: (client: typeof tx) => unknown) =>
-    callback(tx)) as never);
+  prisma.$transaction.mockImplementation(((callback: (client: typeof tx) => unknown) =>
+    Promise.resolve(callback(tx))) as never);
   tx.surveyInvite.findMany.mockResolvedValue([]);
   insertEchoing();
 });

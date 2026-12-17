@@ -69,8 +69,8 @@ describe("useOrganizationUsage", () => {
   });
 
   test("keys each range separately, so returning to a range seen before does not refetch", async () => {
-    vi.mocked(global.fetch).mockImplementation(async (url) =>
-      usageResponse(requestUrl(url).includes("all_time") ? 109 : 70)
+    vi.mocked(global.fetch).mockImplementation((url) =>
+      Promise.resolve(usageResponse(requestUrl(url).includes("all_time") ? 109 : 70))
     );
     const { result, rerender } = renderHook(
       ({ range }: { range: TUsageRangeQuery }) => useOrganizationUsage({ organizationId: ORG_ID, range }),
