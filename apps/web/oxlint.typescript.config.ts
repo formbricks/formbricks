@@ -1,0 +1,83 @@
+import type { OxlintOverride } from "oxlint";
+import { SONAR_PARITY_TYPED_EXCLUDES, TEST_FILES } from "@formbricks/config-oxlint/sonar-parity";
+
+export const typescriptOverrides: OxlintOverride[] = [
+  {
+    /*
+     * The type-aware half of typescript-eslint's recommendedTypeChecked runs here at "error"
+     * (the `next` tier). The rules below that are "off" still have a backlog, counted when they
+     * were turned on (ENG-7329); each is promoted when its count reaches zero.
+     */
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    rules: {
+      // 1,807: mostly test mocks typed through vi.fn() without a signature.
+      "typescript/no-unsafe-assignment": "off",
+      // 1,446, nearly all in tests.
+      "typescript/no-unsafe-member-access": "off",
+      // 394 when counted. Only tests under app/api/ still have a backlog (ENG-8012).
+      "typescript/no-unsafe-return": "off",
+      // 226.
+      "typescript/no-unsafe-argument": "off",
+      // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
+      // returns, so each needs a look rather than an autofix.
+      "typescript/require-await": "off",
+      // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
+      // allowed. Any other promise passed where a void callback is expected handles its own
+      // rejection (ENG-7412).
+      "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+      // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
+      // backlog, counted outside tests on 2026-12-09 (ENG-7882).
+      // 361, S6606 (ENG-7415). Everything but modules/survey enforces it in the overrides below
+      // (ENG-7970, ENG-7976, ENG-7977).
+      "typescript/prefer-nullish-coalescing": "off",
+    },
+  },
+  {
+    // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
+    // ENG-7970). A site where the wider fallback is meant keeps `||` with an inline disable and its
+    // reason. modules/survey (ENG-8248) is still to do; the last piece removes the "off" above and these
+    // overrides.
+    files: [
+      "modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,ee}/**/*.{ts,tsx}",
+    ],
+    excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
+    rules: { "typescript/prefer-nullish-coalescing": "error" },
+  },
+  {
+    // The same rule for modules/ email through workspaces, upsell included (ENG-7976). survey/ is
+    // left out: it still has 55 sites (ENG-8248).
+    files: [
+      "modules/{email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey-invites,traefik-auth,ui,upsell,workspaces}/**/*.{ts,tsx}",
+    ],
+    excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
+    rules: { "typescript/prefer-nullish-coalescing": "error" },
+  },
+  {
+    // apps/web outside modules/: app/, lib/, lingodotdev/, scripts/ and the root-level source files
+    // (ENG-7977). Same rule and exceptions as the overrides above. The root files carry `./`: a
+    // pattern without a directory matches at any depth, modules/ included.
+    files: ["{app,lib,lingodotdev,scripts}/**/*.{ts,tsx,mts,cts}", "./instrumentation*.ts", "./proxy.ts"],
+    excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
+    rules: { "typescript/prefer-nullish-coalescing": "error" },
+  },
+  {
+    // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
+    // Tests are enforced separately as each group reaches zero.
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    excludeFiles: [...TEST_FILES, "**/playwright/**"],
+    rules: { "typescript/no-unsafe-return": "error" },
+  },
+  {
+    // Enforce in tests everywhere except app/api/ (ENG-8012).
+    files: TEST_FILES,
+    excludeFiles: ["app/api/**", "**/playwright/**"],
+    rules: { "typescript/no-unsafe-return": "error" },
+  },
+  {
+    // A function that returns a value on one path and nothing on another (ENG-7872). `modules/`
+    // still has a backlog (ENG-7871); once it reaches zero, drop this override and the "off" in oxlint.config.ts.
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+    excludeFiles: ["modules/**"],
+    rules: { "typescript/consistent-return": "error" },
+  },
+];

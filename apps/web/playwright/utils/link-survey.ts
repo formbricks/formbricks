@@ -3,6 +3,7 @@ import { type APIRequestContext, type Locator, type Page, expect } from "@playwr
 import { prisma } from "@formbricks/database";
 import { type UsersFixture } from "../fixtures/users";
 import { i18nValue } from "./kitchen-sink";
+import { type TLegacyQuestions, seedPublishedSurvey } from "./seed";
 
 /**
  * Shared by the respondent specs (`link-survey-gates.spec.ts`, `link-survey-responses.spec.ts`): an anonymous
@@ -36,6 +37,23 @@ export const createSurveyOwner = async (users: UsersFixture) => {
   return { user, workspaceId: user.workspaceId };
 };
 
+/** One known question so a journey can assert the stored answer by element id. */
+export const seedOpenTextSurvey = async (
+  users: UsersFixture,
+  headline: string,
+  status: "draft" | "inProgress" = "inProgress"
+) => {
+  const { user, workspaceId } = await createSurveyOwner(users);
+  const question = openTextQuestion(headline);
+  const { id: surveyId } = await seedPublishedSurvey({
+    workspaceId,
+    userId: user.id,
+    status,
+    elements: [question] as unknown as TLegacyQuestions,
+  });
+  return { user, workspaceId, surveyId, question };
+};
+
 /**
  * The current card's Next/Finish control. The stacked card layout keeps the peeking cards mounted, each
  * with its own nav button, and only the active one is focusable (`survey-page-title.spec.ts`).
@@ -58,6 +76,7 @@ export const expectEndingCard = (page: Page, headline: string) =>
   expect(page.getByText(headline)).toBeVisible({ timeout: SUBMIT_TIMEOUT });
 
 export type TStoredResponse = {
+  contactId: string | null;
   data: Record<string, unknown>;
   finished: boolean;
   language: string | null;
@@ -78,7 +97,7 @@ export const pollStoredResponses = <T>(
       const responses = await prisma.response.findMany({
         where: { surveyId },
         orderBy: { createdAt: "desc" },
-        select: { data: true, finished: true, language: true, singleUseId: true },
+        select: { contactId: true, data: true, finished: true, language: true, singleUseId: true },
       });
       return pick(
         responses.map((response) => ({ ...response, data: response.data as Record<string, unknown> }))

@@ -6,6 +6,7 @@ import { logger } from "@formbricks/logger";
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "@/lib/constants";
 import { isScannerMultipartNoise } from "@/lib/sentry/scanner-noise";
 import { scrubWebhookTokens } from "@/lib/sentry/scrub-webhook-tokens";
+import { isUntracedFetch } from "@/lib/utils/outbound-tracing";
 
 if (SENTRY_DSN) {
   logger.info("Sentry DSN found, enabling Sentry on the server");
@@ -20,6 +21,7 @@ if (SENTRY_DSN) {
 
     // Keep Sentry from registering its own TracerProvider; app telemetry is handled by instrumentation-node.ts
     skipOpenTelemetrySetup: true,
+    integrations: [Sentry.nativeNodeFetchIntegration({ ignoreOutgoingRequests: isUntracedFetch })],
 
     // Setting this option to true will print useful information to the console while you're setting up Sentry.
     debug: false,

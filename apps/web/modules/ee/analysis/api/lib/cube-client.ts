@@ -1,5 +1,5 @@
 import "server-only";
-import cubejs, { type Query, type ResultSet } from "@cubejs-client/core";
+import cubejs, { HttpTransport, type ITransport, type Query, type ResultSet } from "@cubejs-client/core";
 import { randomUUID } from "node:crypto";
 import { logger } from "@formbricks/logger";
 import type { TChartQuery } from "@formbricks/types/analysis";
@@ -221,6 +221,16 @@ const isInjectedMemberRejection = (error: unknown, executed: TChartQuery, plain:
   return injected.some((measure) => message.includes(measure));
 };
 
+// Valkey already throttles key discovery. Cube normalizes the query again after queryRewrite,
+// so only a request-level cache option survives and forces a fresh ranking after an import.
+const discoveryTransport = (apiUrl: string, token: string, signal: AbortSignal): ITransport<Response> => {
+  const http = new HttpTransport({ apiUrl, authorization: token, signal });
+  return {
+    authorization: token,
+    request: (method, params) => http.request(method, { ...params, cache: "no-cache" }),
+  };
+};
+
 export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
   // Read before Cube/network work so every outcome retains the request that initiated the query.
   const requestMetadata = AUDIT_LOG_ENABLED
@@ -288,7 +298,11 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
 
   const deadline = AbortSignal.timeout(CUBE_QUERY_TIMEOUT_MS);
   try {
-    const client = cubejs(token, { apiUrl, signal: deadline });
+    const transport =
+      input.source === "charts.embeddedKeyDiscovery"
+        ? discoveryTransport(apiUrl, token, deadline)
+        : undefined;
+    const client = cubejs(token, { apiUrl, signal: deadline, transport });
     // What Cube runs can differ from what the caller asked for: the response base count rides along
     // (charts show "Based on N answers" without a second round trip) and the NULL value band is
     // dropped. The audit event and the granular time dimension still come from `input.query`,
