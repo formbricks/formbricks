@@ -49,9 +49,9 @@ vi.mock("react-i18next", () => ({
 }));
 
 /** Resolves like i18next does: the language is live only once the promise settles. */
-const changeLanguageSucceeds = () => {
+const changeLanguageSucceeds = (maxCalls = Infinity) => {
   i18n.changeLanguage.mockImplementation((next: string) => {
-    setLanguage(next);
+    if (i18n.changeLanguage.mock.calls.length <= maxCalls) setLanguage(next);
     return Promise.resolve();
   });
 };
@@ -163,11 +163,7 @@ describe("useAppLocale", () => {
     // so on until React aborted the render tree onto the app's error boundary (ENG-3160).
     //
     // Capped so a regression starves instead of hanging the suite; the assertion is on the calls.
-    i18n.changeLanguage.mockImplementation((next: string) => {
-      if (i18n.changeLanguage.mock.calls.length > 10) return Promise.resolve();
-      setLanguage(next);
-      return Promise.resolve();
-    });
+    changeLanguageSucceeds(10);
 
     const { rerender } = renderHook(
       ({ surveyLocale }: { surveyLocale: string }) => {
@@ -200,11 +196,7 @@ describe("useAppLocale", () => {
     // resolves first and settles on its own locale (with no ?lang= that is the Accept-Language one),
     // and SurveyClientWrapper mounts later on the survey's default language. They differ routinely.
     // The later mount must win exactly once, and the settled gate must not re-assert its own locale.
-    i18n.changeLanguage.mockImplementation((next: string) => {
-      if (i18n.changeLanguage.mock.calls.length > 10) return Promise.resolve();
-      setLanguage(next);
-      return Promise.resolve();
-    });
+    changeLanguageSucceeds(10);
     setLanguage("fr-FR");
 
     const gate = renderHook(() => useAppLocale("fr-FR"));

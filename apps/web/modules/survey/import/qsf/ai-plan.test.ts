@@ -14,6 +14,7 @@ import {
 import { loadQsfFixture } from "./__fixtures__/load-fixture";
 import { buildOversizedLogicQsf } from "./__fixtures__/oversized-logic";
 import {
+  answerAsMultipleChoice,
   loadRecordedPlan,
   recordedGenerate,
   refsInPrompt,
@@ -74,33 +75,6 @@ const tooLong = () =>
   new AIOutputTokenLimitError({
     maxOutputTokens: SURVEY_IMPORT_AI_MAX_OUTPUT_TOKENS_PER_CALL,
     outputTokens: SURVEY_IMPORT_AI_MAX_OUTPUT_TOKENS_PER_CALL,
-  });
-
-/** A model that answers every question asked as a two-choice question. */
-const answerEverything: TQsfPlanGenerate = (request) =>
-  Promise.resolve({
-    object: {
-      questions: refsInPrompt(request.prompt).map((ref) => ({
-        ref,
-        type: "multipleChoiceSingle",
-        required: false,
-        choicesFrom: "choices",
-        rowsFrom: null,
-        columnsFrom: null,
-        otherChoiceKey: null,
-        noneChoiceKey: null,
-        labelKey: null,
-        excludedKeys: [],
-        contactFields: [],
-        inputType: null,
-        scale: null,
-        range: null,
-        format: null,
-        logicNotes: [],
-      })),
-      skipped: [],
-      pages: [],
-    },
   });
 
 describe("chunkQuestions", () => {
@@ -168,7 +142,7 @@ describe("planQsfImport", () => {
         // Conditions, rules and operands are cut to the tier's bounds.
         expect(request.prompt).not.toContain("v".repeat(61));
         expect(request.prompt).toContain('"moreConditions"');
-        return answerEverything(request);
+        return answerAsMultipleChoice(request);
       };
 
       const result = await planQsfImport({
@@ -436,7 +410,7 @@ describe("planQsfImport", () => {
       buildOversizedLogicQsf({ groups: 1, conditions: 1, skipRules: 1, branches: false, valueLength: 10 });
 
     test("plans every question within the cap", async () => {
-      const result = await planSurvey(logicHeavy(), vi.fn(answerEverything));
+      const result = await planSurvey(logicHeavy(), vi.fn(answerAsMultipleChoice));
 
       expect(result.plan.questions.size).toBe(200);
       expect(result.calls).toBeLessThanOrEqual(QSF_MAX_AI_CALLS);
@@ -450,7 +424,7 @@ describe("planQsfImport", () => {
         const isWholeChunk = !asked.has(key);
         for (const ref of refsInPrompt(request.prompt)) asked.add(ref);
         if (isWholeChunk && refsInPrompt(request.prompt).length > 1) throw tooLong();
-        return answerEverything(request);
+        return answerAsMultipleChoice(request);
       });
 
       const result = await planSurvey(logicHeavy(), generate);

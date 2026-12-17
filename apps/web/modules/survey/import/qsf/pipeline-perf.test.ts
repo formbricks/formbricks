@@ -17,8 +17,7 @@ import {
   resetFlowIds,
   survey as surveyExport,
 } from "./__fixtures__/qsf-builders";
-import { loadRecordedPlan, recordedGenerate, refsInPrompt } from "./__fixtures__/recorded-plans";
-import type { TQsfPlanGenerate } from "./ai-plan";
+import { answerAsMultipleChoice, loadRecordedPlan, recordedGenerate } from "./__fixtures__/recorded-plans";
 import { fitQsfSurveyToCreateLimit } from "./fit-draft";
 import { normalizeQualtricsLanguageCode } from "./language-codes";
 import { QSF_RECALL_FALLBACK } from "./piped-text";
@@ -488,32 +487,6 @@ describe("a draft too large for the create's request body", () => {
       ],
     };
   };
-
-  const answerAsMultipleChoice: TQsfPlanGenerate = (request) =>
-    Promise.resolve({
-      object: {
-        questions: refsInPrompt(request.prompt).map((ref) => ({
-          ref,
-          type: "multipleChoiceSingle",
-          required: false,
-          choicesFrom: "choices",
-          rowsFrom: null,
-          columnsFrom: null,
-          otherChoiceKey: null,
-          noneChoiceKey: null,
-          labelKey: null,
-          excludedKeys: [],
-          contactFields: [],
-          inputType: null,
-          scale: null,
-          range: null,
-          format: null,
-          logicNotes: [],
-        })),
-        skipped: [],
-        pages: [],
-      },
-    });
 
   /** Run the import, measuring the longest the event loop is held once the stream is open. */
   const runQsf = async (qsf: Record<string, unknown>) => {
