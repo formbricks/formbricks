@@ -1,5 +1,6 @@
 import "server-only";
 import { metrics } from "@opentelemetry/api";
+import { type TWorkflowStepType, ZWorkflowTriggerType } from "@formbricks/workflows";
 
 /**
  * Metrics of the run queue (spec 5.5, "Watching the queue"): runs that wait behind their
@@ -27,6 +28,67 @@ const record = (add: () => void): void => {
     // Telemetry never changes what happens to a run.
   }
 };
+
+/*
+ * Run outcomes: whether runs succeed. Recorded by every writer of a terminal status (the runner, run
+ * admission, the reconcilers), once per run, only by the write that actually ended it. A run the
+ * Schedule trigger skipped never ran and is not counted.
+ */
+const runsFinishedTotal = meter.createCounter("formbricks_workflow_runs_finished_total", {
+  description: "Workflow runs that ended, by status, trigger type and whether they were Test runs",
+});
+
+const runDuration = meter.createHistogram("formbricks_workflow_run_duration_seconds", {
+  // Seconds up to the longest time limit a run can have (1 hour); the SDK's default boundaries are a
+  // millisecond scale.
+  advice: { explicitBucketBoundaries: [0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600, 1800, 3600] },
+  description: "Time from a workflow run's start to its end",
+  unit: "s",
+});
+
+const stepFailuresTotal = meter.createCounter("formbricks_workflow_step_failures_total", {
+  description:
+    "Steps of real workflow runs that failed, by step type and whether a later attempt of the run will run them again",
+});
+
+export type TWorkflowRunFinishedStatus = "completed" | "failed" | "canceled";
+
+/** The run's trigger type, or `unknown` for a value no release defines: attributes stay a fixed set. */
+const toTriggerTypeAttribute = (triggerType: string): string => {
+  const parsed = ZWorkflowTriggerType.safeParse(triggerType);
+  return parsed.success ? parsed.data : "unknown";
+};
+
+/** Call only after the write that moved the run to `status` landed (its update count was 1). */
+export const recordWorkflowRunFinished = (run: {
+  status: TWorkflowRunFinishedStatus;
+  triggerType: string;
+  isDryRun: boolean;
+  /** Null when the run never started (it ended while queued): no duration is recorded. */
+  startedAt: Date | null;
+  finishedAt: Date;
+}): void =>
+  record(() => {
+    const triggerType = toTriggerTypeAttribute(run.triggerType);
+    runsFinishedTotal.add(1, {
+      status: run.status,
+      trigger_type: triggerType,
+      run_kind: run.isDryRun ? "test" : "live",
+    });
+    if (run.startedAt) {
+      runDuration.record(Math.max(0, run.finishedAt.getTime() - run.startedAt.getTime()) / 1000, {
+        status: run.status,
+        trigger_type: triggerType,
+      });
+    }
+  });
+
+/**
+ * One failed step of a real run (Test runs are not counted). `retryable`: a later attempt of the run
+ * may run the step again; false on the run's final attempt and for a failure no attempt can fix.
+ */
+export const recordWorkflowStepFailure = (stepType: TWorkflowStepType, retryable: boolean): void =>
+  record(() => stepFailuresTotal.add(1, { step_type: stepType, retryable }));
 
 export const recordWorkflowRunCapWait = (kind: "run" | "http_request"): void =>
   record(() => waitsTotal.add(1, { kind }));
