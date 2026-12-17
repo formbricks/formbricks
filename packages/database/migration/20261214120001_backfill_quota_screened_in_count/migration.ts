@@ -42,8 +42,6 @@ export const backfillQuotaScreenedInCount: MigrationScript = {
       WHERE q."id" = c."id" AND q."screenedInCount" <> c."count"
     `;
 
-    console.log(
-      `Quota screened-in count backfill: ${JSON.stringify({ quotasUpdated: Number(quotasUpdated) })}`
-    );
+    console.log(`Quota screened-in count backfill: ${JSON.stringify({ quotasUpdated })}`);
   },
 };
