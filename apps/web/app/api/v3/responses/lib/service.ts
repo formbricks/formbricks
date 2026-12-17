@@ -15,6 +15,7 @@ import { RESPONSE_COUNT_CAP, type TResponseCount } from "@/lib/response/count-ca
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
+import { DELETION_CLEANUP_RUN_BUDGET_MS } from "@/modules/deletion-cleanup/lib/constants";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
@@ -263,8 +264,8 @@ export type TBatchDeleteResult = {
  * transaction (`enqueueResponsesDeletionCleanups`, per survey): a delete that commits always gets its
  * cleanup, retried until done, and one that rolls back queues nothing. The files are drained straight
  * after commit, as before; the Hub records a few minutes later, once any record still on its way has
- * landed. A drain that fails here leaves the rest to the drain job and never fails the request: the rows
- * are already gone.
+ * landed. A drain that fails here, or outlasts `BATCH_DELETE_DRAIN_WAIT_MS`, leaves the rest to the drain
+ * job and never fails the request: the rows are already gone.
  */
 export async function deleteScopedResponses(
   responseIds: string[],
@@ -298,17 +299,34 @@ export async function deleteScopedResponses(
 
   const { drainNowIds, ...result } = outcome;
 
-  try {
-    await drainDeletionCleanups({ ids: drainNowIds });
-  } catch (error) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const drain = drainDeletionCleanups({ ids: drainNowIds }).catch((error: unknown) => {
     logger.error(
       { err: error, workspaceId, responseCount: result.deleted },
       "Deferred deleted responses' file cleanup to the drain job"
     );
+  });
+  try {
+    await Promise.race([
+      drain,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, BATCH_DELETE_DRAIN_WAIT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 
   return result;
 }
+
+/**
+ * How long a batch delete waits for its files' cleanup after the commit. The drain's own run budget
+ * (`DELETION_CLEANUP_RUN_BUDGET_MS`) only stops it starting another row; it does not interrupt a storage call
+ * that hangs, so without this a stalled storage would hold a committed batch's answer open. The drain keeps
+ * running past it, and a row it never finishes stays leased in the queue for the drain job to retry.
+ */
+export const BATCH_DELETE_DRAIN_WAIT_MS = DELETION_CLEANUP_RUN_BUDGET_MS + 5000;
 
 /**
  * What a v3 read needs off a `Response` row.

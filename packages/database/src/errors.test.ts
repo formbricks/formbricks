@@ -89,7 +89,6 @@ describe("type narrowing", () => {
     if (!isUniqueConstraintError(error)) {
       throw new Error("expected isUniqueConstraintError to narrow");
     }
-
     // These accesses must compile (proves the guard yields PrismaClientKnownRequestError,
     // not the namespaced type that resolves to `any`) and be correct at runtime.
     expect(error.code).toBe("P2002");

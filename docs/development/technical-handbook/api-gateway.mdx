@@ -8,8 +8,8 @@ icon: "route"
 
 Formbricks gateway auth is split into three layers:
 
-- A shared gateway-auth core authenticates the caller, normalizes the original request, and dispatches to a
-  service authorizer.
+- A shared gateway-auth core authenticates the caller, charges the principal's shared `api.v3` rate limit before
+  authorization, normalizes the original request, and dispatches to a service authorizer.
 - Provider adapters translate ingress-specific auth requests into the shared shape. Envoy uses
   `/api/envoy-auth/[...path]`; Traefik uses `/api/traefik-auth/[...path]`.
 - Service authorizers own service-specific authorization. FeedbackRecords is the first registered service authorizer.
@@ -28,6 +28,7 @@ Both adapters reuse the same gateway-auth core and FeedbackRecords authorizer.
 
 ### Reference
 
-The public contract of the FeedbackRecords service — the eight operations the authorizer allows, and the
-two error shapes a caller sees — is documented in the
+The public contract of the FeedbackRecords service — the eight operations the authorizer allows, the shared
+`api.v3` rate limit (100 requests per minute per principal, refused with `text/plain` `429` and `Retry-After`),
+and the two error shapes a caller sees — is documented in the
 [API v3 reference](/api-v3-reference/introduction), which is unlisted and in private beta.

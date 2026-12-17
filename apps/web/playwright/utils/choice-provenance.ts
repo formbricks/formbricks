@@ -51,14 +51,34 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
       })),
     },
   });
+  const isResponseSave = (url: URL) => /\/client\/[^/]+\/responses(?:\/[^/]+)?$/.test(url.pathname);
   const submitted: ReturnType<typeof ZClientResponseUpdateInput.parse>[] = [];
   page.on("request", (request) => {
-    if (
-      ["POST", "PUT"].includes(request.method()) &&
-      /\/client\/[^/]+\/responses(?:\/[^/]+)?$/.test(new URL(request.url()).pathname)
-    ) {
+    if (["POST", "PUT"].includes(request.method()) && isResponseSave(new URL(request.url()))) {
       submitted.push(ZClientResponseUpdateInput.parse(request.postDataJSON()));
     }
+  });
+  // ENG-8240: a reload while a save is still in flight leaves it in IndexedDB, and the offline queue
+  // sends it again after the reload. Hold the first multi save until the reload so every run takes
+  // that path, instead of only the runs where the reload happens to beat the response.
+  let releaseFirstMultiSave = (): void => undefined;
+  const firstMultiSaveReleased = new Promise<void>((resolve) => {
+    releaseFirstMultiSave = resolve;
+  });
+  let heldFirstMultiSave = false;
+  await page.route(isResponseSave, async (route) => {
+    const request = route.request();
+    const body =
+      request.method() === "PUT"
+        ? (request.postDataJSON() as { data?: Record<string, unknown> } | null)
+        : null;
+    if (!heldFirstMultiSave && body?.data?.multi) {
+      heldFirstMultiSave = true;
+      await firstMultiSaveReleased;
+      // The reload has cancelled this request. Playwright ignores the browser's refusal to continue a
+      // cancelled request, so any error that still reaches here is a real interception failure.
+    }
+    await route.continue();
   });
   const choose = async (role: "radio" | "checkbox", name: string) => {
     const input = page.getByRole(role, { name, exact: true });
@@ -81,6 +101,7 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
   await next(1);
   await expect(page.getByRole("button", { name: "Add Blue to ranking", exact: true })).toBeVisible();
   // A reload exercises IndexedDB → renderer restoration before another interaction changes the answer.
+  releaseFirstMultiSave();
   await page.reload();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await choose("checkbox", "Red");
@@ -140,12 +161,24 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
     data: { multi: ["Blue", "Blue"] },
     choiceIds: { multi: ["blue", "other"] },
   });
-  expect(submitted.filter((entry) => entry.data?.multi).at(1)?.choiceIds).toEqual({
-    multi: ["blue", "red", "other"],
-  });
-  expect(submitted.filter((entry) => entry.data?.multi).at(-1)?.choiceIds).toEqual({
-    multi: [null, "other"],
-  });
+  const isFirstMultiSave = (entry: (typeof submitted)[number]) =>
+    JSON.stringify(entry.choiceIds) === JSON.stringify({ multi: ["blue", "other"] });
+  // The held save and its replay after the reload: proof this run took the replay path.
+  expect(heldFirstMultiSave).toBe(true);
+  expect(submitted.filter(isFirstMultiSave).length).toBeGreaterThanOrEqual(2);
+  // The offline queue delivers at least once, so a save can repeat (see the held save above). Collapse
+  // repeats of the same identities, then require each answer in the order it was given: Blue and
+  // Other, then Red added, then the legacy resume. Losing Red's identity, or a stale save arriving
+  // after a newer one, still fails here.
+  const multiChoiceIds = submitted
+    .filter((entry) => entry.data?.multi)
+    .map((entry) => entry.choiceIds?.multi)
+    .filter((ids, index, all) => index === 0 || JSON.stringify(ids) !== JSON.stringify(all[index - 1]));
+  expect(multiChoiceIds).toEqual([
+    ["blue", "other"],
+    ["blue", "red", "other"],
+    [null, "other"],
+  ]);
   expect(submitted.find((entry) => entry.data?.rank)).toMatchObject({
     data: { rank: ["Blue", "Blue"] },
     choiceIds: { rank: ["other", "blue"] },

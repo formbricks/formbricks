@@ -167,10 +167,10 @@ describe("a Dashboard viewer's OAuth grant", () => {
     const refreshed = await refresh(clientId, tokens.refresh_token, EVERYTHING);
 
     expect(refreshed.status).not.toBe(200);
+    // A plain refresh may be refused; when it succeeds it carries only the viewer's grant.
     const plain = await refresh(clientId, tokens.refresh_token);
-    if (plain.status === 200) {
-      expect(scopesOf(String(plain.body.scope))).toEqual([...VIEWER_GRANT].sort());
-    }
+    const plainScopes = plain.status === 200 ? scopesOf(String(plain.body.scope)) : null;
+    expect([null, [...VIEWER_GRANT].sort()]).toContainEqual(plainScopes);
     expect(await prisma.oauthRefreshToken.count({ where: { userId, scopes: { has: "surveys:read" } } })).toBe(
       0
     );
