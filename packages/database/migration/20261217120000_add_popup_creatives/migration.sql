@@ -20,10 +20,10 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 -- AlterEnum
-ALTER TYPE "CreativeType" ADD VALUE IF NOT EXISTS 'popup';
+ALTER TYPE "CreativeType" ADD VALUE IF NOT EXISTS 'popup' AFTER 'banner';
 
 -- AlterEnum
-ALTER TYPE "CreativeShowOn" ADD VALUE IF NOT EXISTS 'creative';
+ALTER TYPE "CreativeShowOn" ADD VALUE IF NOT EXISTS 'creative' AFTER 'action';
 
 -- AlterTable
 ALTER TABLE "Creative" ADD COLUMN IF NOT EXISTS "brandKitId" TEXT;
