@@ -62,6 +62,22 @@ test("real OAuth curation requires write scope and current management, with expl
     return result;
   };
   try {
+    // A supplied actor and missing confirmations must be rejected before reaching the Hub.
+    const rejectedHub = await startHubIntegrationReceiver({});
+    receivers.push(rejectedHub);
+    for (const [name, input] of [
+      [
+        "create_topic",
+        { parentId: rootId, label: "Current topic", actorId: "another-owner", expectedRevision: 1 },
+      ],
+      ["merge_topics", { topicId, targetId, expectedRevision: 4 }],
+      ["remove_topic", { topicId: targetId, expectedRevision: 5 }],
+    ] as const) {
+      const rejected = await call(name, { ...scope, ...input, mutationId: randomUUID() });
+      expect(succeeded(rejected), toolText(rejected)).toBe(false);
+      expect(rejectedHub.calls).toHaveLength(0);
+    }
+
     for (const entry of [
       {
         name: "create_topic",
@@ -123,17 +139,6 @@ test("real OAuth curation requires write scope and current management, with expl
         operation.name === "create_topic" ? 201 : 200
       );
       receivers.push(hub);
-      if (operation.name === "create_topic") {
-        const invalid = await call(operation.name, { ...input, actorId: "another-owner" });
-        expect(succeeded(invalid)).toBe(false);
-        expect(hub.calls).toHaveLength(0);
-      }
-      if (operation.name === "merge_topics" || operation.name === "remove_topic") {
-        const { confirm: _confirm, ...unconfirmedInput } = input;
-        const unconfirmed = await call(operation.name, unconfirmedInput);
-        expect(succeeded(unconfirmed), toolText(unconfirmed)).toBe(false);
-        expect(hub.calls).toHaveLength(0);
-      }
       const result = await call(operation.name, input);
       expect(succeeded(result), toolText(result)).toBe(true);
       expect(zTopicMutation.parse(JSON.parse(toolText(result)).data)).toEqual({

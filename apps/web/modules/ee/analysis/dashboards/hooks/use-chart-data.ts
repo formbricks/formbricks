@@ -7,9 +7,10 @@ import {
   getChartData,
   getDashboardChartData,
 } from "@/modules/ee/analysis/lib/api-client";
-import { chartKeys } from "@/modules/ee/analysis/lib/query";
+import { chartKeys, dashboardKeys } from "@/modules/ee/analysis/lib/query";
 import { takeChartDataTurn } from "../lib/chart-data-queue";
 import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
+import { useDashboardViewAs } from "./dashboard-view-as";
 
 /**
  * One widget's data, read through its dashboard. Each widget asks on its own, so a slow or failing chart
@@ -33,12 +34,13 @@ export const useChartData = ({
    * dashboard's date range applies, its filters only once saved. Editors can read the chart anyway.
    */
   isUnsaved?: boolean;
-}>) =>
-  useQuery({
-    queryKey: [
-      ...chartKeys.dashboardData(dashboardId, chartId, dateRange, filters),
-      isUnsaved ? "unsaved" : "saved",
-    ],
+}>) => {
+  const viewAs = useDashboardViewAs();
+  return useQuery({
+    queryKey: dashboardKeys.forViewer(
+      [...chartKeys.dashboardData(dashboardId, chartId, dateRange, filters), isUnsaved ? "unsaved" : "saved"],
+      viewAs
+    ),
     // In turns, so a large dashboard never asks for more than the server runs at once for one user.
     queryFn: ({ signal }) =>
       takeChartDataTurn(signal, () =>
@@ -49,6 +51,7 @@ export const useChartData = ({
             }))
           : getDashboardChartData({
               dashboardId,
+              viewAs,
               chartId,
               dateRange: dateRange ?? undefined,
               filters,
@@ -61,3 +64,4 @@ export const useChartData = ({
     // house query client's `v3RetryDelay` waits out its Retry-After).
     retry: retryUnlessClientError(1),
   });
+};
