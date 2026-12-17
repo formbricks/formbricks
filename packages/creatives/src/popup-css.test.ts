@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { POPUP_STYLE, popupView, section } from "./__fixtures__/popup";
 import { draw, removeDrawn } from "./__fixtures__/popup-dom";
+import { getPopupImageWidth } from "./popup-css";
 
 /**
  * The Pop-up's stylesheet as generated rules. jsdom lays nothing out, so the layout these rules make (the
@@ -148,8 +149,17 @@ describe("renderPopup: look", () => {
   test("scrolls inside when taller than the viewport, with the X outside what scrolls", () => {
     const { css, shadow, dialog } = draw();
     const scroller = dialog.lastElementChild;
-    // Its focus ring is drawn inside it: the dialog clips anything outside.
+    // Its focus ring is drawn inside it, as the dialog clips anything outside; the dialog then draws a
+    // ring of its own around itself in the frame's two colours, which shows whatever Section is under it.
     expect(css).toContain(".fb-creative-popup>div:focus-visible{outline-offset:-2px}");
+    expect(css).toContain(
+      ".fb-creative-popup:has(>div:focus-visible){box-shadow:0 0 0 2px #fefefe,0 0 0 4px #0f172a}"
+    );
+    expect(css).toContain(
+      ".fb-creative-popup[data-appearance=dark]:has(>div:focus-visible){box-shadow:0 0 0 2px #0b1120,0 0 0 4px #f8fafc}"
+    );
+    // The cue that more is below takes the colour `markOverflow` reads from the Section at the edge.
+    expect(css).toContain("color-mix(in srgb,var(--fb-more,currentColor) 25%,#0000)");
 
     expect(css).toContain("width:480px;max-width:100%;max-height:100%;overflow:hidden");
     expect(css).toContain(".fb-creative-popup>div{min-height:0;overflow:hidden auto");
@@ -220,7 +230,12 @@ describe("renderPopup: look", () => {
     expect(css).toContain(`.fb-creative-popup[data-appearance=dark] ${second}-headline{color:#fafafa}`);
     expect(css).toContain(`.fb-creative-popup ${second}-text{color:#eeeeee}`);
     expect(css).toContain(`.fb-creative-popup[data-appearance=dark] ${second}-text{color:#dddddd}`);
-    // Focus rings take the fitted Headline colour, so they show on that surface too.
+    // The Section itself and its focus rings take the fitted Headline colour, so they show on that
+    // surface too (the cue that more is below reads the Section's colour).
+    expect(css).toContain(".fb-creative-popup .fb-creative-popup-section:nth-child(2){color:#ffffff}");
+    expect(css).toContain(
+      ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-section:nth-child(2){color:#fafafa}"
+    );
     expect(css).toContain(
       ".fb-creative-popup .fb-creative-popup-section:nth-child(2) :focus-visible{outline-color:#ffffff}"
     );
@@ -284,5 +299,27 @@ describe("renderPopup: look", () => {
         content.hasAttribute("data-background")
       )
     ).toEqual([false, true]);
+  });
+});
+
+describe("getPopupImageWidth", () => {
+  const at = (overrides: Partial<Parameters<typeof getPopupImageWidth>[0]>) =>
+    getPopupImageWidth({
+      width: 400,
+      padding: 24,
+      borderRadius: 8,
+      contentPosition: "middle",
+      contentBackground: false,
+      imageWidth: "full",
+      ...overrides,
+    });
+
+  test("follows the stylesheet: the content less its margins, or 60 % of the dialog set left or right", () => {
+    expect(at({})).toBe(352);
+    expect(at({ imageWidth: "small" })).toBe(88);
+    expect(at({ contentPosition: "right" })).toBe(240);
+    expect(at({ contentPosition: "left", contentBackground: true })).toBe(192);
+    // A corner inset larger than the padding sets the margins of middle content.
+    expect(at({ padding: 10, borderRadius: 100 })).toBe(340);
   });
 });

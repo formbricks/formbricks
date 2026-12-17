@@ -18,6 +18,7 @@ export {
   POPUP_CLASS_NAMES,
   POPUP_ROOT_CLASS,
   POPUP_SURVEY_SLOT,
+  getPopupImageWidth,
   renderPopup,
   type TPopupCloseReason,
   type TPopupHandle,

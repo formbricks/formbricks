@@ -37,7 +37,38 @@ const DISMISS_SIZE = { desktop: 32, phone: 44 } as const;
 export const getDismissInset = (radius: number): number => Math.max(12, Math.ceil(radius * 0.3));
 
 /** The share of a Section's width that content set to sit left or right takes on desktop. */
-const SIDE_CONTENT_WIDTH = "60%";
+const SIDE_CONTENT_SHARE = 0.6;
+
+/** The share of its content's width an Image takes at each of its widths (`data-width`). */
+const IMAGE_WIDTH_SHARE = { small: 0.25, medium: 0.5, full: 1 } as const;
+
+/**
+ * The width an Image is drawn at on desktop, in px, as this stylesheet lays it out: its share of its
+ * content, which is the dialog less the content's margins (the padding, or the corner inset when that is
+ * larger), or 60 % of the dialog when set left or right, and less its padding behind a content background.
+ * The editor compares it with the file's own width to warn about a stretched image.
+ */
+export const getPopupImageWidth = ({
+  width,
+  padding,
+  borderRadius,
+  contentPosition,
+  contentBackground,
+  imageWidth,
+}: Readonly<{
+  width: number;
+  padding: number;
+  borderRadius: number;
+  contentPosition: TPopupSectionView["contentPosition"];
+  contentBackground: boolean;
+  imageWidth: keyof typeof IMAGE_WIDTH_SHARE;
+}>): number => {
+  const content =
+    contentPosition === "middle"
+      ? width - 2 * Math.max(padding, getDismissInset(borderRadius))
+      : width * SIDE_CONTENT_SHARE;
+  return (content - (contentBackground ? 2 * padding : 0)) * IMAGE_WIDTH_SHARE[imageWidth];
+};
 
 /**
  * A colour the author picked, only as `#rrggbb` (the API's pattern): it is written into the stylesheet.
@@ -83,9 +114,11 @@ const sectionColorsCss = (
             `${content}{border-radius:${Math.round(frame.borderRadius * 0.75)}px}`
           : "") +
         // Headline and Text colours the server fitted to this Section's surface, in both appearances, and
-        // focus rings in the Headline's, so they show on that surface too.
+        // focus rings and the Section's own colour (what the cue that more is below takes) in the
+        // Headline's, so they show on that surface too.
         (text
-          ? appearanceRules(`${section}>* ${HEADLINE_CLASS}`, "color", text.headline) +
+          ? appearanceRules(section, "color", text.headline) +
+            appearanceRules(`${section}>* ${HEADLINE_CLASS}`, "color", text.headline) +
             appearanceRules(`${section}>* ${TEXT_CLASS}`, "color", text.text) +
             appearanceRules(`${section} :focus-visible`, "outline-color", text.headline)
           : "")
@@ -138,7 +171,7 @@ const deviceCss = (view: TPopupView, isPhone: boolean, onSite: boolean): string 
       ? `${root}{width:100%}${side}{justify-self:stretch;width:auto}` +
         `${root}-headline{font-size:${Math.round((headline.fontSize * 5) / 6)}px}` +
         landscape
-      : `${side}{width:${SIDE_CONTENT_WIDTH}}`)
+      : `${side}{width:${SIDE_CONTENT_SHARE * 100}%}`)
   );
 };
 
@@ -158,9 +191,12 @@ export const popupCss = (
   const root = `.${POPUP_ROOT_CLASS}`;
   const inset = getDismissInset(frame.borderRadius);
   // The X takes the frame's colours, so it shows on a photo too; focus rings take the frame's text colour.
+  // The box that scrolls also gets a ring around the dialog, in the frame's two colours, which shows
+  // whatever Section sits under its own ring.
   const frameCss = (scope: string, colors: TCreativeColors): string =>
     `${scope}{${colorsCss(colors)}}${scope} ${root}-dismiss{background:${colors.backgroundColor};color:${colors.textColor}}` +
-    `${scope} :focus-visible{outline-color:${colors.textColor}}`;
+    `${scope} :focus-visible{outline-color:${colors.textColor}}` +
+    `${scope}:has(>div:focus-visible){box-shadow:0 0 0 2px ${colors.backgroundColor},0 0 0 4px ${colors.textColor}}`;
   const deviceRules =
     device === undefined
       ? `${deviceCss(view, false, true)}@media ${CREATIVE_PHONE_MEDIA}{${deviceCss(view, true, true)}}`
@@ -190,8 +226,9 @@ export const popupCss = (
       frameCss(root, frame.light) +
       frameCss(`${root}[data-appearance=dark]`, frame.dark) +
       `${root}>div{min-height:0;overflow:hidden auto;overscroll-behavior:contain}${root}>div:focus-visible{outline-offset:-2px}` +
-      // While there is more below (`data-more`), a soft shade at the box's bottom edge says so.
-      `${root}>div[data-more]::after{content:"";position:sticky;bottom:0;display:block;height:24px;margin-top:-24px;background:linear-gradient(#0000,color-mix(in srgb,currentColor 25%,#0000));pointer-events:none}` +
+      // While there is more below (`data-more`), a soft shade at the box's bottom edge says so, in the
+      // colour of the Section there (`--fb-more`, set by `markOverflow`), so it shows on a dark one too.
+      `${root}>div[data-more]::after{content:"";position:sticky;bottom:0;display:block;height:24px;margin-top:-24px;background:linear-gradient(#0000,color-mix(in srgb,var(--fb-more,currentColor) 25%,#0000));pointer-events:none}` +
       `${root}-dismiss{all:unset;position:absolute;top:${inset}px;right:${inset}px;z-index:1;display:grid;place-items:center;border-radius:50%;cursor:pointer;box-shadow:0 1px 3px #0003}` +
       // A Section stacks its photo and its content in one grid cell: it is as tall as the photo at the
       // Section's width (at most square at the dialog's width), or as its content when that is taller,
@@ -205,7 +242,9 @@ export const popupCss = (
       // Left and right are the sides the author picked, whatever the text direction.
       `[data-position=left]>${root}-content{justify-self:left}[data-position=right]>${root}-content{justify-self:right}` +
       `${root}-image{max-width:100%;height:auto}` +
-      `[data-width=small]{width:25%}[data-width=medium]{width:50%}[data-width=full]{width:100%}` +
+      Object.entries(IMAGE_WIDTH_SHARE)
+        .map(([name, share]) => `[data-width=${name}]{width:${share * 100}%}`)
+        .join("") +
       `${root}-headline{margin:0;align-self:stretch;font-size:${headline.fontSize}px;font-weight:${headline.fontWeight};line-height:1.25;overflow-wrap:break-word}` +
       `${root}-text{margin:0;align-self:stretch;font-weight:${text.fontWeight};white-space:pre-line;overflow-wrap:break-word}` +
       `${root}-text a{color:inherit;text-decoration:underline}` +

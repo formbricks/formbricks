@@ -93,14 +93,13 @@ const fitSurveyButtonToSurface = (
 /**
  * The survey's progress indicator, fitted to the track it fills like the button fill is to the surface:
  * one too close to its track to tell progress by (under 3:1, as with the kit's brand colour on a dark
- * track) is nudged, keeping its hue, until it shows. `null` when it already shows in both appearances, or
- * the progress bar is hidden.
+ * track) is nudged, keeping its hue, until it shows. `null` when it already shows in both appearances.
+ * Fitted also when the kit hides the progress bar: the survey's own setting decides whether it shows.
  */
 const fitSurveyProgressToTrack = (
   styling: TWorkspaceStylingInput,
   dark: ReturnType<typeof resolveDarkColors>
 ): Pick<TWorkspaceStylingInput, "progressIndicatorBgColor"> | null => {
-  if (styling.hideProgressBar) return null;
   const fill = normalizeHex(
     styling.progressIndicatorBgColor?.light ?? STYLE_DEFAULTS.progressIndicatorBgColor?.light ?? ""
   );

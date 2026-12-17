@@ -84,8 +84,12 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * Raised to 36,800 by the second Pop-up QA round (36,680 B gz, same margin, to the next 100), still within
  * the project's 38,800: the Pop-up's own texts follow its survey's language switch (`popup.language`,
  * `popup.update`), and a survey a creative's press opens takes the focus (~240 B together).
+ *
+ * Raised to 36,900 by the third Pop-up QA round (36,774 B gz, same margin, to the next 100), still within
+ * the project's 38,800: the focus goes back to the pressed Feedback button or Banner when the survey it
+ * opened closes (~90 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 36_800;
+const WEB_SHELL_MAX_GZIP_BYTES = 36_900;
 
 /**
  * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,
@@ -99,8 +103,11 @@ const WEB_SHELL_MAX_GZIP_BYTES = 36_800;
  * per Section, the phone Headline and landscape width, shared space between plain Sections, and the
  * texts redrawn in another language (`update`). This file has its own budget (ADR 0110): the creatives
  * renderer's in `packages/js-core/src/bundle-size.test.ts` holds only the code every page loads.
+ * Raised to 5,500 by the third QA round's fixes (5,452 B gz, same margin, to the next 100): the cue that
+ * more is below in the colour of the Section at the edge, a ring around the dialog for the box that
+ * scrolls, content a failed image leaves empty taken off, and the image widths the editor shares.
  */
-const POPUP_DRAWING_MAX_GZIP_BYTES = 5_400;
+const POPUP_DRAWING_MAX_GZIP_BYTES = 5_500;
 
 /** A class only the Pop-up's stylesheet writes: the shell itself must not carry it. */
 const POPUP_DRAWING_MARKER = "fb-creative-popup-fade";

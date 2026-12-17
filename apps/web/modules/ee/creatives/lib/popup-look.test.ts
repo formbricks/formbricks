@@ -171,10 +171,11 @@ describe("fitSurveyStylingToSurface", () => {
     );
     // In light it already shows on its light track: kept as the kit set it.
     expect(fitted.progressIndicatorBgColor?.light).toBe("#1e40af");
-    // A hidden progress bar has nothing to fit.
+    // Fitted when the kit hides the bar too: a survey's own setting can show it inside the Pop-up.
     expect(
       fitSurveyStylingToSurface({ ...kit, hideProgressBar: true }, { light: "#ffffff", dark: "#0d1426" })
-    ).not.toHaveProperty("progressIndicatorBgColor.dark");
+        .progressIndicatorBgColor
+    ).toEqual(fitted.progressIndicatorBgColor);
   });
 
   test("question texts that would not read on the Pop-up's surface are made readable, light and dark", () => {

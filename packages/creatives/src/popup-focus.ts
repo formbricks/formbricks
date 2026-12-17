@@ -47,16 +47,21 @@ const getTabbables = (dialog: Element): HTMLElement[] => {
  * The box that scrolls, while it overflows: a Tab stop, so a keyboard can scroll a long Pop-up with nothing
  * to focus further down (WCAG 2.1.1), a group named as the dialog, so that stop is announced (only then:
  * otherwise the name would be read twice), and `data-more` while there is more below, for the cue at its
- * bottom edge. The survey and the images change its height after the Pop-up opens, so `renderPopup` calls
- * it as sizes change and as it scrolls.
+ * bottom edge, with the colour of the Section there as `--fb-more`. The survey and the images change its
+ * height after the Pop-up opens, so `renderPopup` calls it as sizes change and as it scrolls.
  */
 export const markOverflow = (scroller: HTMLElement): void => {
   const overflows = scroller.scrollHeight > scroller.clientHeight;
   scroller.tabIndex = overflows ? 0 : -1;
-  scroller.toggleAttribute(
-    "data-more",
-    scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1
-  );
+  const more = scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1;
+  scroller.toggleAttribute("data-more", more);
+  const edge = scroller.getBoundingClientRect().bottom;
+  const atEdge = more
+    ? Array.from(scroller.children).find((section) => section.getBoundingClientRect().bottom >= edge)
+    : undefined;
+  const color = atEdge ? scroller.ownerDocument.defaultView?.getComputedStyle(atEdge).color : undefined;
+  if (color) scroller.style.setProperty("--fb-more", color);
+  else scroller.style.removeProperty("--fb-more");
   for (const name of ["role", "aria-labelledby", "aria-label"]) {
     const value = name === "role" ? "group" : scroller.parentElement?.getAttribute(name);
     if (overflows && value) scroller.setAttribute(name, value);

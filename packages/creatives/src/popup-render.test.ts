@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { POPUP_STYLE, popupView, section } from "./__fixtures__/popup";
 import { draw, mountSurvey, press, removeDrawn, withItems } from "./__fixtures__/popup-dom";
-import { POPUP_CLASS_NAMES } from "./popup-render";
+import { POPUP_CLASS_NAMES, getAnchoredTop } from "./popup-render";
 import type { TPopupItemView } from "./types";
 
 /**
@@ -113,6 +113,30 @@ describe("renderPopup", () => {
 
     expect(shadow.querySelectorAll("img")).toHaveLength(0);
     expect(header?.isConnected).toBe(true);
+  });
+
+  test("takes off content a failed image leaves empty, so its spacing goes too; content with more stays", () => {
+    const { shadow } = draw(
+      popupView({
+        sections: [
+          section({
+            items: [{ id: "1", type: "image", url: "https://app.test/a.png", width: "full", alt: "" }],
+          }),
+          section({
+            items: [
+              { id: "2", type: "image", url: "https://app.test/b.png", width: "full", alt: "" },
+              { id: "3", type: "headline", text: "Still here" },
+            ],
+          }),
+        ],
+      })
+    );
+    const [onlyImage, withHeadline] = Array.from(shadow.querySelectorAll(".fb-creative-popup-section"));
+
+    for (const image of Array.from(shadow.querySelectorAll("img"))) image.dispatchEvent(new Event("error"));
+
+    expect(onlyImage.querySelector(".fb-creative-popup-content")).toBeNull();
+    expect(withHeadline.querySelector(".fb-creative-popup-content")?.textContent).toBe("Still here");
   });
 
   test("marks Sections without a background, so two in a row share the space between them", () => {
@@ -256,6 +280,8 @@ describe("renderPopup", () => {
       expect(box.getAttribute("role")).toBe("group");
       expect(box.getAttribute("aria-labelledby")).toBe(named.dialog.getAttribute("aria-labelledby"));
       expect(box.hasAttribute("data-more")).toBe(true);
+      // The cue at the bottom edge takes the colour of the Section there, so it shows on a dark one too.
+      expect(box.style.getPropertyValue("--fb-more")).not.toBe("");
 
       const unnamed = draw(withItems({ id: "1", type: "survey" }));
       const unnamedBox = unnamed.dialog.lastElementChild as HTMLElement;
@@ -268,6 +294,7 @@ describe("renderPopup", () => {
       Object.defineProperty(unnamedBox, "scrollTop", { configurable: true, value: 800 });
       unnamedBox.dispatchEvent(new Event("scroll"));
       expect(unnamedBox.hasAttribute("data-more")).toBe(false);
+      expect(unnamedBox.style.getPropertyValue("--fb-more")).toBe("");
       expect(unnamedBox.getAttribute("role")).toBe("group");
     });
 
@@ -388,5 +415,16 @@ describe("renderPopup", () => {
       expect(host.isConnected).toBe(false);
       expect(onClose).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("getAnchoredTop", () => {
+  test("keeps the dialog's top, moves it up only as far as it must to fit, and never above the margin", () => {
+    // A shorter card: the top stays where the taller one put it, rather than re-centring.
+    expect(getAnchoredTop(167, 24, 400)).toBe(167);
+    // A taller card: moved up until its bottom is in view.
+    expect(getAnchoredTop(167, 24, 66)).toBe(66);
+    // Taller than the room left: it sits at the margin, and scrolls inside.
+    expect(getAnchoredTop(167, 24, -80)).toBe(24);
   });
 });

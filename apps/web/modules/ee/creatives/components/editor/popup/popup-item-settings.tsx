@@ -20,6 +20,7 @@ import {
   readPopupText,
   withPopupText,
 } from "../../../lib/popup-editor";
+import { getPopupImageDrawnWidth } from "../../../lib/popup-image-width";
 import {
   POPUP_IMAGE_EXTENSIONS,
   POPUP_MAX_IMAGE_SIZE_MB,
@@ -28,7 +29,6 @@ import {
   POPUP_MAX_TEXT_RUNS,
 } from "../../../lib/popup-limits";
 import type { TPublishIssue } from "../../../lib/publish-check";
-import { POPUP_PADDING } from "../../../lib/style";
 import { OnClickChoices, SurveyPicker, type TSurveyPickerContext } from "../on-click-fields";
 import { PopupTextLimit, showsPopupTextLimit } from "./popup-text-limit";
 
@@ -58,25 +58,6 @@ type TItemProps<T extends TPopupItem["type"]> = Readonly<{
 }>;
 
 const IMAGE_EXTENSIONS = [...POPUP_IMAGE_EXTENSIONS];
-
-/** The share of the content's width an Image takes at each width (the renderer's `data-width`). */
-const IMAGE_WIDTH_SHARE = { small: 0.25, medium: 0.5, full: 1 } as const;
-
-/** The share of a Section's inner width content set left or right takes on desktop (the renderer's). */
-const SIDE_CONTENT_SHARE = 0.6;
-
-/**
- * The width an Image's content is drawn within on desktop, as the renderer lays it out: the dialog less
- * its padding on both sides, and 60 % of that in a Section whose content sits left or right.
- */
-const getImageContentWidth = (form: TCreativeEditorForm, itemId: string): number | null => {
-  if (form.styling.type !== "popup" || form.content.type !== "popup") return null;
-  const { width, theme } = form.styling;
-  const padding = (theme.customStyles ? theme.padding.desktop : null) ?? POPUP_PADDING.desktop;
-  const section = form.content.sections.find(({ items }) => items.some(({ id }) => id === itemId));
-  const inner = width - 2 * padding;
-  return section && section.contentPosition !== "middle" ? inner * SIDE_CONTENT_SHARE : inner;
-};
 
 /** An uploaded image's own width in px, once it has loaded; `null` before, or for none. */
 const useNaturalWidth = (url: string | null): number | null => {
@@ -110,12 +91,9 @@ const ImageSettings = ({ item, onChange, onPatch, hasError, context }: TItemProp
       : null;
   const alt = readPopupText(item.alt, context.language);
   const naturalWidth = useNaturalWidth(item.source === "upload" ? item.url : null);
-  const contentWidth = getImageContentWidth(context.form, item.id);
+  const drawnWidth = getPopupImageDrawnWidth(context.form, item.id);
   // Drawn wider than the file is, an image is stretched and looks blurry (a 40 px icon at Full width).
-  const isStretched =
-    naturalWidth !== null &&
-    contentWidth !== null &&
-    naturalWidth < contentWidth * IMAGE_WIDTH_SHARE[item.width];
+  const isStretched = naturalWidth !== null && drawnWidth !== null && naturalWidth < drawnWidth;
   return (
     <>
       <ContentListSetting

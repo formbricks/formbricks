@@ -1,4 +1,4 @@
-import { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS, popupCss, toColors } from "./popup-css";
+import { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS, getPopupImageWidth, popupCss, toColors } from "./popup-css";
 import { holdFocus, markOverflow } from "./popup-focus";
 import { drawButton, drawIcon, drawMessage } from "./render";
 import type { TPopupItemView, TPopupSectionView, TPopupView } from "./types";
@@ -9,7 +9,7 @@ import type { TPopupItemView, TPopupSectionView, TPopupView } from "./types";
  * editor preview import it (ADR 0108).
  */
 
-export { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS };
+export { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS, getPopupImageWidth };
 
 /**
  * The name of the slot the Survey item draws. The shell mounts the survey into a child of the host
@@ -84,11 +84,16 @@ const createElement = <K extends keyof HTMLElementTagNameMap>(
 
 /**
  * An image. One that fails to load (a file deleted after publishing, a CDN error) is taken off, so no
- * broken-image box or alt text is left behind; a Section photo leaves its frame colour.
+ * broken-image box or alt text is left behind, and so is content it leaves empty, with its spacing; a
+ * Section photo leaves its frame colour.
  */
 const drawImage = (doc: Document, url: string, alt: string, className?: string): HTMLImageElement => {
   const image = createElement(doc, "img", className);
-  image.onerror = () => image.remove();
+  image.onerror = () => {
+    const content = image.parentElement;
+    image.remove();
+    if (content?.childElementCount === 0) content.remove();
+  };
   image.src = url;
   image.alt = alt;
   image.decoding = "async";
@@ -208,6 +213,14 @@ const drawDialog = (
 };
 
 /**
+ * Where the shown dialog's top sits (`renderPopup`): where it already is, moved up only as far as it must
+ * to fit (`room`, the lowest top that keeps its bottom in view), and never above the margin (`space`). So
+ * it doesn't re-centre as the survey changes cards, and a dialog taller than the room sits at the margin.
+ */
+export const getAnchoredTop = (top: number, space: number, room: number): number =>
+  Math.max(space, Math.min(top, room));
+
+/**
  * Draws a Pop-up into its own shadow root at the end of `root` (default `<body>`), visible at once: a
  * shell that waits for the images first loads them before (`loadPopupImages`). `:host { all: initial }`
  * keeps the page's styles out and only the Pop-up's own CSS enters; no `style` attribute and no markup
@@ -259,15 +272,14 @@ export const renderPopup = (view: TPopupView, options: TRenderPopupOptions): TPo
   const fit = (): void => {
     markOverflow(body);
     if (preview) return;
-    const space = Number.parseFloat(getComputedStyle(layer).paddingTop);
-    const room = layer.clientHeight - space - dialog.offsetHeight;
+    const space = Number.parseFloat(doc.defaultView?.getComputedStyle(layer).paddingTop ?? "0");
     if (top < 0) top = dialog.offsetTop;
-    top = Math.max(space, Math.min(top, room));
+    top = getAnchoredTop(top, space, layer.clientHeight - space - dialog.offsetHeight);
     layer.dataset.anchored = "";
     dialog.style.marginTop = `${(top - space).toString()}px`;
   };
-  const View = doc.defaultView?.ResizeObserver;
-  const observer = View ? new View(fit) : null;
+  const Observer = doc.defaultView?.ResizeObserver;
+  const observer = Observer ? new Observer(fit) : null;
   const watch = (): void => {
     observer?.disconnect();
     for (const element of [layer, dialog, ...Array.from(body.children)]) observer?.observe(element);
