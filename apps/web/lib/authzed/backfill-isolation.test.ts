@@ -159,15 +159,17 @@ describe("per-unit failure isolation", () => {
     vi.mocked(source.readOrganizationIdPage)
       .mockResolvedValueOnce(["org-1", "org-2"])
       .mockResolvedValueOnce([]);
-    vi.mocked(source.readOrganizationSource).mockImplementation(async (organizationId) => ({
-      ...emptySource,
-      teamIds: [`team-of-${organizationId}`],
-    }));
-    apply.reconcileTeamWorkspace.mockImplementation(async ({ teamIds }: { teamIds: string[] }) => {
+    vi.mocked(source.readOrganizationSource).mockImplementation((organizationId) =>
+      Promise.resolve({
+        ...emptySource,
+        teamIds: [`team-of-${organizationId}`],
+      })
+    );
+    apply.reconcileTeamWorkspace.mockImplementation(({ teamIds }: { teamIds: string[] }) => {
       if (teamIds.includes("team-of-org-1")) {
-        throw new Error("socket hang up");
+        return Promise.reject(new Error("socket hang up"));
       }
-      return PROJECTED;
+      return Promise.resolve(PROJECTED);
     });
 
     const result = await runAuthzedBackfill(request({ scope: { kind: "all" } }), dependencies);

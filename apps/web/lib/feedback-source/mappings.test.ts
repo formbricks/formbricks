@@ -4,7 +4,9 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { resolveFormbricksMappingsInput } from "./mappings";
 
 // Survey visibility (ENG-3282) is not enforced here: the readiness marker is off, not read from a database.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@/lib/survey/service", () => ({
   getSurvey: vi.fn(),
 }));
@@ -45,11 +47,10 @@ const buildSurvey = (id: string, workspaceId: string): TSurvey =>
 describe("resolveFormbricksMappingsInput", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getSurvey.mockImplementation((surveyId: string) => Promise.resolve(buildSurvey(surveyId, WORKSPACE_ID)));
   });
 
   test("resolves elements across surveys and blocks in the workspace", async () => {
-    getSurvey.mockImplementation(async (surveyId: string) => buildSurvey(surveyId, WORKSPACE_ID));
-
     const result = await resolveFormbricksMappingsInput(
       [
         { surveyId: SURVEY_ID, elementIds: ["el-text", "el-rating"] },
@@ -79,8 +80,6 @@ describe("resolveFormbricksMappingsInput", () => {
     const EVERY_SUPPORTED_ELEMENT = ["el-text", "el-nps", "el-rating"];
 
     test("is 'all' when every mappable element of every mapped survey is selected", async () => {
-      getSurvey.mockImplementation(async (surveyId: string) => buildSurvey(surveyId, WORKSPACE_ID));
-
       const result = await resolveFormbricksMappingsInput(
         [
           { surveyId: SURVEY_ID, elementIds: EVERY_SUPPORTED_ELEMENT },
@@ -95,8 +94,6 @@ describe("resolveFormbricksMappingsInput", () => {
     // The unmappable element can never be selected, so its absence must not make the source look
     // curated — otherwise no survey containing a file upload could ever track everything.
     test("is 'all' even though the survey holds an element with no Hub field", async () => {
-      getSurvey.mockImplementation(async (surveyId: string) => buildSurvey(surveyId, WORKSPACE_ID));
-
       const result = await resolveFormbricksMappingsInput(
         [{ surveyId: SURVEY_ID, elementIds: [...EVERY_SUPPORTED_ELEMENT, "el-file"] }],
         WORKSPACE_ID
@@ -106,8 +103,6 @@ describe("resolveFormbricksMappingsInput", () => {
     });
 
     test("is 'specific' when one element is left out", async () => {
-      getSurvey.mockImplementation(async (surveyId: string) => buildSurvey(surveyId, WORKSPACE_ID));
-
       const result = await resolveFormbricksMappingsInput(
         [{ surveyId: SURVEY_ID, elementIds: ["el-text", "el-nps"] }],
         WORKSPACE_ID
@@ -119,8 +114,6 @@ describe("resolveFormbricksMappingsInput", () => {
     // One scope covers the whole source, so a curated selection on any mapped survey must pull the
     // source out of "all" — otherwise a later reconcile would re-add what was excluded there.
     test("is 'specific' when one of several surveys is curated", async () => {
-      getSurvey.mockImplementation(async (surveyId: string) => buildSurvey(surveyId, WORKSPACE_ID));
-
       const result = await resolveFormbricksMappingsInput(
         [
           { surveyId: SURVEY_ID, elementIds: EVERY_SUPPORTED_ELEMENT },
@@ -157,8 +150,8 @@ describe("resolveFormbricksMappingsInput", () => {
   });
 
   test("rejects the whole input when only one of several surveys is foreign", async () => {
-    getSurvey.mockImplementation(async (surveyId: string) =>
-      buildSurvey(surveyId, surveyId === OTHER_SURVEY_ID ? OTHER_WORKSPACE_ID : WORKSPACE_ID)
+    getSurvey.mockImplementation((surveyId: string) =>
+      Promise.resolve(buildSurvey(surveyId, surveyId === OTHER_SURVEY_ID ? OTHER_WORKSPACE_ID : WORKSPACE_ID))
     );
 
     await expect(

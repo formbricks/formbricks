@@ -365,6 +365,17 @@ export default defineConfig(
             rules: { "typescript/no-unsafe-return": "error" },
           },
           {
+            // Unit tests and mocks in lib/, lingodotdev/ and the web root (ENG-8001).
+            files: [
+              "./*.test.{ts,tsx}",
+              "./__tests__/**",
+              "./__mocks__/**",
+              ...TEST_FILES.map((glob) => `{lib,lingodotdev}/${glob}`),
+            ],
+            excludeFiles: ["**/*.integration.test.ts"],
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // A function that returns a value on one path and nothing on another (ENG-7872). `modules/`
             // still has a backlog (ENG-7871); once it reaches zero, drop this override and the "off" above.
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
