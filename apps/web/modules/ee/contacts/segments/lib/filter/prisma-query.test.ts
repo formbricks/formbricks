@@ -14,14 +14,16 @@ const asClauseTree = (value: unknown) => value as TClauseTree;
 /** A leaf of that tree that holds a Date. */
 const asDate = (value: unknown) => value as Date;
 
-const mockQueryRawUnsafe = vi.fn();
-const mockFindFirst = vi.fn();
+const mockQueryRawUnsafe = vi.hoisted(() =>
+  vi.fn<(query: string, ...values: unknown[]) => Promise<{ contactId: string }[]>>()
+);
+const mockFindFirst = vi.hoisted(() => vi.fn<() => Promise<{ id: string } | null>>());
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
-    $queryRawUnsafe: (...args: unknown[]) => mockQueryRawUnsafe(...args),
+    $queryRawUnsafe: mockQueryRawUnsafe,
     contactAttribute: {
-      findFirst: (...args: unknown[]) => mockFindFirst(...args),
+      findFirst: mockFindFirst,
     },
   },
 }));

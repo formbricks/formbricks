@@ -6,6 +6,7 @@ import { act, renderHook as renderHookBase, waitFor } from "@testing-library/rea
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
+import type { TAppChart, TAppChartData } from "@/modules/ee/analysis/lib/api-client";
 import type { AnalyticsResponse } from "@/modules/ee/analysis/types/analysis";
 
 /** The dialog invalidates the chart queries after a save, so it renders inside a query client. */
@@ -16,15 +17,25 @@ const renderHook = <T>(callback: () => T) => {
   return renderHookBase(callback, { wrapper });
 };
 
-const mockCreateChart = vi.fn();
-const mockUpdateChart = vi.fn();
-const mockDeleteChart = vi.fn();
-const mockGetChart = vi.fn();
-const mockGetChartData = vi.fn();
-const mockAddDashboardWidget = vi.fn();
-
-const mockToastSuccess = vi.fn();
-const mockToastError = vi.fn();
+const {
+  mockCreateChart,
+  mockUpdateChart,
+  mockDeleteChart,
+  mockGetChart,
+  mockGetChartData,
+  mockAddDashboardWidget,
+  mockToastSuccess,
+  mockToastError,
+} = vi.hoisted(() => ({
+  mockCreateChart: vi.fn<() => Promise<{ id: string }>>(),
+  mockUpdateChart: vi.fn<(id: string, update: unknown) => Promise<{ id: string }>>(),
+  mockDeleteChart: vi.fn<() => Promise<void>>(),
+  mockGetChart: vi.fn<(id: string) => Promise<Partial<TAppChart>>>(),
+  mockGetChartData: vi.fn<(input: { chartId: string }) => Promise<TAppChartData>>(),
+  mockAddDashboardWidget: vi.fn<() => Promise<{ id: string }>>(),
+  mockToastSuccess: vi.fn<(message: string) => void>(),
+  mockToastError: vi.fn<(message: string) => void>(),
+}));
 
 const mockRouterPush = vi.fn();
 const mockRouterRefresh = vi.fn();
@@ -32,12 +43,12 @@ let mockPathname = "/other-page";
 
 vi.mock("@/modules/ee/analysis/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/analysis/lib/api-client")>()),
-  createChart: (...args: unknown[]) => mockCreateChart(...args),
-  updateChart: (...args: unknown[]) => mockUpdateChart(...args),
-  getChart: (...args: unknown[]) => mockGetChart(...args),
-  getChartData: (...args: unknown[]) => mockGetChartData(...args),
-  addDashboardWidget: (...args: unknown[]) => mockAddDashboardWidget(...args),
-  deleteChart: (...args: unknown[]) => mockDeleteChart(...args),
+  createChart: mockCreateChart,
+  updateChart: mockUpdateChart,
+  getChart: mockGetChart,
+  getChartData: mockGetChartData,
+  addDashboardWidget: mockAddDashboardWidget,
+  deleteChart: mockDeleteChart,
 }));
 
 vi.mock("@/modules/ee/analysis/charts/lib/chart-utils", () => ({
@@ -46,8 +57,8 @@ vi.mock("@/modules/ee/analysis/charts/lib/chart-utils", () => ({
 
 vi.mock("react-hot-toast", () => ({
   default: {
-    success: (...args: unknown[]) => mockToastSuccess(...args),
-    error: (...args: unknown[]) => mockToastError(...args),
+    success: mockToastSuccess,
+    error: mockToastError,
   },
 }));
 
@@ -220,7 +231,7 @@ describe("useChartDialog", () => {
   });
 
   describe("saving an edited chart", () => {
-    const chartOf = (id: string, type: string) => ({
+    const chartOf = (id: string, type: TAppChart["type"]) => ({
       id,
       name: `Chart ${id}`,
       type,

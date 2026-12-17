@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
+import type { TWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import type { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact";
 import { PUT } from "./route";
 
@@ -7,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   authenticatedApiClient: vi.fn(),
   can: vi.fn(),
   upsertBulkContacts: vi.fn(),
-  getWorkspaceContactDirectory: vi.fn(),
+  getWorkspaceContactDirectory: vi.fn<(workspaceId: string) => Promise<TWorkspaceContactDirectory | null>>(),
 }));
 
 vi.mock("@/modules/api/v2/auth/authenticated-api-client", () => ({
@@ -22,7 +23,7 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) =>
   ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
   getWorkspaceContactDirectory: mocks.getWorkspaceContactDirectory,
   // The route reads the directory again after the guard; both go through the same mock.
-  requireWorkspaceContactDirectory: (workspaceId: string) => mocks.getWorkspaceContactDirectory(workspaceId),
+  requireWorkspaceContactDirectory: mocks.getWorkspaceContactDirectory,
 }));
 vi.mock("./lib/contact", () => ({ upsertBulkContacts: mocks.upsertBulkContacts }));
 
@@ -82,7 +83,7 @@ describe("PUT /management/contacts/bulk", () => {
   });
 
   test("upserts into the workspace's directory and keeps the response shape", async () => {
-    const directory = { id: "dir-1", matchingKey: "email" };
+    const directory: TWorkspaceContactDirectory = { id: "dir-1", matchingKey: "email" };
     mocks.getWorkspaceContactDirectory.mockResolvedValue(directory);
     mocks.upsertBulkContacts.mockResolvedValue({ ok: true, data: { contactIdxWithConflictingUserIds: [] } });
     const contacts = [contact({ email: "a@example.com" })];

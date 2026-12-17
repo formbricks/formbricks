@@ -28,6 +28,11 @@ import {
   updateChart,
 } from "./api-client";
 
+const parseBody = ([, init]: Parameters<typeof fetch>): unknown => {
+  if (typeof init?.body !== "string") throw new Error("Expected a JSON request body");
+  return JSON.parse(init.body);
+};
+
 const resource = {
   id: "clch000000000000000000001",
   workspaceId: "clws000000000000000000001",
@@ -128,7 +133,7 @@ describe("analysis api client", () => {
       content: null,
     };
     const fetchMock = vi
-      .fn()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(
         Response.json(
           { status: 422, title: "Unprocessable", detail: "Overlaps", code: "unprocessable_content" },
@@ -140,7 +145,7 @@ describe("analysis api client", () => {
 
     const restored = await restoreDashboardWidget("cldash0000000000000000001", widget);
     expect(restored.layout).toEqual({ x: 4, y: 0, w: 4, h: 4 });
-    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+    const bodies = fetchMock.mock.calls.map(parseBody);
     // Back on the page it was removed from.
     expect(bodies).toEqual([
       { chartId: resource.id, pageId: widget.pageId, layout: widget.layout },
@@ -364,7 +369,7 @@ describe("analysis api client requests", () => {
       updatedAt: "2026-01-02T00:00:00.000Z",
     };
     const fetchMock = vi
-      .fn()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ data: [item], meta: { limit: 5, nextCursor: null } }))
       .mockResolvedValueOnce(Response.json({ data: [], meta: { limit: 5, nextCursor: null } }))
       .mockResolvedValueOnce(
@@ -505,7 +510,7 @@ describe("analysis api client requests", () => {
   test("duplicates a chart on its own, or onto a dashboard falling back to the first open slot", async () => {
     const layout = { x: 0, y: 0, w: 4, h: 4 };
     const fetchMock = vi
-      .fn()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ data: resource }))
       .mockResolvedValueOnce(
         Response.json({ status: 422, detail: "Overlaps", code: "unprocessable_content" }, { status: 422 })
@@ -520,7 +525,7 @@ describe("analysis api client requests", () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(
       Array(3).fill(`/api/v3/charts/${ENCODED_ID}/duplicate`)
     );
-    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string))).toEqual([
+    expect(fetchMock.mock.calls.map(parseBody)).toEqual([
       {},
       { dashboardId: "d", layout },
       { dashboardId: "d" },

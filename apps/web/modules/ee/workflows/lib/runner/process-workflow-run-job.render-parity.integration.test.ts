@@ -51,7 +51,7 @@ const {
   mockGetOrganizationByWorkspaceId,
   mockGetWorkspaceMemberEmails,
 } = vi.hoisted(() => {
-  const sendMail = vi.fn();
+  const sendMail = vi.fn<(message: TCapturedMessage) => Promise<{ messageId: string }>>();
   return {
     mockSendMail: sendMail,
     mockCreateTransport: vi.fn(() => ({ sendMail })),
@@ -319,7 +319,7 @@ const baseContext = {
 const finalAttemptContext = { ...baseContext, attempt: baseContext.maxAttempts };
 
 /** The message object the REAL sendEmail built and handed to nodemailer's sendMail. */
-const capturedMessage = (): {
+type TCapturedMessage = {
   from?: string;
   to?: string;
   subject?: string;
@@ -327,7 +327,8 @@ const capturedMessage = (): {
   text?: string;
   replyTo?: string;
   messageId?: string;
-} => {
+};
+const capturedMessage = () => {
   expect(mockSendMail).toHaveBeenCalledTimes(1);
   return mockSendMail.mock.calls[0][0];
 };

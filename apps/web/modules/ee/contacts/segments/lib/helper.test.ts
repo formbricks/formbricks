@@ -34,13 +34,15 @@ import {
 /** The batched lookup's arguments, as the code under test builds them. */
 type TSurveyBatchArgs = { where: { id: { in: string[] }; workspaceId?: string } };
 const mockSurveyFindMany = vi.fn<(args: TSurveyBatchArgs) => Promise<{ id: string }[]>>();
-const mockSurveyFindFirst = vi.fn();
+const mockSurveyFindFirst = vi.hoisted(() =>
+  vi.fn<(args: TSurveyBatchArgs) => Promise<{ id: string } | null>>()
+);
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
     survey: {
       findMany: (args: TSurveyBatchArgs) => mockSurveyFindMany(args),
-      findFirst: (...args: unknown[]) => mockSurveyFindFirst(...args),
+      findFirst: mockSurveyFindFirst,
     },
   },
 }));

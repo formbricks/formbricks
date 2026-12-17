@@ -65,7 +65,7 @@ const mocks = vi.hoisted(() => ({
   subscriptionSchedulesRelease: vi.fn(),
   subscriptionSchedulesList: vi.fn(),
   pricesList: vi.fn(),
-  pricesRetrieve: vi.fn(),
+  pricesRetrieve: vi.fn<(priceId: string) => Promise<unknown>>(),
   entitlementsList: vi.fn(),
   customersList: vi.fn(),
   customersRetrieve: vi.fn(),
