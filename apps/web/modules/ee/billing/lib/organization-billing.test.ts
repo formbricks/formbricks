@@ -242,18 +242,20 @@ describe("organization-billing", () => {
         },
       ],
     });
-    mocks.productsRetrieve.mockImplementation(async (productId: string) => ({
-      id: productId,
-      active: true,
-      metadata:
-        productId === "prod_hobby"
-          ? { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" }
-          : productId === "prod_pro"
-            ? { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" }
-            : productId === "prod_scale"
-              ? { formbricks_plan: "scale" }
-              : {},
-    }));
+    mocks.productsRetrieve.mockImplementation((productId: string) =>
+      Promise.resolve({
+        id: productId,
+        active: true,
+        metadata:
+          productId === "prod_hobby"
+            ? { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" }
+            : productId === "prod_pro"
+              ? { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" }
+              : productId === "prod_scale"
+                ? { formbricks_plan: "scale" }
+                : {},
+      })
+    );
     mocks.pricesList.mockResolvedValue({
       data: [
         {
@@ -370,7 +372,7 @@ describe("organization-billing", () => {
       ],
       has_more: false,
     });
-    mocks.pricesRetrieve.mockImplementation(async (priceId: string) => {
+    mocks.pricesRetrieve.mockImplementation((priceId: string) => {
       const pricesById: Record<string, unknown> = {
         price_hobby_monthly: {
           id: "price_hobby_monthly",
@@ -429,9 +431,9 @@ describe("organization-billing", () => {
       };
       const price = pricesById[priceId];
       if (!price) {
-        throw new Error(`Unknown mocked price ${priceId}`);
+        return Promise.reject(new Error(`Unknown mocked price ${priceId}`));
       }
-      return price;
+      return Promise.resolve(price);
     });
     mocks.entitlementsList.mockResolvedValue({ data: [], has_more: false });
     mocks.prismaOrganizationBillingCreate.mockResolvedValue({
@@ -455,11 +457,13 @@ describe("organization-billing", () => {
       current_phase: { start_date: 1739923200, end_date: 1742515200 },
       phases: [{ start_date: 1739923200, end_date: 1742515200, items: [] }],
     });
-    mocks.subscriptionSchedulesUpdate.mockImplementation(async (_scheduleId, input) => ({
-      id: "sched_updated",
-      current_phase: { start_date: 1739923200, end_date: 1742515200 },
-      phases: input.phases,
-    }));
+    mocks.subscriptionSchedulesUpdate.mockImplementation((_scheduleId, input) =>
+      Promise.resolve({
+        id: "sched_updated",
+        current_phase: { start_date: 1739923200, end_date: 1742515200 },
+        phases: input.phases,
+      })
+    );
     mocks.subscriptionSchedulesRelease.mockResolvedValue({});
     mocks.subscriptionsUpdate.mockResolvedValue({});
     // Default: no card at the customer level either. The payment-method check falls back to the
@@ -1205,10 +1209,12 @@ describe("organization-billing", () => {
           },
         ],
       });
-      mocks.pricesRetrieve.mockImplementation(async (priceId: string) =>
-        priceId === "price_pro_workspaces_monthly"
-          ? workspaceItem(1, currentCatalogPro).price
-          : { ...proItem().price, id: priceId }
+      mocks.pricesRetrieve.mockImplementation((priceId: string) =>
+        Promise.resolve(
+          priceId === "price_pro_workspaces_monthly"
+            ? workspaceItem(1, currentCatalogPro).price
+            : { ...proItem().price, id: priceId }
+        )
       );
       mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
         stripeCustomerId: "cus_1",
@@ -1311,10 +1317,12 @@ describe("organization-billing", () => {
         data: [...catalogPrices.data, workspacePrice("monthly"), workspacePrice("yearly")],
       });
       const retrieveCatalogPrice = mocks.pricesRetrieve.getMockImplementation();
-      mocks.pricesRetrieve.mockImplementation(async (priceId: string) =>
-        priceId.startsWith("price_pro_workspaces_")
-          ? workspacePrice(priceId.endsWith("yearly") ? "yearly" : "monthly")
-          : retrieveCatalogPrice?.(priceId)
+      mocks.pricesRetrieve.mockImplementation((priceId: string) =>
+        Promise.resolve(
+          priceId.startsWith("price_pro_workspaces_")
+            ? workspacePrice(priceId.endsWith("yearly") ? "yearly" : "monthly")
+            : retrieveCatalogPrice?.(priceId)
+        )
       );
       mocks.entitlementsList.mockResolvedValue({
         data: [{ id: "ent_0", lookup_key: "workspace-limit-1" }],
@@ -2544,9 +2552,9 @@ describe("organization-billing", () => {
       },
     });
 
-    mocks.subscriptionsUpdate.mockImplementation(async (_id: string, args: Record<string, unknown>) => {
-      if (args.trial_end === "now") throw new Error("card_declined");
-      return {};
+    mocks.subscriptionsUpdate.mockImplementation((_id: string, args: Record<string, unknown>) => {
+      if (args.trial_end === "now") return Promise.reject(new Error("card_declined"));
+      return Promise.resolve({});
     });
 
     await expect(
@@ -2692,14 +2700,16 @@ describe("organization-billing", () => {
     [{ code: "card_declined", decline_code: "authentication_required" }, "card_authentication_required"],
   ])("a conversion charge Stripe refuses with %o is refused as %s", async (stripeFields, reason) => {
     setupCardBackedProTrial(14);
-    mocks.subscriptionsUpdate.mockImplementation(async (_id: string, args: Record<string, unknown>) => {
+    mocks.subscriptionsUpdate.mockImplementation((_id: string, args: Record<string, unknown>) => {
       if (args.trial_end === "now") {
-        throw Object.assign(new Error("Your card was declined."), {
-          type: "StripeCardError",
-          ...stripeFields,
-        });
+        return Promise.reject(
+          Object.assign(new Error("Your card was declined."), {
+            type: "StripeCardError",
+            ...stripeFields,
+          })
+        );
       }
-      return {};
+      return Promise.resolve({});
     });
 
     await expect(
@@ -5349,11 +5359,13 @@ describe("organization-billing", () => {
         usageCycleAnchor: new Date(),
         stripe: { subscriptionId: "sub_legacy", plan: "custom", interval: "monthly", hasPaymentMethod: true },
       });
-      mocks.paymentMethodsRetrieve.mockImplementation(async (id: string) => ({
-        id,
-        type: "card",
-        card: { exp_month: 12, exp_year: new Date().getUTCFullYear() + 2 },
-      }));
+      mocks.paymentMethodsRetrieve.mockImplementation((id: string) =>
+        Promise.resolve({
+          id,
+          type: "card",
+          card: { exp_month: 12, exp_year: new Date().getUTCFullYear() + 2 },
+        })
+      );
       mocks.customersRetrieve.mockResolvedValue(legacyCustomer());
       mocks.invoiceItemsList.mockResolvedValue({ data: [] });
       mocks.subscriptionSchedulesList.mockResolvedValue({ data: [] });
@@ -5370,9 +5382,9 @@ describe("organization-billing", () => {
     });
 
     test("a failed tax lookup leaves the EUR subscription active", async () => {
-      mocks.customersRetrieve.mockImplementation(async (_id: string, params?: { expand?: string[] }) => {
-        if (params?.expand?.includes("tax")) throw new Error("Stripe unavailable");
-        return legacyCustomer();
+      mocks.customersRetrieve.mockImplementation((_id: string, params?: { expand?: string[] }) => {
+        if (params?.expand?.includes("tax")) return Promise.reject(new Error("Stripe unavailable"));
+        return Promise.resolve(legacyCustomer());
       });
 
       await expect(switchTo("pro")).rejects.toThrow("Stripe unavailable");
@@ -5813,20 +5825,24 @@ describe("organization-billing", () => {
         ...setupCheckoutSession,
         metadata: { ...setupCheckoutSession.metadata, targetInterval: "yearly" },
       });
-      mocks.subscriptionsList.mockImplementation(async (params: { status?: string }) => ({
-        data:
-          params?.status === "incomplete"
-            ? [stalePro]
-            : [legacySubscription({ status: "canceled" }), stalePro, webhookHobby],
-      }));
-      mocks.subscriptionsUpdate.mockImplementation(async (id: string) => {
+      mocks.subscriptionsList.mockImplementation((params: { status?: string }) =>
+        Promise.resolve({
+          data:
+            params?.status === "incomplete"
+              ? [stalePro]
+              : [legacySubscription({ status: "canceled" }), stalePro, webhookHobby],
+        })
+      );
+      mocks.subscriptionsUpdate.mockImplementation((id: string) => {
         if (id === "sub_legacy") {
-          throw stripeInvalidRequest(
-            "A canceled subscription can only update its cancellation_details and metadata.",
-            "invalid_canceled_subscription_fields"
+          return Promise.reject(
+            stripeInvalidRequest(
+              "A canceled subscription can only update its cancellation_details and metadata.",
+              "invalid_canceled_subscription_fields"
+            )
           );
         }
-        return { id, status: "active", latest_invoice: "in_pro_yearly" };
+        return Promise.resolve({ id, status: "active", latest_invoice: "in_pro_yearly" });
       });
       mocks.invoicesRetrieve.mockResolvedValue({ id: "in_pro_yearly", confirmation_secret: null });
 
@@ -5855,12 +5871,14 @@ describe("organization-billing", () => {
 
     describe("a card-on-file retry after abandoned 3D Secure", () => {
       const mockAbandonedState = () => {
-        mocks.subscriptionsList.mockImplementation(async (params: { status?: string }) => ({
-          data:
-            params?.status === "incomplete"
-              ? [stalePro]
-              : [legacySubscription({ status: "canceled" }), stalePro, webhookHobby],
-        }));
+        mocks.subscriptionsList.mockImplementation((params: { status?: string }) =>
+          Promise.resolve({
+            data:
+              params?.status === "incomplete"
+                ? [stalePro]
+                : [legacySubscription({ status: "canceled" }), stalePro, webhookHobby],
+          })
+        );
         mocks.invoicesRetrieve.mockResolvedValue({
           id: "in_stale",
           confirmation_secret: { client_secret: "pi_stale_secret" },
@@ -5919,19 +5937,19 @@ describe("organization-billing", () => {
     test("returning to Hobby cancels the EUR subscription and lets reconcile create the one USD Hobby", async () => {
       // resolveCurrentSubscription sees the legacy plan; reconcile then sees it canceled.
       let legacyCanceled = false;
-      mocks.subscriptionsCancel.mockImplementation(async (id: string) => {
+      mocks.subscriptionsCancel.mockImplementation((id: string) => {
         legacyCanceled = true;
-        return { id, status: "canceled" };
+        return Promise.resolve({ id, status: "canceled" });
       });
-      mocks.subscriptionsList.mockImplementation(async (params: { status?: string }) => {
-        if (params?.status === "incomplete") return { data: [] };
-        return {
+      mocks.subscriptionsList.mockImplementation((params: { status?: string }) => {
+        if (params?.status === "incomplete") return Promise.resolve({ data: [] });
+        return Promise.resolve({
           data: [
             legacyCanceled
               ? legacySubscription({ status: "canceled" })
               : legacySubscription({ default_payment_method: null, schedule: "sched_legacy" }),
           ],
-        };
+        });
       });
 
       const result = await switchTo("free");

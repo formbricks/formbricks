@@ -30,10 +30,12 @@ const surveyQuery = (index: number) => (surveyFindMany.mock.calls[index][0] as T
  * workspace asks.
  */
 const serveSurveys = (surveys: TStoredSurvey[]) => {
-  surveyFindMany.mockImplementation((async ({ where }: TSurveyQuery) =>
-    surveys.filter(
-      (survey) =>
-        where.id.in.includes(survey.id) && (survey.workspaceId ?? where.workspaceId) === where.workspaceId
+  surveyFindMany.mockImplementation((({ where }: TSurveyQuery) =>
+    Promise.resolve(
+      surveys.filter(
+        (survey) =>
+          where.id.in.includes(survey.id) && (survey.workspaceId ?? where.workspaceId) === where.workspaceId
+      )
     )) as never);
 };
 

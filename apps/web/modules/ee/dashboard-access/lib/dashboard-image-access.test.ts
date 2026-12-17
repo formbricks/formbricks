@@ -28,7 +28,7 @@ type TWidgetRow = { pageId: string; dashboardId: string; viewerOpen: boolean };
  * (`viewerOpen` stands for "unlimited or limited to the viewer's team"), distinct by page, capped by `take`.
  */
 const serveWidgets = (rows: TWidgetRow[]) =>
-  vi.mocked(prisma.dashboardWidget.findMany).mockImplementation((async (args: {
+  vi.mocked(prisma.dashboardWidget.findMany).mockImplementation(((args: {
     where: { dashboardId: { in: string[] } };
     take: number;
   }) => {
@@ -36,7 +36,7 @@ const serveWidgets = (rows: TWidgetRow[]) =>
     const pageIds = [
       ...new Set(rows.filter((r) => r.viewerOpen && allowed.has(r.dashboardId)).map((r) => r.pageId)),
     ].sort();
-    return pageIds.slice(0, args.take).map((pageId) => ({ pageId }));
+    return Promise.resolve(pageIds.slice(0, args.take).map((pageId) => ({ pageId })));
   }) as never);
 
 describe("dashboard image downloads (ENG-7482)", () => {
@@ -116,8 +116,8 @@ describe("dashboard image downloads (ENG-7482)", () => {
       { pageId: "z-readable", dashboardId: "dash-1", viewerOpen: true },
     ];
     serveWidgets(rows);
-    vi.mocked(filterReadablePageIds).mockImplementation(
-      async (_subject, ids) => new Set(ids.filter((id) => id === "z-readable"))
+    vi.mocked(filterReadablePageIds).mockImplementation((_subject, ids) =>
+      Promise.resolve(new Set(ids.filter((id) => id === "z-readable")))
     );
 
     await expect(canReadDashboardImageFile("user-1", "ws-1", FILE)).resolves.toBe(true);

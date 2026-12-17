@@ -26,8 +26,8 @@ describe("useDashboardEmbeddedFields", () => {
   });
 
   test("reads the dashboard's filter fields once, through the dashboard, and only while enabled", async () => {
-    fetchMock.mockImplementation(async () =>
-      fieldsResponse({ name: PLAN, key: "Plan" }, { name: TIER, key: "Tier" })
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(fieldsResponse({ name: PLAN, key: "Plan" }, { name: TIER, key: "Tier" }))
     );
 
     const disabled = renderHook(
@@ -64,8 +64,8 @@ describe("useDashboardEmbeddedFields", () => {
   });
 
   test("reports a failed read so the editor can say so and retry, instead of raw member names", async () => {
-    fetchMock.mockImplementation(async () =>
-      Response.json({ title: "Boom", status: 500, detail: "Boom" }, { status: 500 })
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(Response.json({ title: "Boom", status: 500, detail: "Boom" }, { status: 500 }))
     );
 
     const { result } = renderHook(
@@ -76,7 +76,7 @@ describe("useDashboardEmbeddedFields", () => {
     expect(result.current.isLoading).toBe(false);
     expect(result.current.embeddedFields).toEqual([]);
 
-    fetchMock.mockImplementation(async () => fieldsResponse({ name: PLAN, key: "Plan" }));
+    fetchMock.mockImplementation(() => Promise.resolve(fieldsResponse({ name: PLAN, key: "Plan" })));
     result.current.retry();
     await waitFor(() => expect(result.current.embeddedFields).toHaveLength(1));
     expect(result.current.error).toBeNull();

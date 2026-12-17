@@ -78,10 +78,8 @@ describe("filterReadablePageIds", () => {
       page("page-limited", "ws-viewer"),
       page("page-open", "ws-viewer"),
     ] as never);
-    vi.mocked(can).mockImplementation(
-      (async (_subject: unknown, _action: unknown, resource: { id: string }) =>
-        resource.id === "ws-read") as never
-    );
+    vi.mocked(can).mockImplementation(((_subject: unknown, _action: unknown, resource: { id: string }) =>
+      Promise.resolve(resource.id === "ws-read")) as never);
     vi.mocked(filterReadableDashboardPageIds).mockResolvedValue(new Set(["page-open"]));
 
     await expect(
