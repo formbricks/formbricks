@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Prisma, type PrismaClientKnownRequestError } from "@formbricks/database/prisma";
-import { PrismaErrorType } from "@formbricks/database/types/error";
+import { PrismaErrorType } from "../types/error";
 import {
   hasPrismaErrorCode,
+  isForeignKeyConstraintError,
   isPrismaKnownRequestError,
   isTransactionConflictError,
   isUniqueConstraintError,
+  prismaErrorMetaIncludes,
   retryOnTransactionConflict,
-} from "./prisma-error";
+} from "./errors";
+import { Prisma, type PrismaClientKnownRequestError } from "./prisma";
 
 const knownError = (code: string): PrismaClientKnownRequestError =>
   new Prisma.PrismaClientKnownRequestError("boom", { code, clientVersion: "test" });
@@ -84,14 +86,13 @@ describe("type narrowing", () => {
       meta: { target: ["email"] },
     });
 
-    if (isUniqueConstraintError(error)) {
-      // These accesses must compile (proves the guard yields PrismaClientKnownRequestError,
-      // not the namespaced type that resolves to `any`) and be correct at runtime.
-      expect(error.code).toBe("P2002");
-      expect(error.meta?.target).toEqual(["email"]);
-    } else {
+    if (!isUniqueConstraintError(error)) {
       throw new Error("expected isUniqueConstraintError to narrow");
     }
+    // These accesses must compile (proves the guard yields PrismaClientKnownRequestError,
+    // not the namespaced type that resolves to `any`) and be correct at runtime.
+    expect(error.code).toBe("P2002");
+    expect(error.meta?.target).toEqual(["email"]);
   });
 
   test("the negative branch stays usable (regression guard against never-collapse)", () => {
@@ -194,5 +195,70 @@ describe("retryOnTransactionConflict", () => {
 
     await expect(retryOnTransactionConflict(operation)).rejects.toBe(failure);
     expect(operation).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("isForeignKeyConstraintError", () => {
+  test("matches P2003 only", () => {
+    expect(isForeignKeyConstraintError(knownError(PrismaErrorType.ForeignKeyConstraintViolation))).toBe(true);
+    expect(isForeignKeyConstraintError(uniqueViolation)).toBe(false);
+  });
+
+  test("rejects anything that is not a Prisma known request error, even one carrying the code", () => {
+    expect(isForeignKeyConstraintError({ code: "P2003" })).toBe(false);
+    expect(isForeignKeyConstraintError(new Error("P2003"))).toBe(false);
+    expect(isForeignKeyConstraintError(null)).toBe(false);
+  });
+});
+
+describe("prismaErrorMetaIncludes", () => {
+  // The shape Prisma 7 + @prisma/adapter-pg produces for a P2003: the constraint name sits under
+  // meta.driverAdapterError.cause, not at the top level.
+  const adapterP2003 = new Prisma.PrismaClientKnownRequestError("boom", {
+    code: "P2003",
+    clientVersion: "test",
+    meta: {
+      modelName: "FeedbackSource",
+      driverAdapterError: {
+        name: "DriverAdapterError",
+        cause: {
+          kind: "ForeignKeyConstraintViolation",
+          originalCode: "23503",
+          constraint: { index: "FeedbackSource_feedbackDirectoryId_workspaceId_fkey" },
+        },
+      },
+    },
+  });
+
+  test("finds a needle nested under the driver adapter's cause", () => {
+    expect(prismaErrorMetaIncludes(adapterP2003, "FeedbackSource_feedbackDirectoryId_workspaceId_fkey")).toBe(
+      true
+    );
+  });
+
+  test("finds a needle in a top-level value and inside an array", () => {
+    const legacy = new Prisma.PrismaClientKnownRequestError("boom", {
+      code: "P2003",
+      clientVersion: "test",
+      meta: { field_name: "FeedbackSource_fkey (index)", columns: ["feedbackDirectoryId", "workspaceId"] },
+    });
+    expect(prismaErrorMetaIncludes(legacy, "FeedbackSource_fkey")).toBe(true);
+    expect(prismaErrorMetaIncludes(legacy, "feedbackDirectoryId", "workspaceId")).toBe(true);
+  });
+
+  test("requires every needle, not just one", () => {
+    expect(prismaErrorMetaIncludes(adapterP2003, "FeedbackSource", "nope")).toBe(false);
+  });
+
+  test("is false when meta is absent or holds no strings", () => {
+    expect(prismaErrorMetaIncludes(knownError(PrismaErrorType.ForeignKeyConstraintViolation), "x")).toBe(
+      false
+    );
+    const numeric = new Prisma.PrismaClientKnownRequestError("boom", {
+      code: "P2003",
+      clientVersion: "test",
+      meta: { count: 3 },
+    });
+    expect(prismaErrorMetaIncludes(numeric, "3")).toBe(false);
   });
 });

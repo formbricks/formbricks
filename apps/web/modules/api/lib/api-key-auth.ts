@@ -2,6 +2,7 @@ import { logger } from "@formbricks/logger";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { parseApiKeyV2 } from "@/lib/crypto";
 import { getApiKeyKnowledgeGraphScopes } from "@/lib/knowledge-graphs/api-key-scopes";
+import { getApiKeyHeader } from "@/modules/api/lib/api-key-header";
 import { getApiKeyWithPermissions } from "@/modules/organization/settings/api-keys/lib/api-key";
 
 type THeadersLike = Pick<Headers, "get">;
@@ -23,7 +24,7 @@ export const getBearerTokenFromHeaders = (headers: THeadersLike): string | null 
   return token.length > 0 ? token : null;
 };
 export const getApiKeyFromHeaders = (headers: THeadersLike): string | null => {
-  const apiKeyHeader = headers.get("x-api-key")?.trim();
+  const apiKeyHeader = getApiKeyHeader(headers);
   if (apiKeyHeader) {
     return apiKeyHeader;
   }

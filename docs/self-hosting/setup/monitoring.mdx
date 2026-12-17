@@ -229,3 +229,50 @@ The general Formbricks `/health` endpoint intentionally stays independent from S
 `formbricks-authzed health` command for authenticated authorization health checks. The
 [AuthZed Operations guide](/self-hosting/configuration/authzed-operations) contains metric names, PromQL examples,
 starting alert thresholds, stable error codes, and the outage-repair runbook.
+
+## Workflow and background job metrics
+
+These metrics tell you whether workflow runs succeed and whether the background job queues and their workers are
+healthy. They are exported with the others, through the Prometheus exporter and an OTLP collector, under exactly
+these names. No attribute carries an organization, workspace, workflow, run or job ID: every attribute value comes
+from a fixed set.
+
+<Note>
+  Workflows are an Enterprise feature. The `formbricks_workflow_*` metrics report runs only while your
+  [license](/self-hosting/advanced/license) includes Workflows. The queue and worker metrics below don't
+  depend on a license.
+</Note>
+
+The queue and worker metrics come only from processes that run background jobs. Every such process reports the
+queue metrics, which describe the shared queues, so aggregate them with `max`.
+
+The `queue` attribute is one of `background-jobs`, `authzed-projection`, `authzed-reconciliation`,
+`data-retention`, `attachment-export`, `taxonomy-context` or `workflow-runs`. The `step_type` attribute is one of
+`send_email`, `http_request`, `create_invite`, `if_else`, `filter` or `switch`.
+
+| Metric | Type | Attributes | Meaning |
+| --- | --- | --- | --- |
+| `formbricks_workflow_runs_finished_total` | Counter | `status` (`completed`, `failed`, `canceled`), `trigger_type` (`response.completed`, `webhook`, `schedule`, or `unknown`), `run_kind` (`live`, `test`) | Workflow runs that ended. Each run is counted once, by whatever ended it: the runner, the cap per organization, or a repair job. A run that is retried is counted only when its last attempt ends. Schedule firings that were skipped are not runs and are not counted. |
+| `formbricks_workflow_run_duration_seconds` | Histogram | `status`, `trigger_type` | Time from a run's first start to its end. A run that ended before it started (it waited too long, or was never picked up) has no duration. Query the `_bucket`, `_sum` and `_count` series. |
+| `formbricks_workflow_step_failures_total` | Counter | `step_type`, `retryable` (`true`, `false`) | Steps of live runs that failed; Test runs are not counted. `retryable="true"` means a later attempt of the run may run the step again; it is `false` on the run's last attempt and for a failure no attempt can fix. A "Don't wait" HTTP request is not counted when it fails in its own delivery job after the run went on, nor when its delivery job cannot be queued. |
+| `formbricks_jobs_queue_jobs` | Gauge | `queue`, `state` (`waiting`, `active`, `delayed`, `failed`, `paused`) | Jobs in each queue and state, read from Redis at every collection. |
+| `formbricks_jobs_queue_oldest_waiting_age_seconds` | Gauge | `queue` | How long the oldest waiting job of the queue has waited. `0` when nothing waits. It pages through the wait list from the next job to run until it reaches a job that has never run, reading at most 500 jobs, so only 500 or more handed-back or stall-recovered jobs can hide an older one. A job that already ran (put back to wait, handed over by a stopping server, retried, or recovered from a stall) counts from when it last became active, so the age can also include that last run's time and any delay before the job waited again (a retry's backoff, or a put-back behind the cap). |
+| `formbricks_jobs_queue_status_last_read_timestamp_seconds` | Gauge | none | Unix time of the last successful read of the queue status. When Redis can't be read, the queue gauges keep their last values and this timestamp stops advancing. |
+| `formbricks_jobs_stalled_total` | Counter | `queue` | Jobs found stalled: the process working on them died or blocked for longer than the job's lock. Each one is also logged at `warn` with its job ID, job name and queue. |
+| `formbricks_jobs_worker_last_job_timestamp_seconds` | Gauge | `queue` | Unix time at which this process last finished a job on the queue, whether the job completed or failed. |
+
+The Schedule trigger also exports `formbricks_workflow_schedule_ticks_total`, one count per tick.
+
+### Recommended alerts
+
+Starting points; adjust the windows to your traffic.
+
+| Alert | Condition | Example PromQL |
+| --- | --- | --- |
+| Runs failing at volume | Failed runs are more than 50% of finished runs over 15 minutes, with at least 20 finished runs in that window | `sum(increase(formbricks_workflow_runs_finished_total{status="failed",run_kind="live"}[15m])) / sum(increase(formbricks_workflow_runs_finished_total{run_kind="live"}[15m])) > 0.5 and sum(increase(formbricks_workflow_runs_finished_total{run_kind="live"}[15m])) >= 20` |
+| Runner down | Jobs have waited on `workflow-runs` for 10 minutes and no job on that queue finished in those 10 minutes. Long runs that hold every slot of the queue for that long can also trigger it. | `max(min_over_time(formbricks_jobs_queue_jobs{queue="workflow-runs",state="waiting"}[10m])) > 0 and on() (time() - max(formbricks_jobs_worker_last_job_timestamp_seconds{queue="workflow-runs"}) > 600 or on() absent(formbricks_jobs_worker_last_job_timestamp_seconds{queue="workflow-runs"}))` |
+| Queue backing up | The oldest waiting job on `workflow-runs` has waited more than 10 minutes | `max(formbricks_jobs_queue_oldest_waiting_age_seconds{queue="workflow-runs"}) > 600` |
+| Schedule tick missing | The Schedule trigger's tick has not run for 10 minutes | `sum(rate(formbricks_workflow_schedule_ticks_total[10m])) == 0 or absent(formbricks_workflow_schedule_ticks_total)` |
+| Queue metrics stale | The queue status was last read more than 5 minutes ago | `time() - max(formbricks_jobs_queue_status_last_read_timestamp_seconds) > 300 or absent(formbricks_jobs_queue_status_last_read_timestamp_seconds)` |
+
+Test runs are left out of the failure alert: they are authors trying out a draft, not workflows failing in production.

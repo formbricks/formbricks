@@ -1,5 +1,5 @@
 import { defineConfig } from "oxlint";
-import { compose, denyWarnings, jsPlugins } from "@formbricks/config-oxlint/base";
+import { compose, denyWarnings, jsPlugins, prismaClientRestriction } from "@formbricks/config-oxlint/base";
 import next, { nextCacheRestriction } from "@formbricks/config-oxlint/next";
 import {
   SONAR_PARITY_TYPED_EXCLUDES,
@@ -381,15 +381,19 @@ export default defineConfig(
           },
           {
             // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
-            // anything (ENG-7405). On for every test outside modules/ and lib/ (ENG-7984, ENG-7985), except
-            // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). lib/ and modules/
-            // are ENG-7986 to ENG-7989 and ENG-7992.
+            // anything (ENG-7405). On for every test outside modules/ (ENG-7984, ENG-7985, ENG-7986), except
+            // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). The rest of
+            // modules/ is ENG-7987 to ENG-7989 and ENG-7992.
             files: TEST_FILES,
             excludeFiles: [
               "modules/**",
-              "lib/**",
               "app/api/v3/surveys/{parse-v3-surveys-list-query,prepare,reference-validation,schemas,serializers,targeting}.test.ts",
             ],
+            rules: { "vitest/no-conditional-expect": "error" },
+          },
+          {
+            // The same rule for the tests in modules/auth and modules/brand-kits (ENG-7986).
+            files: TEST_FILES.map((pattern) => `modules/{auth,brand-kits}/${pattern}`),
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
@@ -429,7 +433,12 @@ export default defineConfig(
             // code takes the generated schemas from the package root.
             files: ["**/*.{ts,tsx,mts,mjs,js}"],
             excludeFiles: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "integration/**", "scripts/**"],
-            rules: { "no-restricted-imports": ["error", { paths: SERVED_CODE_RESTRICTED_IMPORTS }] },
+            rules: {
+              "no-restricted-imports": [
+                "error",
+                { paths: SERVED_CODE_RESTRICTED_IMPORTS, patterns: [prismaClientRestriction] },
+              ],
+            },
           },
           {
             // The contact directory save is internal to the directory service (ENG-7746): everything
@@ -448,15 +457,15 @@ export default defineConfig(
                 "error",
                 {
                   paths: SERVED_CODE_RESTRICTED_IMPORTS,
-                  patterns: [DIRECTORY_SAVE_IMPORT_RESTRICTION],
+                  patterns: [prismaClientRestriction, DIRECTORY_SAVE_IMPORT_RESTRICTION],
                 },
               ],
             },
           },
           {
             // The Enterprise Edition import boundary for the API modules (ENG-2577). A later override
-            // replaces an earlier one's options, so it repeats the served-code paths and the
-            // directory-save pattern. Tests mock EE modules directly; build-only OpenAPI assembly lives
+            // replaces an earlier one's options, so it repeats the served-code paths, the Prisma
+            // client ban and the directory-save pattern. Tests mock EE modules directly; build-only OpenAPI assembly lives
             // in `scripts/openapi/`.
             files: ["modules/api/**"],
             excludeFiles: [...TEST_FILES],
@@ -465,7 +474,11 @@ export default defineConfig(
                 "error",
                 {
                   paths: SERVED_CODE_RESTRICTED_IMPORTS,
-                  patterns: [DIRECTORY_SAVE_IMPORT_RESTRICTION, EE_IMPORT_RESTRICTION],
+                  patterns: [
+                    prismaClientRestriction,
+                    DIRECTORY_SAVE_IMPORT_RESTRICTION,
+                    EE_IMPORT_RESTRICTION,
+                  ],
                 },
               ],
             },

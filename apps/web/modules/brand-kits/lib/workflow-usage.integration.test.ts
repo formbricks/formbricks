@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { WorkflowStatus } from "@formbricks/database/prisma";
-import type { TWorkflowDefinition } from "@formbricks/workflows";
+import type { TWorkflowDefinition, TWorkflowExecutableDefinition } from "@formbricks/workflows";
 import { createWorkflowsService } from "@formbricks/workflows/server";
 import { resetDb } from "@/integration/reset-db";
 import { workflowBrandKitStore } from "@/modules/ee/workflows/lib/brand-kit-store";
@@ -37,11 +37,11 @@ vi.mock("@formbricks/storage", async (importOriginal) => ({
 
 type TStep = { id: string; brandKitId?: string };
 
-const definition = (steps: TStep[]) => ({
+const definition = (steps: TStep[]): TWorkflowExecutableDefinition => ({
   schemaVersion: 1,
   trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
   nodes: [
-    ...steps.map(({ id, brandKitId }) => ({
+    ...steps.map(({ id, brandKitId }): TWorkflowExecutableDefinition["nodes"][number] => ({
       id,
       type: "action",
       actionType: "send_email",
@@ -55,7 +55,19 @@ const definition = (steps: TStep[]) => ({
         ...(brandKitId ? { brandKitId } : {}),
       },
     })),
-    { id: "http", type: "action", actionType: "http_request", config: { url: "https://x.test" } },
+    {
+      id: "http",
+      type: "action",
+      actionType: "http_request",
+      config: {
+        method: "GET",
+        url: "https://x.test",
+        queryParameters: [],
+        headers: [],
+        responseMode: "wait",
+        continueOnError: false,
+      },
+    },
   ],
   edges: [],
   entryNodeId: "trigger",
@@ -270,7 +282,7 @@ describe("workflows as brand kit usage", () => {
       {
         workspaceId: germany.id,
         name: "Thanks",
-        definition: definition([{ id: "a", brandKitId: aeg }]) as TWorkflowDefinition,
+        definition: definition([{ id: "a", brandKitId: aeg }]),
       },
       { createdBy: null }
     );

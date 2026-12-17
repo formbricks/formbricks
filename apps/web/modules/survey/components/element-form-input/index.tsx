@@ -32,6 +32,7 @@ import {
   determineImageUploaderVisibility,
   getChoiceLabel,
   getEndingCardText,
+  getImageUploaderToggleLabel,
   getIndex,
   getMatrixLabel,
   getWelcomeCardText,
@@ -194,6 +195,7 @@ export const ElementFormInput = ({
     determineImageUploaderVisibility(elementIdx, elements) ||
       (endingCard?.type === "endScreen" && Boolean(endingCard.imageUrl ?? endingCard.videoUrl))
   );
+  const imageUploaderToggleLabel = getImageUploaderToggleLabel(showImageUploader, t);
 
   const createUpdatedText = useCallback(
     (updatedText: string): TI18nString => {
@@ -435,11 +437,12 @@ export const ElementFormInput = ({
             </div>
 
             {id === "headline" && !isWelcomeCard && (
-              <TooltipRenderer tooltipContent={t("workspace.surveys.edit.add_photo_or_video")}>
+              <TooltipRenderer tooltipContent={imageUploaderToggleLabel}>
                 <Button
                   variant="secondary"
                   size="icon"
-                  aria-label="Toggle image uploader"
+                  aria-label={imageUploaderToggleLabel}
+                  aria-expanded={showImageUploader}
                   data-testid="toggle-image-uploader-button"
                   onClick={(e) => {
                     e.preventDefault();
@@ -455,7 +458,7 @@ export const ElementFormInput = ({
                 <Button
                   variant="secondary"
                   size="icon"
-                  aria-label="Remove description"
+                  aria-label={t("workspace.surveys.edit.remove_description")}
                   onClick={(e) => {
                     e.preventDefault();
 

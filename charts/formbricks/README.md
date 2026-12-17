@@ -483,7 +483,7 @@ refresh interval, last-success validity, and degraded-job snooze are 10, 60, 120
 `hub.worker.embeddingPreflight` can override each value; omitted values use the Hub defaults or
 values supplied by the Hub Secret. `hub.worker.embeddingReadiness.enabled` adds a local exec probe
 and writable marker volume; it requires a Hub release containing
-[formbricks/hub#161](https://github.com/formbricks/hub/pull/161). The chart's pinned Hub 0.14.3
+[formbricks/hub#161](https://github.com/formbricks/hub/pull/161). The chart's pinned Hub 0.15.0
 image supports that command; explicit 0.14.0 through 0.14.2 digests or tags are rejected.
 The marker path must be an absolute path below `/`,
 configured only through `hub.worker.embeddingReadiness.path`.
@@ -760,7 +760,7 @@ taxonomy:
       region: us-east-1
 ```
 
-Bedrock needs a taxonomy image of version 0.1.6 or later (the chart default, `0.1.15`, qualifies); earlier images
+Bedrock needs a taxonomy image of version 0.1.6 or later (the chart default, `0.2.0`, qualifies); earlier images
 ship without the AWS SDK and fail on the first Bedrock request whichever way credentials are supplied. Set
 `taxonomy.image.tag` (or `taxonomy.image.digest`) accordingly.
 
@@ -1155,10 +1155,10 @@ These don't, and need a namespace exemption or a less strict level:
 | hub.existingSecret                                                 | string | `""`                                                                        |                                                           |
 | hub.extraVolumeMounts                                              | list   | `[]`                                                                        | Additional volume mounts for Hub API and worker.          |
 | hub.extraVolumes                                                   | list   | `[]`                                                                        | Additional pod volumes for Hub API and worker.            |
-| hub.image.digest                                                   | string | `"sha256:63b85da9a0eb4346dd9350cd2bc82e9fe00b195756ad9a4bd50195ba874d10bc"` | When set, takes precedence over tag (immutable pin).      |
+| hub.image.digest                                                   | string | `"sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65"` | When set, takes precedence over tag (immutable pin).      |
 | hub.image.pullPolicy                                               | string | `"IfNotPresent"`                                                            |                                                           |
 | hub.image.repository                                               | string | `"ghcr.io/formbricks/hub"`                                                  |                                                           |
-| hub.image.tag                                                      | string | `"0.14.3"`                                                                  | Fallback when digest is empty.                            |
+| hub.image.tag                                                      | string | `"0.15.0"`                                                                  | Fallback when digest is empty.                            |
 | hub.migration.activeDeadlineSeconds                                | int    | `3600`                                                                      | All attempts together; Helm's `--timeout` also applies.   |
 | hub.migration.backoffLimit                                         | int    | `3`                                                                         |                                                           |
 | hub.migration.ttlSecondsAfterFinished                              | int    | `300`                                                                       |                                                           |
@@ -1314,7 +1314,7 @@ These don't, and need a namespace exemption or a less strict level:
 | taxonomy.hubReaperIntervalSeconds                                  | string | `"60"`                                                                      | Interval between Hub stale-run reaper passes.             |
 | taxonomy.hubStaleRunTimeoutSeconds                                 | string | `"1800"`                                                                    | Hub stale-run timeout; lower only with a callback-heartbeating taxonomy image. |
 | taxonomy.image.repository                                          | string | `"ghcr.io/formbricks/taxonomy"`                                             | Taxonomy service image repository.                        |
-| taxonomy.image.tag                                                 | string | `"0.1.15"`                                                                  | Taxonomy service image tag.                               |
+| taxonomy.image.tag                                                 | string | `"0.2.0"`                                                                   | Taxonomy service image tag.                               |
 | taxonomy.llm.baseUrl                                               | string | `""`                                                                        | Defaults to bundled vLLM router URL when `llm.enabled=true`; set for external LLMs. |
 | taxonomy.llm.bedrock.region                                        | string | `""`                                                                        | AWS region for Bedrock; alternatively set `taxonomy.env.AWS_REGION`. |
 | taxonomy.llm.bundledModelSpecName                                  | string | `""`                                                                        | Enabled bundled `modelSpec` used by Taxonomy; required when multiple bundled models are enabled. |

@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import type { PrismaClientKnownRequestError } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -18,7 +19,6 @@ import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { invalidateCustomCssCaches } from "@/modules/custom-css/lib/service";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";

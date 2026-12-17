@@ -23,40 +23,53 @@ type TSignatureSummary = Pick<
 >;
 
 /**
- * Signed / skipped counts and the latest signatures of one Signature element.
+ * Signed / skipped counts and the latest signatures of one Signature element, folded one response at a
+ * time so the caller never holds every response (ENG-3754).
  *
  * Signed is a non-empty string answer (the stored image URL, ADR 0023). Skipped is an empty answer, or no
  * answer from a respondent who reached the element (a time-to-complete entry), so a response that never
- * got that far counts as neither. `responses` arrive newest first, so the first signed ones are the latest.
+ * got that far counts as neither. Responses arrive newest first, so the first signed ones are the latest.
  */
-export const summarizeSignatureAnswers = (
-  elementId: string,
-  responses: readonly TSignatureSummaryResponse[]
-): TSignatureSummary => {
+export const createSignatureSummaryAccumulator = (elementId: string) => {
   const signatures: TSignatureSummary["signatures"] = [];
   let signedCount = 0;
   let skippedCount = 0;
 
-  for (const response of responses) {
-    const answer = response.data[elementId];
+  return {
+    add: (response: TSignatureSummaryResponse) => {
+      const answer = response.data[elementId];
 
-    if (typeof answer === "string" && answer !== "") {
-      signedCount++;
-      if (signatures.length < SIGNATURE_SUMMARY_LIMIT) {
-        signatures.push({
-          id: response.id,
-          updatedAt: response.updatedAt,
-          value: answer,
-          contact: response.contact,
-          contactAttributes: response.contactAttributes,
-        });
+      if (typeof answer === "string" && answer !== "") {
+        signedCount++;
+        if (signatures.length < SIGNATURE_SUMMARY_LIMIT) {
+          signatures.push({
+            id: response.id,
+            updatedAt: response.updatedAt,
+            value: answer,
+            contact: response.contact,
+            contactAttributes: response.contactAttributes,
+          });
+        }
+      } else if (answer === "" || (answer == null && (response.ttc?.[elementId] ?? 0) > 0)) {
+        skippedCount++;
       }
-    } else if (answer === "" || (answer == null && (response.ttc?.[elementId] ?? 0) > 0)) {
-      skippedCount++;
-    }
-  }
+    },
+    finish: (): TSignatureSummary => ({
+      responseCount: signedCount + skippedCount,
+      signedCount,
+      skippedCount,
+      signatures,
+    }),
+  };
+};
 
-  return { responseCount: signedCount + skippedCount, signedCount, skippedCount, signatures };
+export const summarizeSignatureAnswers = (
+  elementId: string,
+  responses: readonly TSignatureSummaryResponse[]
+): TSignatureSummary => {
+  const summary = createSignatureSummaryAccumulator(elementId);
+  responses.forEach((response) => summary.add(response));
+  return summary.finish();
 };
 
 /** What one Summary thumbnail shows: the image, or the raw text of a value that is no private storage URL. */

@@ -573,6 +573,7 @@ export const SurveyEditor = ({
         isCustomCssBlocking: isCustomCssBlockingManualSave(surveyCustomCssValidation.status),
         locale,
         publishedLock: { storedSurvey: survey, unlockedOptionTexts: optionTextUnlocks.unlockedOptionTexts },
+        persistedSurvey,
       },
       t
     );
@@ -670,6 +671,7 @@ export const SurveyEditor = ({
         setLocalSurvey={setLocalSurveyNonNull}
         localSurvey={localSurvey}
         survey={survey}
+        persistedSurvey={persistedSurvey}
         activeId={activeView}
         setActiveId={setActiveView}
         onIssuesFound={reportIssues}

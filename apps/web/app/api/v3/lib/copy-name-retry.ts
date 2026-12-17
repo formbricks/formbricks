@@ -1,5 +1,5 @@
 import "server-only";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
+import { isUniqueConstraintError } from "@formbricks/database/errors";
 
 /** How often a generated "(copy)" name is retried when a concurrent copy took it first. */
 export const MAX_COPY_NAME_ATTEMPTS = 3;
