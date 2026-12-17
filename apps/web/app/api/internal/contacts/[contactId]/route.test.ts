@@ -197,10 +197,13 @@ describe("the contact write gate, shared by every route", () => {
   });
 
   test("answers 429 when the workspace's write budget is spent", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
       if (config.namespace === rateLimitConfigs.actions.stateMutation.namespace) {
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60);
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60)
+        );
       }
+      return Promise.resolve();
     });
 
     expect((await remove()).status).toBe(429);
@@ -367,8 +370,8 @@ describe("POST /api/internal/contacts/{contactId}/personal-links", () => {
 
   // ENG-3282: a personal link writes responses into the survey.
   test("mints no link for a survey the caller can't write", async () => {
-    mocks.can.mockImplementation(
-      async (_actor, _action, resource: { type: string }) => resource.type !== "survey"
+    mocks.can.mockImplementation((_actor, _action, resource: { type: string }) =>
+      Promise.resolve(resource.type !== "survey")
     );
 
     const response = await createLink();

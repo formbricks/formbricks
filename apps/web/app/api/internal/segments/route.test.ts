@@ -104,7 +104,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
 // A filter change runs its recursion re-check and the write in one transaction (ENG-7746).
 const FILTER_TX = vi.hoisted(() => ({ tx: "filter-edit" }));
 vi.mock("@formbricks/database", () => ({
-  prisma: { $transaction: vi.fn(async (run: (tx: unknown) => unknown) => run(FILTER_TX)) },
+  prisma: { $transaction: vi.fn((run: (tx: unknown) => unknown) => Promise.try(run, FILTER_TX)) },
 }));
 vi.mock("@/modules/ee/contacts/segments/lib/helper", () => ({
   assertAddedSegmentSurveyFiltersVisible: mocks.assertAddedSegmentSurveyFiltersVisible,
@@ -257,8 +257,8 @@ const operationLimits = () =>
     .map(([config, identifier]) => [config.namespace, identifier]);
 /** Workspace checks pass; the survey-level one answers `surveyAllowed`. */
 const actAs = (surveyAllowed: boolean) =>
-  mocks.can.mockImplementation(
-    async (_actor, _action, resource: { type: string }) => resource.type !== "survey" || surveyAllowed
+  mocks.can.mockImplementation((_actor, _action, resource: { type: string }) =>
+    Promise.resolve(resource.type !== "survey" || surveyAllowed)
   );
 
 beforeEach(() => {
@@ -283,7 +283,7 @@ beforeEach(() => {
   mocks.getSurveyIdsTargetedThroughNesting.mockResolvedValue([]);
   mocks.getUserVisibleSurveyWhere.mockResolvedValue(visibleWhere);
   mocks.resolveSurveyActorContext.mockResolvedValue(memberActor);
-  mocks.restoreHiddenSegmentSurveyIds.mockImplementation(async (filters: unknown) => filters);
+  mocks.restoreHiddenSegmentSurveyIds.mockImplementation((filters: unknown) => Promise.resolve(filters));
   mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment());
   mocks.getPrivateSegmentFilters.mockResolvedValue(undefined);
   mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValue(false);
@@ -387,10 +387,13 @@ describe("the segment write gate, shared by every write", () => {
   });
 
   test("answers 429 when the workspace's write budget is spent", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
       if (config.namespace === rateLimitConfigs.actions.stateMutation.namespace) {
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60);
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60)
+        );
       }
+      return Promise.resolve();
     });
 
     expect((await create(createBody())).status).toBe(429);
@@ -595,7 +598,9 @@ describe("POST /api/internal/segments", () => {
 
   test("answers the uniform 403, not the workspace comparison, to a caller who can't write to the survey", async () => {
     mocks.getWorkspaceIdFromSurveyId.mockResolvedValue(OTHER_WORKSPACE_ID);
-    mocks.can.mockImplementation(async (_actor: unknown, action: string) => action !== "survey.write");
+    mocks.can.mockImplementation((_actor: unknown, action: string) =>
+      Promise.resolve(action !== "survey.write")
+    );
 
     const response = await create(createBody({ surveyId: SURVEY_ID }));
 
@@ -830,11 +835,11 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
   test("re-checks the surveys of nesting segments in the write's transaction, after its locks", async () => {
     mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ filters: [] }));
     // Before the locks no segment nesting this one has a survey; under them SURVEY_2_ID is attached.
-    mocks.getSurveyIdsTargetedThroughNesting.mockImplementation(async (_id: string, client?: unknown) =>
-      client === FILTER_TX ? [SURVEY_2_ID] : []
+    mocks.getSurveyIdsTargetedThroughNesting.mockImplementation((_id: string, client?: unknown) =>
+      Promise.resolve(client === FILTER_TX ? [SURVEY_2_ID] : [])
     );
-    mocks.getExistingWorkspaceSurveyIds.mockImplementation(
-      async (_workspaceId: string, surveyIds: string[]) => new Set(surveyIds.filter((id) => id === SURVEY_ID))
+    mocks.getExistingWorkspaceSurveyIds.mockImplementation((_workspaceId: string, surveyIds: string[]) =>
+      Promise.resolve(new Set(surveyIds.filter((id) => id === SURVEY_ID)))
     );
 
     const response = await update({ filters: FILTERS });

@@ -313,6 +313,12 @@ export default defineConfig(
             },
           },
           {
+            // Internal API tests (ENG-7999). The 48 sites in surveys/ are still to do.
+            files: TEST_FILES.map((glob) => `app/api/internal/${glob}`),
+            excludeFiles: ["app/api/internal/surveys/**"],
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
             // ENG-7970). A site where the wider fallback is meant keeps `||` with an inline disable and its
             // reason. modules/survey (ENG-8248) is still to do; the last piece removes the "off" above and these
