@@ -13,7 +13,7 @@ interface CssSelectorProps {
 }
 
 export const CssSelector = ({ form, disabled }: Readonly<CssSelectorProps>) => {
-  const { watch, control } = form;
+  const { control } = form;
   const { t } = useTranslation();
   return (
     <FormField
@@ -25,7 +25,7 @@ export const CssSelector = ({ form, disabled }: Readonly<CssSelectorProps>) => {
             <AdvancedOptionToggle
               disabled={disabled}
               htmlId="CssSelector"
-              isChecked={watch("noCodeConfig.elementSelector.cssSelector") !== undefined}
+              isChecked={field.value !== undefined}
               onToggle={(checked) => {
                 field.onChange(checked ? "" : undefined);
               }}

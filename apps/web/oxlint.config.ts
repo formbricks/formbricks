@@ -217,10 +217,13 @@ export default defineConfig(
           // carries an inline disable with its reason.
           "react/set-state-in-effect": "error",
 
-          // Off (ENG-7401). It reports a component the React Compiler skips; the compiler leaves that
-          // component unoptimized, so it flags no defect. Its 28 sites are react-hook-form's `watch()`
-          // and TanStack Table's `useReactTable`, both used on purpose. A disable comment at each site
-          // would carry the same reason 28 times.
+          // Off (ENG-7401). It reports a component the React Compiler skips: the one that calls `useForm`
+          // or `useReactTable` itself, which the compiler leaves unoptimized. Its 28 sites are used on
+          // purpose, and a disable comment at each would carry the same reason 28 times.
+          // The rule does not cover a child that receives `form` or `table` as a prop or through
+          // `useFormContext`: the compiler does compile it, and caches what it reads from that object,
+          // whose identity never changes. Such a child reads form values with `useWatch`, and a table
+          // child starts with the `"use no memo"` directive.
           "react/incompatible-library": "off",
 
           // On in every other workspace. apps/web's source turns it on in an override below (ENG-7868); its

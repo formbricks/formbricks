@@ -23,7 +23,8 @@ export const replayValueTypedBeforeHydration = (field: TTypedField, value: TFiel
   if (typeof value !== "string" && typeof value !== "number") return;
   if (field.disabled || field.readOnly || field.type === "file") return;
   const typed = field.value;
-  if (typed === shownValue(field, value)) return;
+  // Nothing was typed in the common case; only then build a probe field to compare what the browser shows.
+  if (typed === String(value) || typed === shownValue(field, value)) return;
   // React compares the field against the last value it saw, which the field's own `value` setter records.
   // Record the rendered value, then write the typed one past React through the prototype's setter, so
   // the input event reads as a change.

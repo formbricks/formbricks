@@ -13,7 +13,7 @@ interface InnerHtmlSelectorProps {
 }
 
 export const InnerHtmlSelector = ({ form, disabled }: InnerHtmlSelectorProps) => {
-  const { watch, control } = form;
+  const { control } = form;
   const { t } = useTranslation();
   return (
     <FormField
@@ -25,7 +25,7 @@ export const InnerHtmlSelector = ({ form, disabled }: InnerHtmlSelectorProps) =>
             <AdvancedOptionToggle
               disabled={disabled}
               htmlId="InnerText"
-              isChecked={watch("noCodeConfig.elementSelector.innerHtml") !== undefined}
+              isChecked={field.value !== undefined}
               onToggle={(checked) => {
                 field.onChange(checked ? "" : undefined);
               }}
