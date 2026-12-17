@@ -86,16 +86,19 @@ const createNotShownLookup = (survey: TSurvey): TNotShownLookup => {
 /**
  * Option bases (ENG-6937): adds one answered respondent (one in an element's base) to `counts`, the
  * number not shown each option, matrix row or matrix column, by id. Read from the response's record; a
- * response without one (`null`, from before 6.2) saw every option, as results read it today.
+ * response without one (`null`, from before 6.2) saw every option, as results read it today. Only ids
+ * in `knownIds` (the element's options or rows today) are counted, so ids in stored records cannot
+ * grow `counts` past the survey's own size.
  */
 const addOptionsNotShown = (
   counts: Record<string, number>,
+  knownIds: ReadonlySet<string>,
   response: TSurveySummaryResponse,
   recordKey: TNotShownRecordKey,
   elementId: string
 ): void => {
   for (const optionId of new Set(getNotShownIds(response.notShown, recordKey, elementId))) {
-    counts[optionId] = (counts[optionId] ?? 0) + 1;
+    if (knownIds.has(optionId)) counts[optionId] = (counts[optionId] ?? 0) + 1;
   }
 };
 
@@ -394,7 +397,9 @@ const createNumericScaleCounter = (elementId: string, range: number) => {
       const answer = response.data[elementId];
       if (typeof answer === "number") {
         totalResponseCount++;
-        choiceCountMap[answer]++;
+        // A score outside today's scale (the range was shortened, or a bad write) still counts in the
+        // total and average, as before, but gets no bucket: only 1..range are kept.
+        if (Object.hasOwn(choiceCountMap, answer)) choiceCountMap[answer]++;
         totalRating += answer;
       } else if (response.ttc && response.ttc[elementId] > 0) {
         dismissed++;
@@ -467,6 +472,7 @@ const createMultipleChoiceAccumulator = (
   let totalResponseCount = 0;
   let unmappedCount = 0;
   const notShownCounts: Record<string, number> = {};
+  const choiceIds = new Set(element.choices.map((choice) => choice.id));
 
   return {
     add: (response) => {
@@ -495,7 +501,7 @@ const createMultipleChoiceAccumulator = (
       if (hasValidAnswer) {
         totalResponseCount++;
         // ENG-6937: each option's base is who answered less who wasn't shown it.
-        addOptionsNotShown(notShownCounts, response, "options", element.id);
+        addOptionsNotShown(notShownCounts, choiceIds, response, "options", element.id);
       }
     },
     finish: () => {
@@ -552,17 +558,19 @@ const createPictureSelectionAccumulator = (
   let totalResponseCount = 0;
   let totalSelectionCount = 0;
   const notShownCounts: Record<string, number> = {};
+  const choiceIds = new Set(element.choices.map((choice) => choice.id));
 
   return {
     add: (response) => {
       const answer = response.data[element.id];
       if (Array.isArray(answer)) {
         totalResponseCount++;
-        addOptionsNotShown(notShownCounts, response, "options", element.id);
+        addOptionsNotShown(notShownCounts, choiceIds, response, "options", element.id);
         answer.forEach((value) => {
           if (wasOptionNotShown(response, "options", element.id, value)) return;
           totalSelectionCount++;
-          choiceCountMap[value]++;
+          // A pick of a choice since deleted still counts as a selection, but gets no bucket.
+          if (choiceIds.has(value)) choiceCountMap[value]++;
         });
       }
     },
@@ -631,7 +639,8 @@ const createNPSAccumulator = (
       const value = response.data[element.id];
       if (typeof value === "number") {
         data.total++;
-        scoreCountMap[value]++;
+        // A score outside 0..10 still counts in the total and its group, as before, but gets no bucket.
+        if (Object.hasOwn(scoreCountMap, value)) scoreCountMap[value]++;
         if (value >= 9) {
           data.promoters++;
         } else if (value >= 7) {
@@ -929,6 +938,7 @@ const createMatrixAccumulator = (
   let totalResponseCount = 0;
   let unmappedCount = 0;
   const rowsNotShown: Record<string, number> = {};
+  const rowIds = new Set(element.rows.map((row) => row.id));
 
   return {
     add: (response) => {
@@ -936,7 +946,7 @@ const createMatrixAccumulator = (
       if (!answer) return;
       totalResponseCount++;
       // ENG-6937: a row shown to fewer than everyone who answered says so.
-      addOptionsNotShown(rowsNotShown, response, "rows", element.id);
+      addOptionsNotShown(rowsNotShown, rowIds, response, "rows", element.id);
       if (typeof answer !== "object" || Array.isArray(answer)) return;
       const languageCode = getLanguageCode(survey.languages, response.language);
       unmappedCount += countMatrixCells(element, response, answer, languageCode, counts);
@@ -1045,6 +1055,7 @@ const createRankingAccumulator = (
   const otherValues =
     createSampleList<NonNullable<TSurveyElementSummaryRanking["choices"][number]["others"]>[number]>();
   const notShownCounts: Record<string, number> = {};
+  const choiceIds = new Set(element.choices.map((choice) => choice.id));
 
   return {
     add: (response) => {
@@ -1053,7 +1064,7 @@ const createRankingAccumulator = (
       const languageCode = getLanguageCode(survey.languages, response.language);
       totalResponseCount++;
       // ENG-6937: an option shown to fewer than everyone who ranked says so.
-      addOptionsNotShown(notShownCounts, response, "options", element.id);
+      addOptionsNotShown(notShownCounts, choiceIds, response, "options", element.id);
       answer.forEach((value: unknown, index) => {
         if (typeof value !== "string") return;
         const ranking = index + 1; // Calculate ranking based on index

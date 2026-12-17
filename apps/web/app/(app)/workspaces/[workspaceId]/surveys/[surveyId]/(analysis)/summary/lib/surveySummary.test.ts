@@ -5470,6 +5470,69 @@ describe("CES question type tests", () => {
   });
 });
 
+describe("scores outside the scale (ENG-3754)", () => {
+  const scoreResponses = (elementId: string, scores: number[]): TSummaryResponse[] =>
+    scores.map((score, i) => ({
+      id: `response-${i}`,
+      data: { [elementId]: score },
+      updatedAt: new Date(),
+      contact: null,
+      contactAttributes: {},
+      language: null,
+      ttc: {},
+      finished: true,
+    }));
+  const surveyOf = (element: Record<string, unknown>) =>
+    ({
+      id: "survey-1",
+      blocks: [{ id: "block1", name: "Block 1", elements: [element] }],
+      questions: [],
+      languages: [],
+      welcomeCard: { enabled: false },
+    }) as unknown as TSurvey;
+
+  test("an NPS score outside 0-10 counts in the total but adds no bucket", async () => {
+    const survey = surveyOf({ id: "nps", type: TSurveyElementTypeEnum.NPS, headline: { default: "NPS" } });
+    const outOfRange = Array.from({ length: 50 }, (_, i) => 11 + i);
+
+    const summary = await getElementSummary(
+      survey,
+      getElementsFromBlocks(survey.blocks),
+      scoreResponses("nps", [10, ...outOfRange]),
+      []
+    );
+
+    const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
+    expect(entry.choices.map((choice) => choice.rating)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(entry.choices.every((choice) => Number.isFinite(choice.count))).toBe(true);
+    expect(entry.total).toBe(51);
+    expect(entry.promoters.count).toBe(51);
+  });
+
+  test("a rating outside 1-range counts in the average but adds no bucket", async () => {
+    const survey = surveyOf({
+      id: "rating",
+      type: TSurveyElementTypeEnum.Rating,
+      headline: { default: "Rating" },
+      range: 5,
+      scale: "number",
+    });
+
+    const summary = await getElementSummary(
+      survey,
+      getElementsFromBlocks(survey.blocks),
+      scoreResponses("rating", [5, 9, 2.5]),
+      []
+    );
+
+    const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Rating);
+    expect(entry.choices.map((choice) => choice.rating)).toEqual([1, 2, 3, 4, 5]);
+    expect(entry.choices.find((choice) => choice.rating === 5)?.count).toBe(1);
+    expect(entry.responseCount).toBe(3);
+    expect(entry.average).toBe(5.5);
+  });
+});
+
 describe("not shown (ENG-6936)", () => {
   const ids = SURVEY_FLOW_FIXTURE_IDS;
   const survey = surveyFlowFixture;
