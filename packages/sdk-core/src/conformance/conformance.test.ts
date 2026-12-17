@@ -149,6 +149,11 @@ describe("start.preferredLanguages", () => {
     expect(checkPreferredLanguages({ type: "start", preferredLanguages })).toMatchObject({ ok: true });
   });
 
+  test("reports only the count of a passing list, not the languages", () => {
+    const result = checkPreferredLanguages({ type: "start", preferredLanguages: ["fr-CH", "de-CH"] });
+    expect(result.details).toEqual({ count: 2 });
+  });
+
   test("passes when start leaves the field out", () => {
     expect(checkPreferredLanguages({ type: "start" })).toMatchObject({ ok: true });
   });

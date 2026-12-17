@@ -151,7 +151,7 @@ export const checkPreferredLanguages = (start: Record<string, unknown>): TCheckR
   const languages = start.preferredLanguages;
   if (!Array.isArray(languages)) {
     return fail(check, "start.preferredLanguages must be an array of language tags, or left out", {
-      preferredLanguages: languages,
+      type: typeof languages,
     });
   }
   if (languages.length === 0) {
@@ -167,7 +167,6 @@ export const checkPreferredLanguages = (start: Record<string, unknown>): TCheckR
   }
   if (invalid.length > 0) {
     return fail(check, "Every entry of start.preferredLanguages must be a BCP-47 tag Intl accepts", {
-      preferredLanguages: languages,
       invalid,
     });
   }
@@ -175,14 +174,11 @@ export const checkPreferredLanguages = (start: Record<string, unknown>): TCheckR
   if (duplicates.length > 0) {
     return fail(
       check,
-      `start.preferredLanguages lists ${[...new Set(duplicates)].join(", ")} more than once`,
-      {
-        preferredLanguages: languages,
-      }
+      `start.preferredLanguages lists ${[...new Set(duplicates)].join(", ")} more than once`
     );
   }
   return pass(check, "start.preferredLanguages is a list of distinct BCP-47 tags", {
-    preferredLanguages: languages,
+    count: languages.length,
   });
 };
 
