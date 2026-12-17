@@ -14,10 +14,15 @@ export default defineConfig(
       library,
       {
         rules: {
-          // Runtime-only env read: the ENG-2343 data migration derives the deployment's MCP resource
-          // identifier from WEBAPP_URL when it runs, which is not a build input, so declaring it in
-          // turbo.json would only add it to the build hash for nothing. Same reasoning as packages/logger.
-          "turbo/no-undeclared-env-vars": ["error", { allowList: ["WEBAPP_URL"] }],
+          // Runtime-only env reads: the ENG-2343 data migration derives the deployment's MCP resource
+          // identifier from WEBAPP_URL, the data migrations and contract-fixture seed read
+          // ENCRYPTION_KEY, and create-saml-database.ts reads SAML_DATABASE_URL when they run. None is
+          // a build input, so declaring them in turbo.json would only add them to a build hash for
+          // nothing. Same reasoning as packages/logger.
+          "turbo/no-undeclared-env-vars": [
+            "error",
+            { allowList: ["ENCRYPTION_KEY", "SAML_DATABASE_URL", "WEBAPP_URL"] },
+          ],
         },
         overrides: [
           {
