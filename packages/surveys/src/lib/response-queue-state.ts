@@ -146,19 +146,22 @@ export function prepareReplay(
   pendingIds: Iterable<number>
 ): ReplayEntry[] {
   const liveIds = new Set(pendingIds);
-  let previous: ReplayEntry | undefined;
+  // Pages from the current display can be interleaved with an older replay.
+  const unfinished: { live?: ReplayEntry; isolated?: ReplayEntry } = {};
 
   return entries.map((entry) => {
     const snapshot = entry.surveyStateSnapshot;
-    if ((entry.id !== undefined && liveIds.has(entry.id)) || belongsToLiveResponse(snapshot, live)) {
-      return { entry, state: live };
-    }
+    const chain =
+      (entry.id !== undefined && liveIds.has(entry.id)) || belongsToLiveResponse(snapshot, live)
+        ? "live"
+        : "isolated";
+    const previous = unfinished[chain];
 
-    // Link only pages of the same unfinished replay. Live entries never inherit a replay id.
     let state: SurveyState;
-    if (previous && previous.state.displayId === snapshot.displayId) {
+    if (chain === "live") {
+      state = live;
+    } else if (previous && previous.state.displayId === snapshot.displayId) {
       state = previous.state;
-      if (!snapshot.responseId) previous.nextPageId = entry.id;
     } else {
       state = new SurveyState(live.surveyId, {
         userId: snapshot.userId,
@@ -168,8 +171,10 @@ export function prepareReplay(
       });
       state.updateDisplayId(snapshot.displayId);
     }
+
+    if (previous?.state === state && !snapshot.responseId) previous.nextPageId = entry.id;
     const page = { entry, state };
-    previous = entry.responseUpdate.finished ? undefined : page;
+    unfinished[chain] = entry.responseUpdate.finished ? undefined : page;
     return page;
   });
 }

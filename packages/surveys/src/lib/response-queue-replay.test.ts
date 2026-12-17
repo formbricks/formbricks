@@ -20,7 +20,7 @@ const setupReplay = async (surveyId: string) => {
       surveyId,
       responseUpdate: { data: { page }, finished: page === 2 },
       surveyStateSnapshot: serializeSurveyState(previous),
-      createdAt: page,
+      createdAt: page * 2,
     });
   }
 
@@ -67,6 +67,49 @@ test("a rebuilt queue retries the second offline page against the first page's r
   expect(await getPendingResponsesStrict(surveyId)).toEqual([]);
   expect(live.responseId).toBeNull();
   expect(config.onResponseCreated).not.toHaveBeenCalled();
+});
+
+test("after a reload without progress, interleaved live and older pages retry their own responses", async () => {
+  const surveyId = "live-replay";
+  const { config, live, create, update } = await setupReplay(surveyId);
+  for (const page of [1, 2]) {
+    await addPendingResponse({
+      surveyId,
+      responseUpdate: { data: { livePage: page }, finished: page === 2 },
+      surveyStateSnapshot: serializeSurveyState(live),
+      createdAt: page * 2 - 1,
+    });
+  }
+  create.mockResolvedValueOnce(ok({ id: "live-response", quotaFull: false }));
+  update.mockResolvedValueOnce(err({ code: "internal_server_error", message: "Unavailable", status: 503 }));
+
+  expect(await new ResponseQueue(config, live).syncPersistedResponses()).toEqual({
+    success: false,
+    syncedCount: 2,
+  });
+  expect(live.responseId).toBe("live-response");
+  expect(await getPendingResponsesStrict(surveyId)).toMatchObject([
+    { responseUpdate: { data: { livePage: 2 } }, surveyStateSnapshot: { responseId: "live-response" } },
+    { responseUpdate: { data: { page: 2 } }, surveyStateSnapshot: { responseId: "old-response" } },
+  ]);
+
+  _syncLocks.clear();
+  const fresh = new SurveyState(surveyId);
+  expect(await new ResponseQueue(config, fresh).syncPersistedResponses()).toEqual({
+    success: true,
+    syncedCount: 2,
+  });
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(update).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({ responseId: "live-response", data: { livePage: 2 } })
+  );
+  expect(update).toHaveBeenNthCalledWith(
+    3,
+    expect.objectContaining({ responseId: "old-response", data: { page: 2 } })
+  );
+  expect(fresh.responseId).toBeNull();
+  expect(config.onResponseCreated).toHaveBeenCalledTimes(1);
 });
 
 test("an aborted write keeps both pages and retries the response id transfer before sending page two", async () => {
