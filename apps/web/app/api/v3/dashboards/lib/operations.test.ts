@@ -51,10 +51,10 @@ vi.mock("@/app/api/v3/lib/dashboards-access", () => ({
   refuseUnlessFeedbackDatasetAccess: vi.fn(),
   getDashboardReadSubject: vi.fn(() => null),
   getViewerAccessReader: vi.fn(() => null),
-  queueViewedAsAudit: vi.fn().mockResolvedValue(undefined),
+  queueViewedAsAudit: vi.fn(() => Promise.resolve(undefined)),
 }));
 vi.mock("./dashboard-read-access", () => ({
-  refuseUnlessDashboardOpenable: vi.fn().mockResolvedValue(null),
+  refuseUnlessDashboardOpenable: vi.fn(() => Promise.resolve(null)),
   getReadablePageIds: vi.fn((_access: unknown, pageIds: string[]) => Promise.resolve(new Set(pageIds))),
   createViewerDashboardListScope: vi.fn(),
   limitEmbeddedChartDashboards: vi.fn((_access: unknown, widgets: unknown[]) => Promise.resolve(widgets)),
@@ -78,7 +78,7 @@ vi.mock("./service", () => ({
 vi.mock("./replace-service", () => ({ replaceDashboardRow: vi.fn() }));
 vi.mock("./page-access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./page-access")>()),
-  canManageDashboardAccess: vi.fn().mockResolvedValue(false),
+  canManageDashboardAccess: vi.fn(() => Promise.resolve(false)),
 }));
 
 const WORKSPACE_ID = "clws000000000000000000001";

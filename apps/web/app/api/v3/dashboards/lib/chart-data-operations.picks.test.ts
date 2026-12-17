@@ -39,11 +39,11 @@ vi.mock("./service", () => ({
   keepChartsOnPages: <TRow>(row: TRow) => row,
 }));
 vi.mock("./dashboard-read-access", () => ({
-  refuseUnlessDashboardOpenable: vi.fn().mockResolvedValue(null),
+  refuseUnlessDashboardOpenable: vi.fn(() => Promise.resolve(null)),
   getReadablePageIdsCached: vi.fn(() => Promise.resolve(new Set(["page"]))),
 }));
 vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
-  getViewerAccessClaimForDataset: vi.fn().mockResolvedValue(null),
+  getViewerAccessClaimForDataset: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock("@/app/api/v3/lib/dashboards-access", () => ({
   requireDashboardsAccess: vi.fn(),
@@ -52,9 +52,9 @@ vi.mock("@/app/api/v3/lib/dashboards-access", () => ({
 }));
 vi.mock("@/app/api/v3/charts/lib/data-operations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/data-operations")>()),
-  applyChartQueryRateLimit: vi.fn().mockResolvedValue(null),
+  applyChartQueryRateLimit: vi.fn(() => Promise.resolve(null)),
   runV3ChartQuery: vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))),
-  getOrganizationReportingTimeZone: vi.fn().mockResolvedValue("UTC"),
+  getOrganizationReportingTimeZone: vi.fn(() => Promise.resolve("UTC")),
 }));
 vi.mock("@/modules/ee/analysis/dashboards/lib/dataset-fields", () => ({ getDatasetFieldMatcher: vi.fn() }));
 vi.mock("@formbricks/logger", () => ({

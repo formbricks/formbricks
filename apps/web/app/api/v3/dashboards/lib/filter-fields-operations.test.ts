@@ -18,11 +18,11 @@ vi.mock("./service", () => ({
   keepChartsOnPages: <TRow>(row: TRow) => row,
 }));
 vi.mock("./dashboard-read-access", () => ({
-  refuseUnlessDashboardOpenable: vi.fn().mockResolvedValue(null),
+  refuseUnlessDashboardOpenable: vi.fn(() => Promise.resolve(null)),
   getReadablePageIdsCached: vi.fn(() => Promise.resolve(new Set(["page"]))),
 }));
 vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
-  getViewerAccessClaimForDataset: vi.fn().mockResolvedValue(null),
+  getViewerAccessClaimForDataset: vi.fn(() => Promise.resolve(null)),
 }));
 
 vi.mock("./chart-data-operations", () => ({

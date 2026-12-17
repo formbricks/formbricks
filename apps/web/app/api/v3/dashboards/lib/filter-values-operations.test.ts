@@ -38,14 +38,14 @@ vi.mock("./dashboard-read-access", () => ({
   ),
 }));
 vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
-  getViewerAccessClaimForDataset: vi.fn().mockResolvedValue(null),
+  getViewerAccessClaimForDataset: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock("./chart-data-operations", () => ({
   authorizeDashboardRead: vi.fn(),
   refuseUnlessDashboardDatasetReadable: vi.fn(),
 }));
 vi.mock("@/app/api/v3/lib/operation-rate-limit", () => ({
-  applyV3OperationRateLimit: vi.fn().mockResolvedValue(null),
+  applyV3OperationRateLimit: vi.fn(() => Promise.resolve(null)),
   getV3RateLimitPrincipal: vi.fn(() => "clus000000000000000000001"),
   reserveV3OperationRateLimit: vi.fn(() => Promise.resolve({ settle: settleMock })),
 }));
@@ -54,10 +54,10 @@ vi.mock("@/app/api/v3/charts/lib/data-operations", async (importOriginal) => ({
   holdChartQuerySlot: vi.fn(async (_context: unknown, run: () => Promise<unknown>) => ({
     value: await run(),
   })),
-  getOrganizationReportingTimeZone: vi.fn().mockResolvedValue("UTC"),
+  getOrganizationReportingTimeZone: vi.fn(() => Promise.resolve("UTC")),
 }));
 vi.mock("@/lib/cache", () => ({ cache: { get: vi.fn(), set: vi.fn(), tryLock: vi.fn(), del: vi.fn() } }));
-const { settleMock } = vi.hoisted(() => ({ settleMock: vi.fn().mockResolvedValue(undefined) }));
+const { settleMock } = vi.hoisted(() => ({ settleMock: vi.fn(() => Promise.resolve(undefined)) }));
 vi.mock("@/modules/ee/analysis/api/lib/cube-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/analysis/api/lib/cube-client")>()),
   executeTenantScopedQuery: vi.fn(),
