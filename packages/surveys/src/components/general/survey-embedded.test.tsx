@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
+import { render } from "preact";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { TSurveyRendererLook } from "@formbricks/types/formbricks-surveys";
 import { renderSurveyInline } from "@/index";
@@ -55,10 +56,16 @@ const advance = async (headline: string): Promise<void> => {
   await waitFor(() => expect(screen.getAllByText(headline).length).toBeGreaterThan(0));
 };
 
+// The container a test mounted through `renderSurveyInline`, which testing-library's cleanup does not know.
+let inlineContainer: HTMLElement | null = null;
+
 afterEach(() => {
   cleanup();
-  document.head.innerHTML = "";
-  document.body.innerHTML = "";
+  if (inlineContainer) {
+    render(null, inlineContainer);
+    inlineContainer.remove();
+    inlineContainer = null;
+  }
 });
 
 describe("embedded survey", () => {
@@ -178,6 +185,19 @@ describe("embedded survey", () => {
     await waitFor(() => expect(cards()).toHaveLength(0));
   });
 
+  test("an error draws no panel of its own, while a survey that is not embedded keeps it (control)", async () => {
+    // Spam protection the host cannot provide: the survey shows its invalid-device error at once.
+    const blockedSurvey = interceptSurvey({ recaptcha: { enabled: true, threshold: 0.5 } });
+
+    renderSurvey(blockedSurvey, { embedded: true, isPreviewMode: false });
+    const embeddedError = await screen.findByRole("alert");
+    expect(embeddedError.className).not.toContain("bg-survey-bg");
+    cleanup();
+
+    renderSurvey(blockedSurvey, { isPreviewMode: false });
+    expect((await screen.findByRole("alert")).className).toContain("bg-survey-bg");
+  });
+
   test("is ignored by a modal survey, which is its own frame", async () => {
     renderSurvey(interceptSurvey(), { embedded: true, mode: "modal" });
     await screen.findAllByText(HEADLINES[0]);
@@ -217,6 +237,7 @@ describe("a look the caller passes", () => {
     const container = document.createElement("div");
     container.id = "popup-survey";
     document.body.appendChild(container);
+    inlineContainer = container;
     renderSurveyInline({
       survey: surveyOnItsOwnKit(),
       styling: { brandColor: { light: SURVEY_BRAND } },

@@ -127,6 +127,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
               questions={questions}
               onRetry={retryResponse}
               isRetrying={isRetrying}
+              embedded={embedded}
             />
           </>
         );
@@ -137,7 +138,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
         return (
           <>
             {renderErrorCloseRow()}
-            <ErrorComponent errorType={errorType} />
+            <ErrorComponent errorType={errorType} embedded={embedded} />
           </>
         );
     }
