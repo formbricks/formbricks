@@ -1045,6 +1045,8 @@
     "export_json": "Exportar JSON",
     "file_help": "A importação substitui o conteúdo deste editor. Salve para publicá-lo. A exportação baixa o último conteúdo salvo.",
     "graph_id": "ID do grafo de conhecimento",
+    "import_file_limit": "Este arquivo é grande demais para importar. Escolha um arquivo de até 1 MB.",
+    "import_invalid_content": "Este arquivo não é uma exportação de um grafo de conhecimento. Escolha um arquivo JSON exportado do Formbricks.",
     "import_json": "Importar JSON",
     "invalid_document": "Não é possível salvar este conteúdo. Remova caracteres incomuns ou reduza o texto.",
     "item_count": "{count, plural, one {# item} many {# itens} other {# itens}}",

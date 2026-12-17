@@ -1045,6 +1045,8 @@
     "export_json": "导出 JSON",
     "file_help": "导入会替换此编辑器中的内容，保存后即可发布。导出会下载上次保存的内容。",
     "graph_id": "知识图谱 ID",
+    "import_file_limit": "此文件过大，无法导入。请选择不超过 1 MB 的文件。",
+    "import_invalid_content": "此文件不是知识图谱导出文件。请选择从 Formbricks 导出的 JSON 文件。",
     "import_json": "导入 JSON",
     "invalid_document": "无法保存此内容。请移除特殊字符或缩短内容。",
     "item_count": "{count, plural, other {# 个条目}}",

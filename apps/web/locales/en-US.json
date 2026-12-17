@@ -1045,6 +1045,8 @@
     "export_json": "Export JSON",
     "file_help": "Import replaces the content in this editor. Save to publish it. Export downloads the last saved content.",
     "graph_id": "Knowledge Graph ID",
+    "import_file_limit": "This file is too large to import. Choose a file of 1 MB or less.",
+    "import_invalid_content": "This file isn’t a Knowledge Graph export. Choose a JSON file exported from Formbricks.",
     "import_json": "Import JSON",
     "invalid_document": "This content can’t be saved. Remove unusual characters or shorten it.",
     "item_count": "{count, plural, one {# item} other {# items}}",

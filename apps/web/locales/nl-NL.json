@@ -1045,6 +1045,8 @@
     "export_json": "JSON exporteren",
     "file_help": "Bij het importeren wordt de inhoud in deze editor vervangen. Sla de inhoud op om deze te publiceren. Bij het exporteren wordt de laatst opgeslagen inhoud gedownload.",
     "graph_id": "Kennisgraaf-ID",
+    "import_file_limit": "Dit bestand is te groot om te importeren. Kies een bestand van maximaal 1 MB.",
+    "import_invalid_content": "Dit bestand is geen export van een kennisgraaf. Kies een JSON-bestand dat uit Formbricks is geëxporteerd.",
     "import_json": "JSON importeren",
     "invalid_document": "Deze inhoud kan niet worden opgeslagen. Verwijder ongebruikelijke tekens of kort de inhoud in.",
     "item_count": "{count, plural, one {# item} other {# items}}",

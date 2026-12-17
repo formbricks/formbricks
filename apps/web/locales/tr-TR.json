@@ -1045,6 +1045,8 @@
     "export_json": "JSON dışa aktar",
     "file_help": "İçe aktarma, bu düzenleyicideki içeriğin yerini alır. İçeriği yayımlamak için kaydet. Dışa aktarma, son kaydedilen içeriği indirir.",
     "graph_id": "Bilgi grafiği kimliği",
+    "import_file_limit": "Bu dosya içe aktarılamayacak kadar büyük. 1 MB veya daha küçük bir dosya seç.",
+    "import_invalid_content": "Bu dosya, dışa aktarılmış bir Bilgi Grafiği değil. Formbricks'ten dışa aktarılmış bir JSON dosyası seç.",
     "import_json": "JSON içe aktar",
     "invalid_document": "Bu içerik kaydedilemiyor. Alışılmadık karakterleri kaldır veya içeriği kısalt.",
     "item_count": "{count, plural, one {# öğe} other {# öğe}}",
