@@ -2,7 +2,7 @@ import { ZOrganizationRole } from "@formbricks/types/memberships";
 import {
   type TAssignableRolesContext,
   getAssignableOrganizationRoles,
-} from "@/modules/ee/role-management/lib/assignable-roles";
+} from "@/lib/membership/assignable-roles";
 
 /**
  * The organization role a CSV cell names, lowercased, with spaces read as underscores so "Dashboard

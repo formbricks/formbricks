@@ -157,19 +157,3 @@ export const replaceTeamDashboardLimitsInTransaction = async (
     after: { teamId, limited, dashboardIds: [...ids].sort((a, b) => a.localeCompare(b)) },
   };
 };
-
-/**
- * Removes a team's dashboard limits in workspaces it loses its grant on, in the transaction that
- * removes the grant: a limit naming a dashboard the team no longer reaches would otherwise come back
- * if the grant is given again.
- */
-export const deleteTeamDashboardLimitsInWorkspaces = async (
-  tx: Prisma.TransactionClient,
-  teamId: string,
-  workspaceIds: readonly string[]
-): Promise<void> => {
-  if (workspaceIds.length === 0) return;
-  await tx.teamDashboard.deleteMany({
-    where: { teamId, dashboard: { workspaceId: { in: [...workspaceIds] } } },
-  });
-};

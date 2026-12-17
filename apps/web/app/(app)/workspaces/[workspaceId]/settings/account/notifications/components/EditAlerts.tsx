@@ -39,9 +39,9 @@ const getAlertColumns = ({
     id: "survey",
     header: t("common.survey"),
     headerClassName: "w-[45%]",
-    cellClassName: "font-medium text-slate-900",
+    cellClassName: "max-w-0 truncate font-medium text-slate-900",
     skeletonWidth: "w-48",
-    cell: (row) => row.surveyName,
+    cell: (row) => <span title={row.surveyName}>{row.surveyName}</span>,
   },
   {
     // A column of its own rather than a sub-line under the survey name: the surveys of an organization
