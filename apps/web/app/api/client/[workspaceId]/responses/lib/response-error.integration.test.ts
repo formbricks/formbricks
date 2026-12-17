@@ -15,7 +15,7 @@ import { handleClientResponseCreateError } from "./response-error";
  * documented 409.
  *
  * The unit tests cannot catch this: they build the meta by hand. Only a genuine violation produces the
- * real shape, so this drives one. The raw shape itself is pinned in `prisma-constraint.integration.test.ts`;
+ * real shape, so this drives one. The raw shape itself is pinned in `prisma-error-shapes.integration.test.ts`;
  * this file asserts only the classification.
  */
 beforeEach(async () => {

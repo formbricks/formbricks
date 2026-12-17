@@ -1468,6 +1468,19 @@ describe("Response Utils", () => {
       expect(result.userAttributes).toContain("email");
     });
 
+    // ENG-3682: a multi-paragraph headline used to export as "First lineSecond line".
+    test("separates the paragraphs of an HTML headline with a space in the column header", () => {
+      const survey = structuredClone(mockSurvey) as TSurvey;
+      survey.blocks[0].elements[0].headline = { default: "<p>First line</p><p>Second line</p>" };
+
+      const result = extractSurveyDetails(survey, mockResponses as TResponse[]);
+
+      expect(result.elements[0]).toEqual([
+        "1. First line Second line",
+        "1. First line Second line - Option ID",
+      ]);
+    });
+
     // ENG-7858: a recalled question whose headline holds an incomplete recall token. Before the fix the
     // headline pass never returned.
     test("returns when a recalled question's headline holds an incomplete recall token", () => {

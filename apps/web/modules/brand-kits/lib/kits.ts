@@ -1,9 +1,9 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isForeignKeyConstraintError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { type BrandKitGetPayload, Prisma } from "@formbricks/database/prisma";
 import type { TCustomCssInput, TCustomCssStored, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import {
   classifyCustomCssChange,
   isSameStoredCustomCss,
@@ -640,7 +640,7 @@ export const deleteBrandKit = async (
       };
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+    if (isForeignKeyConstraintError(error)) {
       const usage = await readUsage(prisma, {
         organizationId,
         brandKitId,

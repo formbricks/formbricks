@@ -59,6 +59,9 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
           "src/prisma": resolve(__dirname, "src/prisma.ts"),
           "src/prisma-browser": resolve(__dirname, "src/prisma-browser.ts"),
           "src/prisma-adapter": resolve(__dirname, "src/prisma-adapter.ts"),
+          // Imports the `src/prisma` entry rather than bundling its own copy: every `instanceof` guard
+          // here is only sound while the whole monorepo shares one Prisma error class.
+          "src/errors": resolve(__dirname, "src/errors.ts"),
           "scripts/apply-migrations": resolve(__dirname, "src/scripts/apply-migrations.ts"),
           "scripts/create-saml-database": resolve(__dirname, "src/scripts/create-saml-database.ts"),
           "scripts/upgrade-session": resolve(__dirname, "src/scripts/upgrade-session.ts"),
@@ -110,6 +113,10 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
           "src/prisma.ts",
           "src/prisma-browser.ts",
           "src/prisma-adapter.ts",
+          "src/errors.ts",
+          // The declarations of `errors` import this enum; without it `dist/src/errors.d.ts` points at a file
+          // that is not there, and a consumer's `skipLibCheck` turns `PrismaErrorType` into `any`.
+          "types/error.ts",
           ...generatedPrismaTsFiles,
         ],
         entryRoot: ".",

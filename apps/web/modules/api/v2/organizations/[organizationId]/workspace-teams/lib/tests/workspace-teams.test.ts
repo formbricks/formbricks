@@ -28,7 +28,7 @@ vi.mock("@formbricks/database", () => ({
 vi.mock("@/lib/authzed/team-workspace", () => ({
   reconcileTeamWorkspaceRelationships: vi.fn(),
 }));
-vi.mock("@/modules/ee/dashboard-access/lib/team-dashboard-limits", () => ({
+vi.mock("@/lib/teams/team-dashboard-limits", () => ({
   deleteTeamDashboardLimitsInWorkspaces: vi.fn(),
 }));
 
