@@ -49,9 +49,9 @@ describe("ContactSurveyPage single-use response handoff", () => {
         finished: false,
         data: { answer: "private answer" },
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
-      } as never)
+      })
     );
-    vi.mocked(getExistingContactResponse).mockReturnValue(() => Promise.resolve());
+    vi.mocked(getExistingContactResponse).mockReturnValue(() => Promise.resolve(undefined));
     vi.mocked(getServableLinkSurvey).mockResolvedValue({
       id: "survey-1",
       status: "inProgress",

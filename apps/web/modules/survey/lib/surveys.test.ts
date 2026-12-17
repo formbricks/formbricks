@@ -156,8 +156,8 @@ describe("deleteSurvey", () => {
   }: { deleted?: object; locked?: boolean; marked?: boolean } = {}) => {
     const tx = {
       $queryRaw: vi.fn((strings: TemplateStringsArray) => {
-        if (isResponseDelete(strings)) return Promise.resolve(lateResponses);
-        return Promise.resolve(locked ? [{ workspaceId, organizationId }] : []);
+        const lockedRows = locked ? [{ workspaceId, organizationId }] : [];
+        return Promise.resolve(isResponseDelete(strings) ? lateResponses : lockedRows);
       }),
       survey: {
         findFirst: vi.fn().mockResolvedValue(marked ? { id: surveyId } : null),
