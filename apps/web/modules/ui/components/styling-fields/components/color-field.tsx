@@ -1,7 +1,10 @@
 "use client";
 
+import { useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { BRAND_PRESERVED_COLOR_KEYS } from "@formbricks/types/dark-palette";
+import type { TSurveyStyling } from "@formbricks/types/surveys/types";
+import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import {
   getAppearanceFieldName,
@@ -93,7 +96,10 @@ const FormColorField = ({
   const isDark = fieldName !== name;
   // The brand color has one value for both appearances; the Dark tab edits it and says so.
   const isShared = appearance === "dark" && isSharedColorField(name);
-  const darkDisplayColor = isDark ? getDarkDisplayColor(form.watch(), name) : undefined;
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  // useWatch types its whole-form value as deep-partial; it holds the form's full values, as watch() did.
+  const styling = useWatch({ control: form.control }) as TWorkspaceStyling | TSurveyStyling;
+  const darkDisplayColor = isDark ? getDarkDisplayColor(styling, name) : undefined;
   // Brand colors keep their light value in dark unless overridden (D12); everything else derives.
   const isBrandColor = (BRAND_PRESERVED_COLOR_KEYS as readonly string[]).includes(getColorKey(name) ?? "");
   const attention = useColorFieldAttention(getColorKey(name));
