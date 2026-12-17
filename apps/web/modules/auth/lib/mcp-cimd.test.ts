@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { MIN_DOCUMENT_FRESHNESS_SECONDS } from "./mcp-cimd-freshness";
 import {
   CHATGPT_DOCUMENT,
   CHATGPT_DOCUMENT_URL,
@@ -46,6 +47,7 @@ vi.mock("@/lib/env", () => ({
 
 const CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 const CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+const VSCODE_CALLBACK = "https://vscode.dev/redirect";
 
 type TAuth = ReturnType<typeof createAuthInstance>;
 
@@ -454,20 +456,25 @@ describe("how the document is fetched", () => {
     );
     expect(reachesLogin(declared.result)).toBe(false);
 
-    // No content-length: the plugin has to stop reading by itself.
-    const streamed = await authorizeWithResponse(
-      new Response(
+    // No content-length: the plugin has to stop reading by itself. The body is the valid document padded
+    // with JSON whitespace, so only the size can refuse it; the same padding under 5 KB is accepted.
+    const streamPaddedDocument = (paddingBytes: number) => {
+      const body = `{${" ".repeat(paddingBytes)}${JSON.stringify(CLAUDE_DOCUMENT).slice(1)}`;
+      const bytes = new TextEncoder().encode(body);
+      return new Response(
         new ReadableStream({
           start(controller) {
-            const chunk = new TextEncoder().encode(`{"client_id":"${"a".repeat(1024)}`);
-            for (let i = 0; i < 100; i++) controller.enqueue(chunk);
+            for (let offset = 0; offset < bytes.length; offset += 512) {
+              controller.enqueue(bytes.slice(offset, offset + 512));
+            }
             controller.close();
           },
         }),
         { status: 200, headers: { "content-type": "application/json" } }
-      )
-    );
-    expect(reachesLogin(streamed.result)).toBe(false);
+      );
+    };
+    expect(reachesLogin((await authorizeWithResponse(streamPaddedDocument(6000))).result)).toBe(false);
+    expect(reachesLogin((await authorizeWithResponse(streamPaddedDocument(4000))).result)).toBe(true);
   });
 
   test("refuses a body that is not JSON, or JSON that is not an object", async () => {
@@ -477,24 +484,32 @@ describe("how the document is fetched", () => {
     }
   });
 
-  test("gives up on a document that never arrives, after 5 s", async () => {
+  test("gives up on a document that never arrives, by aborting the request at 5 s", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
+      let aborted = false;
       const transport = createDocumentTransport({
-        [CLAUDE_DOCUMENT_URL]: ({ url }) =>
+        // Never answers: like the real transport, only the plugin's abort signal ends the request.
+        [CLAUDE_DOCUMENT_URL]: ({ signal }) =>
           new Promise<Response>((_resolve, reject) => {
-            // Mirrors the real transport: the plugin's abort signal is what ends the request.
-            void url;
-            setTimeout(() => reject(new Error("never resolved")), 60_000);
+            signal?.addEventListener("abort", () => {
+              aborted = true;
+              reject(new Error("aborted by the plugin's deadline"));
+            });
           }),
       });
       const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
 
-      const pending = authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
-      await vi.advanceTimersByTimeAsync(61_000);
-      const result = await pending;
-
-      expect(reachesLogin(result)).toBe(false);
+      let settled = false;
+      const pending = authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK).finally(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(4_900);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(aborted).toBe(true);
+      expect(settled).toBe(true);
+      expect(reachesLogin(await pending)).toBe(false);
     } finally {
       vi.useRealTimers();
     }
@@ -596,18 +611,38 @@ describe("caching and revalidation", () => {
     );
   });
 
-  test("no-store means every authorization reads the document again", async () => {
+  test("a no-store document is still reused for five minutes, then read again", async () => {
     const transport = createDocumentTransport({
-      [CLAUDE_DOCUMENT_URL]: () =>
-        jsonResponse(CLAUDE_DOCUMENT, { headers: { "cache-control": "no-store" } }),
+      [VSCODE_DOCUMENT_URL]: () =>
+        jsonResponse(VSCODE_DOCUMENT, { headers: { "cache-control": "no-store,no-cache,max-age=0" } }),
     });
     const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
 
-    await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
-    vi.setSystemTime(new Date("2026-12-16T12:00:05Z"));
-    await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+    await authorizeAnonymously(auth, VSCODE_DOCUMENT_URL, VSCODE_CALLBACK);
+    vi.setSystemTime(new Date("2026-12-16T12:04:59Z"));
+    await authorizeAnonymously(auth, VSCODE_DOCUMENT_URL, VSCODE_CALLBACK);
+    expect(transport.calls).toHaveLength(1);
 
+    vi.setSystemTime(new Date("2026-12-16T12:05:01Z"));
+    await authorizeAnonymously(auth, VSCODE_DOCUMENT_URL, VSCODE_CALLBACK);
     expect(transport.calls).toHaveLength(2);
+  });
+
+  test("anonymous requests naming a listed no-store document can't spend its origin's fetch budget", async () => {
+    const transport = createDocumentTransport({
+      [VSCODE_DOCUMENT_URL]: () =>
+        jsonResponse(VSCODE_DOCUMENT, { headers: { "cache-control": "no-store,no-cache,max-age=0" } }),
+    });
+    const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
+
+    // More than the plugin's 30 fetches a minute per origin, all inside one minute.
+    for (let i = 0; i < 40; i++) {
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 16, 12, 0, 0, i * 1_000)));
+      await authorizeAnonymously(auth, VSCODE_DOCUMENT_URL, VSCODE_CALLBACK);
+    }
+
+    expect(transport.calls).toHaveLength(1);
+    expect(reachesLogin(await authorizeAnonymously(auth, VSCODE_DOCUMENT_URL, VSCODE_CALLBACK))).toBe(true);
   });
 
   test("a vendor outage fails closed: nothing is served from a stale copy", async () => {
@@ -767,8 +802,8 @@ describe("consent → token with PKCE and the MCP audience", () => {
   });
 
   test("a refresh re-reads the document, and fails closed while the vendor is down", async () => {
-    // no-store (what vscode.dev sends) makes every use of the client re-read the document, so the refresh
-    // below exercises the same resolve path a cache expiry would.
+    // The refresh comes after the five-minute floor, so it takes the same resolve path as any expired
+    // document: it re-reads the document, and with the vendor down it fails closed.
     let published = true;
     const transport = createDocumentTransport({
       [CLAUDE_DOCUMENT_URL]: () =>
@@ -785,9 +820,7 @@ describe("consent → token with PKCE and the MCP audience", () => {
 
     published = false;
     vi.useFakeTimers({ toFake: ["Date"] });
-    // A no-store document is read again on every call; the clock moves only so the refresh is not the
-    // same instant as the connect.
-    vi.setSystemTime(Date.now() + 5_000);
+    vi.setSystemTime(Date.now() + (MIN_DOCUMENT_FRESHNESS_SECONDS + 1) * 1_000);
     try {
       const refreshed = await tokenRequest(auth, {
         grant_type: "refresh_token",

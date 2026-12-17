@@ -1,0 +1,98 @@
+import { describe, expect, test } from "vitest";
+import { MIN_DOCUMENT_FRESHNESS_SECONDS, withMinimumDocumentFreshness } from "./mcp-cimd-freshness";
+
+const FLOOR = `max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS}`;
+const URL_ = "https://vscode.dev/oauth/client-metadata.json";
+
+const through = async (response: Response) => {
+  const wrapped = withMinimumDocumentFreshness(async () => response);
+  return wrapped(URL_, {});
+};
+
+const respond = (headers: Record<string, string>, status = 200) =>
+  new Response(status === 304 ? null : '{"client_id":"x"}', {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
+
+describe("withMinimumDocumentFreshness", () => {
+  test.each([
+    ["no-store,no-cache,max-age=0", {}],
+    ["no-cache", {}],
+    ["private, max-age=3600", {}],
+    ["max-age=60", {}],
+    ["s-maxage=60, max-age=3600", {}],
+    ["max-age=600", { age: "400" }],
+    ["max-age=600, max-age=600", {}],
+    ["max-age=abc", {}],
+    [", , max-age=60", {}],
+    ["max-age=3600", { date: new Date(Date.now() - 3_400_000).toUTCString() }],
+    ["max-age=3600", { vary: "*" }],
+  ])("raises %s %j to the floor", async (cacheControl, extra: Record<string, string>) => {
+    const result = await through(respond({ "cache-control": cacheControl, ...extra }));
+
+    expect(result.headers.get("cache-control")).toBe(FLOOR);
+    expect(result.headers.get("age")).toBeNull();
+    expect(result.headers.get("date")).toBeNull();
+    expect(result.headers.get("vary")).toBeNull();
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({ client_id: "x" });
+  });
+
+  test("raises a response with only an Expires header, which the plugin would otherwise honour", async () => {
+    const result = await through(respond({ expires: "Mon, 01 Jan 2024 00:00:00 GMT" }));
+
+    expect(result.headers.get("cache-control")).toBe(FLOOR);
+    expect(result.headers.get("expires")).toBeNull();
+  });
+
+  test.each([
+    [{ "cache-control": `public, ${FLOOR}` }],
+    [{ "cache-control": "max-age=3600", age: "100" }],
+    [{ "cache-control": "max-age=3600", date: new Date().toUTCString() }],
+    [{ "cache-control": "s-maxage=600, max-age=0" }],
+    [{ "cache-control": "public" }],
+    [{}],
+  ])("leaves %j as it is: already fresh for the floor", async (headers: Record<string, string>) => {
+    const response = respond({ ...headers, etag: '"v1"' });
+
+    const result = await through(response);
+
+    expect(result).toBe(response);
+  });
+
+  test("raises a 304 without giving it a body", async () => {
+    const result = await through(respond({ "cache-control": "no-cache", etag: '"v1"' }, 304));
+
+    expect(result.status).toBe(304);
+    expect(result.body).toBeNull();
+    expect(result.headers.get("cache-control")).toBe(FLOOR);
+    expect(result.headers.get("etag")).toBe('"v1"');
+  });
+
+  test.each([404, 500, 503])("never makes a %i cacheable", async (status) => {
+    const response = new Response("down", { status, headers: { "cache-control": "no-store" } });
+
+    expect(await through(response)).toBe(response);
+  });
+
+  test("passes a redirected response through, so the plugin still sees that it was redirected", async () => {
+    const response = respond({ "cache-control": "no-store" });
+    Object.defineProperty(response, "redirected", { value: true });
+
+    expect(await through(response)).toBe(response);
+  });
+
+  test("hands the request to the wrapped transport unchanged", async () => {
+    const seen: unknown[] = [];
+    const init = { headers: new Headers({ accept: "application/json" }), redirect: "manual" as const };
+    const wrapped = withMinimumDocumentFreshness(async (input, requestInit) => {
+      seen.push(input, requestInit);
+      return respond({});
+    });
+
+    await wrapped(URL_, init);
+
+    expect(seen).toEqual([URL_, init]);
+  });
+});

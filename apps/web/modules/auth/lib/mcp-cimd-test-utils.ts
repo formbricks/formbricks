@@ -58,7 +58,11 @@ export const VSCODE_DOCUMENT = {
 };
 
 /** What a document server answers for one URL. */
-export type TDocumentRoute = (request: { url: string; headers: Headers }) => Response | Promise<Response>;
+export type TDocumentRoute = (request: {
+  url: string;
+  headers: Headers;
+  signal: AbortSignal | null | undefined;
+}) => Response | Promise<Response>;
 
 const requestUrl = (input: RequestInfo | URL): string => {
   if (typeof input === "string") return input;
@@ -90,7 +94,7 @@ export const createDocumentTransport = (routes: Record<string, TDocumentRoute | 
     const route = routes[url];
     if (!route) return new Response("not found", { status: 404 });
     if (isDocumentRoute(route)) {
-      return route({ url, headers: new Headers(init?.headers) });
+      return route({ url, headers: new Headers(init?.headers), signal: init?.signal });
     }
     return jsonResponse(route);
   };

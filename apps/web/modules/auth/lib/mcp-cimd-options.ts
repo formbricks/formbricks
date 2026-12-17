@@ -4,6 +4,7 @@ import { extendOAuthProvider } from "@better-auth/oauth-provider";
 import type { BetterAuthPlugin } from "better-auth";
 import { logger } from "@formbricks/logger";
 import { isCimdClientIdAllowed } from "./mcp-cimd-client-policy";
+import { withMinimumDocumentFreshness } from "./mcp-cimd-freshness";
 import { describeUrlForLog } from "./mcp-exact-allowlist";
 
 type TFetchClientMetadataResource = CimdOptions["fetchClientMetadataResource"];
@@ -23,7 +24,9 @@ type TFetchClientMetadataResource = CimdOptions["fetchClientMetadataResource"];
  * bounded in-memory cache that honours `Cache-Control`.
  */
 const getMcpCimdOptions = (fetchClientMetadataResource: TFetchClientMetadataResource): CimdOptions => ({
-  fetchClientMetadataResource,
+  // A floor on how long a document is reused, so a listed `no-store` document can't be fetched once per
+  // anonymous request (mcp-cimd-freshness.ts). It changes caching headers only.
+  fetchClientMetadataResource: withMinimumDocumentFreshness(fetchClientMetadataResource),
   // MCP 2026-07-28 pins the CIMD draft that makes `client_name` and `redirect_uris` mandatory.
   metadataProfile: "mcp-2026-07-28",
   // The default binds only `post_logout_redirect_uris`: a document could then list any `redirect_uris`
@@ -35,9 +38,9 @@ const getMcpCimdOptions = (fetchClientMetadataResource: TFetchClientMetadataReso
   isMetadataDocumentUrlAllowed: (clientIdUrl) => isCimdClientIdAllowed(clientIdUrl),
   // Pinned rather than left to the plugin default so a change of that default cannot move how long a
   // vendor's edit to its redirect URIs or name takes to reach us. The document's own `Cache-Control`
-  // shortens it (claude.ai sends max-age=300), never lengthens it.
+  // shortens it (claude.ai sends max-age=300), never lengthens it, down to the five-minute floor.
   metadataRevalidationInterval: "60m",
-  // `metadataStaleIfError` stays unset: when a vendor's document cannot be refreshed, authorization fails
+  // `metadataStaleIfError` stays unset: once a document is due and cannot be refreshed, authorization fails
   // closed instead of running on stale metadata.
   onClientCreated: ({ client }) => {
     logger.info(
@@ -60,11 +63,13 @@ const getMcpCimdOptions = (fetchClientMetadataResource: TFetchClientMetadataReso
 /**
  * The `@better-auth/cimd` plugin with the allowlist in front of it (ENG-2395). The plugin's own
  * `isMetadataDocumentUrlAllowed` runs only after the resolver has taken a slot of its fetch budgets (120
- * fetches a minute in all, 30 per origin, 16 at once and 4 per origin at once), so on its own an anonymous caller sending unlisted
- * client_ids to `/authorize` could spend those budgets and leave Claude and ChatGPT refused with
- * `temporarily_unavailable`. Here the client discovery claims a client_id only when it is listed, so an
- * unlisted one, stored or not, is an unknown client to oauth-provider (`invalid_client`) and never reaches
- * the resolver. The same thing `cimd()` does otherwise: one discovery, contributed to oauthProvider.
+ * fetches a minute in all, 30 per origin, 16 at once and 4 per origin at once), so on its own an
+ * anonymous caller sending unlisted client_ids to `/authorize` could spend those budgets and leave Claude
+ * and ChatGPT refused with `temporarily_unavailable`. Here the client discovery claims a client_id only
+ * when it is listed, so an unlisted one, stored or not, is an unknown client to oauth-provider
+ * (`invalid_client`) and never reaches the resolver. A listed one is fetched at most once per freshness
+ * window (mcp-cimd-freshness.ts), so it can't spend the budget either. The same thing `cimd()` does
+ * otherwise: one discovery, contributed to oauthProvider.
  */
 export const createMcpCimdPlugin = (
   fetchClientMetadataResource: TFetchClientMetadataResource
