@@ -1,12 +1,12 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
 import type {
   TDashboardWidgetContent,
   TDashboardWidgetKind,
   TWidgetLayout,
 } from "@formbricks/types/analysis";
-import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { parseWidgetContent } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
 import { findOverlappingWidget } from "@/modules/ee/analysis/dashboards/lib/widget-placement";

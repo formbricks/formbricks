@@ -2,11 +2,11 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma, type Survey as TPrismaSurveyRow } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import { ZId, ZOptionalNumber } from "@formbricks/types/common";
-import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import {
   linkedToDesiredEmbeddedFields,
   toLegacyEmbeddedFields,
@@ -47,9 +47,9 @@ import {
   TSurveyCreateInput,
   TSurveyVariables,
   ZStoredSurveyVariables,
-  ZSurveyCreateInput,
   ZSurveyHiddenFields,
   getStoredCtaUrlCheck,
+  getZSurveyCreateInput,
   getZSurveyWithEditedSegment,
 } from "@formbricks/types/surveys/types";
 import type { TAuthorizationActor } from "@/lib/authorization";
@@ -79,10 +79,8 @@ import {
 import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   SurveyWriteAfterCommitError,
-  type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
 import { isDeadlockError, retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
-import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
@@ -132,6 +130,7 @@ import { getActionClasses, getActionClassesInTransaction } from "../actionClass/
 import { ITEMS_PER_PAGE } from "../constants";
 import { loggableError } from "../utils/loggable-error";
 import { validateInputs } from "../utils/validate";
+import type { TCreateSurveyOptions } from "./create-options";
 import { APP_SURVEY_TRIGGER_REQUIRED_MESSAGE, isAppSurveyMissingTriggersToPublish } from "./publish-rule";
 import {
   checkForInvalidImagesInQuestions,
@@ -141,6 +140,8 @@ import {
   validateMediaAndPrepareBlocks,
 } from "./utils";
 import type { TSurveyActorContext } from "./visibility/actor-context";
+
+export type { TCreateSurveyOptions } from "./create-options";
 
 /**
  * ENG-1839 / ENG-2933 / ENG-3142: refuse a reserved name, or a name a hidden field shares with a
@@ -2267,39 +2268,6 @@ const createPrivateSegmentForSurvey = async (
   });
 };
 
-export type TCreateSurveyOptions = Readonly<{
-  /**
-   * ENG-3282: visibility and owner, from `resolveSurveyCreationFacts` — never spread from the request
-   * body. A create body can only ask for a visibility (ENG-7508); the facts decide the stored value.
-   * Required so no creation path can forget it.
-   */
-  creationFacts: TSurveyCreationFacts;
-  privateSegmentFilters?: TBaseFilters;
-  /**
-   * ENG-6870: who is creating the survey. Its targeting — `privateSegmentFilters`, or the segment the body
-   * connects — may only read surveys this actor can see. Required so no creation path can forget it.
-   */
-  targetingActor: TSurveyActorContext;
-  /**
-   * ENG-2949: custom CSS already resolved by the shared custom CSS service (plan checked, processed).
-   * `ZSurveyCreateInput` strips `customCss` from the body, so this is the only way a create stores it.
-   */
-  customCss?: TCustomCssStored | null;
-  /**
-   * ENG-7670: the brand kit the survey starts with, already checked usable in the workspace by the
-   * caller (`assertCanUseBrandKit`). Omitted, the database gives it the Workspace default kit.
-   */
-  brandKitId?: string;
-  /**
-   * ENG-6845: a transaction the caller opened, for a create that must land together with the caller's
-   * own writes (an import's References) or not at all. The writes, and the reads of the References the
-   * caller may have created in it, go through it; the work this create runs after its commit waits for
-   * the caller's — see {@link TSurveyWriteTransaction}.
-   * Omitted, the create opens and commits its own transaction, as it always has.
-   */
-  transaction?: TSurveyWriteTransaction;
-}>;
-
 /**
  * A nullable JSON column's value as Prisma writes it: `null` is stored as SQL NULL (`Prisma.DbNull`).
  * Not `??`: `undefined` must stay `undefined`, which leaves the column to its default.
@@ -2314,6 +2282,7 @@ export const createSurvey = async (
   surveyBody: TSurveyCreateInput,
   {
     creationFacts,
+    importDraft,
     privateSegmentFilters = [],
     customCss,
     brandKitId,
@@ -2323,7 +2292,7 @@ export const createSurvey = async (
 ): Promise<TSurvey> => {
   const [parsedWorkspaceId, parsedSurveyBody] = validateInputs(
     [workspaceId, ZId],
-    [surveyBody, ZSurveyCreateInput]
+    [surveyBody, getZSurveyCreateInput({ importDraft })]
   );
 
   try {

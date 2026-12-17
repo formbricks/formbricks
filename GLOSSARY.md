@@ -259,9 +259,11 @@ programming or UI concepts, and no implementation details.
 
 **Qualtrics import** — Importing a Qualtrics export (`.qsf`), read with AI.
 
+**File label** — The name a file gives a question: a Qualtrics export tag such as `Q1a`, or the number or name a Word, Excel or CSV questionnaire puts on it. An import uses it as the question's code when it can. _Avoid_: question label, export tag (outside Qualtrics), variable name.
+
 **Import report** — The warnings and notes an import shows before anything is created or updated: what was removed, changed or needs a check.
 
-**Skipped question** — In an import, a question of the file that the import could not bring over (not a respondent's skipped answer, see Not shown). The import report names it by its number or label in the file, the start of its text and a plain reason; the editor keeps listing it, in that browser, until dismissed. _Avoid_: unmapped question, dropped element.
+**Skipped question** — In an import, a question of the file that the import could not bring over (not a respondent's skipped answer, see Not shown). The import report names it by its file label, the start of its text and a plain reason; the editor keeps listing it, in that browser, until dismissed. _Avoid_: unmapped question, dropped element.
 
 **Excel export** — A survey written as a workbook for reviewers and translators: one row per question and option, one column per language, plus a Survey sheet of its properties. It is not a Formbricks file, but it names its survey: imported back, it matches that survey, its rows match the survey's texts by id, and it only changes and adds, never removes.
 

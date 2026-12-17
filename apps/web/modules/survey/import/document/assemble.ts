@@ -18,6 +18,7 @@ import type {
 } from "../core/draft";
 import { createSlicer } from "../core/event-loop";
 import { SurveyImportIdRegistry } from "../core/id-registry";
+import { type TImportCodeSource, applyImportCodes } from "../core/import-codes";
 import { languageSettingsFor } from "../core/language-settings";
 import { type TSurveyImportPipelineIssue, joinOptionNames } from "../core/report";
 import { type TSanitizedTexts, type TSurveyImportText, sanitizeImportTexts } from "../core/sanitize-text";
@@ -40,9 +41,10 @@ import {
  * creates — the locale-keyed request shape — and their routing becomes logic.
  *
  * Every text is the file's, as the checks read it from its cell; here it is sanitized like any imported
- * text (plain text, so a cell's markup is stripped, not shown). Ids are the import's own: element ids
- * from the IDs the file gives its questions through `SurveyImportIdRegistry`, every choice, block and
- * ending id from `createId()`.
+ * text (plain text, so a cell's markup is stripped, not shown). Ids are the import's own and random:
+ * element ids from `SurveyImportIdRegistry`, every choice, block and ending id from `createId()`. The ID
+ * the file gives a question becomes its question code, and an option's code (`1` in `1 = Yes`) its
+ * answer code (ADR 0106); routing still reads the file's own spelling of both.
  *
  * Blocks follow the file's sections: consecutive questions of one section share a block, a question
  * outside any is a block of its own. Routing then splits blocks where logic needs a block to start or
@@ -177,6 +179,10 @@ class DocumentDraftBuilder {
   /** The element each question became, and the choice ids each of its options became. */
   private readonly elementIds = new Map<string, string>();
   private readonly choiceIds = new Map<string, string[]>();
+  /** What the file says about each element's codes, by element id. */
+  private readonly codeSources = new Map<string, TImportCodeSource>();
+  /** The codes the file gives each entry's options, by choice id, by entry ref. */
+  private readonly answerCodes = new Map<string, Map<string, string>>();
   private readonly elementsByRef = new Map<string, TSurveyImportDraftElement>();
   /** The source questions each logic rule was written for (`TSurveyImportAssembly.ruleOwners`). */
   private readonly ruleOwners = new Map<string, string[]>();
@@ -230,7 +236,13 @@ class DocumentDraftBuilder {
 
     const endings = await this.buildEndings(endingEntries);
     const rules = params.withoutLogic ? this.reportAllNotImported(questions) : this.resolveRules(questions);
-    const blocks = this.buildBlocks(elements, rules, endings[0]?.id ?? null);
+    // ENG-6782: an imported survey is never coded halfway. The draft has no hidden fields.
+    const coded = applyImportCodes(this.buildBlocks(elements, rules, endings[0]?.id ?? null), {
+      embeddedDataNames: [],
+      sources: this.codeSources,
+    });
+    this.issues.push(...coded.issues);
+    const { blocks } = coded;
 
     const languages = this.languageCodes.map((code, index) => ({
       code,
@@ -292,7 +304,8 @@ class DocumentDraftBuilder {
     entry: TDocumentPlannedEntry,
     options: readonly TDocumentPlannedOption[],
     prefix: "o" | "c",
-    keepOther: boolean
+    keepOther: boolean,
+    takeCodes = true
   ): TDraftChoice[] {
     const capped = options.slice(0, SURVEY_IMPORT_MAX_OPTIONS_PER_QUESTION);
     if (options.length > capped.length) {
@@ -317,6 +330,12 @@ class DocumentDraftBuilder {
       id: index === otherIndex ? "other" : createId(),
       label: this.localeText(entry.ref, `${prefix}${index}`),
     }));
+    // A matrix's rows keep their default codes, as in a Qualtrics import (ADR 0106).
+    const answerCodes = takeCodes ? this.answerCodes.get(entry.ref) : undefined;
+    order.forEach((index, position) => {
+      const code = capped[index].code;
+      if (code !== null) answerCodes?.set(choices[position].id, code);
+    });
     if (disambiguateLabels(choices, this.languageCodes, this.surveyLanguages)) {
       this.issues.push({
         code: "choice_label_renamed",
@@ -337,8 +356,16 @@ class DocumentDraftBuilder {
   }
 
   private buildElement(entry: TDocumentPlannedEntry): TSurveyImportDraftElement {
-    const id = this.ids.claim(entry.label ?? "", `q${this.elementIds.size + 1}`);
+    const id = this.ids.next();
     this.elementIds.set(entry.ref, id);
+    const answerCodes = new Map<string, string>();
+    this.answerCodes.set(entry.ref, answerCodes);
+    this.codeSources.set(id, {
+      questionRef: entry.ref,
+      questionTag: entry.label ?? entry.ref,
+      label: entry.label,
+      answerCodes,
+    });
     if (entry.unsplitCell) {
       this.issues.push({
         code: "text_not_split",
@@ -381,7 +408,7 @@ class DocumentDraftBuilder {
         return {
           ...base,
           type: "matrix",
-          rows: this.buildChoices(entry, entry.options, "o", false),
+          rows: this.buildChoices(entry, entry.options, "o", false, false),
           columns: this.buildChoices(entry, entry.columns, "c", false),
           shuffleOption: "none",
         };

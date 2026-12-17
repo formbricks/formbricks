@@ -2,7 +2,9 @@ import { isDeepStrictEqual } from "node:util";
 import { cache as reactCache } from "react";
 import { z } from "zod";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma, type SegmentWhereInput, type SegmentWhereUniqueInput } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId, ZString } from "@formbricks/types/common";
 import {
   DatabaseError,
@@ -24,7 +26,6 @@ import {
 import { getSurvey } from "@/lib/survey/service";
 import { andVisibleSurveys } from "@/lib/survey/visibility/predicate";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   ContactDirectoryMissingError,
@@ -1275,7 +1276,7 @@ export const resetSegmentInSurvey = async (surveyId: string): Promise<TSegment> 
           })
           .catch((error: unknown) => {
             // This write's guard missed: another survey was linked to the segment since the read.
-            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+            if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
               throw new InvalidInputError(PRIVATE_SEGMENT_SHARED_WITH_OTHER_SURVEYS_MESSAGE);
             }
             throw error;

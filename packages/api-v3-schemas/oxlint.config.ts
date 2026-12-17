@@ -1,5 +1,5 @@
 import { defineConfig } from "oxlint";
-import { compose, denyWarnings } from "@formbricks/config-oxlint/base";
+import { compose, denyWarnings, prismaClientRestriction } from "@formbricks/config-oxlint/base";
 import library from "@formbricks/config-oxlint/library";
 
 export default defineConfig(
@@ -21,6 +21,7 @@ export default defineConfig(
                 "error",
                 {
                   patterns: [
+                    prismaClientRestriction,
                     {
                       group: ["@hey-api/*"],
                       message: "The generator is a build-time dependency; import it from scripts/ only.",
