@@ -47,7 +47,7 @@ async function findIssue(apiKey, titlePrefix) {
     apiKey,
     `query ExistingIssue($teamId: ID!, $prefix: String!) {
       issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
-        nodes { id identifier url title priority state { id name type } }
+        nodes { id identifier url title priority state { id name type } labels { nodes { name } } }
       }
     }`,
     { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }

@@ -495,12 +495,12 @@ describe("loadReleaseLine with the network stubbed", () => {
     );
   });
 
-  test("loadReleaseLine turns the gate off only for a tag that is not SemVer or a missing release branch", async () => {
+  test("loadReleaseLine fails for a tag that is not SemVer or a missing release branch", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => json({ tag_name: "nightly" }))
     );
-    await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toBeNull();
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow("not a SemVer tag");
 
     vi.stubGlobal(
       "fetch",
@@ -508,7 +508,7 @@ describe("loadReleaseLine with the network stubbed", () => {
         url.endsWith("/releases/latest") ? json({ tag_name: "1.4.0" }) : json({}, 404)
       )
     );
-    await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toBeNull();
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow("no release/1.4 branch");
   });
 
   test("loadReleaseLine fails without a token, before any request", async () => {

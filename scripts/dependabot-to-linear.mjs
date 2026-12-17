@@ -31,6 +31,7 @@
 // Flags:
 //   --dry-run  log what would be created without writing to Linear
 import { pathToFileURL } from "node:url";
+import { openBackportNote, syncBackport } from "./dependabot-backports.mjs";
 import {
   LINEAR_TEAM_ID,
   LINEAR_TODO_STATE_ID,
@@ -38,7 +39,6 @@ import {
   PRIORITY_BY_SEVERITY,
   createIssue,
   findIssue,
-  findLabelIds,
   linearRequest,
   loadBackportTickets,
   resolveDoneStateId,
@@ -46,14 +46,9 @@ import {
 } from "./linear-issues.mjs";
 import {
   FETCH_TIMEOUT_MS,
-  backportAlertNumbers,
-  backportDescription,
-  backportLabelFor,
   backportTitleFor,
-  isBackportFor,
   isClosedState,
   loadReleaseLine,
-  mergedHold,
   releaseLineGroups,
 } from "./release-line-gate.mjs";
 
@@ -189,151 +184,6 @@ async function findTickets(linearKey, alerts, counts) {
   return tickets;
 }
 
-// The backport goes under the most severe held alert's open Dependabot ticket, or under a closed one when
-// all of them are closed. A closed ticket is not reopened: the sub-ticket carries the work.
-function backportParent(group, tickets) {
-  const parents = group.holds.map(({ alert }) => tickets.get(alert.number)).filter(Boolean);
-  return parents.find((ticket) => !isClosedState(ticket.state)) ?? parents[0] ?? null;
-}
-
-const TODO = { name: "Todo", type: "unstarted" };
-
-/**
- * Creates the package's backport sub-ticket for the line in the shape Hazel gives one at triage:
- * `Backport to release/X.Y: <parent title>`, in Todo, size S, labelled `backport-X.Y`, `security` and the
- * severity, under a Dependabot ticket of the package, and listing the alerts it covers. Its priority is the
- * parent's, which Hazel sets from our own rating; the upstream severity stands in when the parent has none. One request, so a
- * failure leaves no half-created ticket; the next run finds a created one under its parent and never
- * creates a second. Without any Dependabot ticket (all archived) the package stands in for the parent
- * title, and the sub-ticket has no parent.
- */
-async function createBackportTicket(linearKey, group, parent, labelCache) {
-  const { alert } = group.holds[0];
-  const hold = mergedHold(group.holds);
-  const title = backportTitleFor(group.branch, parent?.title ?? group.pkg);
-  const where = `${group.pkg} ${hold.versions.join(", ")} on ${group.branch}`;
-  const under = parent ? ` under ${parent.identifier}` : "";
-  const parentRef = parent ? { id: parent.id } : null;
-  const severity = alert.security_vulnerability.severity;
-  // Linear reports "no priority" as 0, so `||` and not `??`.
-  const priority = parent?.priority || (PRIORITY_BY_SEVERITY[severity] ?? 3);
-  // Hazel's labels: the line's `backport-X.Y` (the backport's scope: without it, fail and retry), then
-  // `security` and the severity, left out when missing. A read, so a dry run checks them too.
-  const names = [backportLabelFor(group.branch), "security", severity[0].toUpperCase() + severity.slice(1)];
-  const { ids: labelIds, missing } = await findLabelIds(linearKey, names, labelCache);
-  if (missing.includes(names[0])) throw new Error(`${title}: label ${names[0]} is missing in Linear`);
-  if (DRY_RUN) {
-    console.log(`would create backport ${title}${under} [priority ${priority}] (${where})`);
-    return { id: null, identifier: "(new)", title, description: "", state: TODO, parent: parentRef };
-  }
-  if (missing.length)
-    console.log(`       ${title}: left out labels missing in Linear: ${missing.join(", ")}`);
-  if (!parent)
-    console.log(`warn   ${title}: no Dependabot ticket to hang it under; created without a parent`);
-  const alertNumbers = group.holds.map((held) => held.alert.number).sort((a, b) => a - b);
-  const result = await createIssue(linearKey, {
-    title,
-    description: backportDescription(alert, hold, parent, alertNumbers),
-    priority,
-    stateId: LINEAR_TODO_STATE_ID,
-    labelIds,
-    parentId: parent?.id,
-  });
-  console.log(`backport ${result.identifier} ${result.url}${under} (${where})`);
-  return { ...result, title, description: "", state: TODO, parent: parentRef };
-}
-
-async function closeTicket(linearKey, ticket, doneState, why) {
-  if (DRY_RUN) {
-    console.log(`would close ${ticket.identifier} (${why})`);
-    return;
-  }
-  doneState.id ??= await resolveDoneStateId(linearKey);
-  const result = await setIssueState(linearKey, ticket.id, doneState.id);
-  console.log(`close  ${result.identifier} (${why}) ${result.url}`);
-}
-
-// The package's backports for the line, whoever opened them: Hazel at triage, a person, or this sync. A
-// backport covers the alerts it lists and the alert of its parent; it is the package's when it covers one
-// of the package's alerts. The line is read from the title, as the factory's backport lane reads it.
-function packageBackports(group, ctx) {
-  const parentAlert = new Map(
-    [...ctx.tickets].filter(([, ticket]) => ticket).map(([number, ticket]) => [ticket.id, number])
-  );
-  const groupAlerts = new Set(group.alerts);
-  return ctx.backports
-    .filter((ticket) => isBackportFor(ticket, group.branch))
-    .map((ticket) => {
-      const parentNumber = parentAlert.get(ticket.parent?.id);
-      const covers = new Set(backportAlertNumbers(ticket));
-      if (parentNumber !== undefined) covers.add(parentNumber);
-      return { ticket, covers };
-    })
-    .filter(({ covers }) => [...covers].some((number) => groupAlerts.has(number)));
-}
-
-/**
- * Brings one package's backport sub-ticket for the line in step with the branch, and records which
- * Dependabot tickets it holds open. The package's backports are found by line and parent among every
- * backport ticket (packageBackports), whatever state the parent is in:
- * - branch clean: an open sub-ticket is closed (its PR did not close it through `Fixes`);
- * - branch vulnerable, sub-ticket open: the held alerts' tickets stay open;
- * - branch vulnerable, the alerts were covered by a backport that is now closed (a person canceled it, or
- *   its PR closed it): no second one for them, and their tickets close, so a canceled backport cannot
- *   hold them open forever;
- * - otherwise one is created for the alerts no backport covered yet, under an open ticket when there is one.
- */
-async function syncBackport(linearKey, group, ctx) {
-  const title = backportTitleFor(group.branch, group.pkg);
-  const found = packageBackports(group, ctx);
-  const openOnes = found.filter(({ ticket }) => !isClosedState(ticket.state)).map(({ ticket }) => ticket);
-  const open = openOnes[0];
-  if (group.holds.length === 0) {
-    for (const ticket of openOnes) {
-      await closeTicket(linearKey, ticket, ctx.doneState, `backport; ${group.branch} is clean`);
-      ticket.state = { name: "Done", type: "completed" };
-      ctx.counts.backportsClosed += 1;
-    }
-    return;
-  }
-  const hold = (holds, note) => holds.forEach(({ alert }) => ctx.held.set(alert.number, note));
-  if (open) {
-    hold(group.holds, `backport ${open.identifier}`);
-    return;
-  }
-  const covered = new Map();
-  for (const { ticket, covers } of found) {
-    for (const number of covers) covered.set(number, ticket);
-  }
-  const uncovered = group.holds.filter(({ alert }) => !covered.has(alert.number));
-  for (const { alert } of group.holds.filter(({ alert: held }) => covered.has(held.number))) {
-    const decided = covered.get(alert.number);
-    console.log(
-      `skip   ${title} for [Dependabot #${alert.number}]: ${decided.identifier} is ${decided.state.name}, so no second backport (${group.branch} still resolves it)`
-    );
-  }
-  if (uncovered.length === 0) return;
-  if (uncovered.some(({ alert }) => !ctx.tickets.has(alert.number))) {
-    hold(uncovered, "a ticket lookup failed; the backport is created next run");
-    return;
-  }
-  const pending = { ...group, holds: uncovered };
-  const parent = backportParent(pending, ctx.tickets);
-  const created = await createBackportTicket(linearKey, pending, parent, ctx.labels);
-  ctx.backports.push(created);
-  ctx.counts.backportsOpened += 1;
-  hold(uncovered, `backport ${created.identifier}`);
-}
-
-// A Dependabot ticket stays open while any backport sub-ticket under it is open, on any line: one opened
-// for a line that is no longer the latest is not read by the gate any more, so a person closes it.
-function openBackportNote(ticket, backports) {
-  const child = backports.find(
-    (backport) => backport.parent?.id === ticket.id && !isClosedState(backport.state)
-  );
-  return child ? `backport ${child.identifier} is still open` : null;
-}
-
 /**
  * Closes one resolved alert's open Dependabot ticket, unless a backport holds it. Tickets already
  * completed/canceled are skipped (no churn on re-runs). Returns "closed", "held", or null when there was
@@ -375,7 +225,15 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts) {
     return;
   }
   const tickets = await findTickets(linearKey, resolvedAlerts, counts);
-  const ctx = { tickets, backports, doneState: { id: null }, held: new Map(), labels: new Map(), counts };
+  const ctx = {
+    tickets,
+    backports,
+    doneState: { id: null },
+    held: new Map(),
+    labels: new Map(),
+    counts,
+    dryRun: DRY_RUN,
+  };
   for (const group of releaseLineGroups(resolvedAlerts, releaseLine).values()) {
     try {
       await syncBackport(linearKey, group, ctx);

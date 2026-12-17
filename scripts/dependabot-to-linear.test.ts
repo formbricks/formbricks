@@ -157,13 +157,10 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations).toHaveLength(0);
   });
 
-  test.each([
-    ["canceled", CANCELED],
-    ["done", DONE],
-  ])("a sub-ticket a person %s is not recreated, and the tickets it held close", async (_name, state) => {
+  test("a sub-ticket a person canceled is not recreated, and the tickets it held close", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005) },
-      backports: [[backport({ state })]],
+      backports: [[backport({ state: CANCELED })]],
     });
 
     expect(await reconcile([alert()])).toEqual({ ...newCounts(), closed: 1 });
@@ -171,10 +168,51 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(closedIds(mutations)).toEqual(["issue-1005"]);
   });
 
+  test("a Done sub-ticket whose fix did not reach the line gets a new one, and the ticket stays open", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      backports: [[backport({ state: DONE })]],
+    });
+
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(mutations.map((m) => m.name)).toEqual(["CreateIssue"]);
+    expect(created(mutations)[0]).toMatchObject({ parentId: "issue-1005" });
+  });
+
+  test("a parent still in Triage holds its tickets and gets its backport once rated", async () => {
+    const triage = ticket(1005, { id: "tr", name: "Triage", type: "triage" });
+    const mutations = stubLinear({ tickets: { 1005: triage } });
+
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1 });
+    expect(mutations).toHaveLength(0);
+
+    const rated = stubLinear({ tickets: { 1005: ticket(1005) } });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(rated)).toHaveLength(1);
+  });
+
+  test("a parent's Needs Human is copied, and its absence in Linear fails the backport", async () => {
+    const flagged = { ...ticket(1005), labels: { nodes: [{ name: "Needs Human" }] } };
+    const mutations = stubLinear({ tickets: { 1005: flagged } });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(mutations)[0].labelIds).toContain("label-id:Needs Human");
+
+    const unlabelled = stubLinear({ tickets: { 1005: ticket(1005) } });
+    await reconcile([alert()]);
+    expect(created(unlabelled)[0].labelIds).not.toContain("label-id:Needs Human");
+
+    const missing = stubLinear({
+      tickets: { 1005: flagged },
+      labels: [{ id: "x", team: { id: "another-team" } }],
+    });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, failed: 1 });
+    expect(created(missing)).toHaveLength(0);
+  });
+
   test("a closed sub-ticket for older alerts does not cover a new advisory on the same package", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005), 1100: ticket(1100) },
-      backports: [[backport({ state: DONE })]],
+      backports: [[backport({ state: CANCELED })]],
     });
 
     const counts = await reconcile([alert(), alert({ number: 1100 })]);

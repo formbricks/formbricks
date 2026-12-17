@@ -61,6 +61,7 @@ export type Ticket = {
   title: string;
   priority?: number;
   state: typeof OPEN;
+  labels?: { nodes: { name: string }[] };
 };
 export type Backport = {
   id: string;
