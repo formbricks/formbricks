@@ -117,10 +117,16 @@ export const ResponseCardModal = ({
   useImperativeHandle(handleRef, () => ({
     open: (responseId) => {
       // Deleting the open response removes its row. Prefer the next record, then the previous one.
-      const row = document.activeElement;
-      focusTargets.current = [row, row?.nextElementSibling, row?.previousElementSibling].filter(
-        (target): target is HTMLTableRowElement =>
-          target instanceof HTMLTableRowElement && target.tabIndex === 0
+      const row = document.activeElement?.closest("tr");
+      focusTargets.current = [
+        row,
+        row?.nextElementSibling,
+        row?.previousElementSibling,
+        row?.closest("table"),
+      ].filter(
+        (target): target is HTMLElement =>
+          target instanceof HTMLTableElement ||
+          (target instanceof HTMLTableRowElement && target.tabIndex === 0)
       );
       selectResponse(responseId);
     },

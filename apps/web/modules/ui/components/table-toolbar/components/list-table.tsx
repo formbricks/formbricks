@@ -256,6 +256,8 @@ export const ListTable = <TData,>({
           isEmbedded ? "border-t border-slate-200" : "rounded-xl border border-slate-200"
         )}>
         <Table
+          // Focus can return to the table when deleting the last response leaves no row.
+          tabIndex={shouldVirtualizeRows ? -1 : undefined}
           aria-rowcount={shouldVirtualizeRows && !isLoading ? rows.length + 1 : undefined}
           className="w-full table-fixed"
           style={tableStyle()}>
