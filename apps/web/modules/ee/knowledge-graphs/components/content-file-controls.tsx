@@ -7,6 +7,7 @@ import { Button } from "@/modules/ui/components/button";
 import { Input } from "@/modules/ui/components/input";
 import {
   KnowledgeGraphContentFileError,
+  getKnowledgeGraphImportErrorMessage,
   knowledgeGraphContentFileName,
   readKnowledgeGraphContentFile,
   serializeKnowledgeGraphContentFile,
@@ -29,7 +30,7 @@ export const KnowledgeGraphContentFiles = ({
 }>) => {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<"file_limit" | "invalid_content" | null>(null);
+  const [error, setError] = useState<KnowledgeGraphContentFileError["code"] | null>(null);
   const importFile = async (file: File) => {
     setError(null);
     onBusyChange(true);
@@ -94,7 +95,7 @@ export const KnowledgeGraphContentFiles = ({
       <p className="text-xs text-slate-500">{t("knowledge_graphs.file_help")}</p>
       {error && (
         <p role="alert" className="text-sm text-red-700">
-          {t(`knowledge_graphs.import_${error}`)}
+          {getKnowledgeGraphImportErrorMessage(error, t)}
         </p>
       )}
     </div>

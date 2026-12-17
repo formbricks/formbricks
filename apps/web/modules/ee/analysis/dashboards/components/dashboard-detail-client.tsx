@@ -28,6 +28,7 @@ import type { TAppDashboard } from "@/modules/ee/analysis/lib/api-client";
 import { chartKeys, dashboardKeys } from "@/modules/ee/analysis/lib/query";
 import { GoBackButton } from "@/modules/ui/components/go-back-button";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
+import { DashboardViewAsContext } from "../hooks/dashboard-view-as";
 import { useBlockHeights } from "../hooks/use-block-heights";
 import { useDashboard } from "../hooks/use-dashboard";
 import { useDashboardEditor } from "../hooks/use-dashboard-editor";
@@ -61,6 +62,14 @@ interface DashboardDetailClientProps {
  * (`DashboardWidgetData`), so the page shows as soon as the dashboard is known.
  */
 export function DashboardDetailClient(props: Readonly<DashboardDetailClientProps>) {
+  return (
+    <DashboardViewAsContext value={props.viewAsMember?.userId ?? null}>
+      <DashboardDetailContent {...props} />
+    </DashboardViewAsContext>
+  );
+}
+
+function DashboardDetailContent(props: Readonly<DashboardDetailClientProps>) {
   const { t } = useTranslation();
   const { data: dashboard, isPending, error, refetch } = useDashboard(props.dashboardId);
 

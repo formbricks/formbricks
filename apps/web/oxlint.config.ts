@@ -2,7 +2,7 @@ import { defineConfig } from "oxlint";
 import { compose, denyWarnings, jsPlugins, prismaClientRestriction } from "@formbricks/config-oxlint/base";
 import next, { nextCacheRestriction } from "@formbricks/config-oxlint/next";
 import { TEST_FILES, stagedSeverity } from "@formbricks/config-oxlint/sonar-parity";
-import { typescriptOverrides } from "./oxlint-typescript.config.ts";
+import { typescriptOverrides } from "./oxlint.typescript.config.ts";
 
 /*
  * Environment access goes through the validated env module (ENG-1685).
@@ -290,7 +290,7 @@ export default defineConfig(
             // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
             // anything (ENG-7405). On for every test outside modules/ (ENG-7984, ENG-7985, ENG-7986), except
             // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). The rest of
-            // modules/ is ENG-7987 to ENG-7989 and ENG-7992.
+            // modules/ is ENG-7987, ENG-7989 and ENG-7992.
             files: TEST_FILES,
             excludeFiles: [
               "modules/**",
@@ -299,8 +299,11 @@ export default defineConfig(
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
-            // The same rule for the tests in modules/auth and modules/brand-kits (ENG-7986).
-            files: TEST_FILES.map((pattern) => `modules/{auth,brand-kits}/${pattern}`),
+            // Tests in selected modules (ENG-7986, ENG-7988).
+            files: TEST_FILES.flatMap((pattern) => [
+              `modules/{auth,brand-kits,mcp,organization}/${pattern}`,
+              `modules/ee/{dashboard-access,data-retention,feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`,
+            ]),
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
