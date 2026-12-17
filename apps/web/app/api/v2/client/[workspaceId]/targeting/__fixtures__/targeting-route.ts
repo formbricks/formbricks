@@ -147,16 +147,14 @@ export const serveWorkspace = (
   } = {}
 ) => {
   const surveys = Array.from({ length: surveyCount }, (_, index) => edit(storedSurvey(index)));
-  prisma.workspace.findUnique.mockImplementation((async (args: {
-    select: { surveys: TSurveySelectArgs };
-  }) => {
+  prisma.workspace.findUnique.mockImplementation(((args: { select: { surveys: TSurveySelectArgs } }) => {
     const { orderBy, take, select } = args.select.surveys;
     const ordered = [...surveys].sort((a, b) =>
       orderBy?.createdAt === "desc"
         ? b.createdAt.getTime() - a.createdAt.getTime()
         : a.createdAt.getTime() - b.createdAt.getTime()
     );
-    return {
+    return Promise.resolve({
       id: workspaceId,
       organizationId: "org-1",
       legacyEnvironmentId: null,
@@ -175,7 +173,7 @@ export const serveWorkspace = (
       ],
       creatives,
       surveys: ordered.slice(0, take).map((survey) => project(survey, select)),
-    };
+    });
   }) as never);
 };
 

@@ -320,6 +320,6 @@ export const DisabledType: Story = {
   },
   play: async ({ canvasElement }) => {
     const addButtons = within(canvasElement).getAllByRole("button", { name: /add content/i });
-    await userEvent.click(addButtons[addButtons.length - 1]);
+    await userEvent.click(addButtons.at(-1)!);
   },
 };

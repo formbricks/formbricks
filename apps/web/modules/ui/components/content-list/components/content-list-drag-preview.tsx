@@ -1,6 +1,6 @@
 "use client";
 
-import { GripVerticalIcon, RectangleHorizontalIcon, SquareIcon } from "lucide-react";
+import { GripVerticalIcon, type LucideIcon, RectangleHorizontalIcon, SquareIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { findItemPosition } from "../lib/moves";
 import type { TContentListItemOf, TContentListItemType, TContentListSection } from "../types";
@@ -23,7 +23,7 @@ export const ContentListDragPreview = <TSection extends TContentListSection>({
   getItemSummary,
   getSectionSummary,
 }: Readonly<ContentListDragPreviewProps<TSection>>) => {
-  let Icon = SquareIcon;
+  let Icon: LucideIcon;
   let label = "";
   let summary: ReactNode = null;
   if (activeDrag.kind === "section") {

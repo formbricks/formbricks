@@ -104,7 +104,7 @@ export const holdFocus = (
     const isLost = !focused || focused === dialog;
     let next: HTMLElement | undefined;
     if (tabbables.length === 0) next = dialog;
-    else if (event.shiftKey) next = isLost || index === 0 ? tabbables[tabbables.length - 1] : undefined;
+    else if (event.shiftKey) next = isLost || index === 0 ? tabbables.at(-1) : undefined;
     else next = !focused || index === tabbables.length - 1 ? tabbables[0] : undefined;
     if (next) {
       event.preventDefault();

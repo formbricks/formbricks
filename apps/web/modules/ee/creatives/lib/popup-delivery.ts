@@ -12,7 +12,6 @@ import { resolveStorageUrl, resolveStorageUrlsInObject } from "@/modules/storage
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
 import { BANNER_LIKE_CREATIVE_TYPES, parseCreativeTypedGroups } from "./creative";
 import {
-  MAX_DELIVERED_CREATIVES,
   type TCreativeDeliveryContext,
   type TDeliveredCreativeRow,
   compileAppliedCustomCss,
@@ -43,7 +42,7 @@ import { getPopupLabels } from "./visitor-labels";
  */
 
 /** The newest deliverable Pop-ups a page can get, started or not: the SDK applies start times itself. */
-export const MAX_DELIVERED_POPUPS = MAX_DELIVERED_CREATIVES;
+export { MAX_DELIVERED_CREATIVES as MAX_DELIVERED_POPUPS } from "./delivery";
 
 const languagesSelect = {
   select: { default: true, enabled: true, language: { select: { code: true, alias: true } } },
