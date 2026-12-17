@@ -8,5 +8,6 @@ runs:
         mkdir -p "$RUNNER_TEMP/formbricks-ci"
         cp "$GITHUB_ACTION_PATH/../../../scripts/configure-ci-license.sh" \
           "$GITHUB_ACTION_PATH/../../../scripts/configure-e2e-env.sh" \
+          "$GITHUB_ACTION_PATH/../../../scripts/e2e-authzed.sh" \
           "$GITHUB_ACTION_PATH/../../../scripts/ci-network.sh" \
           "$GITHUB_ACTION_PATH/../../../scripts/install-playwright-ci.sh" "$RUNNER_TEMP/formbricks-ci/"

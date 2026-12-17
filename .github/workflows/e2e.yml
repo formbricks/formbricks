@@ -23,25 +23,11 @@ permissions:
 jobs:
   build:
     name: Run E2E Tests
-    # Browsers run on this runner (the Azure Playwright service is retired, ENG-3763). Default is an
-    # 8 vCPU Blacksmith runner: measured 7.6–8.7 min per job against 17.8+ on GitHub's 4 vCPU runner.
-    # For non-fork runs, E2E_RUNNER overrides it; `ubuntu-24.04` is the GitHub-hosted rollback.
-    # Fork PRs ignore E2E_RUNNER. Playwright sizes its workers to the runner's CPUs. A label with no
-    # runner behind it queues until the job timeout, so check it exists before setting it. Fork PRs stay on
-    # GitHub's free runner: a third-party runner may not serve them, and they shouldn't spend paid
-    # minutes. Pin their OS too: the pinned Playwright (1.60.0) is only verified on Ubuntu 24.04.
-    # merge_group and same-repo PRs have no fork flag and take the default.
+    # Forks stay on GitHub (no third-party access or paid minutes). Playwright uses one worker per CPU.
+    # An 8-vCPU runner halved job time. Set E2E_RUNNER to ubuntu-24.04 to roll back.
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || vars.E2E_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
-    # Chosen so the step timeouts below always fire FIRST, because a step timeout names
-    # the culprit while a job timeout just says "exceeded the maximum execution time" —
-    # the opaque symptom this workflow is being changed to eliminate.
-    #
-    # Measured fixed overhead outside the two capped steps is 122s (from the local-mode
-    # run 31169882088: 1009s total - 247s build - 640s tests), so the worst case where
-    # both step caps are hit is 122 + 720 + 900 = 1742s ~= 29m. 30 clears that; 25 did
-    # not, and on the fork path would have killed the job before either step timeout.
-    # Still half the previous 60, which let a stalled `playwright install` sit on the
-    # merge queue for the better part of an hour.
+    # Let the 12-minute build and 15-minute suite hit their named deadlines first.
+    # Run 31169882088 measured 122s of additional setup on a GitHub-hosted runner.
     timeout-minutes: 30
     # Forks and Dependabot PRs lack the Stripe sandbox secret. Forks also lack a license.
     env:
@@ -192,19 +178,8 @@ jobs:
             rustfs/rc:v0.1.36@sha256:ab024bfebee49a750ce886b4c70963ccd9ddaa03f491704a90710641d7a26699 \
             /tmp/rustfs-init.sh
 
-      # NOTE: no build cache here. We measured caching Next's .next/cache
-      # incremental compiler cache too — warm build (4m17s) was no faster than
-      # cold (3m46s), because the Turbo-orchestrated `pnpm build` doesn't reuse
-      # it in this setup (and there's no Turbo remote cache). Build is ~4min
-      # regardless; a real reduction needs a Turbo cache backend, not local
-      # actions/cache.
-
-      # Cache the downloaded browser binaries so re-runs skip the ~100MB
-      # Chromium download. The installer below still runs the (uncacheable) apt
-      # step, but a cache hit avoids the browser fetch itself.
-      # NOTE: Actions caches are branch-scoped and every merge_group run happens on a
-      # throwaway `gh-readonly-queue/...` branch, so this misses ~always there. It still
-      # earns its keep on repeat runs of the same PR branch.
+      # Only browser downloads are reused across PR runs. The merge queue has a fresh branch,
+      # and caching .next/cache did not speed up the Turbo build.
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -299,82 +274,10 @@ jobs:
             pnpm --filter=@formbricks/database db:migrate:dev
           fi
 
-      # Survey visibility is enforced for the whole suite — the state production runs in. Same order as
-      # api-v3-contract-tests.yml: converge the workspace scope, converge the survey scope and set its
-      # readiness marker, then drain what the backfill queued so the outbox worker starts from a clean
-      # outbox. With the marker set, a survey a person creates starts restricted and Activate asks who can
-      # view it; specs answer through `activateSurvey` (apps/web/playwright/utils/helper.ts).
-      #
-      # The backfill CLI prints its one-line JSON result and then does not exit, so each call is bounded:
-      # once the result is complete the command is stopped and judged by the status it printed, and a
-      # call that never prints one fails at its deadline instead of stalling the job.
       - name: Project authorization and mark the survey scope ready
         timeout-minutes: 5
         shell: bash
-        run: |
-          set -uo pipefail
-
-          # The result is the last line of stdout that is a JSON object; anything pnpm prints first is
-          # ignored.
-          result_of() { grep '^{' "$1" | tail -n 1; }
-
-          run_authzed_cli() {
-            local out="$1"
-            shift
-            local raw="${out}.stdout"
-            : > "${raw}"
-            # `timeout` runs the command in its own process group and forwards the TERM below to it,
-            # so the pnpm -> dotenv -> tsx -> node chain goes down together.
-            timeout --kill-after=5s 90s "$@" > "${raw}" &
-            local pid=$!
-            while kill -0 "${pid}" 2>/dev/null; do
-              if result_of "${raw}" | jq -e . > /dev/null 2>&1; then
-                kill -TERM "${pid}" 2>/dev/null || true
-                break
-              fi
-              sleep 0.5
-            done
-            wait "${pid}" 2>/dev/null || true
-            result_of "${raw}" > "${out}"
-
-            case "$(jq -r '.status // empty' "${out}" 2>/dev/null)" in
-              reconciled | drained) return 0 ;;
-              drifted) return 2 ;;
-              *) return 1 ;;
-            esac
-          }
-
-          started_at=${SECONDS}
-          status=0
-          run_authzed_cli /tmp/authzed-backfill.json pnpm authzed:backfill --apply || status=$?
-          if [ "${status}" -eq 0 ]; then
-            run_authzed_cli /tmp/authzed-survey-backfill.json \
-              pnpm authzed:backfill --scope=survey --apply --mark-ready || status=$?
-          fi
-          if [ "${status}" -eq 0 ]; then
-            run_authzed_cli /tmp/authzed-outbox-drain.json pnpm authzed:outbox drain || status=$?
-          fi
-
-          # Aggregate evidence only: the detailed report contains disposable fixture identifiers.
-          jq -c '{status, code, counters, truncated}' /tmp/authzed-backfill.json 2>/dev/null || true
-          jq -c '{status, code, counters, truncated, readiness}' /tmp/authzed-survey-backfill.json 2>/dev/null || true
-          jq -c '{status, delivered, remaining, deadLettered}' /tmp/authzed-outbox-drain.json 2>/dev/null || true
-          echo "AuthZed projection took $((SECONDS - started_at))s"
-          if [ "${status}" -ne 0 ]; then
-            echo "::error::AuthZed backfill or outbox drain did not converge (exit ${status}). See the results above."
-            exit "${status}"
-          fi
-
-          # The marker is what every restricted-survey assertion rests on, so check the row itself rather
-          # than trusting the CLI's report of having written it.
-          database_url="$(sed -n 's/^DATABASE_URL=//p' .env | tail -n 1 | tr -d "'\"")"
-          ready="$(psql "${database_url%%\?*}" -tAc \
-            "SELECT \"readyAt\" IS NOT NULL FROM \"AuthzedProjectionScopeState\" WHERE scope = 'survey'")"
-          if [ "${ready}" != "t" ]; then
-            echo "::error::The survey readiness marker is not set after --mark-ready (got '${ready}')."
-            exit 1
-          fi
-          echo "Survey readiness marker is set."
+        run: bash "$RUNNER_TEMP/formbricks-ci/e2e-authzed.sh" project
 
       - name: Run Rate Limiter Load Tests
         run: |
@@ -456,37 +359,9 @@ jobs:
           exit 1
         shell: bash
 
-      # Playwright fixtures seed authorization source rows directly through Prisma. That intentionally
-      # bypasses product services, so run the real durable delivery processor at a test-only cadence
-      # rather than duplicating relationship writes in fixture code or waiting for the 5-second schedule.
       - name: Start AuthZed CI outbox worker
         id: authzed-worker-start
-        run: |
-          heartbeat_path="${RUNNER_TEMP}/formbricks-authzed-outbox-worker.heartbeat"
-          rm -f "${heartbeat_path}"
-          cd apps/web
-          AUTHZED_CI_OUTBOX_HEARTBEAT_PATH="${heartbeat_path}" \
-            node --env-file=../../.env --conditions=react-server --import tsx \
-            scripts/authzed-ci-outbox-worker.ts \
-            > ../../authzed-outbox.log 2>&1 &
-          worker_pid="$!"
-          cd ../..
-          echo "AUTHZED_CI_OUTBOX_HEARTBEAT_PATH=${heartbeat_path}" >> "$GITHUB_ENV"
-          echo "AUTHZED_CI_OUTBOX_PID=${worker_pid}" >> "$GITHUB_ENV"
-
-          for attempt in {1..600}; do
-            if ! kill -0 "${worker_pid}" 2>/dev/null; then
-              echo "AuthZed CI outbox worker exited before becoming ready"
-              exit 1
-            fi
-            if [ -f "${heartbeat_path}" ]; then
-              exit 0
-            fi
-            sleep 0.1
-          done
-
-          echo "AuthZed CI outbox worker did not publish its readiness heartbeat after ${attempt} attempts"
-          exit 1
+        run: bash "$RUNNER_TEMP/formbricks-ci/e2e-authzed.sh" start
         shell: bash
 
       - name: Run E2E Tests
@@ -513,40 +388,7 @@ jobs:
 
       - name: Verify AuthZed CI outbox worker
         if: always() && steps.authzed-worker-start.outcome == 'success'
-        run: |
-          status=0
-          worker_pid="${AUTHZED_CI_OUTBOX_PID:-}"
-          heartbeat_path="${AUTHZED_CI_OUTBOX_HEARTBEAT_PATH:-}"
-
-          if [ -z "${worker_pid}" ] || ! kill -0 "${worker_pid}" 2>/dev/null; then
-            echo "AuthZed CI outbox worker is not running"
-            status=1
-          else
-            worker_command="$(ps -p "${worker_pid}" -o command= || true)"
-            if [[ "${worker_command}" != *"authzed-ci-outbox-worker.ts"* ]]; then
-              echo "AuthZed CI outbox worker PID no longer identifies the expected process"
-              status=1
-            fi
-          fi
-
-          if [ -z "${heartbeat_path}" ] || [ ! -f "${heartbeat_path}" ]; then
-            echo "AuthZed CI outbox worker heartbeat is missing"
-            status=1
-          else
-            heartbeat_age="$(( $(date +%s) - $(stat -c %Y "${heartbeat_path}") ))"
-            # The worker emits a heartbeat every 100 ms. Allow 100 missed heartbeats so a loaded
-            # runner is not mistaken for a dead worker while still catching a stalled loop.
-            if [ "${heartbeat_age}" -gt 10 ]; then
-              echo "AuthZed CI outbox worker heartbeat is stale"
-              status=1
-            fi
-          fi
-
-          if [ -n "${worker_pid}" ]; then
-            kill "${worker_pid}" 2>/dev/null || true
-          fi
-
-          exit "${status}"
+        run: bash "$RUNNER_TEMP/formbricks-ci/e2e-authzed.sh" verify
         shell: bash
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
