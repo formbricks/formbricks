@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from "@/modules/ui/components/radio-group"
 import { getStatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
 import { DESTINATION_SURVEY_TYPES, destinationSurveySearchQuery } from "../../lib/destination-survey-api";
+import type { TCreativeDisplayStatus } from "../../lib/display-status";
 import type { TCreativeEditorForm } from "../../lib/editor-form";
 import { type TPopupOption, popupOptionsQuery } from "../../lib/popup-opener-api";
 import { type TPublishIssue, isValidLink } from "../../lib/publish-check";
@@ -188,14 +189,14 @@ const LinkInput = ({
   );
 };
 
-/** A Pop-up as the On click panel names it. */
-export type TPopupChoice = { id: string; name: string };
+/** A Pop-up as the On click panel names it, with its status when the search listed it. */
+export type TPopupChoice = { id: string; name: string; status?: TCreativeDisplayStatus };
 
 /** What the Pop-up picker reads and reports, passed down from the editor. */
 export type TPopupPickerContext = {
   /** The Pop-up the stored creative opens, kept listed whatever the search shows. */
   linkedPopup: TPopupChoice | null;
-  /** Remembers a picked Pop-up's name; the form keeps only its id. */
+  /** Remembers a picked Pop-up's name and status; the form keeps only its id. */
   onPickPopup: (popup: TPopupChoice) => void;
 };
 
@@ -268,7 +269,7 @@ const PopupPicker = ({
           if (typeof value !== "string" || !option) return;
           const result = results.find(({ id }) => id === value);
           if (result) setPickedOption(result);
-          onChange({ id: value, name: option.label });
+          onChange({ id: value, name: option.label, status: result?.state.status });
         }}
         onSearchChange={setSearch}
         emptyDropdownText={getEmptyText()}
@@ -276,7 +277,7 @@ const PopupPicker = ({
         iconClassName="size-4 shrink-0 text-slate-500"
         comboboxClasses={cn("max-w-none bg-white", isInvalid && "border-red-500")}
       />
-      {picked && picked.state.status !== "active" && picked.state.status !== "scheduled" && (
+      {picked && picked.state.status !== "active" && (
         <Alert variant="warning" size="small" alertRole="status">
           <AlertDescription className="whitespace-normal">
             {t("workspace.creatives.editor.popup_not_active")}

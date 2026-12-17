@@ -236,6 +236,15 @@ describe("getInvalidParamTab", () => {
     expect(getInvalidParamTab("name")).toBeNull();
     expect(getInvalidParamTab("status")).toBeNull();
   });
+
+  test("a text refused in a language other than the default is the Language tab's", () => {
+    expect(getInvalidParamTab("content.sections[0].items[1].text.de-DE", "en-US")).toBe("language");
+    expect(getInvalidParamTab("content.sections[0].items[1].text.de-DE[3].link", "en-US")).toBe("language");
+    expect(getInvalidParamTab("content.accessibleName.de-DE", "en-US")).toBe("language");
+    expect(getInvalidParamTab("content.sections[0].items[1].text.en-US", "en-US")).toBe("content");
+    expect(getInvalidParamTab("content.label.en-US", "en-US")).toBe("content");
+    expect(getInvalidParamTab("content.sections[0].id", "en-US")).toBe("content");
+  });
 });
 
 describe("Pop-up", () => {
@@ -301,8 +310,32 @@ describe("Pop-up", () => {
     ]);
   });
 
-  test("its content issues are fixed on the Content tab", () => {
+  test("its content issues are fixed on the Content tab, a translation's on the Language tab", () => {
     expect(PUBLISH_ISSUE_TABS.popup_name_missing).toBe("content");
     expect(PUBLISH_ISSUE_TABS.popup_image_missing).toBe("content");
+    expect(PUBLISH_ISSUE_TABS.popup_text_too_long).toBe("content");
+    expect(PUBLISH_ISSUE_TABS.popup_translation_too_long).toBe("language");
+  });
+
+  test("a Text over its caps blocks a draft's save too, as the server refuses it in any status", () => {
+    const longText = { id: "t", type: "text", text: { "en-US": [{ text: "x".repeat(2001) }] } };
+    expect(getSaveIssues(popupForm([longText]), { published: false })).toEqual(["popup_text_too_long"]);
+    const translated = {
+      ...popupForm([headline, { ...longText, text: { "en-US": [], "de-DE": longText.text["en-US"] } }]),
+      languages: {
+        defaultLanguage: "en-US",
+        others: [{ code: "de-DE", enabled: true }],
+        texts: {},
+        autoSelectLanguage: null,
+      },
+    } as TCreativeEditorForm;
+    expect(getSaveIssues(translated, { published: false })).toEqual(["popup_translation_too_long"]);
+  });
+
+  test("publishing marks a held survey that can no longer be held", () => {
+    const held = popupForm([headline, { id: "sv", type: "survey", surveyId: "clsurvey0000000000000009" }]);
+    expect(getPublishIssues(held, { notAllowedSurveyIds: ["clsurvey0000000000000009"] })).toEqual([
+      "popup_survey_not_allowed",
+    ]);
   });
 });

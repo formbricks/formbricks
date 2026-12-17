@@ -5,7 +5,10 @@ import {
   type TPopupItemType,
   type TPopupSection,
   getPopupItems,
+  isPopupNamed,
+  isPopupTextOverLimit,
   popupHasButton,
+  popupHasNamingHeadline,
   popupHasSurveyItem,
 } from "./popup";
 
@@ -70,6 +73,39 @@ export const createPopupItem = (
   }
 };
 
+/** A content item's fields other than its id and type, for a patch, per item type. */
+export type TPopupItemPatch<T extends TPopupItem = TPopupItem> = T extends TPopupItem
+  ? Partial<Omit<T, "id" | "type">>
+  : never;
+
+/**
+ * The Sections with `patch` merged into the item `itemId`, as it is now: an upload that finishes after
+ * other edits changes only its own field, and an item deleted meanwhile stays deleted.
+ */
+export const patchPopupItem = (
+  sections: readonly TPopupSection[],
+  itemId: string,
+  patch: TPopupItemPatch
+): TPopupSection[] =>
+  sections.map((section) =>
+    section.items.some((item) => item.id === itemId)
+      ? {
+          ...section,
+          items: section.items.map((item) =>
+            item.id === itemId ? ({ ...item, ...patch } as TPopupItem) : item
+          ),
+        }
+      : section
+  );
+
+/** The Sections with `patch` merged into the Section `sectionId`, as it is now (`patchPopupItem`). */
+export const patchPopupSection = (
+  sections: readonly TPopupSection[],
+  sectionId: string,
+  patch: Partial<Omit<TPopupSection, "id" | "items">>
+): TPopupSection[] =>
+  sections.map((section) => (section.id === sectionId ? { ...section, ...patch } : section));
+
 /** Why Add content shows a type disabled: a Pop-up holds one survey or one Button, never both. */
 export type TPopupAddContentBlock = "survey_or_button" | "one_survey" | "one_button";
 
@@ -89,51 +125,99 @@ export const getPopupAddContentBlock = (
   return null;
 };
 
-/** Whether the Pop-up has a Headline item, filled or not: then "Name for screen readers" is hidden. */
-export const popupHasHeadline = (content: TSections): boolean =>
-  getPopupItems(content).some(({ item }) => item.type === "headline");
+/**
+ * Whether the Content tab shows "Name for screen readers": while no Headline filled in `language` names
+ * the Pop-up, and while the field holds a name, so a stored name never sits hidden where it can't be
+ * cleared.
+ */
+export const showsPopupAccessibleName = (
+  content: Pick<TPopupContent, "sections" | "accessibleName">,
+  language: string
+): boolean =>
+  !popupHasNamingHeadline(content, language) || !isBlank(readPopupText(content.accessibleName, language));
 
 const isBlank = (value: string): boolean => value.trim() === "";
 
-/** What publishing a Pop-up needs of its content, beyond the Button's Destination (spec §4). */
+/** What a Pop-up's content must meet, beyond the Button's Destination: publish rules (spec §4) and caps. */
 export type TPopupContentIssue =
   | "popup_content_missing"
   | "popup_name_missing"
   | "popup_survey_missing"
+  | "popup_survey_not_allowed"
   | "popup_image_missing"
-  | "popup_button_label_missing";
+  | "popup_button_label_missing"
+  | "popup_text_too_long"
+  | "popup_translation_too_long";
+
+/** The issues the server refuses in any status, a Draft's save included: a Text over its caps. */
+export const POPUP_ALWAYS_ISSUES: ReadonlySet<TPopupContentIssue> = new Set([
+  "popup_text_too_long",
+  "popup_translation_too_long",
+]);
+
+/** What the content check knows beyond the content. */
+export type TPopupIssueContext = Readonly<{
+  /** The other languages the creative declares; a Text over its caps in one is the Language tab's. */
+  otherLanguages?: readonly string[];
+  /** Picked surveys that can no longer be held (Restricted, single-use, PIN-protected). */
+  notAllowedSurveyIds?: readonly string[];
+}>;
+
+/** The declared other languages in which some Text is over its caps, in declaration order. */
+export const getPopupOverLimitLanguages = (
+  content: Pick<TPopupContent, "sections">,
+  otherLanguages: readonly string[]
+): string[] => {
+  const texts = getPopupItems(content).flatMap(({ item }) => (item.type === "text" ? [item.text] : []));
+  return otherLanguages.filter((code) => texts.some((text) => isPopupTextOverLimit(text[code] ?? [])));
+};
+
+const getItemIssue = (
+  item: TPopupItem,
+  defaultLanguage: string,
+  notAllowedSurveyIds: readonly string[]
+): TPopupContentIssue | null => {
+  if (item.type === "survey") {
+    if (item.surveyId === null) return "popup_survey_missing";
+    return notAllowedSurveyIds.includes(item.surveyId) ? "popup_survey_not_allowed" : null;
+  }
+  if (item.type === "image" && item.source === "upload" && item.url === null) return "popup_image_missing";
+  if (item.type === "button" && isBlank(readPopupText(item.label, defaultLanguage))) {
+    return "popup_button_label_missing";
+  }
+  if (item.type === "text" && isPopupTextOverLimit(readPopupRichText(item.text, defaultLanguage))) {
+    return "popup_text_too_long";
+  }
+  return null;
+};
 
 /**
  * Each content problem with the row that shows its red dot: the item, the first Section for an empty
- * Pop-up, the first Headline for a missing name; `null` when the screen-reader name field is the fix.
+ * Pop-up, the first Headline for a missing name; `null` when the fix is outside the rows (the
+ * screen-reader name field, the Language tab).
  */
 export const getPopupContentIssues = (
   content: TPopupContent,
-  defaultLanguage: string
+  defaultLanguage: string,
+  { otherLanguages = [], notAllowedSurveyIds = [] }: TPopupIssueContext = {}
 ): { issue: TPopupContentIssue; rowId: string | null }[] => {
   const items = getPopupItems(content).map(({ item }) => item);
   const issues: { issue: TPopupContentIssue; rowId: string | null }[] = [];
   if (items.length === 0)
     issues.push({ issue: "popup_content_missing", rowId: content.sections[0]?.id ?? null });
   for (const item of items) {
-    if (item.type === "survey" && item.surveyId === null) {
-      issues.push({ issue: "popup_survey_missing", rowId: item.id });
-    }
-    if (item.type === "image" && item.source === "upload" && item.url === null) {
-      issues.push({ issue: "popup_image_missing", rowId: item.id });
-    }
-    if (item.type === "button" && isBlank(readPopupText(item.label, defaultLanguage))) {
-      issues.push({ issue: "popup_button_label_missing", rowId: item.id });
-    }
+    const issue = getItemIssue(item, defaultLanguage, notAllowedSurveyIds);
+    if (issue) issues.push({ issue, rowId: item.id });
   }
-  const headlines = items.filter((item) => item.type === "headline");
-  // With a Headline the screen-reader name is hidden and not sent (`toPopupContentBody`): only a Headline
-  // can name the Pop-up then.
-  const isNamed =
-    headlines.length > 0
-      ? headlines.some((item) => !isBlank(readPopupText(item.text, defaultLanguage)))
-      : !isBlank(readPopupText(content.accessibleName, defaultLanguage));
-  if (!isNamed) issues.push({ issue: "popup_name_missing", rowId: headlines[0]?.id ?? null });
+  if (getPopupOverLimitLanguages(content, otherLanguages).length > 0) {
+    issues.push({ issue: "popup_translation_too_long", rowId: null });
+  }
+  // The server's rule (`isPopupNamed`): a filled Headline, else the screen-reader name, which shows
+  // while no Headline is filled.
+  if (!isPopupNamed(content, defaultLanguage)) {
+    const headline = items.find((item) => item.type === "headline");
+    issues.push({ issue: "popup_name_missing", rowId: headline?.id ?? null });
+  }
   return issues;
 };
 
@@ -192,11 +276,12 @@ const toItemBody = (item: TPopupItem, languages: TLanguages): TPopupItem => {
 };
 
 /**
- * The `content` a save sends. The screen-reader name goes out only while the Pop-up has no Headline:
- * with one, the first Headline names the dialog, and a name left in the hidden field must not override it.
+ * The `content` a save sends. The screen-reader name goes out as written: a filled Headline names the
+ * dialog before it (the renderer reads the name only while no Headline is filled), so it never overrides
+ * one, and it names the Pop-up in a language whose Headline is blank.
  */
 export const toPopupContentBody = (content: TPopupContent, languages: TLanguages): TPopupContent => ({
-  accessibleName: popupHasHeadline(content) ? null : toOptionalTextBody(content.accessibleName, languages),
+  accessibleName: toOptionalTextBody(content.accessibleName, languages),
   sections: content.sections.map((section) => ({
     ...section,
     items: section.items.map((item) => toItemBody(item, languages)),
@@ -217,9 +302,10 @@ const BUTTON_DESTINATION_ISSUES: ReadonlySet<string> = new Set([
 export const getPopupErrorRowIds = (
   content: TPopupContent,
   defaultLanguage: string,
-  flagged: readonly string[]
+  flagged: readonly string[],
+  context: TPopupIssueContext = {}
 ): string[] => {
-  const rows = getPopupContentIssues(content, defaultLanguage).flatMap(({ issue, rowId }) =>
+  const rows = getPopupContentIssues(content, defaultLanguage, context).flatMap(({ issue, rowId }) =>
     rowId !== null && flagged.includes(issue) ? [rowId] : []
   );
   const button = getPopupItems(content).find(({ item }) => item.type === "button")?.item;

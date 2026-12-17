@@ -1,7 +1,13 @@
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import type { TCreativeState } from "./creative";
 import { isBlankCreativeText } from "./creative-texts";
-import { type TPopupContent, getPopupItems, getPopupUploadUrls } from "./popup";
+import {
+  type TPopupContent,
+  getPopupItems,
+  getPopupTextLength,
+  getPopupUploadUrls,
+  isPopupNamed,
+} from "./popup";
 import { POPUP_MAX_TEXT_LENGTH } from "./popup-limits";
 
 /**
@@ -49,10 +55,7 @@ export const getPopupPublishProblems = (content: TPopupContent, language: string
       ? [missingField("content.sections", "Publishing a Pop-up needs at least one content item.")]
       : [];
   problems.push(...items.flatMap((located) => getPopupItemPublishProblem(located, language) ?? []));
-  const hasHeadline = items.some(
-    ({ item }) => item.type === "headline" && !isBlankCreativeText(item.text[language])
-  );
-  if (!hasHeadline && isBlankCreativeText(content.accessibleName?.[language])) {
+  if (!isPopupNamed(content, language)) {
     problems.push(
       missingField(
         `content.accessibleName.${language}`,
@@ -62,9 +65,6 @@ export const getPopupPublishProblems = (content: TPopupContent, language: string
   }
   return problems;
 };
-
-const textLength = (runs: readonly { text: string }[]): number =>
-  runs.reduce((total, { text }) => total + text.length, 0);
 
 /**
  * What a Pop-up's content must be in any status: one Survey item or one Button at most, never both;
@@ -112,7 +112,7 @@ export const getPopupContentProblems = (content: TPopupContent): InvalidParam[] 
     }
     if (item.type === "text") {
       for (const [locale, runs] of Object.entries(item.text)) {
-        if (textLength(runs) > POPUP_MAX_TEXT_LENGTH) {
+        if (getPopupTextLength(runs) > POPUP_MAX_TEXT_LENGTH) {
           problems.push({
             name: `${path}.text.${locale}`,
             reason: `A Text holds at most ${POPUP_MAX_TEXT_LENGTH} characters per language, across all its runs.`,

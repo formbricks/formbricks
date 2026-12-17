@@ -1,6 +1,6 @@
 import type { CreativeTextRunZodType } from "@formbricks/api-v3-schemas";
 import type { TPopupContent, TPopupItem } from "./popup";
-import { popupHasHeadline, readPopupRichText, readPopupText, withPopupText } from "./popup-editor";
+import { readPopupRichText, readPopupText, showsPopupAccessibleName, withPopupText } from "./popup-editor";
 
 /**
  * A Pop-up's texts as the Language tab lists them (ENG-4003): every Headline, Text, Button label and Text
@@ -32,12 +32,16 @@ const isBlank = (value: string): boolean => value.trim() === "";
 const isBlankRuns = (runs: readonly TTextRun[]): boolean => runs.every((run) => isBlank(run.text));
 
 /**
- * The texts there are to translate, top to bottom: the screen-reader name while the Pop-up has no
- * Headline (with one it is not sent), then each item's, an Image's Text alternative included.
+ * The texts there are to translate, top to bottom: the screen-reader name while the Content tab shows it
+ * (no filled Headline in the default language names the Pop-up, or it holds a name), then each item's, an
+ * Image's Text alternative included.
  */
-export const getPopupTranslatableTexts = (content: TPopupContent): TPopupTranslatableText[] => {
+export const getPopupTranslatableTexts = (
+  content: TPopupContent,
+  defaultLanguage: string
+): TPopupTranslatableText[] => {
   const texts: TPopupTranslatableText[] = [];
-  if (!popupHasHeadline(content)) {
+  if (showsPopupAccessibleName(content, defaultLanguage)) {
     texts.push({ key: "accessibleName", kind: "accessibleName", map: content.accessibleName });
   }
   content.sections.forEach((section, sectionIndex) => {
@@ -65,9 +69,10 @@ export const isPopupTextTranslated = (text: TPopupTranslatableText, code: string
 /** How many of the Pop-up's texts `code` has; the rest show visitors the default language's. */
 export const getPopupTranslationProgress = (
   content: TPopupContent,
-  code: string
+  code: string,
+  defaultLanguage: string
 ): { translated: number; total: number } => {
-  const texts = getPopupTranslatableTexts(content);
+  const texts = getPopupTranslatableTexts(content, defaultLanguage);
   return {
     translated: texts.filter((text) => isPopupTextTranslated(text, code)).length,
     total: texts.length,

@@ -39,7 +39,7 @@ const content = (accessibleName: TPopupContent["accessibleName"] = null): TPopup
 describe("getPopupTranslatableTexts", () => {
   test("lists every text of every item with its Section, an Image's Text alternative even while empty", () => {
     expect(
-      getPopupTranslatableTexts(content()).map(({ kind, key, ...rest }) => [
+      getPopupTranslatableTexts(content(), "en-US").map(({ kind, key, ...rest }) => [
         kind,
         key,
         "sectionIndex" in rest ? rest.sectionIndex : null,
@@ -53,7 +53,7 @@ describe("getPopupTranslatableTexts", () => {
     ]);
   });
 
-  test("the screen-reader name is listed while the Pop-up has no Headline", () => {
+  test("the screen-reader name is listed while no filled Headline names the Pop-up, or it holds a name", () => {
     const withoutHeadline: TPopupContent = {
       ...content({ "en-US": "Offer" }),
       sections: content().sections.map((section) => ({
@@ -62,23 +62,26 @@ describe("getPopupTranslatableTexts", () => {
       })),
     };
 
-    expect(getPopupTranslatableTexts(withoutHeadline)[0]).toMatchObject({ kind: "accessibleName" });
-    expect(getPopupTranslatableTexts(content({ "en-US": "Offer" })).map(({ kind }) => kind)).not.toContain(
+    expect(getPopupTranslatableTexts(withoutHeadline, "en-US")[0]).toMatchObject({ kind: "accessibleName" });
+    expect(getPopupTranslatableTexts(content(), "en-US").map(({ kind }) => kind)).not.toContain(
       "accessibleName"
     );
+    expect(getPopupTranslatableTexts(content({ "en-US": "Offer" }), "en-US")[0]).toMatchObject({
+      kind: "accessibleName",
+    });
   });
 });
 
 describe("getPopupTranslationProgress", () => {
   test("counts the texts a language has its own wording for", () => {
-    expect(getPopupTranslationProgress(content(), "de-DE")).toEqual({ translated: 1, total: 5 });
+    expect(getPopupTranslationProgress(content(), "de-DE", "en-US")).toEqual({ translated: 1, total: 5 });
   });
 });
 
 describe("withPopupTranslation", () => {
   test("writes one language's wording into its item and keeps every other language's", () => {
     const original = content();
-    const [alt, , , text, label] = getPopupTranslatableTexts(original);
+    const [alt, , , text, label] = getPopupTranslatableTexts(original, "en-US");
     let next = withPopupTranslation(original, alt, "de-DE", "Acme Logo");
     next = withPopupTranslation(next, text, "de-DE", [{ text: "Neuigkeiten", bold: true }]);
     next = withPopupTranslation(next, label, "de-DE", "Anmelden");
@@ -88,12 +91,12 @@ describe("withPopupTranslation", () => {
       text: { "en-US": [{ text: "Get news" }], "de-DE": [{ text: "Neuigkeiten", bold: true }] },
     });
     expect(next.sections[1].items[0]).toMatchObject({ label: { "en-US": "Sign up", "de-DE": "Anmelden" } });
-    expect(getPopupTranslationProgress(next, "de-DE")).toEqual({ translated: 4, total: 5 });
+    expect(getPopupTranslationProgress(next, "de-DE", "en-US")).toEqual({ translated: 4, total: 5 });
   });
 
   test("writes the screen-reader name", () => {
     const original: TPopupContent = { ...content({ "en-US": "Offer" }), sections: [] };
-    const [name] = getPopupTranslatableTexts(original);
+    const [name] = getPopupTranslatableTexts(original, "en-US");
 
     expect(withPopupTranslation(original, name, "de-DE", "Angebot").accessibleName).toEqual({
       "en-US": "Offer",

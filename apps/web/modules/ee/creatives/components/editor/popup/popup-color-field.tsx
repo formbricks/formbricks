@@ -5,8 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { CreativeColorZodType } from "@formbricks/api-v3-schemas";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
-
-const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+import { HEX_COLOR } from "../color-fields";
 
 /**
  * A Section colour: a light value, and a dark one that follows the light value until it is set. The

@@ -92,7 +92,6 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
   ]);
   if (!authorized) notFound();
   const { workspace, organization, record } = authorized;
-  const initialCreative = serializeV3Creative(record, new Date());
 
   const [actionClasses, featureAccess, workspaceLanguages, linkedSurveyBrandKit] = await Promise.all([
     getActionClasses(workspaceId),
@@ -119,10 +118,12 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
       <CreativeEditor
         workspaceId={workspaceId}
         siteName={workspace.name}
-        initialCreative={initialCreative}
+        initialCreative={serializeV3Creative(record, new Date())}
         // Only the survey it already opens (or a Pop-up holds): the picker searches the ones the editor can
         // read (ENG-3868).
-        linkedSurvey={record.survey ? toLinkedSurveyOption(record.survey) : null}
+        linkedSurvey={
+          record.survey ? toLinkedSurveyOption(record.survey, { held: record.type === "popup" }) : null
+        }
         actionOptions={actionClasses.map(({ id, name }) => ({ id, name }))}
         defaultKitStyling={workspace.styling}
         linkedSurveyBrandKit={linkedSurveyBrandKit}

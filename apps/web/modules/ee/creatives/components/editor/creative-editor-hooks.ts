@@ -21,12 +21,16 @@ import {
   toCreativeEditorForm,
 } from "../../lib/editor-form";
 import { getPopupHeldSurveyId } from "../../lib/popup";
+import { POPUP_MAX_TEXT_LENGTH, POPUP_MAX_TEXT_RUNS } from "../../lib/popup-limits";
 import type { TPublishIssue } from "../../lib/publish-check";
 import { getCreativeStyle } from "../../lib/style";
 import { type TCreativeStylingForm, toStyleSource, withTheme } from "../../lib/styling-form";
 import type { TCreativeCustomCssConfig } from "./custom-css-panel";
 import type { TPopupContentContext } from "./popup/popup-content";
 import type { TCreativeActionOption } from "./settings-tab";
+
+/** A Text's caps, as its issues name them. */
+const TEXT_CAPS = { max: POPUP_MAX_TEXT_LENGTH, runs: POPUP_MAX_TEXT_RUNS };
 
 /**
  * What the creative editor derives and says beside its form: the look it previews, the Destination survey
@@ -172,8 +176,11 @@ export const useCreativeEditorToasts = ({ onResume }: { onResume: () => void }) 
     popup_content_missing: t("workspace.creatives.popup.issue_content_missing"),
     popup_name_missing: t("workspace.creatives.popup.issue_name_missing"),
     popup_survey_missing: t("workspace.creatives.popup.issue_survey_missing"),
+    popup_survey_not_allowed: t("workspace.creatives.popup.issue_survey_not_allowed"),
     popup_image_missing: t("workspace.creatives.popup.issue_image_missing"),
     popup_button_label_missing: t("workspace.creatives.popup.issue_button_label_missing"),
+    popup_text_too_long: t("workspace.creatives.popup.issue_text_too_long", TEXT_CAPS),
+    popup_translation_too_long: t("workspace.creatives.popup.issue_translation_too_long", TEXT_CAPS),
   };
 
   // Someone else saved it (or its status changed) since this editor loaded it: the save would overwrite

@@ -11,7 +11,7 @@ import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { normalizeCustomCssInput } from "@/modules/custom-css/components/lib/draft";
 import type { TCreativeColorKey } from "./creative";
 import type { TCreativeResource } from "./editor-form";
-import type { TPopupStyling } from "./popup";
+import { type TPopupStyling, getPopupClosesOnClickOutside } from "./popup";
 import type { TCreativeStyleSource } from "./style";
 
 /**
@@ -92,12 +92,12 @@ export const withTheme = <TStyling extends TCreativeStylingForm>(
   patch: TSharedThemePatch
 ): TStyling => ({ ...styling, theme: { ...styling.theme, ...patch } });
 
-/** The colour the author set for one appearance; `null` follows the workspace (light) or is derived (dark). */
 /** The colour fields every creative theme has, a Pop-up's included. */
 type TColorTheme = Readonly<Record<TCreativeColorKey, CreativeColorZodType | null>>;
 
 export type TColorPatch = Partial<Record<TCreativeColorKey, CreativeColorZodType | null>>;
 
+/** The colour the author set for one appearance; `null` follows the workspace (light) or is derived (dark). */
 export const getOwnColor = (
   theme: TColorTheme,
   key: TCreativeColorKey,
@@ -195,6 +195,6 @@ export const withPopupPadding = (
       : { desktop: value, phone: theme.padding.phone },
 });
 
-/** Whether "Close on a click outside" is offered: only with a backdrop to click. */
-export const offersCloseOnClickOutside = (styling: Pick<TPopupStyling, "overlay">): boolean =>
-  styling.overlay !== "none";
+/** Whether "Close on a click outside" is offered: only when it could close the Pop-up, with a backdrop. */
+export const offersCloseOnClickOutside = ({ overlay }: Pick<TPopupStyling, "overlay">): boolean =>
+  getPopupClosesOnClickOutside({ overlay, closeOnClickOutside: true });

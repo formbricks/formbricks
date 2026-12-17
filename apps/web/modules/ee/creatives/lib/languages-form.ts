@@ -167,7 +167,7 @@ export const getTranslationProgress = (
   code: string
 ): { translated: number; total: number } => {
   // A Pop-up's texts are its content items' maps (`popup-texts.ts`).
-  if (content.type === "popup") return getPopupTranslationProgress(content, code);
+  if (content.type === "popup") return getPopupTranslationProgress(content, code, languages.defaultLanguage);
   const fields = getTranslatableFields(content);
   const translation = languages.texts[code] ?? EMPTY_TRANSLATION;
   return {

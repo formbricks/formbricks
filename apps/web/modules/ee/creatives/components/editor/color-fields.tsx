@@ -12,7 +12,8 @@ import type { TCreativeColorKey } from "../../lib/creative";
 import { type TColorPatch, getOwnColor, withColorValue } from "../../lib/styling-form";
 import { Segmented } from "./editor-primitives";
 
-const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+/** A colour the creative fields take: six hex digits, as the v3 schemas do. */
+export const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 /**
  * Light / Dark, at the top of each card that differs by appearance (Colors, Custom CSS): in the body, as

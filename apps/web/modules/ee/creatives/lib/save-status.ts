@@ -1,6 +1,7 @@
 import {
   type TCreativeDestinationSurveyState,
   type TCreativeDisplayState,
+  type TCreativeDisplayStatus,
   getCreativeDeliveryGap,
   getCreativeDisplayState,
 } from "./display-status";
@@ -19,6 +20,11 @@ import { getPopupHeldSurveyId, popupHasButton, popupHasSurveyItem } from "./popu
 export interface TSaveStatusContext {
   /** The Destination surveys' states by id (the editor's picker); one not listed doesn't hold it back. */
   surveys: ReadonlyMap<string, TCreativeDestinationSurveyState>;
+  /**
+   * The derived statuses of the Pop-ups an opener may open, by id (`getPopupStates`); one not listed
+   * doesn't hold it back.
+   */
+  popups?: ReadonlyMap<string, TCreativeDisplayStatus>;
   now: Date;
 }
 
@@ -28,11 +34,36 @@ export const toSurveyStates = (
 ): Map<string, TCreativeDestinationSurveyState> =>
   new Map(options.map(({ id, status, archivedAt }) => [id, { status, archivedAt: archivedAt ?? null }]));
 
+/** The statuses of the Pop-ups picked in the On click panel that the search listed with one. */
+export const toPopupStatuses = (
+  picked: ReadonlyMap<string, { status?: TCreativeDisplayStatus }>
+): Map<string, TCreativeDisplayStatus> =>
+  new Map([...picked].flatMap(([id, { status }]) => (status ? [[id, status] as const] : [])));
+
+/**
+ * The Pop-up statuses the Save rule reads: each one picked in the On click panel, then the stored
+ * Pop-up when the creative is "Paused with its Pop-up" (the resource names only that it isn't Active).
+ */
+export const getPopupStates = (
+  resource: Pick<TCreativeResource, "destination" | "displayStatusReason">,
+  picked: ReadonlyMap<string, TCreativeDisplayStatus>
+): Map<string, TCreativeDisplayStatus> => {
+  const states = new Map(picked);
+  if (resource.destination?.type === "popup" && resource.displayStatusReason === "popupNotActive") {
+    states.set(resource.destination.popupId, "paused");
+  }
+  return states;
+};
+
 /** What the derived status reads from a creative, as stored or as a save would leave it. */
 interface TStatusFacts {
   status: TCreativeResource["status"];
   schedule: { startAt: string | null; endAt: string | null };
-  destination: { type: "survey"; surveyId: string } | { type: "link" } | { type: "popup" } | null;
+  destination:
+    | { type: "survey"; surveyId: string }
+    | { type: "link" }
+    | { type: "popup"; popupId: string }
+    | null;
   /** The survey a Pop-up's Survey item holds; `null` for every other creative and an empty Survey item. */
   heldSurveyId: string | null;
   /** A feedback button, a banner or a Pop-up with a button, or a Pop-up with a Survey item. */
@@ -52,9 +83,10 @@ const toPopupSections = (content: NonNullable<TCreativePatchBody["content"]>) =>
 const getDisplayState = (
   facts: TStatusFacts,
   archivedAt: string | null,
-  { surveys, now }: TSaveStatusContext
+  { surveys, popups, now }: TSaveStatusContext
 ): TCreativeDisplayState => {
   const surveyId = facts.destination?.type === "survey" ? facts.destination.surveyId : facts.heldSurveyId;
+  const popupId = facts.destination?.type === "popup" ? facts.destination.popupId : null;
   return getCreativeDisplayState(
     {
       status: facts.status,
@@ -62,6 +94,7 @@ const getDisplayState = (
       startAt: toDate(facts.schedule.startAt),
       endAt: toDate(facts.schedule.endAt),
       destinationSurvey: surveyId ? (surveys.get(surveyId) ?? null) : null,
+      destinationPopupStatus: popupId ? (popups?.get(popupId) ?? null) : null,
       deliveryGap: getCreativeDeliveryGap({
         needsDestination: facts.needsDestination,
         hasDestination: facts.destination !== null || facts.heldSurveyId !== null,

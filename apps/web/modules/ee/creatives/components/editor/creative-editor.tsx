@@ -41,7 +41,12 @@ import {
   getPublishIssues,
   getSaveIssues,
 } from "../../lib/publish-check";
-import { keepSaveFromGoingLive, toSurveyStates } from "../../lib/save-status";
+import {
+  getPopupStates,
+  keepSaveFromGoingLive,
+  toPopupStatuses,
+  toSurveyStates,
+} from "../../lib/save-status";
 import { CREATIVE_CSS_SCOPE } from "../../lib/style";
 import type { TCreativeDevice } from "../../lib/styling-form";
 import { canChangeCreativeStatus } from "../../lib/summary";
@@ -64,6 +69,7 @@ import { CreativePreview } from "./creative-preview";
 import { EditorPanelsProvider } from "./editor-primitives";
 import { EditorTabs } from "./editor-tabs";
 import { LanguageTab } from "./language-tab";
+import type { TPopupChoice } from "./on-click-fields";
 import { getPopupSettings } from "./popup/popup-settings";
 import { PopupStylingTab } from "./popup/popup-styling-tab";
 import { usePopupEditorLook } from "./popup/use-popup-editor-look";
@@ -100,8 +106,9 @@ export const CreativeEditor = ({
   const [knownSurveys, setKnownSurveys] = useState<ReadonlyMap<string, TDestinationSurveyOption>>(
     () => new Map(linkedSurvey ? [[linkedSurvey.id, linkedSurvey]] : [])
   );
-  // The names of the Pop-ups picked since load (the form keeps only the id), for the preview's toast.
-  const [popupNames, setPopupNames] = useState<ReadonlyMap<string, string>>(() => new Map());
+  // The Pop-ups picked since load (the form keeps only the id): names for the preview's toast, statuses
+  // for the Save rule.
+  const [pickedPopups, setPickedPopups] = useState<ReadonlyMap<string, TPopupChoice>>(() => new Map());
   const [activeTab, setActiveTab] = useState<TCreativeEditorTab>("content");
   // The folding panels that are open, kept here so they stay open across tab switches.
   const [openPanels, setOpenPanels] = useState(() => getInitialOpenPanels(form.styling));
@@ -159,7 +166,7 @@ export const CreativeEditor = ({
       : null;
   const getPopupName = (popupId: string | null): string | null => {
     if (!popupId) return null;
-    return popupNames.get(popupId) ?? (linkedPopup?.id === popupId ? linkedPopup.name : null);
+    return pickedPopups.get(popupId)?.name ?? (linkedPopup?.id === popupId ? linkedPopup.name : null);
   };
   const { pickedSurvey, kitStyling } = usePickedSurvey({
     form,
@@ -198,7 +205,7 @@ export const CreativeEditor = ({
     }
     const refused = error instanceof V3ApiError ? error.invalid_params?.[0] : undefined;
     if (refused) {
-      const tab = getInvalidParamTab(refused.name);
+      const tab = getInvalidParamTab(refused.name, form.languages.defaultLanguage);
       setServerIssueTab(tab);
       if (tab || refused.name === "name") goTo(tab);
       const panel = getInvalidParamPanel(refused.name);
@@ -214,6 +221,7 @@ export const CreativeEditor = ({
     // A Save never takes it live by itself (`save-status.ts`); Publish is the author going live.
     const { body, keptPaused } = keepSaveFromGoingLive(creative, buildCreativePatch(form, creative, intent), {
       surveys: toSurveyStates([...knownSurveys.values()]),
+      popups: getPopupStates(creative, toPopupStatuses(pickedPopups)),
       // oxlint-disable-next-line react/purity -- submit() runs from click/confirm handlers, never during render
       now: new Date(),
     });
@@ -346,7 +354,7 @@ export const CreativeEditor = ({
                   popupPicker={{
                     linkedPopup,
                     onPickPopup: (popup) =>
-                      setPopupNames((current) => new Map(current).set(popup.id, popup.name)),
+                      setPickedPopups((current) => new Map(current).set(popup.id, popup)),
                   }}
                 />
               )}
@@ -362,6 +370,7 @@ export const CreativeEditor = ({
               {activeTab === "styling" && form.styling.type === "popup" && popupLook && (
                 <PopupStylingTab
                   styling={form.styling}
+                  sections={form.content.type === "popup" ? form.content.sections : []}
                   onChange={(styling) => setForm((current) => ({ ...current, styling }))}
                   kits={popupLook.kits}
                   style={popupLook.style}

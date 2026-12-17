@@ -7,7 +7,7 @@ import {
   buildCreativePatch,
   toCreativeEditorForm,
 } from "./editor-form";
-import { keepSaveFromGoingLive, toSurveyStates } from "./save-status";
+import { getPopupStates, keepSaveFromGoingLive, toPopupStatuses, toSurveyStates } from "./save-status";
 
 const NOW = new Date("2026-10-21T12:00:00.000Z");
 const PAST = "2026-10-20T12:00:00.000Z";
@@ -299,5 +299,66 @@ describe("keepSaveFromGoingLive for a Pop-up", () => {
 
     expect(result.keptPaused).toBe(false);
     expect(result.body.status).toBeUndefined();
+  });
+});
+
+describe("keepSaveFromGoingLive for a creative that opens a Pop-up", () => {
+  const POPUP_ID = "clpopup00000000000000001";
+  const OTHER_POPUP_ID = "clpopup00000000000000002";
+  const opener = (patch: Record<string, unknown>) =>
+    published({ destination: { type: "popup", popupId: POPUP_ID, popupName: "Offer" }, ...patch });
+  const toPopup =
+    (popupId: string) =>
+    (form: TCreativeEditorForm): TCreativeEditorForm => ({
+      ...form,
+      destination: { type: "popup", popupId },
+    });
+  const saveOpener = (
+    resource: TCreativeResource,
+    edit: (form: TCreativeEditorForm) => TCreativeEditorForm,
+    picked: Record<string, { status?: "active" | "paused" }>
+  ) =>
+    keepSaveFromGoingLive(
+      resource,
+      buildCreativePatch(edit(toCreativeEditorForm(resource)), resource, "save"),
+      {
+        surveys: new Map(),
+        popups: getPopupStates(resource, toPopupStatuses(new Map(Object.entries(picked)))),
+        now: NOW,
+      }
+    );
+
+  test("an opener paused with its Pop-up stays paused when the save switches to an active Pop-up", () => {
+    const resource = opener({ displayStatus: "paused", displayStatusReason: "popupNotActive" });
+
+    const result = saveOpener(resource, toPopup(OTHER_POPUP_ID), { [OTHER_POPUP_ID]: { status: "active" } });
+
+    expect(result.keptPaused).toBe(true);
+    expect(result.body.status).toBe("paused");
+  });
+
+  test("an opener without a Destination saved with a paused Pop-up isn't paused by its author", () => {
+    const resource = published({ destination: null });
+
+    const result = saveOpener(resource, toPopup(POPUP_ID), { [POPUP_ID]: { status: "paused" } });
+
+    expect(result.keptPaused).toBe(false);
+    expect(result.body.status).toBeUndefined();
+  });
+
+  test("an opener without a Destination saved with an active Pop-up stays paused", () => {
+    const resource = published({ destination: null });
+
+    const result = saveOpener(resource, toPopup(POPUP_ID), { [POPUP_ID]: { status: "active" } });
+
+    expect(result.keptPaused).toBe(true);
+  });
+
+  test("a Pop-up the search listed without a status doesn't hold the save back", () => {
+    const resource = opener({});
+
+    const result = saveOpener(resource, toPopup(OTHER_POPUP_ID), { [OTHER_POPUP_ID]: {} });
+
+    expect(result.keptPaused).toBe(false);
   });
 });

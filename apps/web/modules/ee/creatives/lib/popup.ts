@@ -4,7 +4,7 @@ import type {
   PopupSectionZodType,
   PopupStylingZodType,
 } from "@formbricks/api-v3-schemas";
-import { POPUP_DEFAULT_WIDTH } from "./popup-limits";
+import { POPUP_DEFAULT_WIDTH, POPUP_MAX_TEXT_LENGTH, POPUP_MAX_TEXT_RUNS } from "./popup-limits";
 
 /**
  * The Pop-up creative's shape and the pure helpers every layer shares: what a create starts from, how
@@ -95,6 +95,9 @@ export const findPopupItem = <T extends TPopupItemType>(
     | Extract<TPopupItem, { type: T }>
     | undefined) ?? null;
 
+/** The survey types a Survey item holds: Intercept surveys, which run on the customer's page. */
+export const HELD_SURVEY_TYPES = ["app"] as const;
+
 /** A Pop-up holds a survey (a Survey item) or opens a Destination (a Button), never both. */
 export const popupHasSurveyItem = (content: Pick<TPopupContent, "sections">): boolean =>
   findPopupItem(content, "survey") !== null;
@@ -105,6 +108,29 @@ export const popupHasButton = (content: Pick<TPopupContent, "sections">): boolea
 /** The survey the Survey item holds, `null` when it has none or no Survey item. */
 export const getPopupHeldSurveyId = (content: Pick<TPopupContent, "sections">): string | null =>
   findPopupItem(content, "survey")?.surveyId ?? null;
+
+const isBlankText = (value: string | undefined): boolean => value === undefined || value.trim() === "";
+
+/** Whether a Headline filled in `language` names the dialog (a blank one doesn't: the renderer skips it). */
+export const popupHasNamingHeadline = (content: Pick<TPopupContent, "sections">, language: string): boolean =>
+  getPopupItems(content).some(({ item }) => item.type === "headline" && !isBlankText(item.text[language]));
+
+/**
+ * Whether screen readers have a name for the dialog in `language`: a filled Headline, else the accessible
+ * name. The one rule the server's publish check and the editor both apply.
+ */
+export const isPopupNamed = (
+  content: Pick<TPopupContent, "sections" | "accessibleName">,
+  language: string
+): boolean => popupHasNamingHeadline(content, language) || !isBlankText(content.accessibleName?.[language]);
+
+/** A Text's characters in one language, summed over its runs. */
+export const getPopupTextLength = (runs: readonly { text: string }[]): number =>
+  runs.reduce((total, { text }) => total + text.length, 0);
+
+/** Whether a Text in one language is over its caps: characters summed over its runs, or runs. */
+export const isPopupTextOverLimit = (runs: readonly { text: string }[]): boolean =>
+  getPopupTextLength(runs) > POPUP_MAX_TEXT_LENGTH || runs.length > POPUP_MAX_TEXT_RUNS;
 
 /** One locale-keyed text of the Pop-up with its `invalid_params` path; `publish` when publishing needs it. */
 export type TPopupTextMap = Readonly<{

@@ -8,6 +8,7 @@ import {
   toCreativeShowConditions,
 } from "./creative";
 import {
+  HELD_SURVEY_TYPES,
   getPopupHeldSurveyId,
   popupHasSurveyItem,
   toStoredPopupContent,
@@ -140,7 +141,8 @@ export const getDestinationSurveyIssue = (
  * Intercept survey (`type: app`), since it runs inside the Pop-up on the customer's page.
  */
 export const getHeldSurveyIssue = (facts: TDestinationSurveyFacts | null): TDestinationSurveyIssue | null =>
-  getDestinationSurveyIssue(facts) ?? (facts?.type === "app" ? null : "notAppSurvey");
+  getDestinationSurveyIssue(facts) ??
+  (facts && (HELD_SURVEY_TYPES as readonly string[]).includes(facts.type) ? null : "notAppSurvey");
 
 /** The issue of the survey a state links: a Pop-up's held survey or a Destination survey. */
 export const getLinkedSurveyIssue = (

@@ -24,6 +24,7 @@ export const destinationSurveyKeys = {
     [...destinationSurveyKeys.all, workspaceId, "search", search, types.join(",")] as const,
   languages: (surveyId: string) => [...destinationSurveyKeys.all, "languages", surveyId] as const,
   brandKit: (surveyId: string) => [...destinationSurveyKeys.all, "brandKit", surveyId] as const,
+  previewSurvey: (surveyId: string) => [...destinationSurveyKeys.all, "previewSurvey", surveyId] as const,
 };
 
 /** What the On click picker offers: either survey type. A Pop-up's Survey item takes Intercept surveys only. */
@@ -146,7 +147,7 @@ export const destinationSurveyBrandKitQuery = (surveyId: string) =>
  */
 export const popupPreviewSurveyQuery = (surveyId: string) =>
   queryOptions({
-    queryKey: [...destinationSurveyKeys.all, "previewSurvey", surveyId] as const,
+    queryKey: destinationSurveyKeys.previewSurvey(surveyId),
     queryFn: ({ signal }) =>
       getApiData<TJsWorkspaceStateSurvey>(
         `/api/internal/surveys/${encodeURIComponent(surveyId)}/preview-survey`,

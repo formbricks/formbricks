@@ -6,8 +6,11 @@ import {
   getPopupAddContentBlock,
   getPopupContentIssues,
   getPopupErrorRowIds,
+  getPopupOverLimitLanguages,
   getPopupRecontactRule,
-  popupHasHeadline,
+  patchPopupItem,
+  patchPopupSection,
+  showsPopupAccessibleName,
   toPopupContentBody,
   withPopupText,
 } from "./popup-editor";
@@ -135,9 +138,50 @@ describe("getPopupContentIssues", () => {
     expect(getPopupContentIssues(named, "en-US")).toEqual([]);
   });
 
-  test("a blank Headline is marked even with a name left in the hidden screen-reader field", () => {
-    const hidden: TPopupContent = { ...contentWith(headline(" ")), accessibleName: { "en-US": "Offer" } };
-    expect(getPopupContentIssues(hidden, "en-US")).toEqual([{ issue: "popup_name_missing", rowId: "h1" }]);
+  test("a blank Headline with a screen-reader name is named, as the server and the site have it", () => {
+    const named: TPopupContent = { ...contentWith(headline(" ")), accessibleName: { "en-US": "Offer" } };
+    expect(getPopupContentIssues(named, "en-US")).toEqual([]);
+  });
+
+  test("marks a held survey that can no longer be held", () => {
+    const content = contentWith(headline("Hi"), survey("clsurvey0000000000000001"));
+    expect(
+      getPopupContentIssues(content, "en-US", { notAllowedSurveyIds: ["clsurvey0000000000000001"] })
+    ).toEqual([{ issue: "popup_survey_not_allowed", rowId: "sv1" }]);
+  });
+
+  test("a Text over 2,000 characters or 100 runs: its row in the default language, the Language tab in another", () => {
+    const long = [{ text: "x".repeat(2001) }];
+    const manyRuns = Array.from({ length: 101 }, () => ({ text: "a" }));
+    const text = (map: Record<string, { text: string }[]>): TPopupItem => ({
+      id: "t1",
+      type: "text",
+      text: map,
+    });
+
+    expect(getPopupContentIssues(contentWith(headline("Hi"), text({ "en-US": long })), "en-US")).toEqual([
+      { issue: "popup_text_too_long", rowId: "t1" },
+    ]);
+    expect(getPopupContentIssues(contentWith(headline("Hi"), text({ "en-US": manyRuns })), "en-US")).toEqual([
+      { issue: "popup_text_too_long", rowId: "t1" },
+    ]);
+    const translated = contentWith(headline("Hi"), text({ "en-US": [{ text: "Hi" }], "de-DE": long }));
+    expect(getPopupContentIssues(translated, "en-US", { otherLanguages: ["de-DE"] })).toEqual([
+      { issue: "popup_translation_too_long", rowId: null },
+    ]);
+    expect(getPopupOverLimitLanguages(translated, ["fr-FR", "de-DE"])).toEqual(["de-DE"]);
+    // A language the creative no longer declares isn't sent, so it isn't checked.
+    expect(getPopupContentIssues(translated, "en-US")).toEqual([]);
+  });
+});
+
+describe("showsPopupAccessibleName", () => {
+  test("shows while no filled Headline names the Pop-up, and while it holds a name", () => {
+    expect(showsPopupAccessibleName(contentWith(button("Go")), "en-US")).toBe(true);
+    expect(showsPopupAccessibleName(contentWith(headline(" ")), "en-US")).toBe(true);
+    expect(showsPopupAccessibleName(contentWith(headline("Hi")), "en-US")).toBe(false);
+    const named: TPopupContent = { ...contentWith(headline("Hi")), accessibleName: { "en-US": "Offer" } };
+    expect(showsPopupAccessibleName(named, "en-US")).toBe(true);
   });
 });
 
@@ -208,15 +252,17 @@ describe("toPopupContentBody", () => {
     ]);
   });
 
-  test("the screen-reader name goes out only while the Pop-up has no Headline", () => {
+  test("the screen-reader name goes out as written, with or without a Headline", () => {
     const named = (items: TPopupItem[]): TPopupContent => ({
       ...contentWith(...items),
       accessibleName: withPopupText(null, "en-US", "Offer"),
     });
 
     expect(toPopupContentBody(named([button("Go")]), LANGUAGES).accessibleName).toEqual({ "en-US": "Offer" });
-    expect(toPopupContentBody(named([headline("Hi"), button("Go")]), LANGUAGES).accessibleName).toBeNull();
-    expect(popupHasHeadline(named([headline("")]))).toBe(true);
+    expect(toPopupContentBody(named([headline(""), button("Go")]), LANGUAGES).accessibleName).toEqual({
+      "en-US": "Offer",
+    });
+    expect(toPopupContentBody(contentWith(headline("Hi")), LANGUAGES).accessibleName).toBeNull();
   });
 
   test("a new default language not written yet keeps the others' text alternatives and screen-reader name", () => {
@@ -255,5 +301,48 @@ describe("getPopupRecontactRule", () => {
     expect(getPopupRecontactRule(contentWith(headline("Hi"), survey()))).toBe("survey");
     expect(getPopupRecontactRule(contentWith(button("Go")))).toBe("button");
     expect(getPopupRecontactRule(contentWith(headline("Hi")))).toBe("neither");
+  });
+});
+
+describe("patchPopupItem and patchPopupSection", () => {
+  const image: TPopupItem = {
+    id: "img",
+    type: "image",
+    source: "upload",
+    url: null,
+    width: "full",
+    alt: null,
+  };
+
+  test("an upload that finishes sets only its own field, on the list as it is now", () => {
+    // Edited while the upload ran: a Headline typed, the image's text alternative written.
+    const now = [sectionWith("s1", [headline("Typed meanwhile"), { ...image, alt: { "en-US": "Team" } }])];
+
+    expect(patchPopupItem(now, "img", { url: "/storage/w/public/team.png" })).toEqual([
+      sectionWith("s1", [
+        headline("Typed meanwhile"),
+        { ...image, url: "/storage/w/public/team.png", alt: { "en-US": "Team" } },
+      ]),
+    ]);
+  });
+
+  test("an item or Section deleted while its upload ran stays deleted", () => {
+    const now = [sectionWith("s1", [headline("Hi")])];
+
+    expect(patchPopupItem(now, "img", { url: "/storage/w/public/team.png" })).toEqual(now);
+    expect(patchPopupSection(now, "gone", { background: { type: "none" } })).toEqual(now);
+  });
+
+  test("a Section photo keeps the items added while it uploaded", () => {
+    const now = [sectionWith("s1", [headline("Added meanwhile")])];
+
+    expect(
+      patchPopupSection(now, "s1", { background: { type: "photo", url: "/storage/w/public/hero.png" } })
+    ).toEqual([
+      {
+        ...sectionWith("s1", [headline("Added meanwhile")]),
+        background: { type: "photo", url: "/storage/w/public/hero.png" },
+      },
+    ]);
   });
 });
