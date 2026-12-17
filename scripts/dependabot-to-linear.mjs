@@ -9,7 +9,7 @@
 //
 // Release-line gate: a package with fixed critical/high runtime npm alerts that
 // the deployed release branch still resolves gets one backport sub-ticket for
-// that line (`Backport to release/X.Y: <package>`, Todo, `backport-X.Y`), even
+// that line (`Backport to release/X.Y: <parent title>`, Todo, `backport-X.Y`), even
 // when its Dependabot tickets are already closed. Open Dependabot tickets stay
 // open while their backport is open. See release-line-gate.mjs.
 //
@@ -221,9 +221,11 @@ async function createBackportTicket(linearKey, group, parent, labelCache) {
     console.log(`would create backport ${title}${under} [priority ${priority}] (${where})`);
     return { id: null, identifier: "(new)", title, description: "", state: TODO, parent: parentRef };
   }
-  // Hazel's labels: the line's `backport-X.Y`, `security` and the severity. A missing one is left out.
+  // Hazel's labels: the line's `backport-X.Y` (the backport's scope: without it, fail and retry), then
+  // `security` and the severity, left out when missing.
   const names = [backportLabelFor(group.branch), "security", severity[0].toUpperCase() + severity.slice(1)];
   const { ids: labelIds, missing } = await findLabelIds(linearKey, names, labelCache);
+  if (missing.includes(names[0])) throw new Error(`${title}: label ${names[0]} is missing in Linear`);
   if (missing.length)
     console.log(`       ${title}: left out labels missing in Linear: ${missing.join(", ")}`);
   if (!parent)

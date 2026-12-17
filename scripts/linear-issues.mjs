@@ -67,13 +67,14 @@ async function loadBackportTickets(apiKey) {
       apiKey,
       `query BackportTickets($teamId: ID!, $stem: String!, $after: String) {
         issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after, includeArchived: true) {
-          nodes { id identifier url title description state { id name type } parent { id } }
+          nodes { id identifier url title description trashed state { id name type } parent { id } }
           pageInfo { hasNextPage endCursor }
         }
       }`,
       { teamId: LINEAR_TEAM_ID, stem: BACKPORT_TITLE_STEM, after }
     );
-    tickets.push(...data.issues.nodes);
+    // `includeArchived` also returns deleted tickets; a deleted backport decides nothing.
+    tickets.push(...data.issues.nodes.filter((ticket) => !ticket.trashed));
     after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
   } while (after);
   return tickets;
