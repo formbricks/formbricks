@@ -43,6 +43,7 @@ const mocks = vi.hoisted(() => ({
   getOrganizationIdFromWorkspaceId: vi.fn(),
   getWorkspaceIdFromSurveyId: vi.fn(),
   getSurveyWorkspaceIdMap: vi.fn(),
+  getVisibleFilterSurveyIds: vi.fn(),
   getPrivateSegmentFilters: vi.fn(),
   getSegmentInWorkspace: vi.fn(),
   getOtherWorkspaceSurveyIds: vi.fn(),
@@ -103,6 +104,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   getSurveyIdsTargetedThroughNesting: mocks.getSurveyIdsTargetedThroughNesting,
   getSurveyRefsForWorkspace: mocks.getSurveyRefsForWorkspace,
   getSurveyWorkspaceIdMap: mocks.getSurveyWorkspaceIdMap,
+  getVisibleFilterSurveyIds: mocks.getVisibleFilterSurveyIds,
   redactSegmentsForViewer: mocks.redactSegmentsForViewer,
   resetSegmentInSurvey: mocks.resetSegmentInSurvey,
   updateSegment: mocks.updateSegment,
@@ -287,6 +289,14 @@ beforeEach(() => {
     ])
   );
   mocks.getExistingWorkspaceSurveyIds.mockResolvedValue(new Set([SURVEY_ID, SURVEY_2_ID]));
+  // The answer's surveys: those of the caller's workspace (by the workspace map a test sets) they may see.
+  mocks.getVisibleFilterSurveyIds.mockImplementation(
+    async (surveyIds: string[], { workspaceIds }: { workspaceIds: string[] }) => {
+      const workspaceIdBySurveyId: Map<string, string> =
+        await mocks.getSurveyWorkspaceIdMap.getMockImplementation()!(surveyIds);
+      return new Set(surveyIds.filter((id) => workspaceIds.includes(workspaceIdBySurveyId.get(id) ?? "")));
+    }
+  );
   mocks.getSurveyIdsTargetedThroughNesting.mockResolvedValue([]);
   mocks.getUserVisibleSurveyWhere.mockResolvedValue(visibleWhere);
   mocks.resolveSurveyActorContext.mockResolvedValue(memberActor);
@@ -1210,6 +1220,22 @@ describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
   const read = (query = IN_WORKSPACE) =>
     GET(new NextRequest(`${BASE}/segments/${SEGMENT_ID}${query}`), segmentProps());
 
+  test("answers only the surveys the caller may see, as the Segments page list does", async () => {
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ surveys: [SURVEY_ID, SURVEY_2_ID] }));
+    // SURVEY_2_ID is a Restricted survey of the caller's workspace they may not see.
+    mocks.getVisibleFilterSurveyIds.mockResolvedValue(new Set([SURVEY_ID]));
+
+    const response = await read();
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.surveys).toEqual([SURVEY_ID]);
+    expect(mocks.getVisibleFilterSurveyIds).toHaveBeenCalledWith([SURVEY_ID, SURVEY_2_ID], {
+      workspaceIds: [WORKSPACE_ID],
+      directoryId: null,
+      visibleSurveyWhere: visibleWhere,
+    });
+  });
+
   test("answers the segment as the edit modal opens it, read now and redacted for the caller", async () => {
     const lockedRule = [{ ...FILTERS[0], resource: { ...FILTERS[0].resource, value: "locked" } }];
     mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ title: "Renamed since the page loaded" }));
@@ -1628,6 +1654,52 @@ describe("Restricted surveys in segment filters (ENG-7539)", () => {
       FILTERS,
       expect.objectContaining({ ownSurveyIds: [] })
     );
+  });
+
+  test("PATCH that turns a private segment shared checks its whole stored tree, filters unchanged", async () => {
+    const stored = surveyRule([SURVEY_ID]);
+    mocks.getSegmentInWorkspace.mockResolvedValue(
+      storedSegment({ isPrivate: true, title: SURVEY_ID, filters: stored })
+    );
+    mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(
+      new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
+    );
+
+    // "Save as new segment" sends the filters back as read, with a title and `isPrivate: false`.
+    const response = await update({ title: "Saved", isPrivate: false, filters: stored });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).detail).toBe(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
+    // Every reference of a shared segment is new: the stored tree, against none, with no own survey.
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(stored, [], {
+      workspaceIds: [WORKSPACE_ID],
+      directoryId: DIRECTORY_ID,
+    });
+    expect(mocks.updateSegment).not.toHaveBeenCalled();
+  });
+
+  test("PATCH that turns a private segment shared is written only while its checked filters are stored", async () => {
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ isPrivate: true, title: SURVEY_ID }));
+
+    expect((await update({ title: "Saved", isPrivate: false })).status).toBe(200);
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(FILTERS, [], {
+      workspaceIds: [WORKSPACE_ID],
+      directoryId: DIRECTORY_ID,
+    });
+    expect(mocks.updateSegment).toHaveBeenCalledWith(
+      SEGMENT_ID,
+      { title: "Saved", isPrivate: false },
+      expect.objectContaining({ expectedFilters: FILTERS })
+    );
+  });
+
+  test("PATCH that keeps a segment private doesn't check its whole tree", async () => {
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ isPrivate: true, title: SURVEY_ID }));
+
+    await update({ title: SURVEY_ID, isPrivate: true });
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).not.toHaveBeenCalled();
   });
 
   test("PATCH that leaves the filters alone doesn't run the Restricted check", async () => {

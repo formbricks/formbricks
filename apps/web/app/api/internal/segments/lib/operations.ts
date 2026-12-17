@@ -70,6 +70,7 @@ import {
   getSurveyIdsTargetedThroughNesting,
   getSurveyRefsForWorkspace,
   getSurveyWorkspaceIdMap,
+  getVisibleFilterSurveyIds,
   redactSegmentsForViewer,
   resetSegmentInSurvey,
   updateSegment,
@@ -134,29 +135,34 @@ const refusalOrThrow = (error: unknown, { requestId, instance }: TRequestContext
  * The segment as the caller's workspace may see it: a shared segment can target surveys of every workspace on
  * its directory, and the ids of another workspace's surveys never leave the server.
  */
-const scopeSegmentToWorkspace = async (segment: TSegment, workspaceId: string): Promise<TSegment> => {
+const scopeSegmentToWorkspace = async (
+  segment: TSegment,
+  workspaceId: string,
+  visibleSurveyWhere: Prisma.SurveyWhereInput
+): Promise<TSegment> => {
   if (segment.surveys.length === 0) return segment;
-  const surveyWorkspaceIdMap = await getSurveyWorkspaceIdMap(segment.surveys);
-  return {
-    ...segment,
-    surveys: segment.surveys.filter((surveyId) => surveyWorkspaceIdMap.get(surveyId) === workspaceId),
-  };
+  // ENG-7539: and only the surveys the caller may see, as the Segments page list reads them
+  // (`selectSegmentForWorkspaces`): a Restricted survey's id never reaches a viewer who can't see it.
+  const visibleSurveyIds = await getVisibleFilterSurveyIds(segment.surveys, {
+    workspaceIds: [workspaceId],
+    directoryId: null,
+    visibleSurveyWhere,
+  });
+  return { ...segment, surveys: segment.surveys.filter((surveyId) => visibleSurveyIds.has(surveyId)) };
 };
 
 /**
- * ENG-7539: a segment as a write answers it to the caller acting from `workspaceId`: its surveys scoped to
- * that workspace (`scopeSegmentToWorkspace`), and its filters naming only the surveys the caller sees, a
- * rule that lost some saying how many (`redactSegmentsForViewer`). The stored tree keeps them; an edit
- * restores them.
+ * ENG-7539: a segment as a read or write answers it to the caller acting from `workspaceId`: its surveys
+ * scoped to that workspace and to those the caller may see (`scopeSegmentToWorkspace`), and its filters
+ * naming only the surveys the caller sees, a rule that lost some saying how many
+ * (`redactSegmentsForViewer`). The stored tree keeps them; an edit restores them.
  */
 const serializeSegmentForViewer = async (
   segment: TSegment,
   { userId, organizationId, workspaceId }: { userId: string; organizationId: string; workspaceId: string }
 ): Promise<TSegmentResource> => {
-  const [scoped, visibleSurveyWhere] = await Promise.all([
-    scopeSegmentToWorkspace(segment, workspaceId),
-    getUserVisibleSurveyWhere(userId, organizationId),
-  ]);
+  const visibleSurveyWhere = await getUserVisibleSurveyWhere(userId, organizationId);
+  const scoped = await scopeSegmentToWorkspace(segment, workspaceId, visibleSurveyWhere);
   const [redacted] = await redactSegmentsForViewer([scoped], { workspaceId, visibleSurveyWhere });
   return serializeSegment(redacted);
 };
@@ -199,6 +205,25 @@ const prepareAppEditedSegmentFilters = async (
     directoryId: oldObject.directoryId,
   });
   return prepared;
+};
+
+/**
+ * ENG-7539: a private segment made shared ("Save as new segment") names its surveys anew, so its whole tree
+ * may name no Restricted survey: the exemption for its own survey ends with its privacy, and the edit's
+ * own check (`prepareAppEditedSegmentFilters`) judges only the references it adds. Returns whether the
+ * update makes the segment shared, so its write is guarded on the filters this checked.
+ */
+const assertSharedSegmentNamesNoRestrictedSurvey = async (
+  oldObject: TSegmentWithDirectory,
+  data: TSegmentUpdateInput,
+  workspaceId: string
+): Promise<boolean> => {
+  if (!oldObject.isPrivate || data.isPrivate !== false) return false;
+  await assertNoAddedRestrictedSurveyReferences(data.filters ?? oldObject.filters, [], {
+    workspaceIds: [workspaceId],
+    directoryId: oldObject.directoryId,
+  });
+  return true;
 };
 
 /**
@@ -583,6 +608,8 @@ export async function updateSegmentOperation({
           }
         : rest;
 
+    const becomesShared = await assertSharedSegmentNamesNoRestrictedSurvey(oldObject, data, workspaceId);
+
     // ENG-6870: connecting a survey targets it with the whole stored tree, as attaching one does.
     if (addedSurveyIds.length > 0) {
       await assertSegmentSurveyFiltersVisible(
@@ -596,9 +623,12 @@ export async function updateSegmentOperation({
     // A filter change, or any write that (re)connects surveys, was checked against `oldObject.filters`:
     // the write lands only while they are still stored. A survey sent again from the read can have been
     // disconnected, and the filters changed, since; reconnecting it then would skip the visibility check.
+    // Making the segment shared was checked against them too.
     const guards = {
       connectedSurveyIds,
-      ...((Boolean(data.filters) || Boolean(body.surveys?.length)) && { expectedFilters: oldObject.filters }),
+      ...((Boolean(data.filters) || Boolean(body.surveys?.length) || becomesShared) && {
+        expectedFilters: oldObject.filters,
+      }),
     };
     updated = await writeSegmentUpdate(
       { id: segmentId, workspaceId, directoryId: oldObject.directoryId },
