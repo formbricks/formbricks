@@ -143,7 +143,7 @@ const nextAvailableCode = (
   for (;;) {
     const afterUsed = nextFreeNumber(candidate, alwaysFree, usedParents);
     const afterRejected = nextFreeNumber(candidate, isFree, rejected);
-    const next = afterUsed > afterRejected ? afterUsed : afterRejected;
+    const next = Math.max(afterUsed, afterRejected);
     if (next === candidate) return candidate;
     if (combined) combined.set(candidate, next);
     candidate = next;
