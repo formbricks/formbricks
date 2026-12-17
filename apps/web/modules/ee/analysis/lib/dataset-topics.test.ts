@@ -65,15 +65,36 @@ describe("collectTopicLabels", () => {
   test("leaves out removed nodes, and everything under them", () => {
     const root = node("root", "Feedback", [
       topic("Billing", { Refunds: [leaf("Late refund")] }, removed),
-      topic("Login", { "Password reset": [leaf("Reset email")], Lockout: [leaf("Locked", removed)] }),
+      node("branch", "Login", [
+        node("branch", "Password reset", [leaf("Reset email")]),
+        node("branch", "Lockout", [leaf("Locked")], removed),
+      ]),
+      topic("Shipping", { Delays: [leaf("Late parcel")] }),
     ]);
 
-    expect(collectTopicLabels(root)).toEqual({ topics: ["Login"], subtopics: ["Login › Password reset"] });
+    expect(collectTopicLabels(root)).toEqual({
+      topics: ["Login", "Shipping"],
+      subtopics: ["Login › Password reset", "Shipping › Delays"],
+    });
+  });
+
+  test("lists a topic or subtopic that is a leaf, or has nothing below it: Hub assigns records to any topic", () => {
+    const root = node("root", "Feedback", [
+      leaf("Pricing"),
+      node("branch", "Billing", [leaf("Refunds"), node("branch", "Invoices")]),
+      node("branch", "Made by hand"),
+    ]);
+
+    expect(collectTopicLabels(root)).toEqual({
+      topics: ["Billing", "Made by hand", "Pricing"],
+      subtopics: ["Billing › Invoices", "Billing › Refunds"],
+    });
   });
 
   test("leaves out a branch that only holds the outlier leaf, even after it was renamed", () => {
     const root = node("root", "Feedback", [
       topic("Uncategorized", { "Uncategorized Feedback": [leaf("Uncategorized Feedback")] }),
+      leaf("Uncategorized Feedback"),
       topic("Other", {
         Misc: [leaf("Odds and ends", { original_label: "Uncategorized Feedback" })],
         Shipping: [leaf("Late parcel"), leaf("Uncategorized Feedback")],
