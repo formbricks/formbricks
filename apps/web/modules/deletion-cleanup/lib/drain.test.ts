@@ -65,6 +65,11 @@ const queue = (...rows: ReturnType<typeof row>[]) =>
     .mockResolvedValueOnce(rows)
     .mockResolvedValue([] as never);
 
+const exhaustHubBudget: typeof deleteHubRecords = (_target, budget) => {
+  budget.remaining = 0;
+  return Promise.resolve({ status: "budget", count: 100 });
+};
+
 const leased = (id: string) => ({ id, nextAttemptAt: LEASE_UNTIL });
 const updates = () => vi.mocked(prisma.deletionCleanup.updateMany).mock.calls.map(([args]) => args);
 
@@ -231,10 +236,7 @@ describe("drainDeletionCleanups", () => {
 
   test("hands the rest of its claim straight back once the Hub call budget is spent", async () => {
     queue(row("c1", "hubSurvey"), row("c2", "hubSurvey"), row("c3", "storageFiles"));
-    vi.mocked(deleteHubRecords).mockImplementation((_target, budget) => {
-      budget.remaining = 0;
-      return Promise.resolve({ status: "budget", count: 100 });
-    });
+    vi.mocked(deleteHubRecords).mockImplementation(exhaustHubBudget);
 
     await expect(drainDeletionCleanups()).resolves.toEqual({ done: 0, again: 1, failed: 0 });
 
@@ -350,10 +352,7 @@ describe("drainDeletionCleanups", () => {
         .mockResolvedValueOnce([row("c0", "hubSurvey")] as never)
         .mockResolvedValueOnce([outcomeRow("c1", "r1")] as never)
         .mockResolvedValue([] as never);
-      vi.mocked(deleteHubRecords).mockImplementation((_target, budget) => {
-        budget.remaining = 0;
-        return Promise.resolve({ status: "budget", count: 100 });
-      });
+      vi.mocked(deleteHubRecords).mockImplementation(exhaustHubBudget);
 
       await drainDeletionCleanups();
 
@@ -458,10 +457,7 @@ describe("drainDeletionCleanups", () => {
         .mockResolvedValueOnce([row("c0", "hubSurvey")] as never)
         .mockResolvedValueOnce([tenantRow("c1", "dir-a")] as never)
         .mockResolvedValue([] as never);
-      vi.mocked(deleteHubRecords).mockImplementation((_target, budget) => {
-        budget.remaining = 0;
-        return Promise.resolve({ status: "budget", count: 100 });
-      });
+      vi.mocked(deleteHubRecords).mockImplementation(exhaustHubBudget);
 
       await drainDeletionCleanups();
 
