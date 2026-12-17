@@ -210,7 +210,7 @@ const POPUP_HEADLINE = "Tell us about online banking";
  * The Pop-up journey: a Pop-up holding an Intercept survey opens on the host page, the survey runs inside
  * it from its first card to its ending, and Esc closes it. Only the current website script draws Pop-ups
  * (the old JS Core never receives them, ADR 0107), so this journey runs on the web shell alone. Its
- * drawing code arrives as a second file (`/js/sdk/web-popup-<hash>.js`, ADR 0109), loaded under the same
+ * drawing code arrives as a second file (`/js/sdk/web-popup.js`, ADR 0109), loaded under the same
  * customer-style CSP as the feedback button journey.
  */
 test.describe(`Creatives: Pop-up (${WEB_SHELL.name}, ${WEB_SHELL.path})`, () => {

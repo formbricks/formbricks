@@ -336,7 +336,7 @@
         "dist/**",
         "$TURBO_ROOT$/apps/web/public/js/sdk/web.*",
         "$TURBO_ROOT$/apps/web/public/js/sdk/web-debug.*",
-        "$TURBO_ROOT$/apps/web/public/js/sdk/web-popup-*"
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web-popup.*"
       ]
     },
     "@formbricks/web-shell#build:dev": {

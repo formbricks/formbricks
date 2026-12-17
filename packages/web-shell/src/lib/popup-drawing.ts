@@ -7,10 +7,11 @@ import type { TPopupDrawing } from "@/types/global";
  */
 
 /**
- * Content hash of the file this shell was built with, inlined by the build (`vite.config.ts`), which
- * publishes the file under it: `/js/sdk/web-popup-<sha12>.js`. A shell from another build asks for a
- * name the server no longer has, gets 404 and skips the Pop-up, rather than drawing with code it wasn't
- * built for. Absent in tests.
+ * Content hash of the file this shell was built with, inlined by the build (`vite.config.ts`) and sent as
+ * `?v=`, the survey renderer's pattern: a cache never hands a newer shell an older file. The name itself
+ * is fixed (`/js/sdk/web-popup.js`), so a shell from an earlier build, which the CDN may keep for 30 days,
+ * still finds the file; the drawing contract only grows (`TPopupView`), so the newer file draws for it.
+ * Absent in tests, which ask for `?v=dev`.
  */
 declare const __FB_POPUP_DRAWING_HASH__: string;
 
@@ -23,7 +24,7 @@ let loadPromise: Promise<TPopupDrawing> | null = null;
 
 export const getPopupDrawingUrl = (appUrl: string): string => {
   const hash = typeof __FB_POPUP_DRAWING_HASH__ === "string" ? __FB_POPUP_DRAWING_HASH__ : "dev";
-  return `${appUrl}/js/sdk/web-popup-${hash}.js`;
+  return `${appUrl}/js/sdk/web-popup.js?v=${hash}`;
 };
 
 /**
@@ -43,7 +44,7 @@ export const loadPopupDrawing = (appUrl: string | undefined): Promise<TPopupDraw
       isSettled = true;
       clearTimeout(timeout);
       loadPromise = null;
-      retryQuery = `?retry=${Date.now().toString()}`;
+      retryQuery = `&retry=${Date.now().toString()}`;
       script.remove();
       reject(new Error(`the Pop-up's drawing code ${reason}`));
     };

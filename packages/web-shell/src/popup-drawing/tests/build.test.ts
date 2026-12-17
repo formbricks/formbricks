@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { getPopupDrawingUrl } from "@/lib/popup-drawing";
-import { POPUP_DRAWING_FILE_NAME, getPublishedPopupDrawingName } from "@/publish/publish-popup-drawing";
+import { POPUP_DRAWING_FILE_NAME, PUBLISHED_POPUP_DRAWING_NAME } from "@/publish/publish-popup-drawing";
 import { buildPopupDrawingFile } from "@/tests/build";
 
 /**
  * The Pop-up's drawing code is its own file next to the web shell (ADR 0109): `pnpm build`'s first pass
- * writes `dist/popup/index-popup.js` and publishes it as `apps/web/public/js/sdk/web-popup-<sha12>.js`,
- * the name the shell loads when a Pop-up is about to show.
+ * writes `dist/popup/index-popup.js` and publishes it as `apps/web/public/js/sdk/web-popup.js`, the
+ * name the shell loads, with its content hash as `?v=`, when a Pop-up is about to show.
  */
 
 describe("the Pop-up's drawing file", () => {
@@ -15,8 +15,8 @@ describe("the Pop-up's drawing file", () => {
     const chunk = await buildPopupDrawingFile();
 
     expect(chunk.fileName).toBe(POPUP_DRAWING_FILE_NAME);
-    // Tests build without the hash, which the shell then names `dev`.
-    expect(getPopupDrawingUrl("")).toBe(`/js/sdk/${getPublishedPopupDrawingName("dev")}`);
+    // Tests build without the hash, which the shell then sends as `dev`.
+    expect(getPopupDrawingUrl("")).toBe(`/js/sdk/${PUBLISHED_POPUP_DRAWING_NAME}?v=dev`);
     expect(chunk.code).toMatch(/^var formbricksPopupDrawing=\(function\(\w+\)\{/);
     expect(chunk.code).not.toMatch(/\beval\s*\(|new\s+Function\s*\(/);
     // None of the web shell comes with it.

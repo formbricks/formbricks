@@ -39,8 +39,8 @@ export const buildDebugPanelFile = (): Promise<Rollup.OutputChunk> =>
   });
 
 /**
- * `/js/sdk/web-popup.js`, the Pop-up's drawing code, built in memory as `pnpm build`'s first pass does. The
- * copy plugin publishes `index-popup.js` as `web-popup.js`.
+ * `/js/sdk/web-popup.js`, the Pop-up's drawing code, built in memory as `pnpm build`'s first pass does. That
+ * pass's publish plugin (`src/publish`) publishes `index-popup.js` as `web-popup.js`.
  */
 export const buildPopupDrawingFile = (): Promise<Rollup.OutputChunk> =>
   buildOneChunk({

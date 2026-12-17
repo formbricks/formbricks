@@ -46,9 +46,8 @@ const debugPanelBuild = {
 /**
  * The Pop-up's drawing code is its own file too (ADR 0109), built in a pass before the shell's
  * (`vite build --mode popup-drawing`) into `dist/popup/`, which the copy plugin leaves alone. That pass
- * publishes it under its content hash, `apps/web/public/js/sdk/web-popup-<sha12>.js`, and the shell's
- * pass inlines the same hash as the file name it loads. Every page loads the shell; only one that shows a
- * Pop-up loads this.
+ * publishes it as `apps/web/public/js/sdk/web-popup.js`, and the shell's pass inlines its content hash,
+ * which the shell sends as `?v=`. Every page loads the shell; only one that shows a Pop-up loads this.
  */
 const POPUP_DRAWING_MODE = "popup-drawing";
 const POPUP_DRAWING_DIR = resolve(__dirname, "dist", POPUP_DRAWING_DIST_DIR);
@@ -103,7 +102,7 @@ const webShellBuild = {
 
 /**
  * One file, `dist/index.umd.cjs`, with SDK Core's web build inside, copied to
- * `apps/web/public/js/sdk/web.umd.cjs`, and the Pop-up's drawing code (`web-popup-<sha12>.js`) and the
+ * `apps/web/public/js/sdk/web.umd.cjs`, and the Pop-up's drawing code (`web-popup.js`) and the
  * debug panel (`web-debug.js`) beside it. The UMD wrapper
  * assigns the global `formbricks` like the old JS Core's file does; the shell has already claimed it by
  * then (`src/lib/global.ts`), and the same value written again is ignored quietly.
@@ -111,7 +110,7 @@ const webShellBuild = {
 export default defineConfig(({ command, mode }) => ({
   define: {
     __WEB_SHELL_VERSION__: JSON.stringify(packageJson.version),
-    // Dev builds too, so a rebuilt drawing file is never served under a name a browser cached before.
+    // Dev builds too, so a rebuilt drawing file is never served from a URL a browser cached before.
     ...(command === "build" && (mode === "production" || mode === "dev")
       ? { __FB_POPUP_DRAWING_HASH__: JSON.stringify(readPopupDrawingHash()) }
       : {}),

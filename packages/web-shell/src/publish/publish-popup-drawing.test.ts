@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 describe("publishPopupDrawing", () => {
-  test("serves the built bytes under their content hash and drops every earlier copy", async () => {
+  test("serves the built bytes under the one fixed name, drops hashed copies and returns the hash", async () => {
     const builtFile = join(workDir, "index-popup.js");
     const outputDir = join(workDir, "public", "js", "sdk");
     await writeFile(builtFile, "drawing v2");
@@ -25,11 +25,11 @@ describe("publishPopupDrawing", () => {
       await writeFile(join(outputDir, name), "old");
     }
 
-    const fileName = await publishPopupDrawing({ builtFile, outputDir });
+    const hash = await publishPopupDrawing({ builtFile, outputDir });
 
-    expect(fileName).toBe(`web-popup-${hashPopupDrawing(Buffer.from("drawing v2"))}.js`);
-    expect(fileName).toMatch(/^web-popup-[0-9a-f]{12}\.js$/);
-    expect(await readFile(join(outputDir, fileName), "utf8")).toBe("drawing v2");
-    expect((await readdir(outputDir)).sort()).toEqual([fileName, "web-debug.js", "web.umd.cjs"].sort());
+    expect(hash).toBe(hashPopupDrawing(Buffer.from("drawing v2")));
+    expect(hash).toMatch(/^[0-9a-f]{12}$/);
+    expect(await readFile(join(outputDir, "web-popup.js"), "utf8")).toBe("drawing v2");
+    expect((await readdir(outputDir)).sort()).toEqual(["web-debug.js", "web-popup.js", "web.umd.cjs"]);
   });
 });

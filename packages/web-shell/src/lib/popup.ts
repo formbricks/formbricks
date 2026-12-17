@@ -25,7 +25,6 @@ const SURVEY_CONTAINER_ID = "formbricks-popup-survey";
 type TPopupAnswer = Extract<TWebToCore, { type: "popup.shown" | "popup.click" | "popup.closed" }>;
 
 interface TShownPopup {
-  view: TPopupView;
   /** The held survey's show, `null` without a survey. */
   showId: string | null;
   handle: TPopupHandle | null;
@@ -104,7 +103,6 @@ export const createPopupDisplay = (
   ): Promise<void> => {
     takeOff();
     const shown: TShownPopup = {
-      view,
       showId: survey?.id ?? null,
       handle: null,
       appearance: survey?.props.appearance ?? "",

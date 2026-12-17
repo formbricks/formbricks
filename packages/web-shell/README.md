@@ -2,8 +2,9 @@
 
 The web shell: the browser part of the Formbricks web SDK, with SDK Core's web build
 (`@formbricks/sdk-core/web`) inside. `pnpm build` runs three passes: the Pop-up's drawing code
-(`dist/popup/index-popup.js`, published as `apps/web/public/js/sdk/web-popup-<sha12>.js`, ADR 0109), then
-the shell `dist/index.umd.cjs`, which inlines that hash, then the debug panel `dist/index-debug.js`. The
+(`dist/popup/index-popup.js`, published as `apps/web/public/js/sdk/web-popup.js`, ADR 0109), then the
+shell `dist/index.umd.cjs`, which inlines its content hash for the `?v=` it loads it with, then the debug
+panel `dist/index-debug.js`. The
 last two are copied to `apps/web/public/js/sdk/web.umd.cjs` and `web-debug.js`. The Formbricks server
 serves all three. Terms are in `GLOSSARY.md` under "SDKs".
 
@@ -37,8 +38,8 @@ browser, and talks to SDK Core only through the bridge (ADR 0070):
 | `src/lib/debug-panel.ts`    | Loads `/js/sdk/web-debug.js` under `?formbricksDebug=true`                 |
 | `src/debug-panel/`          | The debug panel, its own file                                              |
 | `src/lib/popup.ts`          | `popup.show` / `close`: the Pop-up and the survey in its slot              |
-| `src/lib/popup-drawing.ts`  | Loads `/js/sdk/web-popup-<sha12>.js` when a Pop-up is about to show        |
-| `src/popup-drawing/`        | The Pop-up's drawing code, its own file (`src/publish/` names it by hash)  |
+| `src/lib/popup-drawing.ts`  | Loads `/js/sdk/web-popup.js?v=<hash>` when a Pop-up is about to show       |
+| `src/popup-drawing/`        | The Pop-up's drawing code, its own file (`src/publish/` publishes it)      |
 | `src/lib/logger.ts`         | Console output                                                             |
 
 The rules about all of these (URL filters, show conditions, the visit, which creatives show and their

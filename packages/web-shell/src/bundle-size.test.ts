@@ -76,7 +76,7 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * same 40 B margin, to the next 100). Feedback buttons and Banners that open a Pop-up (~500 B: deciding
  * which show and the press that always opens its Pop-up) would have taken this file to 39,143 B, past the
  * project's 38,800; `renderPopup` with its stylesheet and focus handling and the image wait (~2.8 KB) now
- * load only on a page that shows a Pop-up (`web-popup-<sha12>.js`, held below).
+ * load only on a page that shows a Pop-up (`web-popup.js`, held below).
  *
  * Raised to 36,600 by its review fixes (36,464 B gz, same margin, to the next 100): the drawing file named
  * by its content hash, and a 10 s limit on loading it (~80 B).
@@ -84,10 +84,13 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
 const WEB_SHELL_MAX_GZIP_BYTES = 36_600;
 
 /**
- * `/js/sdk/web-popup-<sha12>.js`, the Pop-up's drawing code (ADR 0109): 4,444 B gz when it moved out of the shell,
+ * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0109): 4,444 B gz when it moved out of the shell,
  * plus the same 40 B margin, to the next 100. It repeats a few of the creatives helpers the shell has too.
+ * Raised to 4,700 by the first QA round's fixes (4,615 B gz, same margin): the reset against page CSS,
+ * `lang` and direction, the X inset at large radii, the box that scrolls as a Tab stop, per-Section text
+ * colours and the kit logo's background. Only pages that show a Pop-up load it.
  */
-const POPUP_DRAWING_MAX_GZIP_BYTES = 4_500;
+const POPUP_DRAWING_MAX_GZIP_BYTES = 4_700;
 
 /** A class only the Pop-up's stylesheet writes: the shell itself must not carry it. */
 const POPUP_DRAWING_MARKER = "fb-creative-popup-fade";
@@ -101,7 +104,7 @@ describe("bundle size", () => {
     expect(file).not.toContain(POPUP_DRAWING_MARKER);
   }, 60_000);
 
-  test("web-popup-<sha12>.js stays within its budget", async () => {
+  test("web-popup.js stays within its budget", async () => {
     const { code } = await buildPopupDrawingFile();
 
     expect(code).toContain(POPUP_DRAWING_MARKER);

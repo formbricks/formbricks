@@ -10,7 +10,12 @@ export interface TSurveyRenderer {
   removeCustomCss?: () => void;
 }
 
-/** The Pop-up's drawing code, set by `/js/sdk/web-popup.js` (`src/popup-drawing`, ADR 0109). */
+/**
+ * The Pop-up's drawing code, set by `/js/sdk/web-popup.js` (`src/popup-drawing`, ADR 0109). Add-only,
+ * as are `TPopupView` and what it holds: the file keeps one name, so a web shell from an earlier build,
+ * which the CDN may keep for 30 days, gets the newest file and must find what it calls, called the way
+ * it calls it. Never rename or remove a member or change its arguments; add optional ones.
+ */
 export interface TPopupDrawing {
   renderPopup: typeof renderPopup;
   loadPopupImages: typeof loadPopupImages;
