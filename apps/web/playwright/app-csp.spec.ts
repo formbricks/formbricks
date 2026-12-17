@@ -1,4 +1,5 @@
 import { type Page, type Response, expect } from "@playwright/test";
+import { SENTRY_CLIENT_RUNTIME_CONFIG_KEY } from "@/lib/sentry/client-runtime-config";
 import {
   EMBED_SURVEY_PREVIEW_HEADLINE,
   createEmbedSurveyPreviewEmailSurvey,
@@ -60,7 +61,7 @@ test.describe("App CSP", () => {
     }
   });
 
-  test("a signed-in journey through a survey's summary, distribute dialog and email preview raises no violation", async ({
+  test("a signed-in journey through a survey's summary, distribute dialog and embed previews raises no violation", async ({
     page,
     users,
   }) => {
@@ -97,6 +98,23 @@ test.describe("App CSP", () => {
       const previewFrame = page.frameLocator('[data-testid="email-preview-frame"]');
       await expect(previewFrame.getByText("Apples", { exact: true })).toBeVisible();
       await expect(previewFrame.locator("body")).toHaveCSS("margin-top", "0px");
+      await expectNoCspViolations(page, cspConsoleMessages);
+    });
+
+    await test.step("the sandboxed website preview loads the first question with Sentry enabled", async () => {
+      // CI has no Sentry DSN. Exercise its real fetch instrumentation in the preview only.
+      await page.addInitScript((key: typeof SENTRY_CLIENT_RUNTIME_CONFIG_KEY) => {
+        if (window !== window.top && location.pathname.startsWith("/s/")) {
+          window[key] = { dsn: "https://fixture@sentry.invalid/1" };
+        }
+      }, SENTRY_CLIENT_RUNTIME_CONFIG_KEY);
+      await page.getByRole("button", { name: "Website embed" }).click();
+      const preview = page.locator('iframe[title="Preview"]');
+      await expect(preview).toHaveAttribute(
+        "sandbox",
+        "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
+      );
+      await expect(preview.contentFrame().getByText(EMBED_SURVEY_PREVIEW_HEADLINE)).toBeVisible();
       await expectNoCspViolations(page, cspConsoleMessages);
     });
 
