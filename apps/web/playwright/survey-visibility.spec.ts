@@ -178,10 +178,13 @@ test.describe("Restricted surveys", () => {
       }).toPass({ timeout: PROJECTION_BUDGET_MS });
       await expect(row.getByRole("link")).toHaveAccessibleName(markedName(surveyName, VISIBLE_TO_WORKSPACE));
 
-      // The icon is the first tooltip trigger in the row: it precedes the name.
-      await row.locator("span[data-state]").first().hover();
+      // A reload can paint the marker before its hover handler is attached. Re-enter it from the name.
       const tooltip = memberPage.getByRole("tooltip");
-      await expect(tooltip).toContainText(VISIBLE_TO_WORKSPACE);
+      await expect(async () => {
+        await row.getByText(surveyName, { exact: true }).hover();
+        await row.getByRole("link").locator("span[data-state]").first().hover();
+        await expect(tooltip).toContainText(VISIBLE_TO_WORKSPACE);
+      }).toPass({ timeout: PROJECTION_BUDGET_MS });
       await expect(tooltip).toContainText(
         `Everyone in ${WORKSPACE_NAME} can see this survey and its responses.`
       );
