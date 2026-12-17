@@ -15,7 +15,7 @@ import { getOrganization } from "@/lib/organization/service";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { checkRateLimit } from "@/modules/core/rate-limit/rate-limit";
+import { reserveRateLimit, settleRateLimit } from "@/modules/core/rate-limit/rate-limit";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { authorizeAttachmentExportAccess } from "@/modules/storage/attachment-export/authorize";
 import { MAX_ATTACHMENT_FILES } from "@/modules/storage/attachment-export/constants";
@@ -129,9 +129,8 @@ export const POST = withV3ApiWrapper({
       });
     }
 
-    // Charged after the counts, so an empty or over-cap request does not spend the allowance.
-    // `checkRateLimit` rather than `applyRateLimit`: the wrapper turns a thrown error into a 500.
-    const limit = await checkRateLimit(rateLimitConfigs.storage.attachmentsExport, userId);
+    // Reserve before inserting so a burst cannot start more exports than the budget allows.
+    const limit = await reserveRateLimit(rateLimitConfigs.storage.attachmentsExport, userId);
     if (limit.ok && !limit.data.allowed) {
       return problemTooManyRequests(
         requestId,
@@ -140,15 +139,23 @@ export const POST = withV3ApiWrapper({
       );
     }
 
-    const { row, created } = await createAttachmentExport({
-      ...scope,
-      filterCriteria,
-      timeZone,
-      fileCount,
-      responseCount,
-    });
+    let result;
+    try {
+      result = await createAttachmentExport({
+        ...scope,
+        filterCriteria,
+        timeZone,
+        fileCount,
+        responseCount,
+      });
+    } finally {
+      // A failed insert or a concurrent winner leaves this request's reservation unused.
+      if (limit.ok && limit.data.reservation) {
+        await settleRateLimit(limit.data.reservation, result?.created ? 1 : 0);
+      }
+    }
 
-    // A concurrent request may have won the unique insert after our lookup.
+    const { row, created } = result;
     if (!created) return respondWithActiveExport(row);
 
     if (auditLog) {
