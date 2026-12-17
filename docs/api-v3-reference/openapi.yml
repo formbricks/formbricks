@@ -13595,6 +13595,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsUnauthorized'
         '403':
           $ref: '#/components/responses/FeedbackRecordsForbidden'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13707,6 +13709,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsConflict'
         '413':
           $ref: '#/components/responses/FeedbackRecordsPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13768,6 +13772,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsForbidden'
         '409':
           $ref: '#/components/responses/FeedbackRecordsWriteConflict'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13832,6 +13838,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsForbidden'
         '413':
           $ref: '#/components/responses/FeedbackRecordsPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13909,6 +13917,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsForbidden'
         '404':
           $ref: '#/components/responses/FeedbackRecordsRecordNotFound'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13990,6 +14000,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsWriteConflict'
         '413':
           $ref: '#/components/responses/FeedbackRecordsPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -14021,6 +14033,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsRecordNotFound'
         '409':
           $ref: '#/components/responses/FeedbackRecordsWriteConflict'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -14072,6 +14086,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsForbidden'
         '404':
           $ref: '#/components/responses/FeedbackRecordsNotFound'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -30082,6 +30098,18 @@ components:
           schema:
             type: string
           example: Forbidden
+    FeedbackRecordsTooManyRequests:
+      description: Too Many Requests (`text/plain`). The request exceeded the shared `api.v3` limit of 100 requests per minute per API key or user. The gateway checks the limit after authentication and before authorization, so it answers this without resolving the dataset, checking entitlements or running permission checks. Carries `Retry-After`, in seconds, when the limiter can estimate the wait.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds until the current rate-limit window resets.
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: Too Many Requests
     FeedbackRecordsInternalServerError:
       description: 'Internal Server Error from the feedback store (`application/problem+json`, `code: internal_server_error`).'
       content:
