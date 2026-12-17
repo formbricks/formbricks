@@ -83,10 +83,10 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   let wirePageOnSetup: (() => void) | null = null;
   // Where to warm the renderer from once a survey can show; null with `prefetch: false` or before setup.
   let prefetchFrom: string | null = null;
-  /** The Formbricks server setup named: where the Pop-up's drawing code is loaded from. */
+  /** The server SDK Core took for setup, once one passed its checks: where the Pop-up's drawing code loads. */
   let appUrl: string | undefined;
-  /** Whether SDK Core has taken a setup: until then each setup's server is the drawing file's. */
-  let isAppUrlTaken = false;
+  /** Until SDK Core takes one, the latest setup's server, as a creative's press can open a Pop-up meanwhile. */
+  let pendingAppUrl: string | undefined;
 
   // Messages for SDK Core, delivered in order on a later turn, so `receive` never runs from inside `send`
   // (a host `on()` handler that calls a method, for one, runs inside `send`).
@@ -110,7 +110,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   const surveyDisplay = createSurveyDisplay((answer: TSurveyAnswer) => {
     toCore(answer);
   });
-  const popupDisplay = createPopupDisplay(toCore, () => appUrl);
+  const popupDisplay = createPopupDisplay(toCore, () => appUrl ?? pendingAppUrl);
 
   const handleMessage = (message: TToShell | TWebToShell): void => {
     switch (message.type) {
@@ -147,9 +147,6 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
         log(message.level, message.message);
         return;
       case "event": {
-        // SDK Core took the server, also when its 60 s retry completes a setup: later ones can't move it.
-        // Locked before the host hears of it, as a handler may call setup again.
-        if (message.name === "formbricks_setup_successful") isAppUrlTaken = true;
         dispatchCoreEvent(message.name, message.payload);
         if (message.name !== "formbricks_setup_successful") return;
         const wirePage = wirePageOnSetup;
@@ -281,16 +278,16 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     // Read before setup runs: SDK Core says a survey can show while it sets up.
     prefetchFrom = config.prefetch === false ? null : (config.appUrl ?? config.apiHost ?? null);
     wirePageOnSetup = null;
-    // Known before setup ends until SDK Core first took a server, as a creative's press can open a Pop-up
-    // meanwhile; after that it moves only once SDK Core takes the new one, since it refuses another server.
-    if (!isAppUrlTaken) appUrl = config.appUrl ?? config.apiHost;
+    const setupUrl = config.appUrl ?? config.apiHost;
+    if (!appUrl) pendingAppUrl = setupUrl;
     const result = await run("setup", config);
-    if ("ok" in result) {
-      appUrl = config.appUrl ?? config.apiHost;
-      isAppUrlTaken = true;
-    }
+    // SDK Core takes the server once the config passes its checks, before its refresh (`network_error` when
+    // that fails and it retries every 60 s), and refuses any other server after that. A refused setup
+    // (`missing_field`, `invalid_input`) takes none, so it can't move the drawing file.
+    if ("ok" in result || result.error.code === "network_error") appUrl = setupUrl;
     // Also after a failed setup, as the old JS Core did: the panel shows what happened on the page.
-    if (isDebug && appUrl) loadDebugPanel(appUrl);
+    const debugUrl = appUrl ?? pendingAppUrl;
+    if (isDebug && debugUrl) loadDebugPanel(debugUrl);
     if (!("ok" in result)) {
       // A failed refresh of saved state leaves SDK Core retrying every 60 s; when that works, the page
       // gets what an ok answer would have given it.
