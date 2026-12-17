@@ -2,7 +2,14 @@ import { describe, expect, test } from "vitest";
 import type { BannerThemeZodType, FeedbackButtonThemeZodType } from "@formbricks/api-v3-schemas";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { DEFAULT_CREATIVE_STYLING } from "./creative";
-import { type TCreativeStyleSource, getAppliedCustomCssSource, getCreativeStyle } from "./style";
+import { DEFAULT_POPUP_STYLING } from "./popup";
+import {
+  type TCreativeStyleSource,
+  type TPopupStyleSource,
+  getAppliedCustomCssSource,
+  getCreativeStyle,
+  getPopupStyle,
+} from "./style";
 
 const WORKSPACE: TWorkspaceStyling = {
   allowStyleOverwrite: true,
@@ -337,5 +344,86 @@ describe("getCreativeStyle", () => {
         })
       ).toBeNull();
     });
+  });
+});
+
+describe("getPopupStyle", () => {
+  const popup = (
+    overrides: Partial<TPopupStyleSource> = {},
+    theme: Partial<TPopupStyleSource["theme"]> = {}
+  ): TPopupStyleSource => ({
+    ...DEFAULT_POPUP_STYLING,
+    ...overrides,
+    theme: { ...DEFAULT_POPUP_STYLING.theme, ...theme },
+  });
+  const KIT: TWorkspaceStyling = {
+    ...WORKSPACE,
+    roundness: 12,
+    elementDescriptionColor: { light: "#444444" },
+    elementDescriptionFontSize: 15,
+  };
+
+  test("without custom styles the frame is the kit's survey card and the Button its survey button", () => {
+    const style = getPopupStyle(popup(), KIT);
+
+    expect(style.width).toBe(480);
+    expect(style.frame.light).toEqual({
+      backgroundColor: "#fafafa",
+      textColor: "#222222",
+      borderColor: "#cccccc",
+    });
+    expect(style.frame.borderRadius).toBe(12);
+    expect(style.frame.padding).toEqual({ desktop: 24, phone: 16 });
+    expect(style.headline).toMatchObject({ light: "#222222", fontSize: 26, fontWeight: 700 });
+    expect(style.text).toMatchObject({ light: "#444444", fontSize: 15, fontWeight: 400 });
+    expect(style.button).toEqual(getCreativeStyle(banner(), KIT).button);
+    expect(style.customCss).toBeNull();
+  });
+
+  test("the backdrop is the survey overlay: a preset, a custom colour, or none", () => {
+    expect(getPopupStyle(popup({ overlay: "dark" }), KIT).overlay).toBe("rgba(49, 65, 88, 0.8)");
+    expect(getPopupStyle(popup({ overlay: "light" }), KIT).overlay).toBe("rgba(144, 161, 185, 0.5)");
+    expect(
+      getPopupStyle(popup({ overlay: "dark", overlayColor: "#ff0000", overlayOpacity: 40 }), KIT).overlay
+    ).toBe("rgba(255, 0, 0, 0.4)");
+    expect(getPopupStyle(popup({ overlay: "none" }), KIT).overlay).toBeNull();
+  });
+
+  test("custom styles override the kit value by value, and set colours recolour both text classes", () => {
+    const style = getPopupStyle(
+      popup(
+        {},
+        {
+          customStyles: true,
+          backgroundColor: { light: "#111111" },
+          borderRadius: 0,
+          padding: { desktop: 40, phone: null },
+          pageFont: true,
+        }
+      ),
+      KIT,
+      { light: ".fb-creative-popup{color:red}" }
+    );
+
+    expect(style.frame.light.backgroundColor).toBe("#111111");
+    expect(style.frame.light.textColor).toBe("#ffffff");
+    expect(style.headline.light).toBe("#ffffff");
+    expect(style.text.light).toBe("#ffffff");
+    expect(style.frame.borderRadius).toBe(0);
+    expect(style.frame.padding).toEqual({ desktop: 40, phone: 40 });
+    expect(style.pageFont).toBe(true);
+    expect(style.customCss).toEqual({ light: ".fb-creative-popup{color:red}" });
+  });
+
+  test("custom styles that are off are kept but not applied, CSS included", () => {
+    const style = getPopupStyle(
+      popup({}, { customStyles: false, backgroundColor: { light: "#111111" }, borderRadius: 0 }),
+      KIT,
+      { light: ".x{}" }
+    );
+
+    expect(style.frame.light.backgroundColor).toBe("#fafafa");
+    expect(style.frame.borderRadius).toBe(12);
+    expect(style.customCss).toBeNull();
   });
 });

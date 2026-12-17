@@ -94,7 +94,11 @@ export const getUpcomingCreativesWhere = (now: Date): Prisma.CreativeWhereInput 
   startAt: { gt: now },
 });
 
-const getDestination = (row: TDeliveredCreativeRow, publicDomain: string): TCreativeDestination | null => {
+/** What a creative, or a Pop-up's Button, opens: its survey, else its link, else nothing. */
+export const getDeliveredDestination = (
+  row: Pick<TDeliveredCreativeRow, "surveyId" | "linkUrl"> & { survey: { type: string } | null },
+  publicDomain: string
+): TCreativeDestination | null => {
   if (row.surveyId) {
     // A link survey opens its public link; the SDK adds `?creativeId=` when it opens it.
     return row.survey?.type === "link"
@@ -142,7 +146,7 @@ const toCreativePayload = async (
     return null;
   }
 
-  const destination = getDestination(row, publicDomain);
+  const destination = getDeliveredDestination(row, publicDomain);
   const triggers = row.triggers.map(({ actionClass }) => actionClass.name);
   const deliveryGap = getCreativeDeliveryGap({
     needsDestination: needsDestination(groups),
