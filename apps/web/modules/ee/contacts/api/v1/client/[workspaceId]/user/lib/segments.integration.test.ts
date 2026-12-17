@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { SurveyStatus } from "@formbricks/database/prisma";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
+import { segmentFilterToPrismaQuery } from "@/modules/ee/contacts/segments/lib/filter/prisma-query";
 import { getPersonSegmentIds, getSegments } from "./segments";
 
 /**
@@ -130,4 +131,100 @@ describe("getPersonSegmentIds prunes segments no survey uses (ENG-1932)", () => 
     // The nested segments have no survey, so they are not listed, but their parents read them by id.
     expect(await personSegmentIds()).toEqual([inPro]);
   });
+});
+
+const numberFilter = (
+  key: string,
+  operator: "greaterThan" | "lessThan",
+  value: number
+): TBaseFilters[number] => ({
+  id: `${key}-${operator}`,
+  connector: null,
+  resource: {
+    id: `${key}-${operator}-resource`,
+    root: { type: "attribute", contactAttributeKey: key },
+    qualifier: { operator },
+    value,
+  },
+});
+
+test("identify fetches only its own legacy numeric matches while full segments still include both contacts", async () => {
+  const { workspaceId, directoryId, contactId } = ids;
+  const other = await prisma.contact.create({ data: { workspaceId, directoryId } });
+  const age = await prisma.contactAttributeKey.create({
+    data: { workspaceId, directoryId, key: "age", dataType: "number" },
+  });
+  await prisma.contactAttribute.createMany({
+    data: [
+      { contactId, attributeKeyId: age.id, value: "25.5" },
+      { contactId: other.id, attributeKeyId: age.id, value: "40" },
+    ],
+  });
+  const filters = [numberFilter("age", "greaterThan", 25)];
+  const adults = await createSegment("Adults", filters);
+  await createSurveyOn(adults);
+
+  const fallback = vi.spyOn(prisma, "$queryRawUnsafe");
+  try {
+    expect(await personSegmentIds()).toEqual([adults]);
+    await expect(fallback.mock.results[0].value).resolves.toEqual([{ contactId }]);
+  } finally {
+    fallback.mockRestore();
+  }
+
+  const query = await segmentFilterToPrismaQuery(adults, filters, directoryId, workspaceId);
+  if (!query.ok) throw new Error(query.error.message);
+  const matches = await prisma.contact.findMany({ where: query.data.whereClause, select: { id: true } });
+  expect(matches.map(({ id }) => id).sort()).toEqual([contactId, other.id].sort());
+});
+
+test("identify probes each numeric key once across comparisons and nested segments, then probes afresh", async () => {
+  const { workspaceId, directoryId, contactId } = ids;
+  const other = await prisma.contact.create({ data: { workspaceId, directoryId } });
+  const numericKey = (key: string) =>
+    prisma.contactAttributeKey.create({
+      data: { workspaceId, directoryId, key, dataType: "number" },
+    });
+  const age = await numericKey("age");
+  const score = await numericKey("score");
+  await prisma.contactAttribute.createMany({
+    data: [
+      { contactId, attributeKeyId: age.id, value: "25" },
+      { contactId: other.id, attributeKeyId: age.id, value: "40", valueNumber: 40 },
+      { contactId, attributeKeyId: score.id, value: "-1", valueNumber: -1 },
+    ],
+  });
+  const under30 = await createSegment("Under 30", [numberFilter("age", "lessThan", 30)]);
+  const range = await createSegment("Age range", [
+    numberFilter("age", "greaterThan", 18),
+    { ...userIsIn(under30)[0], connector: "and" },
+    { ...numberFilter("score", "lessThan", 0), connector: "and" },
+    { ...numberFilter("score", "greaterThan", -2), connector: "and" },
+  ]);
+  const older = await createSegment("Older", [numberFilter("age", "greaterThan", 30)]);
+  await createSurveyOn(range);
+  await createSurveyOn(older);
+
+  const probes = vi.spyOn(prisma.contactAttribute, "findFirst");
+  try {
+    expect(await personSegmentIds()).toEqual([range]);
+    expect(probes.mock.calls.map(([args]) => args?.where?.attributeKey)).toEqual([
+      { directoryId, key: "age", dataType: "number" },
+      { directoryId, key: "score", dataType: "number" },
+    ]);
+
+    probes.mockClear();
+    expect(
+      await getPersonSegmentIds(workspaceId, directoryId, other.id, "other", "desktop", noInteractions)
+    ).toEqual([older]);
+    expect(probes).toHaveBeenCalledTimes(2);
+
+    await prisma.contactAttribute.updateMany({
+      where: { contactId, attributeKeyId: age.id },
+      data: { value: "invalid" },
+    });
+    expect(await personSegmentIds()).toEqual([]);
+  } finally {
+    probes.mockRestore();
+  }
 });

@@ -1,5 +1,4 @@
 import { cache as reactCache } from "react";
-import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { err, ok } from "@formbricks/types/error-handlers";
@@ -23,18 +22,13 @@ import { isResourceFilter } from "@/modules/ee/contacts/segments/lib/utils";
 import { endOfDay, startOfDay, subtractTimeUnit } from "../date-utils";
 import { isSegmentVisibleToWorkspace } from "../segment-scope";
 import { getSegment } from "../segments";
+import { type NumberFilterContext, buildNumberAttributeFilterWhereClause } from "./number-filter";
 import { SURVEY_INTERACTION_SEMANTICS, getSurveyInteractionWindowStart } from "./survey-interaction";
 
-// SQL operator mapping for number filters
-const SQL_OPERATORS: Record<string, string> = {
-  greaterThan: ">",
-  greaterEqual: ">=",
-  lessThan: "<",
-  lessEqual: "<=",
+type FilterContext = NumberFilterContext & {
+  workspaceId: string;
+  deviceType?: "phone" | "desktop";
 };
-
-// Regex pattern for validating numeric strings in SQL
-const NUMBER_PATTERN_SQL = String.raw`^-?[0-9]+(\.[0-9]+)?$`;
 
 // Type for the result of the segment filter to prisma query generation
 export type SegmentFilterQueryResult = {
@@ -123,100 +117,13 @@ const buildDateAttributeFilterWhereClause = (
 };
 
 /**
- * Builds a Prisma where clause for number attribute filters.
- * Uses a clean Prisma query when all rows have valueNumber populated (post-backfill).
- * Falls back to a raw SQL subquery for un-migrated rows (valueNumber NULL, value contains numeric string).
- *
- * TODO: After the backfill script has been run and all valueNumber columns are populated,
- * remove the un-migrated fallback path entirely.
- */
-const buildNumberAttributeFilterWhereClause = async (
-  filter: TSegmentAttributeFilter,
-  directoryId: string
-): Promise<Prisma.ContactWhereInput> => {
-  const { root, qualifier, value } = filter;
-  const { contactAttributeKey } = root;
-  const { operator } = qualifier;
-
-  const numericValue = typeof value === "number" ? value : Number(value);
-
-  let valueNumberCondition: Prisma.FloatNullableFilter;
-
-  switch (operator) {
-    case "greaterThan":
-      valueNumberCondition = { gt: numericValue };
-      break;
-    case "greaterEqual":
-      valueNumberCondition = { gte: numericValue };
-      break;
-    case "lessThan":
-      valueNumberCondition = { lt: numericValue };
-      break;
-    case "lessEqual":
-      valueNumberCondition = { lte: numericValue };
-      break;
-    default:
-      return {};
-  }
-
-  const migratedFilter: Prisma.ContactWhereInput = {
-    attributes: {
-      some: {
-        attributeKey: whereDirectoryAttributeKey(directoryId, contactAttributeKey),
-        valueNumber: valueNumberCondition,
-      },
-    },
-  };
-
-  const hasUnmigratedRows = await prisma.contactAttribute.findFirst({
-    where: {
-      attributeKey: { ...whereDirectoryAttributeKey(directoryId, contactAttributeKey), dataType: "number" },
-      valueNumber: null,
-    },
-    select: { id: true },
-  });
-
-  if (!hasUnmigratedRows) {
-    return migratedFilter;
-  }
-
-  const sqlOp = SQL_OPERATORS[operator];
-  const unmigratedMatchingIds = await prisma.$queryRawUnsafe<{ contactId: string }[]>(
-    `
-    SELECT DISTINCT ca."contactId"
-    FROM "ContactAttribute" ca
-    JOIN "ContactAttributeKey" cak ON ca."attributeKeyId" = cak.id
-    WHERE cak.key = $1
-    AND cak."directoryId" = $4
-    AND cak."dataType" = 'number'
-    AND ca."valueNumber" IS NULL
-    AND ca.value ~ $3
-    AND ca.value::double precision ${sqlOp} $2
-    `,
-    contactAttributeKey,
-    numericValue,
-    NUMBER_PATTERN_SQL,
-    directoryId
-  );
-
-  if (unmigratedMatchingIds.length === 0) {
-    return migratedFilter;
-  }
-
-  const contactIds = unmigratedMatchingIds.map((r) => r.contactId);
-
-  return {
-    OR: [migratedFilter, { id: { in: contactIds } }],
-  };
-};
-
-/**
  * Builds a Prisma where clause from a segment attribute filter
  */
 const buildAttributeFilterWhereClause = async (
   filter: TSegmentAttributeFilter,
-  directoryId: string
+  context: FilterContext
 ): Promise<Prisma.ContactWhereInput> => {
+  const { directoryId } = context;
   const { root, qualifier, value } = filter;
   const { contactAttributeKey } = root;
   const { operator } = qualifier;
@@ -258,7 +165,7 @@ const buildAttributeFilterWhereClause = async (
 
   // Handle number operators
   if (["greaterThan", "greaterEqual", "lessThan", "lessEqual"].includes(operator)) {
-    return await buildNumberAttributeFilterWhereClause(filter, directoryId);
+    return await buildNumberAttributeFilterWhereClause(filter, context);
   }
 
   // For string operators, ensure value is a primitive (not an object or array)
@@ -297,7 +204,7 @@ const buildAttributeFilterWhereClause = async (
  */
 const buildPersonFilterWhereClause = async (
   filter: TSegmentPersonFilter,
-  directoryId: string
+  context: FilterContext
 ): Promise<Prisma.ContactWhereInput> => {
   const { personIdentifier } = filter.root;
 
@@ -309,7 +216,7 @@ const buildPersonFilterWhereClause = async (
         contactAttributeKey: personIdentifier,
       },
     };
-    return await buildAttributeFilterWhereClause(personFilter, directoryId);
+    return await buildAttributeFilterWhereClause(personFilter, context);
   }
 
   return {};
@@ -390,12 +297,11 @@ const buildSurveyInteractionFilterWhereClause = (
 const buildSegmentFilterWhereClause = async (
   filter: TSegmentSegmentFilter,
   segmentPath: Set<string>,
-  directoryId: string,
-  workspaceId: string,
-  deviceType?: "phone" | "desktop"
+  context: FilterContext
 ): Promise<Prisma.ContactWhereInput> => {
   const { root, qualifier } = filter;
   const { segmentId } = root;
+  const { directoryId, workspaceId } = context;
 
   if (segmentPath.has(segmentId)) {
     logger.error(
@@ -437,13 +343,7 @@ const buildSegmentFilterWhereClause = async (
   const newPath = new Set(segmentPath);
   newPath.add(segmentId);
 
-  const nestedWhereClause = await processFilters(
-    segment.filters,
-    newPath,
-    directoryId,
-    workspaceId,
-    deviceType
-  );
+  const nestedWhereClause = await processFilters(segment.filters, newPath, context);
   const hasNestedConditions = Object.keys(nestedWhereClause).length > 0;
 
   if (qualifier.operator === "userIsIn") {
@@ -467,27 +367,19 @@ const buildSegmentFilterWhereClause = async (
 const processSingleFilter = async (
   filter: TSegmentFilter,
   segmentPath: Set<string>,
-  directoryId: string,
-  workspaceId: string,
-  deviceType?: "phone" | "desktop"
+  context: FilterContext
 ): Promise<Prisma.ContactWhereInput> => {
   const { root } = filter;
 
   switch (root.type) {
     case "attribute":
-      return await buildAttributeFilterWhereClause(filter as TSegmentAttributeFilter, directoryId);
+      return await buildAttributeFilterWhereClause(filter as TSegmentAttributeFilter, context);
     case "person":
-      return await buildPersonFilterWhereClause(filter as TSegmentPersonFilter, directoryId);
+      return await buildPersonFilterWhereClause(filter as TSegmentPersonFilter, context);
     case "device":
-      return buildDeviceFilterWhereClause(filter as TSegmentDeviceFilter, deviceType);
+      return buildDeviceFilterWhereClause(filter as TSegmentDeviceFilter, context.deviceType);
     case "segment":
-      return await buildSegmentFilterWhereClause(
-        filter as TSegmentSegmentFilter,
-        segmentPath,
-        directoryId,
-        workspaceId,
-        deviceType
-      );
+      return await buildSegmentFilterWhereClause(filter as TSegmentSegmentFilter, segmentPath, context);
     case "surveyInteraction":
       return buildSurveyInteractionFilterWhereClause(filter as TSegmentSurveyInteractionFilter);
     default:
@@ -501,9 +393,7 @@ const processSingleFilter = async (
 const processFilters = async (
   filters: TBaseFilters,
   segmentPath: Set<string>,
-  directoryId: string,
-  workspaceId: string,
-  deviceType?: "phone" | "desktop"
+  context: FilterContext
 ): Promise<Prisma.ContactWhereInput> => {
   if (filters.length === 0) return {};
 
@@ -523,8 +413,8 @@ const processFilters = async (
     const { resource, connector } = filters[i];
 
     const whereClause = isResourceFilter(resource)
-      ? await processSingleFilter(resource, segmentPath, directoryId, workspaceId, deviceType)
-      : await processFilters(resource, segmentPath, directoryId, workspaceId, deviceType);
+      ? await processSingleFilter(resource, segmentPath, context)
+      : await processFilters(resource, segmentPath, context);
 
     // The first filter's connector is `null` and always starts the first group; from then on an `or`
     // connector opens a new AND group.
@@ -564,6 +454,7 @@ const processFilters = async (
  * @param directoryId - The contact directory evaluated against: its contacts and attribute keys (decision 24)
  * @param workspaceId - The workspace evaluating it: a nested segment must be shared, or private to it
  * @param deviceType - Optional device type for runtime device filter evaluation
+ * @param identify - Limits legacy number lookups to the contact being checked
  */
 export const segmentFilterToPrismaQuery = reactCache(
   async (
@@ -571,7 +462,8 @@ export const segmentFilterToPrismaQuery = reactCache(
     filters: TBaseFilters,
     directoryId: string,
     workspaceId: string,
-    deviceType?: "phone" | "desktop"
+    deviceType?: "phone" | "desktop",
+    identify?: { contactId: string; unmigratedByKey: Map<string, boolean> }
   ) => {
     try {
       const baseWhereClause = {
@@ -580,13 +472,13 @@ export const segmentFilterToPrismaQuery = reactCache(
 
       // Initialize an empty stack for tracking the current evaluation path
       const segmentPath = new Set<string>([segmentId]);
-      const filtersWhereClause = await processFilters(
-        filters,
-        segmentPath,
+      const filtersWhereClause = await processFilters(filters, segmentPath, {
         directoryId,
         workspaceId,
-        deviceType
-      );
+        deviceType,
+        contactId: identify?.contactId,
+        unmigratedByKey: identify?.unmigratedByKey ?? new Map(),
+      });
 
       const whereClause = {
         AND: [baseWhereClause, filtersWhereClause],
