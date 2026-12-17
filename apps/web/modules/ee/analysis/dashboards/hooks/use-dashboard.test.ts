@@ -1,20 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
-import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { dashboardQueryWrapper } from "./__fixtures__/dashboard-query-wrapper";
 import { useDashboard } from "./use-dashboard";
 
 const DASHBOARD_ID = "cldb000000000000000000001";
-
-const wrapperFor = (queryClient: QueryClient) => {
-  const Wrapper = ({ children }: Readonly<{ children: ReactNode }>) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
-  Wrapper.displayName = "UseDashboardTestWrapper";
-  return Wrapper;
-};
 
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 
@@ -28,6 +21,36 @@ describe("useDashboard", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
+  });
+
+  test("reads as oneself when a shared link carries an unapproved View as member", async () => {
+    window.history.replaceState(null, "", "/?viewAs=someone");
+    fetchMock.mockResolvedValueOnce(Response.json({ data: { id: DASHBOARD_ID, widgets: [] } }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    const { result } = renderHook(() => useDashboard(DASHBOARD_ID), {
+      wrapper: dashboardQueryWrapper(queryClient, null),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/v3/dashboards/${DASHBOARD_ID}`);
+  });
+
+  test("a fresh cached dashboard cannot answer for a different member", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    const read = (viewAs: string | null) =>
+      renderHook(() => useDashboard(DASHBOARD_ID), { wrapper: dashboardQueryWrapper(client, viewAs) });
+    const response = (name: string) => Response.json({ data: { id: DASHBOARD_ID, name, widgets: [] } });
+    fetchMock
+      .mockResolvedValueOnce(response("Own dashboard"))
+      .mockResolvedValueOnce(response("Member dashboard"));
+
+    const own = read(null);
+    await waitFor(() => expect(own.result.current.data?.name).toBe("Own dashboard"));
+    const member = read("chosen");
+    await waitFor(() => expect(member.result.current.data?.name).toBe("Member dashboard"));
+    expect(fetchMock.mock.calls[1][0]).toBe(`/api/v3/dashboards/${DASHBOARD_ID}?viewAs=chosen`);
   });
 
   test("reads the dashboard under its detail key, so a write to it can invalidate exactly that", async () => {
@@ -45,7 +68,9 @@ describe("useDashboard", () => {
     );
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-    const { result } = renderHook(() => useDashboard(DASHBOARD_ID), { wrapper: wrapperFor(queryClient) });
+    const { result } = renderHook(() => useDashboard(DASHBOARD_ID), {
+      wrapper: dashboardQueryWrapper(queryClient, null),
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.queryKey).toEqual(["dashboards", "detail", DASHBOARD_ID]);
