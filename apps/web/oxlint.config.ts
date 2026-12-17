@@ -193,8 +193,7 @@ export default defineConfig(
         rules: {
           // runtime-only env read in integration/gen-boolean-client.mjs; hashing it in turbo.json is tracked separately (ENG-1682)
           "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
-          // Backlog: an `expect` in a `catch` or an `if` can be skipped. Every other workspace enforces
-          // it; apps/web turns it on path by path (ENG-7405).
+          // Only apps/web still enables this path by path (ENG-7405).
           "vitest/no-conditional-expect": "off", // 902
           /*
            * React Compiler-era react-hooks rules (ENG-2366), implemented natively by oxlint under
@@ -351,10 +350,7 @@ export default defineConfig(
             rules: { "eslint/no-shadow": "error" },
           },
           {
-            // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
-            // anything (ENG-7405). On for every test outside modules/ (ENG-7984, ENG-7985, ENG-7986), except
-            // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). The rest of
-            // modules/ is ENG-7988, ENG-7989 and ENG-7992.
+            // Outside modules/ only six survey tests still have conditional assertions (ENG-8249).
             files: TEST_FILES,
             excludeFiles: [
               "modules/**",
@@ -363,16 +359,11 @@ export default defineConfig(
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
-            // The same rule for the tests in modules/auth and modules/brand-kits (ENG-7986).
-            files: TEST_FILES.map((pattern) => `modules/{auth,brand-kits}/${pattern}`),
-            rules: { "vitest/no-conditional-expect": "error" },
-          },
-          {
-            // Extend the rule to the first seven modules/ee directories (ENG-7987).
-            files: TEST_FILES.map(
-              (pattern) =>
-                `modules/ee/{ai-translation,analysis,audit-logs,auth,billing,contacts,creatives}/${pattern}`
-            ),
+            // Module tests covered so far (ENG-7986, ENG-7987).
+            files: TEST_FILES.flatMap((pattern) => [
+              `modules/{auth,brand-kits}/${pattern}`,
+              `modules/ee/{ai-translation,analysis,audit-logs,auth,billing,contacts,creatives}/${pattern}`,
+            ]),
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {

@@ -192,30 +192,11 @@ describe("contact.ts", () => {
       );
     });
 
-    test("returns bad_request error when email attribute is missing", async () => {
-      const contactData: TContactCreateRequest = {
-        workspaceId: "workspace123",
-        attributes: {
-          firstName: "John",
-        },
-      };
-
-      const result = await createContact(contactData, emailDirectory);
-
-      assert.isFalse(result.ok);
-      expect(result.error.type).toBe("bad_request");
-      expect(result.error.details).toEqual([{ field: "attributes", issue: "email attribute is required" }]);
-    });
-
-    test("returns bad_request error when email attribute value is empty", async () => {
-      const contactData: TContactCreateRequest = {
-        workspaceId: "workspace123",
-        attributes: {
-          email: "",
-        },
-      };
-
-      const result = await createContact(contactData, emailDirectory);
+    test.each([
+      ["missing", { firstName: "John" }],
+      ["empty", { email: "" }],
+    ] as const)("returns bad_request when the email attribute is %s", async (_, attributes) => {
+      const result = await createContact({ workspaceId: "workspace123", attributes }, emailDirectory);
 
       assert.isFalse(result.ok);
       expect(result.error.type).toBe("bad_request");
