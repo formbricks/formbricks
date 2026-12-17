@@ -10,12 +10,10 @@ const prismaClientSingleton = (): PrismaClient => {
   });
 };
 
-type PrismaClientSingleton = ReturnType<typeof prismaClientSingleton>;
-
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClientSingleton | undefined;
+const globalForPrisma = globalThis as typeof globalThis & {
+  prisma?: PrismaClient;
 };
 
-export const prisma: PrismaClient = globalForPrisma.prisma ?? prismaClientSingleton();
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// Next.js can evaluate this module from several server bundles in one process.
+// Share the client and its PostgreSQL pool across those bundles in every environment.
+export const prisma = (globalForPrisma.prisma ??= prismaClientSingleton());
