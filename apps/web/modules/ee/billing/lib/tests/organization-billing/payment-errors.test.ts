@@ -43,6 +43,7 @@ describe("organization-billing", () => {
       usageCycleAnchor: new Date(),
       stripe: {
         plan: "free",
+        catalog: "Q4_26",
         lastSyncedEventId: null,
         paymentAttemptError: {
           type: "failed_invoice",

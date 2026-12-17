@@ -1,5 +1,5 @@
 import { mocks } from "../../__mocks__/organization-billing-fixtures";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { changeExtraWorkspaces } from "../../extra-workspaces";
 import { switchOrganizationToCloudPlan } from "../../organization-billing";
 
@@ -206,13 +206,21 @@ describe("organization-billing", () => {
         ],
       });
 
-      await change(2, 2);
+      const release = Promise.withResolvers<void>();
+      mocks.subscriptionSchedulesRelease.mockReturnValueOnce(release.promise);
+      const addition = change(2, 2);
 
-      expect(mocks.subscriptionSchedulesRelease).toHaveBeenCalledWith(
-        "sched_existing",
-        { preserve_cancel_date: false },
-        { idempotencyKey: "extra-workspaces:org_1:key:release-schedule" }
+      await vi.waitFor(() =>
+        expect(mocks.subscriptionSchedulesRelease).toHaveBeenCalledWith(
+          "sched_existing",
+          { preserve_cancel_date: false },
+          { idempotencyKey: "extra-workspaces:org_1:key:release-schedule" }
+        )
       );
+      expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+      release.resolve();
+
+      await addition;
       expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith(
         "sub_1",
         expect.objectContaining({ items: [{ id: "si_workspaces", quantity: 2 }] }),

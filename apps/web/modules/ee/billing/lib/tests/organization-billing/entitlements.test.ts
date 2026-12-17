@@ -285,7 +285,7 @@ describe("organization-billing", () => {
     mocks.subscriptionsList.mockResolvedValue({
       data: [
         {
-          id: "sub_hobby",
+          id: "sub_pro",
           created: 1739923100,
           status: "active",
           billing_cycle_anchor: 1739923100,
@@ -295,8 +295,8 @@ describe("organization-billing", () => {
                 price: {
                   metadata: {},
                   product: {
-                    id: "prod_hobby",
-                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
+                    id: "prod_pro",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
                   },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },
@@ -305,7 +305,7 @@ describe("organization-billing", () => {
           },
         },
         {
-          id: "sub_pro",
+          id: "sub_hobby",
           created: 1739923200,
           status: "active",
           billing_cycle_anchor: 1739923200,
@@ -315,8 +315,8 @@ describe("organization-billing", () => {
                 price: {
                   metadata: {},
                   product: {
-                    id: "prod_pro",
-                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "pro" },
+                    id: "prod_hobby",
+                    metadata: { formbricks_catalog: "Q4_26", formbricks_catalog_plan: "free" },
                   },
                   recurring: { usage_type: "licensed", interval: "month" },
                 },

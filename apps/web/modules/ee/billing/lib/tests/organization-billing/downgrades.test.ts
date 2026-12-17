@@ -1,5 +1,5 @@
 import { mocks } from "../../__mocks__/organization-billing-fixtures";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { switchOrganizationToCloudPlan } from "../../organization-billing";
 
 describe("organization-billing", () => {
@@ -373,19 +373,25 @@ describe("organization-billing", () => {
       },
     });
 
-    const result = await switchOrganizationToCloudPlan({
+    const release = Promise.withResolvers<void>();
+    mocks.subscriptionSchedulesRelease.mockReturnValueOnce(release.promise);
+    const downgrade = switchOrganizationToCloudPlan({
       organizationId: "org_1",
       customerId: "cus_1",
       targetPlan: "free",
       targetInterval: "monthly",
     });
 
+    await vi.waitFor(() =>
+      expect(mocks.subscriptionSchedulesRelease).toHaveBeenCalledWith("sched_trial", {
+        preserve_cancel_date: false,
+      })
+    );
+    expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+    release.resolve();
+
+    const result = await downgrade;
     expect(result.mode).toBe("immediate");
-    // The stray schedule (which would otherwise rebuild the trial into a billable Pro phase) is
-    // released first, then the trial ends and moves straight to the free Hobby items.
-    expect(mocks.subscriptionSchedulesRelease).toHaveBeenCalledWith("sched_trial", {
-      preserve_cancel_date: false,
-    });
     expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith("sub_trial", {
       items: [
         { id: "si_pro_base", deleted: true },

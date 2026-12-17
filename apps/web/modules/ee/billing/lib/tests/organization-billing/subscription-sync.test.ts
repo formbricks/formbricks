@@ -187,11 +187,12 @@ describe("organization-billing", () => {
   });
 
   test("syncOrganizationBillingFromStripe ignores duplicate webhook events", async () => {
+    const event = { id: "evt_1", created: 1739923200 };
     const billing = {
       stripeCustomerId: "cus_1",
       stripe: {
-        lastSyncedEventId: "evt_1",
-        lastStripeEventCreatedAt: new Date("2026-02-19T00:00:00.000Z").toISOString(),
+        lastSyncedEventId: event.id,
+        lastStripeEventCreatedAt: new Date(event.created * 1000).toISOString(),
       },
     };
     mocks.prismaOrganizationBillingFindUnique.mockResolvedValue({
@@ -205,7 +206,7 @@ describe("organization-billing", () => {
       usageCycleAnchor: new Date(),
     });
 
-    const result = await syncOrganizationBillingFromStripe("org_1", { id: "evt_1", created: 1739923200 });
+    const result = await syncOrganizationBillingFromStripe("org_1", event);
 
     expect(result).toEqual(
       expect.objectContaining({

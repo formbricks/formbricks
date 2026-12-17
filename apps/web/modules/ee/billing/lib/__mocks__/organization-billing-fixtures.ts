@@ -1,21 +1,13 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const mocks = vi.hoisted(() => ({
+const serviceMocks = vi.hoisted(() => ({
   isCloud: true,
   getBillingCacheKey: vi.fn(),
   getBillingSyncLockKey: vi.fn(),
   getCustomCacheKey: vi.fn(),
-  prismaOrganizationFindUnique: vi.fn(),
-  prismaOrganizationBillingFindUnique: vi.fn(),
-  prismaOrganizationBillingCreate: vi.fn(),
-  prismaOrganizationBillingUpsert: vi.fn(),
-  prismaOrganizationBillingUpdate: vi.fn(),
-  prismaOrganizationSetupCheckoutCreate: vi.fn(),
-  prismaOrganizationSetupCheckoutDeleteMany: vi.fn(),
-  prismaOrganizationSetupCheckoutFindUnique: vi.fn(),
-  prismaOrganizationSetupCheckoutUpdate: vi.fn(),
   cacheWithCache: vi.fn(),
   cacheWithCacheNullable: vi.fn(),
   cacheDel: vi.fn(),
@@ -50,12 +42,29 @@ const mocks = vi.hoisted(() => ({
   customersList: vi.fn(),
   customersRetrieve: vi.fn(),
   customersUpdate: vi.fn(),
-  prismaMembershipFindFirst: vi.fn(),
   loggerInfo: vi.fn(),
   loggerError: vi.fn(),
   capturePostHogEvent: vi.fn(),
   groupIdentifyPostHog: vi.fn(),
 }));
+
+const partial = { partial: true, deep: true } as const;
+const mocks = {
+  ...serviceMocks,
+  prismaOrganizationFindUnique: vi.mocked(prisma.organization.findUnique, partial),
+  prismaOrganizationBillingFindUnique: vi.mocked(prisma.organizationBilling.findUnique, partial),
+  prismaOrganizationBillingCreate: vi.mocked(prisma.organizationBilling.create, partial),
+  prismaOrganizationBillingUpsert: vi.mocked(prisma.organizationBilling.upsert),
+  prismaOrganizationBillingUpdate: vi.mocked(prisma.organizationBilling.update),
+  prismaOrganizationSetupCheckoutCreate: vi.mocked(prisma.organizationSetupCheckout.create, partial),
+  prismaOrganizationSetupCheckoutDeleteMany: vi.mocked(prisma.organizationSetupCheckout.deleteMany),
+  prismaOrganizationSetupCheckoutFindUnique: vi.mocked(prisma.organizationSetupCheckout.findUnique, partial),
+  prismaOrganizationSetupCheckoutUpdate: vi.mocked(prisma.organizationSetupCheckout.update),
+  prismaMembershipFindFirst: vi.mocked(
+    prisma.membership.findFirst<{ select: { user: { select: { id: true; email: true; name: true } } } }>,
+    partial
+  ),
+};
 
 vi.mock("@/lib/constants", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/constants")>();
@@ -75,29 +84,6 @@ vi.mock("@formbricks/cache", async (importOriginal) => ({
       billingSyncLock: mocks.getBillingSyncLockKey,
     },
     custom: mocks.getCustomCacheKey,
-  },
-}));
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    organization: {
-      findUnique: mocks.prismaOrganizationFindUnique,
-    },
-    organizationBilling: {
-      findUnique: mocks.prismaOrganizationBillingFindUnique,
-      create: mocks.prismaOrganizationBillingCreate,
-      upsert: mocks.prismaOrganizationBillingUpsert,
-      update: mocks.prismaOrganizationBillingUpdate,
-    },
-    organizationSetupCheckout: {
-      create: mocks.prismaOrganizationSetupCheckoutCreate,
-      deleteMany: mocks.prismaOrganizationSetupCheckoutDeleteMany,
-      findUnique: mocks.prismaOrganizationSetupCheckoutFindUnique,
-      update: mocks.prismaOrganizationSetupCheckoutUpdate,
-    },
-    membership: {
-      findFirst: mocks.prismaMembershipFindFirst,
-    },
   },
 }));
 

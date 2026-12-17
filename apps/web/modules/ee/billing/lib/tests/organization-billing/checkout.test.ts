@@ -1,5 +1,5 @@
 import { mocks, recentSetupCheckout } from "../../__mocks__/organization-billing-fixtures";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { applySetupCheckoutUpgrade, createPaidPlanCheckoutSession } from "../../organization-billing";
 
@@ -87,17 +87,30 @@ describe("organization-billing", () => {
       },
     });
 
-    const result = await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
+    const customerCard = Promise.withResolvers<void>();
+    const subscriptionCard = Promise.withResolvers<void>();
+    mocks.customersUpdate.mockReturnValueOnce(customerCard.promise);
+    mocks.subscriptionsUpdate.mockReturnValueOnce(subscriptionCard.promise);
 
-    expect(result.targetPlan).toBe("pro");
-    expect(result.mode).toBe("immediate");
-    // Card is attached to the customer + subscription synchronously, before the charge.
-    expect(mocks.customersUpdate).toHaveBeenCalledWith("cus_1", {
-      invoice_settings: { default_payment_method: "pm_1" },
-    });
-    expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith("sub_1", {
+    const upgrade = applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
+
+    await vi.waitFor(() =>
+      expect(mocks.customersUpdate).toHaveBeenCalledWith("cus_1", {
+        invoice_settings: { default_payment_method: "pm_1" },
+      })
+    );
+    expect(mocks.subscriptionsUpdate).not.toHaveBeenCalled();
+    customerCard.resolve();
+
+    await vi.waitFor(() => expect(mocks.subscriptionsUpdate).toHaveBeenCalled());
+    expect(mocks.subscriptionsUpdate).toHaveBeenCalledExactlyOnceWith("sub_1", {
       default_payment_method: "pm_1",
     });
+    subscriptionCard.resolve();
+
+    const result = await upgrade;
+    expect(result.targetPlan).toBe("pro");
+    expect(result.mode).toBe("immediate");
     // Upgrade uses pending_if_incomplete so the plan is granted only once paid.
     expect(mocks.subscriptionsUpdate).toHaveBeenCalledWith(
       "sub_1",
@@ -323,9 +336,14 @@ describe("organization-billing", () => {
 
       await applySetupCheckoutUpgrade({ organizationId: "org_1", checkoutSessionId: "cs_1" });
 
-      expect(mocks.customersUpdate).not.toHaveBeenCalledWith("cus_1", {
-        invoice_settings: { default_payment_method: "pm_1" },
-      });
+      expect(mocks.customersUpdate.mock.calls.map(([, params]) => params)).not.toContainEqual(
+        expect.objectContaining({
+          invoice_settings: expect.objectContaining({ default_payment_method: "pm_1" }),
+        })
+      );
+      expect(mocks.subscriptionsUpdate.mock.calls.map(([, params]) => params)).not.toContainEqual(
+        expect.objectContaining({ default_payment_method: "pm_1" })
+      );
     });
 
     test("a failed finalize gives the claim back, so a reload can retry", async () => {

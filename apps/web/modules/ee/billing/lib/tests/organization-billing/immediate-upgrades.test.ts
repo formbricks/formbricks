@@ -141,8 +141,6 @@ describe("organization-billing", () => {
       })
     ).rejects.toThrow("stripe update failed");
 
-    expect(mocks.subscriptionSchedulesRelease).not.toHaveBeenCalledWith("sched_existing", {
-      preserve_cancel_date: false,
-    });
+    expect(mocks.subscriptionSchedulesRelease.mock.calls.map(([id]) => id)).not.toContain("sched_existing");
   });
 });
