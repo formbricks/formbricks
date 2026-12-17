@@ -895,7 +895,7 @@ describe("Restricted surveys in the survey's targeting (ENG-7539)", () => {
     const sharedSurvey = { ...shared, segment: { ...shared.segment!, isPrivate: false } } as TSurvey;
     mocks.getSurvey.mockResolvedValue(sharedSurvey);
 
-    await save(sharedSurvey);
+    expect((await save(sharedSurvey)).status).toBe(200);
 
     expect(mocks.assertNoAddedRestrictedSurveyReferences).not.toHaveBeenCalled();
   });
