@@ -7106,7 +7106,7 @@
         "progress_failed": "Az előrehaladás állapotát nem sikerült betölteni. Előfordulhat, hogy a feldolgozás még folyamatban van.",
         "rebuild": "Piszkozat újbóli létrehozása",
         "records_progress": "Összesen {total} szabad szöveges rekordból {processed} feldolgozva",
-        "records_unfinished": "{count, plural, one {# szabad szöveges rekord feldolgozása nem sikerült.} other {# szabad szöveges rekord feldolgozása nem sikerült.}} Kérjük, folytassa a műveletet az ismételt próbálkozáshoz.",
+        "records_unfinished": "{count, plural, one {# szabad szöveges rekord feldolgozása nem sikerült.} other {# szabad szöveges rekord feldolgozása nem sikerült.}} {retry, select, resume {Kérjük, az újbóli próbálkozáshoz folytassa a feldolgozást.} other {Kérjük, az újbóli próbálkozáshoz indítson új frissítést.}}",
         "records_unfinished_unknown": "Néhány szabad szöveges rekord feldolgozása nem sikerült. Kérjük, folytassa a műveletet az ismételt próbálkozáshoz.",
         "refresh_dialog_body": "A frissítés az adatkészlet mind a(z) {count} szabad szöveges visszajelzési rekordját beolvassa. Az Ön témái és módosításai változatlanul megmaradnak, és új témák jönnek létre azokhoz a visszajelzésekhez, amelyek egyik meglévő témához sem illeszkednek.",
         "refresh_dialog_description": "Kérjük, sorolja be visszajelzéseit a jelenlegi taxonómiába, és adja hozzá a hiányzó témákat.",

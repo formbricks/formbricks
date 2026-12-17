@@ -7106,7 +7106,7 @@
         "progress_failed": "無法載入進度。處理作業可能仍在進行中。",
         "rebuild": "重建草稿",
         "records_progress": "已處理 {processed} 筆開放式文字記錄，共 {total} 筆",
-        "records_unfinished": "{count, plural, other {有 # 筆開放式文字記錄無法處理。}}請繼續執行以重試。",
+        "records_unfinished": "{count, plural, other {有 # 筆開放式文字記錄無法處理。}}{retry, select, resume {請繼續處理以重試。} other {請重新整理以重試。}}",
         "records_unfinished_unknown": "部分開放式文字記錄無法處理。請繼續執行以重試。",
         "refresh_dialog_body": "更新時會讀取此資料集中全部 {count} 筆開放式文字回饋記錄。你的主題和編輯內容都會保留，無法歸入現有主題的回饋則會新增主題。",
         "refresh_dialog_description": "將回饋歸入目前的分類體系，並在缺少主題的地方新增主題。",

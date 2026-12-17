@@ -7106,7 +7106,7 @@
         "progress_failed": "Não foi possível carregar o progresso. O processamento pode ainda estar em curso.",
         "rebuild": "Reconstruir rascunho",
         "records_progress": "{processed} de {total} registos de texto livre processados",
-        "records_unfinished": "{count, plural, one {Não foi possível processar # registo de texto livre.} many {Não foi possível processar # registos de texto livre.} other {Não foi possível processar # registos de texto livre.}} Retoma para tentar novamente.",
+        "records_unfinished": "{count, plural, one {Não foi possível processar # registo de texto livre.} many {Não foi possível processar # registos de texto livre.} other {Não foi possível processar # registos de texto livre.}} {retry, select, resume {Retoma o processamento para tentar novamente.} other {Inicia uma nova atualização para tentar novamente.}}",
         "records_unfinished_unknown": "Não foi possível processar alguns registos de texto livre. Retoma para tentar novamente.",
         "refresh_dialog_body": "A atualização lê todos os {count} registos de feedback em texto livre deste conjunto de dados. Os teus tópicos e as tuas alterações mantêm-se, e são adicionados novos tópicos quando o feedback não se enquadra num tópico existente.",
         "refresh_dialog_description": "Organiza o teu feedback na taxonomia atual e adiciona tópicos onde faltam.",

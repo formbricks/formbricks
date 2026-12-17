@@ -7106,7 +7106,7 @@
         "progress_failed": "无法加载进度。处理可能仍在进行。",
         "rebuild": "重建草稿",
         "records_progress": "已处理 {processed} 条开放式文本记录，共 {total} 条",
-        "records_unfinished": "{count, plural, other {# 条开放式文本记录未能处理。}}请恢复处理以重试。",
+        "records_unfinished": "{count, plural, other {# 条开放式文本记录未能处理。}}{retry, select, resume {请恢复处理以重试。} other {请重新刷新以重试。}}",
         "records_unfinished_unknown": "部分开放式文本记录未能处理。请恢复处理以重试。",
         "refresh_dialog_body": "刷新会读取此数据集中的全部 {count} 条开放式文本反馈记录。你的主题和编辑内容将保持不变；如果反馈不属于任何现有主题，系统会添加新主题。",
         "refresh_dialog_description": "将反馈归入当前分类体系，并补充缺少的主题。",

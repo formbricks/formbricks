@@ -7106,7 +7106,7 @@
         "progress_failed": "De voortgang kon niet worden geladen. De verwerking is mogelijk nog bezig.",
         "rebuild": "Concept opnieuw opbouwen",
         "records_progress": "{processed} van {total} records met open tekst verwerkt",
-        "records_unfinished": "{count, plural, one {# record met open tekst kon niet worden verwerkt.} other {# records met open tekst konden niet worden verwerkt.}} Hervat om het opnieuw te proberen.",
+        "records_unfinished": "{count, plural, one {# record met open tekst kon niet worden verwerkt.} other {# records met open tekst konden niet worden verwerkt.}} {retry, select, resume {Hervat om het opnieuw te proberen.} other {Start een nieuwe vernieuwing om het opnieuw te proberen.}}",
         "records_unfinished_unknown": "Sommige records met open tekst konden niet worden verwerkt. Hervat om het opnieuw te proberen.",
         "refresh_dialog_body": "Bij het vernieuwen worden alle {count} feedbackrecords met open tekst in deze dataset gelezen. Je onderwerpen en bewerkingen blijven behouden. Er worden nieuwe onderwerpen toegevoegd voor feedback die niet bij een bestaand onderwerp past.",
         "refresh_dialog_description": "Deel je feedback in volgens de huidige taxonomie en voeg onderwerpen toe waar ze ontbreken.",

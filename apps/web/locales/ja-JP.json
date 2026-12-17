@@ -7106,7 +7106,7 @@
         "progress_failed": "進捗状況を読み込めませんでした。処理はまだ実行中の可能性があります。",
         "rebuild": "下書きを再構築",
         "records_progress": "自由記述レコード全{total}件のうち{processed}件を処理済み",
-        "records_unfinished": "{count, plural, other {#件の自由記述レコードを処理できませんでした。}}再開して、もう一度お試しください。",
+        "records_unfinished": "{count, plural, other {#件の自由記述レコードを処理できませんでした。}}{retry, select, resume {再開してもう一度お試しください。} other {新たに更新を開始してもう一度お試しください。}}",
         "records_unfinished_unknown": "一部の自由記述レコードを処理できませんでした。再開して、もう一度お試しください。",
         "refresh_dialog_body": "更新では、このデータセット内の自由記述フィードバックレコード全{count}件を読み込みます。既存のトピックと編集内容はそのまま保持され、既存のトピックに当てはまらないフィードバックには新しいトピックが追加されます。",
         "refresh_dialog_description": "フィードバックを現在のタクソノミーに分類し、不足しているトピックを追加します。",

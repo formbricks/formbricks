@@ -7106,7 +7106,7 @@
         "progress_failed": "La progression n’a pas pu être chargée. Le traitement est peut-être toujours en cours.",
         "rebuild": "Reconstruire le brouillon",
         "records_progress": "{processed} enregistrements de texte libre traités sur {total}",
-        "records_unfinished": "{count, plural, one {# enregistrement de texte libre n’a pas pu être traité.} many {# enregistrements de texte libre n’ont pas pu être traités.} other {# enregistrements de texte libre n’ont pas pu être traités.}} Reprends le traitement pour réessayer.",
+        "records_unfinished": "{count, plural, one {# enregistrement de texte libre n’a pas pu être traité.} many {# enregistrements de texte libre n’ont pas pu être traités.} other {# enregistrements de texte libre n’ont pas pu être traités.}} {retry, select, resume {Reprends pour réessayer.} other {Lance une nouvelle actualisation pour réessayer.}}",
         "records_unfinished_unknown": "Certains enregistrements de texte libre n’ont pas pu être traités. Reprends le traitement pour réessayer.",
         "refresh_dialog_body": "L’actualisation analyse les {count} enregistrements de commentaires en texte libre de ce jeu de données. Tes thèmes et tes modifications sont conservés, et de nouveaux thèmes sont ajoutés lorsque les commentaires ne correspondent à aucun thème existant.",
         "refresh_dialog_description": "Classe tes commentaires dans la taxonomie actuelle et ajoute les thèmes manquants.",

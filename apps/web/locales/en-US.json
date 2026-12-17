@@ -7106,7 +7106,7 @@
         "progress_failed": "Progress could not be loaded. Processing may still be running.",
         "rebuild": "Rebuild draft",
         "records_progress": "{processed} of {total} open text records processed",
-        "records_unfinished": "{count, plural, one {# open text record couldn’t be processed.} other {# open text records couldn’t be processed.}} Resume to try again.",
+        "records_unfinished": "{count, plural, one {# open text record couldn’t be processed.} other {# open text records couldn’t be processed.}} {retry, select, resume {Resume to try again.} other {Start a new refresh to try again.}}",
         "records_unfinished_unknown": "Some open text records couldn’t be processed. Resume to try again.",
         "refresh_dialog_body": "Refresh reads all {count} open text feedback records in this dataset. Your topics and edits stay as they are, and new topics are added where feedback doesn’t fit an existing one.",
         "refresh_dialog_description": "Sort your feedback into the current taxonomy and add topics where they’re missing.",

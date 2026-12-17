@@ -7106,7 +7106,7 @@
         "progress_failed": "Förloppsinformationen kunde inte läsas in. Bearbetningen kan fortfarande pågå.",
         "rebuild": "Skapa om utkast",
         "records_progress": "{processed} av {total} fritextposter har bearbetats",
-        "records_unfinished": "{count, plural, one {# fritextpost kunde inte bearbetas.} other {# fritextposter kunde inte bearbetas.}} Återuppta för att försöka igen.",
+        "records_unfinished": "{count, plural, one {# fritextpost kunde inte bearbetas.} other {# fritextposter kunde inte bearbetas.}} {retry, select, resume {Återuppta för att försöka igen.} other {Starta en ny uppdatering för att försöka igen.}}",
         "records_unfinished_unknown": "Vissa fritextposter kunde inte bearbetas. Återuppta för att försöka igen.",
         "refresh_dialog_body": "Uppdateringen läser alla {count} återkopplingsposter i fritext i den här datamängden. Dina ämnen och ändringar behålls som de är, och nya ämnen läggs till där återkopplingen inte passar in i något befintligt ämne.",
         "refresh_dialog_description": "Sortera din återkoppling enligt den aktuella taxonomin och lägg till ämnen där de saknas.",

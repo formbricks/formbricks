@@ -7106,7 +7106,7 @@
         "progress_failed": "İlerleme durumu yüklenemedi. İşlem hâlâ devam ediyor olabilir.",
         "rebuild": "Taslağı yeniden oluştur",
         "records_progress": "{total} açık uçlu metin kaydından {processed} tanesi işlendi",
-        "records_unfinished": "{count, plural, one {# açık uçlu metin kaydı işlenemedi.} other {# açık uçlu metin kaydı işlenemedi.}} Yeniden denemek için devam et.",
+        "records_unfinished": "{count, plural, one {# açık uçlu metin kaydı işlenemedi.} other {# açık uçlu metin kaydı işlenemedi.}} {retry, select, resume {Tekrar denemek için devam et.} other {Tekrar denemek için yeni bir yenileme başlat.}}",
         "records_unfinished_unknown": "Bazı açık uçlu metin kayıtları işlenemedi. Yeniden denemek için devam et.",
         "refresh_dialog_body": "Yenileme, bu veri kümesindeki {count} açık uçlu metin biçimindeki geri bildirim kaydının tamamını okur. Konuların ve düzenlemelerin olduğu gibi kalır; geri bildirimler mevcut konulardan birine uymadığında yeni konular eklenir.",
         "refresh_dialog_description": "Geri bildirimlerini mevcut taksonomiye göre sınıflandır ve eksik olan konuları ekle.",
