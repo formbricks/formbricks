@@ -118,7 +118,10 @@ export interface TStartMessage {
   oldSdkData?: TOldSdkData;
   logLevel: TLogLevel;
   debug: boolean;
-  /** Web only: the browser's preferred languages, most preferred first. */
+  /**
+   * The browser's or device's preferred languages, most preferred first, as raw BCP-47 tags. Mobile
+   * shells put the app's own language first. Left out when there are none.
+   */
   preferredLanguages?: string[];
 }
 
