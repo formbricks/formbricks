@@ -324,6 +324,29 @@ checksums:
     common/connected: aa0ceca574641de34c74b9e590664230
     common/contact: 9afa39bc47019ee6dec6c74b6273967c
     common/contacts: d5b6c3f890b3904eaf5754081945c03d
+    common/content_list/add_content: fb18f5e8a8781587effed53129214bf4
+    common/content_list/add_section: 32ba152eee01f06a487a385ff870af94
+    common/content_list/close_all: 17b77b5c5b3b56d8e9172e08fadf7b51
+    common/content_list/delete_section: 4bdb9878960372ea4d7918032f022db8
+    common/content_list/delete_section_body: 6ec5166425eaabb3a6cb07c2594ca02a
+    common/content_list/delete_section_title: 9da4f873981880fc0acbff9a94a3010c
+    common/content_list/drag_cancel: 1a9c6448e7d7e2ffe6023f8c20a0de21
+    common/content_list/drag_end: 8230f60b41d5573c12172f9a9698ce26
+    common/content_list/drag_instructions: 7fb4c49082adea94832d1d9c212216d0
+    common/content_list/drag_over: 014a2a966e4e9c818f38b8b1ef2bfb52
+    common/content_list/drag_over_none: 2168dc2abfe5a06e0fbc4202fcea8e53
+    common/content_list/drag_row_item: 01b2fcb4a7b28aacfebd3bcbbaf3593d
+    common/content_list/drag_row_section: 0a37510da6edce1bf57cc35db74ea066
+    common/content_list/drag_start: ea025939e36e073acc12654321e2de73
+    common/content_list/last_section: fc1b379a50b73864602667a3e8ee95a5
+    common/content_list/nothing_here_yet: d36605bab835375bcb2d01fb1560fa95
+    common/content_list/only_once: bc5ed99a07667da4b9ca77b550276900
+    common/content_list/open_all: f1ada6d0aa79f472480ff66f57154cd8
+    common/content_list/reorder: 0f5acae3842919bbaac6528a3da77b37
+    common/content_list/row_actions: ec9fc460fb16a783ea466553203558fa
+    common/content_list/section: 947e3917d05b23b82a96fbc14dea2c9c
+    common/content_list/section_full: 47573b8724ff98721d49df39d2835574
+    common/content_list/sections_full: 5f36d8e9c274bdf0f8edbeaaaf4619fd
     common/continue: 3cfba90b4600131e82fc4260c568d044
     common/copied: 29208e06d704c4fc4b8b534dc7acc4ef
     common/copied_to_clipboard: 6a3c394a9a51646bad2f72d7311b242d
