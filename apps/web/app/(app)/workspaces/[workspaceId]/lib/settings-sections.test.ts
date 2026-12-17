@@ -6,12 +6,17 @@ const accessMap = (overrides: Partial<TFeatureAccessMap> = {}): TFeatureAccessMa
   ({ ...Object.fromEntries(FEATURES.map((feature) => [feature, "on"])), ...overrides }) as TFeatureAccessMap;
 
 describe("getHiddenSettingsItems", () => {
+  test("hides Team access when roles and teams are Hidden", () => {
+    expect(getHiddenSettingsItems(accessMap({ rbac: "hidden" })).teams).toBe(true);
+  });
+
   test("keeps every feature-gated settings item while each feature is on", () => {
     expect(getHiddenSettingsItems(accessMap())).toEqual({
       contactDirectories: false,
       feedbackDirectories: false,
       dataRetention: false,
       knowledgeGraphs: false,
+      teams: false,
     });
   });
 
@@ -23,6 +28,7 @@ describe("getHiddenSettingsItems", () => {
         "feedback-directories": "hidden",
         "data-retention": "hidden",
         "topic-labeling": "hidden",
+        rbac: "hidden",
       })
     );
 
@@ -31,6 +37,7 @@ describe("getHiddenSettingsItems", () => {
       feedbackDirectories: true,
       dataRetention: true,
       knowledgeGraphs: true,
+      teams: true,
     });
   });
 
@@ -40,6 +47,7 @@ describe("getHiddenSettingsItems", () => {
       feedbackDirectories: false,
       dataRetention: false,
       knowledgeGraphs: false,
+      teams: false,
     });
   });
 });
