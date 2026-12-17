@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { Prisma, type PrismaClientKnownRequestError } from "@formbricks/database/prisma";
-import { getUniqueConstraintFields, isUniqueConstraintError } from "./prisma-constraint";
+import { getUniqueConstraintFields, isUniqueConstraintError } from "./errors";
+import { Prisma, type PrismaClientKnownRequestError } from "./prisma";
 
 const knownError = (code: string, meta?: Record<string, unknown>): PrismaClientKnownRequestError =>
   new Prisma.PrismaClientKnownRequestError("boom", { code, clientVersion: "test", meta });

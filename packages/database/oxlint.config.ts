@@ -21,6 +21,12 @@ export default defineConfig(
         },
         overrides: [
           {
+            // The one workspace that owns the Prisma client: the facade and the generated client import
+            // it directly, and everyone else reaches it through `@formbricks/database/prisma`.
+            files: ["**"],
+            rules: { "no-restricted-imports": "off" },
+          },
+          {
             files: ["migration/**"],
             rules: {
               // `while (true) { ... break }` is the batch-drain idiom these data migrations use to page

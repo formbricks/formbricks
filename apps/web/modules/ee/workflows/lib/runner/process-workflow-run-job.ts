@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isUniqueConstraintError } from "@formbricks/database/errors";
 import {
   type JobHandler,
   type JobPutBack,
@@ -26,7 +27,6 @@ import {
 } from "@formbricks/workflows";
 import { env } from "@/lib/env";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { captureWorkflowRunFailed } from "@/modules/ee/workflows/lib/analytics/run-failure";
 import { type WorkflowRunEffects, liveWorkflowRunEffects } from "./effects";
 import { toJsonRecord } from "./json-record";

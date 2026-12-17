@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { getUniqueConstraintFields } from "@formbricks/database/errors";
 import { Prisma, type PrismaClientKnownRequestError } from "@formbricks/database/prisma";
 import { resetDb } from "@/integration/reset-db";
-import { getUniqueConstraintFields } from "@/lib/utils/prisma-constraint";
 
 const failIfResolved = (): never => {
   throw new Error("Expected the write to be rejected");
