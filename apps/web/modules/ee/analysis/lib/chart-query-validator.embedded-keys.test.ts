@@ -136,6 +136,37 @@ describe("chart validation after importing Embedded Data", () => {
     await expect(validate(second)).resolves.toEqual({ ok: true, query: second });
   });
 
+  test.each(["validation", "initial lookup"])(
+    "rechecks a new dimension when joining an earlier %s",
+    async (source) => {
+      if (source === "initial lookup") stored.delete(membersKey);
+      const scanned = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      cache.set.mockImplementationOnce(async (key: string, value: unknown) => {
+        scanned.resolve();
+        await release.promise;
+        stored.set(key, value);
+        return { ok: true };
+      });
+
+      const original = await cubeWithKeys("tier", "region");
+      const first = source === "validation" ? validate() : resolveEmbeddedMemberKeys(scope, query.dimensions);
+      await scanned.promise;
+      original.mockRestore();
+
+      const fresh = await cubeWithKeys("tier", "region", "plan");
+      const imported = { ...query, dimensions: [getEmbeddedMemberName("plan")] };
+      cache.get.mockClear();
+      const second = validate(imported);
+      await vi.waitFor(() => expect(cache.get).toHaveBeenCalledWith(membersKey));
+      release.resolve();
+
+      await first;
+      await expect(second).resolves.toEqual({ ok: true, query: imported });
+      expect(fresh).toHaveBeenCalledTimes(1);
+    }
+  );
+
   test("remembers a failed first scan instead of immediately retrying it during validation", async () => {
     stored.delete(membersKey);
     const request = await cubeWithKeys("tier", "region");

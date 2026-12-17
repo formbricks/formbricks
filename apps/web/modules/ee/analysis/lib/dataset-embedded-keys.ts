@@ -220,9 +220,9 @@ const canAnswer = (entry: TCachedKeyResolution, wanted: readonly string[]) =>
   (entry.missed === true && Date.now() - entry.scannedAt < EMBEDDED_KEYS_REFRESH_LOCK_MS) ||
   wanted.every((name) => entry.members[name] !== undefined);
 
-const refreshMembers = (scope: TEmbeddedKeysScope, wanted: readonly string[], waitMs = 5000) => {
+const refreshMembers = async (scope: TEmbeddedKeysScope, wanted: readonly string[], waitMs = 5000) => {
   const key = membersLockKey(scope.datasetId);
-  return runOnce(key, async () => {
+  const refresh = async () => {
     const lock = await acquireLock(
       key,
       { ttlMs: EMBEDDED_KEYS_REFRESH_LOCK_MS, waitMs, whenUnavailable: "refuse" },
@@ -240,7 +240,12 @@ const refreshMembers = (scope: TEmbeddedKeysScope, wanted: readonly string[], wa
     } finally {
       await lock.release();
     }
-  });
+  };
+
+  // A shared refresh or initial scan may predate this caller's import. Retry once under the
+  // same lock if the result neither includes the requested members nor confirms a miss.
+  const result = await runOnce(key, refresh);
+  return result && !canAnswer(result, wanted) ? runOnce(key, refresh) : result;
 };
 
 const loadKeyMembers = async (
