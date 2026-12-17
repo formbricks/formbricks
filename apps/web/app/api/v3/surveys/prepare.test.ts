@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
+import { ZSurveyDateElement } from "@formbricks/types/surveys/elements";
 import {
   SURVEY_FLOW_FIXTURE_IDS,
   surveyFlowFixture,
@@ -1785,7 +1786,7 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
   });
 });
 
-describe("prepareV3SurveyPatchInput date order lock (ENG-3944)", () => {
+describe("v3 survey date elements", () => {
   const dateBlock = (format: string) => ({
     id: "clbk1234567890123456789012",
     name: "Main Block",
@@ -1806,6 +1807,28 @@ describe("prepareV3SurveyPatchInput date order lock (ENG-3944)", () => {
     status: "draft",
     blocks: ZV3CreateSurveyBody.parse({ ...rawCreateBody, blocks: [dateBlock("M-d-y")] }).blocks,
   };
+
+  test("preserves a date element's dropdowns display type on create", () => {
+    const block = dateBlock("M-d-y");
+    const date = { ...block.elements[0], displayType: "dropdowns" };
+    const create = prepareV3SurveyCreateInput({ ...rawCreateBody, blocks: [{ ...block, elements: [date] }] });
+
+    expect(create).toMatchObject({
+      ok: true,
+      document: { blocks: [{ elements: [{ displayType: "dropdowns" }] }] },
+    });
+  });
+
+  test("accepts the unchanged GET blocks of a dropdowns date on PATCH", () => {
+    const [block] = stored.blocks;
+    const date = ZSurveyDateElement.parse({ ...block.elements[0], displayType: "dropdowns" });
+    const withDropdowns = { ...stored, blocks: [{ ...block, elements: [date] }] };
+    const { blocks } = serializeV3SurveyResource(withDropdowns, TEST_VISIBILITY);
+    expect(blocks).toMatchObject([{ elements: [{ displayType: "dropdowns" }] }]);
+
+    const patch = prepareV3SurveyPatchInput(withDropdowns, { blocks });
+    expect(patch).toMatchObject({ ok: true, document: { blocks: withDropdowns.blocks } });
+  });
 
   test("refuses a new order once the survey has responses, even as a draft", () => {
     const preparation = prepareV3SurveyPatchInput(

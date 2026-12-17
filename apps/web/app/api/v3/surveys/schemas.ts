@@ -588,7 +588,7 @@ const ELEMENT_KEYS_BY_TYPE = {
     "isColorCodingEnabled",
   ]),
   cta: new Set([...ELEMENT_BASE_KEYS, "buttonExternal", "buttonUrl", "ctaButtonLabel"]),
-  date: new Set([...CODED_ELEMENT_BASE_KEYS, "html", "format", "validation"]),
+  date: new Set([...CODED_ELEMENT_BASE_KEYS, "html", "format", "displayType", "validation"]),
   fileUpload: new Set([
     ...CODED_ELEMENT_BASE_KEYS,
     "allowMultipleFiles",
