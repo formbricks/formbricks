@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseFeedbackCsv } from "@/lib/feedback-source/parse-feedback-csv";
+import { parseFeedbackCsv } from "./parse-feedback-csv";
 import { CSV_INCONSISTENT_COLUMNS_ERROR_CODE, validateCsvRows } from "./types";
 
 describe("feedback CSV headers", () => {

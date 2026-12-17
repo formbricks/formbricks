@@ -13,7 +13,6 @@ import {
   validateCsvRows,
 } from "@/modules/ee/unify-feedback/sources/types";
 import type { TImportResult } from "./import";
-import { parseFeedbackCsv } from "./parse-feedback-csv";
 
 export type TCsvImportErrorCode =
   | typeof CSV_AT_LEAST_ONE_ROW_ERROR_CODE
@@ -57,6 +56,7 @@ const assertValidCsvFile = (file: File): void => {
 
 export const parseCsvImportFile = async (file: File): Promise<TFeedbackCSVData> => {
   assertValidCsvFile(file);
+  const { parseFeedbackCsv } = await import("@/modules/ee/unify-feedback/sources/parse-feedback-csv");
 
   let data: TFeedbackCSVData;
   try {

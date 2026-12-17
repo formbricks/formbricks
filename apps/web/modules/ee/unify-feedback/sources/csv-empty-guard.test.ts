@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
-import { createFeedbackCSVDataSchema, parseFeedbackCsv } from "@/lib/feedback-source/parse-feedback-csv";
+import { createFeedbackCSVDataSchema, parseFeedbackCsv } from "./parse-feedback-csv";
 
 // ENG-1799: a header-only CSV (zero data rows) must surface the friendly CSV_AT_LEAST_ONE_ROW error,
 // NOT crash with a raw "Cannot convert undefined to object". The crash was a `.superRefine` that

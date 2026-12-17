@@ -3,11 +3,11 @@
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createFeedbackCSVDataSchema } from "@/lib/feedback-source/parse-feedback-csv";
 import { Alert } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { FileDropZone } from "@/modules/ui/components/file-drop-zone";
+import { createFeedbackCSVDataSchema } from "../parse-feedback-csv";
 import { SAMPLE_CSV_CONTENT, SAMPLE_CSV_FILE_NAME, TFieldMapping, TSourceField } from "../types";
 import { TMappingConfidence, autoMapCsvSourceFields, titleizeFromFileName, validateCsvFile } from "../utils";
 import { MappingUI } from "./mapping-ui";

@@ -1,11 +1,7 @@
 import { parse } from "csv-parse/sync";
 import type { TFunction } from "i18next";
 import { z } from "zod";
-import {
-  type TFeedbackCSVData,
-  getTranslatedFeedbackSourceError,
-  validateCsvRows,
-} from "@/modules/ee/unify-feedback/sources/types";
+import { type TFeedbackCSVData, getTranslatedFeedbackSourceError, validateCsvRows } from "./types";
 
 // A short record omits keys, so keep the original header for validation and mapping.
 export const parseFeedbackCsv = (csv: string): TFeedbackCSVData => {

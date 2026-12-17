@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
+import { createFeedbackCSVDataSchema } from "@/modules/ee/unify-feedback/sources/parse-feedback-csv";
 import {
   CSV_AT_LEAST_ONE_ROW_ERROR_CODE,
   CSV_EMPTY_COLUMN_HEADERS_ERROR_CODE,
@@ -11,7 +12,6 @@ import {
   getTranslatedFeedbackSourceError,
 } from "@/modules/ee/unify-feedback/sources/types";
 import { CsvImportValidationError, type TCsvImportErrorCode, parseCsvImportFile } from "./csv-file-import";
-import { createFeedbackCSVDataSchema } from "./parse-feedback-csv";
 
 const createFile = (name: string, content: string, type = "text/csv", size?: number) => {
   const file = new File([content], name, { type });
