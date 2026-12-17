@@ -113,40 +113,16 @@ jobs:
         run: pnpm dev:setup
         shell: bash
 
-      - name: Fill ENTERPRISE_LICENSE_KEY and E2E_TESTING in .env
+      - name: Configure the E2E license
         env:
           DEVELOPMENT_LICENSE_KEY: ${{ secrets.DEVELOPMENT_LICENSE_KEY }}
           ENTERPRISE_LICENSE_KEY: ${{ secrets.ENTERPRISE_LICENSE_KEY }}
         run: |
           bash "$RUNNER_TEMP/formbricks-ci/configure-ci-license.sh"
-          sed -i "s|REDIS_URL=.*|REDIS_URL=redis://localhost:6379|" .env
-          sed -i "s|AUTHZED_CONSISTENCY=.*|AUTHZED_CONSISTENCY=fully_consistent|" .env
-          echo "" >> .env
-          echo "E2E_TESTING=1" >> .env
-          echo "S3_REGION=us-east-1" >> .env
-          echo "S3_BUCKET_NAME=formbricks-e2e" >> .env
-          echo "S3_ENDPOINT_URL=http://localhost:9000" >> .env
-          echo "S3_ACCESS_KEY=devrustfs-service" >> .env
-          echo "S3_SECRET_KEY=devrustfs-service123" >> .env
-          echo "S3_FORCE_PATH_STYLE=1" >> .env
         shell: bash
 
-      # The auth journeys (first-run, email-verification, password-reset and invite specs) run against the
-      # Cloud settings: email verification and password reset on, their links read from MailHog on the
-      # SMTP port .env.example already points at. The breached-password check is off so no test calls the
-      # external service, and POSTHOG_KEY is pinned empty so every A/B flag evaluates to false and
-      # onboarding takes the same path on every run.
-      - name: Configure auth emails, breached-password check and A/B flags
-        run: |
-          sed -i "s|^EMAIL_VERIFICATION_DISABLED=.*|EMAIL_VERIFICATION_DISABLED=0|" .env
-          sed -i "s|^PASSWORD_RESET_DISABLED=.*|PASSWORD_RESET_DISABLED=0|" .env
-          sed -i "/^POSTHOG_KEY=/d; /^PASSWORD_HIBP_CHECK_DISABLED=/d" .env
-          echo "PASSWORD_HIBP_CHECK_DISABLED=1" >> .env
-          echo "POSTHOG_KEY=" >> .env
-          grep -qx "EMAIL_VERIFICATION_DISABLED=0" .env
-          grep -qx "PASSWORD_RESET_DISABLED=0" .env
-          grep -qx "SMTP_HOST=localhost" .env
-          grep -qx "SMTP_PORT=1025" .env
+      - name: Configure E2E services, auth emails and feature flags
+        run: bash "$RUNNER_TEMP/formbricks-ci/configure-e2e-env.sh"
         shell: bash
 
       # The image docker-compose.dev.yml runs, pinned. SMTP on 1025, the API the specs read on 8025.
@@ -429,11 +405,6 @@ jobs:
 
       - name: Run App
         run: |
-          # Both E2E servers share the jobs queue. A response webhook must reach Playwright's loopback receiver.
-          if [ "${E2E_IS_FORK}" != "true" ]; then
-            echo "BULLMQ_WORKER_ENABLED=1" >> .env
-            echo "DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS=1" >> .env
-          fi
           echo "Starting app..."
           NODE_ENV=test pnpm start --filter=@formbricks/web | tee app.log 2>&1 &
           sleep 10  # Optional: gives some buffer for the app to start

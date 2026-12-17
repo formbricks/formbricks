@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { seedAppSurvey } from "./utils/app-survey";
 import { clickUntilVisible } from "./utils/click-until";
-import { configuredAppUrl, serveSdkHostPage } from "./utils/sdk-host-page";
+import { SDK_SCRIPTS, configuredAppUrl, serveSdkHostPage } from "./utils/sdk-host-page";
 import { OPEN_TEXT_PRESET_HEADLINE, emailSegmentFilters } from "./utils/seed";
 
 // Exercises the interaction-based segment filter (ENG-1275): adding the "Survey interaction"
@@ -49,11 +49,7 @@ test.describe("Interaction-based segments", () => {
   });
 });
 
-test("the web SDK only shows a targeted survey to contacts in its segment", async ({
-  page,
-  browser,
-  users,
-}) => {
+test("the web SDK only shows a targeted survey to contacts in its segment", async ({ browser, users }) => {
   const { workspaceId, surveyId, actionKey } = await seedAppSurvey(users);
   const targetEmail = "member@example.com";
   await prisma.survey.update({
@@ -61,14 +57,8 @@ test("the web SDK only shows a targeted survey to contacts in its segment", asyn
     data: { segment: { update: { filters: emailSegmentFilters(targetEmail) } } },
   });
 
-  const host = await serveSdkHostPage({
-    appUrl: configuredAppUrl(),
-    getWorkspaceId: () => workspaceId,
-    // The web shell reports the segment decision in its debug panel.
-    scriptPath: "/js/sdk/web.umd.cjs",
-  });
-  const triggerAs = async (visitor: Page, email: string) => {
-    await visitor.goto(`${host.url}/?formbricksDebug=true`);
+  const triggerAs = async (visitor: Page, hostUrl: string, email: string) => {
+    await visitor.goto(`${hostUrl}/?formbricksDebug=true`);
     await visitor.waitForFunction(() => "formbricks" in window);
     const [updated] = await Promise.all([
       visitor.waitForResponse(
@@ -98,26 +88,33 @@ test("the web SDK only shows a targeted survey to contacts in its segment", asyn
     expect(updated.ok()).toBe(true);
   };
 
-  // Independent contexts keep both identity and display history separate.
-  const other = await browser.newPage();
-  try {
-    await test.step("both contacts fire the action and the matching contact sees the question", async () => {
-      const [survey] = await Promise.all([
-        page.waitForResponse((response) =>
-          new URL(response.url()).pathname.endsWith(`/client/${workspaceId}/surveys/${surveyId}`)
-        ),
-        triggerAs(page, targetEmail),
-        triggerAs(other, "outside@example.com"),
-      ]);
-      expect(survey.ok()).toBe(true);
-      await expect(page.getByRole("dialog").getByText(OPEN_TEXT_PRESET_HEADLINE)).toBeVisible();
+  for (const script of SDK_SCRIPTS) {
+    await test.step(`${script.name} displays the survey only to the matching contact`, async () => {
+      const host = await serveSdkHostPage({
+        appUrl: configuredAppUrl(),
+        getWorkspaceId: () => workspaceId,
+        scriptPath: script.path,
+      });
+      // Each visitor starts with an empty identity and display history, including between scripts.
+      const [member, other] = await Promise.all([browser.newPage(), browser.newPage()]);
+      try {
+        // Old JS Core already has the full survey. The web shell fetches it on the trigger.
+        const [survey] = await Promise.all([
+          script.name === "web shell"
+            ? member.waitForResponse((response) =>
+                new URL(response.url()).pathname.endsWith(`/client/${workspaceId}/surveys/${surveyId}`)
+              )
+            : undefined,
+          triggerAs(member, host.url, targetEmail),
+          triggerAs(other, host.url, "outside@example.com"),
+        ]);
+        if (survey) expect(survey.ok()).toBe(true);
+        await expect(member.getByRole("dialog").getByText(OPEN_TEXT_PRESET_HEADLINE)).toBeVisible();
+        await expect(other.getByText("Not shown: this visitor is not in the survey's segment")).toBeVisible();
+        await expect(other.locator("#formbricks-modal-container")).toHaveCount(0);
+      } finally {
+        await Promise.all([member.close(), other.close(), host.close()]);
+      }
     });
-
-    await test.step("the SDK excludes the other contact because of the segment", async () => {
-      await expect(other.getByText("Not shown: this visitor is not in the survey's segment")).toBeVisible();
-      await expect(other.locator("#formbricks-modal-container")).toHaveCount(0);
-    });
-  } finally {
-    await Promise.all([other.close(), host.close()]);
   }
 });

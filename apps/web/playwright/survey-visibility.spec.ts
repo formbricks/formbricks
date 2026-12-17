@@ -36,7 +36,7 @@ const addTeamMember = async (
   workspaceId: string,
   permission: "read" | "readWrite" = "readWrite"
 ) => {
-  const member = await users.create({ withoutWorkspace: true });
+  const member = await users.create({ withoutWorkspace: true, name: `member-${permission}-${workspaceId}` });
   await prisma.membership.create({
     data: { userId: member.id, organizationId, role: "member", accepted: true },
   });
@@ -234,6 +234,12 @@ test.describe("Restricted surveys", () => {
   });
 });
 
+const surveyActions = (page: Page) => ({
+  edit: page.getByRole("link", { name: "Edit", exact: true }),
+  pause: page.getByTestId("survey-status-action-pause"),
+  remove: page.getByRole("button", { name: "Delete", exact: true }),
+});
+
 test("read-only members can see results, while writers can edit, publish and delete", async ({
   page,
   browser,
@@ -246,8 +252,10 @@ test("read-only members can see results, while writers can edit, publish and del
     surveyId: id,
     question,
   } = await seedOpenTextSurvey(users, "What should we keep?", "draft");
-  const reader = await addTeamMember(users, owner.organizationId, workspaceId, "read");
-  const writer = await addTeamMember(users, owner.organizationId, workspaceId, "readWrite");
+  const [reader, writer] = await Promise.all([
+    addTeamMember(users, owner.organizationId, workspaceId, "read"),
+    addTeamMember(users, owner.organizationId, workspaceId, "readWrite"),
+  ]);
   const list = `/workspaces/${workspaceId}/surveys`;
   const survey = `${list}/${id}`;
   const api = `/api/v3/surveys/${id}`;
@@ -295,17 +303,18 @@ test("read-only members can see results, while writers can edit, publish and del
         surveyRow(page, name).getByTestId("survey-dropdown-trigger"),
         page.getByTestId("survey-export-submenu")
       );
-      await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
-      await expect(page.getByTestId("survey-status-action-pause")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+      const { edit, pause, remove } = surveyActions(page);
+      await expect(edit).toHaveCount(0);
+      await expect(pause).toHaveCount(0);
+      await expect(remove).toHaveCount(0);
     });
 
     await test.step("a writer can delete the published survey", async () => {
       const row = surveyRow(writerPage, name);
-      const remove = writerPage.getByRole("button", { name: "Delete", exact: true });
+      const { edit, pause, remove } = surveyActions(writerPage);
       await clickUntilVisible(row.getByTestId("survey-dropdown-trigger"), remove);
-      await expect(writerPage.getByRole("link", { name: "Edit", exact: true })).toBeVisible();
-      await expect(writerPage.getByTestId("survey-status-action-pause")).toBeVisible();
+      await expect(edit).toBeVisible();
+      await expect(pause).toBeVisible();
       await remove.click();
       await writerPage
         .getByRole("dialog")

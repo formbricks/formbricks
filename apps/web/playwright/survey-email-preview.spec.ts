@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { type Page, expect } from "@playwright/test";
 import { parse } from "csv-parse/sync";
 import { readFile } from "node:fs/promises";
 import { prisma } from "@formbricks/database";
@@ -56,6 +56,13 @@ const createSurveySeed = async (workspaceId: string, userId: string, name: strin
   });
 };
 
+const openDistributionDialog = async (page: Page, workspaceId: string, surveyId: string) => {
+  await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary`);
+  const dialog = page.getByRole("dialog");
+  await clickUntilVisible(page.getByRole("button", { name: "Distribute" }), dialog);
+  return dialog;
+};
+
 test.describe("Survey Email Preview", () => {
   test("the email embed preview shows the headline and one link per option", async ({ page, users }) => {
     const timestamp = Date.now();
@@ -73,9 +80,8 @@ test.describe("Survey Email Preview", () => {
     }
     const survey = await createSurveySeed(user.workspaceId, user.id, `Email Preview Survey ${timestamp}`);
 
-    await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/summary`);
-    await page.getByRole("button", { name: "Distribute" }).click();
-    await page.getByRole("button", { name: "Email embed" }).click();
+    const dialog = await openDistributionDialog(page, user.workspaceId, survey.id);
+    await dialog.getByRole("button", { name: "Email embed" }).click();
 
     // The modal opens with the preview frame, which shows the headline and one link per option.
     await expect(page.getByTestId("email-preview-shell")).toBeVisible();
@@ -109,40 +115,39 @@ test("distributes a survey by anonymous link, website embed and personal link", 
   });
   if (!directoryId) throw new Error("Missing contact directory");
   const email = "recipient@example.com";
-  const contact = await prisma.contact.create({
-    data: {
-      workspaceId,
-      directoryId,
-      attributes: {
-        create: {
-          value: email,
-          attributeKey: { connect: { directoryId_key: { directoryId, key: "email" } } },
+  const [contact, segment] = await Promise.all([
+    prisma.contact.create({
+      data: {
+        workspaceId,
+        directoryId,
+        attributes: {
+          create: {
+            value: email,
+            attributeKey: { connect: { directoryId_key: { directoryId, key: "email" } } },
+          },
         },
       },
-    },
-    select: { id: true },
-  });
-  const segment = await prisma.segment.create({
-    data: {
-      workspaceId,
-      directoryId,
-      title: "Recipients",
-      isPrivate: false,
-      filters: emailSegmentFilters(email),
-    },
-    select: { title: true },
-  });
+      select: { id: true },
+    }),
+    prisma.segment.create({
+      data: {
+        workspaceId,
+        directoryId,
+        title: "Recipients",
+        isPrivate: false,
+        filters: emailSegmentFilters(email),
+      },
+      select: { title: true },
+    }),
+  ]);
 
   await user.login();
-  await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary`);
-  const dialog = page.getByRole("dialog");
-  const anonymous = dialog.getByRole("button", { name: "Anonymous links" });
-  await clickUntilVisible(page.getByRole("button", { name: "Distribute" }), anonymous);
+  const dialog = await openDistributionDialog(page, workspaceId, surveyId);
   const surveyUrl = new URL(`/s/${surveyId}`, baseURL).href;
   const respondent = await browser.newPage();
   try {
     await test.step("the anonymous link opens the published question", async () => {
-      await anonymous.click();
+      await dialog.getByRole("button", { name: "Anonymous links" }).click();
       const link = dialog.getByRole("textbox", { name: "Survey URL" });
       await expect(link).toHaveValue(surveyUrl);
       await respondent.goto(await link.inputValue());
