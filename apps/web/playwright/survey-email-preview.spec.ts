@@ -1,4 +1,7 @@
 import { expect } from "@playwright/test";
+import { parse } from "csv-parse/sync";
+import { readFile } from "node:fs/promises";
+import { prisma } from "@formbricks/database";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
   EMBED_SURVEY_PREVIEW_CHOICE_IDS,
@@ -7,7 +10,21 @@ import {
   createEmbedSurveyPreviewEmailSurvey,
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
 import { test } from "./lib/fixtures";
-import { seedPublishedSurvey } from "./utils/seed";
+import { clickUntilVisible } from "./utils/click-until";
+import { requireLicensedFeature } from "./utils/helper";
+import {
+  answer,
+  answerBox,
+  expectEndingCard,
+  pollStoredResponse,
+  seedOpenTextSurvey,
+} from "./utils/link-survey";
+import {
+  OPEN_TEXT_PRESET_HEADLINE,
+  SEEDED_ENDING_HEADLINE,
+  emailSegmentFilters,
+  seedPublishedSurvey,
+} from "./utils/seed";
 
 /**
  * Manual QA for changes touching the survey email preview:
@@ -74,4 +91,99 @@ test.describe("Survey Email Preview", () => {
       new RegExp(`${EMBED_SURVEY_PREVIEW_QUESTION_ID}=${EMBED_SURVEY_PREVIEW_CHOICE_IDS.apples}`)
     );
   });
+});
+
+test("distributes a survey by anonymous link, website embed and personal link", async ({
+  page,
+  users,
+  browser,
+  baseURL,
+}) => {
+  const { user, workspaceId, surveyId, question } = await seedOpenTextSurvey(
+    users,
+    OPEN_TEXT_PRESET_HEADLINE
+  );
+  const { contactDirectoryId: directoryId } = await prisma.workspace.findUniqueOrThrow({
+    where: { id: workspaceId },
+    select: { contactDirectoryId: true },
+  });
+  if (!directoryId) throw new Error("Missing contact directory");
+  const email = "recipient@example.com";
+  const contact = await prisma.contact.create({
+    data: {
+      workspaceId,
+      directoryId,
+      attributes: {
+        create: {
+          value: email,
+          attributeKey: { connect: { directoryId_key: { directoryId, key: "email" } } },
+        },
+      },
+    },
+    select: { id: true },
+  });
+  const segment = await prisma.segment.create({
+    data: {
+      workspaceId,
+      directoryId,
+      title: "Recipients",
+      isPrivate: false,
+      filters: emailSegmentFilters(email),
+    },
+    select: { title: true },
+  });
+
+  await user.login();
+  await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary`);
+  const dialog = page.getByRole("dialog");
+  const anonymous = dialog.getByRole("button", { name: "Anonymous links" });
+  await clickUntilVisible(page.getByRole("button", { name: "Distribute" }), anonymous);
+  const surveyUrl = new URL(`/s/${surveyId}`, baseURL).href;
+  const respondent = await browser.newPage();
+  try {
+    await test.step("the anonymous link opens the published question", async () => {
+      await anonymous.click();
+      const link = dialog.getByRole("textbox", { name: "Survey URL" });
+      await expect(link).toHaveValue(surveyUrl);
+      await respondent.goto(await link.inputValue());
+      await expect(answerBox(respondent, question)).toBeVisible();
+    });
+    await test.step("the website snippet embeds this survey", async () => {
+      await dialog.getByRole("button", { name: "Website embed" }).click();
+      await expect(dialog.locator("code")).toContainText(`src="${surveyUrl}"`);
+    });
+    await test.step("the downloaded personal link attributes the answer to its recipient", async () => {
+      const personal = dialog.getByRole("button", { name: "Personal links" });
+      await personal.click();
+      const recipients = dialog.getByRole("combobox");
+      await requireLicensedFeature(
+        page,
+        recipients,
+        "Contacts",
+        dialog.getByText("Generate personal links for a segment and link each response to its contact.")
+      );
+      await recipients.click();
+      await page.getByRole("option", { name: segment.title }).click();
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        dialog.getByRole("button", { name: "Generate & download links" }).click(),
+      ]);
+      const csv = await readFile(await download.path(), "utf8");
+      const rows = parse(csv, { columns: true }) as { Email: string; "Personal Link": string }[];
+      expect(rows).toMatchObject([{ Email: email, "Personal Link": expect.any(String) }]);
+      const link = rows[0]["Personal Link"];
+      expect(new URL(link).pathname).toMatch(/^\/c\//);
+      await respondent.goto(link);
+      const feedback = "More translations";
+      await answer(respondent, question, feedback);
+      await expectEndingCard(respondent, SEEDED_ENDING_HEADLINE);
+      await pollStoredResponse(
+        surveyId,
+        (response) => response,
+        "The personal link identifies the recipient"
+      ).toMatchObject({ contactId: contact.id, finished: true, data: { [question.id]: feedback } });
+    });
+  } finally {
+    await respondent.close();
+  }
 });

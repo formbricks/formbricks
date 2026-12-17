@@ -1,7 +1,13 @@
 import { expect } from "@playwright/test";
+import { createHmac, randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { type IncomingHttpHeaders, createServer } from "node:http";
+import { type AddressInfo } from "node:net";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
+import { DB_TIMEOUT, answer, expectEndingCard, seedOpenTextSurvey } from "./utils/link-survey";
+import { SEEDED_ENDING_HEADLINE } from "./utils/seed";
 
 /**
  * Integration settings, driven through Slack: remove a channel mapping, then disconnect. The integration
@@ -76,6 +82,68 @@ test.describe("Integrations", () => {
 
       await expect.poll(stored).toBeNull();
     });
+  });
+
+  test("delivers a signed webhook when a respondent finishes a survey", async ({ page, users }) => {
+    const { workspaceId, surveyId, question } = await seedOpenTextSurvey(users, "What should we improve?");
+    const key = randomBytes(32);
+    const requests: { headers: IncomingHttpHeaders; body: string }[] = [];
+    const receiver = createServer((request, response) => {
+      if (request.method !== "POST") return response.writeHead(405).end();
+      let body = "";
+      request.setEncoding("utf8");
+      request.on("data", (chunk: string) => {
+        body += chunk;
+      });
+      request.on("end", () => {
+        requests.push({ headers: request.headers, body });
+        response.writeHead(204).end();
+      });
+    });
+    receiver.listen(0, "127.0.0.1");
+    await once(receiver, "listening");
+    try {
+      const { port } = receiver.address() as AddressInfo;
+      const webhook = await prisma.webhook.create({
+        data: {
+          workspaceId,
+          url: `http://127.0.0.1:${port}/`,
+          triggers: ["responseFinished"],
+          surveyIds: [surveyId],
+          secret: `whsec_${key.toString("base64")}`,
+        },
+        select: { id: true },
+      });
+      const feedback = "Faster reporting";
+      await test.step("a respondent submits the survey", async () => {
+        await page.goto(`/s/${surveyId}`);
+        await answer(page, question, feedback);
+        await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
+      });
+
+      await test.step("the receiver verifies the signature and the submitted answer", async () => {
+        await expect.poll(() => requests.length, { timeout: DB_TIMEOUT }).toBeGreaterThan(0);
+        const { headers, body } = requests[0];
+        const id = headers["webhook-id"];
+        const timestamp = headers["webhook-timestamp"];
+        expect(id).toMatch(/.+/);
+        expect(timestamp).toMatch(/^\d+$/);
+        // Verify the exact bytes a subscriber receives, independently of the app's signer.
+        const signature = createHmac("sha256", key).update(`${id}.${timestamp}.${body}`).digest("base64");
+        expect(headers["webhook-signature"]).toBe(`v1,${signature}`);
+        const response = await prisma.response.findFirstOrThrow({
+          where: { surveyId },
+          select: { id: true },
+        });
+        expect(JSON.parse(body)).toMatchObject({
+          webhookId: webhook.id,
+          event: "responseFinished",
+          data: { id: response.id, surveyId, finished: true, data: { [question.id]: feedback } },
+        });
+      });
+    } finally {
+      receiver.close();
+    }
   });
 
   test("reveals a webhook signing secret only on request, never in the page source", async ({

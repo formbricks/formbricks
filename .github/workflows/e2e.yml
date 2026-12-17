@@ -429,6 +429,11 @@ jobs:
 
       - name: Run App
         run: |
+          # Both E2E servers share the jobs queue. A response webhook must reach Playwright's loopback receiver.
+          if [ "${E2E_IS_FORK}" != "true" ]; then
+            echo "BULLMQ_WORKER_ENABLED=1" >> .env
+            echo "DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS=1" >> .env
+          fi
           echo "Starting app..."
           NODE_ENV=test pnpm start --filter=@formbricks/web | tee app.log 2>&1 &
           sleep 10  # Optional: gives some buffer for the app to start
