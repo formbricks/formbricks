@@ -35,6 +35,13 @@ vi.mock("./metrics", () => ({ recordAuthorizationDecision: vi.fn() }));
 
 const lookupResources = vi.fn();
 
+const grantLookups = (held: string[], reached: string[]) =>
+  lookupResources.mockImplementation(({ subject }: { subject: { objectType: string } }) =>
+    Promise.resolve({
+      resourceIds: subject.objectType === "mcp_grant" ? reached : held,
+    })
+  );
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getAuthzedClient).mockReturnValue({ lookupResources } as never);
@@ -195,11 +202,7 @@ describe("under an MCP grant that limits organization & workspace access (ENG-71
 
   test("lists only the workspaces the grant reaches, in two lookups", async () => {
     vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "user-1" });
-    lookupResources.mockImplementation(({ subject }: { subject: { objectType: string } }) =>
-      Promise.resolve({
-        resourceIds: subject.objectType === "mcp_grant" ? ["ws-2", "ws-3"] : ["ws-1", "ws-2"],
-      })
-    );
+    grantLookups(["ws-1", "ws-2"], ["ws-2", "ws-3"]);
 
     await expect(lookupAuthorizedWorkspaceIds(user)).resolves.toEqual(["ws-2"]);
 
@@ -244,12 +247,6 @@ describe("under an MCP grant that limits organization & workspace access (ENG-71
 
 describe("the workspaces among a set the actor holds (a contact directory's linked workspaces, ADR 0096)", () => {
   const user = { type: "user", id: "user-1" } as const;
-  const grantLookups = (held: string[], reached: string[]) =>
-    lookupResources.mockImplementation(({ subject }: { subject: { objectType: string } }) =>
-      Promise.resolve({
-        resourceIds: subject.objectType === "mcp_grant" ? reached : held,
-      })
-    );
 
   test("keeps only the candidates the actor holds, in one lookup without a grant", async () => {
     lookupResources.mockResolvedValue({ resourceIds: ["ws-1", "ws-2", "ws-9"] });
@@ -319,11 +316,7 @@ describe("dashboard and page access (ADR-0060)", () => {
 
   test("keeps only the dashboards an MCP grant reaches", async () => {
     vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "viewer-1" });
-    lookupResources.mockImplementation(({ subject }: { subject: { objectType: string } }) =>
-      Promise.resolve({
-        resourceIds: subject.objectType === "mcp_grant" ? ["dash-2"] : ["dash-1", "dash-2"],
-      })
-    );
+    grantLookups(["dash-1", "dash-2"], ["dash-2"]);
 
     await expect(lookupReadableDashboardIds(viewer)).resolves.toEqual(["dash-2"]);
     expect(lookupResources).toHaveBeenCalledWith(
