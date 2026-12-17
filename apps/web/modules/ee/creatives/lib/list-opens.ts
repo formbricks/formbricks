@@ -10,7 +10,7 @@ export type TCreativeOpens =
   | { kind: "none" }
   | { kind: "survey"; surveyName: string }
   | { kind: "link"; url: string }
-  | { kind: "popup"; popupName: string }
+  | { kind: "popup"; popupId: string; popupName: string }
   | { kind: "heldSurvey"; surveyId: string; surveyName: string | null };
 
 /** What it needs of a creative resource: its Destination and, for a Pop-up, its content. */
@@ -21,7 +21,9 @@ export const getCreativeOpens = (creative: TCreativeOpensInput): TCreativeOpens 
   const { destination } = creative;
   if (destination?.type === "survey") return { kind: "survey", surveyName: destination.surveyName };
   if (destination?.type === "link") return { kind: "link", url: destination.url };
-  if (destination?.type === "popup") return { kind: "popup", popupName: destination.popupName };
+  if (destination?.type === "popup") {
+    return { kind: "popup", popupId: destination.popupId, popupName: destination.popupName };
+  }
   if (creative.type === "popup") {
     const item = findPopupItem(creative.content, "survey");
     if (item?.surveyId) {

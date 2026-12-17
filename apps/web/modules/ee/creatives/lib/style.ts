@@ -267,7 +267,7 @@ export const getCreativeStyle = (
 export type TPopupStyleSource = Omit<PopupStylingZodType, "brandKitId">;
 
 /** Space around a Section's content when neither the Pop-up nor a phone value sets one. */
-const POPUP_PADDING = { desktop: 24, phone: 16 } as const;
+export const POPUP_PADDING = { desktop: 24, phone: 16 } as const;
 
 /**
  * A Pop-up's Headline is a dialog title, not a question: the kit has no token for it, so it is the kit's

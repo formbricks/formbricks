@@ -31,7 +31,10 @@ export const CreativeRowWarnings = ({
     const more = overlapNames.length - named.length;
     const names =
       more > 0
-        ? t("workspace.creatives.overlap_names_and_more", { names: named.join(", "), count: more })
+        ? t("workspace.creatives.overlap_names_and_more", {
+            names: new Intl.ListFormat(i18n.language, { type: "unit" }).format(named),
+            count: more,
+          })
         : new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(named);
     lines.push(
       isPopup
@@ -51,7 +54,9 @@ export const CreativeRowWarnings = ({
         </ul>
       }
       className="max-w-xs"
-      triggerClass="inline-flex shrink-0 cursor-help">
+      // A tab stop, so a keyboard opens the tooltip too.
+      focusableTrigger
+      triggerClass="inline-flex shrink-0 cursor-help rounded-sm">
       <TriangleAlertIcon className="size-4 text-amber-500" aria-hidden="true" />
       <span className="sr-only">{lines.join(" ")}</span>
     </TooltipRenderer>

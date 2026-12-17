@@ -2947,7 +2947,7 @@
       "new_creative": "Neues Creative",
       "new_creative_description": "Wähle aus, was Besucher auf deiner Website sehen sollen.",
       "opens_held_survey": "Im Pop-up: {name}",
-      "overlap_names_and_more": "{names} und {count} weitere",
+      "overlap_names_and_more": "{count, plural, one {{names} und # weitere} other {{names} und # weitere}}",
       "popup": {
         "accessible_name": "Name für Screenreader",
         "accessible_name_help": "Screenreader kündigen das Pop-up mit diesem Namen an. Wenn du eine Überschrift hinzufügst, wird sie stattdessen als Name des Pop-ups verwendet.",
@@ -3123,7 +3123,7 @@
         "go_to_creatives": "Zu Creatives",
         "keep_paused": "Diese Creatives pausiert lassen",
         "keep_paused_failed": "Die Creatives konnten nicht pausiert werden, daher wurde die Umfrage nicht fortgesetzt.",
-        "link_type_locked": "Ein Pop-up zeigt diese Umfrage an. Deshalb kann sie nicht in eine Link-Umfrage umgewandelt werden. Wähle zuerst in diesen Pop-ups eine andere Umfrage aus: {creatives}",
+        "link_type_locked": "{count, plural, one {Ein Pop-up zeigt diese Umfrage an. Deshalb kann sie nicht in eine Link-Umfrage umgewandelt werden. Wähle zuerst eine andere Umfrage für dieses Pop-up aus: {creatives}} other {Pop-ups zeigen diese Umfrage an. Deshalb kann sie nicht in eine Link-Umfrage umgewandelt werden. Wähle zuerst eine andere Umfrage für diese Pop-ups aus: {creatives}}}",
         "open_creative": "Creative öffnen",
         "opened_by": "Geöffnet von: {creative}",
         "pause_button": "Umfrage pausieren",

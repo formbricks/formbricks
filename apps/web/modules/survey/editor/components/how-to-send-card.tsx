@@ -37,14 +37,15 @@ export const HowToSendCard = ({
 }: HowToSendCardProps) => {
   const workspaceBasePath = `/workspaces/${localSurvey.workspaceId}`;
   const [open, setOpen] = useState(false);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // The conditions a switch to link set aside, so switching back to app in the same session brings
   // them back instead of losing them to a mis-click.
   const setAsideShowConditions = useRef<TShowConditions>(null);
 
   const isLinkLocked = localSurvey.type === "app" && popupsShowingSurvey.length > 0;
   const lockedReason = t("workspace.creatives.survey_side.link_type_locked", {
-    creatives: joinCreativeNames(popupsShowingSurvey),
+    creatives: joinCreativeNames(popupsShowingSurvey, i18n.language),
+    count: popupsShowingSurvey.length,
   });
 
   const setSurveyType = (type: TSurveyType) => {

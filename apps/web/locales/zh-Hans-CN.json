@@ -2947,7 +2947,7 @@
       "new_creative": "新建创意素材",
       "new_creative_description": "选择访客将在你的网站上看到的内容。",
       "opens_held_survey": "在弹窗中：{name}",
-      "overlap_names_and_more": "{names} 及其他 {count} 个",
+      "overlap_names_and_more": "{count, plural, other {{names}及另外 # 个}}",
       "popup": {
         "accessible_name": "供屏幕阅读器使用的名称",
         "accessible_name_help": "屏幕阅读器会用这个名称读出弹窗。添加标题后，将改用标题作为弹窗名称。",
@@ -3123,7 +3123,7 @@
         "go_to_creatives": "前往“创意”",
         "keep_paused": "保持这些创意处于暂停状态",
         "keep_paused_failed": "无法暂停这些创意,因此调查未恢复。",
-        "link_type_locked": "有弹窗正在显示此问卷，因此无法将其改为链接问卷。请先为以下弹窗选择其他问卷：{creatives}",
+        "link_type_locked": "{count, plural, other {有弹窗正在展示此问卷，因此无法将其改为链接问卷。请先在以下弹窗中选择其他问卷：{creatives}}}",
         "open_creative": "打开创意",
         "opened_by": "打开方:{creative}",
         "pause_button": "暂停问卷",

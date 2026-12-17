@@ -240,6 +240,8 @@ describe("getInvalidParamTab", () => {
   test("a text refused in a language other than the default is the Language tab's", () => {
     expect(getInvalidParamTab("content.sections[0].items[1].text.de-DE", "en-US")).toBe("language");
     expect(getInvalidParamTab("content.sections[0].items[1].text.de-DE[3].link", "en-US")).toBe("language");
+    // A run's own `text` after the language is not the field the language follows.
+    expect(getInvalidParamTab("content.sections[0].items[1].text.de-DE.0.text", "en-US")).toBe("language");
     expect(getInvalidParamTab("content.accessibleName.de-DE", "en-US")).toBe("language");
     expect(getInvalidParamTab("content.sections[0].items[1].text.en-US", "en-US")).toBe("content");
     expect(getInvalidParamTab("content.label.en-US", "en-US")).toBe("content");

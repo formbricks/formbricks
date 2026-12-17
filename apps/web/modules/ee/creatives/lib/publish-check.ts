@@ -167,7 +167,7 @@ const TEXT_FIELDS: ReadonlySet<string> = new Set(["text", "label", "alt", "messa
 const getTextLanguage = (paramName: string): string | null => {
   const parts = paramName.split(".");
   if (parts[0] !== "content") return null;
-  const field = parts.findLastIndex((part, index) => index > 0 && TEXT_FIELDS.has(part));
+  const field = parts.findIndex((part, index) => index > 0 && TEXT_FIELDS.has(part));
   return field > 0 && field + 1 < parts.length ? parts[field + 1].split("[")[0] : null;
 };
 

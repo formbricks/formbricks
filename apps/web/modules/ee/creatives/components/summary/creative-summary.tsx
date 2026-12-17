@@ -68,7 +68,7 @@ const CreativeFacts = ({
 }: Readonly<{ workspaceId: string; creative: TCreativeResource }>) => {
   const { t, i18n } = useTranslation();
   const locale = getUiLocale(i18n);
-  const { destination, schedule } = creative;
+  const { schedule } = creative;
   const formatAt = (at: string) => formatDateTimeForDisplay(new Date(at), locale, SCHEDULE_OPTIONS);
   const opens = getCreativeOpens(creative);
 
@@ -89,11 +89,11 @@ const CreativeFacts = ({
           <span className="truncate">{opens.url}</span>
         </span>
       )}
-      {opens.kind === "popup" && destination?.type === "popup" && (
+      {opens.kind === "popup" && (
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <PopupIcon className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
           <Link
-            href={getCreativeSummaryPath(workspaceId, destination.popupId)}
+            href={getCreativeSummaryPath(workspaceId, opens.popupId)}
             className="truncate underline-offset-2 hover:underline">
             {t("workspace.creatives.summary.opens_survey", { name: opens.popupName })}
           </Link>

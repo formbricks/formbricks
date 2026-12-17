@@ -2947,7 +2947,7 @@
       "new_creative": "新しいクリエイティブ",
       "new_creative_description": "サイトの訪問者に表示する内容を選んでください。",
       "opens_held_survey": "ポップアップ内：{name}",
-      "overlap_names_and_more": "{names}、ほか{count}件",
+      "overlap_names_and_more": "{count, plural, other {{names}、ほか#件}}",
       "popup": {
         "accessible_name": "スクリーンリーダー用の名前",
         "accessible_name_help": "スクリーンリーダーはこの名前でポップアップを読み上げます。見出しを追加すると、代わりに見出しがポップアップの名前になります。",
@@ -3123,7 +3123,7 @@
         "go_to_creatives": "クリエイティブへ移動",
         "keep_paused": "これらのクリエイティブを一時停止のままにする",
         "keep_paused_failed": "クリエイティブを一時停止できなかったため、アンケートは再開されませんでした。",
-        "link_type_locked": "このアンケートはポップアップに表示されているため、リンクアンケートに変更できません。まず、以下のポップアップで別のアンケートを選んでください：{creatives}",
+        "link_type_locked": "{count, plural, other {このアンケートはポップアップで表示されているため、リンク型アンケートには変更できません。まず、次のポップアップで別のアンケートを選んでください：{creatives}}}",
         "open_creative": "クリエイティブを開く",
         "opened_by": "開く元: {creative}",
         "pause_button": "アンケートを一時停止",

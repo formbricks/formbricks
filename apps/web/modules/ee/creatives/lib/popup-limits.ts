@@ -3,7 +3,7 @@
  * (`docs/api-v3-reference/src/components/schemas/Popup*.yml`) declare the same values, so the generated
  * validators enforce them on every write path (create, patch, duplicate, MCP); `popup-limits.test.ts`
  * holds the two to each other. The one cap a schema cannot state, a Text's characters summed over its
- * runs, is checked by `write-rules.ts`.
+ * runs, is checked by `popup-write-rules.ts`.
  */
 
 /** Sections in one Pop-up. */

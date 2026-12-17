@@ -4,6 +4,7 @@ import type {
   PopupSectionZodType,
   PopupStylingZodType,
 } from "@formbricks/api-v3-schemas";
+import { isBlankCreativeText } from "./creative-texts";
 import { POPUP_DEFAULT_WIDTH, POPUP_MAX_TEXT_LENGTH, POPUP_MAX_TEXT_RUNS } from "./popup-limits";
 
 /**
@@ -109,11 +110,11 @@ export const popupHasButton = (content: Pick<TPopupContent, "sections">): boolea
 export const getPopupHeldSurveyId = (content: Pick<TPopupContent, "sections">): string | null =>
   findPopupItem(content, "survey")?.surveyId ?? null;
 
-const isBlankText = (value: string | undefined): boolean => value === undefined || value.trim() === "";
-
 /** Whether a Headline filled in `language` names the dialog (a blank one doesn't: the renderer skips it). */
 export const popupHasNamingHeadline = (content: Pick<TPopupContent, "sections">, language: string): boolean =>
-  getPopupItems(content).some(({ item }) => item.type === "headline" && !isBlankText(item.text[language]));
+  getPopupItems(content).some(
+    ({ item }) => item.type === "headline" && !isBlankCreativeText(item.text[language])
+  );
 
 /**
  * Whether screen readers have a name for the dialog in `language`: a filled Headline, else the accessible
@@ -122,7 +123,8 @@ export const popupHasNamingHeadline = (content: Pick<TPopupContent, "sections">,
 export const isPopupNamed = (
   content: Pick<TPopupContent, "sections" | "accessibleName">,
   language: string
-): boolean => popupHasNamingHeadline(content, language) || !isBlankText(content.accessibleName?.[language]);
+): boolean =>
+  popupHasNamingHeadline(content, language) || !isBlankCreativeText(content.accessibleName?.[language]);
 
 /** A Text's characters in one language, summed over its runs. */
 export const getPopupTextLength = (runs: readonly { text: string }[]): number =>

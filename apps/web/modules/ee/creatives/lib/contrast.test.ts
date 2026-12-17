@@ -84,16 +84,39 @@ describe("Pop-up contrast warning", () => {
     text: { light: text, dark: "#f8fafc", fontSize: 16, fontWeight: 400 },
   });
 
+  const plain = (...types: string[]) => ({
+    background: { type: "none" as const },
+    contentBackground: null,
+    items: types.map((type) => ({ type })),
+  });
+
   test("flags white text on pale blue, the lower of Headline and Text", () => {
     // slate-50 on blue-100 is about 1.2:1.
-    expect(getPopupContrastWarning(popupStyle("#dbeafe", "#0f172a", "#f8fafc"), [], "light")).toMatchObject({
-      appearance: "light",
-    });
-    expect(getPopupContrastWarning(popupStyle("#dbeafe", "#0f172a", "#f8fafc"), [], "dark")).toBeNull();
+    const sections = [plain("headline", "text")];
+    expect(
+      getPopupContrastWarning(popupStyle("#dbeafe", "#0f172a", "#f8fafc"), sections, "light")
+    ).toMatchObject({ appearance: "light" });
+    expect(getPopupContrastWarning(popupStyle("#dbeafe", "#0f172a", "#f8fafc"), sections, "dark")).toBeNull();
   });
 
   test("readable Headline and Text raise nothing", () => {
-    expect(getPopupContrastWarning(popupStyle("#ffffff", "#0f172a", "#334155"), [], "light")).toBeNull();
+    const sections = [plain("headline", "text")];
+    expect(
+      getPopupContrastWarning(popupStyle("#ffffff", "#0f172a", "#334155"), sections, "light")
+    ).toBeNull();
+  });
+
+  test("checks only text the Pop-up has: no Text, or a Section with neither, raises nothing", () => {
+    const style = popupStyle("#dbeafe", "#0f172a", "#f8fafc");
+
+    expect(getPopupContrastWarning(style, [plain("headline")], "light")).toBeNull();
+    expect(getPopupContrastWarning(style, [plain("image", "survey")], "light")).toBeNull();
+    // An Image-only coloured Section has nothing to read either.
+    const colourImage = {
+      ...plain("image"),
+      background: { type: "color" as const, color: { light: "#ffffff" } },
+    };
+    expect(getPopupContrastWarning(style, [colourImage], "light")).toBeNull();
   });
 
   test("checks the texts on a Section's content background too, as drawn there", () => {
@@ -104,7 +127,7 @@ describe("Pop-up contrast warning", () => {
       items: [{ type: "headline" }],
     };
 
-    expect(getPopupContrastWarning(style, [], "light")).toBeNull();
+    expect(getPopupContrastWarning(style, [plain("headline")], "light")).toBeNull();
     expect(getPopupContrastWarning(style, [section], "light")).toMatchObject({ appearance: "light" });
     // Fitted where the author left the text colour to the kit: what is drawn reads.
     const navy: TPopupSectionText = { headline: ["#0f172a", "#0f172a"], text: ["#0f172a", "#0f172a"] };

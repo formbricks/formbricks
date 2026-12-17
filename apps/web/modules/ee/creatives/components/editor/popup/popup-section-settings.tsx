@@ -1,8 +1,8 @@
 "use client";
 
-import { AlertTriangleIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { ContentListSetting } from "@/modules/ui/components/content-list";
 import { FileInput } from "@/modules/ui/components/file-input";
 import { Label } from "@/modules/ui/components/label";
@@ -38,6 +38,11 @@ export const PopupSectionSettings = ({
   const [isPickingPhoto, setIsPickingPhoto] = useState(false);
   const { background } = section;
   const backgroundChoice: TBackgroundChoice = isPickingPhoto ? "photo" : background.type;
+  // The choice as it is now, for an upload that finishes after the author picked another background.
+  const choiceRef = useRef(backgroundChoice);
+  useEffect(() => {
+    choiceRef.current = backgroundChoice;
+  }, [backgroundChoice]);
 
   const setBackground = (choice: TBackgroundChoice) => {
     setIsPickingPhoto(choice === "photo" && background.type !== "photo");
@@ -87,6 +92,7 @@ export const PopupSectionSettings = ({
             isStorageConfigured={isStorageConfigured}
             fileUrl={background.type === "photo" ? background.url : undefined}
             onFileUpload={(urls) => {
+              if (choiceRef.current !== "photo") return;
               const url = urls?.[0];
               setIsPickingPhoto(!url);
               onPatch({ background: url ? { type: "photo", url } : { type: "none" } });
@@ -139,10 +145,9 @@ export const PopupSectionSettings = ({
       )}
       {background.type === "photo" && !section.contentBackground && (
         <ContentListSetting>
-          <output className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            {t("workspace.creatives.popup.photo_text_hint")}
-          </output>
+          <Alert variant="warning" size="small" alertRole="status">
+            <AlertDescription>{t("workspace.creatives.popup.photo_text_hint")}</AlertDescription>
+          </Alert>
         </ContentListSetting>
       )}
     </>

@@ -172,6 +172,21 @@ describe("getPopupContentIssues", () => {
     expect(getPopupOverLimitLanguages(translated, ["fr-FR", "de-DE"])).toEqual(["de-DE"]);
     // A language the creative no longer declares isn't sent, so it isn't checked.
     expect(getPopupContentIssues(translated, "en-US")).toEqual([]);
+    // Nor is a blank translation, however long.
+    const blank = contentWith(
+      headline("Hi"),
+      text({ "en-US": [{ text: "Hi" }], "de-DE": [{ text: " ".repeat(2001) }] })
+    );
+    expect(getPopupContentIssues(blank, "en-US", { otherLanguages: ["de-DE"] })).toEqual([]);
+  });
+
+  test("exactly 2,000 characters across exactly 100 runs is within the caps, as the server counts it", () => {
+    const atCaps = Array.from({ length: 100 }, () => ({ text: "x".repeat(20) }));
+    const text: TPopupItem = { id: "t1", type: "text", text: { "en-US": atCaps, "de-DE": atCaps } };
+
+    expect(
+      getPopupContentIssues(contentWith(headline("Hi"), text), "en-US", { otherLanguages: ["de-DE"] })
+    ).toEqual([]);
   });
 });
 

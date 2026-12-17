@@ -1,6 +1,5 @@
 "use client";
 
-import { AlertTriangleIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
@@ -29,6 +28,7 @@ import {
   POPUP_MAX_TEXT_RUNS,
 } from "../../../lib/popup-limits";
 import type { TPublishIssue } from "../../../lib/publish-check";
+import { POPUP_PADDING } from "../../../lib/style";
 import { OnClickChoices, SurveyPicker, type TSurveyPickerContext } from "../on-click-fields";
 import { PopupTextLimit, showsPopupTextLimit } from "./popup-text-limit";
 
@@ -59,8 +59,24 @@ type TItemProps<T extends TPopupItem["type"]> = Readonly<{
 
 const IMAGE_EXTENSIONS = [...POPUP_IMAGE_EXTENSIONS];
 
-/** The share of the Pop-up's width an Image takes at each width (the renderer's `data-width`). */
+/** The share of the content's width an Image takes at each width (the renderer's `data-width`). */
 const IMAGE_WIDTH_SHARE = { small: 0.25, medium: 0.5, full: 1 } as const;
+
+/** The share of a Section's inner width content set left or right takes on desktop (the renderer's). */
+const SIDE_CONTENT_SHARE = 0.6;
+
+/**
+ * The width an Image's content is drawn within on desktop, as the renderer lays it out: the dialog less
+ * its padding on both sides, and 60 % of that in a Section whose content sits left or right.
+ */
+const getImageContentWidth = (form: TCreativeEditorForm, itemId: string): number | null => {
+  if (form.styling.type !== "popup" || form.content.type !== "popup") return null;
+  const { width, theme } = form.styling;
+  const padding = (theme.customStyles ? theme.padding.desktop : null) ?? POPUP_PADDING.desktop;
+  const section = form.content.sections.find(({ items }) => items.some(({ id }) => id === itemId));
+  const inner = width - 2 * padding;
+  return section && section.contentPosition !== "middle" ? inner * SIDE_CONTENT_SHARE : inner;
+};
 
 /** An uploaded image's own width in px, once it has loaded; `null` before, or for none. */
 const useNaturalWidth = (url: string | null): number | null => {
@@ -94,10 +110,12 @@ const ImageSettings = ({ item, onChange, onPatch, hasError, context }: TItemProp
       : null;
   const alt = readPopupText(item.alt, context.language);
   const naturalWidth = useNaturalWidth(item.source === "upload" ? item.url : null);
-  const popupWidth = context.form.styling.type === "popup" ? context.form.styling.width : null;
+  const contentWidth = getImageContentWidth(context.form, item.id);
   // Drawn wider than the file is, an image is stretched and looks blurry (a 40 px icon at Full width).
   const isStretched =
-    naturalWidth !== null && popupWidth !== null && naturalWidth < popupWidth * IMAGE_WIDTH_SHARE[item.width];
+    naturalWidth !== null &&
+    contentWidth !== null &&
+    naturalWidth < contentWidth * IMAGE_WIDTH_SHARE[item.width];
   return (
     <>
       <ContentListSetting
@@ -159,12 +177,13 @@ const ImageSettings = ({ item, onChange, onPatch, hasError, context }: TItemProp
       </ContentListSetting>
       {isStretched && (
         <ContentListSetting>
-          <output className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            {item.width === "small"
-              ? t("workspace.creatives.popup.image_stretched_hint_small", { width: naturalWidth })
-              : t("workspace.creatives.popup.image_stretched_hint", { width: naturalWidth })}
-          </output>
+          <Alert variant="warning" size="small" alertRole="status">
+            <AlertDescription>
+              {item.width === "small"
+                ? t("workspace.creatives.popup.image_stretched_hint_small", { width: naturalWidth })
+                : t("workspace.creatives.popup.image_stretched_hint", { width: naturalWidth })}
+            </AlertDescription>
+          </Alert>
         </ContentListSetting>
       )}
       <ContentListSetting

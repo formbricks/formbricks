@@ -2841,7 +2841,7 @@ checksums:
     workspace/creatives/new_creative: 521ae6db698154ad7a4d61225babd2c3
     workspace/creatives/new_creative_description: 4be14ae4c574b31a1c325600fc4ef564
     workspace/creatives/opens_held_survey: e780e2e7177a7a28490bc61c54c8b1cc
-    workspace/creatives/overlap_names_and_more: 35f9210096ce727d3f4d68067b65be3f
+    workspace/creatives/overlap_names_and_more: 5f78af2f45213aba9b7d6e9f54555186
     workspace/creatives/popup/accessible_name: 56d3d8d9fe2d85244274d51d3520b021
     workspace/creatives/popup/accessible_name_help: b9b8650315fdc1a2d2b547d0c0fcbe97
     workspace/creatives/popup/add_one_button: dd918810dd8026e516ae219599f937f4
@@ -2980,7 +2980,7 @@ checksums:
     workspace/creatives/summary/impressions_tooltip: 985377fee8599206ec5c770c030cd89d
     workspace/creatives/summary/no_data_description: 2ea1e35650285ed7540c6b060e5acf8a
     workspace/creatives/summary/no_data_title: a8910fe08d353140388f7e315ea2ecb4
-    workspace/creatives/summary/opens_survey: 0bed3b88711365a7b2873fb0455e4ac8
+    workspace/creatives/summary/opens_survey: 21ca43745eeec7fdcc3b353b43df3d3e
     workspace/creatives/summary/other_pages: 1de7feaefa21ecace4f6e729683d9084
     workspace/creatives/summary/page: 6f2da0f76738dbfc35d203a825df1218
     workspace/creatives/summary/pages_hint: 1802c3bd35bde7b2292368c2040b25b8
@@ -3012,7 +3012,7 @@ checksums:
     workspace/creatives/survey_side/go_to_creatives: a8b298c98a11d9898b0d679061947529
     workspace/creatives/survey_side/keep_paused: 99fc2bf5d7398ad70095ff5d658b46a2
     workspace/creatives/survey_side/keep_paused_failed: 5350b88b04b1646106ac35861eac9b9b
-    workspace/creatives/survey_side/link_type_locked: 1546679c464e0afa52f147afa26488c8
+    workspace/creatives/survey_side/link_type_locked: 8bbafa670b65189164b08dcdd01a94ee
     workspace/creatives/survey_side/open_creative: cbcfe2cb135f0c90d6f57ff74ca36493
     workspace/creatives/survey_side/opened_by: f3ec9cfb928fcbbee04b1189f2bd98a4
     workspace/creatives/survey_side/pause_button: ae8598f0e6ab87e6c2a467ee949ba5a3

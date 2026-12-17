@@ -2947,7 +2947,7 @@
       "new_creative": "Creativ nou",
       "new_creative_description": "Alege ce vor vedea vizitatorii pe site-ul tău.",
       "opens_held_survey": "În fereastra pop-up: {name}",
-      "overlap_names_and_more": "{names} și încă {count}",
+      "overlap_names_and_more": "{count, plural, one {{names} și încă #} few {{names} și încă #} other {{names} și încă #}}",
       "popup": {
         "accessible_name": "Nume pentru cititoarele de ecran",
         "accessible_name_help": "Cititoarele de ecran anunță fereastra pop-up folosind acest nume. Dacă adaugi un titlu, acesta va fi folosit în locul numelui.",
@@ -3123,7 +3123,7 @@
         "go_to_creatives": "Mergi la Materiale creative",
         "keep_paused": "Păstrează aceste materiale creative în pauză",
         "keep_paused_failed": "Materialele creative nu au putut fi puse în pauză, așa că sondajul nu a fost reluat.",
-        "link_type_locked": "O fereastră pop-up afișează acest chestionar, deci nu îl poți transforma într-un chestionar accesibil prin link. Alege mai întâi alt chestionar în aceste ferestre pop-up: {creatives}",
+        "link_type_locked": "{count, plural, one {O fereastră pop-up afișează acest sondaj, așa că nu poate deveni un sondaj accesibil prin link. Alege mai întâi un alt sondaj în această fereastră pop-up: {creatives}} few {Mai multe ferestre pop-up afișează acest sondaj, așa că nu poate deveni un sondaj accesibil prin link. Alege mai întâi un alt sondaj în aceste ferestre pop-up: {creatives}} other {Mai multe ferestre pop-up afișează acest sondaj, așa că nu poate deveni un sondaj accesibil prin link. Alege mai întâi un alt sondaj în aceste ferestre pop-up: {creatives}}}",
         "open_creative": "Deschide materialul creativ",
         "opened_by": "Deschis de: {creative}",
         "pause_button": "Pune sondajul pe pauză",

@@ -2947,7 +2947,7 @@
       "new_creative": "新增素材",
       "new_creative_description": "選擇訪客在你的網站上會看到的內容。",
       "opens_held_survey": "在彈出視窗中：{name}",
-      "overlap_names_and_more": "{names} 及其他 {count} 個",
+      "overlap_names_and_more": "{count, plural, other {{names} 和其他 # 個}}",
       "popup": {
         "accessible_name": "螢幕閱讀器使用的名稱",
         "accessible_name_help": "螢幕閱讀器會以這個名稱讀出彈出視窗。加入標題後，就會改用標題作為彈出視窗的名稱。",
@@ -3123,7 +3123,7 @@
         "go_to_creatives": "前往創意素材",
         "keep_paused": "讓這些廣告素材維持暫停狀態",
         "keep_paused_failed": "無法暫停這些創意素材，因此問卷未恢復。",
-        "link_type_locked": "有彈出視窗正在顯示此問卷，因此無法將它改為連結問卷。請先在以下彈出視窗中選擇其他問卷：{creatives}",
+        "link_type_locked": "{count, plural, other {有彈出式視窗正在顯示這份問卷，因此無法將它改為連結問卷。請先在以下彈出式視窗中選擇其他問卷：{creatives}}}",
         "open_creative": "開啟創意素材",
         "opened_by": "開啟來源:{creative}",
         "pause_button": "暫停問卷",

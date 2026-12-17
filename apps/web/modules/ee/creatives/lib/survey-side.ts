@@ -183,9 +183,14 @@ export const leavesSurveyUnopened = ({
     isOpenedByCreative: linkedCreatives.some(({ id }) => id !== creativeId),
   });
 
-/** The creatives' names as one run of text for the survey screens' copy ("{creatives}" placeholders). */
-export const joinCreativeNames = (creatives: readonly Readonly<{ name: string }>[]): string =>
-  creatives.map(({ name }) => name).join(", ");
+/**
+ * The creatives' names as one list in the UI's language ("A, B and C"), for the survey screens' copy
+ * ("{creatives}" placeholders).
+ */
+export const joinCreativeNames = (
+  creatives: readonly Readonly<{ name: string }>[],
+  language: string
+): string => new Intl.ListFormat(language, { type: "conjunction" }).format(creatives.map(({ name }) => name));
 
 const LINKED_CREATIVES_PROBLEM_CODE = "survey_has_linked_creatives";
 

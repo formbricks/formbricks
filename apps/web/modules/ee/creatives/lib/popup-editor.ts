@@ -163,13 +163,21 @@ export type TPopupIssueContext = Readonly<{
   notAllowedSurveyIds?: readonly string[];
 }>;
 
-/** The declared other languages in which some Text is over its caps, in declaration order. */
+/**
+ * The declared other languages in which some Text is over its caps, in declaration order. A blank
+ * translation (only spaces) is never sent (`toTextMapBody`), so it never counts.
+ */
 export const getPopupOverLimitLanguages = (
   content: Pick<TPopupContent, "sections">,
   otherLanguages: readonly string[]
 ): string[] => {
   const texts = getPopupItems(content).flatMap(({ item }) => (item.type === "text" ? [item.text] : []));
-  return otherLanguages.filter((code) => texts.some((text) => isPopupTextOverLimit(text[code] ?? [])));
+  return otherLanguages.filter((code) =>
+    texts.some((text) => {
+      const runs = text[code] ?? [];
+      return !runs.every((run) => isBlank(run.text)) && isPopupTextOverLimit(runs);
+    })
+  );
 };
 
 const getItemIssue = (
