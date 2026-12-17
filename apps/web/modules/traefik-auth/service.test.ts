@@ -1,8 +1,10 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { TooManyRequestsError } from "@formbricks/types/errors";
 import { authorizeTraefikRequest } from "./service";
 
 const {
+  mockApplyRateLimit,
   mockAuthenticateApiKeyFromHeaders,
   mockGetApiKeyFromHeaders,
   mockGetBearerTokenFromHeaders,
@@ -14,6 +16,7 @@ const {
   mockUserFindUnique,
   mockGetIsFeedbackDirectoriesEnabled,
 } = vi.hoisted(() => ({
+  mockApplyRateLimit: vi.fn(),
   mockAuthenticateApiKeyFromHeaders: vi.fn(),
   mockGetApiKeyFromHeaders: vi.fn(),
   mockGetBearerTokenFromHeaders: vi.fn(),
@@ -34,6 +37,10 @@ vi.mock("@/modules/api/lib/api-key-auth", () => ({
 
 vi.mock("@/modules/auth/lib/proxy-session", () => ({
   getProxySession: mockGetProxySession,
+}));
+
+vi.mock("@/modules/core/rate-limit/helpers", () => ({
+  applyRateLimit: mockApplyRateLimit,
 }));
 
 vi.mock("@/lib/jwt", async (importOriginal) => {
@@ -109,6 +116,7 @@ const createRequest = ({
 describe("authorizeTraefikRequest", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mockApplyRateLimit.mockResolvedValue({ allowed: true });
     mockGetApiKeyFromHeaders.mockReturnValue(null);
     mockGetBearerTokenFromHeaders.mockReturnValue(null);
     mockAuthenticateApiKeyFromHeaders.mockResolvedValue(null);
@@ -155,6 +163,37 @@ describe("authorizeTraefikRequest", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-envoy-auth-headers-to-remove")).toBeNull();
+  });
+
+  test("returns the gateway rate-limit 429 without running authorization", async () => {
+    mockGetApiKeyFromHeaders.mockReturnValue("fbk_test");
+    mockAuthenticateApiKeyFromHeaders.mockResolvedValue({
+      type: "apiKey",
+      apiKeyId: "key_1",
+      organizationId: "org_1",
+      organizationAccess: { accessControl: { read: false, write: false } },
+      workspacePermissions: [{ workspaceId: "workspace_1", workspaceName: "Linked", permission: "manage" }],
+    });
+    mockApplyRateLimit.mockRejectedValueOnce(new TooManyRequestsError("Rate limit exceeded", 30));
+
+    const response = await authorizeTraefikRequest(
+      createRequest({
+        method: "POST",
+        forwardedMethod: "POST",
+        forwardedUri: "/api/v3/feedbackRecords",
+        headers: {
+          authorization: "Bearer fbk_test",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ tenant_id: feedbackDirectoryId }),
+      })
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    expect(await response.text()).toBe("Too Many Requests");
+    expect(mockGetFeedbackDirectoryAuthContext).not.toHaveBeenCalled();
+    expect(mockCan).not.toHaveBeenCalled();
   });
 
   // ENG-3658: the Docker installer's forwardAuth forwards the body too (`forwardbody=true`), so the same

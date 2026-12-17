@@ -1,11 +1,11 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { getUniqueConstraintFields, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { type TKeysetCursor, keysetOrderBy, keysetPagePredicate } from "@/app/api/v3/lib/keyset-cursor";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
-import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import type { TRetentionExemptionPolicy, TRetentionExemptionSource } from "../types";
 
 /** One exemption, with the survey and creator it names. */

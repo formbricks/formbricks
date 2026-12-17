@@ -33,6 +33,12 @@ const prismaMock = vi.hoisted(() => {
 vi.mock("@formbricks/database", () => ({ prisma: prismaMock }));
 vi.mock("@formbricks/logger", () => ({ logger: { warn, error } }));
 
+const { mockRecordWorkflowRunFinished } = vi.hoisted(() => ({ mockRecordWorkflowRunFinished: vi.fn() }));
+vi.mock("./run-metrics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./run-metrics")>()),
+  recordWorkflowRunFinished: mockRecordWorkflowRunFinished,
+}));
+
 const NOW = new Date("2026-07-01T12:00:00.000Z");
 
 // Which runs and rows each sweep picks, and what it leaves on them, is proven against Postgres in
@@ -72,6 +78,15 @@ describe("reconcileStuckRunningWorkflowRuns", () => {
       ["cut", "interrupted"],
       ["late", "time_limit"],
     ]);
+    // Each counted once as a failed live run, from its start to the repair.
+    const finished = {
+      status: "failed",
+      triggerType: "response.completed",
+      isDryRun: false,
+      startedAt: runRow("any").startedAt,
+      finishedAt: NOW,
+    };
+    expect(mockRecordWorkflowRunFinished.mock.calls).toEqual([[finished], [finished]]);
   });
 
   test("leaves a run that lost the status-guard race untouched (owner finalized it concurrently)", async () => {
@@ -84,6 +99,7 @@ describe("reconcileStuckRunningWorkflowRuns", () => {
     expect(warn).not.toHaveBeenCalled();
     // Losing the claim means another writer owns the verdict: it reports, this sweep must not.
     expect(mockCaptureWorkflowRunFailed).not.toHaveBeenCalled();
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
     expect(result).toEqual({ scanned: 1, recovered: 0, stepsSkipped: 0 });
   });
 
@@ -98,6 +114,7 @@ describe("reconcileStuckRunningWorkflowRuns", () => {
 
     expect(error).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ scanned: 2, recovered: 1, stepsSkipped: 1 });
+    expect(mockRecordWorkflowRunFinished).toHaveBeenCalledTimes(1);
   });
 
   test("does nothing when there are no stuck running runs", async () => {
@@ -216,7 +233,12 @@ describe("failInterruptedTestRuns", () => {
           const direction = orderBy.createdAt === "asc" ? 1 : -1;
           hit.sort((a, b) => direction * (a.createdAt.getTime() - b.createdAt.getTime()));
         }
-        return hit.slice(0, take).map(({ id, workspaceId }) => ({ id, workspaceId }));
+        return hit.slice(0, take).map(({ id, workspaceId, status, createdAt }) => ({
+          id,
+          workspaceId,
+          triggerType: "webhook",
+          startedAt: status === "queued" ? null : createdAt,
+        }));
       }
     );
     runUpdateMany.mockImplementation(async ({ where, data }: { where: RunWhere; data: Partial<FakeRun> }) => {
@@ -243,6 +265,19 @@ describe("failInterruptedTestRuns", () => {
       finishedAt: NOW,
     });
     expect(result).toEqual({ scanned: 2, failed: 2 });
+    // Counted as failed Test runs, oldest first; the queued one never started.
+    expect(mockRecordWorkflowRunFinished.mock.calls).toEqual([
+      [
+        {
+          status: "failed",
+          triggerType: "webhook",
+          isDryRun: true,
+          startedAt: minutesAgo(30),
+          finishedAt: NOW,
+        },
+      ],
+      [{ status: "failed", triggerType: "webhook", isDryRun: true, startedAt: null, finishedAt: NOW }],
+    ]);
   });
 
   test("writes each run only within the workspace it was found in", async () => {
@@ -307,6 +342,8 @@ describe("failInterruptedTestRuns", () => {
       expect(statusOf("test_queued")?.status).toBe("failed");
       expect(statusOf("test_running")?.status).toBe("running");
       expect(result).toEqual({ scanned: 2, failed: 1 });
+      // The run rolled back is not counted.
+      expect(mockRecordWorkflowRunFinished).toHaveBeenCalledTimes(1);
       expect(error).toHaveBeenCalledWith(
         expect.objectContaining({ workflowRunId: "test_running" }),
         "Could not mark an interrupted Test run failed"

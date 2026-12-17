@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { hasPrismaErrorCode } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
@@ -14,7 +15,6 @@ import {
 } from "@formbricks/types/responses";
 import { TTag } from "@formbricks/types/tags";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { drainAfterCommit } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { reduceQuotaLimits } from "@/modules/ee/quotas/lib/quotas";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";

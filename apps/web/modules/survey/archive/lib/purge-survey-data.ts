@@ -1,8 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import { enqueueResponseFilesDeletionCleanup } from "@/modules/deletion-cleanup/lib/enqueue";
 import { getSurveyFlatFileKeyReader } from "@/modules/storage/lib/survey-response-files";
 import {

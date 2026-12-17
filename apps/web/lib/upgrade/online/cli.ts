@@ -1,5 +1,6 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
+import { ONLINE_UPGRADE_RELEASE } from "../compatibility";
 import { OnlineUpgradeBlocked, summarizeOnlineState, toOnlineBlocker } from "./coordinator";
 import { KubernetesUpgrade, onlineConfigSchema } from "./kubernetes";
 import { readOnlineStatus, runOnlineCommand } from "./runtime";
@@ -17,6 +18,19 @@ export const runKubernetesOnlineCli = async (args: string[], assetRoot: URL) => 
     );
     config.sourceDigests = sources[config.sourceVersion];
     if (!config.sourceDigests?.length) throw new OnlineUpgradeBlocked("unsupported_source_release");
+
+    // The hook runs in the target image, whose release build stamps package.json beside the CLI directory.
+    const targetPackage: { version?: unknown } | null = JSON.parse(
+      await readFile(new URL("../package.json", assetRoot), "utf8")
+    );
+    const version = targetPackage?.version;
+    const targetRelease =
+      typeof version === "string"
+        ? /^(\d+\.\d+)\.(?:0|[1-9]\d*)(?:-[a-z\d-]+(?:\.[a-z\d-]+)*)?$/i.exec(version)?.[1]
+        : undefined;
+    if (targetRelease !== ONLINE_UPGRADE_RELEASE)
+      throw new OnlineUpgradeBlocked("unsupported_target_release");
+
     const platform = await KubernetesUpgrade.connect(config);
     return await runOnlineCommand(
       command as "prepare" | "finalize" | "status",
