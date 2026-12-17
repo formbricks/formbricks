@@ -24,7 +24,7 @@ import {
 import { TSurveyElementId } from "@formbricks/types/surveys/elements";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
-import { getRecallItemDisplayLabel } from "@/lib/utils/recall";
+import { getRecallItemDisplayLabel } from "@/lib/utils/recall-item-display-label";
 import {
   EMBEDDED_FIELD_ICON_BY_DATA_TYPE,
   getReservedFieldIcon,
@@ -304,8 +304,7 @@ export const RecallItemSelect = ({
               </p>
               {group.options.map((recallItem) => {
                 const IconComponent = recallItem.icon;
-                const displayLabel =
-                  getRecallItemDisplayLabel(recallItem).trim() || t("common.no_text_found");
+                const displayLabel = getRecallItemDisplayLabel(recallItem);
                 return (
                   <DropdownMenuItem
                     id={"recallItem-" + recallItem.index}
@@ -329,8 +328,8 @@ export const RecallItemSelect = ({
                     <div className="mr-2 size-4 shrink-0">
                       {IconComponent && <IconComponent className="size-4" />}
                     </div>
-                    <p className="max-w-full truncate text-sm" title={displayLabel}>
-                      {displayLabel}
+                    <p className="max-w-full truncate text-sm" title={displayLabel.title}>
+                      {displayLabel.text.trim() || t("common.no_text_found")}
                     </p>
                     {/*
                       A shared field's library key, dim and right-aligned so a column of them can be

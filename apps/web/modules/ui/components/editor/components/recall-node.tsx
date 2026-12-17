@@ -4,7 +4,7 @@ import type { DOMConversionMap, DOMConversionOutput, DOMExportOutput, NodeKey, S
 import { $applyNodeReplacement, DecoratorNode } from "lexical";
 import { ReactNode } from "react";
 import { TSurveyRecallItem } from "@formbricks/types/surveys/types";
-import { getRecallItemDisplayLabel } from "@/lib/utils/recall";
+import { getRecallItemDisplayLabel } from "@/lib/utils/recall-item-display-label";
 
 export interface RecallPayload {
   recallItem: TSurveyRecallItem;
@@ -139,7 +139,7 @@ export class RecallNode extends DecoratorNode<ReactNode> {
   }
 
   decorate(): ReactNode {
-    const displayLabel = getRecallItemDisplayLabel(this.__recallItem);
+    const { text: displayLabel } = getRecallItemDisplayLabel(this.__recallItem);
 
     return (
       <span
