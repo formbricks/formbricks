@@ -1,0 +1,188 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { TPopupView } from "@formbricks/creatives";
+import type { TSurveyProps } from "@formbricks/sdk-core/web";
+import { createPopupDisplay } from "@/lib/popup";
+import { createFakeRenderer, lastRender, resetPage, settle } from "@/tests/page";
+
+/*
+ * The shell's side of a Pop-up (spec 7, ADR 0106): what it builds on the page, how it mounts the survey
+ * the Pop-up holds, and what it answers SDK Core. When a Pop-up opens is SDK Core's, tested there.
+ */
+
+const LOOK = { styling: { brandColor: { light: "#0f766e" } }, customCss: null };
+
+const view = (overrides: Partial<TPopupView> = {}): TPopupView => ({
+  id: "popup-1",
+  type: "popup",
+  sections: [
+    {
+      id: "s",
+      background: { type: "none" },
+      contentPosition: "middle",
+      contentBackground: null,
+      items: [
+        { id: "h", type: "headline", text: "Stay in touch" },
+        { id: "survey", type: "survey" },
+      ],
+    },
+  ],
+  accessibleName: null,
+  closeLabel: "Close",
+  style: {
+    width: 480,
+    overlay: "rgba(49, 65, 88, 0.8)",
+    frame: {
+      light: { backgroundColor: "#ffffff", textColor: "#0f172a", borderColor: null },
+      dark: { backgroundColor: "#0b0f17", textColor: "#f8fafc", borderColor: null },
+      borderRadius: 8,
+      padding: { desktop: 24, phone: 16 },
+    },
+    headline: { light: "#0f172a", dark: "#f8fafc", fontSize: 24, fontWeight: 700 },
+    text: { light: "#334155", dark: "#cbd5e1", fontSize: 14, fontWeight: 400 },
+    button: {
+      light: { backgroundColor: "#1e40af", textColor: "#ffffff", borderColor: null },
+      dark: { backgroundColor: "#1e40af", textColor: "#ffffff", borderColor: null },
+      desktop: { fontSize: 16, paddingX: 12, paddingY: 12 },
+      phone: { fontSize: 16, paddingX: 12, paddingY: 12 },
+      borderRadius: 8,
+      fontWeight: 500,
+    },
+    pageFont: false,
+    customCss: null,
+  },
+  closeOnClickOutside: true,
+  survey: { surveyId: "survey-1", look: LOOK },
+  destination: null,
+  ...overrides,
+});
+
+const SURVEY = {
+  id: "survey-3",
+  props: {
+    appUrl: "https://app.formbricks.test",
+    survey: { id: "survey-1" },
+    languageCode: "default",
+    appearance: "light",
+  } as unknown as TSurveyProps,
+};
+
+beforeEach(() => {
+  resetPage();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete window.formbricksSurveys;
+});
+
+const hostOf = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-formbricks-creative]");
+
+describe("a Pop-up holding a survey", () => {
+  test("mounts the survey in the page, in the host's survey slot, embedded and in the Pop-up's look", async () => {
+    const renderer = createFakeRenderer();
+    window.formbricksSurveys = renderer;
+    const answer = vi.fn<(message: unknown) => void>();
+
+    await createPopupDisplay(answer).show(view(), SURVEY);
+
+    const container = hostOf()?.querySelector<HTMLElement>(":scope > [slot='survey']");
+    expect(container?.id).toBe("formbricks-popup-survey");
+    expect(hostOf()?.shadowRoot?.querySelector("slot[name='survey']")).not.toBeNull();
+    expect(lastRender(renderer)).toMatchObject({
+      survey: { id: "survey-1" },
+      mode: "inline",
+      containerId: "formbricks-popup-survey",
+      embedded: true,
+      look: LOOK,
+      autoFocus: false,
+    });
+    expect(answer).toHaveBeenCalledWith({ type: "popup.shown", id: "popup-1" });
+  });
+
+  test("answers what the survey reports under its show's id", async () => {
+    const renderer = createFakeRenderer();
+    window.formbricksSurveys = renderer;
+    const answer = vi.fn<(message: unknown) => void>();
+    await createPopupDisplay(answer).show(view(), SURVEY);
+
+    const render = lastRender(renderer);
+    render.onDisplayCreated();
+    render.onResponseCreated("response-1");
+    render.onFinished("response-1");
+
+    expect(answer.mock.calls.map(([message]) => message)).toEqual([
+      { type: "popup.shown", id: "popup-1" },
+      { type: "survey.displayCreated", id: "survey-3" },
+      { type: "survey.responseCreated", id: "survey-3", responseId: "response-1" },
+      { type: "survey.finished", id: "survey-3", responseId: "response-1" },
+    ]);
+  });
+
+  test("the X takes the Pop-up and its survey's CSS off, and answers popup.closed", async () => {
+    const renderer = createFakeRenderer();
+    window.formbricksSurveys = renderer;
+    const answer = vi.fn<(message: unknown) => void>();
+    await createPopupDisplay(answer).show(view(), SURVEY);
+
+    hostOf()?.shadowRoot?.querySelector<HTMLButtonElement>(".fb-creative-popup-dismiss")?.click();
+
+    expect(hostOf()).toBeNull();
+    expect(renderer.removeCustomCss).toHaveBeenCalled();
+    expect(answer).toHaveBeenLastCalledWith({ type: "popup.closed", id: "popup-1" });
+  });
+
+  test("a renderer that fails to load leaves nothing on the page and answers popup.closed unshown", async () => {
+    vi.useFakeTimers();
+    const answer = vi.fn<(message: unknown) => void>();
+    const shown = createPopupDisplay(answer).show(view(), SURVEY);
+    document.head.querySelector("script")?.dispatchEvent(new Event("error"));
+    await vi.runAllTimersAsync();
+    await shown;
+    vi.useRealTimers();
+
+    expect(hostOf()).toBeNull();
+    expect(answer.mock.calls.map(([message]) => message)).toEqual([{ type: "popup.closed", id: "popup-1" }]);
+  });
+
+  test("SDK Core's close takes it off without an answer, also while it loads", async () => {
+    const renderer = createFakeRenderer();
+    window.formbricksSurveys = renderer;
+    const answer = vi.fn<(message: unknown) => void>();
+    const display = createPopupDisplay(answer);
+
+    const shown = display.show(view(), SURVEY);
+    display.close();
+    await shown;
+    await settle();
+
+    expect(hostOf()).toBeNull();
+    expect(renderer.renderSurvey).not.toHaveBeenCalled();
+    expect(answer).not.toHaveBeenCalled();
+  });
+});
+
+describe("a Pop-up with a Button", () => {
+  test("answers popup.click when it is pressed", async () => {
+    const answer = vi.fn<(message: unknown) => void>();
+    const buttonView = view({
+      survey: null,
+      destination: { type: "link", url: "https://example.com" },
+      sections: [
+        {
+          id: "s",
+          background: { type: "none" },
+          contentPosition: "middle",
+          contentBackground: null,
+          items: [{ id: "b", type: "button", label: "Join" }],
+        },
+      ],
+    });
+    await createPopupDisplay(answer).show(buttonView, null);
+
+    hostOf()?.shadowRoot?.querySelector<HTMLButtonElement>(".fb-creative-popup-button")?.click();
+
+    expect(answer).toHaveBeenLastCalledWith({ type: "popup.click", id: "popup-1" });
+    expect(hostOf()?.querySelector("[slot='survey']")).toBeNull();
+  });
+});

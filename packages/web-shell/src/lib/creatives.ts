@@ -19,7 +19,12 @@ let appearance: TAppearance = "light";
 let systemScheme: MediaQueryList | null = null;
 /** The creatives on the page, by id, with what each was drawn from. */
 const shownCreatives = new Map<string, { host: HTMLElement; drawnFrom: string }>();
-let handlers: { onClick: (id: string) => void; onDismiss: (id: string) => void } = {
+let handlers: {
+  onClick: (id: string) => void;
+  onDismiss: (id: string) => void;
+  /** After every draw: a change of appearance reaches the Pop-up too. */
+  onDraw?: () => void;
+} = {
   onClick: () => undefined,
   onDismiss: () => undefined,
 };
@@ -28,8 +33,8 @@ export const setCreativeHandlers = (next: typeof handlers): void => {
   handlers = next;
 };
 
-/** `system` follows the visitor's setting, and a change there redraws. */
-const resolveAppearance = (): "light" | "dark" => {
+/** `system` follows the visitor's setting, and a change there redraws. The Pop-up wears it too. */
+export const resolveCreativeAppearance = (): "light" | "dark" => {
   if (appearance !== "system") return appearance;
   if (!systemScheme && typeof window.matchMedia === "function") {
     systemScheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -46,6 +51,7 @@ const stopWatchingScheme = (): void => {
 function drawCreatives(): void {
   try {
     draw();
+    handlers.onDraw?.();
   } catch (error) {
     // A creative that can't be drawn must never break the host page or the SDK.
     log("error", `Could not show creatives: ${String(error)}`);
@@ -62,7 +68,7 @@ const draw = (): void => {
   }
 
   const nonce = window.__formbricksNonce;
-  const drawAppearance = resolveAppearance();
+  const drawAppearance = resolveCreativeAppearance();
   const stillShown = new Set<string>();
   const drawn: TShownCreative[] = [];
 

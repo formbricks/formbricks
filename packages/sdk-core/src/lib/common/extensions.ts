@@ -21,6 +21,11 @@ export interface TWebExtensions {
   onWorkspaceFetched?: (state: TWorkspaceState) => TWorkspaceState;
   /** After the 60 s check stored a refreshed workspace state (the old creatives reconcile). */
   onWorkspaceRefreshed?: () => void;
+  /**
+   * `closeSurvey()` with no survey (logout, a user switch, a forced setup, a creative's press closing
+   * what is open), before the open shows are closed: the web build closes an open Pop-up.
+   */
+  onSurveysClosed?: () => void;
   /** For every tracked action, before the surveys it triggers (the old creative actions). */
   onActionTracked?: (actionName: string) => void;
   /**

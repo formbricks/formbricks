@@ -66,8 +66,12 @@ import { buildWebShellFile } from "@/tests/build";
  * another (~30 B).
  * Pop-ups may take this file to at most 38,800 over their whole project; their drawing code arrives with
  * the shell that shows them.
+ *
+ * Raised to 38,700 by Pop-ups on the website (ADR 0106, 0107; 38,618 B gz, to the next 100): the Pop-up
+ * renderer (`renderPopup`, its CSS, focus handling and image wait, ~4 KB), SDK Core's show rules, delay,
+ * survey slot and counting for it, and the shell's slot with the embedded survey (~1.3 KB together).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 33_400;
+const WEB_SHELL_MAX_GZIP_BYTES = 38_700;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {

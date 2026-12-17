@@ -1,4 +1,4 @@
-import type { TCreativePayload } from "@formbricks/creatives";
+import type { TCreativePayload, TPopupPayload } from "@formbricks/creatives";
 import type { TShowConditions } from "@formbricks/types/show-conditions";
 
 type TJsonObject = Record<string, unknown>;
@@ -184,6 +184,8 @@ export interface TWorkspaceState {
     recaptchaSiteKey?: string;
     /** Present only when the workspace has deliverable creatives (`@formbricks/creatives` types). */
     creatives?: TCreativePayload[];
+    /** Targeting list only, present only when the workspace has deliverable Pop-ups (ADR 0107). */
+    popups?: TPopupPayload[];
   };
 }
 

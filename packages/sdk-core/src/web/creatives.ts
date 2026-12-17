@@ -1,5 +1,6 @@
 import {
   type TCreativeView,
+  type TPopupView,
   createShareRolls,
   getCountedPage,
   resolve,
@@ -15,9 +16,18 @@ import { closeSurvey, getOpenSurveyIds, renderWidget, setIsSurveyRunning } from 
 import { getActiveState } from "@/lib/workspace/active-state";
 import type { TTargetingSurvey } from "@/types/config";
 import { countClick, countImpressions, stopCountingCreatives } from "@/web/creative-events";
+import { forgetDismissed, isDismissed, rememberDismissed } from "@/web/dismissed-creatives";
 import { sendWebMessage } from "@/web/host";
 import { WEB_STORAGE_KEYS } from "@/web/messages";
 import { getPageFacts, readStored, writeStored } from "@/web/page";
+import {
+  closePopup,
+  getShownPopupId,
+  reconcilePopups,
+  removePopups,
+  retryPopupsOnAction,
+  takeClickedPopup,
+} from "@/web/popups";
 import { getShowConditionsContext } from "@/web/visit";
 
 /**
@@ -34,7 +44,6 @@ import { getShowConditionsContext } from "@/web/visit";
  */
 const MAX_BOUNDARY_WAIT_MS = 60_000;
 
-const { area: DISMISSED_AREA, key: DISMISSED_KEY } = WEB_STORAGE_KEYS.dismissedCreatives;
 const { area: SHARE_AREA, key: SHARE_KEY } = WEB_STORAGE_KEYS.creativeShare;
 
 /** What the shell was last told to show, so an unchanged page sends nothing and a press finds its view. */
@@ -54,10 +63,12 @@ const pageView = {
 
 /** The creative whose press opened a survey, by survey id, until that survey's `survey.show` goes out. */
 const creativeOpeners = new Map<string, string>();
+/** What can be pressed to open a Destination: a creative, or a Pop-up's Button. */
+type TPressedView = TCreativeView | TPopupView;
 /** Presses waiting for their survey's `survey.show`, by survey id. */
-const pendingCreativeClicks = new Map<string, TCreativeView>();
+const pendingCreativeClicks = new Map<string, TPressedView>();
 /** `survey.show` id → the creative whose press it is, until the shell says whether the survey showed. */
-const pendingCreativeShows = new Map<string, TCreativeView>();
+const pendingCreativeShows = new Map<string, TPressedView>();
 
 const syncPageView = (): void => {
   const page = getCountedPage(getPageFacts().url);
@@ -66,29 +77,9 @@ const syncPageView = (): void => {
   pageView.firedActions.clear();
 };
 
-/**
- * The banners the visitor closed stay closed for the rest of the visit: sessionStorage, like the visit
- * store, so they survive the next page of a multi-page site (a fresh `setup()`) and a reload, and a new
- * tab starts over. With storage blocked a dismiss lasts as long as this document.
- */
-let dismissed: Set<string> | null = null;
-
-const getDismissed = (): Set<string> => {
-  if (dismissed) return dismissed;
-  dismissed = new Set();
-  try {
-    const stored: unknown = JSON.parse(readStored(DISMISSED_KEY) ?? "[]");
-    if (Array.isArray(stored)) for (const id of stored) if (typeof id === "string") dismissed.add(id);
-  } catch {
-    // Unreadable storage: nothing was dismissed yet.
-  }
-  return dismissed;
-};
-
+/** A banner the visitor closed stays closed for the rest of the visit (`dismissed-creatives.ts`). */
 const dismissBanner = (id: string): void => {
-  const ids = getDismissed();
-  ids.add(id);
-  writeStored(DISMISSED_AREA, DISMISSED_KEY, JSON.stringify([...ids]));
+  rememberDismissed(id);
   reconcileCreatives();
 };
 
@@ -130,27 +121,37 @@ const drawCreatives = (): void => {
 
     syncPageView();
 
+    const page = {
+      now,
+      firedActions: pageView.firedActions,
+      showConditionsContext: getShowConditionsContext(),
+      // What a survey's language is chosen from, so a creative follows its survey.
+      language: {
+        explicit: user.data.language,
+        browser: [...(getStartInfo()?.preferredLanguages ?? [])],
+      },
+    };
     const { creatives, nextChangeAt } = resolve({
       creatives: workspace.data.creatives ?? [],
       surveys: workspace.data.surveys,
-      page: {
-        now,
-        firedActions: pageView.firedActions,
-        showConditionsContext: getShowConditionsContext(),
-        // What a survey's language is chosen from, so a creative follows its survey.
-        language: {
-          explicit: user.data.language,
-          browser: [...(getStartInfo()?.preferredLanguages ?? [])],
-        },
-      },
+      page,
       getShareRoll,
     });
+    const nextPopupChangeAt = reconcilePopups({
+      popups: workspace.data.popups ?? [],
+      surveys: workspace.data.surveys,
+      page,
+      getShareRoll,
+      countedPage: pageView.page,
+    });
 
-    showCreatives(creatives.filter(({ id }) => !getDismissed().has(id)));
+    showCreatives(creatives.filter(({ id }) => !isDismissed(id)));
     // With none shown too: a page view with no creatives still ends the last one, so coming back to
-    // that page counts its creatives again.
-    countImpressions(shownViews.map(({ id }) => id));
-    scheduleNextChange(nextChangeAt, now);
+    // that page counts its creatives again. An open Pop-up counts on every page view it stays on.
+    const popupId = getShownPopupId();
+    countImpressions([...shownViews.map(({ id }) => id), ...(popupId ? [popupId] : [])]);
+    const boundaries = [nextChangeAt, nextPopupChangeAt].filter((time): time is number => time !== null);
+    scheduleNextChange(boundaries.length > 0 ? Math.min(...boundaries) : null, now);
   } catch (error) {
     Logger.getInstance().error(`Could not show creatives: ${String(error)}`);
   }
@@ -171,20 +172,23 @@ export const showCachedCreatives = drawCreatives;
 export const recordCreativeAction = (actionName: string): void => {
   syncPageView();
   pageView.firedActions.add(actionName);
+  const config = Config.getInstance().peek();
+  if (config) retryPopupsOnAction(getActiveState(config).data.popups ?? [], actionName);
   reconcileCreatives();
 };
 
 /** Takes every creative off the page and stops their schedule timer and counting. */
 export const removeCreatives = (): void => {
   showCreatives([]);
-  dismissed = null;
+  removePopups();
+  forgetDismissed();
   pageView.firedActions.clear();
   scheduleNextChange(null, 0);
   stopCountingCreatives();
 };
 
-/** A press that opened the creative's Destination. */
-const handleDestinationOpened = (view: TCreativeView): void => {
+/** A press that opened the creative's (or the Pop-up Button's) Destination. */
+const handleDestinationOpened = (view: TPressedView): void => {
   countClick(view.id);
   // A dismissible banner whose button opened its Destination has done its job for this visit (ENG-3576);
   // one that can't be dismissed stays, so a critical notice can't be clicked away.
@@ -229,12 +233,14 @@ const openSurveyForCreative = async (
   if (!isScheduled) forgetThisPress();
 };
 
-/** `creative.click`: what pressing the creative does. Never the survey trigger. */
-export const handleCreativeClick = (id: string): void => {
-  const view = shownViews.find((shown) => shown.id === id);
-  if (!view) return;
+/**
+ * Opens what a creative, or a Pop-up's Button, opens: a tab, or a survey in the website survey card. The
+ * click wins (ADR 0006): an open Pop-up closes first, whatever the press opens. Never the survey trigger.
+ */
+const openDestination = (view: TPressedView): void => {
   const click = resolveClick(view, getOpenSurveyIds());
   if (click.kind === "none") return;
+  closePopup();
 
   if (click.kind === "openTab") {
     sendWebMessage({ type: "creative.openTab", url: click.url });
@@ -251,6 +257,18 @@ export const handleCreativeClick = (id: string): void => {
   }
   pendingCreativeClicks.set(survey.id, view);
   void openSurveyForCreative(survey, view.id, click.close);
+};
+
+/** `creative.click`: what pressing the creative does. */
+export const handleCreativeClick = (id: string): void => {
+  const view = shownViews.find((shown) => shown.id === id);
+  if (view) openDestination(view);
+};
+
+/** `popup.click`: the Pop-up's Button, which opens its Destination as a banner's button does. */
+export const handlePopupClick = (id: string): void => {
+  const view = takeClickedPopup(id);
+  if (view) openDestination(view);
 };
 
 /** `creative.dismiss`: the visitor closed a banner. */

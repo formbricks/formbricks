@@ -1,3 +1,4 @@
+import { loadPopupImages } from "@formbricks/creatives";
 import {
   PROTOCOL,
   type TCommandArgs,
@@ -28,6 +29,7 @@ import { log, setLogLevel } from "@/lib/logger";
 import { setClickActions } from "@/lib/no-code";
 import { getDevice, getIsDebug, getPageFacts, getPreferredLanguages } from "@/lib/page";
 import { addPageListeners } from "@/lib/page-listeners";
+import { createPopupDisplay } from "@/lib/popup";
 import { addLiveRegion, prefetchRenderer, setRendererNonce } from "@/lib/renderer";
 import { readSaved, removeSaved, writeSaved } from "@/lib/storage";
 import { type TSurveyAnswer, createSurveyDisplay } from "@/lib/survey-display";
@@ -105,6 +107,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   const surveyDisplay = createSurveyDisplay((answer: TSurveyAnswer) => {
     toCore(answer);
   });
+  const popupDisplay = createPopupDisplay(toCore);
 
   const handleMessage = (message: TToShell | TWebToShell): void => {
     switch (message.type) {
@@ -131,9 +134,11 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
         return;
       case "survey.update":
         surveyDisplay.update(message.id, message.appearance);
+        popupDisplay.update(message.id, message.appearance);
         return;
       case "survey.close":
         surveyDisplay.close(message.id);
+        popupDisplay.close(message.id);
         return;
       case "log":
         log(message.level, message.message);
@@ -164,6 +169,17 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
         return;
       case "creative.openTab":
         openCreativeTab(message.url);
+        return;
+      // A Pop-up waits out its delay: its images, and the renderer for its survey, load meanwhile.
+      case "popup.prepare":
+        void loadPopupImages(message.view);
+        if (prefetchFrom && message.view.survey) prefetchRenderer(prefetchFrom);
+        return;
+      case "popup.show":
+        void popupDisplay.show(message.view, message.survey);
+        return;
+      case "popup.close":
+        popupDisplay.close();
         return;
       default:
       // A message this shell doesn't know: ignored (ADR 0070).
@@ -218,6 +234,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   setCreativeHandlers({
     onClick: (id) => toCore({ type: "creative.click", id }),
     onDismiss: (id) => toCore({ type: "creative.dismiss", id }),
+    onDraw: popupDisplay.redraw,
   });
 
   const run = (name: TCommandName | TWebCommandName, args: object = {}): Promise<TCommandResult> =>
