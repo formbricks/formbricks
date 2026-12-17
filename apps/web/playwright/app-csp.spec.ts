@@ -103,18 +103,16 @@ test.describe("App CSP", () => {
 
     await test.step("the sandboxed website preview loads the first question with Sentry enabled", async () => {
       // CI has no Sentry DSN. Exercise its real fetch instrumentation in the preview only.
-      await page.addInitScript((key: typeof SENTRY_CLIENT_RUNTIME_CONFIG_KEY) => {
+      await page.addInitScript<typeof SENTRY_CLIENT_RUNTIME_CONFIG_KEY>((key) => {
         if (window !== window.top && location.pathname.startsWith("/s/")) {
           window[key] = { dsn: "https://fixture@sentry.invalid/1" };
         }
       }, SENTRY_CLIENT_RUNTIME_CONFIG_KEY);
       await page.getByRole("button", { name: "Website embed" }).click();
-      const preview = page.locator('iframe[title="Preview"]');
-      await expect(preview).toHaveAttribute(
-        "sandbox",
-        "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
-      );
-      await expect(preview.contentFrame().getByText(EMBED_SURVEY_PREVIEW_HEADLINE)).toBeVisible();
+      const preview = page.frameLocator('iframe[title="Preview"]');
+      const question = preview.getByText(EMBED_SURVEY_PREVIEW_HEADLINE);
+      await expect(question).toBeVisible();
+      expect(await question.evaluate(() => window.origin)).toBe("null");
       await expectNoCspViolations(page, cspConsoleMessages);
     });
 
