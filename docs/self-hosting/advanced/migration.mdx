@@ -124,26 +124,9 @@ Schema additions alone do not establish feature readiness. Keep backups until th
 checks pass. Rolling back images requires stopping new workers first and restoring compatible schema,
 authorization state and queue handling; do not drop additive columns under running new pods.
 
-## Upgrade with Pop-ups
+## A CDN in front of Formbricks
 
-The release that adds [Pop-ups](/surveys/creatives/pop-up) adds two enum values to the database
-(`CreativeType` gains `popup`, `CreativeShowOn` gains `creative`). The migration itself is additive and
-safe to run while the previous release still serves, but **finish the rollout before anyone publishes a
-Pop-up**.
-
-Why: the previous release doesn't know the new values. Once a new pod has saved a Pop-up, or a feedback
-button or banner that opens one, every query of a previous-release pod that reads that workspace's
-creatives fails as a whole, not only for that row. That includes the reads behind the website script, so
-website surveys, Feedback buttons and Banners stop for that workspace's visitors served by those pods, and
-its creatives list fails there too. New pods are not affected, so it ends when the last previous-release
-pod stops.
-
-1. Run the upgrade as usual: the migration, then every web and worker pod.
-2. Wait until no pod of the previous release serves traffic any more.
-3. Then create and publish Pop-ups. A draft saved earlier counts too, so ask your team to wait with
-   Pop-ups until the rollout is done.
-
-On later upgrades, if a CDN caches `/js/*` in front of Formbricks, purge `/js/sdk/*` once the rollout has
+If a CDN caches `/js/*` in front of Formbricks, purge `/js/sdk/*` once an upgrade's rollout has
 finished. During the rollout a page can get the new website script from a new pod and the Pop-up drawing
 file (`/js/sdk/web-popup.js`) from an old one, and the CDN can keep that older copy for up to 30 days. It
 keeps working, but draws Pop-ups without what the newer release added to them.
