@@ -35,6 +35,20 @@ const mockCache = {
   getRedisClient: vi.fn(),
 };
 
+const mockLicenseCache = ({
+  previousResult = null,
+  license,
+}: {
+  previousResult?: Record<string, unknown>;
+  license?: { status: TEnterpriseLicenseDetails["status"]; features: Partial<TEnterpriseLicenseFeatures> };
+}) => {
+  mockCache.get.mockImplementation((key: string) => {
+    if (key.includes(":previous_result")) return Promise.resolve({ ok: true, data: previousResult });
+    if (key.includes(":status") && license) return Promise.resolve({ ok: true, data: { value: license } });
+    return Promise.resolve({ ok: true, data: null });
+  });
+};
+
 vi.mock("@/lib/cache", () => ({
   cache: mockCache,
 }));
@@ -184,15 +198,7 @@ describe("License Core Logic", () => {
       const fetch = global.fetch as Mock;
 
       // Mock cache hit: get returns wrapped license for status key
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return { ok: true, data: null };
-        }
-        if (key.includes(":status")) {
-          return { ok: true, data: { value: mockFetchedLicenseDetails } };
-        }
-        return { ok: true, data: null };
-      });
+      mockLicenseCache({ license: mockFetchedLicenseDetails });
 
       const license = await getEnterpriseLicense();
       expect(license).toEqual(expectedActiveLicenseState);
@@ -209,7 +215,7 @@ describe("License Core Logic", () => {
       // Default mocks give cache miss (get returns null)
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ data: mockFetchedLicenseDetails }),
+        json: () => Promise.resolve({ data: mockFetchedLicenseDetails }),
       });
 
       const license = await getEnterpriseLicense();
@@ -226,29 +232,16 @@ describe("License Core Logic", () => {
       const { getEnterpriseLicense } = await import("./license");
 
       // The stored result is recent and active, with a feature the key no longer includes.
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return {
-            ok: true,
-            data: {
-              active: true,
-              features: { ...mockFetchedLicenseDetailsFeatures, workflows: true },
-              lastChecked: new Date().toISOString(),
-            },
-          };
-        }
-        if (key.includes(":status")) {
-          return {
-            ok: true,
-            data: {
-              value: {
-                ...mockFetchedLicenseDetails,
-                features: { ...mockFetchedLicenseDetailsFeatures, workflows: false },
-              },
-            },
-          };
-        }
-        return { ok: true, data: null };
+      mockLicenseCache({
+        previousResult: {
+          active: true,
+          features: { ...mockFetchedLicenseDetailsFeatures, workflows: true },
+          lastChecked: new Date().toISOString(),
+        },
+        license: {
+          ...mockFetchedLicenseDetails,
+          features: { ...mockFetchedLicenseDetailsFeatures, workflows: false },
+        },
       });
 
       await getEnterpriseLicense();
@@ -268,12 +261,13 @@ describe("License Core Logic", () => {
 
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          data: {
-            ...mockFetchedLicenseDetails,
-            features: { ...mockFetchedLicenseDetailsFeatures, dataRetention: true },
-          },
-        }),
+        json: () =>
+          Promise.resolve({
+            data: {
+              ...mockFetchedLicenseDetails,
+              features: { ...mockFetchedLicenseDetailsFeatures, dataRetention: true },
+            },
+          }),
       });
 
       const license = await getEnterpriseLicense();
@@ -290,9 +284,10 @@ describe("License Core Logic", () => {
 
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          data: { ...mockFetchedLicenseDetails, features: featuresWithoutDataRetention },
-        }),
+        json: () =>
+          Promise.resolve({
+            data: { ...mockFetchedLicenseDetails, features: featuresWithoutDataRetention },
+          }),
       });
 
       const license = await getEnterpriseLicense();
@@ -312,13 +307,16 @@ describe("License Core Logic", () => {
 
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          data: {
-            ...mockFetchedLicenseDetails,
-            features:
-              creatives === undefined ? featuresWithoutCreatives : { ...featuresWithoutCreatives, creatives },
-          },
-        }),
+        json: () =>
+          Promise.resolve({
+            data: {
+              ...mockFetchedLicenseDetails,
+              features:
+                creatives === undefined
+                  ? featuresWithoutCreatives
+                  : { ...featuresWithoutCreatives, creatives },
+            },
+          }),
       });
 
       const license = await getEnterpriseLicense();
@@ -341,9 +339,10 @@ describe("License Core Logic", () => {
 
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          data: plan === undefined ? mockFetchedLicenseDetails : { ...mockFetchedLicenseDetails, plan },
-        }),
+        json: () =>
+          Promise.resolve({
+            data: plan === undefined ? mockFetchedLicenseDetails : { ...mockFetchedLicenseDetails, plan },
+          }),
       });
 
       const license = await getEnterpriseLicense();
@@ -356,19 +355,13 @@ describe("License Core Logic", () => {
       const { getEnterpriseLicense } = await import("./license");
       const fetch = global.fetch as Mock;
 
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return {
-            ok: true,
-            data: {
-              active: true,
-              features: { removeBranding: true, workspaces: 5 },
-              lastChecked: new Date(Date.now() - 24 * 60 * 60 * 1000),
-              plan: "lite",
-            },
-          };
-        }
-        return { ok: true, data: null };
+      mockLicenseCache({
+        previousResult: {
+          active: true,
+          features: { removeBranding: true, workspaces: 5 },
+          lastChecked: new Date(Date.now() - 24 * 60 * 60 * 1000),
+          plan: "lite",
+        },
       });
       fetch.mockResolvedValueOnce({ ok: false, status: 500 });
 
@@ -387,7 +380,7 @@ describe("License Core Logic", () => {
 
       fetch.mockResolvedValue({
         ok: true,
-        json: async () => ({ data: mockFetchedLicenseDetails }),
+        json: () => Promise.resolve({ data: mockFetchedLicenseDetails }),
       });
 
       await getEnterpriseLicense();
@@ -405,7 +398,7 @@ describe("License Core Logic", () => {
 
       fetch.mockResolvedValue({
         ok: true,
-        json: async () => ({ data: mockFetchedLicenseDetails }),
+        json: () => Promise.resolve({ data: mockFetchedLicenseDetails }),
       });
 
       // The guard re-reads env.NODE_ENV on every call, so flipping it on the mock is enough.
@@ -438,12 +431,7 @@ describe("License Core Logic", () => {
 
       // Cache miss for fetch (get null, exists false) -> fetch fails -> null
       // getPreviousResult returns previous result for :previous_result key
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return { ok: true, data: mockPreviousResult };
-        }
-        return { ok: true, data: null };
-      });
+      mockLicenseCache({ previousResult: mockPreviousResult });
 
       fetch.mockResolvedValueOnce({ ok: false, status: 500 });
 
@@ -472,19 +460,13 @@ describe("License Core Logic", () => {
         const { getEnterpriseLicense } = await import("./license");
         const fetch = global.fetch as Mock;
 
-        mockCache.get.mockImplementation(async (key: string) => {
-          if (key.includes(":previous_result")) {
-            return {
-              ok: true,
-              data: {
-                active: true,
-                features: { removeBranding: true, workspaces: 5 },
-                lastChecked: new Date(Date.now() - 24 * 60 * 60 * 1000),
-                lastRefusal,
-              },
-            };
-          }
-          return { ok: true, data: null };
+        mockLicenseCache({
+          previousResult: {
+            active: true,
+            features: { removeBranding: true, workspaces: 5 },
+            lastChecked: new Date(Date.now() - 24 * 60 * 60 * 1000),
+            lastRefusal,
+          },
         });
         fetch.mockResolvedValueOnce({ ok: false, status: 500 });
 
@@ -511,17 +493,12 @@ describe("License Core Logic", () => {
         version: 1,
       };
 
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return { ok: true, data: mockPreviousResult };
-        }
-        return { ok: true, data: null };
-      });
+      mockLicenseCache({ previousResult: mockPreviousResult });
 
       // A healthy 200 from the license server, not a failure — the key itself has lapsed.
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ data: { ...mockFetchedLicenseDetails, status: "expired" } }),
+        json: () => Promise.resolve({ data: { ...mockFetchedLicenseDetails, status: "expired" } }),
       });
 
       const license = await getEnterpriseLicense();
@@ -550,12 +527,7 @@ describe("License Core Logic", () => {
       };
 
       // Cache miss -> fetch fails -> null; getPreviousResult returns old previous result
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return { ok: true, data: mockPreviousResult };
-        }
-        return { ok: true, data: null };
-      });
+      mockLicenseCache({ previousResult: mockPreviousResult });
 
       fetch.mockResolvedValueOnce({ ok: false, status: 500 });
 
@@ -849,7 +821,7 @@ describe("License Core Logic", () => {
 
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ data: mockLicense }),
+        json: () => Promise.resolve({ data: mockLicense }),
       });
 
       const startTime = Date.now();
@@ -917,13 +889,13 @@ describe("License Core Logic", () => {
 
       // First get returns cache miss, subsequent gets return the populated license
       let getCalls = 0;
-      mockCache.get.mockImplementation(async (key: string) => {
+      mockCache.get.mockImplementation((key: string) => {
         if (key.includes(":status")) {
           getCalls++;
-          if (getCalls <= 1) return { ok: true, data: null };
-          return { ok: true, data: { value: mockLicense } };
+          if (getCalls <= 1) return Promise.resolve({ ok: true, data: null });
+          return Promise.resolve({ ok: true, data: { value: mockLicense } });
         }
-        return { ok: true, data: null };
+        return Promise.resolve({ ok: true, data: null });
       });
 
       const result = await fetchLicense();
@@ -979,7 +951,7 @@ describe("License Core Logic", () => {
 
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ data: mockLicense }),
+        json: () => Promise.resolve({ data: mockLicense }),
       });
 
       const result = await fetchLicense();
@@ -1112,15 +1084,7 @@ describe("License Core Logic", () => {
           quotas: true,
         },
       };
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return { ok: true, data: null };
-        }
-        if (key.includes(":status")) {
-          return { ok: true, data: { value: activeLicenseDetails } };
-        }
-        return { ok: true, data: null };
-      });
+      mockLicenseCache({ license: activeLicenseDetails });
 
       const { getLicenseFeatures } = await import("./license");
       const features = await getLicenseFeatures();
@@ -1145,41 +1109,30 @@ describe("License Core Logic", () => {
       const { getLicenseFeatures } = await import("./license");
 
       // Mock cache hit with expired license wrapped in { value: ... }
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return { ok: true, data: null };
-        }
-        if (key.includes(":status")) {
-          return {
-            ok: true,
-            data: {
-              value: {
-                status: "expired",
-                features: {
-                  isMultiOrgEnabled: false,
-                  workspaces: 3,
-                  twoFactorAuth: false,
-                  sso: false,
-                  whitelabel: false,
-                  removeBranding: false,
-                  contacts: false,
-                  aiSmartTools: false,
-                  saml: false,
-                  spamProtection: false,
-                  auditLogs: false,
-                  accessControl: false,
-                  quotas: false,
-                  feedbackDirectories: false,
-                  dashboards: false,
-                  workflows: false,
-                  dataRetention: false,
-                  creatives: false,
-                },
-              },
-            },
-          };
-        }
-        return { ok: true, data: null };
+      mockLicenseCache({
+        license: {
+          status: "expired",
+          features: {
+            isMultiOrgEnabled: false,
+            workspaces: 3,
+            twoFactorAuth: false,
+            sso: false,
+            whitelabel: false,
+            removeBranding: false,
+            contacts: false,
+            aiSmartTools: false,
+            saml: false,
+            spamProtection: false,
+            auditLogs: false,
+            accessControl: false,
+            quotas: false,
+            feedbackDirectories: false,
+            dashboards: false,
+            workflows: false,
+            dataRetention: false,
+            creatives: false,
+          },
+        },
       });
 
       const features = await getLicenseFeatures();
@@ -1228,26 +1181,27 @@ describe("License Core Logic", () => {
       const fetch = global.fetch as Mock;
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          data: {
-            status: "active",
-            features: {
-              isMultiOrgEnabled: true,
-              workspaces: 5,
-              twoFactorAuth: true,
-              sso: true,
-              whitelabel: true,
-              removeBranding: true,
-              contacts: true,
-              aiSmartTools: true,
-              saml: true,
-              spamProtection: true,
-              auditLogs: true,
-              accessControl: true,
-              quotas: true,
+        json: () =>
+          Promise.resolve({
+            data: {
+              status: "active",
+              features: {
+                isMultiOrgEnabled: true,
+                workspaces: 5,
+                twoFactorAuth: true,
+                sso: true,
+                whitelabel: true,
+                removeBranding: true,
+                contacts: true,
+                aiSmartTools: true,
+                saml: true,
+                spamProtection: true,
+                auditLogs: true,
+                accessControl: true,
+                quotas: true,
+              },
             },
-          },
-        }),
+          }),
       });
 
       const { getEnterpriseLicense } = await import("./license");
@@ -1296,26 +1250,27 @@ describe("License Core Logic", () => {
       const fetch = global.fetch as Mock;
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          data: {
-            status: "active",
-            features: {
-              isMultiOrgEnabled: true,
-              workspaces: 5,
-              twoFactorAuth: true,
-              sso: true,
-              whitelabel: true,
-              removeBranding: true,
-              contacts: true,
-              aiSmartTools: true,
-              saml: true,
-              spamProtection: true,
-              auditLogs: true,
-              accessControl: true,
-              quotas: true,
+        json: () =>
+          Promise.resolve({
+            data: {
+              status: "active",
+              features: {
+                isMultiOrgEnabled: true,
+                workspaces: 5,
+                twoFactorAuth: true,
+                sso: true,
+                whitelabel: true,
+                removeBranding: true,
+                contacts: true,
+                aiSmartTools: true,
+                saml: true,
+                spamProtection: true,
+                auditLogs: true,
+                accessControl: true,
+                quotas: true,
+              },
             },
-          },
-        }),
+          }),
       });
 
       const { hashString } = await import("@/lib/hash-string");
@@ -1361,15 +1316,7 @@ describe("License Core Logic", () => {
       };
 
       // Cache hit - fetchLicense returns wrapped cached license
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return { ok: true, data: null };
-        }
-        if (key.includes(":status")) {
-          return { ok: true, data: { value: mockFetchedLicenseDetails } };
-        }
-        return { ok: true, data: null };
-      });
+      mockLicenseCache({ license: mockFetchedLicenseDetails });
 
       // cache.set fails when setPreviousResult tries to save (called for previous_result key)
       mockCache.set.mockResolvedValue({
@@ -1394,7 +1341,7 @@ describe("License Core Logic", () => {
       fetch.mockResolvedValueOnce({
         ok: false,
         status: mockStatus,
-        json: async () => ({ error: "Internal Server Error" }),
+        json: () => Promise.resolve({ error: "Internal Server Error" }),
       });
 
       await getEnterpriseLicense();
@@ -1418,7 +1365,7 @@ describe("License Core Logic", () => {
       fetch.mockResolvedValueOnce({
         ok: false,
         status: mockStatus,
-        json: async () => ({ error: "Forbidden" }),
+        json: () => Promise.resolve({ error: "Forbidden" }),
       });
 
       await getEnterpriseLicense();
@@ -1445,12 +1392,7 @@ describe("License Core Logic", () => {
         version: 1,
       };
 
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return { ok: true, data: mockPreviousResult };
-        }
-        return { ok: true, data: null };
-      });
+      mockLicenseCache({ previousResult: mockPreviousResult });
 
       fetch.mockResolvedValueOnce({ ok: false, status: 500 });
 
@@ -1525,12 +1467,7 @@ describe("License Core Logic", () => {
         lastChecked: previousTime,
       };
 
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) {
-          return { ok: true, data: mockPreviousResult };
-        }
-        return { ok: true, data: null };
-      });
+      mockLicenseCache({ previousResult: mockPreviousResult });
 
       const { computeFreshLicenseState } = await import("./license");
       const fetch = global.fetch as Mock;
@@ -1613,11 +1550,7 @@ describe("License Core Logic", () => {
           quotas: true,
         },
       };
-      mockCache.get.mockImplementation(async (key: string) => {
-        if (key.includes(":previous_result")) return { ok: true, data: null };
-        if (key.includes(":status")) return { ok: true, data: { value: activeLicense } };
-        return { ok: true, data: null };
-      });
+      mockLicenseCache({ license: activeLicense });
       mockCache.del.mockResolvedValue({ ok: true });
 
       await getEnterpriseLicense();
@@ -1654,9 +1587,7 @@ describe("License Core Logic", () => {
       [403, "instance_mismatch"],
     ])("records an HTTP %i as %s on the license in grace", async (status, expected) => {
       const { handleLicenseRejection, LicenseApiError } = await import("./license");
-      mockCache.get.mockImplementation(async (key: string) =>
-        key.includes(":previous_result") ? { ok: true, data: activePrevious } : { ok: true, data: null }
-      );
+      mockLicenseCache({ previousResult: activePrevious });
       mockCache.set.mockResolvedValue({ ok: true });
 
       expect(await handleLicenseRejection(new LicenseApiError("refused", status))).toBe(expected);
@@ -1669,7 +1600,7 @@ describe("License Core Logic", () => {
 
     test.each([
       ["an HTTP 500", async () => new (await import("./license")).LicenseApiError("boom", 500)],
-      ["a network error", async () => new TypeError("fetch failed")],
+      ["a network error", () => Promise.resolve(new TypeError("fetch failed"))],
     ])("returns null and records nothing for %s", async (_label, makeError) => {
       const { handleLicenseRejection } = await import("./license");
 
@@ -1686,26 +1617,27 @@ describe("License Core Logic", () => {
       mockCache.get.mockResolvedValue({ ok: true, data: null });
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          data: {
-            status: "active",
-            features: {
-              isMultiOrgEnabled: true,
-              workspaces: 5,
-              twoFactorAuth: true,
-              sso: true,
-              whitelabel: true,
-              removeBranding: true,
-              contacts: true,
-              aiSmartTools: true,
-              saml: true,
-              spamProtection: true,
-              auditLogs: true,
-              accessControl: true,
-              quotas: true,
+        json: () =>
+          Promise.resolve({
+            data: {
+              status: "active",
+              features: {
+                isMultiOrgEnabled: true,
+                workspaces: 5,
+                twoFactorAuth: true,
+                sso: true,
+                whitelabel: true,
+                removeBranding: true,
+                contacts: true,
+                aiSmartTools: true,
+                saml: true,
+                spamProtection: true,
+                auditLogs: true,
+                accessControl: true,
+                quotas: true,
+              },
             },
-          },
-        }),
+          }),
       });
 
       const result = await fetchLicenseFresh();
@@ -1732,12 +1664,13 @@ describe("License Core Logic", () => {
           .mockResolvedValueOnce({ ok: false, status: 429 })
           .mockResolvedValueOnce({
             ok: true,
-            json: async () => ({
-              data: {
-                status: "active",
-                features: mockFetchedLicenseDetailsFeatures,
-              },
-            }),
+            json: () =>
+              Promise.resolve({
+                data: {
+                  status: "active",
+                  features: mockFetchedLicenseDetailsFeatures,
+                },
+              }),
           });
 
         const resultPromise = fetchLicenseFresh();
@@ -1812,26 +1745,27 @@ describe("License Core Logic", () => {
 
       fetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          data: {
-            status: "active",
-            features: {
-              isMultiOrgEnabled: true,
-              workspaces: 5,
-              twoFactorAuth: true,
-              sso: true,
-              whitelabel: true,
-              removeBranding: true,
-              contacts: true,
-              aiSmartTools: true,
-              saml: true,
-              spamProtection: true,
-              auditLogs: true,
-              accessControl: true,
-              quotas: true,
+        json: () =>
+          Promise.resolve({
+            data: {
+              status: "active",
+              features: {
+                isMultiOrgEnabled: true,
+                workspaces: 5,
+                twoFactorAuth: true,
+                sso: true,
+                whitelabel: true,
+                removeBranding: true,
+                contacts: true,
+                aiSmartTools: true,
+                saml: true,
+                spamProtection: true,
+                auditLogs: true,
+                accessControl: true,
+                quotas: true,
+              },
             },
-          },
-        }),
+          }),
       });
 
       // Re-import the module to apply the new mock

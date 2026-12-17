@@ -87,9 +87,7 @@ describe("useTaxonomyFields", () => {
             { status: 200, headers: { "Content-Type": "application/json" } }
           )
         )
-        .mockImplementation(async () => {
-          throw new Error("Embedding readiness must not trigger a poll");
-        });
+        .mockRejectedValue(new Error("Embedding readiness must not trigger a poll"));
 
       const { result } = renderHook(() => useTaxonomyFields({ workspaceId: "w", directoryId: "d" }), {
         wrapper: createWrapper(createQueryClient()),

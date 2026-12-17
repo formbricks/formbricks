@@ -345,6 +345,14 @@ export default defineConfig(
             rules: { "typescript/prefer-nullish-coalescing": "error" },
           },
           {
+            // Enforce require-await in these EE tests as the web backlog is cleared (ENG-8003).
+            files: TEST_FILES.map(
+              (pattern) =>
+                `modules/ee/{feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel}/${pattern}`
+            ),
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
             // Tests are enforced separately as each group reaches zero.
             files: ["**/*.{ts,tsx,mts,cts}"],

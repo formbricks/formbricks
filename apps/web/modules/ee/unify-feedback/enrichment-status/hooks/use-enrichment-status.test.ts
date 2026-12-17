@@ -59,11 +59,13 @@ describe("useEnrichmentStatus", () => {
   test("keeps polling while work is pending", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetchMock = vi.mocked(global.fetch);
-    fetchMock.mockImplementation(async () =>
-      jsonResponse({
-        enrichments: [{ kind: "sentiment", eligible: 500, done: 100, failedTerminal: 0, pending: 400 }],
-        unavailable: false,
-      })
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          enrichments: [{ kind: "sentiment", eligible: 500, done: 100, failedTerminal: 0, pending: 400 }],
+          unavailable: false,
+        })
+      )
     );
 
     const { result } = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
@@ -79,11 +81,13 @@ describe("useEnrichmentStatus", () => {
   test("stops polling once nothing is pending", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetchMock = vi.mocked(global.fetch);
-    fetchMock.mockImplementation(async () =>
-      jsonResponse({
-        enrichments: [{ kind: "sentiment", eligible: 500, done: 500, failedTerminal: 0, pending: 0 }],
-        unavailable: false,
-      })
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          enrichments: [{ kind: "sentiment", eligible: 500, done: 500, failedTerminal: 0, pending: 0 }],
+          unavailable: false,
+        })
+      )
     );
 
     const { result } = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
@@ -101,11 +105,13 @@ describe("useEnrichmentStatus", () => {
     // permanently failed) reported pending=20 and polled forever for work that would never complete.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetchMock = vi.mocked(global.fetch);
-    fetchMock.mockImplementation(async () =>
-      jsonResponse({
-        enrichments: [{ kind: "sentiment", eligible: 500, done: 480, failedTerminal: 20, pending: 0 }],
-        unavailable: false,
-      })
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          enrichments: [{ kind: "sentiment", eligible: 500, done: 480, failedTerminal: 20, pending: 0 }],
+          unavailable: false,
+        })
+      )
     );
 
     const { result } = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
@@ -121,7 +127,7 @@ describe("useEnrichmentStatus", () => {
   test("stops polling when the Hub is unavailable", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetchMock = vi.mocked(global.fetch);
-    fetchMock.mockImplementation(async () => jsonResponse({ enrichments: [], unavailable: true }));
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse({ enrichments: [], unavailable: true })));
 
     const { result } = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
       wrapper: createWrapper(createQueryClient()),
@@ -145,12 +151,13 @@ describe("useEnrichmentStatus", () => {
           unavailable: false,
         })
       )
-      .mockImplementation(
-        async () =>
+      .mockImplementation(() =>
+        Promise.resolve(
           new Response(JSON.stringify({ title: "Refused", status, detail: "refused" }), {
             status,
             headers: { "Content-Type": "application/problem+json" },
           })
+        )
       );
 
     const { result } = renderHook(() => useEnrichmentStatus({ workspaceId: "w" }), {
