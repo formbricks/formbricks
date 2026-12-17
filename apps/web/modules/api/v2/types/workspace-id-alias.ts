@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ZodOpenApiOverrideMeta } from "zod-openapi";
 
 type TWorkspaceIdOrAlias = { workspaceId?: string; environmentId?: string | null };
 
@@ -6,6 +7,14 @@ type TWorkspaceIdOrAlias = { workspaceId?: string; environmentId?: string | null
 export const requireAnyOfOpenApiMeta = (fields: readonly string[]) => ({
   override: { anyOf: fields.map((field) => ({ required: [field] })) },
 });
+
+// Documents the alias as any value, as the server treats it; `workspaceIdOrAliasOpenApiMeta` constrains it
+// in the one branch that relies on it. Typed explicitly: not every tsconfig loads zod-openapi's meta types.
+const documentAsAnyValue: ZodOpenApiOverrideMeta = ({ jsonSchema }) => {
+  delete jsonSchema.anyOf;
+  delete jsonSchema.type;
+  delete jsonSchema.minLength;
+};
 
 /**
  * The `workspaceId` field of a v2 request body and its deprecated `environmentId` alias. Each is optional
@@ -21,23 +30,12 @@ export const workspaceIdOrAliasFields = {
     .describe(
       "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
     ),
-  environmentId: z
-    .string()
-    .min(1)
-    .nullish()
-    .catch(undefined)
-    .meta({
-      deprecated: true,
-      description:
-        "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present. Any value is accepted beside a workspaceId and ignored; sent alone, it must be a non-empty string.",
-      // Documented as any value, as the server treats it; `workspaceIdOrAliasOpenApiMeta` constrains it in
-      // the one branch that relies on it.
-      override: ({ jsonSchema }) => {
-        delete jsonSchema.anyOf;
-        delete jsonSchema.type;
-        delete jsonSchema.minLength;
-      },
-    }),
+  environmentId: z.string().min(1).nullish().catch(undefined).meta({
+    deprecated: true,
+    description:
+      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present. Any value is accepted beside a workspaceId and ignored; sent alone, it must be a non-empty string.",
+    override: documentAsAnyValue,
+  }),
 };
 
 /** Rejects a body that names neither `workspaceId` nor its `environmentId` alias. */
