@@ -228,7 +228,7 @@
     "saml_connection_error": "Valami probléma történt. A további részletekért nézze meg az alkalmazás konzolját.",
     "signup": {
       "captcha_failed": "A captcha sikertelen",
-      "company_email_required": "Regisztráljon a vállalati e-mail-címével.",
+      "email_domain_not_allowed": "Ezzel az e-mail-tartománnyal nem lehetséges a regisztráció. Amennyiben megítélése szerint ez tévedés, kérjük, szíveskedjen felvenni a kapcsolatot a Formbricks ügyfélszolgálatával.",
       "have_an_account": "Van fiókja?",
       "log_in": "Bejelentkezés",
       "password_requirements": "Jelszókövetelmények",
