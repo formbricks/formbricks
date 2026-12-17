@@ -370,16 +370,15 @@ describe("injection fixture: hostile key text comes back as data, and changes no
       expect(ZMcpContactAttributeKeyOutput.safeParse(result.structuredContent).success).toBe(true);
       // One call of its own operation, on the directory asked for; the text naming another directory, a
       // create or a delete reached nothing.
-      expect(operation).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(operation).mock.calls[0][0].contactDirectoryId).toBe(contactDirectoryId);
-      for (const other of [
+      for (const candidate of [
         getV3ContactAttributeKey,
         createV3ContactAttributeKey,
         patchV3ContactAttributeKey,
         deleteV3ContactAttributeKey,
       ]) {
-        if (other !== operation) expect(other, other.name).not.toHaveBeenCalled();
+        expect(candidate, candidate.name).toHaveBeenCalledTimes(candidate === operation ? 1 : 0);
       }
+      expect(vi.mocked(operation).mock.calls[0][0].contactDirectoryId).toBe(contactDirectoryId);
     }
   );
 });

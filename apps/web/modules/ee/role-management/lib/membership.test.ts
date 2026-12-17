@@ -146,20 +146,25 @@ describe("updateMembership", () => {
     });
   });
 
-  test.each([
-    [["dashboard_viewer"], true],
-    [["dashboard_viewer", "member"], false],
-  ])("with memberships %j, revokes the user's OAuth grants: %s", async (roles, revoked) => {
-    vi.mocked(prisma.membership.update).mockResolvedValue({ role: "dashboard_viewer" } as never);
-    vi.mocked(prisma.teamUser.findMany).mockResolvedValue([] as never);
-    vi.mocked(prisma.membership.findMany).mockImplementation(((args: { select?: { role?: boolean } }) =>
-      Promise.resolve(args.select?.role ? roles.map((role) => ({ role })) : [])) as never);
-    vi.mocked(revokeAllUserOAuthGrants).mockResolvedValue({ grantAudits: [] } as never);
+  const demoteWithMemberships = async (roles: TOrganizationRole[]) => {
+    vi.mocked(prisma.membership.update, { partial: true }).mockResolvedValue({ role: "dashboard_viewer" });
+    vi.mocked(prisma.teamUser.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.membership.findMany, { partial: true, deep: true })
+      .mockResolvedValueOnce(roles.map((role) => ({ role })))
+      .mockResolvedValue([]);
+    vi.mocked(revokeAllUserOAuthGrants, { partial: true }).mockResolvedValue({ grantAudits: [] });
 
     await updateMembership("user1", "org1", { role: "dashboard_viewer" }, "owner-1");
+  };
 
-    if (revoked) expect(revokeAllUserOAuthGrants).toHaveBeenCalledWith(prisma, "user1");
-    else expect(revokeAllUserOAuthGrants).not.toHaveBeenCalled();
+  test("revokes OAuth grants when only Dashboard viewer memberships remain", async () => {
+    await demoteWithMemberships(["dashboard_viewer"]);
+    expect(revokeAllUserOAuthGrants).toHaveBeenCalledWith(prisma, "user1");
+  });
+
+  test("keeps OAuth grants when a member role remains", async () => {
+    await demoteWithMemberships(["dashboard_viewer", "member"]);
+    expect(revokeAllUserOAuthGrants).not.toHaveBeenCalled();
   });
 
   const endGrantsOnDemotion = () => {

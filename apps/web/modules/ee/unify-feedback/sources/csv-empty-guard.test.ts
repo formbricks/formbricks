@@ -30,9 +30,7 @@ describe("createFeedbackCSVDataSchema — header-only CSV guard (ENG-1799)", () 
     // safeParse must resolve to a failure (not throw) with the friendly message.
     const result = createFeedbackCSVDataSchema(t).safeParse(records);
     expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]?.message).toBe("workspace.unify.csv_at_least_one_row");
-    }
+    expect(result.error?.issues[0]?.message).toBe("workspace.unify.csv_at_least_one_row");
   });
 
   test("a valid single-row CSV still passes (guard does not over-reject)", () => {
