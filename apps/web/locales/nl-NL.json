@@ -2938,7 +2938,7 @@
       "last_opener_warning": "“{survey}” is een live app-enquête zonder eigen acties, en deze creative is de laatste die de enquête opent. Na deze wijziging wordt de enquête nergens meer getoond totdat een creative of een actie hem weer opent.",
       "new_creative": "Nieuwe creative",
       "new_creative_description": "Kies wat bezoekers op je site te zien krijgen.",
-      "opens_inside_popup": "in de pop-up",
+      "opens_held_survey": "In pop-up: {name}",
       "popup": {
         "accessible_name": "Naam voor schermlezers",
         "accessible_name_help": "Schermlezers kondigen de pop-up aan met deze naam. Voeg je een kop toe, dan wordt die als naam voor de pop-up gebruikt.",
@@ -3054,7 +3054,7 @@
         "click_rate": "Klikpercentage",
         "click_rate_hint": "Klikken gedeeld door vertoningen",
         "clicks_tooltip": "Klikken of tikken die openden wat de creative opent. Een banner sluiten telt niet als klik.",
-        "clicks_tooltip_popup_button": "Klikken op de knop die de bijbehorende inhoud openden. Sluiten telt niet als klik.",
+        "clicks_tooltip_popup_button": "Klikken op de knop. Het sluiten van de pop-up telt niet als klik.",
         "clicks_tooltip_popup_none": "Er is geen enquête of knop, dus er worden geen klikken geteld.",
         "clicks_tooltip_popup_survey": "Bezoekers die hun eerste antwoorden op de enquête hebben verstuurd. Op Start drukken op een welkomstkaart telt niet als klik.",
         "daily_totals": "Dagtotalen",
@@ -3103,7 +3103,7 @@
         "pause_button": "Enquête pauzeren",
         "pause_intro": "Deze creatives openen of tonen deze enquête. De creatives die op je site worden getoond, worden weergegeven als Gepauzeerd totdat je de enquête hervat:",
         "pause_title": "Deze enquête pauzeren?",
-        "pin_locked": "Er zijn creatives die deze enquête openen, dus je kunt er geen pincode voor instellen. Verwijder die eerst: {creatives}",
+        "pin_locked": "Advertentiemateriaal opent of toont deze enquête, dus je kunt er geen pincode voor instellen. Verwijder eerst dit advertentiemateriaal: {creatives}",
         "recontact_creatives_and_actions": "Een creative opent deze enquête ook: die wordt bij elke klik getoond. Deze instellingen gelden alleen voor automatische pop-ups.",
         "recontact_creatives_only": "Geopend door een creative: die wordt bij elke klik getoond. Deze instellingen gelden alleen voor automatische pop-ups.",
         "recontact_shown_by_popup": "Een pop-up toont deze enquête en volgt deze instellingen. Feedbackknoppen en banners negeren deze instellingen en openen de enquête bij elke klik.",
@@ -3111,7 +3111,7 @@
         "resume_intro": "Deze creatives openen of tonen deze enquête. De creatives die samen met de enquête zijn gepauzeerd, worden weer getoond:",
         "resume_title": "Deze enquête hervatten?",
         "shown_in": "Getoond in: {creative}",
-        "single_use_locked": "Er zijn creatives die deze enquête openen, dus je kunt er geen eenmalige links voor gebruiken. Verwijder die eerst: {creatives}"
+        "single_use_locked": "Advertentiemateriaal opent of toont deze enquête, dus je kunt er geen eenmalige links voor gebruiken. Verwijder eerst dit advertentiemateriaal: {creatives}"
       },
       "toast_archived": "{name} is gearchiveerd",
       "toast_deleted": "Creative verwijderd",

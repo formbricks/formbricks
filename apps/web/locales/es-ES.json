@@ -2938,7 +2938,7 @@
       "last_opener_warning": "«{survey}» es una encuesta de aplicación activa sin acciones propias, y este creativo es el último que la abre. Después de este cambio no se mostrará en ningún sitio hasta que un creativo o una acción vuelva a abrirla.",
       "new_creative": "Nuevo creativo",
       "new_creative_description": "Elige lo que verán los visitantes en tu sitio.",
-      "opens_inside_popup": "dentro de la ventana emergente",
+      "opens_held_survey": "En la ventana emergente: {name}",
       "popup": {
         "accessible_name": "Nombre para lectores de pantalla",
         "accessible_name_help": "Los lectores de pantalla anuncian la ventana emergente con este nombre. Si añades un titular, se usará como nombre de la ventana emergente.",
@@ -3054,7 +3054,7 @@
         "click_rate": "Tasa de clics",
         "click_rate_hint": "Clics divididos entre impresiones",
         "clicks_tooltip": "Pulsaciones que abrieron lo que debe abrir. Cerrar un banner no cuenta como clic.",
-        "clicks_tooltip_popup_button": "Pulsaciones en su botón que abrieron su contenido de destino. Cerrarla no cuenta como un clic.",
+        "clicks_tooltip_popup_button": "Pulsaciones en su botón. Cerrarla no cuenta como un clic.",
         "clicks_tooltip_popup_none": "No tiene encuesta ni botón, así que no registra clics.",
         "clicks_tooltip_popup_survey": "Visitantes que enviaron sus primeras respuestas a la encuesta. Pulsar Empezar en una tarjeta de bienvenida no cuenta como un clic.",
         "daily_totals": "Totales diarios",
@@ -3103,7 +3103,7 @@
         "pause_button": "Pausar encuesta",
         "pause_intro": "Estas creatividades abren o muestran esta encuesta. Las que se muestran en tu sitio aparecerán como pausadas hasta que reanudes la encuesta:",
         "pause_title": "¿Pausar esta encuesta?",
-        "pin_locked": "Hay creativos que abren esta encuesta, por lo que no puede tener un PIN. Elimínalos primero: {creatives}",
+        "pin_locked": "Hay creatividades que abren o muestran esta encuesta, por lo que no puede tener un PIN. Elimínalas primero: {creatives}",
         "recontact_creatives_and_actions": "Un creativo también abre esta encuesta: se muestra en cada clic. Estos ajustes solo se aplican a las ventanas emergentes automáticas.",
         "recontact_creatives_only": "Abierta por un creativo: se muestra en cada clic. Estos ajustes solo se aplican a las ventanas emergentes automáticas.",
         "recontact_shown_by_popup": "Una ventana emergente muestra esta encuesta y sigue esta configuración. Los botones de opinión y los banners ignoran esta configuración y abren la encuesta con cada clic.",
@@ -3111,7 +3111,7 @@
         "resume_intro": "Estas creatividades abren o muestran esta encuesta. Las que se pausaron junto con ella volverán a mostrarse:",
         "resume_title": "¿Reanudar esta encuesta?",
         "shown_in": "Se muestra en: {creative}",
-        "single_use_locked": "Hay creativos que abren esta encuesta, por lo que no puede usar enlaces de un solo uso. Elimínalos primero: {creatives}"
+        "single_use_locked": "Hay creatividades que abren o muestran esta encuesta, por lo que no puede usar enlaces de un solo uso. Elimínalas primero: {creatives}"
       },
       "toast_archived": "{name} está archivado",
       "toast_deleted": "Creativo eliminado",

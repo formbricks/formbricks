@@ -79,67 +79,56 @@ describe("updateSurvey with creatives opening the survey", () => {
     await updateSurvey(updateSurveyInput);
 
     expect(prisma.creative.findMany).not.toHaveBeenCalled();
-    expect(lockSurveyVisibility).not.toHaveBeenCalled();
     expect(prisma.survey.update).toHaveBeenCalledTimes(2);
   });
 });
 
 describe("updateSurvey turning an Intercept survey into a Link survey", () => {
-  const holdingPopup = {
-    id: "clpopup12345678901234567890",
-    name: "Spring sale",
-    content: { sections: [{ id: "s1", items: [{ id: "i1", type: "survey" }] }] },
-  };
-  const buttonPopup = {
-    id: "clpopup22345678901234567890",
-    name: "Newsletter",
-    content: { sections: [{ id: "s1", items: [{ id: "i1", type: "button", label: { "en-US": "Go" } }] }] },
-  };
+  // `findPopupsShowingSurvey` filters on the stored content in SQL: only Pop-ups with a Survey item come back.
+  const popup = { id: "clpopup12345678901234567890", name: "Spring sale" };
+  const storedType = (type: "app" | "link") =>
+    vi.mocked(prisma.survey.findFirst, { partial: true }).mockResolvedValue({ type });
 
-  test("refuses while a Pop-up shows the survey, naming that Pop-up only, and writes nothing", async () => {
+  test("refuses while a Pop-up shows the survey, naming it, and writes nothing", async () => {
     stored({ type: "app" });
-    vi.mocked(prisma.creative.findMany).mockResolvedValue([holdingPopup, buttonPopup] as never);
+    storedType("app");
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([popup]);
 
     const refusal = await updateSurvey(updateSurveyInput).catch((error: unknown) => error);
 
     expect(refusal).toBeInstanceOf(SurveyLinkedCreativesError);
-    expect(refusal).toMatchObject({
-      statusCode: 409,
-      blockedChange: "linkType",
-      creatives: [{ id: holdingPopup.id, name: "Spring sale" }],
-    });
+    expect(refusal).toMatchObject({ statusCode: 409, blockedChange: "linkType", creatives: [popup] });
     expect((refusal as Error).message).toContain('"Spring sale"');
-    expect(prisma.creative.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ surveyId: mockSurveyOutput.id, archivedAt: null, type: "popup" }),
-      })
-    );
     expect(prisma.survey.update).not.toHaveBeenCalled();
   });
 
-  test("re-checks under the lock a creative link takes", async () => {
-    stored({ type: "app" });
-    vi.mocked(prisma.creative.findMany)
-      .mockResolvedValueOnce([] as never)
-      .mockResolvedValueOnce([holdingPopup] as never);
+  test("decides under the lock on the stored type, so a survey turned Intercept meanwhile still refuses", async () => {
+    // Read as a link survey before the transaction; stored as an Intercept survey a Pop-up shows by then.
+    stored({ type: "link" });
+    storedType("app");
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([popup]);
 
     await expect(updateSurvey(updateSurveyInput)).rejects.toBeInstanceOf(SurveyLinkedCreativesError);
     expect(lockSurveyVisibility).toHaveBeenCalledWith(prisma, mockSurveyOutput.id);
     expect(prisma.survey.update).not.toHaveBeenCalled();
   });
 
-  test("goes through when only a Pop-up's Button opens the survey", async () => {
+  test("goes through when no Pop-up shows the survey", async () => {
     stored({ type: "app" });
-    vi.mocked(prisma.creative.findMany).mockResolvedValue([buttonPopup] as never);
+    storedType("app");
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
 
     await updateSurvey(updateSurveyInput);
 
     expect(prisma.survey.update).toHaveBeenCalled();
   });
 
-  test("looks nothing up for a save that keeps the survey's type", async () => {
+  test("looks no Pop-up up for a link survey that stays one", async () => {
+    storedType("link");
+
     await updateSurvey(updateSurveyInput);
 
-    expect(prisma.creative.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(prisma.survey.update).toHaveBeenCalled();
   });
 });

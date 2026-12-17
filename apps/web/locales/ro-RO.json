@@ -2938,7 +2938,7 @@
       "last_opener_warning": "„{survey}” este un chestionar activ de aplicație, fără acțiuni proprii, iar acest creativ este ultimul care îl deschide. După această modificare, nu va mai apărea nicăieri până când un creativ sau o acțiune îl va deschide din nou.",
       "new_creative": "Creativ nou",
       "new_creative_description": "Alege ce vor vedea vizitatorii pe site-ul tău.",
-      "opens_inside_popup": "în fereastra pop-up",
+      "opens_held_survey": "În fereastra pop-up: {name}",
       "popup": {
         "accessible_name": "Nume pentru cititoarele de ecran",
         "accessible_name_help": "Cititoarele de ecran anunță fereastra pop-up folosind acest nume. Dacă adaugi un titlu, acesta va fi folosit în locul numelui.",
@@ -3054,7 +3054,7 @@
         "click_rate": "Rata de clic",
         "click_rate_hint": "Clicuri împărțite la impresii",
         "clicks_tooltip": "Apăsări care au deschis ceea ce deschide creativul. Închiderea unui banner nu este un clic.",
-        "clicks_tooltip_popup_button": "Apăsări pe butonul său care au deschis conținutul asociat. Închiderea ferestrei nu este considerată un clic.",
+        "clicks_tooltip_popup_button": "Apăsări pe butonul său. Închiderea ferestrei nu se consideră clic.",
         "clicks_tooltip_popup_none": "Nu conține niciun chestionar sau buton, așa că nu înregistrează clicuri.",
         "clicks_tooltip_popup_survey": "Vizitatori care au trimis primele răspunsuri la chestionarul din fereastră. Apăsarea butonului Începe de pe un card de bun venit nu este considerată un clic.",
         "daily_totals": "Totaluri zilnice",
@@ -3103,7 +3103,7 @@
         "pause_button": "Pune sondajul pe pauză",
         "pause_intro": "Aceste materiale creative deschid sau afișează acest chestionar. Cele afișate pe site-ul tău vor apărea cu starea „În pauză” până când reactivezi chestionarul:",
         "pause_title": "Pui acest sondaj pe pauză?",
-        "pin_locked": "Materialele creative deschid acest sondaj, deci nu poate avea PIN. Șterge-le mai întâi: {creatives}",
+        "pin_locked": "Unele materiale publicitare deschid sau afișează acest sondaj, așa că nu poate avea un PIN. Șterge-le mai întâi: {creatives}",
         "recontact_creatives_and_actions": "Un material creativ deschide, de asemenea, acest sondaj: se afișează la fiecare clic. Aceste setări se aplică doar ferestrelor pop-up automate.",
         "recontact_creatives_only": "Deschis de un material creativ: se afișează la fiecare clic. Aceste setări se aplică doar ferestrelor pop-up automate.",
         "recontact_shown_by_popup": "O fereastră pop-up afișează acest chestionar și respectă aceste setări. Butoanele de feedback și bannerele ignoră aceste setări și îl deschid la fiecare clic.",
@@ -3111,7 +3111,7 @@
         "resume_intro": "Aceste materiale creative deschid sau afișează acest chestionar. Cele puse în pauză odată cu el vor fi afișate din nou:",
         "resume_title": "Reiei acest sondaj?",
         "shown_in": "Afișat în: {creative}",
-        "single_use_locked": "Materialele creative deschid acest sondaj, deci nu poate folosi linkuri de unică folosință. Șterge-le mai întâi: {creatives}"
+        "single_use_locked": "Unele materiale publicitare deschid sau afișează acest sondaj, așa că nu poate folosi linkuri de unică folosință. Șterge-le mai întâi: {creatives}"
       },
       "toast_archived": "{name} este arhivat",
       "toast_deleted": "Materialul creativ a fost șters",

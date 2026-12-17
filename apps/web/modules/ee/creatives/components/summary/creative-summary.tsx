@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import {
   CalendarClockIcon,
   ClockIcon,
@@ -23,7 +22,6 @@ import { PageHeader } from "@/modules/ui/components/page-header";
 import { useCreativeResource } from "../../hooks/use-creative-editor";
 import { useCreativeStatusChange } from "../../hooks/use-creative-status-change";
 import { useCreativeStats } from "../../hooks/use-creative-summary";
-import { heldSurveyNameQuery } from "../../lib/destination-survey-api";
 import type { TCreativeResource } from "../../lib/editor-form";
 import { getCreativeOpens } from "../../lib/list-opens";
 import { getCreativeEditPath } from "../../lib/paths";
@@ -42,18 +40,14 @@ const SCHEDULE_OPTIONS: Intl.DateTimeFormatOptions = { dateStyle: "medium", time
 const HeldSurveyFact = ({
   workspaceId,
   surveyId,
-  initialName,
-}: Readonly<{ workspaceId: string; surveyId: string; initialName: string | null }>) => {
+  surveyName,
+}: Readonly<{ workspaceId: string; surveyId: string; surveyName: string | null }>) => {
   const { t } = useTranslation();
-  const { data: name } = useQuery({
-    ...heldSurveyNameQuery(surveyId),
-    ...(initialName === null ? {} : { initialData: initialName }),
-  });
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <MessageCircleIcon className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
       <span className="truncate">
-        {t("workspace.creatives.summary.shows_survey", { name: name ?? t("common.survey") })}
+        {t("workspace.creatives.summary.shows_survey", { name: surveyName ?? t("common.survey") })}
       </span>
       <Link
         href={`/workspaces/${workspaceId}/surveys/${surveyId}/responses`}
@@ -68,12 +62,7 @@ const HeldSurveyFact = ({
 const CreativeFacts = ({
   workspaceId,
   creative,
-  heldSurvey,
-}: Readonly<{
-  workspaceId: string;
-  creative: TCreativeResource;
-  heldSurvey: Readonly<{ id: string; name: string }> | null;
-}>) => {
+}: Readonly<{ workspaceId: string; creative: TCreativeResource }>) => {
   const { t, i18n } = useTranslation();
   const locale = getUiLocale(i18n);
   const { destination, schedule } = creative;
@@ -83,11 +72,7 @@ const CreativeFacts = ({
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pb-4 text-sm text-slate-600">
       {opens.kind === "heldSurvey" && (
-        <HeldSurveyFact
-          workspaceId={workspaceId}
-          surveyId={opens.surveyId}
-          initialName={heldSurvey?.id === opens.surveyId ? heldSurvey.name : null}
-        />
+        <HeldSurveyFact workspaceId={workspaceId} surveyId={opens.surveyId} surveyName={opens.surveyName} />
       )}
       {destination?.type === "survey" && (
         <span className="inline-flex items-center gap-1.5">
@@ -116,15 +101,12 @@ const CreativeFacts = ({
 interface CreativeSummaryProps {
   workspaceId: string;
   initialCreative: TCreativeResource;
-  /** The survey a Pop-up holds, as read on the server: the creative resource carries its id only. */
-  heldSurvey?: Readonly<{ id: string; name: string }> | null;
   isReadOnly: boolean;
 }
 
 export const CreativeSummary = ({
   workspaceId,
   initialCreative,
-  heldSurvey = null,
   isReadOnly,
 }: Readonly<CreativeSummaryProps>) => {
   const { t } = useTranslation();
@@ -213,7 +195,7 @@ export const CreativeSummary = ({
             />
           </div>
         }>
-        <CreativeFacts workspaceId={workspaceId} creative={creative} heldSurvey={heldSurvey} />
+        <CreativeFacts workspaceId={workspaceId} creative={creative} />
       </PageHeader>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

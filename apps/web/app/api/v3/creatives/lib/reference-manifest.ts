@@ -105,6 +105,9 @@ export const V3_CREATIVE_BODY_FIELDS: Readonly<Record<string, TV3CreativeReferen
     resolvedAgainst:
       "service.assertCreativeReferences: lockDestinationSurvey scoped by { id, workspaceId }, then getHeldSurveyIssue",
   },
+  "content.sections[].items[].surveyName": none(
+    "server-owned: accepted and ignored (popup.ts toStoredPopupContent drops it); the response names Creative.surveyId's survey"
+  ),
   "content.sections[].items[].label{}": localeKeys,
   styling: presentation,
   "styling.brandKitId": {

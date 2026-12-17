@@ -1,9 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import type { TFunction } from "i18next";
-import { AppWindowIcon, LinkIcon, MessageCircleIcon, PanelTopIcon } from "lucide-react";
+import { LinkIcon, MessageCircleIcon, PanelTopIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
@@ -18,7 +17,6 @@ import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
 import { useActiveCreatives, useCreativesList } from "../hooks/use-creatives-list";
-import { heldSurveyNameQuery } from "../lib/destination-survey-api";
 import { getLinkTargetLabel } from "../lib/link-target";
 import type { TCreativeListItem } from "../lib/list-api";
 import {
@@ -35,7 +33,7 @@ import { getCreativeOpens } from "../lib/list-opens";
 import { findCreativeOverlaps } from "../lib/overlap";
 import { getCreativeEditPath, getCreativeSummaryPath } from "../lib/paths";
 import { getUiLocale } from "../lib/ui-locale";
-import { CreativeTypeIcon } from "./creative-icons";
+import { CREATIVE_TYPE_ICONS, CreativeTypeIcon } from "./creative-icons";
 import { CreativeListActions } from "./creative-list-actions";
 import { CreativeRowWarnings } from "./creative-row-warnings";
 import { CreativeStatusPill } from "./creative-status-pill";
@@ -46,21 +44,16 @@ const CREATIVE_COLUMN_IDS = ["name", "status", "opens", "createdAt", "updatedAt"
 const NO_CREATIVES: TCreativeListItem[] = [];
 
 /**
- * The survey a Pop-up holds, then a hint that it runs inside the Pop-up. One line that truncates from
- * the end, so the name stays readable in a narrow column; the full text is in the title.
+ * The survey a Pop-up holds, said first that it runs inside the Pop-up ("In Pop-up: <survey>"), so the
+ * cell still reads right when the narrow column cuts its end off; the full text is in the title.
  */
-const HeldSurveyOpens = ({ surveyId }: Readonly<{ surveyId: string }>) => {
+const HeldSurveyOpens = ({ surveyName }: Readonly<{ surveyName: string | null }>) => {
   const { t } = useTranslation();
-  const { data: name } = useQuery(heldSurveyNameQuery(surveyId));
-  const surveyName = name ?? t("common.survey");
-  const hint = t("workspace.creatives.opens_inside_popup");
+  const text = t("workspace.creatives.opens_held_survey", { name: surveyName ?? t("common.survey") });
   return (
-    <span className="flex min-w-0 items-center gap-1.5" title={`${surveyName} · ${hint}`}>
+    <span className="flex min-w-0 items-center gap-1.5" title={text}>
       <MessageCircleIcon className="size-4 shrink-0" />
-      <span className="truncate">
-        {surveyName}
-        <span className="text-slate-400"> · {hint}</span>
-      </span>
+      <span className="truncate">{text}</span>
     </span>
   );
 };
@@ -70,8 +63,8 @@ const OpensCell = ({ creative }: Readonly<{ creative: TCreativeListItem }>) => {
   const { t } = useTranslation();
   const opens = getCreativeOpens(creative);
   if (opens.kind === "none") return <span className="text-slate-400">—</span>;
-  if (opens.kind === "heldSurvey") return <HeldSurveyOpens surveyId={opens.surveyId} />;
-  const Icon = { link: LinkIcon, survey: MessageCircleIcon, popup: AppWindowIcon }[opens.kind];
+  if (opens.kind === "heldSurvey") return <HeldSurveyOpens surveyName={opens.surveyName} />;
+  const Icon = { link: LinkIcon, survey: MessageCircleIcon, popup: CREATIVE_TYPE_ICONS.popup }[opens.kind];
   let text: string;
   if (opens.kind === "link") text = `${t("common.link")} · ${getLinkTargetLabel(opens.url)}`;
   else if (opens.kind === "survey") text = opens.surveyName;

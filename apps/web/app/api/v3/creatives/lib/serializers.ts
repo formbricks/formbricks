@@ -12,7 +12,11 @@ import {
   getCreativeDeliveryGap,
   getCreativeDisplayState,
 } from "@/modules/ee/creatives/lib/display-status";
-import { getPopupHeldSurveyId, storedPopupHasItem } from "@/modules/ee/creatives/lib/popup";
+import {
+  getPopupHeldSurveyId,
+  storedPopupHasItem,
+  withPopupSurveyName,
+} from "@/modules/ee/creatives/lib/popup";
 import { getLinkedSurveyIssue, toCreativeState } from "@/modules/ee/creatives/lib/record";
 import type { TCreativeRecord, TDestinationPopupFacts } from "@/modules/ee/creatives/lib/repository";
 
@@ -134,5 +138,7 @@ export const serializeV3Creative = (record: TCreativeRecord, now: Date): TV3Crea
   if (state.type === "banner") {
     return { ...base, type: "banner", content: state.content, styling: state.styling };
   }
-  return { ...base, type: "popup", content: state.content, styling: state.styling };
+  // A Pop-up holds its survey in `Creative.surveyId`, so the row's survey is the one its Survey item names.
+  const content = withPopupSurveyName(state.content, record.survey?.name ?? null);
+  return { ...base, type: "popup", content, styling: state.styling };
 };

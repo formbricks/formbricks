@@ -1,6 +1,6 @@
 "use client";
 
-import { LinkIcon, MonitorIcon, SendIcon } from "lucide-react";
+import { LinkIcon, LockIcon, MonitorIcon, SendIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TSegment } from "@formbricks/types/segment";
@@ -14,6 +14,7 @@ import { Badge } from "@/modules/ui/components/badge";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { Label } from "@/modules/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@/modules/ui/components/radio-group";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface HowToSendCardProps {
   readonly localSurvey: TSurvey;
@@ -42,6 +43,9 @@ export const HowToSendCard = ({
   const setAsideShowConditions = useRef<TShowConditions>(null);
 
   const isLinkLocked = localSurvey.type === "app" && popupsShowingSurvey.length > 0;
+  const lockedReason = t("workspace.creatives.survey_side.link_type_locked", {
+    creatives: joinCreativeNames(popupsShowingSurvey),
+  });
 
   const setSurveyType = (type: TSurveyType) => {
     if (type === "link" && isLinkLocked) return;
@@ -136,15 +140,6 @@ export const HowToSendCard = ({
             </AlertDescription>
           </Alert>
         )}
-        {isLinkLocked && (
-          <Alert variant="info" alertRole="status">
-            <AlertDescription>
-              {t("workspace.creatives.survey_side.link_type_locked", {
-                creatives: joinCreativeNames(popupsShowingSurvey),
-              })}
-            </AlertDescription>
-          </Alert>
-        )}
         <RadioGroup
           defaultValue="app"
           value={localSurvey.type}
@@ -153,68 +148,81 @@ export const HowToSendCard = ({
           {options
             .filter((option) => !option.hide)
             .map((option) => (
-              <Label
+              // A locked option stays in place with a lock icon; its reason is the tooltip, which a
+              // keyboard reaches too (the disabled radio itself can't take focus).
+              <TooltipRenderer
                 key={option.id}
-                htmlFor={option.id}
-                className={cn(
-                  "flex w-full items-center rounded-lg border bg-slate-50 p-4",
-                  (option.comingSoon || option.disabled) &&
-                    "cursor-not-allowed border-slate-200 bg-slate-50/50",
-                  !option.comingSoon &&
-                    !option.disabled &&
-                    (option.id === localSurvey.type
-                      ? "cursor-pointer border-brand-dark bg-slate-50"
-                      : "cursor-pointer bg-slate-50")
-                )}
-                id={`howToSendCardOption-${option.id}`}>
-                <RadioGroupItem
-                  value={option.id}
-                  id={option.id}
-                  className="mx-5 disabled:border-slate-400 aria-checked:border-2 aria-checked:border-brand-dark"
-                  disabled={option.comingSoon || option.disabled}
-                />
-                <div className="inline-flex items-center">
-                  <option.icon className="mr-4 size-8 text-slate-500" />
-                  <div>
-                    <div className="inline-flex items-center">
-                      <p
-                        className={cn(
-                          "font-semibold",
-                          option.comingSoon || option.disabled ? "text-slate-500" : "text-slate-800"
-                        )}>
-                        {option.name}
-                      </p>
-                      {option.comingSoon && (
-                        <Badge
-                          size="normal"
-                          type="success"
-                          className="ml-2"
-                          text={t("workspace.settings.enterprise.coming_soon")}
-                        />
+                shouldRender={option.disabled}
+                tooltipContent={lockedReason}
+                focusableTrigger
+                triggerClass="block w-full rounded-lg focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden">
+                <Label
+                  htmlFor={option.id}
+                  className={cn(
+                    "flex w-full items-center rounded-lg border bg-slate-50 p-4",
+                    (option.comingSoon || option.disabled) &&
+                      "cursor-not-allowed border-slate-200 bg-slate-50/50",
+                    !option.comingSoon &&
+                      !option.disabled &&
+                      (option.id === localSurvey.type
+                        ? "cursor-pointer border-brand-dark bg-slate-50"
+                        : "cursor-pointer bg-slate-50")
+                  )}
+                  id={`howToSendCardOption-${option.id}`}>
+                  <RadioGroupItem
+                    value={option.id}
+                    id={option.id}
+                    className="mx-5 disabled:border-slate-400 aria-checked:border-2 aria-checked:border-brand-dark"
+                    disabled={option.comingSoon || option.disabled}
+                  />
+                  <div className="inline-flex items-center">
+                    <option.icon className="mr-4 size-8 text-slate-500" />
+                    <div>
+                      <div className="inline-flex items-center">
+                        <p
+                          className={cn(
+                            "font-semibold",
+                            option.comingSoon || option.disabled ? "text-slate-500" : "text-slate-800"
+                          )}>
+                          {option.name}
+                        </p>
+                        {option.disabled && (
+                          <LockIcon className="ml-2 size-4 text-slate-500" aria-label={lockedReason} />
+                        )}
+                        {option.comingSoon && (
+                          <Badge
+                            size="normal"
+                            type="success"
+                            className="ml-2"
+                            text={t("workspace.settings.enterprise.coming_soon")}
+                          />
+                        )}
+                      </div>
+                      <p className="mt-2 text-xs font-normal text-slate-600">{option.description}</p>
+                      {localSurvey.type === option.id && option.alert && (
+                        <Alert variant="warning" className="mt-2">
+                          <AlertTitle>
+                            {t("workspace.surveys.edit.formbricks_sdk_is_not_connected")}
+                          </AlertTitle>
+                          <AlertDescription>
+                            {t("workspace.surveys.edit.connect_formbricks_and_launch_surveys")}
+                          </AlertDescription>
+                          <AlertButton
+                            onClick={() =>
+                              window.open(
+                                `${workspaceBasePath}/settings/workspace/app-connection`,
+                                "_blank",
+                                "noopener,noreferrer"
+                              )
+                            }>
+                            {t("common.set_up_formbricks_sdk")}
+                          </AlertButton>
+                        </Alert>
                       )}
                     </div>
-                    <p className="mt-2 text-xs font-normal text-slate-600">{option.description}</p>
-                    {localSurvey.type === option.id && option.alert && (
-                      <Alert variant="warning" className="mt-2">
-                        <AlertTitle>{t("workspace.surveys.edit.formbricks_sdk_is_not_connected")}</AlertTitle>
-                        <AlertDescription>
-                          {t("workspace.surveys.edit.connect_formbricks_and_launch_surveys")}
-                        </AlertDescription>
-                        <AlertButton
-                          onClick={() =>
-                            window.open(
-                              `${workspaceBasePath}/settings/workspace/app-connection`,
-                              "_blank",
-                              "noopener,noreferrer"
-                            )
-                          }>
-                          {t("common.set_up_formbricks_sdk")}
-                        </AlertButton>
-                      </Alert>
-                    )}
                   </div>
-                </div>
-              </Label>
+                </Label>
+              </TooltipRenderer>
             ))}
         </RadioGroup>
       </div>

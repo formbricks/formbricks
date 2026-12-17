@@ -19,7 +19,6 @@ import { CreativeEditor } from "./components/editor/creative-editor";
 import { CreativeSummary } from "./components/summary/creative-summary";
 import { authorizeCreativePage } from "./lib/authorization";
 import { toLinkedSurveyOption } from "./lib/destination-options";
-import { storedPopupHasItem } from "./lib/popup";
 import { getCreativesRouteAuth } from "./lib/route-auth";
 
 // Server entry points for the Creatives routes. Each runs the Creatives route gate (the workspace auth
@@ -70,18 +69,11 @@ export const CreativeSummaryPage = async ({ params }: Readonly<{ params: TCreati
     authorizeCreativePage({ workspaceId, creativeId }),
   ]);
   if (!authorized) notFound();
-  const { record } = authorized;
-  // A Pop-up's Survey item names its survey by id only; the row read it with the creative.
-  const heldSurvey =
-    record.type === "popup" && record.survey && storedPopupHasItem(record.content, "survey")
-      ? { id: record.survey.id, name: record.survey.name }
-      : null;
 
   return (
     <CreativeSummary
       workspaceId={workspaceId}
-      initialCreative={serializeV3Creative(record, new Date())}
-      heldSurvey={heldSurvey}
+      initialCreative={serializeV3Creative(authorized.record, new Date())}
       isReadOnly={authorized.access === "read"}
     />
   );

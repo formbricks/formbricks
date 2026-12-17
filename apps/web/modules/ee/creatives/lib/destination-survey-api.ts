@@ -24,7 +24,6 @@ export const destinationSurveyKeys = {
     [...destinationSurveyKeys.all, workspaceId, "search", search, types.join(",")] as const,
   languages: (surveyId: string) => [...destinationSurveyKeys.all, "languages", surveyId] as const,
   brandKit: (surveyId: string) => [...destinationSurveyKeys.all, "brandKit", surveyId] as const,
-  name: (surveyId: string) => [...destinationSurveyKeys.all, "name", surveyId] as const,
 };
 
 /** What the On click picker offers: either survey type. A Pop-up's Survey item takes Intercept surveys only. */
@@ -154,22 +153,4 @@ export const popupPreviewSurveyQuery = (surveyId: string) =>
         { signal }
       ),
     staleTime: 30_000,
-  });
-
-/**
- * The name of a survey a Pop-up holds, for the creatives list: the creative resource names a Destination
- * survey but not a held one. Read through `GET /api/v3/surveys/{id}`, so a survey the member can't read
- * fails and the list shows no name. One read per survey, shared by every row that holds it.
- */
-export const heldSurveyNameQuery = (surveyId: string) =>
-  queryOptions({
-    queryKey: destinationSurveyKeys.name(surveyId),
-    queryFn: async ({ signal }) => {
-      const survey = await readCreativesApiData<{ name: string }>(
-        await requestCreativesApi({ resource: "surveys", path: [surveyId], signal })
-      );
-      return survey.name;
-    },
-    staleTime: 5 * 60_000,
-    retry: false,
   });

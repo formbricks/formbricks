@@ -2938,7 +2938,7 @@
       "last_opener_warning": "”{survey}” är en aktiv appenkät utan egna åtgärder, och den här kreativen är den sista som öppnar den. Efter ändringen visas den ingenstans förrän en kreativ eller en åtgärd öppnar den igen.",
       "new_creative": "Ny kreativ",
       "new_creative_description": "Välj vad besökarna ska se på din webbplats.",
-      "opens_inside_popup": "i popup-fönstret",
+      "opens_held_survey": "I popup-fönster: {name}",
       "popup": {
         "accessible_name": "Namn för skärmläsare",
         "accessible_name_help": "Skärmläsare läser upp det här namnet för popup-fönstret. Om du lägger till en rubrik används den som namn i stället.",
@@ -3054,7 +3054,7 @@
         "click_rate": "Klickfrekvens",
         "click_rate_hint": "Klick delat med visningar",
         "clicks_tooltip": "Tryck som öppnade det den ska öppna. Att stänga en banner räknas inte som ett klick.",
-        "clicks_tooltip_popup_button": "Tryck på knappen som öppnade det den är inställd att öppna. Att stänga popup-fönstret räknas inte som ett klick.",
+        "clicks_tooltip_popup_button": "Tryck på knappen. Att stänga popup-fönstret räknas inte som ett klick.",
         "clicks_tooltip_popup_none": "Det har varken enkät eller knapp, så inga klick räknas.",
         "clicks_tooltip_popup_survey": "Besökare som skickade in sina första svar på enkäten. Att trycka på Start på ett välkomstkort räknas inte som ett klick.",
         "daily_totals": "Dagliga summor",
@@ -3103,7 +3103,7 @@
         "pause_button": "Pausa enkäten",
         "pause_intro": "De här kampanjelementen öppnar eller visar den här enkäten. De som visas på din webbplats visas som pausade tills du återupptar enkäten:",
         "pause_title": "Pausa den här enkäten?",
-        "pin_locked": "Kreativa element öppnar den här enkäten, så den kan inte ha en PIN-kod. Ta bort dem först: {creatives}",
+        "pin_locked": "Annonsmaterial öppnar eller visar den här enkäten, så den kan inte ha en PIN-kod. Ta först bort följande annonsmaterial: {creatives}",
         "recontact_creatives_and_actions": "En kreativ öppnar också den här enkäten: den visas vid varje klick. De här inställningarna gäller bara för automatiska popup-fönster.",
         "recontact_creatives_only": "Öppnas av en kreativ: den visas vid varje klick. De här inställningarna gäller bara för automatiska popup-fönster.",
         "recontact_shown_by_popup": "Ett popup-fönster visar den här enkäten och följer de här inställningarna. Feedbackknappar och bannrar ignorerar inställningarna och öppnar enkäten vid varje klick.",
@@ -3111,7 +3111,7 @@
         "resume_intro": "De här kampanjelementen öppnar eller visar den här enkäten. De som pausades tillsammans med enkäten visas igen:",
         "resume_title": "Återuppta den här enkäten?",
         "shown_in": "Visas i: {creative}",
-        "single_use_locked": "Kreativa element öppnar den här enkäten, så den kan inte använda engångslänkar. Ta bort dem först: {creatives}"
+        "single_use_locked": "Annonsmaterial öppnar eller visar den här enkäten, så den kan inte använda engångslänkar. Ta först bort följande annonsmaterial: {creatives}"
       },
       "toast_archived": "{name} är arkiverad",
       "toast_deleted": "Kreativen har tagits bort",

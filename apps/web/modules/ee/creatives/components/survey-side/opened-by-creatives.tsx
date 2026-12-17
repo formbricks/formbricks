@@ -1,8 +1,9 @@
 "use client";
 
-import { AppWindowIcon, ArrowUpRightIcon, MousePointerClickIcon } from "lucide-react";
+import { ArrowUpRightIcon, MousePointerClickIcon } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
+import { CREATIVE_TYPE_ICONS } from "@/modules/ee/creatives/components/creative-icons";
 import { CreativeStatusPill } from "@/modules/ee/creatives/components/creative-status-pill";
 import { getCreativeEditPath } from "@/modules/ee/creatives/lib/paths";
 import { type TSurveyLinkedCreative, getSurveyLinkRole } from "@/modules/ee/creatives/lib/survey-side";
@@ -27,7 +28,7 @@ export const OpenedByCreatives = ({ workspaceId, creatives }: Readonly<OpenedByC
     <ul className="flex flex-col gap-2">
       {creatives.map((creative) => {
         const shows = getSurveyLinkRole(creative) === "shows";
-        const Icon = shows ? AppWindowIcon : MousePointerClickIcon;
+        const Icon = shows ? CREATIVE_TYPE_ICONS.popup : MousePointerClickIcon;
         return (
           <li
             key={creative.id}

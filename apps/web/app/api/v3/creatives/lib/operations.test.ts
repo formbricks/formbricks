@@ -1936,6 +1936,13 @@ describe("Pop-ups", () => {
     expect(stored(data.id).brandKitId).toBe(DEFAULT_KIT_ID);
   });
 
+  test("a surveyName sent back with a write is accepted and ignored", async () => {
+    const data = await created(popup(popupContent(headline(), { ...surveyItem(), surveyName: "Renamed" })));
+
+    expect(JSON.stringify(stored(data.id).content)).not.toContain("Renamed");
+    expect(data.content.sections[0].items[1]).toEqual({ ...surveyItem(), surveyName: "Site feedback" });
+  });
+
   test("the survey of a Survey item and the kit live in their columns, and read back where the API puts them", async () => {
     const data = await created(popup(popupContent(headline(), surveyItem())));
 
@@ -1946,7 +1953,9 @@ describe("Pop-ups", () => {
     expect(JSON.stringify(record.styling)).not.toContain("brandKitId");
 
     const read = (await readBody(await getV3Creative({ ...base, creativeId: data.id }))).data;
-    expect(read.content.sections[0].items[1]).toEqual(surveyItem());
+    // The read names the survey (read-only `surveyName`); the stored JSON holds neither.
+    expect(read.content.sections[0].items[1]).toEqual({ ...surveyItem(), surveyName: "Site feedback" });
+    expect(JSON.stringify(record.content)).not.toContain("Site feedback");
     expect(read.styling.brandKitId).toBe(DEFAULT_KIT_ID);
     expect(read.destination).toBeNull();
   });
@@ -2285,11 +2294,11 @@ describe("Pop-ups", () => {
 
     const copy = (await readBody(await duplicateV3Creative({ ...base, creativeId: data.id }))).data;
     expect(copy).toMatchObject({ type: "popup", status: "draft", styling: { brandKitId: DEFAULT_KIT_ID } });
-    expect(copy.content.sections[0].items[1]).toEqual(surveyItem());
+    expect(copy.content.sections[0].items[1]).toEqual({ ...surveyItem(), surveyName: "Site feedback" });
 
     expect((await archiveV3Creative({ ...base, creativeId: data.id })).status).toBe(200);
     const restored = (await readBody(await restoreV3Creative({ ...base, creativeId: data.id }))).data;
-    expect(restored.content.sections[0].items[1]).toEqual(surveyItem());
+    expect(restored.content.sections[0].items[1]).toEqual({ ...surveyItem(), surveyName: "Site feedback" });
     expect(stored(data.id).surveyId).toBe(APP_SURVEY_ID);
   });
 });

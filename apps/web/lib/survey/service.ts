@@ -103,6 +103,7 @@ import {
   assertNoLinkedCreatives,
   assertNoPopupsShowingSurvey,
   getDestinationSettingTurnedOn,
+  isStoredAsAppSurvey,
   isTurningIntoLinkSurvey,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
@@ -1517,11 +1518,12 @@ export const updateSurveyInternal = async (
       await assertNoLinkedCreatives(prisma, linkedCreativesSurvey, creativeBlockedChange);
     }
     // A Pop-up shows Intercept surveys only, so turning one it shows into a Link survey is refused (409)
-    // the same way, before the writes and again under the lock a creative write takes to link a survey.
-    const turnsIntoLinkSurvey = isTurningIntoLinkSurvey(currentSurvey, updatedSurvey);
-    if (turnsIntoLinkSurvey) {
+    // the same way: here as a fast refusal on the type read above, and decided in the transaction on the
+    // type stored under the lock a creative write takes to link a survey.
+    if (isTurningIntoLinkSurvey(currentSurvey, updatedSurvey)) {
       await assertNoPopupsShowingSurvey(prisma, linkedCreativesSurvey);
     }
+    const writesLinkSurvey = updatedSurvey.type === "link";
 
     // ENG-1939/ENG-2115: validation may only be skipped for a draft-to-draft write, so BOTH sides of
     // the transition are gated. The lenient draft schema (ZSurveyDraft) does not validate elements at
@@ -1585,13 +1587,15 @@ export const updateSurveyInternal = async (
           );
         }
 
-        if (creativeBlockedChange || turnsIntoLinkSurvey) {
+        if (creativeBlockedChange || writesLinkSurvey) {
           await lockSurveyVisibility(tx, surveyId);
         }
         if (creativeBlockedChange) {
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);
         }
-        if (turnsIntoLinkSurvey) {
+        // The type as stored now, not as read before the transaction: a save that turned the survey into an
+        // Intercept survey, and a Pop-up that linked it, may have committed since.
+        if (writesLinkSurvey && (await isStoredAsAppSurvey(tx, linkedCreativesSurvey))) {
           await assertNoPopupsShowingSurvey(tx, linkedCreativesSurvey);
         }
 

@@ -2938,7 +2938,7 @@
       "last_opener_warning": "“{survey}” é um inquérito da app ativo, sem ações próprias, e este criativo é o último que o abre. Depois desta alteração, não vai aparecer em lado nenhum até que um criativo ou uma ação o volte a abrir.",
       "new_creative": "Novo criativo",
       "new_creative_description": "Escolhe o que os visitantes vão ver no teu site.",
-      "opens_inside_popup": "dentro do pop-up",
+      "opens_held_survey": "Na janela pop-up: {name}",
       "popup": {
         "accessible_name": "Nome para leitores de ecrã",
         "accessible_name_help": "Os leitores de ecrã anunciam o Pop-up com este nome. Se adicionares um Título, será ele a dar nome ao Pop-up.",
@@ -3054,7 +3054,7 @@
         "click_rate": "Taxa de cliques",
         "click_rate_hint": "Cliques a dividir pelas impressões",
         "clicks_tooltip": "Toques que abriram aquilo que o criativo abre. Fechar um banner não conta como clique.",
-        "clicks_tooltip_popup_button": "Cliques no botão que abriram o respetivo conteúdo. Fechá-lo não conta como clique.",
+        "clicks_tooltip_popup_button": "Cliques no respetivo botão. Fechar a janela não conta como um clique.",
         "clicks_tooltip_popup_none": "Não tem inquérito nem botão, por isso não contabiliza cliques.",
         "clicks_tooltip_popup_survey": "Visitantes que enviaram as primeiras respostas ao inquérito. Premir Iniciar num cartão de boas-vindas não conta como clique.",
         "daily_totals": "Totais diários",
@@ -3103,7 +3103,7 @@
         "pause_button": "Pausar inquérito",
         "pause_intro": "Estas peças criativas abrem ou mostram este inquérito. As que aparecem no teu site serão apresentadas como Em pausa até o retomares:",
         "pause_title": "Pausar este inquérito?",
-        "pin_locked": "Há criativos que abrem este inquérito, por isso não pode ter PIN. Elimina-os primeiro: {creatives}",
+        "pin_locked": "Há criativos que abrem ou mostram este inquérito, por isso não pode ter um PIN. Elimina-os primeiro: {creatives}",
         "recontact_creatives_and_actions": "Um criativo também abre este inquérito: é apresentado a cada clique. Estas definições aplicam-se apenas a pop-ups automáticos.",
         "recontact_creatives_only": "Aberto por um criativo: é apresentado a cada clique. Estas definições aplicam-se apenas a pop-ups automáticos.",
         "recontact_shown_by_popup": "Um pop-up mostra este inquérito e segue estas definições. Os botões de opinião e os banners ignoram estas definições e abrem-no a cada clique.",
@@ -3111,7 +3111,7 @@
         "resume_intro": "Estas peças criativas abrem ou mostram este inquérito. As que ficaram em pausa juntamente com ele voltarão a aparecer:",
         "resume_title": "Retomar este inquérito?",
         "shown_in": "Apresentado em: {creative}",
-        "single_use_locked": "Há criativos que abrem este inquérito, por isso não pode usar links de uso único. Elimina-os primeiro: {creatives}"
+        "single_use_locked": "Há criativos que abrem ou mostram este inquérito, por isso não pode usar ligações de utilização única. Elimina-os primeiro: {creatives}"
       },
       "toast_archived": "{name} foi arquivado",
       "toast_deleted": "Criativo eliminado",

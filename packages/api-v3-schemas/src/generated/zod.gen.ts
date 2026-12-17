@@ -1938,6 +1938,7 @@ export const zPopupItemSurvey = z.strictObject({
   id: z.string().min(1).max(64),
   type: z.enum(["survey"]),
   surveyId: z.cuid2().nullable(),
+  surveyName: z.string().nullish(),
 });
 
 export type PopupItemSurveyZodType = z.infer<typeof zPopupItemSurvey>;

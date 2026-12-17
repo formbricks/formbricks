@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  AppWindowIcon,
+  Layers2Icon,
   type LucideIcon,
   MegaphoneIcon,
   MessageCircleIcon,
@@ -24,7 +24,8 @@ const ICON_TYPES: Record<CreativeTypeZodType, TCreativeType> = {
 export const CREATIVE_TYPE_ICONS: Record<TCreativeType, LucideIcon> = {
   feedback_button: MessageSquareIcon,
   banner: PanelTopIcon,
-  popup: AppWindowIcon,
+  // Two stacked layers: a window over the page, told apart from the Banner's bar at list size.
+  popup: Layers2Icon,
 };
 
 export const CREATIVE_CONTENT_ICONS: Record<TCreativeIcon, LucideIcon> = {

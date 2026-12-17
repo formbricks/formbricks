@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { getCreativeOpens } from "./list-opens";
 
-const surveyItem = (surveyId: string | null) => ({
+const surveyItem = (surveyId: string | null, surveyName: string | null = null) => ({
   sections: [
     {
       id: "s1",
       background: { type: "none" as const },
       contentPosition: "middle" as const,
       contentBackground: null,
-      items: [{ id: "i1", type: "survey" as const, surveyId }],
+      items: [{ id: "i1", type: "survey" as const, surveyId, surveyName }],
     },
   ],
 });
@@ -36,11 +36,10 @@ describe("getCreativeOpens", () => {
     ).toEqual({ kind: "link", url: "https://site.com" });
   });
 
-  test("a Pop-up with a Survey item shows the survey it holds", () => {
-    expect(getCreativeOpens({ type: "popup", content: surveyItem("survey_1"), destination: null })).toEqual({
-      kind: "heldSurvey",
-      surveyId: "survey_1",
-    });
+  test("a Pop-up with a Survey item shows the survey it holds, by the name the resource gives", () => {
+    expect(
+      getCreativeOpens({ type: "popup", content: surveyItem("survey_1", "Site visit"), destination: null })
+    ).toEqual({ kind: "heldSurvey", surveyId: "survey_1", surveyName: "Site visit" });
   });
 
   test("nothing when there is no Destination and no survey chosen", () => {

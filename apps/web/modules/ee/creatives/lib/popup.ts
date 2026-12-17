@@ -139,7 +139,7 @@ export const getPopupUploadUrls = (content: TPopupContent): { path: string; url:
 
 type TStoredPopupItem =
   | Exclude<TPopupItem, { type: "survey" }>
-  | Omit<Extract<TPopupItem, { type: "survey" }>, "surveyId">;
+  | Omit<Extract<TPopupItem, { type: "survey" }>, "surveyId" | "surveyName">;
 
 /** A Pop-up's `content` as stored: its Survey item without the survey. */
 export type TStoredPopupContent = Omit<TPopupContent, "sections"> & {
@@ -149,16 +149,33 @@ export type TStoredPopupContent = Omit<TPopupContent, "sections"> & {
 /** A Pop-up's `styling` as stored: without its kit. */
 export type TStoredPopupStyling = Omit<TPopupStyling, "brandKitId">;
 
-/** The content as stored: the Survey item without its survey, which lives in `Creative.surveyId`. */
+/**
+ * The content as stored: the Survey item without its survey, which lives in `Creative.surveyId`, and
+ * without the survey's name, which a response carries read-only and a write ignores.
+ */
 export const toStoredPopupContent = (content: TPopupContent): TStoredPopupContent => ({
   ...content,
   sections: content.sections.map((section) => ({
     ...section,
     items: section.items.map((item) => {
       if (item.type !== "survey") return item;
-      const { surveyId: _surveyId, ...stored } = item;
+      const { surveyId: _surveyId, surveyName: _surveyName, ...stored } = item;
       return stored;
     }),
+  })),
+});
+
+/**
+ * The content as a response shows it: the Survey item names its survey (read-only `surveyName`), so a
+ * client can show it without reading the survey. `null` when no survey is chosen.
+ */
+export const withPopupSurveyName = (content: TPopupContent, surveyName: string | null): TPopupContent => ({
+  ...content,
+  sections: content.sections.map((section) => ({
+    ...section,
+    items: section.items.map((item) =>
+      item.type === "survey" ? { ...item, surveyName: item.surveyId === null ? null : surveyName } : item
+    ),
   })),
 });
 

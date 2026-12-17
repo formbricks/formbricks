@@ -1,7 +1,6 @@
 import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TAuditEventInput } from "@/modules/ee/audit-logs/lib/handler";
-import { storedPopupHasItem } from "./popup";
 
 /**
  * The survey side of a creative's Destination (ENG-3868). A survey's **linked creatives** — the
@@ -16,6 +15,7 @@ import { storedPopupHasItem } from "./popup";
  */
 
 type TCreativeClient = Pick<Prisma.TransactionClient, "creative">;
+type TPopupReadClient = Pick<Prisma.TransactionClient, "$queryRaw">;
 
 type TSurveyRef = Readonly<{ surveyId: string; workspaceId: string }>;
 
@@ -190,27 +190,34 @@ export const isTurningIntoLinkSurvey = (
 
 /**
  * The non-archived Pop-ups that show the survey in their Survey item, by name: the first
- * `LINKED_CREATIVES_READ_LIMIT` Pop-ups linked to it. A Pop-up whose Button opens the survey links it too
- * but doesn't show it, so the stored content tells them apart.
+ * `LINKED_CREATIVES_READ_LIMIT` of them. A Pop-up whose Button opens the survey links it too but doesn't
+ * show it, so the stored content tells them apart, in the query, before the limit.
  */
-export const findPopupsShowingSurvey = async (
-  client: TCreativeClient,
+export const findPopupsShowingSurvey = (
+  client: TPopupReadClient,
   { surveyId, workspaceId }: TSurveyRef
-): Promise<TLinkedCreative[]> => {
-  const popups = await client.creative.findMany({
-    where: { surveyId, workspaceId, archivedAt: null, type: "popup" },
-    select: { id: true, name: true, content: true },
-    orderBy: BY_NAME,
-    take: LINKED_CREATIVES_READ_LIMIT,
-  });
-  return popups
-    .filter(({ content }) => storedPopupHasItem(content, "survey"))
-    .map(({ id, name }) => ({ id, name }));
-};
+): Promise<TLinkedCreative[]> =>
+  client.$queryRaw<TLinkedCreative[]>`
+    SELECT "id", "name" FROM "Creative"
+    WHERE "surveyId" = ${surveyId}
+      AND "workspaceId" = ${workspaceId}
+      AND "archivedAt" IS NULL
+      AND "type" = 'popup'
+      AND jsonb_path_exists("content", '$.sections[*].items[*] ? (@.type == "survey")')
+    ORDER BY "name" ASC, "id" ASC
+    LIMIT ${LINKED_CREATIVES_READ_LIMIT}`;
+
+/** Whether the survey is stored as an Intercept survey: read under the lock, inside the save's transaction. */
+export const isStoredAsAppSurvey = async (
+  client: Pick<Prisma.TransactionClient, "survey">,
+  { surveyId, workspaceId }: TSurveyRef
+): Promise<boolean> =>
+  (await client.survey.findFirst({ where: { id: surveyId, workspaceId }, select: { type: true } }))?.type ===
+  "app";
 
 /** Refuses turning the survey into a Link survey while a Pop-up shows it. */
 export const assertNoPopupsShowingSurvey = async (
-  client: TCreativeClient,
+  client: TPopupReadClient,
   survey: TSurveyRef
 ): Promise<void> => {
   const popups = await findPopupsShowingSurvey(client, survey);
@@ -219,8 +226,8 @@ export const assertNoPopupsShowingSurvey = async (
 
 const BLOCKED_CHANGE_LABELS: Readonly<Record<TLinkedCreativesBlockedChange, string>> = {
   delete: "This survey can't be deleted while creatives open or show it",
-  singleUse: "Single-use links can't be turned on while creatives open this survey",
-  pin: "A PIN can't be set while creatives open this survey",
+  singleUse: "Single-use links can't be turned on while creatives open or show this survey",
+  pin: "A PIN can't be set while creatives open or show this survey",
   linkType: "This survey can't become a link survey while Pop-ups show it",
 };
 

@@ -2938,7 +2938,7 @@
       "last_opener_warning": "「{survey}」是一份已上線的應用程式問卷，本身沒有任何觸發動作，而這個素材是唯一能開啟它的素材。變更之後，在有素材或動作再次開啟它之前，它都不會在任何地方顯示。",
       "new_creative": "新增素材",
       "new_creative_description": "選擇訪客在你的網站上會看到的內容。",
-      "opens_inside_popup": "在彈出視窗內",
+      "opens_held_survey": "在彈出視窗中：{name}",
       "popup": {
         "accessible_name": "螢幕閱讀器使用的名稱",
         "accessible_name_help": "螢幕閱讀器會以這個名稱讀出彈出視窗。加入標題後，就會改用標題作為彈出視窗的名稱。",
@@ -3054,7 +3054,7 @@
         "click_rate": "點擊率",
         "click_rate_hint": "點擊次數除以曝光次數",
         "clicks_tooltip": "開啟其連結目標的點按次數。關閉橫幅不算點擊。",
-        "clicks_tooltip_popup_button": "計算按下其中按鈕並開啟指定內容的次數。關閉彈出視窗不計為點擊。",
+        "clicks_tooltip_popup_button": "按下其中按鈕的次數。關閉彈出視窗不計為點擊。",
         "clicks_tooltip_popup_none": "其中沒有問卷或按鈕，因此不會計算任何點擊。",
         "clicks_tooltip_popup_survey": "計算首次提交此問卷答案的訪客人數。按下歡迎卡片上的「開始」不計為點擊。",
         "daily_totals": "每日總計",
@@ -3103,7 +3103,7 @@
         "pause_button": "暫停問卷",
         "pause_intro": "以下素材會開啟或顯示此問卷。原本顯示在網站上的素材會顯示為「已暫停」，直到你恢復問卷為止：",
         "pause_title": "要暫停這份問卷嗎?",
-        "pin_locked": "有創意素材會開啟此問卷,所以無法設定 PIN 碼。請先刪除這些創意素材:{creatives}",
+        "pin_locked": "有素材會開啟或顯示這份問卷，因此無法設定 PIN 碼。請先刪除這些素材：{creatives}",
         "recontact_creatives_and_actions": "另外還有一個素材會開啟這份問卷:每次點擊都會顯示。這些設定僅適用於自動彈出視窗。",
         "recontact_creatives_only": "由素材開啟:每次點擊都會顯示。這些設定僅適用於自動彈出視窗。",
         "recontact_shown_by_popup": "有彈出視窗正在顯示此問卷，並會遵循這些設定。意見回饋按鈕和橫幅則不受這些設定影響，每次點擊都會開啟問卷。",
@@ -3111,7 +3111,7 @@
         "resume_intro": "以下素材會開啟或顯示此問卷。隨問卷一起暫停的素材將會再次顯示：",
         "resume_title": "要恢復這份問卷嗎?",
         "shown_in": "顯示於：{creative}",
-        "single_use_locked": "有創意素材會開啟此問卷,所以無法使用單次連結。請先刪除這些創意素材:{creatives}"
+        "single_use_locked": "有素材會開啟或顯示這份問卷，因此無法使用單次使用連結。請先刪除這些素材：{creatives}"
       },
       "toast_archived": "{name} 已封存",
       "toast_deleted": "素材已刪除",

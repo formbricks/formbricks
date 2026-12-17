@@ -22,4 +22,12 @@ properties:
       - string
       - "null"
     format: cuid2
+  surveyName:
+    type:
+      - string
+      - "null"
+    readOnly: true
+    description: >-
+      The name of the survey in `surveyId`, `null` while none is chosen. Server-owned: always present in
+      responses, and a value sent back with a write is accepted and ignored.
 additionalProperties: false
