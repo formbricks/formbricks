@@ -17,6 +17,7 @@ import {
   InvalidInputError,
   OperationNotAllowedError,
   ResourceNotFoundError,
+  ValidationError,
 } from "@formbricks/types/errors";
 import {
   MAX_SEGMENT_SURVEYS,
@@ -44,9 +45,10 @@ import {
   TSurveyCreateInput,
   TSurveyVariables,
   ZStoredSurveyVariables,
-  ZSurvey,
   ZSurveyCreateInput,
   ZSurveyHiddenFields,
+  getStoredCtaUrlCheck,
+  getZSurvey,
 } from "@formbricks/types/surveys/types";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { lockSurveyVisibility } from "@/lib/authzed/survey";
@@ -1433,6 +1435,27 @@ const writeSurveyRow = async (
   }
 };
 
+/**
+ * A save checked in full against the survey it replaces: a CTA URL the stored survey already holds may
+ * stay (ENG-2586), and a legacy write is checked against the rows it leaves the survey with (ENG-6935).
+ */
+const validateSurveyUpdate = (
+  updatedSurvey: TSurvey,
+  currentSurvey: TSurvey,
+  isLegacyWrite: boolean
+): void => {
+  const schema = getZSurvey({ isStoredCtaUrl: getStoredCtaUrlCheck(currentSurvey, updatedSurvey.status) });
+  validateInputs([
+    isLegacyWrite
+      ? {
+          ...updatedSurvey,
+          embeddedFields: getLegacyWriteEmbeddedFields(currentSurvey.embeddedFields ?? [], updatedSurvey),
+        }
+      : updatedSurvey,
+    schema,
+  ]);
+};
+
 export const updateSurveyInternal = async (
   updatedSurvey: TSurvey,
   skipValidation = false,
@@ -1442,9 +1465,6 @@ export const updateSurveyInternal = async (
   // are read, against the rows it will leave the survey with: logic may set or read a computed date
   // the legacy keys can't say (ENG-6935).
   const isLegacyWrite = updatedSurvey.embeddedFields === undefined;
-  if (!skipValidation && !isLegacyWrite) {
-    validateInputs([updatedSurvey, ZSurvey]);
-  }
 
   try {
     const surveyId = updatedSurvey.id;
@@ -1456,15 +1476,7 @@ export const updateSurveyInternal = async (
       throw new ResourceNotFoundError("Survey", surveyId);
     }
 
-    if (!skipValidation && isLegacyWrite) {
-      validateInputs([
-        {
-          ...updatedSurvey,
-          embeddedFields: getLegacyWriteEmbeddedFields(currentSurvey.embeddedFields ?? [], updatedSurvey),
-        },
-        ZSurvey,
-      ]);
-    }
+    if (!skipValidation) validateSurveyUpdate(updatedSurvey, currentSurvey, isLegacyWrite);
 
     assertSurveyIsEditable(currentSurvey, updatedSurvey, options.unlockedOptionTexts);
 
@@ -1683,7 +1695,8 @@ export const updateSurveyInternal = async (
       throw new DatabaseError(error.message);
     }
 
-    logger.error(loggableError(error), "Error updating survey");
+    // A refused survey is the caller's to fix, not a fault: no error log for it.
+    if (!(error instanceof ValidationError)) logger.error(loggableError(error), "Error updating survey");
     throw error;
   }
 };
