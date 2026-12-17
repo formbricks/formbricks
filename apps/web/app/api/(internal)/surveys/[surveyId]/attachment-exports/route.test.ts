@@ -304,6 +304,20 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
+  test("returns a concurrent export that took the last quota unit after the initial lookup", async () => {
+    mocks.chargeBudget.mockImplementationOnce(async () => {
+      mocks.getActive.mockResolvedValue(row);
+      return { ok: true, data: { allowed: false, retryAfter: 120 } };
+    });
+
+    const response = await post();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { id: row.id, status: "queued" } });
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+  });
+
   test("answers 429 once the user's export budget is spent", async () => {
     mocks.chargeBudget.mockResolvedValue({ ok: true, data: { allowed: false, retryAfter: 120 } });
 

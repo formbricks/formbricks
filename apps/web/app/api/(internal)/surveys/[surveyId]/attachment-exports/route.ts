@@ -99,10 +99,15 @@ export const POST = withV3ApiWrapper({
       return successResponse(toAttachmentExportDto(row), { requestId });
     };
 
-    // Asking again should neither recount the files nor spend another export allowance.
     const scope = { surveyId: survey.id, workspaceId, requestedById: userId };
-    const active = await getActiveAttachmentExport(scope);
-    if (active) return respondWithActiveExport(active);
+    const getActiveExportResponse = async () => {
+      const active = await getActiveAttachmentExport(scope);
+      return active ? respondWithActiveExport(active) : null;
+    };
+
+    // Asking again should neither recount the files nor spend another export allowance.
+    const activeResponse = await getActiveExportResponse();
+    if (activeResponse) return activeResponse;
 
     const organization = await getOrganization(organizationId);
     const timeZone = organization?.displayTimeZone ?? "UTC";
@@ -132,10 +137,14 @@ export const POST = withV3ApiWrapper({
     // Reserve before inserting so a burst cannot start more exports than the budget allows.
     const limit = await reserveRateLimit(rateLimitConfigs.storage.attachmentsExport, userId);
     if (limit.ok && !limit.data.allowed) {
-      return problemTooManyRequests(
-        requestId,
-        "Too many attachment exports. Try again shortly.",
-        limit.data.retryAfter
+      // Another request may have used the last unit and started an export while we counted files.
+      return (
+        (await getActiveExportResponse()) ??
+        problemTooManyRequests(
+          requestId,
+          "Too many attachment exports. Try again shortly.",
+          limit.data.retryAfter
+        )
       );
     }
 
