@@ -98,10 +98,11 @@ describe("listDashboardViewerWorkspaces", () => {
       { id: "ws-open", name: "Open" },
     ] as never);
     vi.mocked(lookupReadableDashboardIds).mockResolvedValue(["dash-open"]);
-    vi.mocked(prisma.dashboard.groupBy).mockImplementation((({ where }: { where: { id?: unknown } }) =>
+    vi.mocked(prisma.dashboard.groupBy, { partial: true, deep: true }).mockImplementation(({ where }) =>
       Promise.resolve(
-        where.id ? [{ workspaceId: "ws-open" }] : [{ workspaceId: "ws-open" }, { workspaceId: "ws-closed" }]
-      )) as never);
+        where?.id ? [{ workspaceId: "ws-open" }] : [{ workspaceId: "ws-open" }, { workspaceId: "ws-closed" }]
+      )
+    );
 
     await expect(listDashboardViewerWorkspaces("user-1", "org-1")).resolves.toEqual([
       { id: "ws-empty", name: "Empty" },

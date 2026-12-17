@@ -5310,6 +5310,14 @@ describe("organization-billing", () => {
       },
     };
 
+    const listAfterAbandonedCheckout = (params: { status?: string }) =>
+      Promise.resolve({
+        data:
+          params?.status === "incomplete"
+            ? [stalePro]
+            : [legacySubscription({ status: "canceled" }), stalePro, webhookHobby],
+      });
+
     const legacyCustomer = (overrides: Record<string, unknown> = {}) => ({
       id: "cus_1",
       deleted: false,
@@ -5825,14 +5833,7 @@ describe("organization-billing", () => {
         ...setupCheckoutSession,
         metadata: { ...setupCheckoutSession.metadata, targetInterval: "yearly" },
       });
-      mocks.subscriptionsList.mockImplementation((params: { status?: string }) =>
-        Promise.resolve({
-          data:
-            params?.status === "incomplete"
-              ? [stalePro]
-              : [legacySubscription({ status: "canceled" }), stalePro, webhookHobby],
-        })
-      );
+      mocks.subscriptionsList.mockImplementation(listAfterAbandonedCheckout);
       mocks.subscriptionsUpdate.mockImplementation((id: string) => {
         if (id === "sub_legacy") {
           return Promise.reject(
@@ -5871,14 +5872,7 @@ describe("organization-billing", () => {
 
     describe("a card-on-file retry after abandoned 3D Secure", () => {
       const mockAbandonedState = () => {
-        mocks.subscriptionsList.mockImplementation((params: { status?: string }) =>
-          Promise.resolve({
-            data:
-              params?.status === "incomplete"
-                ? [stalePro]
-                : [legacySubscription({ status: "canceled" }), stalePro, webhookHobby],
-          })
-        );
+        mocks.subscriptionsList.mockImplementation(listAfterAbandonedCheckout);
         mocks.invoicesRetrieve.mockResolvedValue({
           id: "in_stale",
           confirmation_secret: { client_secret: "pi_stale_secret" },

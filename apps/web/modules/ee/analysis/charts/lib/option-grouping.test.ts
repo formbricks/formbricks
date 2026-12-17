@@ -20,7 +20,7 @@ vi.mock("@/lib/feedback-source/service", () => ({
 type TStoredSurvey = { id: string; workspaceId?: string };
 type TSurveyQuery = { where: { id: { in: string[] }; workspaceId: string } };
 
-const surveyFindMany = prisma.survey.findMany;
+const surveyFindMany = vi.mocked(prisma.survey.findMany, { partial: true, deep: true });
 /** The `where` of the `index`-th survey query. */
 const surveyQuery = (index: number) => (surveyFindMany.mock.calls[index][0] as TSurveyQuery).where;
 
@@ -30,13 +30,19 @@ const surveyQuery = (index: number) => (surveyFindMany.mock.calls[index][0] as T
  * workspace asks.
  */
 const serveSurveys = (surveys: TStoredSurvey[]) => {
-  surveyFindMany.mockImplementation((({ where }: TSurveyQuery) =>
-    Promise.resolve(
+  surveyFindMany.mockImplementation((args) => {
+    const where = args?.where;
+    const ids = where?.id;
+    if (typeof ids !== "object" || !Array.isArray(ids.in))
+      return Promise.reject(new Error("Expected a survey ID filter"));
+    const requested = new Set(ids.in);
+    return Promise.resolve(
       surveys.filter(
         (survey) =>
-          where.id.in.includes(survey.id) && (survey.workspaceId ?? where.workspaceId) === where.workspaceId
+          requested.has(survey.id) && (survey.workspaceId ?? where?.workspaceId) === where?.workspaceId
       )
-    )) as never);
+    );
+  });
 };
 
 /** A survey carrying a single element, shaped the way getElementsFromBlocks reads it. */
