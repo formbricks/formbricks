@@ -6,7 +6,7 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
  * `no-restricted-imports` Enterprise Edition boundary for `apps/web/modules/api/**` (ENG-2577).
  * OSS API code may reach `modules/ee/**` only through the `license-check` boundary. A later override in
  * apps/web/oxlint.config.ts replaces the broader no-restricted-imports options, so these cases also pin
- * that the served-code and directory-save restrictions still apply inside modules/api.
+ * that the served-code, Prisma client and directory-save restrictions still apply inside modules/api.
  */
 
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
@@ -32,6 +32,8 @@ const flagged: Record<string, string> = {
     'import { fixture } from "@formbricks/api-v3-schemas/testing";\nexport { fixture };\n',
   "modules/api/v2/lib/directory-save.ts":
     'import { save } from "@/modules/other/directory-save";\nexport { save };\n',
+  "modules/api/v2/lib/prisma-client.ts":
+    'import { Prisma } from "@prisma/client";\nexport type T = Prisma.Sql;\n',
 };
 
 const allowed: Record<string, string> = {
