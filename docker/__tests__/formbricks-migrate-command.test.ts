@@ -1,6 +1,7 @@
 import { load } from "js-yaml";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import {
@@ -68,11 +69,49 @@ ${migrateService}
 type TComposeFile = { services: Record<string, { entrypoint?: unknown; command?: unknown }> };
 const parse = (contents: string) => load(contents) as TComposeFile;
 
+// Stands in for `docker compose config --format json formbricks-migrate`: renders the service from the files in
+// the directory as Compose does, with its dependency beside it. docker-compose.yml and the first override file are
+// merged key by key, YAML merge keys are resolved, and a command given as a string is split into its words.
+const renderProject = `const { load } = require(process.env.JS_YAML);
+const { existsSync, readFileSync } = require("node:fs");
+const words = (value) =>
+  typeof value === "string"
+    ? (value.match(/"[^"]*"|'[^']*'|\\S+/g) ?? []).map((word) => word.replace(/^(["'])(.*)\\1$/, "$2"))
+    : value;
+const files = ["docker-compose.yml"];
+const override = ["compose.override.yml", "compose.override.yaml", "docker-compose.override.yml"].find(existsSync);
+if (override) files.push(override);
+const services = {};
+for (const file of files) {
+  for (const [name, service] of Object.entries(load(readFileSync(file, "utf8")).services ?? {})) {
+    services[name] = { ...services[name], ...service };
+  }
+}
+if (!services["formbricks-migrate"]) {
+  console.error("no such service: formbricks-migrate");
+  process.exit(1);
+}
+const rendered = { name: "formbricks", services: {} };
+for (const name of ["postgres", "formbricks-migrate"]) {
+  if (!services[name]) continue;
+  const { entrypoint, command, ...rest } = services[name];
+  rendered.services[name] = { command: words(command) ?? null, entrypoint: words(entrypoint) ?? null, ...rest };
+}
+console.log(JSON.stringify(rendered, null, 2));
+`;
+
 interface TScenario {
   /** What the pulled image answers when asked for /usr/local/bin/formbricks-migrate: 0 has it, 3 does not. */
   probeStatus?: number;
-  /** What `docker compose config --format json formbricks-migrate` prints once the file is rewritten. */
+  /**
+   * What `docker compose config --format json formbricks-migrate` prints, before and after a rewrite. Without it
+   * the project is rendered from the files, as Compose does.
+   */
   rendered?: string;
+  /** The operator saves docker-compose.yml after the update backed it up, just before the rewrite displaces it. */
+  saveAfterBackup?: boolean;
+  /** The operator's editor replaces docker-compose.yml while the update has set the file aside. */
+  saveWhileSetAside?: boolean;
   extraFiles?: Record<string, string>;
   /** The operator saves docker-compose.yml while the update stages the rewrite. */
   saveDuringProbe?: boolean;
@@ -81,9 +120,7 @@ interface TScenario {
   script?: string;
 }
 
-const renderedWithImageCommand = JSON.stringify({
-  services: { "formbricks-migrate": { command: null, entrypoint: ["formbricks-migrate"] } },
-});
+const renderCommand = "docker compose config --format json formbricks-migrate";
 
 const run = (composeContents: string, scenario: TScenario = {}) => {
   const tempDir = createTempDir();
@@ -98,16 +135,20 @@ const run = (composeContents: string, scenario: TScenario = {}) => {
   for (const [name, contents] of Object.entries(scenario.extraFiles ?? {})) {
     writeFileSync(join(installationDir, name), contents);
   }
-  writeFileSync(join(tempDir, "rendered.json"), scenario.rendered ?? renderedWithImageCommand);
+  if (scenario.rendered) writeFileSync(join(tempDir, "rendered.json"), scenario.rendered);
+  writeFileSync(join(tempDir, "render-project.cjs"), renderProject);
   writeFileSync(commandLog, "");
   writeFileSync(
     join(binDir, "sudo"),
     `#!/bin/sh
 printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
-  *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
+  *"config --services")
+    printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n"
+    if grep -q "formbricks-migrate" docker-compose.yml; then printf "formbricks-migrate\\n"; fi ;;
   *"--entrypoint node formbricks-migrate"*) exit "$PROBE_STATUS" ;;
-  *"--format json formbricks-migrate") cat "$RENDERED_JSON" ;;
+  *"--format json formbricks-migrate")
+    if [ -e "$RENDERED_JSON" ]; then cat "$RENDERED_JSON"; else node "$RENDER_PROJECT" || exit 1; fi ;;
 esac
 exit 0
 `,
@@ -141,6 +182,36 @@ exec /bin/cp "$@"
     );
   }
 
+  if (scenario.saveAfterBackup) {
+    // Saves the file once the backup is copied, just before the update sets the file aside for the rewrite.
+    writeFileSync(
+      join(binDir, "mv"),
+      `#!/bin/sh
+case "$1 $2" in
+  "docker-compose.yml docker-compose.yml.restore-check."*)
+    if [ ! -e "$COMMAND_LOG.saved" ]; then
+      : > "$COMMAND_LOG.saved"
+      printf "# saved during the update\\n" >> "$1"
+    fi ;;
+esac
+exec /bin/mv "$@"
+`,
+      { mode: 0o700 }
+    );
+  }
+
+  if (scenario.saveWhileSetAside) {
+    // An editor that saves by renaming a new file into place, between the update's two renames.
+    writeFileSync(
+      join(binDir, "ln"),
+      `#!/bin/sh
+if [ "$2" = docker-compose.yml ] && [ ! -e "$2" ]; then printf "# a new file from the editor\\n" > "$2"; fi
+exec /bin/ln "$@"
+`,
+      { mode: 0o700 }
+    );
+  }
+
   const result = spawnSync(
     "bash",
     [
@@ -158,6 +229,8 @@ exec /bin/cp "$@"
         PATH: `${binDir}:${process.env.PATH}`,
         PROBE_STATUS: String(scenario.probeStatus ?? 0),
         RENDERED_JSON: join(tempDir, "rendered.json"),
+        RENDER_PROJECT: join(tempDir, "render-project.cjs"),
+        JS_YAML: createRequire(import.meta.url).resolve("js-yaml"),
       },
     }
   );
@@ -223,14 +296,14 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     expect(parse(after).services["formbricks-migrate"].entrypoint).toEqual(["formbricks-migrate"]);
   });
 
-  test("is left alone, without a single Docker command, once it runs the image's command", () => {
+  test("is left alone, with nothing run in a container, once it runs the image's command", () => {
     const template = readFileSync(dockerComposeTemplatePath, "utf8");
     expect(parse(template).services["formbricks-migrate"].entrypoint).toEqual(["formbricks-migrate"]);
 
     const { result, commands, unchanged, backup } = run(template);
 
     expect(result.status).toBe(0);
-    expect(commands).toEqual([]);
+    expect(commands).toEqual([renderCommand]);
     expect(unchanged).toBe(true);
     expect(backup).toBeUndefined();
   });
@@ -239,8 +312,8 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     const { result, commands, unchanged, backup } = run(composeWith(service62), { probeStatus: 3 });
 
     expect(result.status).toBe(0);
-    expect(commands).toHaveLength(1);
-    expect(commands[0]).toContain("docker compose run --rm --no-deps --entrypoint node formbricks-migrate");
+    expect(commands).toHaveLength(2);
+    expect(commands[1]).toContain("docker compose run --rm --no-deps --entrypoint node formbricks-migrate");
     expect(unchanged).toBe(true);
     expect(backup).toBeUndefined();
   });
@@ -290,7 +363,7 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     const { result, unchanged, backup } = run(composeWith(service));
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain("starts a command of your own");
+    expect(result.stdout).toContain("the Formbricks image now holds only Node and its own commands");
     expect(result.stdout).toContain(
       "self-hosting/upgrade/versions/6.4-runtime#the-formbricks-migrate-service"
     );
@@ -322,31 +395,25 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     },
     { name: "the image's command as a plain string", keys: "    entrypoint: formbricks-migrate\n" },
     { name: "the image's default command", keys: "" },
-  ])("is left alone, without a Docker command, when it starts $name", ({ keys }) => {
+  ])("is left alone, with nothing run in a container, when it starts $name", ({ keys }) => {
     const service = `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n${keys}`;
     const { result, commands, unchanged } = run(composeWith(service));
 
     expect(result.status).toBe(0);
-    expect(commands).toEqual([]);
+    expect(commands).toEqual([renderCommand]);
     expect(unchanged).toBe(true);
   });
 
   const shellOverride =
     'services:\n  formbricks-migrate:\n    entrypoint: ["sh", "-c"]\n    command: ["exit 0"]\n';
-  const renderedShell = JSON.stringify({
-    services: { "formbricks-migrate": { command: ["exit 0"], entrypoint: ["sh", "-c"] } },
-  });
 
   test("stops the update when an override file gives a migrated service a shell", () => {
     const { result, unchanged, backup } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
       extraFiles: { "docker-compose.override.yml": shellOverride },
-      rendered: renderedShell,
     });
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain(
-      "With docker-compose.override.yml, the formbricks-migrate service starts"
-    );
+    expect(result.stdout).toContain("the formbricks-migrate service starts 'sh'");
     expect(unchanged).toBe(true);
     expect(backup).toBeUndefined();
   });
@@ -354,7 +421,6 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
   test("undoes the rewrite of a stock service when an override file still gives it a shell", () => {
     const { result, unchanged } = run(composeWith(service62), {
       extraFiles: { "docker-compose.override.yml": shellOverride },
-      rendered: renderedShell,
     });
 
     expect(result.status).toBe(1);
@@ -368,17 +434,10 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
         "docker-compose.override.yml":
           'services:\n  formbricks-migrate:\n    command: ["node", "script.js"]\n',
       },
-      rendered: JSON.stringify({
-        services: {
-          "formbricks-migrate": { command: ["node", "script.js"], entrypoint: ["formbricks-migrate"] },
-        },
-      }),
     });
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain(
-      "With docker-compose.override.yml, the formbricks-migrate service starts"
-    );
+    expect(result.stdout).toContain("the formbricks-migrate service starts 'formbricks-migrate'");
     expect(unchanged).toBe(true);
   });
 
@@ -390,7 +449,7 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     });
 
     expect(result.status).toBe(0);
-    expect(commands).toEqual(["docker compose config --format json formbricks-migrate"]);
+    expect(commands).toEqual([renderCommand]);
     expect(unchanged).toBe(true);
   });
 
@@ -403,7 +462,7 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     });
 
     expect(result.status).toBe(0);
-    expect(commands).toEqual([]);
+    expect(commands).toEqual([renderCommand]);
   });
 
   test("keeps a save made while the rewrite was staged, and stops", () => {
@@ -440,14 +499,96 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
       file: 'services:\n  formbricks-migrate: { image: "ghcr.io/formbricks/formbricks:latest", entrypoint: ["sh", "-c"], command: ["x"] }\n',
     },
   ])("stops the update for a shell in $name, which the file reader cannot see", ({ file }) => {
-    const { result, unchanged } = run(file, {
-      rendered: JSON.stringify({
-        services: { "formbricks-migrate": { command: ["x"], entrypoint: ["sh", "-c"] } },
-      }),
-    });
+    const { result, unchanged } = run(file);
 
     expect(result.status).toBe(1);
     expect(unchanged).toBe(true);
+  });
+
+  // What a single file says is not what Compose runs: these all render with a shell, and none is the stock shape.
+  const template = () => readFileSync(dockerComposeTemplatePath, "utf8");
+  test.each([
+    {
+      name: "an override file written in flow style",
+      file: template(),
+      extraFiles: {
+        "docker-compose.override.yml":
+          'services: { formbricks-migrate: { entrypoint: [sh, -c], command: ["exit 0"] } }\n',
+      },
+    },
+    {
+      name: "a merge key",
+      file: `x-shell: &shell\n  entrypoint: ["sh", "-c"]\n  command: ["exit 0"]\n${composeWith(
+        "  formbricks-migrate:\n    <<: *shell\n    image: ghcr.io/formbricks/formbricks:latest\n"
+      )}`,
+    },
+  ])("stops the update when $name gives the service a shell", ({ file, extraFiles }) => {
+    const { result, unchanged, backup } = run(file, { extraFiles });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("the formbricks-migrate service starts 'sh'");
+    expect(unchanged).toBe(true);
+    expect(backup).toBeUndefined();
+  });
+
+  // A lifecycle hook has a command of its own, which is not the service's.
+  const hook = '    post_start:\n      - command: ["node", "-e", "0"]\n';
+  test("goes on when the image's command has a hook with a command of its own", () => {
+    const { result, unchanged } = run(
+      composeWith(`  formbricks-migrate:\n    entrypoint: ["formbricks-migrate"]\n${hook}`)
+    );
+
+    expect(result.status).toBe(0);
+    expect(unchanged).toBe(true);
+  });
+
+  test("rewrites a stock service that has a hook with a command of its own", () => {
+    const { result, after } = run(composeWith(service62 + hook));
+
+    expect(result.status).toBe(0);
+    const migrate = parse(after).services["formbricks-migrate"] as Record<string, unknown>;
+    expect(migrate.entrypoint).toEqual(["formbricks-migrate"]);
+    expect(migrate).not.toHaveProperty("command");
+    expect(migrate.post_start).toEqual([{ command: ["node", "-e", "0"] }]);
+  });
+
+  test("has nothing to judge in a project without the service", () => {
+    const { result, commands, unchanged } = run(composeWith(""));
+
+    expect(result.status).toBe(0);
+    expect(commands).toEqual([renderCommand, "docker compose config --services"]);
+    expect(unchanged).toBe(true);
+  });
+
+  test("stops the update when the project does not render", () => {
+    const { result, unchanged } = run("services:\n  formbricks-migrate: [\n");
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Could not read the formbricks-migrate service");
+    expect(unchanged).toBe(true);
+  });
+
+  test("puts back a save made after the backup was taken, and stops", () => {
+    const before = composeWith(service62);
+    const { result, after, backup, leftovers } = run(before, { saveAfterBackup: true });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("changed while this update rewrote its formbricks-migrate service");
+    expect(after).toBe(`${before}# saved during the update\n`);
+    // The backup is the file the rewrite displaced, so the save is in it too.
+    expect(backup).toBe(after);
+    expect(leftovers).toBe(false);
+  });
+
+  test("keeps a file the editor put in place while the update had set the original aside", () => {
+    const before = composeWith(service62);
+    const { result, after, backup, leftovers } = run(before, { saveWhileSetAside: true });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("was saved while the update replaced it, so it stays as you saved it");
+    expect(after).toBe("# a new file from the editor\n");
+    expect(backup).toBe(before);
+    expect(leftovers).toBe(false);
   });
 
   test.each(otherFiles)("is not rewritten with $name, and the update stops", ({ extraFiles, env }) => {
@@ -459,7 +600,7 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     });
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain("Docker Compose loads files other than docker-compose.yml");
+    expect(result.stdout).toContain("the formbricks-migrate service starts 'sh'");
     expect(unchanged).toBe(true);
   });
 
@@ -490,7 +631,7 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     });
 
     expect(result.status).toBe(0);
-    expect(commands).toEqual(["docker compose config --format json formbricks-migrate"]);
+    expect(commands).toEqual([renderCommand]);
     expect(unchanged).toBe(true);
   });
 });
@@ -544,12 +685,24 @@ describe("the rendered project, which holds the service's dependencies too", () 
   });
 
   test("does not take a dependency's command for one after the image's command", () => {
-    const { result, after } = run(composeWith(service62), {
+    const { result, commands } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
       rendered: rendered({ command: null, entrypoint: ["formbricks-migrate"] }),
     });
 
     expect(result.status).toBe(0);
-    expect(parse(after).services["formbricks-migrate"].entrypoint).toEqual(["formbricks-migrate"]);
+    expect(commands).toEqual([renderCommand]);
+  });
+
+  test("does not take a hook's command for the service's", () => {
+    const { result, commands } = run(readFileSync(dockerComposeTemplatePath, "utf8"), {
+      rendered: rendered({
+        entrypoint: ["formbricks-migrate"],
+        post_start: [{ command: ["sh", "-c", "exit 0"] }],
+      }),
+    });
+
+    expect(result.status).toBe(0);
+    expect(commands).toEqual([renderCommand]);
   });
 });
 

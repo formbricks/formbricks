@@ -1612,7 +1612,7 @@ replace_compose_files() {
     if ! { cp -p "${triples[i]}" "${triples[i + 2]}.tmp" && mv -f "${triples[i + 2]}.tmp" "${triples[i + 2]}"; }; then
       rm -f "${triples[i + 2]}.tmp"
       failure="back up"
-    elif ! mv "${triples[i + 1]}" "${triples[i]}"; then
+    elif ! put_compose_rewrite_in_place "${triples[i]}" "${triples[i + 1]}" "${triples[i + 2]}"; then
       failure="write"
     fi
     if [[ -n "$failure" ]]; then
@@ -1623,6 +1623,28 @@ replace_compose_files() {
     fi
     placed+=("${triples[i]}" "${triples[i + 2]}")
   done
+}
+
+# Puts the rewrite <temp> at <target> and leaves in <backup> the very file it displaced. Renaming the rewrite over
+# the target would drop a save made since the backup was copied from both files. So the target is renamed aside,
+# the rewrite goes in only while the path is free, and the file set aside becomes the backup. A save that takes the
+# path first stays, and the step fails. A hard kill between the two renames leaves the target set aside under the
+# name report_compose_file_left_aside looks for.
+put_compose_rewrite_in_place() {
+  local target="$1" temp="$2" backup="$3" aside="${1}.restore-check.$$"
+  mv "$target" "$aside" || return 1
+  if place_compose_file_if_free "$temp" "$target"; then
+    rm -f "$temp"
+    mv -f "$aside" "$backup" || echo "⚠️  The file $target held before this update is $aside, not $backup."
+    return 0
+  fi
+  if [[ -e "$target" ]]; then
+    mv -f "$aside" "$backup"
+    echo "❌ $target was saved while the update replaced it, so it stays as you saved it. The file from before that save is $backup."
+  elif place_compose_file_if_free "$aside" "$target"; then
+    rm -f "$aside"
+  fi
+  return 1
 }
 
 # Like replace_compose_files, and then restores every file if the project no longer renders or `check` (a function
@@ -1885,88 +1907,96 @@ migrate_legacy_valkey_image() {
   echo "✅ Updated bundled Valkey to the native amd64/arm64 image. Backup: $backup_file"
 }
 
-# Prints the formbricks-migrate service of the rendered project as one JSON object without insignificant whitespace, or nothing
-# when the project has none. `config <service>` renders the service's dependencies too, so the object is cut out of
-# `.services` by walking the JSON: a search of the whole output could match another service's keys.
-rendered_formbricks_migrate_service() {
-  # Read as one record, so the walk keeps its place across lines. Whitespace is dropped only outside strings: inside
-  # one it is part of the value, and `"formbricks- migrate"` is not the image's command.
-  render_compose_project "$1" --format json formbricks-migrate | awk '
+# Prints what the formbricks-migrate service starts in the project as Docker Compose renders it from whichever files
+# it loads: a `service` line when the project has the service, then one `entrypoint<TAB>item` or `command<TAB>item`
+# line per item of those two keys, each item as the JSON string holds it. `config <service>` renders the service's
+# dependencies too, and a lifecycle hook has a `command` of its own, so the JSON is walked: only the two keys
+# directly under `.services["formbricks-migrate"]` are read. Fails when the project does not render.
+rendered_formbricks_migrate_start() {
+  local rendered
+  rendered=$(render_compose_project "$1" --format json formbricks-migrate) || return 1
+  # Read as one record, so the walk keeps its place across lines.
+  printf '%s' "$rendered" | awk '
     BEGIN { RS="\001" }
     {
       depth=0
       in_string=0
-      token=""
       for (i = 1; i <= length($0); i++) {
         c=substr($0, i, 1)
-        if (!in_string && c ~ /[[:space:]]/) continue
-        if (capturing) out=out c
         if (in_string) {
-          if (c == "\\") {
-            c=substr($0, ++i, 1)
-            if (capturing) out=out c
-            token=token "\\" c
-          } else if (c == "\"") {
+          if (c == "\\") token=token c substr($0, ++i, 1)
+          else if (c != "\"") token=token c
+          else {
             in_string=0
-            if (depth == 1) top_key=token
-            last_string=token
-          } else token=token c
-          continue
-        }
-        if (c == "\"") {
+            if (kind[depth] == "o" && want_key[depth]) {
+              key[depth]=token
+              want_key[depth]=0
+            } else if (in_service && (depth == 3 || (depth == 4 && kind[4] == "a")) &&
+              (key[3] == "entrypoint" || key[3] == "command")) print key[3] "\t" token
+          }
+        } else if (c == "\"") {
           in_string=1
           token=""
-        } else if (c == "{") {
+        } else if (c == "{" || c == "[") {
           depth++
-          if (!capturing && !done && depth == 3 && top_key == "services" && last_string == "formbricks-migrate") {
-            capturing=1
-            out="{"
+          kind[depth]=(c == "{") ? "o" : "a"
+          want_key[depth]=(c == "{")
+          if (c == "{" && depth == 3 && !done && key[1] == "services" && key[2] == "formbricks-migrate") {
+            in_service=1
+            print "service"
           }
-        } else if (c == "}") {
-          if (capturing && depth == 3) {
-            capturing=0
+        } else if (c == "}" || c == "]") {
+          if (in_service && depth == 3) {
+            in_service=0
             done=1
           }
           depth--
-        }
+        } else if (c == "," && kind[depth] == "o") want_key[depth]=1
       }
     }
-    END { printf "%s", out }
   '
 }
 
-# Accepts the project only when the formbricks-migrate service renders with the image's own command as its whole
-# entrypoint and no command after it: the outcome the rewrite below is for. An override file that still wraps the
-# migration in a shell would otherwise only fail once the stack is down.
+# Whether a service that starts what rendered_formbricks_migrate_start printed can start in the 6.4 image: Node, one
+# of the image's own commands, or the image's CMD. formbricks-migrate takes no arguments, so it passes only alone.
+# With `rewritten`, only the outcome of the rewrite below passes: the image's command as the whole entrypoint.
+# Sets formbricks_migrate_program to the program the service starts.
+formbricks_migrate_start_fits_image() {
+  local start="$1" key item entrypoint=() command=()
+  while IFS=$'\t' read -r key item; do
+    case "$key" in
+    entrypoint) entrypoint+=("$item") ;;
+    command) command+=("$item") ;;
+    esac
+  done <<<"$start"
+  # The first item of the entrypoint, or of the command when there is no entrypoint. Neither: the image's CMD.
+  formbricks_migrate_program=""
+  if [[ ${#entrypoint[@]} -gt 0 ]]; then
+    formbricks_migrate_program="${entrypoint[0]}"
+  elif [[ ${#command[@]} -gt 0 ]]; then
+    formbricks_migrate_program="${command[0]}"
+  fi
+  if [[ "${2:-}" == rewritten ]]; then
+    [[ ${#entrypoint[@]} -eq 1 && "$formbricks_migrate_program" == "formbricks-migrate" && ${#command[@]} -eq 0 ]]
+    return
+  fi
+  [[ ${#entrypoint[@]} -gt 0 || ${#command[@]} -gt 0 ]] || return 0
+  if [[ "$formbricks_migrate_program" =~ ^(/usr/local/bin/)?formbricks-migrate$ ]]; then
+    [[ $((${#entrypoint[@]} + ${#command[@]})) -eq 1 ]]
+    return
+  fi
+  [[ "$formbricks_migrate_program" =~ ^(/usr/local/bin/)?(node|formbricks-authzed|formbricks-authzed-prepare)$ ]]
+}
+
+# The check of the rewrite below: the rendered project has to run the service with the image's own command and
+# nothing after it. An override file that still wraps the migration in a shell would otherwise only fail once the
+# stack is down.
 formbricks_migrate_runs_image_command() {
-  local service
-  service=$(rendered_formbricks_migrate_service "$1") || return 1
-  if [[ "$service" != *'"entrypoint":["formbricks-migrate"]'* || "$service" =~ \"command\":\[[^]] ]]; then
+  local start formbricks_migrate_program
+  if ! start=$(rendered_formbricks_migrate_start "$1") || ! formbricks_migrate_start_fits_image "$start" rewritten; then
     echo "❌ The Compose files Docker Compose loads would not run the formbricks-migrate service with the image's own command."
     return 1
   fi
-}
-
-# Whether the formbricks-migrate service, as Docker Compose renders it from whichever files it loads, starts Node or
-# one of the image's own commands (or the image's CMD). For the installations whose files this script cannot read
-# one by one: COMPOSE_FILE in .env, or a compose.yaml beside docker-compose.yml.
-formbricks_migrate_renders_image_program() {
-  local service first
-  service=$(rendered_formbricks_migrate_service "$1") || return 1
-  # A project without the service has no migration command to judge; the update fails on that as it did before.
-  [[ -n "$service" ]] || return 0
-  # The first item of the entrypoint, or of the command when there is no entrypoint. Neither: the image's CMD.
-  first=$(printf '%s' "$service" | grep -oE '"entrypoint":\["[^"]*"' | head -n 1)
-  [[ -n "$first" ]] || first=$(printf '%s' "$service" | grep -oE '"command":\["[^"]*"' | head -n 1)
-  [[ -n "$first" ]] || return 0
-  first="${first##*\[\"}"
-  first="${first%\"}"
-  # formbricks-migrate takes no arguments, so it is accepted only as the whole entrypoint with no command.
-  if [[ "$first" =~ ^(/usr/local/bin/)?formbricks-migrate$ ]]; then
-    [[ "$service" == *"\"entrypoint\":[\"$first\"]"* && ! "$service" =~ \"command\":\[[^]] ]]
-    return
-  fi
-  [[ "$first" =~ ^(/usr/local/bin/)?(node|formbricks-authzed|formbricks-authzed-prepare)$ ]]
 }
 
 # From 6.4 the app image has no shell (ENG-7336), so a formbricks-migrate service that still starts the migration
@@ -1974,13 +2004,16 @@ formbricks_migrate_renders_image_program() {
 # the stack already down. This gives the service the 6.4 shape: the image's `formbricks-migrate` command, which
 # validates the environment and runs the migrations with the same 300 second limit.
 #
-# Only the stock command of 5.1 to 6.3 is rewritten. Returns 0 when it rewrote the service or there was nothing to
-# do: the service starts Node or one of the image's own commands, or the image this installation pins still has a
-# shell (an older release, whose stock service is right for it). Returns 1 when the operator has to change the
-# service by hand before the update can go on (a command of their own that the image may not hold, or the rewrite
-# did not validate and was undone), 2 when a restore failed,
-# and 4 when the file was saved while it was checked and stays as saved. Run after `docker compose pull`: it asks
-# the pulled image whether it has the command.
+# What the service starts is always read from the rendered project, never from one file: an override file, a merge
+# key or COMPOSE_FILE can change it. The file is read only to tell whether it holds the stock service of 5.1 to
+# 6.3, the one shape this step rewrites.
+#
+# Returns 0 when there was nothing to do (the service starts Node or one of the image's own commands, or the image
+# this installation pins still has a shell: an older release, whose stock service is right for it) or it rewrote
+# the service. Returns 1 when the operator has to change the service by hand before the update can go on, or the
+# file was saved while this step rewrote it, 2 when a restore failed, and 4 when the file was saved while the
+# rewrite was checked and stays as saved. Run after `docker compose pull`: it asks the pulled image whether it has
+# the command.
 migrate_formbricks_migrate_command() {
   local compose_file="${1:-docker-compose.yml}"
   local backup_file="${compose_file}.before-migrate-command"
@@ -1991,9 +2024,34 @@ migrate_formbricks_migrate_command() {
     return 1
   fi
 
-  # Reads the file twice: the first pass decides, the second writes. Exits 0 when it rewrote the service, 3 when
-  # the service starts Node or one of the image's own commands, 4 when it starts anything else in a shape other than
-  # the stock one, 5 when it finds no service it can read, and 1 when the rewrite did not come out whole.
+  local start formbricks_migrate_program
+  if ! start=$(rendered_formbricks_migrate_start "$compose_file" 2>/dev/null); then
+    # Compose refuses to render a service the project does not have. Such a project has no migration command to
+    # judge; the update fails on that as it did before.
+    local services
+    if services=$(render_compose_project "$compose_file" --services) && ! grep -qx 'formbricks-migrate' <<<"$services"; then
+      return 0
+    fi
+    echo "❌ Could not read the formbricks-migrate service from the Compose project. $compose_file is unchanged."
+    return 1
+  fi
+  # The usual case from the second 6.4 update on, and for every new installation.
+  formbricks_migrate_start_fits_image "$start" && return 0
+
+  # An installation pinned to a release before 6.4 keeps its shell, and its service as it is. Node is in every
+  # release's image, so it can say whether the command is.
+  local probe_status=0
+  sudo docker compose run --rm --no-deps --entrypoint node formbricks-migrate \
+    -e 'process.exit(require("node:fs").existsSync("/usr/local/bin/formbricks-migrate") ? 0 : 3)' || probe_status=$?
+  [[ $probe_status -eq 3 ]] && return 0
+  if [[ $probe_status -ne 0 ]]; then
+    echo "❌ Could not check whether the Formbricks image still has a shell, which the formbricks-migrate service may need. $compose_file is unchanged."
+    return 1
+  fi
+
+  # Reads the file twice: the first pass decides, the second writes. Exits 0 when it rewrote the service, 4 when
+  # the file does not hold exactly one formbricks-migrate service in the stock shape, and 1 when the rewrite did
+  # not come out whole.
   local rewrite_program='
     function indentation(line) {
       match(line, /[^ ]/)
@@ -2010,19 +2068,6 @@ migrate_formbricks_migrate_command() {
       sub(/^[[:space:]]+/, "", text)
       sub(/[[:space:]]+$/, "", text)
       return text
-    }
-    # The first item of a YAML sequence in flow (`[sh, -c]`) or block (`- sh`) form, without its quotes.
-    function first_item(text) {
-      sub(/^\[[[:space:]]*/, "", text)
-      sub(/^-[[:space:]]*/, "", text)
-      sub(/[],[:space:]].*$/, "", text)
-      gsub(/["\047]/, "", text)
-      return text
-    }
-    # The programs the 6.4 image holds: Node and its own commands. Anything else a service starts (a shell, `timeout`,
-    # `env`) is taken for something the image may lack, so an unrecognised command stops the update, not the migration.
-    function in_image(name) {
-      return name ~ /^(\/usr\/local\/bin\/)?(node|formbricks-migrate|formbricks-authzed|formbricks-authzed-prepare)$/
     }
     # Sets kind to "service" (a service header), "child" (a direct key of formbricks-migrate), "nested" (a line
     # below one of its keys) or "".
@@ -2062,37 +2107,26 @@ migrate_formbricks_migrate_command() {
       }
       kind="nested"
     }
-    function decide(    command, program) {
-      # No service this program recognises (a quoted `"services":` key, a service written in flow style): unknown,
-      # not fine. The rendered project decides.
-      if (migrate_services != 1) return 5
+    # Whether the file holds the stock service: `entrypoint: ["sh", "-c"]` and the stock command as the one string
+    # of a flow sequence, `[ "<command>", ]`.
+    function stock(    command) {
       command=command_text
-      # The stock command is one string in a flow sequence: `[ "<command>", ]`.
       if (command ~ /^\[.*\]$/) {
         command=content(substr(command, 2, length(command) - 2))
         sub(/,$/, "", command)
         if (command ~ /^".*"$/ || command ~ /^\047.*\047$/) command=substr(command, 2, length(command) - 2)
       }
-      if (entrypoint_text ~ /^\[[[:space:]]*["\047]?sh["\047]?,[[:space:]]*["\047]?-c["\047]?[[:space:]]*\]$/ &&
-        entrypoints == 1 && commands == 1 && (command == stock_command || command == stock_command_5_1)) return 0
-      # With neither key the service starts the image\047s own CMD. formbricks-migrate takes no arguments, so it is
-      # accepted only alone: left before a command, it would fail the migration, not the update.
-      program=entrypoints ? entrypoint_text : command_text
-      if (first_item(program) == "formbricks-migrate" || first_item(program) == "/usr/local/bin/formbricks-migrate") {
-        # Matched as written, not with its quotes and spaces removed: `formbricks-migrate ""` passes an argument.
-        if (program ~ /^(\[[[:space:]]*["\047]?(\/usr\/local\/bin\/)?formbricks-migrate["\047]?[[:space:]]*,?[[:space:]]*\]|(-[[:space:]]*)?["\047]?(\/usr\/local\/bin\/)?formbricks-migrate["\047]?)$/ && (!entrypoints || !commands || command_text ~ /^(\[[[:space:]]*\]|null|~)?$/)) return 3
-        return 4
-      }
-      if (entrypoints ? in_image(first_item(entrypoint_text)) : (!commands || in_image(first_item(command_text)))) return 3
-      return 4
+      return migrate_services == 1 && entrypoints == 1 && commands == 1 &&
+        entrypoint_text ~ /^\[[[:space:]]*["\047]?sh["\047]?,[[:space:]]*["\047]?-c["\047]?[[:space:]]*\]$/ &&
+        (command == stock_command || command == stock_command_5_1)
     }
     FNR == 1 {
       pass++
       in_services=0
       in_migrate=0
-      if (pass == 2) {
-        status=decide()
-        if (status) exit status
+      if (pass == 2 && !stock()) {
+        status=4
+        exit status
       }
     }
     pass == 1 {
@@ -2127,64 +2161,22 @@ migrate_formbricks_migrate_command() {
       print
     }
     END {
-      if (pass < 2) exit 3
       if (status) exit status
-      exit (entrypoints_written == 1 && commands_removed == 1) ? 0 : 1
+      exit (pass == 2 && entrypoints_written == 1 && commands_removed == 1) ? 0 : 1
     }
   '
   # The command the service ran from 5.2 to 6.3, and the one of 5.1, which had no environment check yet.
   local stock_migration='if command -v timeout >/dev/null 2>&1; then timeout 300 node packages/database/dist/scripts/apply-migrations.js; else node packages/database/dist/scripts/apply-migrations.js; fi'
   local rewrite=(awk -v "stock_command=node /home/nextjs/validate-env.mjs && $stock_migration"
-    -v "stock_command_5_1=$stock_migration" "$rewrite_program" "$compose_file" "$compose_file")
+    -v "stock_command_5_1=$stock_migration" "$rewrite_program")
 
+  local by_hand="Give it 'entrypoint: [\"formbricks-migrate\"]' and no command, or see $migrate_command_upgrade_note_url"
   local status=0
-  "${rewrite[@]}" >/dev/null || status=$?
-  # With COMPOSE_FILE set in .env, or a compose.yaml that Compose prefers beside it, the service may come from files
-  # this step has not read, and it is never rewritten then. The same goes for a file whose service it could not read. An override file beside it that names the service can
-  # change its entrypoint or its command, and the two files merge key by key. In both cases only the rendered
-  # project says what the service starts.
-  # A file that never names the service has none to read: nothing is unknown about it.
-  if [[ $status -eq 5 ]] && ! grep -q 'formbricks-migrate' "$compose_file"; then
-    status=3
-  fi
-  local unread_files=false override_file override_names_service=false
-  if [[ $status -eq 5 ]] || env_sets_compose_file "$compose_file" || ! compose_loads_file "$compose_file"; then
-    unread_files=true
-  fi
-  override_file="$(compose_override_file "$compose_file")"
-  if [[ -n "$override_file" ]] && grep -Eq '^[[:space:]]+["'"'"']?formbricks-migrate["'"'"']?[[:space:]]*:' "$override_file"; then
-    override_names_service=true
-  fi
-  if [[ $unread_files == true || $override_names_service == true ]]; then
-    formbricks_migrate_renders_image_program "$compose_file" && return 0
-  elif [[ $status -eq 3 ]]; then
-    # The usual case from the second 6.4 update on, and for every new installation: no command is run for it.
-    return 0
-  fi
-
-  # An installation pinned to a release before 6.4 keeps its shell, and its service as it is. Node is in every
-  # release's image, so it can say whether the command is.
-  local probe_status=0
-  sudo docker compose run --rm --no-deps --entrypoint node formbricks-migrate \
-    -e 'process.exit(require("node:fs").existsSync("/usr/local/bin/formbricks-migrate") ? 0 : 3)' || probe_status=$?
-  [[ $probe_status -eq 3 ]] && return 0
-  if [[ $probe_status -ne 0 ]]; then
-    echo "❌ Could not check whether the Formbricks image still has a shell, which the formbricks-migrate service in $compose_file may need. $compose_file is unchanged."
-    return 1
-  fi
-
-  local by_hand="Replace its entrypoint and command with 'entrypoint: [\"formbricks-migrate\"]', or see $migrate_command_upgrade_note_url"
-  if [[ $status -eq 4 ]]; then
-    echo "❌ The formbricks-migrate service in $compose_file starts a command of your own. The Formbricks image now holds only Node and its own commands, no shell, so the migration may not start, and the update left the service as it was. $by_hand"
-    return 1
-  fi
-  if [[ $unread_files == true ]]; then
-    echo "❌ The formbricks-migrate service starts a command the Formbricks image may no longer hold (it has no shell), and Docker Compose loads files other than $compose_file, so the update changed nothing. $by_hand"
-    return 1
-  fi
-  # The file's own service is fine, so what the image cannot start comes from the override file.
-  if [[ $status -eq 3 ]]; then
-    echo "❌ With $override_file, the formbricks-migrate service starts a command the Formbricks image cannot run: it holds only Node and its own commands, no shell, and formbricks-migrate takes no arguments. The update changed nothing. $by_hand"
+  "${rewrite[@]}" "$compose_file" "$compose_file" >/dev/null || status=$?
+  # With COMPOSE_FILE set in .env, or a compose.yaml that Compose prefers beside it, the service may come from
+  # files this step has not read, so it rewrites none.
+  if [[ $status -ne 0 ]] || env_sets_compose_file "$compose_file" || ! compose_loads_file "$compose_file"; then
+    echo "❌ As Docker Compose loads it, the formbricks-migrate service starts '$formbricks_migrate_program', and the Formbricks image now holds only Node and its own commands, no shell. The migration could not start, so the update changed nothing. $by_hand"
     return 1
   fi
 
@@ -2193,9 +2185,8 @@ migrate_formbricks_migrate_command() {
   # the snapshot, which every path below removes.
   local snapshot="${backup_file}.snapshot"
   local changed_meanwhile="❌ $compose_file changed while this update rewrote its formbricks-migrate service, so the update left the file as you saved it."
-  if [[ $status -eq 0 ]] && cp -p "$compose_file" "$snapshot" && cp -p "$snapshot" "$temp_file"; then
-    awk -v "stock_command=node /home/nextjs/validate-env.mjs && $stock_migration" \
-      -v "stock_command_5_1=$stock_migration" "$rewrite_program" "$snapshot" "$snapshot" >"$temp_file" || status=$?
+  if cp -p "$compose_file" "$snapshot" && cp -p "$snapshot" "$temp_file"; then
+    "${rewrite[@]}" "$snapshot" "$snapshot" >"$temp_file" || status=$?
   else
     status=1
   fi
@@ -2220,8 +2211,8 @@ migrate_formbricks_migrate_command() {
     [[ $replace_status -eq 1 ]] && echo "   $compose_file is as it was. $by_hand"
     return "$replace_status"
   fi
-  # The backup is the file as it was just before the rewrite went in. A save made since the snapshot is in it and
-  # not in the rewrite, so it goes back, unless the file was saved again since.
+  # The backup is the very file the rewrite displaced. A save made since the snapshot is in it and not in the
+  # rewrite, so it goes back, unless the file was saved again since.
   if ! cmp -s "$snapshot" "$backup_file"; then
     rm -f "$snapshot"
     echo "$changed_meanwhile"

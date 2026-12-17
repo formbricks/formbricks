@@ -1003,6 +1003,7 @@ describe("docker/formbricks.sh AuthZed setup", () => {
         "docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check",
         ...(checkExitCode === 0
           ? [
+              "docker compose config --format json formbricks-migrate",
               "docker version --format {{.Server.Version}}",
               "docker compose down",
               "docker compose up -d --wait postgres",
@@ -3005,7 +3006,7 @@ exit 0
     expect(result.status).not.toBe(0);
     expect(readFileSync(composePath, "utf8")).toBe(composeContents + ipv6Block);
     expect(commands.split("docker compose up -d --wait postgres").length - 1).toBe(1);
-    expect(commands).not.toContain("formbricks-migrate");
+    expect(commands).not.toContain("run --rm --no-deps formbricks-migrate");
   });
 
   test("the updater only looks for a leftover network when it changed the file", () => {

@@ -54,10 +54,24 @@ Make the change together with the 6.4 image reference on that service: a 6.3 ima
   `formbricks-migrate` has to be the whole entrypoint, with no `command`.
 - **Your image is pinned to a release before 6.4**, which still has a shell.
 
-For any other command of your own, such as a shell, the update stops before it touches the running stack and
-asks you to make the change above by hand. It also stops, without rewriting anything, when the service still
-starts a shell and `.env` sets `COMPOSE_FILE` or a `compose.yaml` sits beside `docker-compose.yml`: it cannot
-tell which file holds the service then.
+The update reads what the service starts from the project as Docker Compose loads it, so an override file,
+a merge key or `COMPOSE_FILE` counts. For any other command of your own, such as a shell, it stops before it
+touches the running stack and asks you to make the change above by hand. It also stops, without rewriting
+anything, when the service still starts a shell and `.env` sets `COMPOSE_FILE` or a `compose.yaml` sits beside
+`docker-compose.yml`: it cannot tell which file holds the service then.
+
+### Rolling back to a release before 6.4
+
+An image before 6.4 doesn't have the `formbricks-migrate` command, so the changed service cannot start there.
+Put the old service back before you start the older image:
+
+- **One-click**: restore the file the update kept, then pin the older image.
+
+  ```bash
+  cp docker-compose.yml.before-migrate-command docker-compose.yml
+  ```
+
+- **Docker Compose**: give the service back the `entrypoint` and `command` it had.
 
 ## Commands in the container
 
