@@ -47,11 +47,11 @@ Fetching a URL a caller chose is an SSRF and DoS surface, so four things bound i
   (`mcp-cimd-freshness.ts`): vscode.dev sends `no-store`, and honouring it would let anyone naming VS Code
   at `/authorize` cost a fetch each time and use up vscode.dev's budget. The CIMD draft allows fetching
   less often than the cache headers ask for this (draft-03 §6.2). Once a document is due and its origin
-  is down, the client is refused, refresh included; stale copies are not served. The allowlist is checked on every fetch, also
-  for a client already stored, so removing an entry from `MCP_CIMD_ALLOWED_CLIENT_IDS` (which takes a
-  restart, and the restart empties the cache) refuses that client's authorize, token and refresh calls
-  from then on. Access tokens already issued are JWTs checked without the document, so they stay valid
-  until they expire (15 minutes).
+  is down, the client is refused, refresh included; stale copies are not served. The allowlist is
+  checked on every fetch, also for a client already stored, so removing an entry from
+  `MCP_CIMD_ALLOWED_CLIENT_IDS` (which takes a restart, and the restart empties the cache) refuses that
+  client's authorize, token and refresh calls from then on. Access tokens already issued are JWTs
+  checked without the document, so they stay valid until they expire (15 minutes).
 - **One grant per user and document.** Grants are keyed by user and `client_id`, and every installation of
   a CIMD client sends the same `client_id`, so a user's installations of Claude Code (or accounts on
   claude.ai) share one grant: approving or editing it from one changes it for all, and Revoke ends all.

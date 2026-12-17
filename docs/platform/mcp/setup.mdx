@@ -206,8 +206,8 @@ re-confirmed periodically for safety.
     VS Code do) are accepted only from a short list of known URLs. If another client's URL is refused, a
     self-hoster can add that exact URL with `MCP_CIMD_ALLOWED_CLIENT_IDS`. Its document's `https`
     redirect URIs must be on the URL's own origin (the same scheme, host and port); loopback
-    (`http://127.0.0.1`, `http://localhost`) and private-use-scheme (`com.example.app:/callback`)
-    redirects are allowed for local and native clients.
+    (`localhost`, `127.0.0.1`, `[::1]`) and private-use-scheme (`com.example.app:/callback`) redirects
+    are allowed for local and native clients.
   </Accordion>
   <Accordion title="invalid_client or a stale-registration error after reconnecting">
     The client cached a registration that no longer exists on the server (e.g. the server data was
