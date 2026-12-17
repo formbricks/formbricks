@@ -302,7 +302,7 @@ jobs:
         if: env.E2E_IS_FORK != 'true'
         run: |
           DATABASE_URL=$(node --env-file=.env --input-type=module -e '
-            import { withPlaywrightWorkerPool } from "./scripts/e2e-database-pool.ts";
+            const { withPlaywrightWorkerPool } = await import(process.env.RUNNER_TEMP + "/formbricks-ci/e2e-database-pool.ts");
             const url = new URL(withPlaywrightWorkerPool(process.env.DATABASE_URL));
             url.searchParams.set("application_name", "formbricks-e2e-webhook");
             console.log(url.href);

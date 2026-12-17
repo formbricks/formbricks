@@ -85,6 +85,16 @@ test.describe("Integrations", () => {
   });
 
   test("delivers a signed webhook when a respondent finishes a survey", async ({ page, users, baseURL }) => {
+    const webhookApp = process.env.PLAYWRIGHT_WEBHOOK_BASE_URL;
+    if (!webhookApp && process.env.CI) throw new Error("CI must set PLAYWRIGHT_WEBHOOK_BASE_URL.");
+    // A single local dev server rejects loopback by default. Keep the rest of the suite runnable.
+    test.skip(
+      !webhookApp &&
+        (process.env.BULLMQ_WORKER_ENABLED !== "1" ||
+          process.env.DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS !== "1"),
+      "Set PLAYWRIGHT_WEBHOOK_BASE_URL to a test app with BULLMQ_WORKER_ENABLED=1 and DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS=1."
+    );
+
     const { workspaceId, surveyId, question } = await seedOpenTextSurvey(users, "What should we improve?");
     const key = randomBytes(32);
     const requests: { headers: IncomingHttpHeaders; body: string }[] = [];
@@ -116,9 +126,7 @@ test.describe("Integrations", () => {
       });
       const feedback = "Faster reporting";
       await test.step("a respondent submits the survey", async () => {
-        // In CI, only this app has its worker and loopback delivery enabled.
-        const origin = process.env.PLAYWRIGHT_WEBHOOK_BASE_URL ?? baseURL;
-        await page.goto(new URL(`/s/${surveyId}`, origin).href);
+        await page.goto(new URL(`/s/${surveyId}`, webhookApp ?? baseURL).href);
         await answer(page, question, feedback);
         await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
       });
