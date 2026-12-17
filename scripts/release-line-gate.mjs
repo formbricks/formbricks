@@ -254,6 +254,14 @@ async function githubRequest(token, path, accept = "application/vnd.github+json"
  * missing token, a missing release, any other API failure, or a branch without the lockfile throws
  * instead: closing tickets with the gate silently off is the failure this gate exists to stop.
  */
+// lockfileVersions reads pnpm 9 keys under `packages:`. Any other shape would read as "no vulnerable
+// version" and close tickets unchecked, so it fails closed like an unreadable lockfile.
+export function assertReadableLockfile(lockfile, branch) {
+  if (!/^lockfileVersion: '?9\.\d+'?\s*$/m.test(lockfile) || !/^packages:\s*$/m.test(lockfile)) {
+    throw new Error(`${LOCKFILE} on ${branch} is not a pnpm 9 lockfile with a packages section`);
+  }
+}
+
 export async function loadReleaseLine(repo, token) {
   if (!token) throw new Error("GITHUB_TOKEN is not set, so the release line cannot be read");
   const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
@@ -278,6 +286,8 @@ export async function loadReleaseLine(repo, token) {
   );
   // The branch exists, so a missing lockfile is a failure, not "no release line": fail closed.
   if (!file.ok) throw new Error(`GitHub API ${file.status} reading ${LOCKFILE} on ${branch}`);
+  const lockfile = await file.text();
+  assertReadableLockfile(lockfile, branch);
   console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
-  return { branch, tag, lockfile: await file.text() };
+  return { branch, tag, lockfile };
 }
