@@ -428,13 +428,19 @@ describe("ZV3PatchSurveyBody: ids (ENG-7264)", () => {
 });
 
 describe("survey name length (ENG-7264)", () => {
-  test("PATCH accepts 2000 characters and reports limit_exceeded at 2001 while create uses stored size", () => {
-    const atCap = "n".repeat(2000);
-    expect(ZV3PatchSurveyBody.safeParse({ name: atCap }).success).toBe(true);
-    const over = ZV3PatchSurveyBody.safeParse({ name: `${atCap}n` });
-    expect(!over.success && formatV3ZodInvalidParams(over.error, "data")).toEqual([
-      { name: "name", reason: "Survey name must be at most 2000 characters", code: "limit_exceeded" },
-    ]);
-    expect(ZV3CreateSurveyBody.safeParse({ ...validCreateBody, name: `${atCap}n` }).success).toBe(true);
+  test.each(["n", "😀"])(
+    "PATCH accepts 2000 copies of %s and reports limit_exceeded at 2001",
+    (character) => {
+      const atCap = character.repeat(2000);
+      expect(ZV3PatchSurveyBody.safeParse({ name: atCap }).success).toBe(true);
+      const over = ZV3PatchSurveyBody.safeParse({ name: atCap + character });
+      expect(!over.success && formatV3ZodInvalidParams(over.error, "data")).toEqual([
+        { name: "name", reason: "Survey name must be at most 2000 characters", code: "limit_exceeded" },
+      ]);
+    }
+  );
+
+  test("create uses stored size instead of the PATCH name limit", () => {
+    expect(ZV3CreateSurveyBody.safeParse({ ...validCreateBody, name: "n".repeat(2001) }).success).toBe(true);
   });
 });
