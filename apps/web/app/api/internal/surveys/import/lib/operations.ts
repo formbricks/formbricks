@@ -219,6 +219,7 @@ export async function streamSurveyImport({
   } finally {
     upload.close();
   }
+  throw new Error("Unhandled survey import upload type", { cause: upload satisfies never });
 }
 
 /**

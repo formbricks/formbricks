@@ -125,8 +125,8 @@ export const duplicateChartRow = ({
         data: {
           name: resolvedName,
           type: source.type,
-          query: source.query as Prisma.InputJsonValue,
-          config: (source.config ?? {}) as Prisma.InputJsonValue,
+          query: source.query,
+          config: source.config ?? {},
           workspaceId: source.workspaceId,
           feedbackDirectoryId: source.feedbackDirectoryId,
           createdBy,

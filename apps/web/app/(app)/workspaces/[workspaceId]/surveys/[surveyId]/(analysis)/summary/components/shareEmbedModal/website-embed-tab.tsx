@@ -46,7 +46,6 @@ export const WebsiteEmbedTab = ({ surveyUrl }: WebsiteEmbedTabProps) => {
       />
       <Button
         className="self-start"
-        title={t("common.copy_code")}
         aria-label={t("common.copy_code")}
         onClick={async () => {
           if (await copyToClipboard(iframeCode)) {

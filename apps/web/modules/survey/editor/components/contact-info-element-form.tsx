@@ -31,7 +31,7 @@ export const ContactInfoElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: ContactInfoElementFormProps): JSX.Element => {
   const { t } = useTranslation();

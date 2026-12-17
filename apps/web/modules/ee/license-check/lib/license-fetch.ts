@@ -9,8 +9,10 @@ import { getInstanceId } from "@/lib/instance";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
 import {
   type TEnterpriseLicenseDetails,
+  ZEnterpriseLicenseDetails,
   ZLicensePlan,
 } from "@/modules/ee/license-check/types/enterprise-license";
+import { getDevelopmentKey } from "./development-key";
 import { CONFIG, LicenseApiError, getCacheKeys } from "./license-config";
 
 // Fetching the license from the license server: the HTTP check with its retries, and the Redis-cached,
@@ -24,31 +26,9 @@ import { CONFIG, LicenseApiError, getCacheKeys } from "./license-config";
 type TCachedFetchResult = { value: TEnterpriseLicenseDetails | null };
 
 // Validation schemas
-const LicenseFeaturesSchema = z.object({
-  isMultiOrgEnabled: z.boolean(),
-  workspaces: z.number().nullable(),
-  twoFactorAuth: z.boolean(),
-  sso: z.boolean(),
-  whitelabel: z.boolean(),
-  removeBranding: z.boolean(),
-  contacts: z.boolean(),
-  aiSmartTools: z.boolean(),
-  saml: z.boolean(),
-  spamProtection: z.boolean(),
-  auditLogs: z.boolean(),
-  accessControl: z.boolean(),
-  quotas: z.boolean(),
-  feedbackDirectories: z.boolean().default(false),
-  dashboards: z.boolean().default(false),
-  workflows: z.boolean().default(false),
-  dataRetention: z.boolean().default(false),
-  // A licence server that predates the flag omits it, which keeps Creatives off (ENG-6602).
-  creatives: z.boolean().default(false),
-});
-
-const LicenseDetailsSchema = z.object({
-  status: z.enum(["active", "expired"]),
-  features: LicenseFeaturesSchema,
+const LicenseDetailsSchema = ZEnterpriseLicenseDetails.extend({
+  // Development grants have a separate, build-gated parser.
+  purpose: z.literal("customer").optional(),
   // ADR 0104: `lite` or `pro` marks a self-serve key. A missing or unknown value reads as no plan (a
   // contract) instead of failing validation and taking the license down with it.
   plan: ZLicensePlan.optional().catch(undefined),
@@ -108,8 +88,8 @@ const loadLicenseRequestPayload = async (licenseKey: string): Promise<TLicenseRe
 
   const startTime = Date.now();
   const [instanceId, responseCount] = await Promise.all([
-    // Skip instance ID during E2E tests to avoid license key conflicts
-    // as the instance ID changes with each test run
+    // Compatibility for the legacy shared customer key during CI rollout only.
+    // Development keys take a separate path that always requires the instance ID.
     E2E_TESTING ? null : getInstanceId(),
     prisma.response.count({
       where: {
@@ -192,7 +172,7 @@ const requestLicenseFromServer = async (
 };
 
 const fetchLicenseFromServerInternal = async (): Promise<TEnterpriseLicenseDetails | null> => {
-  if (!env.ENTERPRISE_LICENSE_KEY) return null;
+  if (!env.ENTERPRISE_LICENSE_KEY || getDevelopmentKey()) return null;
 
   // Skip license checks during build time
   if (process.env.NEXT_PHASE === "phase-production-build") {
@@ -220,7 +200,7 @@ const fetchLicenseFromServerInternal = async (): Promise<TEnterpriseLicenseDetai
 };
 
 export const fetchLicense = async (): Promise<TEnterpriseLicenseDetails | null> => {
-  if (!env.ENTERPRISE_LICENSE_KEY) return null;
+  if (!env.ENTERPRISE_LICENSE_KEY || getDevelopmentKey()) return null;
 
   // Skip license checks during build time - check before cache access
   if (process.env.NEXT_PHASE === "phase-production-build") {

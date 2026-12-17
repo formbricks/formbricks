@@ -31,7 +31,7 @@ const meta: Meta<typeof AlertDialog> = {
     },
     declineBtnVariant: {
       control: "select",
-      options: ["destructive", "ghost"],
+      options: ["secondary", "destructive"],
       description: "Style variant for the decline button",
     },
     onConfirm: {
@@ -70,7 +70,7 @@ export const Destructive: Story = {
     mainText: "This action cannot be undone. Are you sure you want to delete this item?",
     confirmBtnLabel: "Delete",
     declineBtnLabel: "Cancel",
-    declineBtnVariant: "ghost",
+    declineBtnVariant: "secondary",
     onDecline: () => console.log("Declined"),
     onConfirm: () => console.log("Confirmed delete"),
   },

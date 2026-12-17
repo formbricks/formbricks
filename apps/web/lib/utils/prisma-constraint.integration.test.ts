@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
+import { Prisma, type PrismaClientKnownRequestError } from "@formbricks/database/prisma";
 import { resetDb } from "@/integration/reset-db";
 import { getUniqueConstraintFields } from "@/lib/utils/prisma-constraint";
+
+const failIfResolved = (): never => {
+  throw new Error("Expected the write to be rejected");
+};
 
 /**
  * Locks the P2002 error shape against the REAL Prisma 7 + @prisma/adapter-pg stack (ENG-1801).
@@ -24,7 +28,9 @@ describe("getUniqueConstraintFields vs real Prisma 7 + adapter-pg (ENG-1801)", (
     const email = "eng1801-integration@example.com";
     await prisma.user.create({ data: { name: "First", email } });
 
-    const error = await prisma.user.create({ data: { name: "Second", email } }).catch((e) => e);
+    const error = await prisma.user
+      .create({ data: { name: "Second", email } })
+      .then(failIfResolved, (e: PrismaClientKnownRequestError) => e);
 
     expect(error?.code).toBe("P2002");
     // The regression premise: the driver adapter no longer populates meta.target.
@@ -43,7 +49,7 @@ describe("getUniqueConstraintFields vs real Prisma 7 + adapter-pg (ENG-1801)", (
 
     const error = await prisma.passwordResetToken
       .create({ data: { userId: userB.id, tokenHash, expiresAt } })
-      .catch((e) => e);
+      .then(failIfResolved, (e: PrismaClientKnownRequestError) => e);
 
     expect(error?.code).toBe("P2002");
     // The adapter reports the DB column name (`token_hash`), not the Prisma field name (`tokenHash`).
@@ -56,7 +62,7 @@ describe("getUniqueConstraintFields vs real Prisma 7 + adapter-pg (ENG-1801)", (
 
     const error = await prisma.workspace
       .create({ data: { name: "Duplicate", organizationId: organization.id } })
-      .catch((e) => e);
+      .then(failIfResolved, (e: PrismaClientKnownRequestError) => e);
 
     expect(error?.code).toBe("P2002");
     // The premise (prisma#29587): from 7.10 the adapter reports the constraint name and table, and
@@ -87,7 +93,7 @@ describe("getUniqueConstraintFields vs real Prisma 7 + adapter-pg (ENG-1801)", (
 
     const error = await prisma.tagsOnResponses
       .create({ data: { responseId: response.id, tagId: tag.id } })
-      .catch((e) => e);
+      .then(failIfResolved, (e: PrismaClientKnownRequestError) => e);
 
     expect(error?.code).toBe("P2002");
     expect(getUniqueConstraintFields(error)).toEqual(["responseId", "tagId"]);

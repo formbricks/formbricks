@@ -125,7 +125,7 @@ export const applyConditionEdit = (
   updates: Partial<TGenericCondition>,
   typeHintOf: (path: string) => TWorkflowVariableTypeHint | undefined
 ): TWorkflowCondition => {
-  const left = updates.leftOperand ? { path: String(updates.leftOperand.value) } : condition.left;
+  const left = updates.leftOperand ? { path: updates.leftOperand.value } : condition.left;
   const operator = (updates.operator ??
     toSurveyConditionOperator(condition.operator)) as TWorkflowCondition["operator"];
   const next: TWorkflowCondition = { id: condition.id, left, operator };

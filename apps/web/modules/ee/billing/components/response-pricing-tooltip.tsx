@@ -30,7 +30,7 @@ const ResponsePricingTable = ({
   return (
     <table className="w-full text-left text-xs">
       <thead>
-        <tr className="border-b border-slate-200 text-slate-500">
+        <tr className="border-b border-slate-700 text-slate-300">
           <th className="pr-4 pb-2 font-medium">
             {t("workspace.settings.billing.dynamic_pricing_first_unit")}
           </th>
@@ -42,7 +42,7 @@ const ResponsePricingTable = ({
       </thead>
       <tbody>
         {overage.tiers.map((tier) => (
-          <tr key={`${tier.firstUnit}-${tier.lastUnit ?? "unlimited"}`} className="text-slate-700">
+          <tr key={`${tier.firstUnit}-${tier.lastUnit ?? "unlimited"}`}>
             <td className="py-1 pr-4 tabular-nums">{formatTierUnit(tier.firstUnit, locale)}</td>
             <td className="py-1 pr-4 tabular-nums">
               {tier.lastUnit === null
@@ -74,7 +74,7 @@ const PricingTiersTooltip = ({
   locale,
   children,
 }: Readonly<{ overage: TResponseOverageDisplay; locale: string; children?: ReactNode }>) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
         <button type="button" className="cursor-help border-b border-dotted border-slate-400">

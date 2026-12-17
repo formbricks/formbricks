@@ -102,6 +102,7 @@ export const KnowledgeGraphArchiveDialog = ({
               {requiresReplacement && (
                 <>
                   <Label htmlFor="knowledge-graph-replacement">{t("knowledge_graphs.replacement")}</Label>
+                  <p className="text-xs text-slate-500">{t("knowledge_graphs.archive_replacement_help")}</p>
                   <Select value={replacementId} onValueChange={setReplacementId} disabled={save.isPending}>
                     <SelectTrigger id="knowledge-graph-replacement">
                       <SelectValue placeholder={t("knowledge_graphs.choose_replacement")} />
@@ -116,7 +117,6 @@ export const KnowledgeGraphArchiveDialog = ({
                         ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-sm text-slate-500">{t("knowledge_graphs.archive_replacement_help")}</p>
                 </>
               )}
             </>
@@ -143,7 +143,6 @@ export const KnowledgeGraphArchiveDialog = ({
           </Button>
           <Button
             type="button"
-            variant="destructive"
             loading={save.isPending}
             disabled={
               !impact.data ||

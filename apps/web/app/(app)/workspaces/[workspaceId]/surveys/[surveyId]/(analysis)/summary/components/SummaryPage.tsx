@@ -63,7 +63,7 @@ export const SummaryPage = ({
   const { t } = useTranslation();
 
   const [surveySummary, setSurveySummary] = useState<TSurveySummary>(
-    initialSurveySummary || defaultSurveySummary
+    initialSurveySummary ?? defaultSurveySummary
   );
 
   const [tab, setTab] = useState<"dropOffs" | "quotas" | "impressions" | undefined>(undefined);

@@ -36,7 +36,7 @@ const editSheet = (
   const rows = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, raw: false, defval: "" });
   book.Sheets[sheetName] = XLSX.utils.aoa_to_sheet(edit(rows.map((row) => [...row])));
   return new Uint8Array(
-    XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true }) as ArrayBuffer
   );
 };
 

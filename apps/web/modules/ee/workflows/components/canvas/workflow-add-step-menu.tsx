@@ -35,7 +35,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { CATEGORY_CHIP_CLASS_NAMES } from "./workflow-node-card";
 
 interface WorkflowAddStepMenuProps {
@@ -210,11 +210,11 @@ export const WorkflowAddStepMenu = ({
   if (!canAddStep && !onPaste) {
     return (
       // A disabled button gets no pointer events; the renderer's wrapping span carries the tooltip.
-      <InfoTooltipRenderer
+      <TooltipRenderer
         triggerClass="inline-flex"
         tooltipContent={t("workspace.workflows.step_limit_reached", { count: WORKFLOW_LIMITS.maxSteps })}>
         {trigger}
-      </InfoTooltipRenderer>
+      </TooltipRenderer>
     );
   }
 

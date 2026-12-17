@@ -36,7 +36,7 @@ export function aggregateEnrichmentStatus(
 
     const done = enabledStatuses.reduce((sum, status) => sum + (status.done || 0), 0);
     // Bridged field (ENG-2375) — absent on a Hub that predates it, reads as 0 rather than NaN.
-    const failedTerminal = enabledStatuses.reduce((sum, status) => sum + (status.failed_terminal || 0), 0);
+    const failedTerminal = enabledStatuses.reduce((sum, status) => sum + (status.failed_terminal ?? 0), 0);
 
     enrichments.push({
       kind,

@@ -104,6 +104,7 @@ const AlertTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<H
   ({ className, children, ...props }, ref) => {
     const { size } = useAlertContext();
 
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- empty or false children show the hidden label too
     const headingContent = children || <span className="sr-only">Alert</span>;
 
     return (

@@ -194,14 +194,10 @@ describe("workflow resources", () => {
 
 describe("operations map", () => {
   test("every operation defines an output or answers 204 No Content", () => {
-    const noContent = new Set(["deleteWorkflowV3"]);
-    for (const [operationId, operation] of Object.entries(WORKFLOW_API_OPERATIONS)) {
-      if (noContent.has(operationId)) {
-        expect(operation.output).toBeNull();
-      } else {
-        expect(operation.output).not.toBeNull();
-      }
-    }
+    const withoutOutput = Object.entries(WORKFLOW_API_OPERATIONS)
+      .filter(([, operation]) => operation.output === null)
+      .map(([operationId]) => operationId);
+    expect(withoutOutput).toEqual(["deleteWorkflowV3"]);
   });
 
   test("detail operations carry params and list operations carry inputs", () => {

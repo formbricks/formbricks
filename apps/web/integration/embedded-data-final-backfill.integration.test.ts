@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { restoreLegacySurveyColumns, setLegacySurveyColumns } from "@/integration/legacy-survey-columns";
+import { migrationPrisma } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 // The data migration under test (auto-discovered by the migration runner at deploy).
 import { backfillRemainingEmbeddedDataRows } from "../../../packages/database/migration/20260928120000_eng_2404_backfill_remaining_embedded_data/migration";
@@ -71,7 +72,7 @@ describe("ENG-2404 final Embedded Data backfill (real Postgres)", () => {
       hiddenFields: { enabled: true, fieldIds: ["utm_source", "plan"] },
     });
 
-    const stats = await backfillRemainingEmbeddedDataRows(prisma);
+    const stats = await backfillRemainingEmbeddedDataRows(migrationPrisma);
 
     expect(stats).toEqual({ backfilledSurveys: 1, backfilledFields: 4, lossySurveys: [] });
     expect(await readFields(surveyId)).toEqual([
@@ -132,7 +133,7 @@ describe("ENG-2404 final Embedded Data backfill (real Postgres)", () => {
     });
     const before = await readFields(surveyId);
 
-    const stats = await backfillRemainingEmbeddedDataRows(prisma);
+    const stats = await backfillRemainingEmbeddedDataRows(migrationPrisma);
 
     expect(stats.backfilledSurveys).toBe(0);
     expect(await readFields(surveyId)).toEqual(before);
@@ -149,7 +150,7 @@ describe("ENG-2404 final Embedded Data backfill (real Postgres)", () => {
       hiddenFields: { enabled: true, fieldIds: ["plan", "campaign", "plan"] },
     });
 
-    const stats = await backfillRemainingEmbeddedDataRows(prisma);
+    const stats = await backfillRemainingEmbeddedDataRows(migrationPrisma);
 
     expect((await readFields(surveyId)).map(({ storageKey, order }) => [storageKey, order])).toEqual([
       [score.id, 0],
@@ -168,7 +169,7 @@ describe("ENG-2404 final Embedded Data backfill (real Postgres)", () => {
       hiddenFields: { enabled: true, fieldIds: "plan" },
     });
 
-    const stats = await backfillRemainingEmbeddedDataRows(prisma);
+    const stats = await backfillRemainingEmbeddedDataRows(migrationPrisma);
 
     expect(stats).toEqual({
       backfilledSurveys: 0,
@@ -188,13 +189,13 @@ describe("ENG-2404 final Embedded Data backfill (real Postgres)", () => {
     const workspaceId = await seedWorkspace();
     await seedSurvey(workspaceId, {});
 
-    const empty = await backfillRemainingEmbeddedDataRows(prisma);
+    const empty = await backfillRemainingEmbeddedDataRows(migrationPrisma);
     expect(empty).toEqual({ backfilledSurveys: 0, backfilledFields: 0, lossySurveys: [] });
     expect(info).toHaveBeenCalledWith(expect.stringContaining("0 surveys needed backfill"));
 
     await seedSurvey(workspaceId, { hiddenFields: { enabled: true, fieldIds: ["plan"] } });
-    expect((await backfillRemainingEmbeddedDataRows(prisma)).backfilledSurveys).toBe(1);
-    expect((await backfillRemainingEmbeddedDataRows(prisma)).backfilledSurveys).toBe(0);
+    expect((await backfillRemainingEmbeddedDataRows(migrationPrisma)).backfilledSurveys).toBe(1);
+    expect((await backfillRemainingEmbeddedDataRows(migrationPrisma)).backfilledSurveys).toBe(0);
     expect(await prisma.embeddedData.count()).toBe(1);
   });
 
@@ -218,7 +219,7 @@ describe("ENG-2404 final Embedded Data backfill (real Postgres)", () => {
     // Everything the migration does goes through the client it is handed, so hand it one that
     // records its raw SQL and refuses the `response` model outright.
     const queries: string[] = [];
-    const recordingTx = new Proxy(prisma, {
+    const recordingTx = new Proxy(migrationPrisma, {
       get(target, property) {
         if (property === "response") throw new Error("the final backfill touched Response");
         if (property === "$queryRaw") {
@@ -228,7 +229,7 @@ describe("ENG-2404 final Embedded Data backfill (real Postgres)", () => {
           };
         }
         const value: unknown = Reflect.get(target, property);
-        return typeof value === "function" ? value.bind(target) : value;
+        return typeof value === "function" ? (value.bind(target) as unknown) : value;
       },
     });
 

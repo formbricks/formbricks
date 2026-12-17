@@ -184,6 +184,7 @@ const postHandler = async (request: Request) => {
 
   const cookieHeader = request.headers.get("cookie");
   const recoveryProof =
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty cookie header or value reads as no proof
     (cookieHeader && getCookieValueFromHeader(cookieHeader, SSO_RECOVERY_PROOF_COOKIE_NAME)) || undefined;
 
   try {

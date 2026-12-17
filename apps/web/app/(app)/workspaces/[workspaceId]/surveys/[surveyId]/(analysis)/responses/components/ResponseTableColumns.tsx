@@ -21,16 +21,15 @@ import { getContactIdentifier } from "@/lib/utils/contact";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { RenderResponse } from "@/modules/analysis/components/SingleResponseCard/components/RenderResponse";
 import { ContactNotAvailable } from "@/modules/analysis/components/contact-not-available";
-import { OutcomeBadge } from "@/modules/analysis/response-outcome/components/outcome-badge";
 import { responseStatus } from "@/modules/analysis/response-outcome/lib/outcome";
 import { displayEmbeddedFieldValue } from "@/modules/embedded-data/lib/value-display";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { formatCodedLabel, getChoiceBadgeText } from "@/modules/survey/lib/element-code-label";
 import { VARIABLES_ICON_MAP, getElementIconMap } from "@/modules/survey/lib/elements";
-import { Badge } from "@/modules/ui/components/badge";
 import { getSelectionColumn } from "@/modules/ui/components/data-table";
 import { IdBadge } from "@/modules/ui/components/id-badge";
 import { ResponseBadges } from "@/modules/ui/components/response-badges";
+import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { cn } from "@/modules/ui/lib/utils";
 import { formatResponseDateCell } from "../lib/date-cell";
@@ -141,6 +140,7 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
@@ -165,6 +165,7 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
@@ -189,6 +190,7 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
@@ -231,6 +233,7 @@ const getElementColumnsData = (
               const choiceIds = extractChoiceIdsFromResponse(
                 responseValue,
                 element,
+                // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language reads as the default
                 row.original.language || undefined
               );
               return renderChoiceIdBadges(choiceIds, isExpanded);
@@ -358,7 +361,7 @@ export const generateResponseTableColumns = (
     header: () => (
       <div className="flex items-center gap-x-1.5">
         {t("common.person")}
-        <TooltipProvider delayDuration={0}>
+        <TooltipProvider>
           <Tooltip>
             <TooltipTrigger>
               <CircleHelpIcon className="size-3 text-slate-500" strokeWidth={1.5} />
@@ -366,7 +369,7 @@ export const generateResponseTableColumns = (
             <TooltipContent side="bottom" className="space-x-1 font-normal">
               <span>{t("workspace.surveys.responses.how_to_identify_users")}</span>
               <Link
-                className="underline underline-offset-2 hover:text-slate-900"
+                className="underline underline-offset-2 hover:text-slate-300"
                 href="https://formbricks.com/docs/app-surveys/user-identification"
                 target="_blank"
                 rel="noopener noreferrer">
@@ -431,12 +434,7 @@ export const generateResponseTableColumns = (
     header: () => <div className="gap-x-1.5">{t("common.status")}</div>,
     cell: ({ row }) => {
       const status = responseStatus(row.original.status, row.original.outcome);
-      if (status === "lowQuality") return <OutcomeBadge outcome="lowQuality" />;
-      return status === "notCompleted" ? (
-        <Badge type="gray" size="normal" text={t("workspace.surveys.responses.status_not_completed")} />
-      ) : (
-        <Badge type="success" size="normal" text={t("workspace.surveys.responses.status_complete")} />
-      );
+      return <StatusBadge status={status} />;
     },
   };
 
@@ -457,6 +455,7 @@ export const generateResponseTableColumns = (
           />
         );
       }
+      return null;
     },
   };
 
@@ -526,6 +525,7 @@ export const generateResponseTableColumns = (
             </div>
           );
         }
+        return null;
       },
     };
   });

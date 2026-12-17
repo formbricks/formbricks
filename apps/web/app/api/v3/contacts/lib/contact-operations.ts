@@ -124,6 +124,7 @@ const refusalResponse = (
       );
     }
   }
+  throw new Error("Unhandled contact write refusal", { cause: refusal satisfies never });
 };
 
 /** An identity value the write would set that the directory's rule refuses (an invalid email), or null. */
