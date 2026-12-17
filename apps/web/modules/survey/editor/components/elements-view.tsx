@@ -15,6 +15,7 @@ import React, { SetStateAction, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TI18nString } from "@formbricks/types/i18n";
+import { preservePhotoOptimization } from "@formbricks/types/photo-optimization";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
@@ -350,7 +351,10 @@ export const ElementsView = ({
     const newElementId = createId();
     // The copy drops the question code so it takes the next unused one (answer codes stay).
     const { code: _code, ...elementWithoutCode } = element as TSurveyElement & { code?: string };
-    const duplicatedElement = { ...elementWithoutCode, id: newElementId } as TSurveyElement;
+    const duplicatedElement = {
+      ...preservePhotoOptimization(elementWithoutCode),
+      id: newElementId,
+    } as TSurveyElement;
 
     // Add the duplicated element to the same block
     const result = addElementToBlock(localSurvey, blockId, duplicatedElement);

@@ -5376,6 +5376,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "一旦设置，此调查的默认语言只能通过禁用多语言选项并删除所有翻译来更改。",
         "only_display_the_survey_to_a_subset_of_the_users": "仅 显示 给 部分 用户",
         "only_people_who_match_your_targeting_can_be_surveyed": "只有符合 您的目标 定位 的人 可以 被调查 。",
+        "optimize_photos": "优化照片",
+        "optimize_photos_description": "上传前调整照片尺寸，并保存为 JPEG 格式，或带透明度的 PNG 格式。仅存储优化后的照片和拍摄时间。文件大小限制适用于优化后的照片。无法处理的照片需要重试或重新选择。",
         "option_hidden_toast": "已对所有受访者隐藏该选项",
         "option_idx": "选项 {choiceIndex}",
         "option_order": "选项顺序",

@@ -163,21 +163,22 @@ describe("streamAttachmentsAsZip", () => {
     ]);
   });
 
-  test("asks storage for the decoded file name under the URL's storage id", async () => {
-    mockedGetFileStream.mockResolvedValue(streamOf("x"));
+  test.each(["my photo.jpg", "surveys/survey-1/elements/el-upload/optimized-v1/photo.jpg"])(
+    "exports the decoded storage key %s",
+    async (key) => {
+      mockedGetFileStream.mockResolvedValue(streamOf("x"));
 
-    await readArchive(
-      streamAttachmentsAsZip({
-        entries: [
-          okEntry({ storage: { storageId: "ws-own", accessType: "private", fileName: "my photo.jpg" } }),
-        ],
-        survey,
-        now: NOW,
-      })
-    );
+      await readArchive(
+        streamAttachmentsAsZip({
+          entries: [okEntry({ storage: { storageId: "ws-own", accessType: "private", fileName: key } })],
+          survey,
+          now: NOW,
+        })
+      );
 
-    expect(mockedGetFileStream).toHaveBeenCalledWith("my photo.jpg", "ws-own", "private", "ws-own");
-  });
+      expect(mockedGetFileStream).toHaveBeenCalledWith(key, "ws-own", "private", "ws-own");
+    }
+  );
 
   test("records a file storage confirms is gone as missing", async () => {
     // The 200 and its headers are already flushed by the time storage is asked, so a missing object

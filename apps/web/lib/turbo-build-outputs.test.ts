@@ -84,6 +84,8 @@ const BUNDLE_OUTPUTS: Record<string, string[]> = {
   "@formbricks/js-core#build": [`${PUBLIC_JS_DIR}/formbricks.*`, `${PUBLIC_JS_DIR}/formbricks-debug.*`],
   "@formbricks/surveys#build": [
     `${PUBLIC_JS_DIR}/surveys.*`,
+    // The photo worker, lazy HEIC decoder and redistribution notices share this owner.
+    `${PUBLIC_JS_DIR}/fb-photo-*`,
     `${PUBLIC_JS_DIR}/validation.*`,
     // The survey runtime fetches its locale bundles at display time instead of carrying them, so they
     // are copied artifacts like the widget itself. Undeclared, a cache hit restores the widget without

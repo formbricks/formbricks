@@ -5376,6 +5376,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "Depois de definido, o idioma predefinido deste inquérito só pode ser alterado desativando a opção de vários idiomas e eliminando todas as traduções.",
         "only_display_the_survey_to_a_subset_of_the_users": "Mostrar o inquérito apenas a um subconjunto dos utilizadores",
         "only_people_who_match_your_targeting_can_be_surveyed": "Apenas as pessoas que correspondem ao teu alvo podem ser inquiridas.",
+        "optimize_photos": "Otimizar fotografias",
+        "optimize_photos_description": "Redimensiona as fotografias antes do carregamento e guarda-as em JPEG ou em PNG com transparência. Apenas a fotografia otimizada e a data e hora de captura são guardadas. O limite de tamanho aplica-se após a otimização. Se não for possível processar uma fotografia, é necessário tentar novamente ou voltar a selecioná-la.",
         "option_hidden_toast": "Opção oculta para todos os participantes",
         "option_idx": "Opção {choiceIndex}",
         "option_order": "Ordem das opções",

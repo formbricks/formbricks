@@ -40,14 +40,17 @@ describe("deleteResponseFileUrls", () => {
     mockedDeleteFile.mockResolvedValue({ ok: true, data: undefined });
   });
 
-  test("deletes a file whose URL storage id belongs to the survey's workspace", async () => {
-    mockedResolve.mockResolvedValue({ id: OWN_WORKSPACE, organizationId: "org-1" });
+  test.each(["answer.png", "surveys/survey/elements/photo/optimized-v1/answer.jpg"])(
+    "deletes an owned file at %s",
+    async (key) => {
+      mockedResolve.mockResolvedValue({ id: OWN_WORKSPACE, organizationId: "org-1" });
 
-    await deleteResponseFileUrls([`/storage/${OWN_WORKSPACE}/private/answer.png`], OWN_WORKSPACE);
+      await deleteResponseFileUrls([`/storage/${OWN_WORKSPACE}/private/${key}`], OWN_WORKSPACE);
 
-    expect(mockedDeleteFile).toHaveBeenCalledTimes(1);
-    expect(mockedDeleteFile).toHaveBeenCalledWith(OWN_WORKSPACE, "private", "answer.png", OWN_WORKSPACE);
-  });
+      expect(mockedDeleteFile).toHaveBeenCalledTimes(1);
+      expect(mockedDeleteFile).toHaveBeenCalledWith(OWN_WORKSPACE, "private", key, OWN_WORKSPACE);
+    }
+  );
 
   // The core cross-tenant guard: a planted URL pointing into another tenant's storage prefix must not be
   // deleted, even though it survived write-time validation via the element-id flip TOCTOU.

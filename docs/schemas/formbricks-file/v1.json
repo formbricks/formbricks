@@ -1034,6 +1034,9 @@
             "code": {
               "$ref": "#/$defs/__schema50"
             },
+            "optimizePhotos": {
+              "type": "boolean"
+            },
             "allowMultipleFiles": {
               "type": "boolean"
             },

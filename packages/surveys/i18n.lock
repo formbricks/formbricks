@@ -60,8 +60,14 @@ checksums:
     errors/file_input/invalid_file_name: 9f9a632eaf77ef92552f755f43e7b25d
     errors/file_input/no_valid_file_types_selected: 795acdedcffbcf06e57ea93fc16771ce
     errors/file_input/only_one_file_can_be_uploaded_at_a_time: 1eda42bd46887f9702049e23fa7cb127
+    errors/file_input/photo_optimization_failed: 37432fa1568981e811f8839aaa066fba
     errors/file_input/placeholder_text: 15b61e390b6c5501d3e3b9da9f6c7930
+    errors/file_input/remove_failed_upload: dba2fe5fe9f83f8078c687f28cba4b52
+    errors/file_input/remove_named_upload: 65b9cd7d2d93fe133d5f1fded65f7a8d
+    errors/file_input/retry_named_upload: 6094d1b24811305a0376e4792426b410
+    errors/file_input/retry_upload: 6e44d18639560596569a1278f9c83676
     errors/file_input/upload_failed: 735fdfc1a37ab035121328237ddd6fd0
+    errors/file_input/upload_queue_full: c9242a2f43d4e035c904626425d30e3f
     errors/file_input/upload_service_unavailable: cd67a5c3ea1e6ff10636a7eec9f98740
     errors/file_input/uploading: e66f5e2481468259df1f9fd2acdab879
     errors/file_input/you_can_only_upload_a_maximum_of_files: 72fe144f81075e5b06bae53b3a84d4db

@@ -72,7 +72,7 @@ export type TSurveyImportDraftElement = TDraftElementBase &
         upperLabel?: TSurveyImportLocaleText;
       }
     | { type: "date"; format: TSurveyDateElement["format"] }
-    | { type: "fileUpload"; allowMultipleFiles: false }
+    | { type: "fileUpload"; allowMultipleFiles: false; optimizePhotos: true }
     | { type: "signature"; allowTypedSignature: true }
     | ({ type: "contactInfo" } & Record<TSurveyImportContactField, TDraftToggleInput>)
     | ({ type: "address" } & Record<TSurveyImportAddressField, TDraftToggleInput>)

@@ -119,7 +119,13 @@ export const mockStorageUploads = async (page: Page): Promise<void> => {
       }
 
       const payload = route.request().postDataJSON() as
-        | { fileName?: string; surveyId?: string; elementId?: string }
+        | {
+            fileName?: string;
+            surveyId?: string;
+            elementId?: string;
+            retryUpload?: boolean;
+            uploadToken?: string;
+          }
         | undefined;
       const fileName = payload?.fileName ?? "uploaded-file.bin";
       const requestUrl = new URL(route.request().url());
@@ -148,6 +154,10 @@ export const mockStorageUploads = async (page: Page): Promise<void> => {
             }),
             signingData: null,
             updatedFileName: fileName,
+            // Mirror the optional capability contract without involving real storage/authentication.
+            ...(payload?.retryUpload && {
+              uploadToken: payload.uploadToken ?? `playwright-retry-${fileName}`,
+            }),
           },
         }),
       });

@@ -106,6 +106,15 @@ export const FileUploadSettings = ({
         customContainerClass="p-0"></AdvancedOptionToggle>
 
       <AdvancedOptionToggle
+        isChecked={element.optimizePhotos === true}
+        onToggle={(checked) => updateElement(elementIdx, { optimizePhotos: checked })}
+        htmlId="optimizePhotos"
+        title={t("workspace.surveys.edit.optimize_photos")}
+        description={t("workspace.surveys.edit.optimize_photos_description")}
+        customContainerClass="p-0"
+      />
+
+      <AdvancedOptionToggle
         isChecked={!!element.maxSizeInMB}
         onToggle={handleMaxSizeInMBToggle}
         htmlId="maxFileSize"

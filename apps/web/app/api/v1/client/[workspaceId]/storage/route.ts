@@ -1,4 +1,5 @@
 import { logger } from "@formbricks/logger";
+import { OPTIMIZED_PHOTO_SCOPE } from "@formbricks/types/photo-optimization";
 import { ZUploadPrivateFileRequest } from "@formbricks/types/storage";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import { validateSingleUseResponseInput } from "@/app/api/client/[workspaceId]/responses/lib/single-use";
@@ -15,6 +16,7 @@ import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { getSignedUrlForUpload } from "@/modules/storage/service";
 import { getSurveyUploadElementMaxFileSize } from "@/modules/storage/survey-upload-elements";
+import { getUploadRetryContext } from "@/modules/storage/upload-identity";
 import { getErrorResponseFromStorageError, validateSurveyAllowsUpload } from "@/modules/storage/utils";
 import { checkSurveyInviteCreate } from "@/modules/survey-invites/lib/client-responses";
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
@@ -131,6 +133,14 @@ const getUploadSurveyInviteRefusal = async (
   return "response" in checked ? { response: checked.response } : null;
 };
 
+const getUploadPath = (surveyId: string, elementId: string, optimizedPhoto?: boolean): string[] => [
+  "surveys",
+  surveyId,
+  "elements",
+  elementId,
+  ...(optimizedPhoto ? [OPTIMIZED_PHOTO_SCOPE] : []),
+];
+
 /** The largest file this element takes: the plan's limit, or the element's own when lower. */
 const getMaxFileUploadSize = async (organizationId: string, survey: TSurvey, elementId: string) => {
   const isBiggerFileUploadAllowed = await isFeatureOn(organizationId, "uploads-1gb");
@@ -186,7 +196,7 @@ export const POST = withV1ApiWrapper({
       };
     }
 
-    const { fileName, surveyId, elementId, pinAuthToken, singleUseId, url, inviteToken } =
+    const { fileName, surveyId, elementId, optimizedPhoto, pinAuthToken, singleUseId, url, inviteToken } =
       parsedInputResult.data;
 
     const [survey, organizationId] = await Promise.all([
@@ -230,6 +240,7 @@ export const POST = withV1ApiWrapper({
     }
 
     const uploadPermission = validateSurveyAllowsUpload({
+      optimizedPhoto,
       fileName,
       elementId,
       blocks: survey.blocks,
@@ -253,7 +264,8 @@ export const POST = withV1ApiWrapper({
       workspaceId,
       "private",
       maxFileUploadSize,
-      ["surveys", surveyId, "elements", elementId]
+      getUploadPath(surveyId, elementId, optimizedPhoto),
+      getUploadRetryContext(parsedInputResult.data)
     );
 
     if (!signedUrlResponse.ok) {

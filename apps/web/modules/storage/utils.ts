@@ -1,6 +1,11 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { type StorageError, StorageErrorCode } from "@formbricks/storage";
+import {
+  OPTIMIZED_PHOTO_SCOPE,
+  PHOTO_OUTPUT_EXTENSIONS,
+  getPhotoOutputExtensions,
+} from "@formbricks/types/photo-optimization";
 import { TResponseData } from "@formbricks/types/responses";
 import {
   IMAGE_FILE_EXTENSIONS,
@@ -9,6 +14,7 @@ import {
   ZAllowedFileExtension,
 } from "@formbricks/types/storage";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { responses } from "@/app/lib/api/response";
 import { WEBAPP_URL } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
@@ -331,6 +337,7 @@ export const collectReplacedSignatureFileUrls = ({
 };
 
 export const validateSurveyAllowsUpload = ({
+  optimizedPhoto = false,
   fileName,
   elementId,
   blocks,
@@ -340,6 +347,7 @@ export const validateSurveyAllowsUpload = ({
   elementId: string;
   blocks?: TSurveyBlock[] | null;
   questions?: readonly TUploadElementCandidate[] | null;
+  optimizedPhoto?: boolean;
 }): TSurveyUploadPermissionResult => {
   const uploadElementConfigs = getSurveyUploadElementConfigs({ blocks, questions });
 
@@ -368,7 +376,15 @@ export const validateSurveyAllowsUpload = ({
     };
   }
 
-  const allowedFileExtensions = getUploadElementAllowedExtensions(uploadElementConfig);
+  if (
+    optimizedPhoto &&
+    (uploadElementConfig.type !== TSurveyElementTypeEnum.FileUpload || !uploadElementConfig.optimizePhotos)
+  ) {
+    return { ok: false, reason: "file_extension_not_allowed" };
+  }
+  const allowedFileExtensions = optimizedPhoto
+    ? getPhotoOutputExtensions(getUploadElementAllowedExtensions(uploadElementConfig))
+    : getUploadElementAllowedExtensions(uploadElementConfig);
   const isFileExtensionAllowed =
     allowedFileExtensions === undefined || allowedFileExtensions.includes(fileExtension);
 
@@ -515,6 +531,7 @@ export const getStorageFileNameScope = (
 };
 
 const isScopedPrivateUploadUrl = ({
+  allowOptimizedPhoto = false,
   fileUrl,
   workspaceId,
   surveyId,
@@ -525,6 +542,7 @@ const isScopedPrivateUploadUrl = ({
   workspaceId: string;
   surveyId: string;
   elementId: string;
+  allowOptimizedPhoto?: boolean;
   // Storage prefixes this workspace owns for pre-#8044 file URLs (its own id and, when set, its
   // Workspace.legacyEnvironmentId). Empty for the client widget, which only ever emits the scoped
   // shape below; passed by the management routes so replayed old responses still validate.
@@ -533,10 +551,14 @@ const isScopedPrivateUploadUrl = ({
   const segments = getStorageUrlPathSegments(fileUrl);
 
   if (!segments) return false;
+  if (segments.length === 9 && (hasEncodedPathSeparator(fileUrl) || hasDotSegment(fileUrl))) return false;
 
   // Current (post-#8044) fully-scoped shape:
   // /storage/{workspaceId}/private/surveys/{surveyId}/elements/{elementId}/{file}  -> 8 parts
-  if (segments.length === 8) {
+  if (
+    segments.length === 8 ||
+    (allowOptimizedPhoto && segments.length === 9 && segments[7] === OPTIMIZED_PHOTO_SCOPE)
+  ) {
     const [
       storageSegment,
       storageWorkspaceId,
@@ -556,7 +578,8 @@ const isScopedPrivateUploadUrl = ({
       storageSurveyId === surveyId &&
       elementsSegment === "elements" &&
       storageElementId === elementId &&
-      Boolean(fileName)
+      Boolean(fileName) &&
+      (segments.length === 8 || Boolean(segments[8]))
     );
   }
 
@@ -651,9 +674,15 @@ const isValidUploadElementAnswer = ({
 
   return answer.every(
     (fileUrl) =>
-      validateSingleFile(fileUrl, getUploadElementAllowedExtensions(config)) &&
+      validateSingleFile(
+        fileUrl,
+        getStorageUrlPathSegments(fileUrl)?.[7] === OPTIMIZED_PHOTO_SCOPE
+          ? PHOTO_OUTPUT_EXTENSIONS
+          : getUploadElementAllowedExtensions(config)
+      ) &&
       isScopedPrivateUploadUrl({
         fileUrl,
+        allowOptimizedPhoto: true,
         workspaceId,
         surveyId,
         elementId: config.id,

@@ -1,8 +1,7 @@
 import type { Dispatch, StateUpdater } from "preact/hooks";
-import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
-import type { TJsFileUploadParams, TJsWorkspaceStateSurvey } from "@formbricks/types/js";
+import type { SurveyContainerProps, TFileUploadHandler } from "@formbricks/types/formbricks-surveys";
+import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
-import type { TUploadFileConfig } from "@formbricks/types/storage";
 import type { useResponseProvenance } from "@/lib/response-provenance";
 import type { ResponseQueue } from "@/lib/response-queue";
 import type { useSurveyDisplaySession } from "./survey-display-session";
@@ -73,7 +72,7 @@ export type TRenderSurveyCardsInputs = Readonly<{
   readonly showProgressBar: boolean;
   readonly getShowSurveyCloseButton: (offset: number) => boolean;
   readonly getShowLanguageSwitch: (offset: number) => boolean | null;
-  readonly onFileUpload: (file: TJsFileUploadParams["file"], params?: TUploadFileConfig) => Promise<string>;
+  readonly onFileUpload: TFileUploadHandler;
   readonly onChange: ReturnType<typeof useSurveyResponseActions>["onChange"];
   readonly reservedValues: ReturnType<typeof useSurveyRecallValues>["reservedValues"];
   readonly recallValues: ReturnType<typeof useSurveyRecallValues>["recallValues"];

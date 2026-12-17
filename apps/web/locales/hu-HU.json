@@ -5376,6 +5376,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "A beállítás után a kérdőív alapértelmezett nyelve csak a többnyelvű beállítás letiltásával és az összes fordítás törlésével változtatható meg.",
         "only_display_the_survey_to_a_subset_of_the_users": "A kérdőív megjelenítése csak a felhasználók egy részének",
         "only_people_who_match_your_targeting_can_be_surveyed": "Csak azok a személyek kérdezhetők meg, akik megfelelnek a célcsoportnak.",
+        "optimize_photos": "Fényképek optimalizálása",
+        "optimize_photos_description": "A rendszer feltöltés előtt átméretezi a fényképeket, és JPEG formátumban, illetve átlátszóság esetén PNG formátumban menti azokat. Kizárólag az optimalizált fénykép és a felvétel készítésének időpontja kerül tárolásra. A méretkorlát az optimalizálást követő méretre vonatkozik. A nem feldolgozható fényképek esetében ismételt próbálkozás vagy újbóli kiválasztás szükséges.",
         "option_hidden_toast": "A válaszlehetőség el lett rejtve az összes válaszadó elől",
         "option_idx": "{choiceIndex}. lehetőség",
         "option_order": "Válaszlehetőségek sorrendje",

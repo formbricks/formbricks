@@ -401,7 +401,7 @@ class DocumentDraftBuilder {
       case "date":
         return { ...base, type: "date", format: entry.format };
       case "fileUpload":
-        return { ...base, type: "fileUpload", allowMultipleFiles: false };
+        return { ...base, type: "fileUpload", allowMultipleFiles: false, optimizePhotos: true };
       case "consent": {
         // The text to agree to is the checkbox's label, not a description above it as well.
         const { subheader: _subheader, ...consent } = base;

@@ -14,6 +14,8 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   "@prisma/client": true
+  # The composable source entry points need no generated custom build.
+  exifreader: false
 
 # Single source of truth for the version of every dependency used by two or more
 # workspaces. Packages reference these as `"typescript": "catalog:"` and never as a

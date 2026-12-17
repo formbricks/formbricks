@@ -12,6 +12,9 @@ allOf:
           - fileUpload
       allowMultipleFiles:
         type: boolean
+      optimizePhotos:
+        type: boolean
+        description: Optimize photos on the respondent's device before upload. Defaults to true for new authored questions; absent settings on existing questions, copies and Formbricks imports retain original uploads. Only capture time is retained; the question size limit applies to the optimized file.
       maxSizeInMB:
         type: number
       allowedFileExtensions:

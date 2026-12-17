@@ -134,6 +134,7 @@ export const getElementPreset = (type: TSurveyElementTypeEnum, t: TFunction): Re
       return {
         headline: createI18nString("", []),
         allowMultipleFiles: false,
+        optimizePhotos: true,
       };
     case TSurveyElementTypeEnum.Signature:
       return {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ZStorageUrl } from "./common";
+import { getPhotoOutputExtensions } from "./photo-optimization";
 import { ZSurveyInviteToken } from "./survey-invite";
 
 export const STORAGE_ERROR_CODES = {
@@ -144,7 +145,13 @@ export const ZDownloadFileRequest = z.object({
 
 export const ZDeleteFileRequest = ZDownloadFileRequest;
 
+/** In-memory retry capability; replaced only after signing and never persisted in an answer. */
+export type TFileUploadRetryState = { token?: string };
+export const MAX_UPLOAD_RETRY_TOKEN_LENGTH = 4096;
+export const ZUploadRetryToken = z.string().min(1).max(MAX_UPLOAD_RETRY_TOKEN_LENGTH);
+
 export const ZUploadFileConfig = z.object({
+  optimizedPhoto: z.boolean().optional(),
   allowedFileExtensions: z.array(z.string()).optional(),
   surveyId: z.string().optional(),
   elementId: z.string().optional(),
@@ -189,6 +196,9 @@ const ZAllowedFileExtensionsInput = z
 
 export const ZUploadPrivateFileRequest = z
   .object({
+    retryUpload: z.boolean().optional(),
+    uploadToken: ZUploadRetryToken.optional(),
+    optimizedPhoto: z.boolean().optional(),
     fileName: z.string().trim().min(1),
     fileType: z.string().trim().min(1),
     allowedFileExtensions: ZAllowedFileExtensionsInput,
@@ -211,11 +221,16 @@ export const ZUploadPrivateFileRequest = z
     inviteToken: ZSurveyInviteToken.nullish(),
   })
   .superRefine((data, ctx) => {
+    if (data.uploadToken !== undefined && data.retryUpload !== true) {
+      ctx.addIssue({ code: "custom", path: ["retryUpload"], message: "A retry token requires retryUpload" });
+    }
     refineFileUploadInput({
       data: {
         fileName: data.fileName,
         fileType: data.fileType,
-        allowedFileExtensions: data.allowedFileExtensions,
+        allowedFileExtensions: data.optimizedPhoto
+          ? [...getPhotoOutputExtensions(data.allowedFileExtensions)]
+          : data.allowedFileExtensions,
       },
       ctx,
     });
@@ -225,6 +240,7 @@ export type TUploadPrivateFileRequest = z.infer<typeof ZUploadPrivateFileRequest
 
 export const ZUploadFileResponse = z.object({
   data: z.object({
+    uploadToken: ZUploadRetryToken.optional(),
     signedUrl: z.string(),
     fileUrl: ZStorageUrl,
     signingData: z

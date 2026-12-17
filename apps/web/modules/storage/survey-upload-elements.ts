@@ -121,16 +121,23 @@ export const getUploadElementAllowedExtensions = (
 };
 
 /**
- * The size ceiling an upload element's kind sets, or `undefined` when the kind sets none (File upload).
- * The route applies it beside the general limit, so it can only ever lower it.
+ * A kind's storage ceiling, or an optimized File upload's configured final-file ceiling.
+ * The route applies it beside the plan limit, so it can only ever lower it.
  */
 export const getUploadElementMaxFileSize = (element: TSurveyUploadElement): number | undefined => {
   const kind: TUploadElementKind = uploadElementKinds[element.type];
 
+  if (
+    element.type === TSurveyElementTypeEnum.FileUpload &&
+    element.optimizePhotos &&
+    element.maxSizeInMB &&
+    element.maxSizeInMB > 0
+  )
+    return Math.floor(element.maxSizeInMB * 1024 * 1024);
   return kind.maxFileSizeBytes;
 };
 
-/** The size ceiling the kind of the survey's upload element `elementId` sets, if any. */
+/** The storage ceiling of the survey's upload element `elementId`, if any. */
 export const getSurveyUploadElementMaxFileSize = ({
   elementId,
   blocks,

@@ -116,3 +116,15 @@ describe("getMimeTypeForFileName", () => {
     expect(getMimeTypeForFileName(fileName)).toBe(expected);
   });
 });
+
+test("retry capabilities are bounded and require the retry protocol flag", () => {
+  const parsed = uploads.private([]);
+  if (!parsed.success) throw new Error("Invalid upload fixture");
+  const input = { ...parsed.data, uploadToken: "server-issued-token" };
+  expect(ZUploadPrivateFileRequest.safeParse(input).success).toBe(false);
+  expect(ZUploadPrivateFileRequest.safeParse({ ...input, retryUpload: true }).success).toBe(true);
+  expect(
+    ZUploadPrivateFileRequest.safeParse({ ...input, retryUpload: true, uploadToken: "x".repeat(4097) })
+      .success
+  ).toBe(false);
+});
