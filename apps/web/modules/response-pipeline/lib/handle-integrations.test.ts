@@ -488,7 +488,7 @@ describe("handleIntegrations", () => {
 
         const [, , , elements, legacyElements] = vi.mocked(googleSheetWriteData).mock.calls[0];
         expect(elements[0]).toBe("FirstSecond");
-        expect(legacyElements[0]).toBe("FirstSecond");
+        expect(legacyElements?.[0]).toBe("FirstSecond");
       }
     );
 
