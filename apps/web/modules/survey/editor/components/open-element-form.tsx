@@ -34,7 +34,7 @@ export const OpenElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: OpenElementFormProps): JSX.Element => {
   const { t } = useTranslation();

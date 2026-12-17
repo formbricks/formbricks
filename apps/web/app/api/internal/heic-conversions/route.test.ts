@@ -67,30 +67,39 @@ beforeEach(() => {
 });
 
 describe("POST /api/internal/heic-conversions", () => {
-  test.each([
-    [9999, 10000, 200],
-    [10000, 10000, 200],
-    [10001, 10000, 422],
-  ])("checks %i × %i pixels before conversion (HTTP %i)", async (width, height, status) => {
+  const imageOf = (width: number, height: number) =>
     mocks.inspectImages.mockResolvedValueOnce(
       Object.assign([{ width, height, decode: mocks.decodeImage }], { dispose: mocks.disposeImages })
     );
 
+  test.each([
+    [9999, 10000],
+    [10000, 10000],
+  ])("checks %i × %i pixels before conversion and converts it", async (width, height) => {
+    imageOf(width, height);
+
     const response = await convertImage();
 
-    expect(response.status).toBe(status);
+    expect(response.status).toBe(200);
     expect(mocks.decodeImage).not.toHaveBeenCalled();
     expect(mocks.disposeImages).toHaveBeenCalledOnce();
-    if (status === 422) {
-      expect(mocks.convert).not.toHaveBeenCalled();
-      expect((await response.json()).detail).toBe("The image exceeds the 100 megapixel conversion limit.");
-    } else {
-      expect(mocks.convert).toHaveBeenCalledOnce();
-      expect(mocks.disposeImages.mock.invocationCallOrder[0]).toBeLessThan(
-        mocks.convert.mock.invocationCallOrder[0]
-      );
-      expect(mocks.inspectImages.mock.calls[0][0].buffer).toBe(mocks.convert.mock.calls[0][0].buffer);
-    }
+    expect(mocks.convert).toHaveBeenCalledOnce();
+    expect(mocks.disposeImages.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.convert.mock.invocationCallOrder[0]
+    );
+    expect(mocks.inspectImages.mock.calls[0][0].buffer).toBe(mocks.convert.mock.calls[0][0].buffer);
+  });
+
+  test("checks 10001 × 10000 pixels before conversion and refuses it (HTTP 422)", async () => {
+    imageOf(10001, 10000);
+
+    const response = await convertImage();
+
+    expect(response.status).toBe(422);
+    expect(mocks.decodeImage).not.toHaveBeenCalled();
+    expect(mocks.disposeImages).toHaveBeenCalledOnce();
+    expect(mocks.convert).not.toHaveBeenCalled();
+    expect((await response.json()).detail).toBe("The image exceeds the 100 megapixel conversion limit.");
   });
 
   test.each([

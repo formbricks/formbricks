@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 
 /**
- * Covers the tags settings table end to end after its move onto `/api/v3/tags` + TanStack Query: the list
+ * Covers the tags settings table end to end after its move onto `/api/internal/tags` + TanStack Query: the list
  * now arrives from the API rather than server props, and rename/merge/delete invalidate the query instead
  * of calling `router.refresh()`. Each assertion below is a thing that silently breaks if the query key,
  * the invalidation, or the route's authorization scope is wrong.
@@ -57,7 +57,7 @@ test.describe("Workspace tags settings @slow", () => {
     const renamed = `Renamed ${run}`;
 
     await test.step("the table renders the workspace's tags from the API", async () => {
-      // Seeing all three proves GET /api/v3/tags resolved and its response populated the table. It also
+      // Seeing all three proves GET /api/internal/tags resolved and its response populated the table. It also
       // proves the route has a QueryClientProvider: without one `useTags` throws and the page renders the
       // error boundary instead, with no rows at all.
       for (const tag of [keep, mergeAway, doomed]) {
@@ -67,7 +67,7 @@ test.describe("Workspace tags settings @slow", () => {
 
     const renames: string[] = [];
     page.on("request", (request) => {
-      if (request.method() === "PATCH" && request.url().includes("/api/v3/tags/")) {
+      if (request.method() === "PATCH" && request.url().includes("/api/internal/tags/")) {
         renames.push(request.url());
       }
     });
@@ -110,7 +110,7 @@ test.describe("Workspace tags settings @slow", () => {
     await test.step("deleting removes the row with no reload", async () => {
       // Scoped to the dialog because the row's own trigger carries the same accessible name.
       await rowFor(doomed.id).getByRole("button", { name: "Delete" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Delete tag", exact: true }).click();
       await expect(rowFor(doomed.id)).toHaveCount(0, { timeout: 15000 });
       expect(await prisma.tag.findUnique({ where: { id: doomed.id } })).toBeNull();
     });

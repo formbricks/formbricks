@@ -3,14 +3,22 @@ import type { FeedbackRecordCreateParams } from "@/modules/hub/types";
 
 vi.mock("server-only", () => ({}));
 
-const mockCreateFeedbackRecordsBatch = vi.fn();
-const mockListFeedbackRecords = vi.fn();
-const mockUpdateFeedbackRecord = vi.fn();
+const mockCreateFeedbackRecordsBatch =
+  vi.fn<
+    (...args: Parameters<typeof import("@/modules/hub").createFeedbackRecordsBatch>) => Promise<unknown>
+  >();
+const mockListFeedbackRecords =
+  vi.fn<(...args: Parameters<typeof import("@/modules/hub").listFeedbackRecords>) => Promise<unknown>>();
+const mockUpdateFeedbackRecord =
+  vi.fn<(...args: Parameters<typeof import("@/modules/hub").updateFeedbackRecord>) => Promise<unknown>>();
 
 vi.mock("@/modules/hub", () => ({
-  createFeedbackRecordsBatch: (...args: unknown[]) => mockCreateFeedbackRecordsBatch(...args),
-  listFeedbackRecords: (...args: unknown[]) => mockListFeedbackRecords(...args),
-  updateFeedbackRecord: (...args: unknown[]) => mockUpdateFeedbackRecord(...args),
+  createFeedbackRecordsBatch: (...args: Parameters<typeof mockCreateFeedbackRecordsBatch>) =>
+    mockCreateFeedbackRecordsBatch(...args),
+  listFeedbackRecords: (...args: Parameters<typeof mockListFeedbackRecords>) =>
+    mockListFeedbackRecords(...args),
+  updateFeedbackRecord: (...args: Parameters<typeof mockUpdateFeedbackRecord>) =>
+    mockUpdateFeedbackRecord(...args),
 }));
 
 vi.mock("@formbricks/logger", () => ({

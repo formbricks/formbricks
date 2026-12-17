@@ -162,7 +162,7 @@ export const processFeedbackSourceImportJob: JobHandler<TFeedbackSourceImportJob
   const startedAt = Date.now();
   const ids = { jobId, feedbackSourceId, surveyId, workspaceId };
   const target = await loadImportTarget({ feedbackSourceId, surveyId, workspaceId }, ids);
-  if (!target) return;
+  if (!target) return undefined;
   const { feedbackSource, survey } = target;
 
   const key = createCacheKey.feedbackSource.importProgress(jobId);
@@ -179,7 +179,7 @@ export const processFeedbackSourceImportJob: JobHandler<TFeedbackSourceImportJob
     if (!page.next) {
       logger.info({ ...ids, ...totals }, "Historical feedback import finished");
       await forgetProgress(key, ids);
-      return;
+      return undefined;
     }
 
     cursor = page.next;

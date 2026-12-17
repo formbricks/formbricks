@@ -1,7 +1,12 @@
 import "server-only";
 import { AuthorizationError } from "@formbricks/types/errors";
-import { recordAuthorizationCheckIssued } from "./context";
-import type { TAuthorizationAction, TAuthorizationActor, TAuthorizationResourceForAction } from "./contract";
+import { getRequestDecisionMemo, recordAuthorizationCheckIssued } from "./context";
+import type {
+  TAuthorizationAction,
+  TAuthorizationActor,
+  TAuthorizationResource,
+  TAuthorizationResourceForAction,
+} from "./contract";
 import { authorizationCoordinator } from "./coordinator";
 import type { AuthorizationEvaluator } from "./evaluator";
 
@@ -17,6 +22,19 @@ import type { AuthorizationEvaluator } from "./evaluator";
  */
 
 const evaluator: AuthorizationEvaluator = authorizationCoordinator;
+
+/** Every field of the actor and the resource, so two checks share a key only when they are the same check. */
+const getDecisionKey = (
+  actor: TAuthorizationActor,
+  action: TAuthorizationAction,
+  resource: TAuthorizationResource
+): string =>
+  JSON.stringify([
+    actor.type,
+    actor.id,
+    action,
+    Object.entries(resource).sort(([left], [right]) => left.localeCompare(right)),
+  ]);
 
 /**
  * Whether `actor` may perform `action` on `resource`.
@@ -36,7 +54,21 @@ export const can = <TAction extends TAuthorizationAction>(
   resource: TAuthorizationResourceForAction<NoInfer<TAction>>
 ): Promise<boolean> => {
   recordAuthorizationCheckIssued();
-  return evaluator.can(actor, action, resource);
+
+  const memo = getRequestDecisionMemo();
+  if (!memo) return evaluator.can(actor, action, resource);
+
+  const key = getDecisionKey(actor, action, resource);
+  const memoized = memo.get(key);
+  if (memoized) return memoized;
+
+  const decision = evaluator.can(actor, action, resource);
+  memo.set(key, decision);
+  // An operational failure is not a decision: forget it, so the next check asks the evaluator again.
+  decision.catch(() => {
+    if (memo.get(key) === decision) memo.delete(key);
+  });
+  return decision;
 };
 
 /** Assert that `actor` may perform `action` on `resource`, throwing `AuthorizationError` otherwise. */

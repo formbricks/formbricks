@@ -31,6 +31,7 @@ import { CreateWithAIDialog } from "@/modules/survey/components/template-list/co
 import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { getRoleMapping } from "@/modules/survey/components/template-list/lib/utils";
 import { AiIcon } from "@/modules/ui/components/ai";
+import { Button } from "@/modules/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,6 +39,7 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { LoadingSpinner } from "@/modules/ui/components/loading-spinner";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 const HIDDEN_COOKIE = "featured_templates_hidden";
 const HIDDEN_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
@@ -204,14 +206,19 @@ export const FeaturedTemplates = ({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <button
-          type="button"
-          onClick={handleHide}
-          aria-label={t("workspace.surveys.featured_templates.hide")}
-          title={t("workspace.surveys.featured_templates.hide")}
-          className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600">
-          <EyeOffIcon className="size-4" />
-        </button>
+        <TooltipRenderer
+          tooltipContent={t("workspace.surveys.featured_templates.hide")}
+          triggerClass="flex shrink-0">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={handleHide}
+            aria-label={t("workspace.surveys.featured_templates.hide")}
+            className="shrink-0 text-slate-400 hover:text-slate-600">
+            <EyeOffIcon className="size-4" />
+          </Button>
+        </TooltipRenderer>
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">

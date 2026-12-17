@@ -151,6 +151,7 @@ const ssoLegacyRedirectUri = (providerId: string): string => getSsoCallbackUrl(p
 /** OIDC display name: `name`, else given+family, else `preferred_username`. */
 const toDisplayName = (profile: GenericOAuthUserInfo): string | undefined => {
   const parts = [profile.given_name, profile.family_name].filter(Boolean).join(" ");
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name from the identity provider falls back too
   const name = profile.name || parts || profile.preferred_username;
   return typeof name === "string" && name.length > 0 ? name : undefined;
 };
@@ -158,6 +159,7 @@ const toDisplayName = (profile: GenericOAuthUserInfo): string | undefined => {
 /** BoxyHQ userinfo display name: `name`, else firstName + lastName. */
 const toSamlDisplayName = (profile: GenericOAuthUserInfo): string | undefined => {
   const parts = [profile.firstName, profile.lastName].filter(Boolean).join(" ");
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name from the identity provider falls back too
   const name = profile.name || parts;
   return typeof name === "string" && name.length > 0 ? name : undefined;
 };
@@ -343,6 +345,7 @@ const microsoftTemplateIssuerAuthority = (issuerUrl: string | undefined): string
 };
 
 // Unset behaves exactly like `common`: Microsoft's multi-tenant authority, and the documented default.
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- a blank tenant ID means the common endpoint
 const azureTenant = AZUREAD_TENANT_ID?.trim() || "common";
 const isAzureTemplateIssuerTenant = AZURE_TEMPLATE_ISSUER_TENANTS.has(azureTenant.toLowerCase());
 // A template-issuer authority is one of two known literals, so emit its canonical lower-case form; a

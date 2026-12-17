@@ -19,6 +19,7 @@ import {
 import { Button } from "@/modules/ui/components/button";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import { SettingsTable, type TSettingsTableColumn } from "@/modules/ui/components/settings-table";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useApiKeys, useCreateApiKey, useDeleteApiKey, useUpdateApiKey } from "../hooks/use-api-keys";
 import { AddApiKeyModal } from "./add-api-key-modal";
 
@@ -120,13 +121,16 @@ export const getApiKeyColumns = ({
     // would sit high in the row instead of centred. Same reasoning as `hideBelow` above.
     cell: (apiKey) => (
       <div className="flex justify-end">
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={t("common.delete")}
-          onClick={(event) => onDelete(event, apiKey)}>
-          <TrashIcon />
-        </Button>
+        <TooltipRenderer
+          tooltipContent={t("common.delete_what", { deleteWhat: t("workspace.api_keys.api_key") })}>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t("common.delete_what", { deleteWhat: t("workspace.api_keys.api_key") })}
+            onClick={(event) => onDelete(event, apiKey)}>
+            <TrashIcon />
+          </Button>
+        </TooltipRenderer>
       </div>
     ),
   },

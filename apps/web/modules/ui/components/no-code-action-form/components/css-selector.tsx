@@ -33,15 +33,6 @@ export const CssSelector = ({ form, disabled }: Readonly<CssSelectorProps>) => {
               description={t("workspace.actions.if_a_user_clicks_a_button_with_a_specific_css_class_or_id")}
               childBorder={true}>
               <div className="w-full space-y-2 rounded-lg border border-slate-100 p-4">
-                <Input
-                  type="text"
-                  className="bg-white"
-                  disabled={disabled}
-                  placeholder={t("workspace.actions.css_selector_placeholder")}
-                  aria-describedby="CssSelectorHelp"
-                  {...field}
-                  isInvalid={!!error}
-                />
                 <p id="CssSelectorHelp" className="text-xs text-slate-500">
                   {t("workspace.actions.css_selector_help")}{" "}
                   <a
@@ -52,6 +43,15 @@ export const CssSelector = ({ form, disabled }: Readonly<CssSelectorProps>) => {
                     {t("common.learn_more")}
                   </a>
                 </p>
+                <Input
+                  type="text"
+                  className="bg-white"
+                  disabled={disabled}
+                  placeholder={t("workspace.actions.css_selector_placeholder")}
+                  aria-describedby="CssSelectorHelp"
+                  {...field}
+                  isInvalid={!!error}
+                />
               </div>
             </AdvancedOptionToggle>
           </FormControl>

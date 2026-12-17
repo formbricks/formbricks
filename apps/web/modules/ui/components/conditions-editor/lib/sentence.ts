@@ -1,10 +1,14 @@
 import type { TConnector } from "@formbricks/types/surveys/logic";
 
 /**
- * The sentence layout of the conditions editor (ENG-6969 T6), opt in through `variant="sentence"`:
- * the rule reads "If … and … and …". There is no separate "When [all are true]" row: the connector
- * is picked in a small select before the second condition and repeated as text before the rest.
+ * The sentence layout of the conditions editor (ENG-6969 T6, its only layout since ENG-6970): a rule
+ * reads "If … and … and …", a filter "Where … and …". There is no separate "When [all are true]" row:
+ * the connector is picked in a small select before the second condition and repeated as text before
+ * the rest.
  */
+
+/** The word before the first condition: "If" for a rule, "Where" for a filter that finds rows. */
+export type TConditionsEditorLead = "if" | "where";
 
 /**
  * One row of the sentence: label · fields · actions. The label and actions columns have fixed widths,
@@ -39,7 +43,7 @@ export const getSentenceRowClass = (leadAlign: TSentenceLeadAlign): string =>
 export const SENTENCE_FIELDS_CLASS =
   "grid min-w-0 grid-cols-1 gap-2 @xl:grid-cols-[minmax(0,24rem)_minmax(0,14rem)_minmax(0,24rem)]";
 
-/** The label column: "If", "and", "Then", or the and/or select, right-aligned on the first line. */
+/** The label column: "If"/"Where", "and", "Then", or the and/or select, right-aligned on the first line. */
 export const SENTENCE_LEAD_CLASS = "flex h-10 items-center justify-end text-sm font-medium text-slate-700";
 
 const SENTENCE_LEAD_START_CLASS = "flex h-10 items-center justify-start text-sm font-medium text-slate-700";
@@ -53,9 +57,9 @@ export const SENTENCE_ROW_ACTIONS_CLASS = "flex h-10 items-center justify-end ga
 /** A borderless icon button in the actions column: delete, or the ⋮ menu's trigger. */
 export const SENTENCE_ICON_BUTTON_CLASS = "size-7 text-slate-500 hover:text-slate-900";
 
-/** What stands in the label column before a condition. */
+/** What stands in the label column before a condition; `lead` is the editor's "If" or "Where". */
 export type TSentenceLead =
-  | { kind: "if" }
+  | { kind: "lead" }
   | { kind: "select" }
   | { kind: "text"; connector: TConnector }
   | { kind: "none" };
@@ -74,7 +78,7 @@ export const getSentenceLead = ({
   isConnectorLocked?: boolean;
 }): TSentenceLead => {
   // A nested group's first condition: the connector before the group's box already joins it.
-  if (index === 0) return depth === 0 ? { kind: "if" } : { kind: "none" };
+  if (index === 0) return depth === 0 ? { kind: "lead" } : { kind: "none" };
   if (index === 1 && !isConnectorLocked) return { kind: "select" };
   return { kind: "text", connector };
 };

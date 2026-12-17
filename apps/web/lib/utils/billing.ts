@@ -109,7 +109,11 @@ export const getBillingUsageCycleWindow = (billing: TBillingInput, now = new Dat
  * scans every response the organization collected this cycle (ENG-3789).
  */
 export const needsMonthlyResponseCount = (
-  billing: Pick<TOrganizationBilling, "limits" | "stripe"> | null | undefined
+  // `stripe` is a nullable column, so a billing row read from the database can carry `null` there.
+  billing:
+    | (Pick<TOrganizationBilling, "limits"> & { stripe?: TOrganizationBilling["stripe"] | null })
+    | null
+    | undefined
 ): boolean =>
   billing?.limits?.monthly?.responses != null ||
   billing?.stripe?.plan === "free" ||

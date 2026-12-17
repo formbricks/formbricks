@@ -26,6 +26,14 @@ const nextConfig = {
   allowedDevOrigins: process.env.NODE_ENV === "production" ? undefined : LOOPBACK_HOSTS,
   basePath: process.env.BASE_PATH || undefined,
   output: "standalone",
+  // Inline a server-only constant. A release must never opt in via runtime environment variables.
+  compiler: {
+    defineServer: {
+      FORMBRICKS_DEVELOPMENT_LICENSES:
+        require("./package.json").version === "0.0.0" &&
+        (process.env.NODE_ENV === "development" || process.env.E2E_TESTING === "1"),
+    },
+  },
   // `pnpm build` runs type generation and every bounded TypeScript scope first. Repeating the
   // same source as one Next.js type-checking program exhausts the supported 8 GB build heap.
   typescript: { ignoreBuildErrors: true },

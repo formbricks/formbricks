@@ -84,7 +84,7 @@ test.describe("Organization API keys settings", () => {
       await rowNamed(label).click();
       const field = page.getByTestId("api-key-label");
       await field.fill(renamed);
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
 
       await expect(rowNamed(renamed)).toBeVisible({ timeout: 15000 });
       await expect
@@ -94,7 +94,7 @@ test.describe("Organization API keys settings", () => {
 
     await test.step("revoke the key: it leaves the table, the database and the API", async () => {
       await rowNamed(renamed).getByRole("button", { name: "Delete" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Delete API key" }).click();
 
       await expect(rowNamed(renamed)).toHaveCount(0, { timeout: 15000 });
       await expect.poll(() => prisma.apiKey.findUnique({ where: { id: apiKeyId } })).toBeNull();

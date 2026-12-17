@@ -46,7 +46,12 @@ type TFinish = (
 const finishers: Record<string, TFinish> = {
   v1: (fixture, responseId, input) => updateV1(responseId, fixture.surveyId, input),
   v2: (fixture, responseId, input) =>
-    updateV2(responseId, { workspaceId: fixture.workspaceId, surveyId: fixture.surveyId }, input),
+    // A partial body, as the other finishers take; the v2 route would first parse the full update shape.
+    updateV2(
+      responseId,
+      { workspaceId: fixture.workspaceId, surveyId: fixture.surveyId },
+      input as Parameters<typeof updateV2>[2]
+    ),
   v3: async (fixture, responseId, input) => {
     const survey = await getSurveyForV3Write(fixture.surveyId);
     if (!survey) throw new Error("fixture survey missing");

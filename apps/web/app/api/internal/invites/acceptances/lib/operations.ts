@@ -166,7 +166,7 @@ const notifyAcceptance = async (invite: TInvite, user: TInviteUser): Promise<voi
         alert: current.notificationSettings.alert ?? {},
         unsubscribedOrganizationIds: Array.from(
           new Set([
-            ...(current.notificationSettings?.unsubscribedOrganizationIds || []),
+            ...(current.notificationSettings?.unsubscribedOrganizationIds ?? []),
             invite.organizationId,
           ])
         ),

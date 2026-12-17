@@ -70,7 +70,7 @@ describe("withSavedSharedSegment", () => {
     expect(withSavedSharedSegment(untouched, edit, persisted).segment).toBe(persisted);
   });
 
-  test("a last save with older filters (before a 'Save changes') does not go out; only the filters go back", () => {
+  test("a last save with older filters (before a 'Save') does not go out; only the filters go back", () => {
     const stale = { ...persisted, filters: editedFilters };
     const openedOnSaved = { segmentId: shared.id, savedFilters: [] };
     const edited = { name: "Edited", segment: { ...shared, filters: [...editedFilters, ...editedFilters] } };

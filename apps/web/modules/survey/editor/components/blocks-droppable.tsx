@@ -65,7 +65,7 @@ export const BlocksDroppable = ({
   isFormbricksCloud,
   isCxMode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   duplicateBlock,
   deleteBlock,

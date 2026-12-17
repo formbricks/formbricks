@@ -430,7 +430,7 @@ describe("getEmbeddedFieldErrorMessage", () => {
 
   const message = (code: TValidateIdErrorCode, label: string, field = "") => {
     const t = spyT();
-    return JSON.parse(getEmbeddedFieldErrorMessage({ code, field }, label, t));
+    return JSON.parse(getEmbeddedFieldErrorMessage({ code, field }, label, t)) as Record<string, string>;
   };
 
   test("names the control the author is looking at, not the entity", () => {

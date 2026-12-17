@@ -39,6 +39,7 @@ export const CodeBlock = ({
   const { t } = useTranslation();
   useEffect(() => {
     Prism.highlightAll();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Prism highlights the DOM, so the effect reruns when new code is rendered
   }, [children]);
 
   return (

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { InvalidInputError } from "@formbricks/types/errors";
+import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { generateStandardWebhookSignature } from "@/lib/crypto";
 import {
   createPinnedDispatcher,
@@ -9,10 +9,11 @@ import {
 } from "@/lib/utils/validate-webhook-url";
 import { getTranslate } from "@/lingodotdev/server";
 import { isDiscordWebhook } from "@/modules/integrations/webhooks/lib/utils";
-import { getWebhooks, testEndpoint } from "./webhook";
+import { getWebhooks, testEndpoint, updateWebhook } from "./webhook";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: vi.fn(),
     webhook: {
       create: vi.fn(),
       delete: vi.fn(),
@@ -210,5 +211,52 @@ describe("getWebhooks", () => {
     expect(JSON.stringify(result)).not.toContain("whsec_top_secret");
     expect(result.map((w) => "secret" in w)).toEqual([false, false]);
     expect(result.map((w) => w.hasSecret)).toEqual([true, false]);
+  });
+});
+
+describe("updateWebhook (ENG-7147)", () => {
+  const tx = { $queryRaw: vi.fn(), webhook: { update: vi.fn() } };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(prisma.$transaction).mockImplementation((async (run: (t: typeof tx) => Promise<unknown>) =>
+      run(tx)) as never);
+  });
+
+  test("hands the guard the row read under the lock, then writes through the same transaction", async () => {
+    tx.$queryRaw.mockResolvedValue([{ workspaceId: "ws1", surveyIds: ["kept"] }]);
+    const guard = vi.fn(async () => undefined);
+
+    await expect(updateWebhook("wh1", { surveyIds: ["kept", "added"] }, guard)).resolves.toBe(true);
+
+    expect(guard).toHaveBeenCalledWith(tx, { workspaceId: "ws1", surveyIds: ["kept"] });
+    expect(tx.webhook.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "wh1" },
+        data: expect.objectContaining({ surveyIds: ["kept", "added"] }),
+      })
+    );
+    expect(prisma.webhook.update).not.toHaveBeenCalled();
+  });
+
+  test("writes nothing when the guard refuses", async () => {
+    tx.$queryRaw.mockResolvedValue([{ workspaceId: "ws1", surveyIds: [] }]);
+    const refusal = new ResourceNotFoundError("Survey", null);
+
+    await expect(
+      updateWebhook("wh1", { surveyIds: ["foreign"] }, async () => Promise.reject(refusal))
+    ).rejects.toBe(refusal);
+    expect(tx.webhook.update).not.toHaveBeenCalled();
+  });
+
+  test("answers a webhook deleted before the lock as not found, without writing", async () => {
+    tx.$queryRaw.mockResolvedValue([]);
+    const guard = vi.fn();
+
+    await expect(updateWebhook("wh1", { surveyIds: [] }, guard)).rejects.toBeInstanceOf(
+      ResourceNotFoundError
+    );
+    expect(guard).not.toHaveBeenCalled();
+    expect(tx.webhook.update).not.toHaveBeenCalled();
   });
 });

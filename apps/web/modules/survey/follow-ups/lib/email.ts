@@ -25,7 +25,7 @@ export const sendFollowUpEmail = async ({
   followUp: TSurveyFollowUp;
   to: string;
   replyTo: string[];
-  attachResponseData: boolean;
+  attachResponseData?: boolean;
   includeVariables?: boolean;
   includeHiddenFields?: boolean;
   survey: TSurveyResponseEmailSurvey & { id: string };

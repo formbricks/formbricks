@@ -1,5 +1,4 @@
 import { type Page, type Response, expect } from "@playwright/test";
-import { type Prisma } from "@formbricks/database/prisma";
 import {
   EMBED_SURVEY_PREVIEW_HEADLINE,
   createEmbedSurveyPreviewEmailSurvey,
@@ -54,7 +53,7 @@ test.describe("App CSP", () => {
 
         // Hydrated: the page's own scripts ran under the policy.
         await expect(
-          page.getByRole("button", { name: /Log in with Email|Continue with Email|Reset/ }).first()
+          page.getByRole("button", { name: /Log in with email|Continue with email|Reset/ }).first()
         ).toBeVisible();
         await expectNoCspViolations(page, cspConsoleMessages);
       });
@@ -81,8 +80,8 @@ test.describe("App CSP", () => {
       elements: "none",
       data: {
         welcomeCard: fixture.welcomeCard,
-        blocks: fixture.blocks as unknown as Prisma.InputJsonValue[],
-        endings: fixture.endings as unknown as Prisma.InputJsonValue[],
+        blocks: fixture.blocks,
+        endings: fixture.endings,
       },
     });
 

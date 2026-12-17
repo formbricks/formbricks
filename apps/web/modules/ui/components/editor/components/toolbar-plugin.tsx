@@ -104,7 +104,7 @@ interface ToolbarButtonProps {
 }
 
 const ToolbarButton = ({ icon: Icon, active, onClick, tooltipText, disabled }: ToolbarButtonProps) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
         <Button

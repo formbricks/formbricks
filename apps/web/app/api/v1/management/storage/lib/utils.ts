@@ -27,4 +27,5 @@ export const checkAuth = async (authentication: TApiV1Authentication | undefined
   } else {
     return responses.notAuthenticatedResponse();
   }
+  return undefined;
 };

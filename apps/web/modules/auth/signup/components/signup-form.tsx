@@ -120,7 +120,7 @@ export const SignupForm = ({
   const form = useForm<TSignupInput>({
     defaultValues: {
       name: "",
-      email: emailFromSearchParams || "",
+      email: emailFromSearchParams ?? "",
       password: "",
       setupToken: "",
     },

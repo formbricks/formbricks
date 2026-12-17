@@ -145,15 +145,24 @@ describe("updateV3DashboardPage", () => {
     });
   });
 
-  test.each<{ result: Exclude<TPageWriteResult, { kind: "ok" | "full" }>; status: number }>([
-    { result: { kind: "accessDenied" }, status: 403 },
-    { result: { kind: "ineligibleTeams", teamIds: [TEAM_ID] }, status: 422 },
-    { result: { kind: "gone" }, status: 403 },
-  ])("answers $status for $result.kind", async ({ result, status }) => {
+  test.each<{ result: Exclude<TPageWriteResult, { kind: "ok" | "full" | "ineligibleTeams" }> }>([
+    { result: { kind: "accessDenied" } },
+    { result: { kind: "gone" } },
+  ])("answers 403 for $result.kind", async ({ result }) => {
     vi.mocked(updatePageRow).mockResolvedValueOnce(result);
+    expect((await update({ teamIds: [TEAM_ID] })).status).toBe(403);
+  });
+
+  test("answers 422 naming teamIds for ineligibleTeams", async () => {
+    vi.mocked(updatePageRow).mockResolvedValueOnce({ kind: "ineligibleTeams", teamIds: [TEAM_ID] });
     const response = await update({ teamIds: [TEAM_ID] });
-    expect(response.status).toBe(status);
-    if (status === 422) expect((await response.json()).invalid_params[0].name).toBe("teamIds");
+    expect(response.status).toBe(422);
+    expect((await response.json()).invalid_params[0].name).toBe("teamIds");
+  });
+
+  test("answers 500 for a refusal kind it has no answer for", async () => {
+    vi.mocked(updatePageRow).mockResolvedValueOnce({ kind: "bogus" } as unknown as TPageWriteResult);
+    expect((await update({ teamIds: [TEAM_ID] })).status).toBe(500);
   });
 });
 

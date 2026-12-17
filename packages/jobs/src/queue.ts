@@ -166,7 +166,7 @@ const toEnqueuedJob = (
   }
 
   return {
-    jobId: String(job.id),
+    jobId: job.id,
     jobName: job.name,
     queueName: job.queueName,
   };
