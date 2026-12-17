@@ -304,6 +304,8 @@ export const RecallItemSelect = ({
               </p>
               {group.options.map((recallItem) => {
                 const IconComponent = recallItem.icon;
+                const displayLabel =
+                  getRecallItemDisplayLabel(recallItem).trim() || t("common.no_text_found");
                 return (
                   <DropdownMenuItem
                     id={"recallItem-" + recallItem.index}
@@ -327,8 +329,8 @@ export const RecallItemSelect = ({
                     <div className="mr-2 size-4 shrink-0">
                       {IconComponent && <IconComponent className="size-4" />}
                     </div>
-                    <p className="max-w-full overflow-hidden text-sm text-ellipsis whitespace-nowrap">
-                      {getRecallItemDisplayLabel(recallItem).trim() || t("common.no_text_found")}
+                    <p className="max-w-full truncate text-sm" title={displayLabel}>
+                      {displayLabel}
                     </p>
                     {/*
                       A shared field's library key, dim and right-aligned so a column of them can be

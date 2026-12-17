@@ -528,6 +528,10 @@ export const parseRecallInfoIntoHtml = (
 };
 
 export const getRecallItemDisplayLabel = (item: TSurveyRecallItem): string => {
+  // A step output's name comes before the step label. Middle elision can hide the only
+  // difference between two outputs, so let the available width clip the end instead.
+  if (item.type === "variable" && item.id.startsWith("steps.")) return item.label;
+
   const cleanText = getTextContent(item.label).replaceAll(/\s+/g, " ").trim();
 
   if (cleanText.length <= 25) {

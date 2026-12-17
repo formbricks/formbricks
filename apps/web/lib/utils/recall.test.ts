@@ -15,6 +15,7 @@ import {
   findRecallInfoById,
   getElementsWithEmptyFallbackValue,
   getFallbackValues,
+  getRecallItemDisplayLabel,
   getRecallItemLabel,
   getRecallItems,
   headlineToRecall,
@@ -70,6 +71,28 @@ const embeddedField = (
 });
 
 describe("recall utility functions", () => {
+  describe("getRecallItemDisplayLabel", () => {
+    test("keeps the Create survey invite outputs distinct in the Send email picker", () => {
+      const outputs: TSurveyRecallItem[] = [
+        { type: "variable", id: "steps.invite.surveyInviteLink", label: "Survey invite link · Invite B" },
+        { type: "variable", id: "steps.invite.surveyInviteId", label: "Survey invite ID · Invite B" },
+        { type: "variable", id: "steps.invite.isNewInvite", label: "Is new invite · Invite B" },
+      ];
+
+      expect(outputs.map(getRecallItemDisplayLabel)).toEqual([
+        "Survey invite link · Invite B",
+        "Survey invite ID · Invite B",
+        "Is new invite · Invite B",
+      ]);
+    });
+
+    test("still shortens a survey variable in the middle", () => {
+      expect(
+        getRecallItemDisplayLabel({ type: "variable", id: "score", label: "0123456789 middle 9876543210" })
+      ).toBe("0123456789...9876543210");
+    });
+  });
+
   describe("extractIds", () => {
     test("extracts multiple IDs from a string with multiple recall patterns", () => {
       const text = "This has #recall:id1 and #recall:id2 and #recall:id3";
