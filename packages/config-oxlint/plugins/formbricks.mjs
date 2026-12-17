@@ -1600,29 +1600,48 @@ const svgAccessibleName = {
     schema: [],
   },
   create(context) {
-    const literalOf = (value) => (value?.type === "JSXExpressionContainer" ? value.expression : value);
+    // Unknown expressions can supply a name at runtime. Keep them distinct from explicit nulls.
+    const computed = Symbol("computed");
+    const valueOf = (node) => {
+      const value = node.type === "JSXExpressionContainer" ? unwrapExpression(node.expression) : node;
+      if (value.type === "Literal" || value.type === "JSXText") return value.value;
+      if (
+        value.type === "JSXEmptyExpression" ||
+        (value.type === "Identifier" && value.name === "undefined")
+      ) {
+        return null;
+      }
+      if (value.type === "TemplateLiteral" && value.expressions.length === 0)
+        return value.quasis[0].value.cooked;
+      return computed;
+    };
+    const hasText = (node) => {
+      const value = valueOf(node);
+      return (
+        value === computed || typeof value === "number" || (typeof value === "string" && value.trim() !== "")
+      );
+    };
     const attributeOf = (node, name) =>
       node.attributes.find((attribute) => attribute.type === "JSXAttribute" && attribute.name.name === name);
     // `aria-hidden`, `aria-hidden="true"` and `aria-hidden={true}` hide; a computed value may.
     const isHidden = (node) => {
       const attribute = attributeOf(node, "aria-hidden");
       if (!attribute) return false;
-      const literal = literalOf(attribute.value);
-      return !(literal?.type === "Literal" && (literal.value === false || literal.value === "false"));
+      if (!attribute.value) return true;
+      const value = valueOf(attribute.value);
+      return value === computed || value === true || value === "true";
     };
     // A valueless or empty attribute names nothing, and neither does an empty <title>.
     const isNamedBy = (node, name) => {
-      const attribute = attributeOf(node, name);
-      if (!attribute?.value) return false;
-      const literal = literalOf(attribute.value)?.value;
-      return typeof literal !== "string" || literal.trim() !== "";
+      const value = attributeOf(node, name)?.value;
+      return value && hasText(value);
     };
     const hasTitleChild = (element) =>
       element.children.some(
         (child) =>
           child.type === "JSXElement" &&
           child.openingElement.name.name === "title" &&
-          child.children.length > 0
+          child.children.some(hasText)
       );
     return {
       JSXElement(node) {
