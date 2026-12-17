@@ -271,7 +271,7 @@ export const saveSurveyProgress = async (progress: SurveyProgressEntry): Promise
 export const getSurveyProgress = async (surveyId: string): Promise<SurveyProgressEntry | undefined> => {
   try {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
+    return await new Promise<SurveyProgressEntry | undefined>((resolve, reject) => {
       const tx = db.transaction(STORE_SURVEY_PROGRESS, "readonly");
       const store = tx.objectStore(STORE_SURVEY_PROGRESS);
       const request = store.get(surveyId);
@@ -291,7 +291,7 @@ export const patchSurveyProgressSnapshot = async (
 ): Promise<void> => {
   try {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_SURVEY_PROGRESS, "readwrite");
       const store = tx.objectStore(STORE_SURVEY_PROGRESS);
       const getRequest = store.get(surveyId);
