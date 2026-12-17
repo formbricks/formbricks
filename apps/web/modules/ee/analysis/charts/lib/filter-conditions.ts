@@ -26,9 +26,12 @@ import {
   EMOTIONS_DIMENSION_ID,
   FEEDBACK_FIELDS,
   type FieldDefinition,
+  RESPONSE_TOPIC_FILTER_OPERATORS,
   getFieldById,
   getFilterOperatorsForType,
   getTranslatedFieldLabel,
+  isResponseTopicDimensionId,
+  isTopicDimensionId,
 } from "@/modules/ee/analysis/lib/schema-definition";
 import { AiGlyph } from "@/modules/ui/components/ai";
 import type {
@@ -61,8 +64,28 @@ export function createDefaultFilterRow(): FilterRow {
   return { id: crypto.randomUUID(), field, operator: getDefaultFilterOperator(field), values: null };
 }
 
-/** What the chart's Feedback Dataset adds to the filter fields (ENG-6893, ENG-6637). */
+/** A topic field as the dataset's field catalog lists it, with the operators the API accepts on it. */
+export type TTopicFilterField = { name: string; filterOperators: readonly string[] };
+
+/**
+ * The operators a field offers in the filter editor. A topic field takes them from the catalog field when
+ * the dataset's catalog is at hand; a response topic otherwise keeps its three (`equals`, `set`, `notSet`),
+ * since `notEquals Billing` on it would keep a response that mentions Billing and something else (ENG-6989).
+ */
+export function getFilterOperatorsForField(
+  fieldId: string,
+  topicFields: readonly TTopicFilterField[] = []
+): readonly string[] {
+  const catalogField = topicFields.find((field) => field.name === fieldId);
+  if (catalogField) return catalogField.filterOperators;
+  if (isResponseTopicDimensionId(fieldId)) return RESPONSE_TOPIC_FILTER_OPERATORS;
+  return getFilterOperatorsForType(getFilterFieldType(fieldId));
+}
+
+/** What the chart's Feedback Dataset adds to the filter fields (ENG-6893, ENG-6637, ENG-6990). */
 export type TDatasetFilterFields = {
+  /** The topic fields of a dataset with an active taxonomy; absent or empty: the dataset has none. */
+  topicFields?: readonly TTopicFilterField[];
   embeddedFields: readonly TEmbeddedChartField[];
   answerQuestions: readonly TAnswerQuestion[];
   /** The questions a question filter picks from by label and stores by id (ENG-7323). Absent: none. */
@@ -90,6 +113,19 @@ export function getFilterFieldOptions(
         (dataset.questions ?? []).length > 0
       ),
     },
+    // Only a dataset with an active taxonomy has topics; the others show no empty heading.
+    ...(dataset.topicFields && dataset.topicFields.length > 0
+      ? [
+          {
+            label: t("workspace.analysis.charts.topics"),
+            value: "topics",
+            options: dataset.topicFields.map((field) => ({
+              value: field.name,
+              label: getTranslatedFieldLabel(field.name, t),
+            })),
+          },
+        ]
+      : []),
     {
       label: t("workspace.analysis.charts.measures"),
       value: "measures",
@@ -245,13 +281,23 @@ export function getFilterOperatorLabel(operator: string, t: TFunction): string {
   }
 }
 
+/** The field of every rule in the tree, groups walked into. */
+export const collectFilterFieldIds = (nodes: readonly FilterNode[]): string[] =>
+  nodes.flatMap((node) => (isFilterGroup(node) ? collectFilterFieldIds(node.children) : [node.field]));
+
+/** Whether the rule's value control picks several values: `equals` / `notEquals` on a topic field. */
+export const isMultiValueTopicRule = (field: string, operator: string): boolean =>
+  isTopicDimensionId(field) && (operator === "equals" || operator === "notEquals");
+
 function toCondition(node: FilterNode): TGenericCondition | TGenericConditionGroup {
   if (isFilterGroup(node)) {
     return { id: node.id, connector: node.logic, conditions: node.children.map(toCondition) };
   }
 
-  // "Is any of" holds every picked value; every other operator shows its first.
-  const value = node.operator === ANSWER_IS_ANY_OF_OPERATOR ? node.values?.map(String) : node.values?.[0];
+  // "Is any of" and a topic pick hold every picked value; every other operator shows its first.
+  const holdsEveryValue =
+    node.operator === ANSWER_IS_ANY_OF_OPERATOR || isMultiValueTopicRule(node.field, node.operator);
+  const value = holdsEveryValue ? node.values?.map(String) : node.values?.[0];
   return {
     id: node.id,
     leftOperand: { value: node.field, type: "field" },

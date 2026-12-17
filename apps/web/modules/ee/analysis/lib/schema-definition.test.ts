@@ -618,6 +618,33 @@ describe("schema-definition", () => {
   describe("getTranslatedDimensionValueLabel", () => {
     const t = ((key: string) => key) as TFunction;
 
+    test("labels a missing topic Unclassified, not Not enriched", () => {
+      for (const field of TOPIC_FIELDS) {
+        expect(getTranslatedDimensionValueLabel(field.id, null, t)).toBe(
+          "workspace.analysis.charts.topic_value_unclassified"
+        );
+        expect(getTranslatedDimensionValueLabel(field.id, "  ", t)).toBe(
+          "workspace.analysis.charts.topic_value_unclassified"
+        );
+      }
+    });
+
+    test("leaves a real topic label to the generic formatting", () => {
+      expect(getTranslatedDimensionValueLabel("FeedbackRecords.topic", "Billing", t)).toBeUndefined();
+      expect(
+        getTranslatedDimensionValueLabel("FeedbackRecords.subtopic", "Billing › Refunds", t)
+      ).toBeUndefined();
+    });
+
+    test("names the four topic fields and their descriptions through i18n keys", () => {
+      for (const field of TOPIC_FIELDS) {
+        expect(getTranslatedFieldLabel(field.id, t)).toMatch(/^workspace\.analysis\.charts\.field_label_/);
+        expect(getTranslatedFieldDescription(field.id, field.description, t)).toMatch(
+          /^workspace\.analysis\.charts\.field_description_/
+        );
+      }
+    });
+
     test("maps sentiment tokens to their i18n keys", () => {
       expect(getTranslatedDimensionValueLabel("FeedbackRecords.sentiment", "very_negative", t)).toBe(
         "workspace.analysis.charts.sentiment_value_very_negative"

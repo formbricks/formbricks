@@ -18,7 +18,7 @@ export const withResponseBaseMeasure = (query: TChartQuery): TChartQuery => {
   const measures = query.measures ?? [];
   const base = getResponseBaseMeasureId(measures);
   if (!base || measures.includes(base)) return query;
-  if ((query.dimensions ?? []).some(isResponseTopicDimensionId)) return query;
+  if (isResponseBaseMisleading(query)) return query;
   return { ...query, measures: [...measures, base] };
 };
 
@@ -45,3 +45,12 @@ export const isInjectedResponseBaseColumn = (key: string, query: TChartQuery): b
   const measures = query.measures ?? [];
   return key === getResponseBaseMeasureId(measures) && !measures.includes(key);
 };
+
+/**
+ * Whether the "Based on N answers" line must stay off: a chart grouped by a response topic lists a response
+ * in every topic it mentions, so the base count summed over the rows counts it more than once. The server
+ * keeps its own base column off such a chart (`withResponseBaseMeasure`), but a base the user picked
+ * (`npsCount`) is still a column the footer would sum (ENG-6990).
+ */
+export const isResponseBaseMisleading = (query: TChartQuery): boolean =>
+  (query.dimensions ?? []).some(isResponseTopicDimensionId);

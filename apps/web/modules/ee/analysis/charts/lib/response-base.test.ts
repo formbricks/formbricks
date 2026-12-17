@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
-import { computeResponseBase, isInjectedResponseBaseColumn, withResponseBaseMeasure } from "./response-base";
+import {
+  computeResponseBase,
+  isInjectedResponseBaseColumn,
+  isResponseBaseMisleading,
+  withResponseBaseMeasure,
+} from "./response-base";
 
 const NPS_SCORE = "FeedbackRecords.npsScore";
 const NPS_COUNT = "FeedbackRecords.npsCount";
@@ -83,5 +88,29 @@ describe("isInjectedResponseBaseColumn", () => {
     expect(isInjectedResponseBaseColumn(NPS_COUNT, { measures: [NPS_COUNT] })).toBe(false);
     expect(isInjectedResponseBaseColumn(NPS_SCORE, { measures: [NPS_SCORE] })).toBe(false);
     expect(isInjectedResponseBaseColumn("FeedbackRecords.csatCount", { measures: [NPS_SCORE] })).toBe(false);
+  });
+});
+
+describe("isResponseBaseMisleading (ENG-6990)", () => {
+  test("is true for a chart grouped by a response topic, even when the user picked the base count", () => {
+    expect(
+      isResponseBaseMisleading({
+        measures: [NPS_SCORE, NPS_COUNT],
+        dimensions: ["FeedbackRecords.responseTopic"],
+      })
+    ).toBe(true);
+    expect(
+      isResponseBaseMisleading({ measures: [NPS_COUNT], dimensions: ["FeedbackRecords.responseSubtopic"] })
+    ).toBe(true);
+  });
+
+  test("is false for the record's own topic and for other groupings", () => {
+    expect(isResponseBaseMisleading({ measures: [NPS_SCORE], dimensions: ["FeedbackRecords.topic"] })).toBe(
+      false
+    );
+    expect(
+      isResponseBaseMisleading({ measures: [NPS_SCORE], dimensions: ["FeedbackRecords.sourceName"] })
+    ).toBe(false);
+    expect(isResponseBaseMisleading({ measures: [NPS_SCORE] })).toBe(false);
   });
 });
