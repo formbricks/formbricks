@@ -326,7 +326,7 @@ export const patchSurveyProgressSnapshot = async (
 export const clearSurveyProgress = async (surveyId: string): Promise<void> => {
   try {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_SURVEY_PROGRESS, "readwrite");
       const store = tx.objectStore(STORE_SURVEY_PROGRESS);
       const request = store.delete(surveyId);

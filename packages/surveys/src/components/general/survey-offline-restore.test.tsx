@@ -47,16 +47,17 @@ test("a failed progress read still creates a display and syncs the queued answer
     data: { id: "response", quotaFull: false },
   });
 
-  // Abort after get returns a request so IndexedDB reports the failure asynchronously.
-  const get = IDBObjectStore.prototype.get;
-  vi.spyOn(IDBObjectStore.prototype, "get").mockImplementation(function (this: IDBObjectStore, key) {
-    const request = get.call(this, key);
-    if (this.name === "surveyProgress") {
-      this.transaction.abort();
-      // The storage layer drops failed connections, so close them before deleting the test database.
-      this.transaction.db.addEventListener("versionchange", () => this.transaction.db.close());
+  // Fail the progress read and subsequent snapshot/cleanup requests, leaving the queue available.
+  const transaction = IDBDatabase.prototype.transaction;
+  vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(function (this: IDBDatabase, ...args) {
+    const tx = transaction.apply(this, args);
+    if (tx.objectStoreNames.contains("surveyProgress")) {
+      // Wait until the caller has issued its request so it receives an asynchronous AbortError.
+      queueMicrotask(() => tx.abort());
+      // Close dropped connections when the test database is deleted.
+      this.addEventListener("versionchange", () => this.close());
     }
-    return request;
+    return tx;
   });
 
   const onDisplayCreated = mountSurvey();
