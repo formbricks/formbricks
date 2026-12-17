@@ -72,8 +72,7 @@ export async function DashboardDetailPage({
   // View as (ENG-7484): an Owner or Manager sees the dashboard as a chosen member — read-only, without
   // their own remembered filters. The reads carry `viewAs` and the server decides them as that member.
   const viewAsParam = (await searchParams)?.[VIEW_AS_PARAM];
-  // A repeated `viewAs` is read as its first value, as the browser's reads (`URLSearchParams.get`) carry it:
-  // the page must never show the editor while those reads answer as someone else.
+  // For repeated parameters, only the first value can select the member for the banner and all reads.
   const viewAsUserId = (Array.isArray(viewAsParam) ? viewAsParam[0] : viewAsParam) ?? null;
   const viewAsMember =
     canManageAccess && viewAsUserId ? await getViewAsMember(organizationId, viewAsUserId) : null;
