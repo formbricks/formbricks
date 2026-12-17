@@ -66,6 +66,10 @@ describe("ZUserPersonalInfoUpdateInput", () => {
 describe("USER_NAME_UNTRIMMED_PATTERN", () => {
   const pattern = new RegExp(USER_NAME_UNTRIMMED_PATTERN, "u");
 
+  test("uses no lookarounds, which RE2-based validators cannot compile", () => {
+    expect(USER_NAME_UNTRIMMED_PATTERN).not.toMatch(/\(\?<?[=!]/);
+  });
+
   test.each([
     "John Doe",
     "  John Doe  ",

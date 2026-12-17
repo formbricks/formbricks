@@ -4717,7 +4717,7 @@ paths:
                 name:
                   type: string
                   minLength: 1
-                  pattern: ^\s*(?=\S)[\p{L}\p{M} ',.&()\d-]+\s*$
+                  pattern: ^\s*[\p{L}\p{M}',.&()\d-][\p{L}\p{M} ',.&()\d-]*\s*$
                   example: John Doe
                   description: The name of the user
                 email:
@@ -4863,7 +4863,7 @@ paths:
                 name:
                   type: string
                   minLength: 1
-                  pattern: ^\s*(?=\S)[\p{L}\p{M} ',.&()\d-]+\s*$
+                  pattern: ^\s*[\p{L}\p{M}',.&()\d-][\p{L}\p{M} ',.&()\d-]*\s*$
                   example: John Doe
                   description: The name of the user
                 email:

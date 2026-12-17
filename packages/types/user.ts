@@ -31,7 +31,10 @@ export const ZUserNotificationSettings = z.object({
 // Declared once so the validator (ZUserName) and the normalizer (normalizeUserName) can never diverge:
 // every string normalizeUserName produces is guaranteed to satisfy ZUserName. `-` stays last so it is
 // a literal, not a range.
-const USER_NAME_ALLOWED_CHARS = String.raw`\p{L}\p{M} ',.&()\d-`;
+const USER_NAME_LETTERS = String.raw`\p{L}\p{M}`;
+const USER_NAME_PUNCTUATION = String.raw`',.&()\d-`;
+const USER_NAME_ALLOWED_NON_SPACE_CHARS = `${USER_NAME_LETTERS}${USER_NAME_PUNCTUATION}`;
+const USER_NAME_ALLOWED_CHARS = `${USER_NAME_LETTERS} ${USER_NAME_PUNCTUATION}`;
 
 export const ZUserName = z
   .string()
@@ -44,8 +47,9 @@ export const ZUserName = z
 /**
  * {@link ZUserName} as one pattern over the raw input, for API docs. ZUserName trims before it matches,
  * so the input may carry surrounding whitespace but needs a non-blank, allowed character in between.
+ * No lookarounds, so RE2-based validators can compile it too.
  */
-export const USER_NAME_UNTRIMMED_PATTERN = String.raw`^\s*(?=\S)[${USER_NAME_ALLOWED_CHARS}]+\s*$`;
+export const USER_NAME_UNTRIMMED_PATTERN = String.raw`^\s*[${USER_NAME_ALLOWED_NON_SPACE_CHARS}][${USER_NAME_ALLOWED_CHARS}]*\s*$`;
 
 /**
  * Normalize an untrusted display name (e.g. an SSO identity-provider name) into a value that always
