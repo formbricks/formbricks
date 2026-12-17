@@ -69,10 +69,12 @@ const warning = {
  * Owners/managers hold `organization.manage`; the Access Control key holds `organization.manage_access`;
  * the manage-level key holds only `workspace.manage`.
  */
-const grant = async (actor: { type: string; id: string }, action: string) =>
-  (actor.id === "user_owner" && action === "organization.manage") ||
-  (actor.id === "key_ac" && action === "organization.manage_access") ||
-  (actor.id === "key_manage" && action === "workspace.manage");
+const grant = (actor: { type: string; id: string }, action: string) =>
+  Promise.resolve(
+    (actor.id === "user_owner" && action === "organization.manage") ||
+      (actor.id === "key_ac" && action === "organization.manage_access") ||
+      (actor.id === "key_manage" && action === "workspace.manage")
+  );
 
 const readJson = async (response: Response) => response.json();
 

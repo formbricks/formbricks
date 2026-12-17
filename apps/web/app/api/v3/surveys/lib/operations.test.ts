@@ -158,10 +158,12 @@ vi.mock("../patch-entry", () => ({ patchV3Survey: vi.fn() }));
 // ENG-6930: library linking by key reads the database; its own suite covers it.
 // A pass-through by default: `vi.resetAllMocks()` restores this implementation rather than clearing it.
 vi.mock("../embedded-fields-library", () => ({
-  resolveV3EmbeddedFieldLibraryKeys: vi.fn(async (_workspaceId: string, input: unknown) => ({
-    ok: true,
-    input,
-  })),
+  resolveV3EmbeddedFieldLibraryKeys: vi.fn((_workspaceId: string, input: unknown) =>
+    Promise.resolve({
+      ok: true,
+      input,
+    })
+  ),
 }));
 
 vi.mock("../prepare", () => ({
@@ -186,8 +188,8 @@ const { RESOURCE_VISIBILITY, VISIBILITY_CONTEXT, visibilityOverride } = vi.hoist
 });
 
 vi.mock("../visibility-context", () => ({
-  resolveV3SurveyResourceVisibility: async () => RESOURCE_VISIBILITY,
-  resolveV3SurveyVisibilityContext: async () => visibilityOverride.context ?? VISIBILITY_CONTEXT,
+  resolveV3SurveyResourceVisibility: () => Promise.resolve(RESOURCE_VISIBILITY),
+  resolveV3SurveyVisibilityContext: () => Promise.resolve(visibilityOverride.context ?? VISIBILITY_CONTEXT),
 }));
 
 vi.mock("../serializers", async () => {
@@ -3328,9 +3330,9 @@ describe("custom CSS (ENG-3641)", () => {
     });
 
     test("create returns the warnings beside data when CSS was processed", async () => {
-      vi.mocked(createV3Survey).mockImplementation(async (_body, _auth, _req, _org, options) => {
+      vi.mocked(createV3Survey).mockImplementation((_body, _auth, _req, _org, options) => {
         options!.report!.customCssWarnings = [cssWarning];
-        return survey as never;
+        return Promise.resolve(survey as never);
       });
       vi.mocked(serializeV3SurveyResource).mockReturnValue(serializedSurvey as never);
 
@@ -3347,9 +3349,9 @@ describe("custom CSS (ENG-3641)", () => {
 
     test("patch returns the warnings beside data, and maps a plan refusal to 403", async () => {
       vi.mocked(serializeV3SurveyResource).mockReturnValue(serializedSurvey as never);
-      vi.mocked(patchV3Survey).mockImplementation(async (...args: unknown[]) => {
+      vi.mocked(patchV3Survey).mockImplementation((...args: unknown[]) => {
         (args[2] as { report: { customCssWarnings?: unknown[] } }).report.customCssWarnings = [cssWarning];
-        return updatedSurvey as never;
+        return Promise.resolve(updatedSurvey as never);
       });
 
       const ok = await patchV3SurveyResponse({
@@ -3383,7 +3385,7 @@ describe("a survey's brand kit the caller can't use", () => {
   test.each([
     ["not_found", 404],
     ["not_available", 403],
-  ] as const)("%s answers %i on create and patch", async (reason, status) => {
+  ] as const)("%s answers %i on create and patch", (reason, status) => {
     const error = new BrandKitNotUsableError(reason, kitId);
     const created = mapV3SurveyCreateError(error, { log, requestId: "req_1", instance: "/api/v3/surveys" });
     const patched = mapV3SurveyPatchError(error, {

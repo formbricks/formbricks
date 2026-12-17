@@ -313,6 +313,16 @@ export default defineConfig(
             },
           },
           {
+            // Enforce require-await in v3 tests as the backlog clears (ENG-7998).
+            files: TEST_FILES.map((glob) => `app/api/v3/${glob}`),
+            excludeFiles: [
+              "app/api/v3/{action-classes,brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/**",
+              // 43 sites remain in these three directories.
+              "app/api/v3/{contact-directories,taxonomy,workflows}/**",
+            ],
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,
             // ENG-7970). A site where the wider fallback is meant keeps `||` with an inline disable and its
             // reason. modules/survey (ENG-8248) is still to do; the last piece removes the "off" above and these

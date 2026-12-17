@@ -4,8 +4,10 @@ import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
 import { validateV3Response, validateV3ResponseFromRawInput } from "./validate-operations";
 
 // Exercise response writes with an authorized actor; denial behavior is covered in visibility.test.ts.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
-vi.mock("@/lib/authorization", () => ({ can: vi.fn(async () => true) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
+vi.mock("@/lib/authorization", () => ({ can: vi.fn(() => Promise.resolve(true)) }));
 vi.mock("server-only", () => ({}));
 vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
 vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
@@ -45,7 +47,7 @@ vi.mock("@/app/api/v3/lib/auth", () => ({
   getV3AuthorizationActor: () => ({ type: "apiKey", id: "key" }),
 }));
 vi.mock("@/modules/api/lib/validation", () => ({ validateResponseData: mockValidateResponseData }));
-vi.mock("@/lib/workspace/service", () => ({ getWorkspaceLegacyStoragePrefixes: async () => [] }));
+vi.mock("@/lib/workspace/service", () => ({ getWorkspaceLegacyStoragePrefixes: () => Promise.resolve([]) }));
 vi.mock("@/lib/organization/service", () => ({ getOrganization: mockGetOrganization }));
 // Metering is Cloud-only, so the constant has to be controllable or only the false branch is ever
 // reachable — a regression that stopped metering a real Cloud organization would pass unnoticed.

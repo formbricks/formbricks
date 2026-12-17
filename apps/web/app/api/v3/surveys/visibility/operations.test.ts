@@ -75,8 +75,8 @@ const store = (before: ReturnType<typeof row>, after = before) => {
     $executeRaw: vi.fn(),
     survey: { findUniqueOrThrow: vi.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(after) },
   };
-  vi.mocked(prisma.$transaction).mockImplementation((async (run: (value: typeof tx) => unknown) =>
-    run(tx)) as never);
+  vi.mocked(prisma.$transaction).mockImplementation(((run: (value: typeof tx) => unknown) =>
+    Promise.resolve(run(tx))) as never);
   return tx;
 };
 
