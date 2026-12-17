@@ -24,7 +24,7 @@ import {
 import { TSurveyElementId } from "@formbricks/types/surveys/elements";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
-import { getTextContentWithRecallTruncated } from "@/lib/utils/recall";
+import { getRecallItemDisplayLabel } from "@/lib/utils/recall";
 import {
   EMBEDDED_FIELD_ICON_BY_DATA_TYPE,
   getReservedFieldIcon,
@@ -328,8 +328,7 @@ export const RecallItemSelect = ({
                       {IconComponent && <IconComponent className="size-4" />}
                     </div>
                     <p className="max-w-full overflow-hidden text-sm text-ellipsis whitespace-nowrap">
-                      {getTextContentWithRecallTruncated(recallItem.label).trim() ||
-                        t("common.no_text_found")}
+                      {getRecallItemDisplayLabel(recallItem).trim() || t("common.no_text_found")}
                     </p>
                     {/*
                       A shared field's library key, dim and right-aligned so a column of them can be

@@ -527,10 +527,10 @@ export const parseRecallInfoIntoHtml = (
   return { html, truncated };
 };
 
-export const getTextContentWithRecallTruncated = (text: string, maxLength: number = 25): string => {
-  const cleanText = getTextContent(text).replaceAll(/\s+/g, " ").trim();
+export const getRecallItemDisplayLabel = (item: TSurveyRecallItem): string => {
+  const cleanText = getTextContent(item.label).replaceAll(/\s+/g, " ").trim();
 
-  if (cleanText.length <= maxLength) {
+  if (cleanText.length <= 25) {
     return replaceRecallInfoWithUnderline(cleanText);
   }
 
