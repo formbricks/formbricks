@@ -6,6 +6,7 @@ import {
   mockJobsWorkerMetricHooks,
   mockObserveAuthzedOutboxHealth,
   mockObserveJobsQueueStatus,
+  mockProcessFeedbackSourceImportJob,
   mockProcessResponsePipelineJob,
   mockProcessSurveySchedulingJob,
   mockProcessTwoFactorSessionRevocationJob,
@@ -102,6 +103,7 @@ describe("instrumentation-jobs", () => {
         "data-retention.sweep": expect.any(Function),
         "deletion-cleanup.drain": expect.any(Function),
         "email-audit.maintain": expect.any(Function),
+        "feedback-source-import.process": expect.any(Function),
         "oauth-client.cleanup": expect.any(Function),
         "response-pipeline.process": expect.any(Function),
         "survey-scheduling.reconcile": expect.any(Function),
@@ -270,6 +272,24 @@ describe("instrumentation-jobs", () => {
     };
     await overrides?.["two-factor-session-revocation.process"]?.(revocation, revocationContext);
     expect(mockProcessTwoFactorSessionRevocationJob).toHaveBeenCalledWith(revocation, revocationContext);
+
+    const historicalImport = {
+      feedbackSourceId: "fs_123",
+      surveyId: "survey_123",
+      workspaceId: "ws_123",
+    };
+    const importContext = {
+      attempt: 1,
+      jobId: "job_import",
+      jobName: "feedback-source-import.process",
+      maxAttempts: 3,
+      queueName: "background-jobs",
+    };
+    mockProcessFeedbackSourceImportJob.mockResolvedValueOnce({ putBack: "front" });
+    await expect(
+      overrides?.["feedback-source-import.process"]?.(historicalImport, importContext)
+    ).resolves.toEqual({ putBack: "front" });
+    expect(mockProcessFeedbackSourceImportJob).toHaveBeenCalledWith(historicalImport, importContext);
   });
 
   test("reuses the in-flight startup promise", SLOW, async () => {
