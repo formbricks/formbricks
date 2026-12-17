@@ -1,10 +1,10 @@
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
-import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { dashboardQueryWrapper } from "./__fixtures__/dashboard-query-wrapper";
 import { useChartData } from "./use-chart-data";
 
 const CHART_ID = "clch000000000000000000001";
@@ -16,13 +16,13 @@ const read =
   () =>
     useChartData({ dashboardId: DASHBOARD_ID, chartId: CHART_ID, dateRange, filters });
 
-let wrapper: (props: Readonly<{ children: ReactNode }>) => ReturnType<typeof createElement>;
+let wrapper: ReturnType<typeof dashboardQueryWrapper>;
 
 beforeEach(() => {
   // The hook's own retry policy is what is under test, so no default overrides it; no delay, so a retry
   // happens at once.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
-  wrapper = ({ children }) => createElement(QueryClientProvider, { client: queryClient }, children);
+  wrapper = dashboardQueryWrapper(queryClient, null);
 });
 
 const dataResponse = () =>
@@ -54,9 +54,11 @@ describe("useChartData", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
   });
 
-  test("reads the chart for its own range when the dashboard sets none", async () => {
+  test("reads the chart for its own range and ignores View as from a shared link", async () => {
+    window.history.replaceState(null, "", "/?viewAs=someone");
     fetchMock.mockResolvedValueOnce(dataResponse());
 
     const { result } = renderHook(read(null), { wrapper });

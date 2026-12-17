@@ -204,7 +204,7 @@ export async function runQsfImport(
     report: buildSurveyImportReport({
       source: { kind: "qsf", fileName: prepared.fileName },
       document: assembly.document,
-      issues: [...issues.filter(fitted.keepIssue), ...fitted.dropped],
+      issues: [...issues.flatMap(fitted.fitIssue), ...fitted.dropped],
     }),
     ...(planned.calls > 0 ? { usage: planned.usage } : {}),
   };
