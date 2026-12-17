@@ -81,6 +81,7 @@ export function SurveyInteractionFilter({
     showsMoreHiddenSurveysNote,
     needsSurveySelection,
   } = getSurveyInteractionRuleLock(value);
+  const isDisabled = Boolean(viewOnly) || isLocked;
   // A survey's own private segment is titled with its id, and may name that survey even when Restricted.
   const ownSurveyId = segment.isPrivate ? segment.title : undefined;
 
@@ -152,7 +153,7 @@ export function SurveyInteractionFilter({
         />
 
         <Select
-          disabled={viewOnly || isLocked}
+          disabled={isDisabled}
           onValueChange={(operator: TSurveyInteractionOperator) => {
             updateOperatorInSegment(operator);
           }}
@@ -174,7 +175,7 @@ export function SurveyInteractionFilter({
         </Select>
 
         <Select
-          disabled={viewOnly || isLocked}
+          disabled={isDisabled}
           onValueChange={(scope: "any" | "specific") => {
             commitValue({ ...value, surveyScope: scope });
           }}
@@ -197,11 +198,11 @@ export function SurveyInteractionFilter({
         <Input
           aria-label={t("workspace.segments.number")}
           className="h-9 w-16 bg-white"
-          disabled={viewOnly || isLocked}
+          disabled={isDisabled}
           max={999}
           min={1}
           onChange={(e) => {
-            if (viewOnly || isLocked) return;
+            if (isDisabled) return;
             handleAmountChange(e.target.value);
           }}
           step={1}
@@ -210,7 +211,7 @@ export function SurveyInteractionFilter({
         />
 
         <Select
-          disabled={viewOnly || isLocked}
+          disabled={isDisabled}
           onValueChange={(unit: TSurveyInteractionTimeUnit) => {
             commitValue({ ...value, within: { ...value.within, unit } });
           }}
