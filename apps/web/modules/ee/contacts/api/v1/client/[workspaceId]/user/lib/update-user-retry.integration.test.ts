@@ -100,6 +100,62 @@ const expectConflictAfterRetry = async (
 };
 
 describe("identify validates the contact and key definitions under lock", () => {
+  test("allows a bulk rename to finish while identify waits on its first definition", async () => {
+    const { workspaceId, directoryId } = await createIdentifyWorkspace();
+    // Reverse the IDs relative to the key names so this also catches ID-ordered definition locks.
+    await prisma.contactAttributeKey.createMany({
+      data: [
+        { id: "z-first-key", directoryId, key: "alpha", name: "Alpha" },
+        { id: "a-second-key", directoryId, key: "omega", name: "Omega" },
+      ],
+    });
+    const { state } = await updateUser(workspaceId, USER_ID, "desktop", { alpha: "old", omega: "old" });
+    const locked = Promise.withResolvers<number>();
+    const rename = Promise.withResolvers<void>();
+    const bulk = prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "ContactAttributeKey" WHERE "id" = 'z-first-key' FOR NO KEY UPDATE`;
+      const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      locked.resolve(pid);
+      await rename.promise;
+      await bulkAttributes.upsertAttributeKeysInBatches(
+        tx,
+        new Map(
+          ["alpha", "omega", "userId"].map((key) => [
+            key,
+            { key, name: `Renamed ${key}`, dataType: "string", rename: true },
+          ])
+        ),
+        workspaceId,
+        directoryId,
+        new Map()
+      );
+    });
+    const pid = await Promise.race([
+      locked.promise,
+      bulk.then(() => {
+        throw new Error("Bulk rename ended before identifying the held lock");
+      }),
+    ]);
+    const { warn } = watchRetry();
+    const identify = updateUser(workspaceId, USER_ID, "desktop", { alpha: "new", omega: "new" });
+    try {
+      await waitForWaiter(pid);
+    } finally {
+      rename.resolve();
+    }
+    await Promise.all([bulk, identify]);
+    expect(warn).not.toHaveBeenCalledWith(expect.anything(), "Retrying identify attribute transaction");
+    expect(
+      await prisma.contactAttribute.findMany({
+        where: { contactId: state.data?.contactId, attributeKey: { key: { in: ["alpha", "omega"] } } },
+        select: { value: true },
+      })
+    ).toEqual([{ value: "new" }, { value: "new" }]);
+    expect(
+      await prisma.contactAttributeKey.count({ where: { directoryId, name: { startsWith: "Renamed " } } })
+    ).toBe(3);
+  });
+
   test("preserves an attribute after the directory changes its key type", async () => {
     const { workspaceId, directoryId } = await createIdentifyWorkspace();
     await updateUser(workspaceId, USER_ID, "desktop", { plan: "initial" });

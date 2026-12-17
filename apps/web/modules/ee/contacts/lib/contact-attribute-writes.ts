@@ -175,7 +175,7 @@ export const createAttributeKeysAndValues = async ({
 
     attributesToWrite.sort((a, b) => compareCodeUnits(a.attributeKeyId, b.attributeKeyId));
     if (identifyWriter) {
-      await identifyWriter.upsert(tx, attributesToWrite, retrying);
+      await identifyWriter.upsert(tx, attributesToWrite, retrying, createdKeyIds.size > 0);
     } else {
       for (const attribute of attributesToWrite) {
         await upsertAttributeValue(tx, contactId, attribute);

@@ -2,9 +2,10 @@ import { createId } from "@paralleldrive/cuid2";
 import { setTimeout } from "node:timers/promises";
 import { prisma } from "@formbricks/database";
 import { getPostgresTimeoutReason, isTransactionConflictError } from "@formbricks/database/errors";
-import type { Prisma } from "@formbricks/database/prisma";
+import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ContactDirectoryMissingError, lockWorkspaceDirectory } from "./contact-directory";
+import { compareCodeUnits } from "./directory-contact-bulk-plan";
 import { upsertAttributesInBatches } from "./directory-contact-bulk-sql";
 import { type TStoredContactAttribute, hasSameAttributeValue } from "./stored-attributes";
 
@@ -51,18 +52,28 @@ export const createIdentifyAttributeWriter = ({
   const upsert = async (
     tx: Prisma.TransactionClient,
     attributes: TAttributeWrite[],
-    retrying: boolean
+    retrying: boolean,
+    createdKeys = false
   ): Promise<void> => {
     if (attributes.length === 0) return;
 
-    const attributeKeyIds = attributes.map(({ attributeKeyId }) => attributeKeyId);
-    // A concurrent key edit may leave its existing value rows untouched. Hold the key definitions
-    // used for validation until the write commits, including those observed during key creation.
+    // Bulk contact writes acquire definition locks by key, separate from the value locks' ID
+    // order. A phase that already inserted new keys can't acquire all the locks in that order,
+    // so back out on a busy definition and use the bounded retry instead of waiting in a cycle.
+    const orderedDefinitions = attributes.toSorted((a, b) => compareCodeUnits(a.key, b.key));
+    const attributeKeyIds = orderedDefinitions.map(({ attributeKeyId }) => attributeKeyId);
+    const attributeKeys = orderedDefinitions.map(({ key }) => key);
+    const lockMode = createdKeys
+      ? Prisma.sql`FOR SHARE OF definition NOWAIT`
+      : Prisma.sql`FOR SHARE OF definition`;
     const keys = await tx.$queryRaw<Pick<TStoredContactAttribute, "id" | "key" | "dataType">[]>`
-      SELECT "id", "key", "dataType" FROM "ContactAttributeKey"
-      WHERE "directoryId" = ${directoryId} AND "id" = ANY(${attributeKeyIds}::text[])
-      ORDER BY "id" COLLATE "C"
-      FOR SHARE
+      SELECT definition."id", definition."key", definition."dataType"
+      FROM unnest(${attributeKeyIds}::text[], ${attributeKeys}::text[])
+        WITH ORDINALITY AS input("id", "key", "position")
+      JOIN "ContactAttributeKey" AS definition ON definition."id" = input."id" AND definition."key" = input."key"
+      WHERE definition."directoryId" = ${directoryId}
+      ORDER BY input."position"
+      ${lockMode}
     `;
     const keysById = new Map(keys.map((key) => [key.id, key]));
     for (const attribute of attributes) {
@@ -134,6 +145,7 @@ export const createIdentifyAttributeWriter = ({
           }
           // Recheck the public identity, not just the internal contact ID: an admin may have
           // changed or removed the userId while the original request waited or was rolling back.
+          // The definition lock protects the directory/key lookup while allowing display-name edits.
           const [identity] = await tx.$queryRaw<{ id: string }[]>`
             SELECT contact."id" FROM "Contact" AS contact
             JOIN "ContactAttribute" AS identity ON identity."contactId" = contact."id"
@@ -141,7 +153,8 @@ export const createIdentifyAttributeWriter = ({
             WHERE contact."id" = ${contactId} AND contact."directoryId" = ${directoryId}
               AND identity_key."directoryId" = ${directoryId} AND identity_key."key" = 'userId'
               AND identity."value" = ${userId}
-            FOR SHARE OF contact, identity, identity_key
+            FOR SHARE OF contact, identity
+            FOR KEY SHARE OF identity_key
           `;
           if (!identity) throw new IdentifyAttributeWriteConflictError();
           return write(tx, retrying);

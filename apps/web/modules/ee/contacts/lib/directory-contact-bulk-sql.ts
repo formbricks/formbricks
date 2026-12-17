@@ -83,10 +83,11 @@ export const upsertAttributeKeysInBatches = async (
           ${names}::text[],
           ${dataTypes}::text[]::"ContactAttributeDataType"[],
           ${renames}::boolean[]
-        ) AS "i"("id", "key", "name", "dataType", "rename")
+        ) WITH ORDINALITY AS "i"("id", "key", "name", "dataType", "rename", "position")
       )
       INSERT INTO "ContactAttributeKey" ("id", "key", "name", "workspaceId", "directoryId", "dataType", "created_at", "updated_at")
       SELECT "id", "key", "name", ${workspaceId}, ${directoryId}, "dataType", NOW(), NOW() FROM "input"
+      ORDER BY "position"
       ON CONFLICT ("directoryId", "key")
       DO UPDATE SET
         -- Correlated per conflicting row: a batch's keys are its distinct attribute names, a few dozen
