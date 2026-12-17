@@ -293,6 +293,10 @@ describe("setup", () => {
       const setup = page.setup();
       await vi.advanceTimersByTimeAsync(15_000);
       await setup;
+      // A host handler that sets up again as soon as it hears of the recovered setup.
+      page.formbricks.on("formbricks_setup_successful", () => {
+        void page.setup({ appUrl: "https://other.formbricks.test" });
+      });
       vi.stubGlobal("fetch", vi.fn(page.server.fetch));
       await vi.advanceTimersByTimeAsync(60_000);
 
