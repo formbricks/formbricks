@@ -1,6 +1,6 @@
 import DOMPurify from "isomorphic-dompurify";
 import { SURVEY_HTML_SANITIZE_CONFIG, sanitizeSurveyHtml } from "@formbricks/survey-ui/sanitize";
-import { getTextContent, isValidHTML } from "@formbricks/types/surveys/validation";
+import { getLegacyTextContent, isValidHTML } from "@formbricks/types/surveys/validation";
 import { isTextWithinImportLimits, sanitizeText } from "@/modules/survey/import/core/sanitize-text";
 import type { TTranslationsIssue, TTranslationsIssueCode } from "./types";
 
@@ -62,9 +62,10 @@ const NO_LINKS_CONFIG = {
 
 /**
  * The words an HTML fragment renders, with its entities decoded (`5 &lt; 10` → `5 < 10`). The wrapper gives
- * the shared helper an element to parse, which is how it takes the text-content path.
+ * the shared helper an element to parse, which is how it takes the text-content path. The legacy helper
+ * keeps the translator's whitespace, since the result is stored as the cell's value.
  */
-const decodedText = (fragment: string): string => getTextContent(`<p>${fragment}</p>`);
+const decodedText = (fragment: string): string => getLegacyTextContent(`<p>${fragment}</p>`);
 
 /** A value with no element as one paragraph the renderer shows, characters rather than entities. */
 const asParagraph = (text: string): string => `<p>${text}</p>`;
