@@ -11,6 +11,8 @@ export type TDashboardEmbeddedFields = TDatasetFieldsStatus & {
   embeddedFields: TEmbeddedChartField[];
   /** The keys that are numbers on this dashboard (`type: "number"`), by member. */
   numericFields: ReadonlySet<string>;
+  /** The topic fields, listed when a chart's dataset has an active taxonomy (ENG-6990). */
+  topicFields: { name: string }[];
 };
 
 /** How long the app reuses a dashboard's filter fields; the server answers from its own cached key lists. */
@@ -18,8 +20,13 @@ const FILTER_FIELDS_STALE_MS = 5 * 60 * 1000;
 
 const NO_FIELDS: TEmbeddedChartField[] = [];
 const NO_NUMERIC_FIELDS: ReadonlySet<string> = new Set();
+const NO_TOPIC_FIELDS: { name: string }[] = [];
 
-type TSelectedFields = { embeddedFields: TEmbeddedChartField[]; numericFields: ReadonlySet<string> };
+type TSelectedFields = {
+  embeddedFields: TEmbeddedChartField[];
+  numericFields: ReadonlySet<string>;
+  topicFields: { name: string }[];
+};
 
 /**
  * The embedded-data fields a dashboard filter can offer: every key of every Feedback Dataset the
@@ -52,12 +59,14 @@ export const useDashboardEmbeddedFields = ({
         ...(label && label !== key ? { label } : {}),
       })),
       numericFields: new Set(data.fields.flatMap(({ name, type }) => (type === "number" ? [name] : []))),
+      topicFields: data.topicFields.map(({ name }) => ({ name })),
     }),
   });
   const { refetch } = query;
   return {
     embeddedFields: query.data?.embeddedFields ?? NO_FIELDS,
     numericFields: query.data?.numericFields ?? NO_NUMERIC_FIELDS,
+    topicFields: query.data?.topicFields ?? NO_TOPIC_FIELDS,
     isLoading: query.isLoading,
     error: query.error ?? null,
     retry: () => void refetch(),

@@ -356,6 +356,7 @@ export const disambiguateEmbeddedLabels = (
 export const buildToolbarProperties = ({
   t,
   embeddedFields,
+  topicFields = [],
   numericFields = new Set(),
   dashboardId,
   filters,
@@ -363,6 +364,11 @@ export const buildToolbarProperties = ({
 }: Readonly<{
   t: TFunction;
   embeddedFields: readonly TEmbeddedChartField[];
+  /**
+   * The topic fields of the dashboard's datasets (`GET …/filter-fields`, ENG-6990); none when no chart's
+   * dataset has an active taxonomy. A response topic offers only is / is not set / is set.
+   */
+  topicFields?: readonly { name: string }[];
   /** The embedded-data keys that are numbers on this dashboard, by member. */
   numericFields?: ReadonlySet<string>;
   dashboardId: string;
@@ -370,8 +376,12 @@ export const buildToolbarProperties = ({
   dateRange: TChartDateRangeInput | null;
 }>): TFilterProperty[] => {
   const propertyScope: TPropertyScope = { t, dashboardId, filters, dateRange };
-  const properties = getFilterFieldOptions(t, { embeddedFields: [...embeddedFields], answerQuestions: [] })
-    .filter((group) => group.value === "dimensions" || group.value === "embeddedData")
+  const properties = getFilterFieldOptions(t, {
+    embeddedFields: [...embeddedFields],
+    answerQuestions: [],
+    topicFields: topicFields.map(({ name }) => ({ name, filterOperators: [] })),
+  })
+    .filter((group) => ["dimensions", "topics", "embeddedData"].includes(String(group.value)))
     .flatMap((group) =>
       (group.options ?? []).flatMap<TFilterProperty>((option) => {
         const field = String(option.value);
