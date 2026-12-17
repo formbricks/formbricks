@@ -5,7 +5,7 @@ import tsconfigPaths from "vite-tsconfig-paths";
 export default defineConfig({
   build: {
     lib: {
-      entry: resolve(__dirname, "../../modules/api/v2/openapi-document.ts"),
+      entry: resolve(__dirname, "openapi-document.ts"),
       name: "openapiDocument",
       fileName: "openapi-document",
       formats: ["cjs"],

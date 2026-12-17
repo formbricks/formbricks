@@ -2,6 +2,7 @@ import "server-only";
 import { cache as reactCache } from "react";
 import { z } from "zod";
 import { prisma } from "@formbricks/database";
+import { getUniqueConstraintFields, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
 import {
@@ -12,11 +13,10 @@ import {
 } from "@formbricks/types/errors";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
-import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
+import { deleteTeamDashboardLimitsInWorkspaces } from "@/lib/teams/team-dashboard-limits";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   type TTeamDashboardLimitsChange,
-  deleteTeamDashboardLimitsInWorkspaces,
   replaceTeamDashboardLimitsInTransaction,
 } from "@/modules/ee/dashboard-access/lib/team-dashboard-limits";
 import {

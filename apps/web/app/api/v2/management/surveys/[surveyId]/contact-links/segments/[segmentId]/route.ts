@@ -1,3 +1,3 @@
-import { GET } from "@/modules/api/v2/management/surveys/[surveyId]/contact-links/segments/[segmentId]/route";
+import { GET } from "@/modules/ee/contacts/api/v2/management/surveys/[surveyId]/contact-links/segments/[segmentId]/route";
 
 export { GET };

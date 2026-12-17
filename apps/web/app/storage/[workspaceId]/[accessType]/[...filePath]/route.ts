@@ -1,6 +1,7 @@
 import { type NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { ZDeleteFileRequest, ZDownloadFileRequest, getMimeTypeForFileName } from "@formbricks/types/storage";
+import { isRequestRateLimitedByEnvoy } from "@/app/lib/api/client-rate-limit";
 import { responses } from "@/app/lib/api/response";
 import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { authorizePrivateDownload } from "@/app/storage/[workspaceId]/[accessType]/[...filePath]/lib/auth";
@@ -115,10 +116,10 @@ const streamFile = (
   });
 };
 
-/** The rate limit a user's file deletion counts against; the 429 response when it is spent. */
-const applyDeleteRateLimit = async (userId: string): Promise<Response | null> => {
+/** The rate limit a user's or API key's file deletion counts against; the 429 response when it is spent. */
+const applyDeleteRateLimit = async (subjectId: string): Promise<Response | null> => {
   try {
-    await applyRateLimit(rateLimitConfigs.storage.delete, userId);
+    await applyRateLimit(rateLimitConfigs.storage.delete, subjectId);
     return null;
   } catch (error) {
     return responses.tooManyRequestsResponse(
@@ -223,9 +224,11 @@ export const DELETE = async (
       : responses.notAuthenticatedResponse();
   }
 
-  // Rate limiting for apiKey DELETE is enforced by Envoy in v5 — see envoy-rate-limit-coverage.ts
-  if (authResult.ok && authResult.data.authType !== "apiKey") {
-    const rateLimited = await applyDeleteRateLimit(authResult.data.userId);
+  // Envoy limits an API-key DELETE when it carries `x-api-key` (envoy-rate-limit-coverage.ts); the app counts
+  // every other one, against the user or the key.
+  const auth = authResult.data;
+  if (!isRequestRateLimitedByEnvoy(request, auth.authType)) {
+    const rateLimited = await applyDeleteRateLimit(auth.authType === "apiKey" ? auth.apiKeyId : auth.userId);
     if (rateLimited) return rateLimited;
   }
 

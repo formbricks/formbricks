@@ -23,8 +23,10 @@ import { brandKitEditorPath, brandKitsSettingsPath } from "@/modules/brand-kits/
 import { type TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
+import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import { getEmailStyleNotice } from "@/modules/survey/editor/lib/email-style-notice";
 import { getKitResetStyling } from "@/modules/survey/editor/lib/kit-reset-styling";
+import { withFormStyling } from "@/modules/survey/editor/lib/styling-form-values";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
@@ -124,6 +126,19 @@ export const StylingView = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a kit switch reseeds the form
   }, [selectedBrandKit.id]);
 
+  // An undo or redo can change the survey's styling under the form, which holds its own copy: it starts
+  // again from the survey as restored.
+  const historyRevision = useHistoryRevision();
+  const seededRevisionRef = useRef(historyRevision);
+  useEffect(() => {
+    if (seededRevisionRef.current === historyRevision) return;
+    seededRevisionRef.current = historyRevision;
+    isReseedingRef.current = true;
+    form.reset(seedValues);
+    isReseedingRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only an undo or redo reseeds the form
+  }, [historyRevision]);
+
   const overwriteThemeStyling = form.watch("overwriteThemeStyling");
   const showPanels = !isKitLocked && !!overwriteThemeStyling;
   // A survey's own styling never reaches its emails (ADR-0099): they keep the kit's email style.
@@ -163,13 +178,7 @@ export const StylingView = ({
   useEffect(() => {
     const subscription = form.watch((data) => {
       if (isReseedingRef.current) return;
-      setLocalSurvey((prev) => ({
-        ...prev,
-        styling: {
-          ...prev.styling,
-          ...(data as TSurveyStyling),
-        },
-      }));
+      setLocalSurvey((prev) => withFormStyling(prev, data));
     });
 
     return () => subscription.unsubscribe();
