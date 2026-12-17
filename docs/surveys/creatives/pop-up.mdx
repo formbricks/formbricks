@@ -44,7 +44,7 @@ Add a Section with **Add section**, and content with **Add content** in a Sectio
 | **Survey** | An Intercept survey that runs inside the Pop-up. See [A survey inside](#a-survey-inside). |
 | **Button** | A button that opens a link or a survey. See [A button](#a-button). |
 
-While no Headline is filled in, a **Name for screen readers** field appears: screen readers announce the Pop-up by that name. A filled Headline names it first. Publishing needs one or the other.
+While no Headline is filled in, a **Name for screen readers** field appears: screen readers announce the Pop-up by that name. A filled Headline names it first. Once you fill the name, the field stays, and adding a Headline later doesn't clear it. Publishing needs one or the other.
 
 ### A survey inside
 
@@ -54,7 +54,7 @@ Pick an Intercept survey for the Survey item. It runs inside the Pop-up from its
 - **What doesn't apply:** the survey's own triggers, show conditions, share of visitors, delay, auto-close, placement and overlay. The Pop-up's own **Settings** decide when it opens.
 - **Its look:** the questions wear the Pop-up's [brand kit](#styling), not the survey's own styling. The progress bar, **Back** and the language switch follow the survey's settings.
 - **Its end:** an ending card stays until the visitor closes the Pop-up. A survey without an ending card closes the Pop-up when it is done, and a redirect ending redirects as it does for a website survey. Closing the Pop-up halfway keeps the answers given so far; the next time, the survey starts over.
-- **Languages:** the Pop-up shows in the languages its survey has. A visitor whose site sets a language the survey lacks doesn't see the Pop-up. When the visitor picks another language in the survey's language switch, the Pop-up's own texts change to it too, if the Pop-up has that language.
+- **Languages:** the Pop-up shows in the languages its survey has. If the survey has more than one language, a visitor whose site sets a language the survey lacks doesn't see the Pop-up. A survey with one language always shows in it. When the visitor picks another language in the survey's language switch, the Pop-up's own texts change to it too, if the Pop-up has that language.
 
 On the survey's side, the survey editor says that a Pop-up shows the survey and follows its **Display & Recontact** settings, and those settings stay editable. The survey can go live without an action of its own. It can't be deleted or turned into a link survey while a Pop-up holds it: pick another survey in the Pop-up first.
 
@@ -134,7 +134,7 @@ The Pop-up's **Settings** tab lists the creatives that open it. A creative that 
 | Number | On a Pop-up |
 | --- | --- |
 | **Impressions** | Page views on which the Pop-up showed, including each page it stays open across. |
-| **Clicks** | With a survey: visitors who sent their first answers, once per showing (pressing Start on a Welcome card isn't one). With a Button: presses on it. Closing the Pop-up isn't a click. |
+| **Clicks** | With a survey: the first response, once per showing. That is usually the visitor's first answers (pressing Start on a Welcome card isn't one), but also a response the survey records by itself when its rules end it before the first question. With a Button: presses on it. Closing the Pop-up isn't a click. |
 | **Click rate** | Clicks divided by impressions. |
 
 A survey shown inside a Pop-up counts a display for the survey, which counts towards its Recontact options like any other. Its responses record the Pop-up as **Opened by creative**. A press on a feedback button or a banner that opens a Pop-up counts as a click for that creative. See [Measure Performance](/surveys/creatives/measure-performance).

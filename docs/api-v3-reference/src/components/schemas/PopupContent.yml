@@ -12,10 +12,11 @@ properties:
       - $ref: ./CreativeText.yml
       - type: "null"
     description: >-
-      The name screen readers announce for the dialog. `null` uses the first `headline` item. The
-      creative's `name` is never announced. The Formbricks editor offers this name only while the Pop-up
-      has no `headline` item, and a save from the editor sends `null` once it has one, so the Headline
-      names the dialog.
+      The name screen readers announce for the dialog when it shows no `headline` item. A shown
+      `headline` item always names the dialog first, so this name is only a fallback; adding a Headline
+      doesn't clear it. `null` leaves the naming to the first `headline` item. The creative's `name` is
+      never announced. The Formbricks editor offers this name while the Pop-up has no Headline or while
+      the name is filled, and a save sends it as written.
   sections:
     type: array
     minItems: 1

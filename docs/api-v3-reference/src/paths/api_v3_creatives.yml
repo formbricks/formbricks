@@ -8,8 +8,8 @@ get:
     **Archived creatives are left out** unless `filter[displayStatus][in]` asks for `archived`.
     `filter[displayStatus][in]` filters on the derived `displayStatus`, so it matches what each row
     shows: a creative whose survey is paused matches `paused`, one whose schedule has ended matches
-    `closed`. `surveyId` keeps the creatives that open that survey, `popupId` those that open that
-    Pop-up.
+    `closed`. `surveyId` keeps the creatives that open that survey and the Pop-ups whose Survey item
+    holds it, `popupId` those that open that Pop-up.
 
 
     **Pagination is keyset** on the sort field and `id`. The `cursor` is opaque and bound to the sort
@@ -52,7 +52,7 @@ get:
       schema:
         type: string
         format: cuid2
-      description: Only creatives whose Destination is this survey.
+      description: Only creatives whose Destination is this survey, and Pop-ups whose Survey item holds it.
     - in: query
       name: popupId
       schema:

@@ -8468,7 +8468,7 @@ paths:
       description: |
         Returns a workspace's creatives, most recently updated first. `x-api-key` or a Bearer token, with read access to the workspace.
 
-        **Archived creatives are left out** unless `filter[displayStatus][in]` asks for `archived`. `filter[displayStatus][in]` filters on the derived `displayStatus`, so it matches what each row shows: a creative whose survey is paused matches `paused`, one whose schedule has ended matches `closed`. `surveyId` keeps the creatives that open that survey, `popupId` those that open that Pop-up.
+        **Archived creatives are left out** unless `filter[displayStatus][in]` asks for `archived`. `filter[displayStatus][in]` filters on the derived `displayStatus`, so it matches what each row shows: a creative whose survey is paused matches `paused`, one whose schedule has ended matches `closed`. `surveyId` keeps the creatives that open that survey and the Pop-ups whose Survey item holds it, `popupId` those that open that Pop-up.
 
         **Pagination is keyset** on the sort field and `id`. The `cursor` is opaque and bound to the sort order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal.
       tags:
@@ -8506,7 +8506,7 @@ paths:
           schema:
             type: string
             format: cuid2
-          description: Only creatives whose Destination is this survey.
+          description: Only creatives whose Destination is this survey, and Pop-ups whose Survey item holds it.
         - in: query
           name: popupId
           schema:
@@ -8834,9 +8834,9 @@ paths:
   /api/v3/creatives/pause:
     post:
       operationId: pauseCreativesV3
-      summary: Pause every creative that opens a survey
+      summary: Pause every creative that opens or holds a survey
       description: |
-        Pauses, in one request, every creative whose Destination is `surveyId` and whose `status` is `inProgress`, however many there are. Each one's `status` becomes `paused`, set by its author, so it stays paused whatever the survey does until it is resumed; nothing else about it changes. Drafts, creatives already paused or closed, archived creatives and the creatives of other surveys are left as they are, and so is a creative whose schedule has ended (it shows as closed, and nothing brings it back). The survey screens call it before resuming a survey whose creatives the author keeps paused.
+        Pauses, in one request, every creative whose `status` is `inProgress` and that opens `surveyId` (its Destination) or holds it (a Pop-up's Survey item), however many there are. Each one's `status` becomes `paused`, set by its author, so it stays paused whatever the survey does until it is resumed; nothing else about it changes. Drafts, creatives already paused or closed, archived creatives and the creatives of other surveys are left as they are, and so is a creative whose schedule has ended (it shows as closed, and nothing brings it back). The survey screens call it before resuming a survey whose creatives the author keeps paused.
 
         Read/write access to `workspaceId`, the same access pausing one creative needs; an unknown `surveyId`, or one in another workspace, answers **403**. A survey with nothing to pause answers **200** with `paused: 0`. Each paused creative is audited as an update of its `status`.
       tags:
@@ -8849,7 +8849,7 @@ paths:
               $ref: '#/components/schemas/PauseCreativesRequest'
             examples:
               pauseSurveyCreatives:
-                summary: Pause the creatives that open a survey
+                summary: Pause the creatives that open or hold a survey
                 value:
                   workspaceId: clws1234567890123456789012
                   surveyId: clsv1234567890123456789012
@@ -9213,7 +9213,7 @@ paths:
     post:
       operationId: restoreCreativeV3
       summary: Restore a creative
-      description: 'Brings an archived creative back, always as a **draft**, whatever status it had: it never reappears on a site by surprise, and showing it again means publishing it again. Its content, styling and counts come back as they were, and so does its Destination, unless its survey can no longer be one (it became Restricted, single-use or PIN-protected), in which case it is unlinked now. `publishedAt` keeps when it was first published. Restoring a creative that isn''t archived changes nothing. Read/write access to its workspace; an unknown or inaccessible `creativeId` answers **403**.'
+      description: 'Brings an archived creative back, always as a **draft**, whatever status it had: it never reappears on a site by surprise, and showing it again means publishing it again. Its content, styling and counts come back as they were, and so does its Destination, unless its survey can no longer be one (it became Restricted, single-use or PIN-protected) or its Pop-up is archived. Then the Destination is unlinked now, and restoring the Pop-up later doesn''t link it again. `publishedAt` keeps when it was first published. Restoring a creative that isn''t archived changes nothing. Read/write access to its workspace; an unknown or inaccessible `creativeId` answers **403**.'
       tags:
         - V3 Creatives
       parameters:
@@ -9261,7 +9261,7 @@ paths:
     post:
       operationId: duplicateCreativeV3
       summary: Duplicate a creative
-      description: 'Copies a creative into a new **draft** named "<name> (copy)": same type, content, styling, languages, Destination, distribution and schedule, with no counts. A survey Destination that can no longer be one is left out of the copy, which then carries a `destinationMissing` warning. Works on archived creatives too; the copy isn''t archived. Read/write access to the creative''s workspace; an unknown or inaccessible `creativeId` answers **403**.'
+      description: 'Copies a creative into a new **draft** named "<name> (copy)": same type, content, styling, languages, Destination, distribution and schedule, with no counts. A survey Destination that can no longer be one, or a Pop-up Destination that is archived, is left out of the copy, which then carries a `destinationMissing` warning. Works on archived creatives too; the copy isn''t archived. Read/write access to the creative''s workspace; an unknown or inaccessible `creativeId` answers **403**.'
       tags:
         - V3 Creatives
       parameters:
@@ -25625,7 +25625,7 @@ components:
       additionalProperties: false
     PopupSectionBackgroundPhoto:
       type: object
-      description: A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**. The file is served with the type its extension names; as a further check, a write that first shows a file reads its first bytes and answers **422** when it is missing or not a PNG, JPEG, WebP or GIF image of that type.
+      description: A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**. The file is served with the type its extension names. As a further check, every write that adds a file the creative did not show before, a draft included, reads its first bytes. It answers **422** when the file is missing, over 5 MB, or not a PNG, JPEG, WebP or GIF image of that type, and **502** when storage can't be reached. A file the creative already shows is not checked again.
       required:
         - type
         - url
@@ -25653,7 +25653,7 @@ components:
       description: 'A Section''s background: none, a colour or a photo.'
     PopupItemImage:
       type: object
-      description: 'An image. `source: brandKitLogo` shows the logo of the Pop-up''s brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative''s workspace (`/storage/{workspaceId}/public/…`, relative or on this instance''s URL). An external URL or a `data:` URL answers **422**. The file is served with the type its extension names; as a further check, a write that first shows a file reads its first bytes and answers **422** when it is missing or not a PNG, JPEG, WebP or GIF image of that type. Publishing needs a `url` for an upload.'
+      description: 'An image. `source: brandKitLogo` shows the logo of the Pop-up''s brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative''s workspace (`/storage/{workspaceId}/public/…`, relative or on this instance''s URL). An external URL or a `data:` URL answers **422**. The file is served with the type its extension names. As a further check, every write that adds a file the creative did not show before, a draft included, reads its first bytes. It answers **422** when the file is missing, over 5 MB, or not a PNG, JPEG, WebP or GIF image of that type, and **502** when storage can''t be reached. A file the creative already shows is not checked again. Publishing needs a `url` for an upload.'
       required:
         - id
         - type
@@ -25842,7 +25842,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CreativeText'
             - type: 'null'
-          description: The name screen readers announce for the dialog. `null` uses the first `headline` item. The creative's `name` is never announced. The Formbricks editor offers this name only while the Pop-up has no `headline` item, and a save from the editor sends `null` once it has one, so the Headline names the dialog.
+          description: The name screen readers announce for the dialog when it shows no `headline` item. A shown `headline` item always names the dialog first, so this name is only a fallback; adding a Headline doesn't clear it. `null` leaves the naming to the first `headline` item. The creative's `name` is never announced. The Formbricks editor offers this name while the Pop-up has no Headline or while the name is filled, and a save sends it as written.
         sections:
           type: array
           minItems: 1
@@ -26222,7 +26222,7 @@ components:
         surveyId:
           type: string
           format: cuid2
-          description: The survey whose creatives to pause, the ones whose Destination it is.
+          description: 'The survey whose creatives to pause: the ones whose Destination it is, and the Pop-ups whose Survey item holds it.'
       additionalProperties: false
     PausedCreatives:
       type: object

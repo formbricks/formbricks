@@ -51,7 +51,8 @@ field the survey declares.
 **Creatives**: **GET /api/v3/creatives**, **POST /api/v3/creatives**, **GET**, **PATCH** and
 **DELETE /api/v3/creatives/{creativeId}**, **POST /api/v3/creatives/{creativeId}/archive**,
 **/restore** and **/duplicate**, **GET /api/v3/creatives/{creativeId}/stats**, and **POST
-/api/v3/creatives/pause**, which pauses every creative that opens a survey. A creative is a
+/api/v3/creatives/pause**, which pauses every creative that opens a survey, and every Pop-up that
+holds it. A creative is a
 feedback button, a banner or a Pop-up the web SDK renders on the customer's site; pressing a
 feedback button or a banner opens its Destination, a survey, a link or a Pop-up (`popupId` on the
 list finds the creatives that open one). A Pop-up holds a survey that runs inside it, or a button.

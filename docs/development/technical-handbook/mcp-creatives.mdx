@@ -23,7 +23,7 @@ The workspace permission behind the operation is a separate gate, as for every t
 
 **`list_creatives`** takes a required `workspaceId`, `limit` (default 20, at most 50), an opaque `cursor`,
 `filter.name.contains`, `filter.type.in` (`feedbackButton`, `banner`, `popup`), `filter.displayStatus.in`,
-`surveyId` (creatives whose Destination is that survey), `popupId` (creatives that open that Pop-up) and
+`surveyId` (creatives whose Destination is that survey, and Pop-ups whose Survey item holds it), `popupId` (creatives that open that Pop-up) and
 `sortBy`. Archived creatives are left out unless
 `filter.displayStatus.in` names `archived`. `meta` carries `limit` and `nextCursor` only: the creative
 list has no total.

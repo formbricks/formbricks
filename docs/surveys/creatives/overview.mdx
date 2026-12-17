@@ -201,7 +201,7 @@ The app changes at once; your sites follow the SDK. A visitor's browser keeps th
 
 ## API and MCP
 
-Everything in the editor is also available through the [Management API v3](/api-v3-reference/introduction) under `/api/v3/creatives`: list, get, create, update (including publish, pause, close and reopen through `status`), delete, archive, restore, duplicate, and read counts by day, page or device type. `type` is `feedbackButton`, `banner` or `popup`; `GET /api/v3/creatives?popupId=` lists the creatives that open a Pop-up. `POST /api/v3/creatives/pause` pauses every creative that opens a given survey. Reading needs read access to the workspace; everything else needs read & write access.
+Everything in the editor is also available through the [Management API v3](/api-v3-reference/introduction) under `/api/v3/creatives`: list, get, create, update (including publish, pause, close and reopen through `status`), delete, archive, restore, duplicate, and read counts by day, page or device type. `type` is `feedbackButton`, `banner` or `popup`; `GET /api/v3/creatives?popupId=` lists the creatives that open a Pop-up. `POST /api/v3/creatives/pause` pauses every creative that opens a given survey, and every Pop-up that holds it. Reading needs read access to the workspace; everything else needs read & write access.
 
 The [Formbricks MCP server](/platform/mcp/overview) offers the same as tools, except the bulk pause: `list_creatives`, `get_creative` and `get_creative_stats` with the `surveys:read` scope; `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative` and `restore_creative` with `surveys:write`.
 
