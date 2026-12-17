@@ -156,7 +156,8 @@ export const createIdentifyAttributeWriter = ({
           // Recheck the public identity, not just the internal contact ID: an admin may have
           // changed or removed the userId while the original request waited or was rolling back.
           // Fail fast when an identity change is in flight so the SDK need not time out waiting for it.
-          // KEY SHARE on the definition still allows display-name edits.
+          // Lock the identity value against reassignment. KEY SHARE on the contact and definition
+          // still allows management to edit unrelated attributes and display names.
           const [identity] = await lockIdentifyRows(tx.$queryRaw<{ id: string }[]>`
             SELECT contact."id" FROM "Contact" AS contact
             JOIN "ContactAttribute" AS identity ON identity."contactId" = contact."id"
@@ -164,8 +165,8 @@ export const createIdentifyAttributeWriter = ({
             WHERE contact."id" = ${contactId} AND contact."directoryId" = ${directoryId}
               AND identity_key."directoryId" = ${directoryId} AND identity_key."key" = 'userId'
               AND identity."value" = ${userId}
-            FOR SHARE OF contact, identity NOWAIT
-            FOR KEY SHARE OF identity_key NOWAIT
+            FOR SHARE OF identity NOWAIT
+            FOR KEY SHARE OF contact, identity_key NOWAIT
           `);
           if (!identity) throw new IdentifyAttributeWriteConflictError();
           return write(tx, retrying);

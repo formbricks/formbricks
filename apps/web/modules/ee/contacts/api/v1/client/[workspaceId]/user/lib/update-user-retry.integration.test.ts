@@ -73,7 +73,7 @@ test("returns a conflict while management holds the contact lock during user ID 
   const release = Promise.withResolvers<void>();
   const competitor = prisma.$transaction(
     async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR NO KEY UPDATE`;
       await tx.contactAttribute.update({
         where: { id: userAttribute.id },
         data: { value: "different-user" },
@@ -109,6 +109,32 @@ test("returns a conflict while management holds the contact lock during user ID 
       select: { value: true },
     })
   ).toEqual([{ value: "initial" }, { value: "different-user" }]);
+});
+
+test("writes a disjoint attribute while management holds the same contact lock", async () => {
+  const { workspaceId } = await createIdentifyWorkspace();
+  const { state } = await updateUser(workspaceId, USER_ID, "desktop", { plan: "initial", region: "old" });
+  const contactId = state.data?.contactId;
+  if (!contactId) throw new Error("Identify did not return a contact ID");
+  const region = await prisma.contactAttribute.findFirstOrThrow({
+    where: { contactId, attributeKey: { key: "region" } },
+  });
+  const { warn } = watchRetry();
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR NO KEY UPDATE`;
+    await tx.contactAttribute.update({ where: { id: region.id }, data: { value: "new" } });
+    await updateUser(workspaceId, USER_ID, "desktop", { plan: "pro" });
+  });
+
+  expect(warn).not.toHaveBeenCalledWith(expect.anything(), "Retrying identify attribute transaction");
+  expect(
+    await prisma.contactAttribute.findMany({
+      where: { contactId, attributeKey: { key: { in: ["plan", "region"] } } },
+      orderBy: { attributeKey: { key: "asc" } },
+      select: { value: true },
+    })
+  ).toEqual([{ value: "pro" }, { value: "new" }]);
 });
 
 describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
