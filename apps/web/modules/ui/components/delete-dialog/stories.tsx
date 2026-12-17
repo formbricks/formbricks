@@ -108,7 +108,8 @@ const meta: Meta<StoryProps> = {
     // Story Options - Content Category
     deleteWhat: {
       control: "text",
-      description: "What is being deleted (e.g., 'Survey', 'User Response')",
+      description:
+        "What is being deleted, as it reads mid-sentence (e.g. 'survey', 'API key'): the title asks 'Delete {deleteWhat}?' and the confirm says 'Delete {deleteWhat}'",
       table: {
         category: "Content",
         type: { summary: "string" },
@@ -164,12 +165,12 @@ export default meta;
 type Story = StoryObj<StoryProps>;
 
 // Create a render function for interactive dialogs
-const RenderDeleteDialog = (args: StoryProps) => {
+const RenderDeleteDialog = (args: Partial<StoryProps>) => {
   const [isOpen, setIsOpen] = useState(false);
 
   // Extract component props
   const {
-    deleteWhat = "Survey",
+    deleteWhat = "survey",
     text,
     isDeleting = false,
     isSaving = false,
@@ -185,7 +186,7 @@ const RenderDeleteDialog = (args: StoryProps) => {
     hasChildren = false,
     numberOfListItems = 3,
     childrenContent = "Additional content",
-  } = args as StoryOptions;
+  } = args as Partial<StoryOptions>;
 
   // Generate children content based on story options
   const children = hasChildren ? (
@@ -236,7 +237,7 @@ export const Default: Story = {
   render: RenderDeleteDialog,
   args: {
     triggerText: "Delete Survey",
-    deleteWhat: "Survey",
+    deleteWhat: "survey",
     text: "All responses and analytics data will be permanently lost.",
     hasChildren: false,
     numberOfListItems: 0,
@@ -252,7 +253,7 @@ export const Deleting: Story = {
   render: RenderDeleteDialog,
   args: {
     triggerText: "Delete User Account",
-    deleteWhat: "User Account",
+    deleteWhat: "user account",
     text: "This will permanently delete the user account and all associated data.",
     hasChildren: false,
     numberOfListItems: 0,
@@ -275,7 +276,7 @@ export const Disabled: Story = {
   render: RenderDeleteDialog,
   args: {
     triggerText: "Delete Workspace",
-    deleteWhat: "Workspace",
+    deleteWhat: "workspace",
     text: "This workspace cannot be deleted because it has active surveys.",
     hasChildren: false,
     numberOfListItems: 0,
@@ -298,7 +299,7 @@ export const WithChildren: Story = {
   render: RenderDeleteDialog,
   args: {
     triggerText: "Delete Environment",
-    deleteWhat: "Environment",
+    deleteWhat: "contact",
     text: "Deleting this environment will affect the following:",
     hasChildren: true,
     numberOfListItems: 4,
@@ -321,7 +322,7 @@ export const SaveInsteadOfCancel: Story = {
   render: RenderDeleteDialog,
   args: {
     triggerText: "Delete Response",
-    deleteWhat: "Response",
+    deleteWhat: "response",
     text: "You have unsaved changes. Save them before deleting this response?",
     hasChildren: false,
     numberOfListItems: 0,
@@ -344,7 +345,7 @@ export const SavingState: Story = {
   render: RenderDeleteDialog,
   args: {
     triggerText: "Delete with Save",
-    deleteWhat: "Document",
+    deleteWhat: "document",
     text: "You have unsaved changes. Save them before deleting?",
     hasChildren: false,
     numberOfListItems: 0,
@@ -367,7 +368,7 @@ export const LongText: Story = {
   render: RenderDeleteDialog,
   args: {
     triggerText: "Delete Integration",
-    deleteWhat: "API Integration",
+    deleteWhat: "API integration",
     text: "This action will permanently delete the API integration and all its configuration settings. This includes webhook endpoints, authentication tokens, data mappings, and historical sync logs. Connected third-party services will no longer receive data from this integration, and any automated workflows dependent on this integration will be disrupted. Please ensure you have backed up any necessary configuration data before proceeding.",
     hasChildren: true,
     numberOfListItems: 5,

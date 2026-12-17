@@ -42,7 +42,7 @@ API key permissions use the same authority checks as the v3 REST API. Knowledge 
 | `delete_response` | `manage` |
 | `batch_delete_responses` | `manage` |
 | `set_responses_outcome` | `write` or `manage` |
-| `list_tags`, `update_tag`, `merge_tags` | not available: `/api/v3/tags` is session-only, so the tag tools refuse API keys and answer only OAuth callers |
+| `list_tags`, `update_tag`, `merge_tags` | not available: `/api/internal/tags` is session-only, so the tag tools refuse API keys and answer only OAuth callers |
 | `list_surveys` | `read` |
 | `get_survey` | `read` |
 | `create_survey` | `write` or `manage` |

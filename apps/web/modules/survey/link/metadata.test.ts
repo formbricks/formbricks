@@ -66,6 +66,9 @@ describe("link-survey metadata", () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(notFound).mockImplementation(() => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
     vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => null);
 
     vi.mocked(getBasicSurveyMetadata).mockResolvedValue({
@@ -286,9 +289,9 @@ describe("link-survey metadata", () => {
       mockSurvey as Awaited<ReturnType<typeof getSurveyWithMetadata>>
     );
 
-    await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
-
-    expect(notFound).toHaveBeenCalled();
+    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404"
+    );
   });
 
   test("calls notFound when survey status is draft", async () => {
@@ -301,9 +304,9 @@ describe("link-survey metadata", () => {
 
     vi.mocked(getSurveyWithMetadata).mockResolvedValue(mockSurvey);
 
-    await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
-
-    expect(notFound).toHaveBeenCalled();
+    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404"
+    );
   });
 
   test("calls notFound when survey is archived", async () => {
@@ -317,15 +320,12 @@ describe("link-survey metadata", () => {
 
     vi.mocked(getSurveyWithMetadata).mockResolvedValue(mockSurvey);
 
-    await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
-
-    expect(notFound).toHaveBeenCalled();
+    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404"
+    );
   });
 
   test("calls notFound for an unknown id, the same way as for a survey that isn't public", async () => {
-    vi.mocked(notFound).mockImplementation(() => {
-      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
-    });
     vi.mocked(getSurveyWithMetadata).mockRejectedValue(new ResourceNotFoundError("Survey", mockSurveyId));
 
     await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toThrow(
@@ -334,10 +334,14 @@ describe("link-survey metadata", () => {
     expect(notFound).toHaveBeenCalled();
   });
 
-  test("rethrows a loader failure that is not a missing survey", async () => {
-    vi.mocked(getSurveyWithMetadata).mockRejectedValue(new DatabaseError("connection lost"));
+  // ENG-8217: a database outage must not read as "survey not found".
+  test.each([
+    ["a database error", new DatabaseError("connection lost")],
+    ["a connection pool timeout", new Error("timeout exceeded when trying to connect")],
+  ])("rethrows %s instead of calling notFound", async (_label, error) => {
+    vi.mocked(getSurveyWithMetadata).mockRejectedValue(error);
 
-    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toBeInstanceOf(DatabaseError);
+    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toBe(error);
     expect(notFound).not.toHaveBeenCalled();
   });
 

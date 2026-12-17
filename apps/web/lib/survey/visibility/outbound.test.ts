@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { OperationNotAllowedError } from "@formbricks/types/errors";
+import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
+  assertNewlyAttachedSurveysAttachable,
   assertNewlyAttachedSurveysWorkspaceVisible,
   findNewlyAttachedNotWorkspaceVisibleSurveyIds,
   findNotWorkspaceVisibleSurveyIds,
+  findSurveyIdsOutsideWorkspace,
   isSurveyOutboundAllowed,
 } from "./outbound";
 
@@ -107,5 +109,59 @@ describe("newly attached surveys", () => {
     await expect(assertNewlyAttachedSurveysWorkspaceVisible(["added"])).rejects.toBeInstanceOf(
       OperationNotAllowedError
     );
+  });
+});
+
+describe("surveys outside the connection's workspace (ENG-7147)", () => {
+  test("names the ids that are not surveys of the workspace, foreign and missing alike", async () => {
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: "own" }] as never);
+
+    await expect(findSurveyIdsOutsideWorkspace(["own", "foreign", "missing", "own"], "ws1")).resolves.toEqual(
+      ["foreign", "missing"]
+    );
+    expect(prisma.survey.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["own", "foreign", "missing"] }, workspaceId: "ws1" },
+      select: { id: true },
+    });
+  });
+
+  test("skips the query for no ids", async () => {
+    await expect(findSurveyIdsOutsideWorkspace([], "ws1")).resolves.toEqual([]);
+    expect(prisma.survey.findMany).not.toHaveBeenCalled();
+  });
+
+  test("refuses a newly attached survey of another workspace as not found, before its visibility is read", async () => {
+    // The workspace lookup finds none of the ids; a restricted foreign survey must not reach the
+    // visibility check, whose refusal would tell the caller the survey is restricted.
+    vi.mocked(prisma.survey.findMany).mockResolvedValueOnce([] as never);
+
+    await expect(assertNewlyAttachedSurveysAttachable("ws1", ["foreign"])).rejects.toBeInstanceOf(
+      ResourceNotFoundError
+    );
+    expect(prisma.survey.findMany).toHaveBeenCalledOnce();
+  });
+
+  test("then refuses a restricted survey of the workspace with the outbound-block copy", async () => {
+    vi.mocked(prisma.survey.findMany)
+      .mockResolvedValueOnce([{ id: "own" }] as never)
+      .mockResolvedValueOnce([{ id: "own" }] as never);
+
+    await expect(assertNewlyAttachedSurveysAttachable("ws1", ["own"])).rejects.toBeInstanceOf(
+      OperationNotAllowedError
+    );
+  });
+
+  test("checks only surveys the connection did not already have, so a saved legacy id does not block an edit", async () => {
+    vi.mocked(prisma.survey.findMany)
+      .mockResolvedValueOnce([{ id: "added" }] as never)
+      .mockResolvedValueOnce([] as never);
+
+    await expect(
+      assertNewlyAttachedSurveysAttachable("ws1", ["legacy-foreign", "added"], ["legacy-foreign"])
+    ).resolves.toBeUndefined();
+    expect(vi.mocked(prisma.survey.findMany).mock.calls[0][0]?.where).toEqual({
+      id: { in: ["added"] },
+      workspaceId: "ws1",
+    });
   });
 });

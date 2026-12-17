@@ -210,6 +210,15 @@ vi.mock("@formbricks/jobs", () => ({
   startJobsRuntime: mockStartJobsRuntime,
 }));
 
+export const mockObserveJobsQueueStatus = vi.fn();
+
+export const mockJobsWorkerMetricHooks = { onJobFinished: vi.fn(), onJobStalled: vi.fn() };
+
+vi.mock("@/lib/jobs/metrics", () => ({
+  jobsWorkerMetricHooks: mockJobsWorkerMetricHooks,
+  observeJobsQueueStatus: mockObserveJobsQueueStatus,
+}));
+
 vi.mock("@/lib/jobs/config", () => ({
   getJobsQueueingConfig: mockGetJobsQueueingConfig,
   getJobsWorkerBootstrapConfig: mockGetJobsWorkerBootstrapConfig,
@@ -234,6 +243,12 @@ vi.mock("@/modules/storage/attachment-export/process-attachment-export-reconcile
 
 vi.mock("@/modules/response-pipeline/lib/process-response-pipeline-job", () => ({
   processResponsePipelineJob: mockProcessResponsePipelineJob,
+}));
+
+// The real module pulls in the workflow runner's module graph, which dominated the cold first import of
+// `lib/jobs/recurring-registrations` and timed out the first test on a loaded runner (ENG-7835).
+vi.mock("@/modules/ee/workflows/lib/runner/deliver-http-request-job", () => ({
+  processWorkflowHttpRequestDeliveryJob: vi.fn(),
 }));
 
 vi.mock("@/modules/survey/scheduling/lib/process-survey-scheduling-job", () => ({

@@ -84,12 +84,13 @@ const meta: Meta<StoryProps> = {
     // Component Props - Appearance Category
     buttonVariant: {
       control: "select",
-      options: ["destructive", "default"],
-      description: "Visual variant of the confirmation button",
+      options: ["default", "destructive"],
+      description:
+        "Visual variant of the confirmation button: destructive only for the confirm step of a delete",
       table: {
         category: "Appearance",
         type: { summary: "string" },
-        defaultValue: { summary: "destructive" },
+        defaultValue: { summary: "default" },
       },
       order: 1,
     },
@@ -162,7 +163,7 @@ const RenderConfirmationModal = (args: StoryProps) => {
     buttonText,
     description,
     isButtonDisabled = false,
-    buttonVariant = "destructive",
+    buttonVariant = "default",
     buttonLoading = false,
     closeOnOutsideClick = true,
     hideCloseButton = false,
@@ -206,10 +207,10 @@ const RenderConfirmationModal = (args: StoryProps) => {
 export const Default: Story = {
   render: RenderConfirmationModal,
   args: {
-    title: "Edit Survey",
+    title: "Edit this survey?",
     description: "Are you sure you want to edit this survey?",
     body: "This action cannot be undone. All collected responses and analytics data will be permanently removed.",
-    buttonText: "Edit Survey",
+    buttonText: "Edit survey",
     Icon: Pencil,
     isButtonDisabled: false,
     buttonVariant: "default",
@@ -222,10 +223,10 @@ export const Default: Story = {
 export const Loading: Story = {
   render: RenderConfirmationModal,
   args: {
-    title: "Export Survey Data",
+    title: "Export survey data?",
     description: "Generating your export file...",
     body: "Please wait while we prepare your survey data for export. This may take a few moments depending on the amount of data.",
-    buttonText: "Exporting...",
+    buttonText: "Export data",
     Icon: Download,
     isButtonDisabled: false,
     buttonVariant: "default",
@@ -245,10 +246,10 @@ export const Loading: Story = {
 export const Disabled: Story = {
   render: RenderConfirmationModal,
   args: {
-    title: "Publish Survey",
+    title: "Publish this survey?",
     description: "This survey cannot be published yet.",
     body: "Please complete all required questions and configure your survey settings before publishing. Check the survey builder for any validation errors.",
-    buttonText: "Publish Survey",
+    buttonText: "Publish survey",
     Icon: AlertTriangle,
     isButtonDisabled: true,
     buttonVariant: "default",
@@ -269,13 +270,13 @@ export const Disabled: Story = {
 export const NoDescription: Story = {
   render: RenderConfirmationModal,
   args: {
-    title: "Reset Form",
+    title: "Reset this form?",
     description: "",
     body: "All form data will be cleared and returned to default values. This action cannot be undone.",
-    buttonText: "Reset Form",
+    buttonText: "Reset form",
     Icon: RefreshCw,
     isButtonDisabled: false,
-    buttonVariant: "destructive",
+    buttonVariant: "default",
     buttonLoading: false,
     closeOnOutsideClick: true,
     hideCloseButton: false,
@@ -292,10 +293,10 @@ export const NoDescription: Story = {
 export const LongContent: Story = {
   render: RenderConfirmationModal,
   args: {
-    title: "Delete API Integration",
+    title: "Delete this API integration?",
     description: "This will permanently remove the integration and all its associated data.",
     body: "Deleting this API integration will permanently remove all configuration settings, authentication tokens, webhook endpoints, and data mapping rules. Any automated workflows that depend on this integration will stop working immediately.",
-    buttonText: "Delete Integration",
+    buttonText: "Delete integration",
     isButtonDisabled: false,
     buttonVariant: "destructive",
     buttonLoading: false,

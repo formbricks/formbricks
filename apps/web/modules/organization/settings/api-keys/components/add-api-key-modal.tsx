@@ -224,7 +224,7 @@ export const AddApiKeyModal = ({
 
             <div className="space-y-2">
               <Label>{t("workspace.api_keys.workspace_access")}</Label>
-              <p className="text-sm text-slate-500">{t("workspace.api_keys.workspace_access_description")}</p>
+              <p className="text-xs text-slate-500">{t("workspace.api_keys.workspace_access_description")}</p>
               <div className="space-y-2">
                 {/* Permission rows */}
                 {Object.keys(selectedPermissions).map((key) => {
@@ -286,7 +286,7 @@ export const AddApiKeyModal = ({
 
             <div className="space-y-2">
               <Label>{t("workspace.api_keys.organization_access")}</Label>
-              <p className="text-sm text-slate-500">
+              <p className="text-xs text-slate-500">
                 {t("workspace.api_keys.organization_access_description")}
               </p>
               {ORGANIZATION_ACCESS_GROUPS.map((group) => {

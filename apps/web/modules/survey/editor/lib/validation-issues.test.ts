@@ -1077,6 +1077,50 @@ describe("collectEditorIssues", () => {
       ).toEqual([]);
     });
   });
+
+  describe("a CTA URL the stored survey already holds (ENG-2586)", () => {
+    const cta = (buttonUrl: string) => ({
+      id: "cta1",
+      type: "cta",
+      headline: { default: "Find out more", de: "Mehr erfahren" },
+      required: false,
+      buttonExternal: true,
+      buttonUrl,
+      ctaButtonLabel: { default: "Open", de: "Öffnen" },
+    });
+    const ctaContext = (buttonUrl: string, storedStatus: "draft" | "inProgress") => ({
+      ...context,
+      survey: buildSurvey([block([cta(buttonUrl)])], { status: storedStatus }),
+      publishedLock: {
+        storedSurvey: buildSurvey([block([cta("mailto:support")])], { status: storedStatus }),
+        unlockedOptionTexts: [],
+      },
+    });
+
+    test("does not flag the stored URL on a survey that has left draft", () => {
+      expect(collectEditorIssues(ctaContext("mailto:support", "inProgress"), t)).toEqual([]);
+    });
+
+    test("flags a changed URL", () => {
+      expect(collectEditorIssues(ctaContext("mailto:help", "inProgress"), t)).toEqual([
+        expect.objectContaining({ targetId: "cta1", field: "buttonUrl" }),
+      ]);
+    });
+
+    test("flags the stored URL when the draft is being published", () => {
+      expect(collectEditorIssues(ctaContext("mailto:support", "draft"), t)).toEqual([
+        expect.objectContaining({ targetId: "cta1", field: "buttonUrl" }),
+      ]);
+    });
+
+    // A save just replaced the stored URL; the `survey` prop has not caught up with it yet (ENG-7503).
+    test("checks against the latest successful save, not the stale stored survey", () => {
+      const savedFix = buildSurvey([block([cta("https://example.com/support")])], { status: "inProgress" });
+      expect(
+        collectEditorIssues({ ...ctaContext("mailto:support", "inProgress"), persistedSurvey: savedFix }, t)
+      ).toEqual([expect.objectContaining({ targetId: "cta1", field: "buttonUrl" })]);
+    });
+  });
 });
 
 describe("keeping issues in step with edits", () => {

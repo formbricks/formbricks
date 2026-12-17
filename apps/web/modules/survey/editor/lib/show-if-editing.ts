@@ -45,7 +45,7 @@ export const getShowIfScope = (
 
 /** A CTA without an external button records no answer, so the validator refuses it in conditions. */
 const isUsableInConditions = (element: TSurveyElement): boolean =>
-  element.type !== TSurveyElementTypeEnum.CTA || Boolean(element.buttonExternal);
+  element.type !== TSurveyElementTypeEnum.CTA || element.buttonExternal;
 
 /**
  * Whether the target can get a show-if: something before it to depend on, the nearest question it may

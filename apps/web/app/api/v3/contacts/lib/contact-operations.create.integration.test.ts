@@ -128,7 +128,7 @@ describe("creating a contact", () => {
       create(keyAuth("writeB"), layout.directoryD, { email }),
     ]);
 
-    expect(outcomes.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(outcomes.map(({ status }) => status).sort((a, b) => a - b)).toEqual([201, 409]);
     expect(
       await prisma.contactAttribute.count({
         where: { value: email, attributeKey: { key: "email", directoryId: layout.directoryD } },

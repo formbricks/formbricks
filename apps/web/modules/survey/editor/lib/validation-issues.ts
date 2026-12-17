@@ -1,6 +1,6 @@
 import { TFunction } from "i18next";
 import { ZSegmentFilters } from "@formbricks/types/segment";
-import { TSurvey, TSurveyStatus } from "@formbricks/types/surveys/types";
+import { TSurvey, TSurveyStatus, getStoredCtaUrlCheck } from "@formbricks/types/surveys/types";
 import { getElementsWithEmptyFallbackValue } from "@/lib/utils/recall";
 import { type TPublishedLockContext, getOptionTextLockIssues } from "./option-text-lock-issues";
 import { hasValidSurveyClosedMessageHeading, isMissingRequiredTrigger } from "./validation";
@@ -105,6 +105,11 @@ export interface TCollectIssuesContext extends TSurveyRuleContext {
   locale: string;
   /** For a survey that has left draft: what the server stores and the option texts the author unlocked. */
   publishedLock?: TPublishedLockContext;
+  /**
+   * What the server stores as of the editor's latest successful save, which `publishedLock.storedSurvey`
+   * only catches up with once the refresh that save starts has landed (ENG-7503). Its CTA URLs may stay.
+   */
+  persistedSurvey?: TSurvey;
 }
 
 /** Every issue standing between the survey and a successful save at `targetStatus`. */
@@ -126,7 +131,13 @@ export const collectEditorIssues = (context: TCollectIssuesContext, t: TFunction
 
   if (context.isCustomCssBlocking) issues.push(getCustomCssIssue(t));
 
-  issues.push(...getSchemaIssues(context.survey, t, context.locale), ...getSurveyRuleIssues(context, t));
+  // The CTA URLs the server already stores may stay, unless the save publishes a draft (ENG-2586).
+  const storedSurvey = context.persistedSurvey ?? context.publishedLock?.storedSurvey;
+  const isStoredCtaUrl = storedSurvey ? getStoredCtaUrlCheck(storedSurvey, context.targetStatus) : undefined;
+  issues.push(
+    ...getSchemaIssues(context.survey, t, context.locale, isStoredCtaUrl),
+    ...getSurveyRuleIssues(context, t)
+  );
   if (context.publishedLock) {
     issues.push(...getOptionTextLockIssues(context.survey, context.publishedLock, t, context.locale));
   }

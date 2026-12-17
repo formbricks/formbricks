@@ -457,29 +457,38 @@ describe("Response Utils", () => {
       ],
     ];
 
-    ops.forEach(([name, filter, expected]) => {
+    const whereFor = (name: string, filter: (typeof ops)[number][1]) =>
+      buildWhereClause(textSurvey as TSurvey, {
+        data: {
+          [["submitted", "filledOut", "equals", "includesAll"].includes(name) ? "qText" : "qNum"]: filter,
+        },
+      });
+    const isOperatorCase = ([, , expected]: (typeof ops)[number]) => expected === "OR" || expected === "NOT";
+
+    // for OR/NOT cases we just ensure the operator key exists
+    ops.filter(isOperatorCase).forEach(([name, filter]) => {
       test(name, () => {
-        const result = buildWhereClause(textSurvey as TSurvey, {
-          data: {
-            [["submitted", "filledOut", "equals", "includesAll"].includes(name) ? "qText" : "qNum"]: filter,
-          },
-        });
-        // for OR/NOT cases we just ensure the operator key exists
-        if (expected === "OR" || expected === "NOT") {
-          expect(JSON.stringify(result)).toMatch(
-            new RegExp(
-              name === "skipped" ? `"OR":\\s*\\[` : `"not":"${"value" in filter ? String(filter.value) : ""}"`
-            )
-          );
-        } else {
-          expect(result.AND).toEqual([
+        expect(JSON.stringify(whereFor(name, filter))).toMatch(
+          new RegExp(
+            name === "skipped"
+              ? `"OR":\\s*\\[`
+              : `"not":"${"value" in filter && typeof filter.value === "string" ? filter.value : ""}"`
+          )
+        );
+      });
+    });
+
+    ops
+      .filter((op) => !isOperatorCase(op))
+      .forEach(([name, filter, expected]) => {
+        test(name, () => {
+          expect(whereFor(name, filter).AND).toEqual([
             {
               AND: [{ data: expected }],
             },
           ]);
-        }
+        });
       });
-    });
 
     test("uploaded & notUploaded", () => {
       const res1 = buildWhereClause(textSurvey as TSurvey, { data: { qText: { op: "uploaded" } } });

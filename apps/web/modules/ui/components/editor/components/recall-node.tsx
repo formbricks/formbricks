@@ -20,7 +20,7 @@ const convertRecallElement = (domNode: Node): null | DOMConversionOutput => {
     const recallId = node.dataset.recallId;
     const recallLabel = node.dataset.recallLabel;
     const recallType = node.dataset.recallType;
-    const fallbackValue = node.dataset.fallbackValue || "";
+    const fallbackValue = node.dataset.fallbackValue ?? "";
 
     if (recallId && recallLabel && recallType) {
       const recallItem: TSurveyRecallItem = {
@@ -99,9 +99,9 @@ export class RecallNode extends DecoratorNode<ReactNode> {
       recallItem: { id: "", label: "", type: "element" },
       fallbackValue: "",
     };
-    const actualPayload = payload || defaultPayload;
+    const actualPayload = payload ?? defaultPayload;
     this.__recallItem = actualPayload.recallItem;
-    this.__fallbackValue = actualPayload.fallbackValue || "";
+    this.__fallbackValue = actualPayload.fallbackValue ?? "";
   }
 
   createDOM(): HTMLElement {

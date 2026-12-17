@@ -21,7 +21,7 @@ import {
   whereContactsOfWorkspace,
   withCreatingOrCallerWorkspace,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import { getContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
+import { buildContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
 import {
   SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE,
   SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE,
@@ -31,6 +31,33 @@ import { segmentFiltersReadHiddenSurvey } from "@/modules/ee/contacts/segments/l
 import { getSegment, isSegmentOfWorkspace } from "@/modules/ee/contacts/segments/lib/segments";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { TContact } from "../types/contact";
+
+/** Rows read per query when loading a segment for personal links. */
+export const SEGMENT_CONTACTS_PAGE_SIZE = 1000;
+
+const PERSONAL_LINK_ATTRIBUTE_KEYS = ["userId", "firstName", "lastName", "email"];
+
+const selectSegmentContact = {
+  id: true,
+  createdAt: true,
+  attributes: {
+    where: {
+      attributeKey: {
+        key: {
+          in: PERSONAL_LINK_ATTRIBUTE_KEYS,
+        },
+      },
+    },
+    select: {
+      attributeKey: {
+        select: {
+          key: true,
+        },
+      },
+      value: true,
+    },
+  },
+} satisfies Prisma.ContactSelect;
 
 export const getContactsInSegment = reactCache(async (segmentId: string, workspaceId: string) => {
   try {
@@ -54,34 +81,35 @@ export const getContactsInSegment = reactCache(async (segmentId: string, workspa
 
     const { whereClause } = segmentFilterToPrismaQueryResult.data;
 
-    const requiredAttributes = ["userId", "firstName", "lastName", "email"];
-
-    const contacts = await prisma.contact.findMany({
-      where: whereClause,
-      select: {
-        id: true,
-        attributes: {
-          where: {
-            attributeKey: {
-              key: {
-                in: requiredAttributes,
-              },
-            },
-          },
-          select: {
-            attributeKey: {
-              select: {
-                key: true,
-              },
-            },
-            value: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    // Read the segment in pages: one `findMany` over a large segment would pull every contact and
+    // its attribute rows in a single query (ENG-3796). Each page starts strictly after the last row
+    // of the one before, by (`createdAt`, `id`): unlike Prisma's `cursor`, this keeps going when that
+    // row is deleted mid-read, and `id` breaks `createdAt` ties so no contact is skipped or repeated.
+    const contacts: Prisma.ContactGetPayload<{ select: typeof selectSegmentContact }>[] = [];
+    let last: { createdAt: Date; id: string } | undefined;
+    for (;;) {
+      const page = await prisma.contact.findMany({
+        where: last
+          ? {
+              AND: [
+                whereClause,
+                {
+                  OR: [
+                    { createdAt: { lt: last.createdAt } },
+                    { createdAt: last.createdAt, id: { lt: last.id } },
+                  ],
+                },
+              ],
+            }
+          : whereClause,
+        select: selectSegmentContact,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: SEGMENT_CONTACTS_PAGE_SIZE,
+      });
+      contacts.push(...page);
+      if (page.length < SEGMENT_CONTACTS_PAGE_SIZE) break;
+      last = page.at(-1);
+    }
 
     const contactsWithAttributes = contacts.map((contact) => {
       const attributes = contact.attributes.reduce(
@@ -389,29 +417,27 @@ export const generatePersonalLinks = async (
     return null;
   }
 
-  // Generate survey links for each contact
-  const contactLinks = await Promise.all(
-    contactsResult.map(async (contact) => {
-      const { contactId, attributes } = contact;
+  // The survey is already loaded, so building a link is pure CPU work: no query per contact.
+  const contactLinks = contactsResult.map((contact) => {
+    const { contactId, attributes } = contact;
 
-      const surveyUrlResult = await getContactSurveyLink(contactId, surveyId, expirationDays);
+    const surveyUrlResult = buildContactSurveyLink(contactId, survey, expirationDays);
 
-      if (!surveyUrlResult.ok) {
-        logger.error(
-          { error: surveyUrlResult.error, contactId: contactId, surveyId: surveyId },
-          "Failed to generate survey URL for contact"
-        );
-        return null;
-      }
+    if (!surveyUrlResult.ok) {
+      logger.error(
+        { error: surveyUrlResult.error, contactId: contactId, surveyId: surveyId },
+        "Failed to generate survey URL for contact"
+      );
+      return null;
+    }
 
-      return {
-        contactId,
-        attributes,
-        surveyUrl: surveyUrlResult.data,
-        expirationDays,
-      };
-    })
-  );
+    return {
+      contactId,
+      attributes,
+      surveyUrl: surveyUrlResult.data,
+      expirationDays,
+    };
+  });
 
   const filteredContactLinks = contactLinks.filter(Boolean);
   return filteredContactLinks;

@@ -2,6 +2,7 @@ import "server-only";
 import { cache as reactCache } from "react";
 import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
@@ -22,10 +23,10 @@ import { deleteOrganizationRelationships } from "@/lib/authzed/organization-memb
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { cache } from "@/lib/cache";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { CLOUD_FREE_PLAN_LIMITS } from "@/modules/ee/billing/lib/cloud-plan";
@@ -409,6 +410,13 @@ export const deleteOrganization = async (organizationId: string) => {
         ),
         feedbackDirectoryIds: deletedOrganization.feedbackDirectories.map(({ id }) => id),
       })
+    );
+
+    // ENG-3703: the client routes serve these states without looking the workspace up.
+    await invalidateWorkspaceStates(
+      deletedOrganization.workspaces.map(({ id }) => id),
+      "organization deletion",
+      { organizationId }
     );
 
     const stripeCustomerId = deletedOrganization.billing?.stripeCustomerId;

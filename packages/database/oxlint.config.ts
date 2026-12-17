@@ -14,12 +14,23 @@ export default defineConfig(
       library,
       {
         rules: {
-          // Runtime-only env read: the ENG-2343 data migration derives the deployment's MCP resource
-          // identifier from WEBAPP_URL when it runs, which is not a build input, so declaring it in
-          // turbo.json would only add it to the build hash for nothing. Same reasoning as packages/logger.
-          "turbo/no-undeclared-env-vars": ["error", { allowList: ["WEBAPP_URL"] }],
+          // Runtime-only env reads: the ENG-2343 data migration derives the deployment's MCP resource
+          // identifier from WEBAPP_URL, the data migrations and contract-fixture seed read
+          // ENCRYPTION_KEY, and create-saml-database.ts reads SAML_DATABASE_URL when they run. None is
+          // a build input, so declaring them in turbo.json would only add them to a build hash for
+          // nothing. Same reasoning as packages/logger.
+          "turbo/no-undeclared-env-vars": [
+            "error",
+            { allowList: ["ENCRYPTION_KEY", "SAML_DATABASE_URL", "WEBAPP_URL"] },
+          ],
         },
         overrides: [
+          {
+            // The one workspace that owns the Prisma client: the facade and the generated client import
+            // it directly, and everyone else reaches it through `@formbricks/database/prisma`.
+            files: ["**"],
+            rules: { "no-restricted-imports": "off" },
+          },
           {
             files: ["migration/**"],
             rules: {
@@ -82,6 +93,36 @@ export default defineConfig(
               // Each has one function over the threshold of 15, written before the rule was enforced.
               "sonarjs/cognitive-complexity": "off",
             },
+          },
+          {
+            files: [
+              "migration/20260625104904_canonicalize_language_codes/migration.ts",
+              "migration/20260915120000_eng_2862_grant_responses_scopes/migration.ts",
+              "migration/20261005130000_eng_3470_grant_responses_scopes_to_clients/migration.ts",
+              "migration/20261022120000_grant_dashboards_scopes/migration.ts",
+              "migration/20261022120001_grant_dashboards_scopes_to_clients/migration.ts",
+              "migration/20261112120001_backfill_mcp_grants/migration.ts",
+              "migration/20261112130000_grant_audience_scope/migration.ts",
+              "migration/20261112130001_grant_audience_scope_to_clients/migration.ts",
+              "migration/20261112150000_backfill_skip_consent_mcp_grants/migration.ts",
+              "migration/20261123120000_encrypt_integration_tokens/migration.ts",
+              "migration/20261123130000_grant_organization_scope/migration.ts",
+              "migration/20261123130001_grant_organization_scope_to_clients/migration.ts",
+              "migration/20261130130000_copy_legacy_two_factor/migration.ts",
+              "migration/20261204100001_backfill_organization_branding/migration.ts",
+              "migration/20261209130000_grant_audience_write_scope/migration.ts",
+              "migration/20261209130001_grant_audience_write_scope_to_clients/migration.ts",
+              "migration/20261209140000_grant_organization_write_scope/migration.ts",
+              "migration/20261209140001_grant_organization_write_scope_to_clients/migration.ts",
+              "migration/20261210100001_backfill_brand_kit_email_logo/migration.ts",
+              "migration/20261210100200_backfill_send_email_step_brand_kit/migration.ts",
+              "migration/20261214110013_grant_knowledge_graph_scopes/migration.ts",
+              "migration/20261214110014_grant_knowledge_graph_scopes_to_clients/migration.ts",
+            ],
+            // `Number(await $executeRaw…)`, which the client already types as number, and, in
+            // canonicalize_language_codes, `Boolean(row.default)` over `$queryRaw<T>` rows whose type is only
+            // asserted: the one real runtime boundary among them (ENG-7889).
+            rules: { "typescript/no-unnecessary-type-conversion": "off" },
           },
           {
             files: ["migration/20251118032116_migrate_questions_to_blocks/utils.ts"],

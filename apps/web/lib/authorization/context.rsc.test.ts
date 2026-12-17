@@ -1,3 +1,4 @@
+import { enterRequestScope, leaveRequestScope } from "./__mocks__/react-request-scope";
 import { after } from "next/server";
 import * as React from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -18,32 +19,9 @@ import { recordAuthorizationChecksPerRequest } from "./metrics";
  * boundary. Only the react-server build implements `cache`, which is why these run in the `rsc`
  * Vitest project (see vite.config.mts).
  *
- * The request scope is installed directly rather than by running a renderer: React's `cache` reads
- * `ReactSharedInternals.A` and calls `getCacheForType` on it, and that is the entire contract Next.js
- * satisfies per request. Installing it here exercises React's REAL `cache` implementation — what is
- * substituted is the request boundary Next would provide, not the behaviour under test.
+ * The request scope is installed directly rather than by running a renderer (`__mocks__/react-request-scope`),
+ * which exercises React's REAL `cache` implementation against the boundary Next would provide.
  */
-const reactServerInternals = (
-  React as unknown as {
-    __SERVER_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { A: unknown };
-  }
-).__SERVER_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-
-/** One React request scope, the shape Next.js establishes around a render. */
-const enterRequestScope = (): void => {
-  const roots = new Map<() => unknown, unknown>();
-  reactServerInternals.A = {
-    getCacheForType<T>(resourceType: () => T): T {
-      if (!roots.has(resourceType)) roots.set(resourceType, resourceType());
-      return roots.get(resourceType) as T;
-    },
-  };
-};
-
-const leaveRequestScope = (): void => {
-  reactServerInternals.A = null;
-};
-
 const afterCallbacks = vi.hoisted(() => [] as Array<() => Promise<void> | void>);
 
 vi.mock("next/server", () => ({

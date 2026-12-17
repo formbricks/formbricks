@@ -120,7 +120,7 @@ describe("applyExcelExport: added rows", () => {
     );
 
     expect(applied.survey.blocks).toEqual(
-      expect.arrayContaining(SURVEY.blocks.map((block) => expect.objectContaining({ id: block.id })))
+      expect.arrayContaining(SURVEY.blocks.map((block): unknown => expect.objectContaining({ id: block.id })))
     );
     expect(elementsOf(applied.survey)).toHaveLength(elementsOf(SURVEY).length);
     expect(

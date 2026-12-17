@@ -428,13 +428,85 @@ describe("useImportSurvey", () => {
     );
     const { result } = renderImport();
 
-    await act(async () => result.current.selectFile(formbricksFile()));
+    const fileSurvey = { blocks: [{ elements: [{ id: "q1", type: "openText" }] }] };
+    const refused = new File([JSON.stringify({ formbricks: {}, survey: fileSurvey })], "survey.json");
+    await act(async () => result.current.selectFile(refused));
 
     await waitFor(() => expect(result.current.errorCode).toBe("formbricks_file_invalid"));
     expect(result.current.invalidParams).toEqual(invalidParams);
+    // The file's own survey, so the dialog can name the refused question by its text (ENG-7067).
+    expect(result.current.refusalSurvey).toEqual(fileSurvey);
 
     act(() => result.current.pickAnotherFile());
     expect(result.current.invalidParams).toBeNull();
+    expect(result.current.refusalSurvey).toBeNull();
+  });
+
+  test("drops a refusal whose file is still being read once another file is chosen", async () => {
+    const fieldRefusal = new SurveyImportRequestError(
+      new V3ApiError({
+        status: 422,
+        detail: "The Formbricks file is not valid.",
+        code: "formbricks_file_invalid",
+        invalid_params: [{ name: "file.survey.blocks.0.elements.0.headline", reason: "Required" }],
+      }),
+      null
+    );
+    const unsupported = new SurveyImportRequestError(
+      new V3ApiError({ status: 415, detail: "Unsupported", code: "unsupported_media_type" }),
+      null
+    );
+    let releaseSecond: () => void = () => undefined;
+    vi.mocked(streamSurveyImportFile)
+      .mockImplementationOnce(async () => {
+        throw fieldRefusal;
+      })
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => {
+          releaseSecond = resolve;
+        });
+        throw unsupported;
+      });
+    const { result } = renderImport();
+    let finishRead: (text: string) => void = () => undefined;
+    const slow = new File(["{}"], "first.json");
+    slow.text = () =>
+      new Promise<string>((resolve) => {
+        finishRead = resolve;
+      });
+
+    await act(async () => result.current.selectFile(slow));
+    // The user picks another file, which goes up while the first one's refusal is still reading the file.
+    act(() => result.current.pickAnotherFile());
+    await act(async () => result.current.selectFile(formbricksFile("second.json")));
+    await act(async () => finishRead('{"survey":{"blocks":[]}}'));
+    await act(async () => releaseSecond());
+
+    await waitFor(() => expect(result.current.errorCode).not.toBeNull());
+    // The second file's refusal names no fields, so nothing from the first one may show under it.
+    expect(result.current.invalidParams).toBeNull();
+    expect(result.current.refusalSurvey).toBeNull();
+  });
+
+  test("names no survey for a refused file that is not JSON", async () => {
+    streamWith(
+      [],
+      new SurveyImportRequestError(
+        new V3ApiError({
+          status: 422,
+          detail: "The Formbricks file is not valid.",
+          code: "formbricks_file_invalid",
+          invalid_params: [{ name: "file.survey", reason: "Required" }],
+        }),
+        null
+      )
+    );
+    const { result } = renderImport();
+
+    await act(async () => result.current.selectFile(new File(["{not json"], "survey.json")));
+
+    await waitFor(() => expect(result.current.errorCode).toBe("formbricks_file_invalid"));
+    expect(result.current.refusalSurvey).toBeNull();
   });
 
   test("picking another file goes back to the drop zone", async () => {
@@ -601,6 +673,8 @@ describe("useImportSurvey on a Match", () => {
     expect(result.current.choice).toBe("create");
     expect(result.current.conflict).toBe("refused");
     expect(result.current.match?.updateRefusal).toEqual(updateRefusal);
+    // The reviewed draft the Update would send, whose paths the refusal names.
+    expect(result.current.refusalSurvey).toEqual(payload);
 
     act(() => result.current.handleOpenInEditor());
 

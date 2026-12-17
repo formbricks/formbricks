@@ -12,10 +12,10 @@ hub:
     # Pinned by digest for immutable, reproducible deployments. When digest is set it takes
     # precedence over tag, and deployment, init container, and migration job all resolve to the
     # same immutable image. Update on each Hub release.
-    # Current digest corresponds to ghcr.io/formbricks/hub:0.14.3.
-    digest: "sha256:63b85da9a0eb4346dd9350cd2bc82e9fe00b195756ad9a4bd50195ba874d10bc"
+    # Current digest corresponds to ghcr.io/formbricks/hub:0.15.0.
+    digest: "sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65"
     # Tag is a fallback for dev/non-prod when digest is cleared; keep aligned with the digest above.
-    tag: "0.14.3"
+    tag: "0.15.0"
     pullPolicy: IfNotPresent
 
   # Optional override for the secret Hub reads from.
@@ -98,7 +98,7 @@ hub:
     env: {}
 
     embeddingReadiness:
-      # Enable only with a Hub release containing formbricks/hub#161. The pinned 0.14.3
+      # Enable only with a Hub release containing formbricks/hub#161. The pinned 0.15.0
       # image supports the command; explicit 0.14.0 through 0.14.2 overrides are rejected.
       enabled: false
       path: /run/hub/embedding-ready
@@ -428,7 +428,9 @@ hub:
   migration:
     ttlSecondsAfterFinished: 300
     backoffLimit: 3
-    activeDeadlineSeconds: 900
+    # Covers all attempts together. Index migrations on large feedback_records tables can run for many
+    # minutes; Helm also stops waiting at its --timeout (5m by default), so set both for large installs.
+    activeDeadlineSeconds: 3600
     waitForFormbricksMigration:
       enabled: true
       maxAttempts: 180

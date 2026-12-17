@@ -1,6 +1,6 @@
 import { TPlacement } from "@formbricks/types/common";
 import { resolveDarkColors } from "@formbricks/types/dark-palette";
-import type { TSurveyLanguage, TSurveyStyling } from "@formbricks/types/surveys/types";
+import type { TSurvey, TSurveyLanguage, TSurveyStyling } from "@formbricks/types/surveys/types";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 
 export type TPreviewType = "modal" | "fullwidth" | "email";
@@ -69,6 +69,7 @@ export const getPreviewPageUrl = (
   value: string | undefined
 ): string | undefined => {
   if (!hasPageUrlField) return undefined;
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a blank URL counts as none
   return value?.trim() || undefined;
 };
 
@@ -118,3 +119,25 @@ export const resolvePreviewLanguageCode = (
   enabledLanguages.some((l) => !l.default && l.language.code === activeLanguageCode)
     ? activeLanguageCode
     : "default";
+
+/**
+ * The block the preview jumps to for an element the editor activates: the welcome card ("start", while it
+ * is on), the block holding a question, or an ending. Null for the editor's other cards (hidden fields,
+ * languages, variables) and for anything not in the survey.
+ */
+export const getPreviewBlockId = (
+  survey: { welcomeCardEnabled: boolean; blocks: TSurvey["blocks"]; endings: TSurvey["endings"] },
+  elementId: string
+): string | null => {
+  if (
+    !elementId ||
+    elementId === "hidden" ||
+    elementId === "multiLanguage" ||
+    elementId.includes("fb-variables-")
+  )
+    return null;
+  if (elementId === "start") return survey.welcomeCardEnabled ? "start" : null;
+  const block = survey.blocks.find((b) => b.elements.some((e) => e.id === elementId));
+  if (block) return block.id;
+  return survey.endings.find((e) => e.id === elementId)?.id ?? null;
+};

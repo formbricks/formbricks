@@ -42,7 +42,8 @@ export const WebhookOverviewTab = ({
       <div className="col-span-2 space-y-4 pr-6">
         <div>
           <Label className="text-slate-500">{t("common.name")}</Label>
-          <p className="truncate text-sm text-slate-900">{webhook.name ? webhook.name : "-"}</p>
+          {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name shows the dash too */}
+          <p className="truncate text-sm text-slate-900">{webhook.name || "-"}</p>
         </div>
 
         <div>

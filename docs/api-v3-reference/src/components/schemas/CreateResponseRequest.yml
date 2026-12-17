@@ -54,8 +54,8 @@ properties:
     maxItems: 100
     description: >-
       Tag ids to apply, so a tagged response can be created in one call rather than a create
-      followed by a patch. Tags must already exist in the same workspace — create them via
-      `POST /api/v3/tags`. Applied in the same transaction as the response.
+      followed by a patch. Tags must already exist in the same workspace — they are created in
+      the Formbricks app. Applied in the same transaction as the response.
     items:
       type: string
       format: cuid2

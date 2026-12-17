@@ -25,7 +25,7 @@ const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
 // observed healthy maximum for the E2E job's two big steps (build ~4m31s, tests ~6m26s).
 const SLOW_STEP_SECONDS = 8 * 60;
 
-const readFlag = (name, fallback = undefined) => {
+const readFlag = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i !== -1 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };

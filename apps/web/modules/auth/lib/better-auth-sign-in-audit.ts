@@ -149,6 +149,7 @@ export const signInAuditPlugin = {
           const isSignIn = isNewSignIn({
             path: ctx.path,
             newSession,
+            // eslint-disable-next-line typescript/prefer-nullish-coalescing -- getSignedCookie returns false for a cookie whose signature fails
             incomingToken: incomingToken || null,
             priorSession,
           });

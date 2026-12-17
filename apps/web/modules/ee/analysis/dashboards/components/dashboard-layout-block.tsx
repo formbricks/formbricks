@@ -128,7 +128,7 @@ function ConfirmRemoveBlock({ onRemove }: Readonly<{ onRemove: () => void }>) {
         title={t("workspace.analysis.dashboards.remove_block_title")}
         body={t("workspace.analysis.dashboards.remove_block_confirmation")}
         buttonText={t("common.remove")}
-        cancelButtonText={t("common.cancel")}
+        buttonVariant="destructive"
         onConfirm={() => {
           setOpen(false);
           onRemove();
@@ -343,6 +343,7 @@ function AutoGrowTextarea(props: Readonly<React.TextareaHTMLAttributes<HTMLTextA
     });
     observer.observe(element);
     return () => observer.disconnect();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new value is the trigger to refit the height
   }, [props.value]);
   return <textarea ref={ref} rows={1} {...props} className={cn("overflow-hidden", props.className)} />;
 }

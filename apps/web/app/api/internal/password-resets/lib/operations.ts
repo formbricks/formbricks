@@ -1,6 +1,7 @@
 import "server-only";
 import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
+import { isUniqueConstraintError } from "@formbricks/database/errors";
 import { logger } from "@formbricks/logger";
 import {
   INVALID_PASSWORD_RESET_TOKEN_ERROR_CODE,
@@ -16,7 +17,6 @@ import {
 } from "@/app/api/v3/lib/response";
 import { PASSWORD_RESET_DISABLED } from "@/lib/constants";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { auth } from "@/modules/auth/lib/auth";
 import { isPasswordCompromisedError } from "@/modules/auth/lib/better-auth-hibp";
 import { trackPostCommit } from "@/modules/auth/lib/post-commit-outcome";

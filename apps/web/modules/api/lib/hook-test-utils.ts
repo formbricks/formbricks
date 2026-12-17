@@ -14,9 +14,16 @@ export const jsonResponse = (body: unknown, status = 200): Response =>
     headers: { "Content-Type": status < 400 ? "application/json" : "application/problem+json" },
   });
 
-const requestUrl = (input: string | URL | Request): string => {
+/** The URL a stubbed `fetch` was called with, whichever of its input forms the caller used. */
+export const requestUrl = (input: string | URL | Request): string => {
   if (typeof input === "string") return input;
   return input instanceof URL ? input.href : input.url;
+};
+
+/** The parsed JSON body a stubbed `fetch` was called with. Fails the test when the body is not a string. */
+export const requestJsonBody = (init: RequestInit | null | undefined): unknown => {
+  if (typeof init?.body !== "string") throw new Error("Expected the request to send a JSON string body");
+  return JSON.parse(init.body);
 };
 
 /**

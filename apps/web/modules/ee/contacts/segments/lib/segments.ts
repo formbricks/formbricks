@@ -2,7 +2,9 @@ import { isDeepStrictEqual } from "node:util";
 import { cache as reactCache } from "react";
 import { z } from "zod";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma, type SegmentWhereInput, type SegmentWhereUniqueInput } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId, ZString } from "@formbricks/types/common";
 import {
   DatabaseError,
@@ -24,7 +26,6 @@ import {
 import { getSurvey } from "@/lib/survey/service";
 import { andVisibleSurveys } from "@/lib/survey/visibility/predicate";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   ContactDirectoryMissingError,
@@ -358,7 +359,8 @@ export const getExistingWorkspaceSurveyIds = reactCache(
   async (
     workspaceScope: TSegmentWorkspaceScope,
     surveyIds: string[],
-    visibleSurveyWhere: Prisma.SurveyWhereInput
+    visibleSurveyWhere: Prisma.SurveyWhereInput,
+    client: Prisma.TransactionClient = prisma
   ): Promise<Set<string>> => {
     validateInputs([workspaceIdsOfScope(workspaceScope), z.array(ZId)], [surveyIds, z.array(ZId)]);
     const workspaceId = whereWorkspaceInScope(workspaceScope);
@@ -368,7 +370,7 @@ export const getExistingWorkspaceSurveyIds = reactCache(
     try {
       for (let i = 0; i < uniqueSurveyIds.length; i += SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE) {
         const batch = uniqueSurveyIds.slice(i, i + SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE);
-        const surveys = await prisma.survey.findMany({
+        const surveys = await client.survey.findMany({
           where: { workspaceId, id: { in: batch }, ...andVisibleSurveys(visibleSurveyWhere) },
           select: { id: true },
         });
@@ -436,25 +438,35 @@ export const isSegmentOfWorkspace = async (
  * outside `workspaceScope`, see `TSegmentWorkspaceScope`). A
  * shared segment's survey-interaction filters can name them (decision 24); the editor shows each as
  * "Survey in another workspace" and keeps it. Ids only: the caller may not see those surveys, so their
- * names never leave the server. Empty for a workspace with no directory.
+ * names never leave the server. Empty for a workspace with no directory. Pass `client` to read inside a
+ * transaction (the write's re-check under its locks).
  */
 export const getOtherWorkspaceSurveyIds = async (
   workspaceScope: TSegmentWorkspaceScope,
-  surveyIds: string[]
+  surveyIds: string[],
+  client: Prisma.TransactionClient = prisma
 ): Promise<string[]> => {
   const workspaceIds = workspaceIdsOfScope(workspaceScope);
   validateInputs([workspaceIds, z.array(ZId)], [surveyIds, z.array(ZId)]);
   const uniqueSurveyIds = Array.from(new Set(surveyIds));
   if (uniqueSurveyIds.length === 0) return [];
   // Every workspace of a scope is on the same directory.
-  const directory = await getWorkspaceContactDirectory(workspaceIds[0]);
+  const directory =
+    client === prisma
+      ? await getWorkspaceContactDirectory(workspaceIds[0])
+      : (
+          await client.workspace.findUnique({
+            where: { id: workspaceIds[0] },
+            select: { contactDirectory: { select: { id: true } } },
+          })
+        )?.contactDirectory;
   if (!directory) return [];
   try {
     const otherWorkspaceSurveyIds: string[] = [];
     for (let i = 0; i < uniqueSurveyIds.length; i += SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE) {
       const batch = uniqueSurveyIds.slice(i, i + SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE);
       // Sequential on purpose: caps concurrent database work, as getSurveyWorkspaceIdMap does.
-      const surveys = await prisma.survey.findMany({
+      const surveys = await client.survey.findMany({
         where: {
           id: { in: batch },
           workspaceId: { notIn: workspaceIds },
@@ -752,6 +764,22 @@ export const lockSharedSegmentOfDirectory = async (
   return rows.length > 0;
 };
 
+/** The segments in `scope` whose filters directly nest `segmentId`, locked `FOR UPDATE` in id order. */
+const lockNestingSegments = async (
+  tx: Prisma.TransactionClient,
+  segmentId: string,
+  scope: Prisma.Sql
+): Promise<string[]> => {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "parent"."id" FROM "Segment" AS "parent"
+    WHERE ${scope}
+      AND "parent"."id" <> ${segmentId}
+      AND jsonb_path_exists("parent"."filters", ${NESTS_SEGMENT_PATH}::jsonpath, jsonb_build_object('id', ${segmentId}::text))
+    ORDER BY "parent"."id"
+    FOR UPDATE OF "parent"`;
+  return rows.map(({ id }) => id);
+};
+
 /**
  * ENG-7746: locks the segments of `directoryId` whose filters directly nest `segmentId` (`FOR UPDATE`, in
  * id order), for a filter write of `segmentId` that re-checks the surveys it targets through nesting. The
@@ -765,16 +793,18 @@ export const lockSegmentsNestingSegment = async (
   tx: Prisma.TransactionClient,
   segmentId: string,
   directoryId: string
-): Promise<string[]> => {
-  const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT "id" FROM "Segment"
-    WHERE "directoryId" = ${directoryId}
-      AND "id" <> ${segmentId}
-      AND jsonb_path_exists("filters", ${NESTS_SEGMENT_PATH}::jsonpath, jsonb_build_object('id', ${segmentId}::text))
-    ORDER BY "id"
-    FOR UPDATE`;
-  return rows.map(({ id }) => id);
-};
+): Promise<string[]> =>
+  lockNestingSegments(tx, segmentId, Prisma.sql`"parent"."directoryId" = ${directoryId}`);
+
+/**
+ * ENG-7797: {@link lockSegmentsNestingSegment} for an app filter edit, in the scope
+ * {@link getSurveyIdsTargetedThroughNesting} reads: the segment's own directory, or its workspace while it
+ * has none. The edit's re-check through `tx` then covers every survey attached to a direct parent.
+ */
+export const lockSegmentsNestingSegmentInItsScope = async (
+  tx: Prisma.TransactionClient,
+  segmentId: string
+): Promise<string[]> => lockNestingSegments(tx, segmentId, inScopeOfSegmentSql("parent", segmentId));
 
 /**
  * A copy of the segment for the survey, in the segment's directory. `workspaceId` is the survey's
@@ -1111,7 +1141,7 @@ export const resetSegmentInSurvey = async (surveyId: string): Promise<TSegment> 
           })
           .catch((error: unknown) => {
             // This write's guard missed: another survey was linked to the segment since the read.
-            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+            if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
               throw new InvalidInputError(PRIVATE_SEGMENT_SHARED_WITH_OTHER_SURVEYS_MESSAGE);
             }
             throw error;

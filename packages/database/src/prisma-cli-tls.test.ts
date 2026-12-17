@@ -266,11 +266,11 @@ describe("resolvePrismaCliTls", () => {
     expect(result.rootCertFile).toBe(absolute);
   });
 
-  test("fails when the root certificate file is missing, without echoing the URL", () => {
+  test("explains why the root certificate cannot be used without echoing the URL or path", () => {
     const call = () => resolve(`${base}?sslmode=verify-full&sslrootcert=/nope/ca.pem`);
     expect(call).toThrow(PrismaCliTlsConfigError);
-    expect(call).toThrow('"/nope/ca.pem"');
-    expect(call).not.toThrow(/s3cret/);
+    expect(call).toThrow("The configured root certificate file is unreadable");
+    expect(call).not.toThrow(/s3cret|\/nope\/ca\.pem/);
   });
 
   test("verifies sslrootcert=system against the OS store", () => {
@@ -345,7 +345,7 @@ describe("preparePrismaCliEnvironment", () => {
 
       await prepared.cleanup();
       await prepared.cleanup();
-      await expect(fs.access(path.dirname(certFile!))).rejects.toThrow();
+      await expect(fs.access(path.dirname(certFile!))).rejects.toThrow(/ENOENT/);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -417,7 +417,7 @@ describe("runPrismaCli", () => {
     expect(databaseUrl).toBe(strictUrl());
     expect(certFile).toMatch(/formbricks-prisma-ca-.*ca\.pem$/);
     expect(certDir).toMatch(/formbricks-prisma-ca-.*certs$/);
-    await expect(fs.access(certDir)).rejects.toThrow();
+    await expect(fs.access(certDir)).rejects.toThrow(/ENOENT/);
   });
 
   test("explains a TLS failure when the URL asked for verification", async () => {
@@ -426,7 +426,7 @@ describe("runPrismaCli", () => {
 
     await expect(
       runPrismaCli(bin, [], { cwd: dir, databaseUrl: `${base}?sslmode=verify-full`, baseEnv: {} })
-    ).rejects.toThrow();
+    ).rejects.toThrow("P1011: Error opening a TLS connection");
     expect(error).toHaveBeenCalledWith(TLS_VERIFICATION_FAILED_HINT);
   });
 
@@ -453,7 +453,7 @@ describe("runPrismaCli", () => {
     const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     const bin = await stubCli(1, output);
 
-    await expect(runPrismaCli(bin, [], { cwd: dir, databaseUrl, baseEnv: {} })).rejects.toThrow();
+    await expect(runPrismaCli(bin, [], { cwd: dir, databaseUrl, baseEnv: {} })).rejects.toThrow(output);
     expect(error).not.toHaveBeenCalled();
   });
 });

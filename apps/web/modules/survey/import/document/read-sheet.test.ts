@@ -329,7 +329,7 @@ describe("readSheetDocument", () => {
     for (const name of openZipArchive(bytes).names) {
       bytes = setFlags(editLocalHeader(bytes, name, { compressedSize: 0, uncompressedSize: 0 }), name, 0x8);
     }
-    expect(() => XLSX.read(bytes, { type: "array" })).toThrow();
+    expect(() => XLSX.read(bytes, { type: "array" })).toThrow(/Bad compressed size/);
 
     expect(read(bytes).lines).toEqual([{ key: "R1", cells: [{ key: "A1", text: "How was your visit?" }] }]);
   });

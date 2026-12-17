@@ -86,7 +86,7 @@ const storedConfig = async (workspaceId: string): Promise<TIntegrationGoogleShee
     where: { type_workspaceId: { type: "googleSheets", workspaceId } },
   });
   // The row holds ciphertext (ENG-7311); read it the way the app does.
-  return decryptIntegrationConfig("googleSheets", stored.config);
+  return decryptIntegrationConfig("googleSheets", stored.config as TIntegrationGoogleSheetsConfig);
 };
 
 beforeEach(async () => {

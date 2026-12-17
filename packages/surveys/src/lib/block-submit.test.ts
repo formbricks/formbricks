@@ -249,13 +249,15 @@ describe("createBlockSubmitRunner", () => {
       const state = { first: "first-as-validated", second: "second-as-validated" };
       const captureOrder: string[] = [];
       const uploadOrder: string[] = [];
-      const make = (key: "first" | "second"): SubmitContributor => ({
+      // Each upload waits for the test to release it, so the outcome never depends on how busy the machine is.
+      const gates = { first: deferred<void>(), second: deferred<void>() };
+      const make = (key: keyof typeof state): SubmitContributor => ({
         hasAnswer: () => state[key] !== "",
         capture: () => {
           const frozen = state[key];
           captureOrder.push(key);
           return async () => {
-            await settle();
+            await gates[key].promise;
             uploadOrder.push(frozen);
             return { ok: true as const, data: { [key]: `/storage/${frozen}.png` } };
           };
@@ -269,7 +271,10 @@ describe("createBlockSubmitRunner", () => {
       // Both are captured before the first upload has even started; the second is then edited while the first uploads.
       expect(captureOrder).toEqual(["first", "second"]);
       state.second = "";
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      gates.first.resolve();
+      await vi.waitFor(() => expect(uploadOrder).toEqual(["first-as-validated"]));
+      gates.second.resolve();
+      await vi.waitFor(() => expect(options.onSubmit).toHaveBeenCalledTimes(1));
 
       expect(uploadOrder).toEqual(["first-as-validated", "second-as-validated"]);
       expect(options.onSubmit).toHaveBeenCalledWith({

@@ -8,8 +8,8 @@ import { getOperatorForField, getSentenceLead, pickConnector, withComparisonPill
  * before the second, and the choice repeated as text before the rest.
  */
 describe("getSentenceLead: what stands before each condition", () => {
-  test("the first condition of the rule reads If", () => {
-    expect(getSentenceLead({ index: 0, depth: 0, connector: "and" })).toEqual({ kind: "if" });
+  test("the first condition of the rule reads the lead word (If, or Where for a filter)", () => {
+    expect(getSentenceLead({ index: 0, depth: 0, connector: "and" })).toEqual({ kind: "lead" });
   });
 
   test("the first condition inside a nested group has no lead: the group's own slot says it", () => {

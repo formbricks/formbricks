@@ -127,6 +127,7 @@ export const Modal = ({
     if (modalRef.current) {
       modalRef.current.scrollTop = 0;
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- new content is the trigger to scroll back to the top
   }, [children]);
 
   const slidingAnimationClass = getSlidingAnimationClass(previewMode, show);

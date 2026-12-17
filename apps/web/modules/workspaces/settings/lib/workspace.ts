@@ -1,5 +1,10 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import {
+  getUniqueConstraintFields,
+  isPrismaKnownRequestError,
+  isUniqueConstraintError,
+} from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
@@ -15,9 +20,8 @@ import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { DEFAULT_LOCALE } from "@/lib/constants";
-import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { BrandKitLimitReachedError } from "@/modules/brand-kits/lib/kit-errors";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
@@ -442,6 +446,8 @@ const completeWorkspaceDeletion = async (
   await runPostCommitProjection("workspace_delete_feedback_directory_cleanup", () =>
     reconcileFeedbackDirectoryRelationships({ assignments: feedbackDirectoryAssignments })
   );
+  // ENG-3703: the client routes serve this state without looking the workspace up.
+  await invalidateWorkspaceStates([workspaceId], "workspace deletion");
 
   await deleteWorkspaceFilesBestEffort(workspace, keptFileKeys);
   // Decision 4: a deleted kit's images go with it.

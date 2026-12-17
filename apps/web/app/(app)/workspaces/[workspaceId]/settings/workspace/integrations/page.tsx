@@ -66,7 +66,7 @@ const Page = async (props: { readonly params: Promise<{ workspaceId: string }> }
   const isN8nIntegrationConnected = isIntegrationConnected("n8n");
   const isSlackIntegrationConnected = isIntegrationConnected("slack");
 
-  const appSetupCompleted = !!workspace.appSetupCompleted;
+  const appSetupCompleted = workspace.appSetupCompleted;
   const integrationCards = [
     {
       docsHref: "https://formbricks.com/docs/platform/features/integrations/zapier",

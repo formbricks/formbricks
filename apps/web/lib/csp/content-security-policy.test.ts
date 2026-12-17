@@ -64,8 +64,8 @@ describe("buildContentSecurityPolicy", () => {
   test("allows survey images from any HTTPS host where survey content is shown, and nothing else", () => {
     const workspace = build("workspace");
     expect(workspace.get("img-src")).toContain("https:");
-    for (const [name, sources] of workspace) {
-      if (name !== "img-src") expect(sources, name).not.toContain("https:");
+    for (const [name, sources] of [...workspace].filter(([directive]) => directive !== "img-src")) {
+      expect(sources, name).not.toContain("https:");
     }
   });
 

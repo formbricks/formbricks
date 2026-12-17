@@ -153,7 +153,7 @@ test.describe("MCP access", () => {
           .getByRole("radiogroup", { name: "Access level for Surveys" })
           .getByRole("radio", { name: "Write" })
       ).toBeChecked();
-      await dialog.getByRole("button", { name: "Save changes" }).click();
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect(dialog).toBeHidden();
       await expect(row.getByText("Surveys · Write")).toBeVisible();
     });

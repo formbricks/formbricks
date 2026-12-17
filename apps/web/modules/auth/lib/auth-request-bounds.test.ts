@@ -42,7 +42,7 @@ describe("hasOversizedJsonCollection", () => {
   });
 
   test("refuses nesting one level past the cap, and a far deeper body without running out of stack", () => {
-    const nested = (levels: number) => JSON.parse("[".repeat(levels) + "]".repeat(levels));
+    const nested = (levels: number): unknown => JSON.parse("[".repeat(levels) + "]".repeat(levels));
 
     expect(hasOversizedJsonCollection(nested(AUTH_REQUEST_MAX_DEPTH), MAX)).toBe(false);
     expect(hasOversizedJsonCollection(nested(AUTH_REQUEST_MAX_DEPTH + 1), MAX)).toBe(true);

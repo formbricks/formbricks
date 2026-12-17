@@ -94,10 +94,15 @@ describe("the Workspace default kit", () => {
     const germany = await createWorkspace(organizationId, { name: "AEG Germany" }, { workspaceLimit: null });
     const original = germany.defaultBrandKitId!;
     const aeg = await prisma.brandKit.create({
-      data: { organizationId, name: "AEG", styling: {}, availability: "all" },
+      data: { organizationId, name: "AEG", styling: { allowStyleOverwrite: true }, availability: "all" },
     });
     const pro = await prisma.brandKit.create({
-      data: { organizationId, name: "Electrolux Professional", styling: {}, availability: "all" },
+      data: {
+        organizationId,
+        name: "Electrolux Professional",
+        styling: { allowStyleOverwrite: true },
+        availability: "all",
+      },
     });
 
     let locked!: () => void;

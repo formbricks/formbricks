@@ -29,12 +29,12 @@ export interface Credentials {
 }
 
 /**
- * Opens the email fields of the sign-up page already open. "Continue with Email" is server-rendered, so a
+ * Opens the email fields of the sign-up page already open. "Continue with email" is server-rendered, so a
  * click that lands before hydration does nothing; it is clicked until the name field shows. Once it does,
  * the button is the disabled submit, so it is never clicked a second time.
  */
 export const openEmailSignup = (page: Page): Promise<void> =>
-  clickUntilVisible(page.getByText("Continue with Email"), page.getByTestId("signup-name"));
+  clickUntilVisible(page.getByText("Continue with email"), page.getByTestId("signup-name"));
 
 /**
  * Fills and submits the email sign-up form on the page already open (`/auth/signup`, with or without an
@@ -58,7 +58,7 @@ export const submitSignupForm = async (
 const submitLoginForm = async (page: Page, { email, password }: Credentials): Promise<void> => {
   await page.goto("/auth/login");
   const emailInput = page.getByPlaceholder("work@email.com");
-  await clickUntilVisible(page.getByRole("button", { name: "Log in with Email" }), emailInput);
+  await clickUntilVisible(page.getByRole("button", { name: "Log in with email" }), emailInput);
   const passwordInput = page.getByPlaceholder("*******");
   await emailInput.fill(email);
   await passwordInput.fill(password);

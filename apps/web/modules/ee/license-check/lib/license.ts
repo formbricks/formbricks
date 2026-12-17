@@ -10,6 +10,7 @@ import {
   TLicenseStatus,
   ZLicensePlan,
 } from "@/modules/ee/license-check/types/enterprise-license";
+import { checkDevelopmentLicense } from "./development-license";
 import { CONFIG, DEFAULT_FEATURES, LicenseApiError, LicenseError, getCacheKeys } from "./license-config";
 import { fetchLicense } from "./license-fetch";
 import { type TLicenseRefusalStatus, isLicenseRefusalStatus } from "./license-status";
@@ -43,7 +44,7 @@ export const FAILED_FETCH_TTL_MS = CONFIG.CACHE.FAILED_FETCH_TTL_MS;
 // Types
 type FallbackLevel = "live" | "cached" | "grace" | "default";
 
-type TEnterpriseLicenseResult = {
+export type TEnterpriseLicenseResult = {
   active: boolean;
   features: TEnterpriseLicenseFeatures | null;
   lastChecked: Date;
@@ -364,6 +365,9 @@ const computeLicenseState = async (
 };
 
 export const getEnterpriseLicense = reactCache(async (): Promise<TEnterpriseLicenseResult> => {
+  const development = checkDevelopmentLicense();
+  if (development) return development;
+
   if (env.NODE_ENV !== "test" && memoryCache && Date.now() - memoryCache.timestamp < MEMORY_CACHE_TTL_MS) {
     return memoryCache.data;
   }

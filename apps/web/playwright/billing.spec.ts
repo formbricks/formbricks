@@ -2,7 +2,6 @@ import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import Stripe from "stripe";
 import { prisma } from "@formbricks/database";
-import type { Prisma } from "@formbricks/database/prisma";
 import type {
   TOrganizationBillingPlanLimits,
   TOrganizationStripeBilling,
@@ -105,8 +104,8 @@ const createCloudOrganization = async ({
       billing: {
         create: {
           stripeCustomerId,
-          limits: limits as unknown as Prisma.InputJsonValue,
-          stripe: stripeState as unknown as Prisma.InputJsonValue,
+          limits,
+          stripe: stripeState,
           // A day back, so responses seeded now fall inside the current usage cycle.
           usageCycleAnchor: new Date(Date.now() - DAY_MS),
         },
@@ -159,7 +158,7 @@ test.describe("Billing on Formbricks Cloud", () => {
       await test.step("Analyze and Act are Hidden: not in the navigation, their addresses not found", async () => {
         await page.goto(`/workspaces/${workspaceId}/surveys`);
         await expect(page.getByRole("link", { name: "Surveys" })).toBeVisible();
-        await expect(page.getByRole("link", { name: "Feedback Data" })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "Feedback data" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "Workflows" })).toHaveCount(0);
 
         for (const path of ["dashboards", "charts", "unify/sources", "workflows"]) {
@@ -388,7 +387,7 @@ test.describe("Billing on Formbricks Cloud", () => {
       await page.goto(`/organizations/${organizationId}/settings/teams`);
       const inviteDialog = page.getByRole("dialog");
       await clickUntilVisible(page.getByRole("button", { name: "Invite member" }), inviteDialog);
-      await inviteDialog.getByText("Bulk Invite", { exact: true }).click();
+      await inviteDialog.getByText("Bulk invite", { exact: true }).click();
       return inviteDialog;
     };
     const bulkInvitePaywall = (dialog: ReturnType<Page["getByRole"]>) =>

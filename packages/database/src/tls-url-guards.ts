@@ -4,11 +4,46 @@ import { rawQueryString, splitConnectionUrl } from "./connection-url";
 // prisma-cli-tls can translate them without a parser differential. pg reads the URL through pg-connection-string,
 // which follows WHATWG URL parsing plus one quirk of its own; Prisma's url crate follows WHATWG parsing too.
 
-/** A database URL TLS setting the Prisma CLI cannot be made to honour. Its message never holds the URL. */
+export const PRISMA_CLI_SSL_MODES: readonly string[] = [
+  "disable",
+  "allow",
+  "prefer",
+  "require",
+  "verify-ca",
+  "verify-full",
+  "no-verify",
+];
+
+const tlsConfigHints = {
+  unsupportedSsl: "Unsupported ssl in the database URL; use ssl=true, or better sslmode=verify-full.",
+  unsupportedUrlSslMode: `Unsupported sslmode in the database URL; use one of ${PRISMA_CLI_SSL_MODES.join(", ")}.`,
+  unsupportedEnvSslMode: `Unsupported sslmode in PGSSLMODE; use one of ${PRISMA_CLI_SSL_MODES.join(", ")}.`,
+  unsupportedSslNegotiation: "Unsupported sslnegotiation in the database URL; use postgres or direct.",
+  unreadableRootCert:
+    "The configured root certificate file is unreadable. Check the certificate mount and permissions.",
+} as const;
+
+type TTlsConfigHint = keyof typeof tlsConfigHints;
+
+/** A database TLS setting the Prisma CLI cannot honour. */
 export class PrismaCliTlsConfigError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    private readonly hint?: TTlsConfigHint
+  ) {
     super(message);
     this.name = "PrismaCliTlsConfigError";
+  }
+
+  static withHint(hint: TTlsConfigHint): PrismaCliTlsConfigError {
+    return new PrismaCliTlsConfigError(tlsConfigHints[hint], hint);
+  }
+
+  /** Only fixed diagnostics are suitable for the migration log. */
+  get logHint(): string {
+    return this.hint
+      ? tlsConfigHints[this.hint]
+      : "Review the TLS settings in the migration database URL and environment.";
   }
 }
 

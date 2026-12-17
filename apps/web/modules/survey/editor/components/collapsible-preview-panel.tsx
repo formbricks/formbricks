@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
 import { PREVIEW_COLLAPSE_BUTTON_ATTRIBUTE } from "@/modules/ui/components/preview-survey/components/preview-frame";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 /**
  * The survey editor's preview column. It collapses to a narrow rail so the editor gets the full width,
@@ -64,17 +65,18 @@ export const CollapsiblePreviewPanel = ({
           "absolute top-3 right-0 flex w-12 flex-col items-center gap-3 transition-opacity motion-reduce:transition-none",
           isCollapsed ? "opacity-100 delay-200 duration-200" : "pointer-events-none opacity-0 duration-100"
         )}>
-        <Button
-          ref={showButtonRef}
-          variant="ghost"
-          size="icon-sm"
-          className="text-slate-500"
-          aria-label={showLabel}
-          title={showLabel}
-          aria-expanded={false}
-          onClick={() => setIsCollapsed(false)}>
-          <PanelRightOpenIcon />
-        </Button>
+        <TooltipRenderer tooltipContent={showLabel} triggerClass="flex">
+          <Button
+            ref={showButtonRef}
+            variant="ghost"
+            size="icon-sm"
+            className="text-slate-500"
+            aria-label={showLabel}
+            aria-expanded={false}
+            onClick={() => setIsCollapsed(false)}>
+            <PanelRightOpenIcon />
+          </Button>
+        </TooltipRenderer>
         <span aria-hidden="true" className="text-xs font-medium text-slate-500 [writing-mode:vertical-rl]">
           {t("common.preview")}
         </span>

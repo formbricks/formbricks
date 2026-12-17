@@ -100,7 +100,7 @@ const fakeTransport = (token: string): CubeClient.ITransport<Response> => ({
       if (call.claims.source === EMBEDDED_KEY_DISCOVERY_SOURCE) {
         cubeFake.discoveries.push(call);
         const keys = cubeFake.discoveredKeys[String(call.claims.tenantId)] ?? [];
-        const rows = keys.slice(0, Number(query.limit ?? keys.length)).map((key) => ({
+        const rows = keys.slice(0, query.limit ?? keys.length).map((key) => ({
           [EMBEDDED_DATA_KEY_DIMENSION]: key,
           "FeedbackRecords.count": 1,
         }));

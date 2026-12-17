@@ -439,46 +439,54 @@ test.each(["license", "datasets", "topics"])(
   }
 );
 
-test.each(["read", "readWrite", "manage"] as const)(
+/** A member whose team holds `permission` on the workspace, and a Hub that answers a rename. */
+const topicEditorAs = async (permission: "read" | "readWrite" | "manage") => {
+  const f = await fixture();
+  await prisma.membership.update({
+    where: { userId_organizationId: { userId: f.user.id, organizationId: f.organization.id } },
+    data: { role: "member" },
+  });
+  const team = await prisma.team.create({
+    data: { organizationId: f.organization.id, name: "Topic editors" },
+  });
+  await prisma.teamUser.create({ data: { teamId: team.id, userId: f.user.id, role: "contributor" } });
+  await prisma.workspaceTeam.create({ data: { teamId: team.id, workspaceId: f.workspace.id, permission } });
+  await synchronizeAuthzedIntegrationFixture();
+  const node = {
+    id: randomUUID(),
+    run_id: randomUUID(),
+    node_type: "leaf",
+    label: "Access",
+    level: 1,
+    sort_order: 0,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+  };
+  const hub = await startHubIntegrationReceiver(node);
+  cleanups.push(hub.close);
+  const params = { ...f.params, directoryId: f.dataset.id, nodeId: node.id, label: node.label };
+  return { f, team, node, hub, params };
+};
+
+test.each(["read", "readWrite"] as const)(
   "legacy topic edits require assigned-workspace manage rather than %s",
   async (permission) => {
-    const f = await fixture();
-    await prisma.membership.update({
-      where: { userId_organizationId: { userId: f.user.id, organizationId: f.organization.id } },
-      data: { role: "member" },
-    });
-    const team = await prisma.team.create({
-      data: { organizationId: f.organization.id, name: "Topic editors" },
-    });
-    await prisma.teamUser.create({ data: { teamId: team.id, userId: f.user.id, role: "contributor" } });
-    await prisma.workspaceTeam.create({ data: { teamId: team.id, workspaceId: f.workspace.id, permission } });
-    await synchronizeAuthzedIntegrationFixture();
-    const node = {
-      id: randomUUID(),
-      run_id: randomUUID(),
-      node_type: "leaf",
-      label: "Access",
-      level: 1,
-      sort_order: 0,
-      created_at: "2026-01-01T00:00:00.000Z",
-      updated_at: "2026-01-01T00:00:00.000Z",
-    };
-    const hub = await startHubIntegrationReceiver(node);
-    cleanups.push(hub.close);
-    const params = { ...f.params, directoryId: f.dataset.id, nodeId: node.id, label: node.label };
-    const response = await renameV3TaxonomyNode(params);
-    expect(response.status).toBe(permission === "manage" ? 200 : 403);
-    if (permission === "manage") {
-      expect((await response.json()).data).toEqual(node);
-      await prisma.workspaceTeam.update({
-        where: { workspaceId_teamId: { teamId: team.id, workspaceId: f.workspace.id } },
-        data: { permission: "read" },
-      });
-      await synchronizeAuthzedIntegrationFixture();
-      expect((await renameV3TaxonomyNode(params)).status).toBe(403);
-      expect(hub.requests).toHaveLength(1);
-    } else {
-      expect(hub.requests).toHaveLength(0);
-    }
+    const { hub, params } = await topicEditorAs(permission);
+    expect((await renameV3TaxonomyNode(params)).status).toBe(403);
+    expect(hub.requests).toHaveLength(0);
   }
 );
+
+test("legacy topic edits are allowed with assigned-workspace manage, and refused once it is lowered", async () => {
+  const { f, team, node, hub, params } = await topicEditorAs("manage");
+  const response = await renameV3TaxonomyNode(params);
+  expect(response.status).toBe(200);
+  expect((await response.json()).data).toEqual(node);
+  await prisma.workspaceTeam.update({
+    where: { workspaceId_teamId: { teamId: team.id, workspaceId: f.workspace.id } },
+    data: { permission: "read" },
+  });
+  await synchronizeAuthzedIntegrationFixture();
+  expect((await renameV3TaxonomyNode(params)).status).toBe(403);
+  expect(hub.requests).toHaveLength(1);
+});

@@ -9,7 +9,7 @@ import { UpdateQueue } from "@/lib/user/update-queue";
 import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
 import { fetchWorkspaceState } from "@/lib/workspace/state";
 import type { TConfig } from "@/types/config";
-import { type NetworkError, type Result, err, okVoid } from "@/types/error";
+import { type ForbiddenError, type NetworkError, type Result, err, okVoid } from "@/types/error";
 
 // Setup from a kept saved state: its refresh, and the 60 s recovery check when that refresh fails.
 
@@ -25,7 +25,7 @@ export const environmentUrl = ({ appUrl, workspaceId }: TSetupTarget): string =>
 const refreshWorkspace = async (
   target: TSetupTarget,
   always: boolean
-): Promise<Result<void, NetworkError>> => {
+): Promise<Result<void, NetworkError | ForbiddenError>> => {
   const logger = Logger.getInstance();
   const config = Config.getInstance();
   if (!always && !isNowExpired(new Date(getActiveState(config.get()).expiresAt))) {
@@ -46,10 +46,11 @@ const refreshWorkspace = async (
     logger.error(
       `Error fetching workspace state: ${workspaceResponse.error.code} (status ${workspaceResponse.error.status.toString()})`
     );
+    // A refusal stays one, as on a first setup; anything else counts as the network.
     return err({
-      code: "network_error",
+      code: workspaceResponse.error.code === "forbidden" ? "forbidden" : "network_error",
       message: "Error fetching workspace state",
-      status: 500,
+      status: workspaceResponse.error.status,
       url: environmentUrl(target),
       responseMessage: workspaceResponse.error.message,
     });
@@ -106,7 +107,7 @@ const refreshUser = async (target: TSetupTarget, always: boolean): Promise<Resul
 const refreshSavedState = async (
   target: TSetupTarget,
   { always }: { always: boolean }
-): Promise<Result<void, NetworkError>> => {
+): Promise<Result<void, NetworkError | ForbiddenError>> => {
   const workspace = await refreshWorkspace(target, always);
   if (!workspace.ok) return workspace;
   const user = await refreshUser(target, always);
@@ -133,7 +134,7 @@ export const stopRecovery = (): void => {
 
 /**
  * ENG-7620 #4: a failed refresh of saved state leaves the SDK not set up, with no error-state wait. The
- * 60 s check tries the refresh again every minute until it works, so a mobile app recovers without
+ * 60 s check tries the refresh again every minute until it works or the server refuses it, so a mobile app recovers without
  * calling `setup` again. The old JS Core never started its checks after a failed refresh.
  */
 const startRecoveryCheck = (target: TSetupTarget, always: boolean, onRecovered: () => void): void => {
@@ -146,7 +147,11 @@ const startRecoveryCheck = (target: TSetupTarget, always: boolean, onRecovered: 
     Logger.getInstance().debug("Not set up: trying the saved state's refresh again.");
     const refreshed = await refreshSavedState(target, { always });
     // A newer setup replaced this check while the refresh was out; that setup completes on its own.
-    if (!refreshed.ok || stopRecoveryCheck !== stopThisCheck || getIsSetup()) return;
+    if (stopRecoveryCheck !== stopThisCheck || getIsSetup()) return;
+    if (!refreshed.ok) {
+      if (refreshed.error.code === "forbidden") stopRecovery();
+      return;
+    }
     stopRecovery();
     onRecovered();
   }, RECOVERY_CHECK_INTERVAL_MS);
@@ -161,8 +166,8 @@ export const setupFromSavedState = async (
   target: TSetupTarget,
   always: boolean,
   onRecovered: () => void
-): Promise<Result<void, NetworkError>> => {
-  let refreshed: Result<void, NetworkError>;
+): Promise<Result<void, NetworkError | ForbiddenError>> => {
+  let refreshed: Result<void, NetworkError | ForbiddenError>;
   try {
     refreshed = await refreshSavedState(target, { always });
   } catch (error) {
@@ -176,7 +181,8 @@ export const setupFromSavedState = async (
   }
   if (!refreshed.ok) {
     getExtensions().onRefreshFailed?.();
-    startRecoveryCheck(target, always, onRecovered);
+    // A refusal is final, as on a first setup: asking again every minute cannot change the answer.
+    if (refreshed.error.code !== "forbidden") startRecoveryCheck(target, always, onRecovered);
   }
   return refreshed;
 };

@@ -15,9 +15,9 @@ describe("loadLocaleMessages", () => {
 
   test("retries a locale whose load failed", async () => {
     const failed = loadLocaleMessages("xx-XX");
-    await expect(failed).rejects.toThrow();
+    await expect(failed).rejects.toThrow(/xx-XX/);
 
     expect(loadLocaleMessages("xx-XX")).not.toBe(failed);
-    await expect(loadLocaleMessages("xx-XX")).rejects.toThrow();
+    await expect(loadLocaleMessages("xx-XX")).rejects.toThrow(/xx-XX/);
   });
 });

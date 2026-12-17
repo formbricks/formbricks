@@ -1,6 +1,7 @@
 import "server-only";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId } from "@formbricks/types/common";
@@ -12,7 +13,6 @@ import {
   isMatrixRowCondition,
   withMatrixConditionIds,
 } from "@formbricks/types/surveys/matrix-conditions";
-import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { QuotaNameTakenError } from "@/modules/ee/quotas/lib/errors";
 
