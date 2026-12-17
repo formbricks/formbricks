@@ -42,9 +42,11 @@ import {
   toDefaultTranslation,
   updateTranslation,
 } from "../../lib/languages-form";
+import { popupHasSurveyItem } from "../../lib/popup";
 import { getUiLocale } from "../../lib/ui-locale";
 import { MAX_TEXT_LENGTH } from "./content-tab";
 import { EditorField, EditorPanel } from "./editor-primitives";
+import { PopupTranslationFields } from "./popup/popup-translation-fields";
 import { SurveyLanguageWarning } from "./survey-language-warning";
 
 type TSetForm = Dispatch<SetStateAction<TCreativeEditorForm>>;
@@ -164,6 +166,9 @@ export const LanguageTab = ({
         title={t("workspace.creatives.editor.languages_title")}
         icon={LanguagesIcon}
         description={t("workspace.creatives.editor.languages_description")}>
+        {form.content.type === "popup" && popupHasSurveyItem(form.content) && (
+          <p className="text-xs text-slate-500">{t("workspace.creatives.popup.survey_languages_note")}</p>
+        )}
         <SurveyLanguageWarning languages={languages} survey={survey} />
         <div className="overflow-hidden rounded-lg border border-slate-200">
           <table className="w-full text-sm">
@@ -304,7 +309,16 @@ export const LanguageTab = ({
         </div>
       </EditorPanel>
 
-      {isEditing && editingCode && (
+      {isEditing && editingCode && form.content.type === "popup" && (
+        <PopupTranslationFields
+          content={form.content}
+          defaultLanguage={languages.defaultLanguage}
+          setForm={setForm}
+          code={editingCode}
+          languageName={nameOf(editingCode)}
+        />
+      )}
+      {isEditing && editingCode && form.content.type !== "popup" && (
         <TranslationFields
           form={form}
           setForm={setForm}

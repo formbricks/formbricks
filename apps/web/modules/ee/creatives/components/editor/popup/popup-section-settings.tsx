@@ -7,6 +7,7 @@ import { FileInput } from "@/modules/ui/components/file-input";
 import { Label } from "@/modules/ui/components/label";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
 import type { TPopupSection } from "../../../lib/popup";
+import { withSectionPhoto } from "../../../lib/popup-editor";
 import { POPUP_IMAGE_EXTENSIONS, POPUP_MAX_IMAGE_SIZE_MB } from "../../../lib/popup-limits";
 import { PopupColorField } from "./popup-color-field";
 
@@ -85,7 +86,7 @@ export const PopupSectionSettings = ({
             onFileUpload={(urls) => {
               const url = urls?.[0];
               setIsPickingPhoto(!url);
-              onChange({ ...section, background: url ? { type: "photo", url } : { type: "none" } });
+              onChange(url ? withSectionPhoto(section, url) : { ...section, background: { type: "none" } });
             }}
           />
         </ContentListSetting>
@@ -131,6 +132,11 @@ export const PopupSectionSettings = ({
             color={section.contentBackground}
             onChange={(contentBackground) => onChange({ ...section, contentBackground })}
           />
+        </ContentListSetting>
+      )}
+      {background.type === "photo" && !section.contentBackground && (
+        <ContentListSetting>
+          <p className="text-xs text-slate-500">{t("workspace.creatives.popup.photo_text_hint")}</p>
         </ContentListSetting>
       )}
     </>

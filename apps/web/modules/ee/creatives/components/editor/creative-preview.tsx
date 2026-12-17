@@ -10,6 +10,8 @@ import { PreviewModeSwitches } from "@/modules/ui/components/preview-survey/comp
 import { PREVIEW_BOUNDARY_CLASS_NAME } from "@/modules/ui/components/preview-survey/lib/containment";
 import type { TCreativeDevice } from "../../lib/styling-form";
 import { PhoneViewport } from "./phone-viewport";
+import type { TPopupPreview } from "./popup/use-popup-editor-look";
+import { usePopupPreviewMount } from "./popup/use-popup-preview-mount";
 
 /** The wireframe's colours per appearance: a Dark preview shows the creative on a dark site. */
 const SITE_TONES = {
@@ -90,6 +92,8 @@ export interface TPreviewActions {
   onDismiss: () => void;
   /** A link in the banner's text. */
   onLinkPress: (href: string) => void;
+  /** A Pop-up's X, or a click on its backdrop. */
+  onClose: () => void;
 }
 
 /** The `href` of a link pressed inside the creative's shadow root, if the press was on one. */
@@ -108,12 +112,14 @@ const getPressedLink = (event: MouseEvent): string | null => {
  */
 const CreativeMount = ({
   view,
+  popup,
   device,
   appearance,
   siteName,
   actions,
 }: Readonly<{
   view: TCreativeView | null;
+  popup: TPopupPreview | null;
   device: TCreativeDevice;
   appearance: TStylingAppearance;
   siteName: string;
@@ -144,6 +150,15 @@ const CreativeMount = ({
     return () => host.remove();
   }, [viewKey, device, appearance, nonce]);
 
+  usePopupPreviewMount({
+    rootRef,
+    popup,
+    device,
+    appearance,
+    nonce,
+    actions: { onActivate: () => handlers.current.onActivate(), onClose: () => handlers.current.onClose() },
+  });
+
   // A link in a banner's text would leave the editor; it says where it goes instead.
   useEffect(() => {
     const root = rootRef.current;
@@ -170,6 +185,7 @@ const CreativeMount = ({
 
 export const CreativePreview = ({
   view,
+  popup = null,
   siteName,
   device,
   onDeviceChange,
@@ -177,8 +193,10 @@ export const CreativePreview = ({
   onAppearanceChange,
   actions,
 }: Readonly<{
-  /** `null`: the site alone (a Pop-up, until the preview draws one). */
+  /** `null`: the site alone, or a Pop-up (`popup`). */
   view: TCreativeView | null;
+  /** A Pop-up and its survey, drawn with `renderPopup`; `null` while its kit loads. */
+  popup?: TPopupPreview | null;
   siteName: string;
   device: TCreativeDevice;
   onDeviceChange: (device: TCreativeDevice) => void;
@@ -190,6 +208,7 @@ export const CreativePreview = ({
   const mount = (
     <CreativeMount
       view={view}
+      popup={popup}
       device={device}
       appearance={appearance}
       siteName={siteName}

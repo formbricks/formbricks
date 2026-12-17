@@ -1,14 +1,12 @@
 "use client";
 
-import { AlertTriangleIcon, MoonIcon, PaletteIcon, ScalingIcon, SunIcon } from "lucide-react";
+import { AlertTriangleIcon, PaletteIcon, ScalingIcon } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { CREATIVE_ROOT_CLASS, type TCreativeStyle } from "@formbricks/creatives";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
-import { Alert, AlertDescription } from "@/modules/ui/components/alert";
-import { ColorPicker } from "@/modules/ui/components/color-picker";
 import { NumberStepper } from "@/modules/ui/components/number-stepper";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
 import {
@@ -21,25 +19,22 @@ import {
 import { StylingAppearanceProvider } from "@/modules/ui/components/styling-appearance";
 import { Switch } from "@/modules/ui/components/switch";
 import { type TCreativeContrastWarning, getCreativeContrastWarning } from "../../lib/contrast";
-import type { TCreativeColorKey } from "../../lib/creative";
 import { CUSTOM_STYLE_PANELS } from "../../lib/editor-panels";
 import { getColorsSummary, getShapeSummary } from "../../lib/panel-summaries";
 import {
   type TCreativeDevice,
   type TCreativeSizeKey,
   type TCreativeStylingForm,
-  getOwnColor,
-  withColorValue,
   withSizeValue,
   withTheme,
 } from "../../lib/styling-form";
+import { AppearanceSwitch, ColorFields } from "./color-fields";
 import { CustomCssPanel, type TCreativeCustomCssConfig } from "./custom-css-panel";
-import { EditorField, EditorPanel, Segmented, useEditorPanels } from "./editor-primitives";
+import { EditorField, EditorPanel, useEditorPanels } from "./editor-primitives";
 import { ColorsSummary, ShapeSummary } from "./panel-summaries";
 import { DeviceSwitch, PositionPanel } from "./position-panel";
 
 const FONT_WEIGHTS = [400, 500, 600, 700] as const;
-const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 // Long enough to outlast a drag in the colour picker, like the survey's contrast warnings.
 const WARNINGS_SETTLE_MS = 400;
 // The API's bounds (v3 Creatives `styling.theme`).
@@ -65,32 +60,6 @@ const toFontChoice = (pageFont: boolean | null | undefined): TFontChoice => {
 };
 
 const isFontChoice = (value: string): value is TFontChoice => value in FONT_CHOICE_VALUES;
-
-/**
- * Light / Dark, at the top of each card that differs by appearance (Colors, Custom CSS): in the body, as
- * a folding card's header is only its toggle. Every copy drives the one appearance the preview's sun /
- * moon switch drives too.
- */
-const AppearanceSwitch = ({
-  appearance,
-  onChange,
-}: Readonly<{ appearance: TStylingAppearance; onChange: (appearance: TStylingAppearance) => void }>) => {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-sm font-medium text-slate-700">{t("common.appearance")}</span>
-      <Segmented
-        ariaLabel={t("common.appearance")}
-        value={appearance}
-        onChange={onChange}
-        options={[
-          { value: "light", label: t("workspace.look.appearance_light"), icon: SunIcon },
-          { value: "dark", label: t("workspace.look.appearance_dark"), icon: MoonIcon },
-        ]}
-      />
-    </div>
-  );
-};
 
 /**
  * The contrast of the appearance being edited, like the survey's dark contrast warnings, once the
@@ -166,13 +135,10 @@ export const StylingTab = ({
   const isOn = theme.customStyles;
   const { element } = style;
   const isPhone = device === "phone";
-  const isDark = appearance === "dark";
   const setTheme = (patch: Parameters<typeof withTheme>[1]) => onChange(withTheme(styling, patch));
 
   const workspaceValue = t("workspace.creatives.editor.workspace_value");
   const useWorkspaceValue = t("workspace.creatives.editor.use_workspace_value");
-  const colorHint = isDark ? t("workspace.creatives.editor.automatic_value") : workspaceValue;
-  const colorResetLabel = isDark ? t("workspace.look.appearance_use_automatic") : useWorkspaceValue;
   const weightLabels: Record<number, string> = {
     400: t("workspace.creatives.editor.weight_regular"),
     500: t("workspace.creatives.editor.weight_medium"),
@@ -180,25 +146,11 @@ export const StylingTab = ({
     700: t("workspace.creatives.editor.weight_bold"),
   };
   const workspaceWeight = workspaceStyle.element.fontWeight;
-  const colorFields: { key: TCreativeColorKey; label: string }[] = [
-    { key: "backgroundColor", label: t("workspace.creatives.editor.background_color") },
-    { key: "textColor", label: t("workspace.creatives.editor.text_color") },
-    { key: "borderColor", label: t("workspace.creatives.editor.border_color") },
-  ];
   const sizeFields: { key: TCreativeSizeKey; label: string }[] = [
     { key: "fontSize", label: t("workspace.creatives.editor.font_size") },
     { key: "paddingX", label: t("workspace.creatives.editor.padding_x") },
     { key: "paddingY", label: t("workspace.creatives.editor.padding_y") },
   ];
-
-  // A dark colour needs a light one: a colour left to the workspace takes the light colour on screen.
-  const setColor = (key: TCreativeColorKey, value: string | null) => {
-    const patch = withColorValue(theme, key, appearance, value, element.light[key]);
-    if (patch) setTheme(patch);
-  };
-  // In dark, a colour can be set once light has one to keep: not for a border light doesn't show.
-  const canSetColor = (key: TCreativeColorKey) =>
-    !isDark || theme[key] !== null || element.light[key] !== null;
 
   const appearanceSwitch = <AppearanceSwitch appearance={appearance} onChange={onAppearanceChange} />;
 
@@ -243,41 +195,14 @@ export const StylingTab = ({
           attention: contrastWarning ? "warning" : undefined,
         }}>
         {appearanceSwitch}
-        {isDark && (
-          <Alert variant="info" size="small">
-            <AlertDescription className="whitespace-normal">
-              {t("workspace.creatives.editor.appearance_dark_description")}
-            </AlertDescription>
-          </Alert>
-        )}
-        <fieldset disabled={!isOn} className="min-w-0 space-y-3 disabled:opacity-60">
-          {colorFields.map(({ key, label }) => {
-            const own = getOwnColor(theme, key, appearance);
-            const shown = element[appearance][key];
-            const canSet = canSetColor(key);
-            return (
-              <OverridableField
-                key={key}
-                label={label}
-                htmlFor={`${ids}-${key}`}
-                hint={canSet ? colorHint : t("workspace.creatives.editor.set_in_light_first")}
-                resetLabel={colorResetLabel}
-                onReset={isOn && own !== null ? () => setColor(key, null) : undefined}>
-                <ColorPicker
-                  id={`${ids}-${key}`}
-                  color={isOn ? (own ?? "") : ""}
-                  placeholderColor={shown ?? undefined}
-                  placeholder={shown === null ? t("workspace.creatives.editor.no_border") : undefined}
-                  onChange={(value) => {
-                    // The picker reports partial input too; only a full `#rrggbb` is a colour the API takes.
-                    if (HEX_COLOR.test(value)) setColor(key, value.toLowerCase());
-                  }}
-                  disabled={!isOn || !canSet}
-                />
-              </OverridableField>
-            );
-          })}
-        </fieldset>
+        <ColorFields
+          theme={theme}
+          shown={element}
+          appearance={appearance}
+          isOn={isOn}
+          inheritedLabel={{ value: workspaceValue, reset: useWorkspaceValue }}
+          onChange={setTheme}
+        />
         {contrastWarning && <ContrastWarning warning={contrastWarning} />}
       </EditorPanel>
 

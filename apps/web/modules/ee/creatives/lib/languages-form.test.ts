@@ -96,6 +96,29 @@ describe("languages in the Language tab", () => {
     if (named.content.type === "banner") named.content.accessibleName = "Service notice";
     expect(getTranslationProgress(named, "de-DE")).toEqual({ translated: 1, total: 3 });
   });
+
+  test("a Pop-up's progress counts the texts of its items, each written in its own map", () => {
+    const popup: Pick<TCreativeEditorForm, "content" | "languages"> = {
+      languages: { ...buttonForm().languages },
+      content: {
+        type: "popup",
+        accessibleName: null,
+        sections: [
+          {
+            id: "s1",
+            background: { type: "none" },
+            contentPosition: "middle",
+            contentBackground: null,
+            items: [
+              { id: "h1", type: "headline", text: { "en-US": "Join", "de-DE": "Mach mit" } },
+              { id: "b1", type: "button", label: { "en-US": "Go" } },
+            ],
+          },
+        ],
+      },
+    };
+    expect(getTranslationProgress(popup, "de-DE")).toEqual({ translated: 1, total: 2 });
+  });
 });
 
 describe("Use browser language by default, kept in step with the languages", () => {

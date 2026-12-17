@@ -1,9 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
-import { getContrastRatio } from "@formbricks/types/colors";
 import { DEFAULT_POPUP_STYLING, type TPopupContent, toStoredPopupContent } from "./popup";
 import {
   type TDeliveredPopupRow,
-  fitSurveyStylingToSurface,
   getDeliverablePopupsWhere,
   getSurveyIdsOfPopups,
   toPopupPayloads,
@@ -238,40 +236,7 @@ describe("toPopupPayloads", () => {
   });
 });
 
-describe("fitSurveyStylingToSurface", () => {
-  test("question texts that would not read on the Pop-up's surface are made readable, light and dark", () => {
-    const fitted = fitSurveyStylingToSurface(
-      { elementHeadlineColor: { light: "#1e2a5a" }, elementDescriptionColor: { light: "#334155" } },
-      { light: "#0f172a", dark: "#0f172a" }
-    );
-
-    expect(fitted.cardBackgroundColor).toEqual({ light: "#0f172a", dark: "#0f172a" });
-    for (const key of [
-      "elementHeadlineColor",
-      "elementDescriptionColor",
-      "elementUpperLabelColor",
-    ] as const) {
-      const color = fitted[key];
-      expect(getContrastRatio(color?.light ?? "", "#0f172a")).toBeGreaterThanOrEqual(4.5);
-      expect(getContrastRatio(color?.dark ?? "", "#0f172a")).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-
-  test("a colour that already reads is kept as the kit set it", () => {
-    const fitted = fitSurveyStylingToSurface(
-      { elementHeadlineColor: { light: "#1e2a5a" } },
-      { light: "#ffffff", dark: "#0b0f17" }
-    );
-
-    expect(fitted.elementHeadlineColor?.light).toBe("#1e2a5a");
-  });
-
-  test("on a photo the kit's theme stays as it is", () => {
-    const kit = { elementHeadlineColor: { light: "#1e2a5a" } };
-
-    expect(fitSurveyStylingToSurface(kit, null)).toBe(kit);
-  });
-
+describe("the survey's look in a Pop-up", () => {
   test("the survey's look follows the content background of the Section it sits in", async () => {
     const [popup] = await toPopupPayloads(
       [

@@ -1,0 +1,112 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { TCreativeCustomCss, TPopupStyle, TPopupView } from "@formbricks/creatives";
+import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
+import type { TWorkspaceStyling } from "@formbricks/types/workspace";
+import {
+  useBrandKitPreviewCss,
+  useWorkspaceBrandKits,
+} from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
+import type { TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
+import { popupPreviewSurveyQuery } from "../../../lib/destination-survey-api";
+import type { TCreativeEditorForm } from "../../../lib/editor-form";
+import { getPopupHeldSurveyId } from "../../../lib/popup";
+import { getPopupLook } from "../../../lib/popup-look";
+import { toPopupPreviewView } from "../../../lib/preview-view";
+
+/** What the Pop-up preview mounts: the drawn Pop-up and, with a Survey item, the survey to put in its slot. */
+export type TPopupPreview = Readonly<{
+  view: TPopupView;
+  /** The held survey as the renderer takes it, `null` without a Survey item or until it loads. */
+  survey: TJsWorkspaceStateSurvey | null;
+  isBrandingEnabled: boolean;
+}>;
+
+export type TPopupEditorLook = Readonly<{
+  /** The workspace's kits for the picker, `undefined` while they load. */
+  kits: TBrandKitOption[] | undefined;
+  /** The computed look: what the Styling tab's fields left to the kit show. */
+  style: TPopupStyle;
+  /** The same Pop-up without custom styles: what "From the brand kit" means for it. */
+  kitStyle: TPopupStyle;
+  /** `null` until the Pop-up's kit is known, so the preview never shows it in a kit it doesn't wear. */
+  preview: TPopupPreview | null;
+}>;
+
+/**
+ * A Pop-up's look in the editor (`null` for the other types): its own brand kit's (ADR 0108), read from the
+ * workspace's kits as the picker shows them, computed with `getPopupLook` as the website payload is, and the
+ * preview that draws it with the survey it holds.
+ */
+export const usePopupEditorLook = ({
+  workspaceId,
+  creativeId,
+  form,
+  previewCss,
+  defaultKitStyling,
+  isBrandingEnabled,
+}: Readonly<{
+  workspaceId: string;
+  creativeId: string;
+  form: TCreativeEditorForm;
+  /** The Pop-up's own CSS as the validation endpoint compiled it. */
+  previewCss: TCreativeCustomCss | null;
+  defaultKitStyling: TWorkspaceStyling;
+  isBrandingEnabled: boolean;
+}>): TPopupEditorLook | null => {
+  const { t } = useTranslation();
+  const { content, styling } = form;
+  const isPopup = content.type === "popup" && styling.type === "popup";
+  const brandKitId = styling.type === "popup" ? (styling.brandKitId ?? "") : "";
+  const { data: kits } = useWorkspaceBrandKits({ workspaceId, enabled: isPopup });
+  const kit = kits?.find(({ id }) => id === brandKitId);
+  const heldSurveyId = content.type === "popup" ? getPopupHeldSurveyId(content) : null;
+  // The kit's CSS reaches the survey inside, as on the site; never the Pop-up's own frame (ADR 0014).
+  const { data: kitCss } = useBrandKitPreviewCss({
+    workspaceId,
+    brandKitId,
+    enabled: isPopup && brandKitId !== "" && heldSurveyId !== null,
+  });
+  const { data: survey } = useQuery({
+    ...popupPreviewSurveyQuery(heldSurveyId ?? ""),
+    enabled: isPopup && heldSurveyId !== null,
+  });
+
+  if (content.type !== "popup" || styling.type !== "popup") return null;
+  const kitStyling = kit?.styling ?? defaultKitStyling;
+  const { style, surveyStyling } = getPopupLook({
+    styling,
+    kitStyling,
+    sections: content.sections,
+    customCss: previewCss,
+  });
+  const kitStyle = getPopupLook({
+    styling: { ...styling, theme: { ...styling.theme, customStyles: false } },
+    kitStyling,
+    sections: content.sections,
+  }).style;
+
+  return {
+    kits,
+    style,
+    kitStyle,
+    preview: kit
+      ? {
+          view: toPopupPreviewView({
+            id: creativeId,
+            content,
+            styling,
+            language: form.languages.defaultLanguage,
+            style,
+            surveyLook: { styling: surveyStyling, customCss: kitCss?.compiled ?? null },
+            closeLabel: t("common.close"),
+            logoUrl: kit.logo?.url ?? null,
+          }),
+          survey: heldSurveyId ? (survey ?? null) : null,
+          isBrandingEnabled,
+        }
+      : null,
+  };
+};

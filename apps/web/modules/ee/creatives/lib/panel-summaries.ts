@@ -1,10 +1,11 @@
-import type { TCreativeStyle } from "@formbricks/creatives";
+import type { TCreativeStyle, TPopupStyle } from "@formbricks/creatives";
 import type { TCustomCssInput } from "@formbricks/types/custom-css";
 import type { TShowConditions } from "@formbricks/types/show-conditions";
 import { isShowConditionGroup } from "@formbricks/types/show-conditions-evaluate";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
 import { getOriginalFileNameFromUrl } from "@/modules/storage/url-helpers";
+import { getOverlayTab } from "@/modules/ui/components/overlay-settings/lib/utils";
 import { getBannerPlainText } from "./banner-text";
 import type { TCreativeColorKey } from "./creative";
 import type { TCreativeDestinationForm } from "./editor-form";
@@ -15,6 +16,7 @@ import {
   type TCreativeDevice,
   type TCreativeStylingForm,
   type TFeedbackButtonPlacement,
+  type TPopupStylingForm,
   getDevicePlacement,
   getOwnColor,
 } from "./styling-form";
@@ -65,6 +67,48 @@ export const getShapeSummary = (
         borderRadius: styling.type === "feedbackButton" ? style.element.borderRadius : null,
       }
     : { kind: "lookAndFeel" };
+
+/** A Pop-up's Colors card: the frame's colours, which its brand kit gives while custom styles are off. */
+export const getPopupColorsSummary = (
+  styling: TPopupStylingForm,
+  style: TPopupStyle,
+  appearance: TStylingAppearance
+): TColorsSummary => {
+  if (!styling.theme.customStyles) return { kind: "lookAndFeel" };
+  const { backgroundColor, textColor, borderColor } = style.frame[appearance];
+  return {
+    kind: "colors",
+    background: backgroundColor,
+    text: textColor,
+    border: borderColor,
+    ownCount: COLOR_KEYS.filter((key) => getOwnColor(styling.theme, key, appearance) !== null).length,
+  };
+};
+
+export type TPopupShapeSummary =
+  | { kind: "lookAndFeel" }
+  | { kind: "shape"; borderRadius: number; padding: number };
+
+/** A Pop-up's Shape & size card: its corners and the device's padding, as the preview draws them. */
+export const getPopupShapeSummary = (
+  styling: TPopupStylingForm,
+  style: TPopupStyle,
+  device: TCreativeDevice
+): TPopupShapeSummary =>
+  styling.theme.customStyles
+    ? { kind: "shape", borderRadius: style.frame.borderRadius, padding: style.frame.padding[device] }
+    : { kind: "lookAndFeel" };
+
+/** A Pop-up's Layout card: its width and backdrop, which apply with custom styles on or off. */
+export type TPopupLayoutSummary = Readonly<{
+  width: number;
+  overlay: "none" | "light" | "dark" | "custom";
+}>;
+
+export const getPopupLayoutSummary = (styling: TPopupStylingForm): TPopupLayoutSummary => ({
+  width: styling.width,
+  overlay: getOverlayTab(styling),
+});
 
 export type TPositionSummary =
   | {

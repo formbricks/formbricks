@@ -2,6 +2,7 @@ import type {
   BannerPlacementZodType,
   BannerStylingZodType,
   BannerThemeZodType,
+  CreativeColorZodType,
   FeedbackButtonPlacementZodType,
   FeedbackButtonStylingZodType,
   FeedbackButtonThemeZodType,
@@ -92,8 +93,13 @@ export const withTheme = <TStyling extends TCreativeStylingForm>(
 ): TStyling => ({ ...styling, theme: { ...styling.theme, ...patch } });
 
 /** The colour the author set for one appearance; `null` follows the workspace (light) or is derived (dark). */
+/** The colour fields every creative theme has, a Pop-up's included. */
+type TColorTheme = Readonly<Record<TCreativeColorKey, CreativeColorZodType | null>>;
+
+export type TColorPatch = Partial<Record<TCreativeColorKey, CreativeColorZodType | null>>;
+
 export const getOwnColor = (
-  theme: TCreativeTheme,
+  theme: TColorTheme,
   key: TCreativeColorKey,
   appearance: TStylingAppearance
 ): string | null => theme[key]?.[appearance] ?? null;
@@ -106,14 +112,14 @@ export const getOwnColor = (
  * same way); with nothing to take, a light that shows no border, it can't be set and this returns `null`.
  */
 export const withColorValue = (
-  theme: TCreativeTheme,
+  theme: TColorTheme,
   key: TCreativeColorKey,
   appearance: TStylingAppearance,
   value: string | null,
   shownLight: string | null
-): TSharedThemePatch | null => {
+): TColorPatch | null => {
   const current = theme[key];
-  const patch: TSharedThemePatch = {};
+  const patch: TColorPatch = {};
   if (appearance === "light") {
     patch[key] = value === null ? null : { light: value, dark: current?.dark ?? null };
     return patch;
@@ -165,3 +171,30 @@ export const toBannerPlacement = (
   layout: BannerPlacementZodType["layout"] = "inPage"
 ): BannerPlacementZodType =>
   edge === "bottom" ? { placement: "bottom", layout: "overlay" } : { placement: "top", layout };
+
+/** A Pop-up's custom styles, as its Styling tab edits them. */
+export type TPopupTheme = TPopupStyling["theme"];
+
+export const withPopupTheme = (
+  styling: TPopupStylingForm,
+  patch: Partial<TPopupTheme>
+): TPopupStylingForm => ({
+  ...styling,
+  theme: { ...styling.theme, ...patch },
+});
+
+/** Sets one device's padding; `null` goes back to the desktop value (phone) or the kit's (desktop). */
+export const withPopupPadding = (
+  theme: TPopupTheme,
+  device: TCreativeDevice,
+  value: number | null
+): Partial<TPopupTheme> => ({
+  padding:
+    device === "phone"
+      ? { desktop: theme.padding.desktop, phone: value }
+      : { desktop: value, phone: theme.padding.phone },
+});
+
+/** Whether "Close on a click outside" is offered: only with a backdrop to click. */
+export const offersCloseOnClickOutside = (styling: Pick<TPopupStyling, "overlay">): boolean =>
+  styling.overlay !== "none";

@@ -1,20 +1,11 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeftIcon,
-  LanguagesIcon,
-  type LucideIcon,
-  PaintbrushIcon,
-  SettingsIcon,
-  TypeIcon,
-  ZapIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ZapIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/cn";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
@@ -70,17 +61,13 @@ import {
 import { CreativeEditorNotices } from "./creative-editor-notices";
 import { CreativePreview } from "./creative-preview";
 import { EditorPanelsProvider } from "./editor-primitives";
+import { EditorTabs } from "./editor-tabs";
 import { LanguageTab } from "./language-tab";
+import { getPopupSettings } from "./popup/popup-settings";
+import { PopupStylingTab } from "./popup/popup-styling-tab";
+import { usePopupEditorLook } from "./popup/use-popup-editor-look";
 import { SettingsTab } from "./settings-tab";
 import { StylingTab } from "./styling-tab";
-
-/** The survey editor's icons for the tabs both editors have (Language, Styling, Settings). */
-const TAB_ICONS: Record<TCreativeEditorTab, LucideIcon> = {
-  content: TypeIcon,
-  language: LanguagesIcon,
-  styling: PaintbrushIcon,
-  settings: SettingsIcon,
-};
 
 export const CreativeEditor = ({
   workspaceId,
@@ -92,6 +79,7 @@ export const CreativeEditor = ({
   linkedSurveyBrandKit,
   customCss,
   workspaceLanguageCodes,
+  isInAppBrandingEnabled,
   isStorageConfigured,
   isReadOnly,
 }: Readonly<TCreativeEditorProps>) => {
@@ -117,14 +105,22 @@ export const CreativeEditor = ({
   );
   const [device, setDevice] = useState<TCreativeDevice>("desktop");
   const [appearance, setAppearance] = useState<TStylingAppearance>("light");
-  // A Pop-up's look is drawn from its brand kit; its own styling comes with its Styling tab.
+  // A Pop-up's look is its own (`usePopupEditorLook`), from its brand kit.
   const creativeStyling = form.styling.type === "popup" ? null : form.styling;
   const cssValidation = useCustomCssValidation({
     workspaceId,
     scope: CREATIVE_CSS_SCOPE,
-    creativeType: creativeStyling?.type,
-    draft: toCustomCssDraft(creativeStyling?.theme.customCss),
-    enabled: creativeStyling?.theme.customStyles ?? false,
+    creativeType: form.styling.type,
+    draft: toCustomCssDraft(form.styling.theme.customCss),
+    enabled: form.styling.theme.customStyles,
+  });
+  const popupLook = usePopupEditorLook({
+    workspaceId,
+    creativeId: initialCreative.id,
+    form,
+    previewCss: cssValidation.previewCss,
+    defaultKitStyling,
+    isBrandingEnabled: isInAppBrandingEnabled,
   });
   const popupContext = usePopupContentContext({ workspaceId, form, creative, isStorageConfigured });
   const toasts = useCreativeEditorToasts({ onResume: () => statusChange.changeStatus("inProgress") });
@@ -160,12 +156,6 @@ export const CreativeEditor = ({
 
   useBeforeUnloadPrompt(() => hasUnsavedChanges(form, creative), { enabled: canSave });
 
-  const tabLabels: Record<TCreativeEditorTab, string> = {
-    content: t("workspace.creatives.editor.tab_content"),
-    language: t("common.language"),
-    styling: t("common.styling"),
-    settings: t("common.settings"),
-  };
   const goTo = (tab: TCreativeEditorTab | null) => {
     if (tab) setActiveTab(tab);
     else nameRef.current?.focus();
@@ -314,33 +304,7 @@ export const CreativeEditor = ({
 
       <div className="flex min-h-0 flex-1">
         <div className="flex w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-[30rem] xl:w-[34rem]">
-          <nav
-            className="flex h-12 shrink-0 items-stretch gap-1 overflow-x-auto border-b border-slate-200 px-3"
-            aria-label={t("workspace.creatives.editor.sections")}>
-            {(Object.keys(TAB_ICONS) as TCreativeEditorTab[]).map((tab) => {
-              const Icon = TAB_ICONS[tab];
-              const isActive = tab === activeTab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActiveTab(tab)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
-                    isActive
-                      ? "border-brand-dark text-slate-900"
-                      : "border-transparent text-slate-500 hover:text-slate-700"
-                  )}>
-                  <Icon className="size-4" aria-hidden="true" />
-                  {tabLabels[tab]}
-                  {tabsWithIssues.has(tab) && (
-                    <span className="size-1.5 rounded-full bg-red-500" aria-label={t("common.error")} />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          <EditorTabs activeTab={activeTab} onChange={setActiveTab} tabsWithIssues={tabsWithIssues} />
           {/*
             `relative`: the scroll box must be the containing block of absolutely positioned content
             (`sr-only` text, hidden form inputs). Otherwise that content is placed against the page
@@ -375,6 +339,20 @@ export const CreativeEditor = ({
                   survey={pickedSurvey}
                 />
               )}
+              {activeTab === "styling" && form.styling.type === "popup" && popupLook && (
+                <PopupStylingTab
+                  styling={form.styling}
+                  onChange={(styling) => setForm((current) => ({ ...current, styling }))}
+                  kits={popupLook.kits}
+                  style={popupLook.style}
+                  kitStyle={popupLook.kitStyle}
+                  device={device}
+                  onDeviceChange={setDevice}
+                  appearance={appearance}
+                  onAppearanceChange={setAppearance}
+                  customCss={{ config: customCss, validation: cssValidation }}
+                />
+              )}
               {activeTab === "styling" && creativeStyling && (
                 <StylingTab
                   styling={creativeStyling}
@@ -400,6 +378,7 @@ export const CreativeEditor = ({
                   userActionsHref={workspaceSettingsPath(workspaceId, "user-actions")}
                   showActionError={issues.includes("action_missing")}
                   showConditionErrors={issues.includes("condition_incomplete")}
+                  popup={getPopupSettings(form.content, workspaceId)}
                 />
               )}
             </EditorPanelsProvider>
@@ -412,6 +391,7 @@ export const CreativeEditor = ({
               siteNotice: t("workspace.creatives.visitor_site_notice"),
               dismiss: t("workspace.creatives.visitor_dismiss"),
             })}
+            popup={popupLook?.preview ?? null}
             siteName={siteName}
             device={device}
             onDeviceChange={setDevice}
@@ -421,6 +401,7 @@ export const CreativeEditor = ({
               onActivate: () => toasts.previewActivated(form.destination, pickedSurvey?.name ?? null),
               onDismiss: () => toast(t("workspace.creatives.editor.preview_dismiss")),
               onLinkPress: (url) => toast(t("workspace.creatives.editor.preview_opens_link", { url })),
+              onClose: () => toast(t("workspace.creatives.popup.preview_close")),
             }}
           />
         </div>

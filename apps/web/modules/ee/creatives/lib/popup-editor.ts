@@ -39,6 +39,24 @@ export const withPopupText = <T>(
   value: T
 ): Record<string, T> => ({ ...map, [language]: value });
 
+/** The content background a photo gets when its Section had none: a white card, the same in dark. */
+export const PHOTO_CONTENT_BACKGROUND = { light: "#ffffff", dark: null } as const;
+
+/**
+ * The Section with `url` as its photo. A Section that gets its first photo without a content background
+ * gets a white card behind its items, so the kit's text colours (dark on a light kit) stay readable on any
+ * photo; the author can set it to None for text straight on a light photo. A new file for a photo that is
+ * already there keeps the content background as the author left it.
+ */
+export const withSectionPhoto = (section: TPopupSection, url: string): TPopupSection => ({
+  ...section,
+  background: { type: "photo", url },
+  contentBackground:
+    section.background.type !== "photo" && section.contentBackground === null
+      ? { ...PHOTO_CONTENT_BACKGROUND }
+      : section.contentBackground,
+});
+
 /** A new Section: no background, content in the middle, no content background, no items. */
 export const createPopupSection = (id: string): TPopupSection => ({
   id,
@@ -158,14 +176,18 @@ const toTextMapBody = <T>(
 
 const isBlankRuns = (runs: TTextRun[]): boolean => runs.every((run) => isBlank(run.text));
 
-/** An optional text (Text alternative, screen-reader name): `null` while its default language is blank. */
+/**
+ * An optional text (Text alternative, screen-reader name): `null` while no language the creative declares
+ * has it. A translation is kept while the default language's is blank, so switching the default to a
+ * language not written yet doesn't drop the others; publishing then asks for the default's where needed.
+ */
 const toOptionalTextBody = (
   map: Readonly<Record<string, string>> | null,
   languages: TLanguages
-): Record<string, string> | null =>
-  isBlank(readPopupText(map, languages.defaultLanguage))
-    ? null
-    : toTextMapBody<string>(map, languages, "", isBlank);
+): Record<string, string> | null => {
+  const body = toTextMapBody<string>(map, languages, "", isBlank);
+  return Object.values(body).every(isBlank) ? null : body;
+};
 
 const toItemBody = (item: TPopupItem, languages: TLanguages): TPopupItem => {
   switch (item.type) {
@@ -221,4 +243,15 @@ export const getPopupErrorRowIds = (
   const button = getPopupItems(content).find(({ item }) => item.type === "button")?.item;
   if (button && flagged.some((issue) => BUTTON_DESTINATION_ISSUES.has(issue))) rows.push(button.id);
   return [...new Set(rows)];
+};
+
+/**
+ * Which rule decides how often the Pop-up shows, for its read-only Recontact options card: the survey it
+ * holds (its Recontact options), else the visit (closed, or its Button pressed, it stays closed).
+ */
+export type TPopupRecontactRule = "survey" | "button" | "neither";
+
+export const getPopupRecontactRule = (content: TSections): TPopupRecontactRule => {
+  if (popupHasSurveyItem(content)) return "survey";
+  return popupHasButton(content) ? "button" : "neither";
 };

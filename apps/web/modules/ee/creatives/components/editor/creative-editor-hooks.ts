@@ -53,6 +53,8 @@ export type TCreativeEditorProps = {
   customCss: TCreativeCustomCssConfig;
   /** The workspace's languages the Language tab offers (ENG-4003). */
   workspaceLanguageCodes: string[];
+  /** Whether the workspace shows "Powered by Formbricks" on website surveys: a Pop-up's survey preview. */
+  isInAppBrandingEnabled: boolean;
   /** Whether uploads can be stored: a Pop-up's images and Section photos. */
   isStorageConfigured: boolean;
   /** A member who can only read: everything shows, nothing saves (as for an archived creative). */
@@ -66,8 +68,8 @@ export const hasUnsavedChanges = (form: TCreativeEditorForm, creative: TCreative
 
 /**
  * The look the visitor gets, computed as the server computes it for the environment payload, and the
- * workspace look the Styling tab's fields fall back to. A Pop-up's look comes from its brand kit and has no
- * Styling tab yet, so it takes the defaults.
+ * workspace look the Styling tab's fields fall back to. A Pop-up's look is its own (`usePopupEditorLook`),
+ * so it takes the defaults here.
  */
 export const getEditorStyles = (
   styling: TCreativeStylingForm | null,
@@ -125,7 +127,10 @@ export const usePickedSurvey = ({
   linkedSurveyBrandKit: TBrandKitLook | null;
   defaultKitStyling: TWorkspaceStyling;
 }) => {
-  const pickedSurveyId = form.destination.type === "survey" ? form.destination.surveyId : null;
+  // A Pop-up's held survey is the one its languages are checked against; its Button opens the Destination.
+  const heldSurveyId = form.content.type === "popup" ? getPopupHeldSurveyId(form.content) : null;
+  const pickedSurveyId =
+    heldSurveyId ?? (form.destination.type === "survey" ? form.destination.surveyId : null);
   // Its languages are read on their own, for the language warning (ENG-4003); unknown until then.
   const { data: pickedSurveyLanguages } = useQuery({
     ...destinationSurveyLanguagesQuery(pickedSurveyId ?? ""),

@@ -6,13 +6,18 @@ import {
   countShowConditions,
   getColorsSummary,
   getCustomCssSummary,
+  getPopupColorsSummary,
   getPopupItemSummary,
+  getPopupLayoutSummary,
   getPopupSectionSummary,
+  getPopupShapeSummary,
   getPositionSummary,
   getScheduleSummaryFormat,
   getShapeSummary,
 } from "./panel-summaries";
-import type { TCreativeStylingForm } from "./styling-form";
+import { DEFAULT_POPUP_STYLING } from "./popup";
+import { getPopupLook } from "./popup-look";
+import type { TCreativeStylingForm, TPopupStylingForm } from "./styling-form";
 
 const LIGHT: TCreativeColors = { backgroundColor: "#0f172a", textColor: "#ffffff", borderColor: null };
 const DARK: TCreativeColors = { backgroundColor: "#1e293b", textColor: "#f8fafc", borderColor: "#334155" };
@@ -230,5 +235,44 @@ describe("Pop-up rows", () => {
       label: "Sign up",
       target: { kind: "none" },
     });
+  });
+});
+
+describe("a Pop-up's Styling summaries", () => {
+  const popup = (patch: Partial<TPopupStylingForm> = {}, customStyles = false): TPopupStylingForm => ({
+    type: "popup",
+    brandKitId: "clkit",
+    ...DEFAULT_POPUP_STYLING,
+    ...patch,
+    theme: {
+      ...DEFAULT_POPUP_STYLING.theme,
+      customStyles,
+      borderRadius: 12,
+      padding: { desktop: 32, phone: 8 },
+    },
+  });
+  const styleOf = (styling: TPopupStylingForm) =>
+    getPopupLook({ styling, kitStyling: {}, sections: [] }).style;
+
+  test("Layout says the width and the backdrop, a custom colour as Custom", () => {
+    expect(getPopupLayoutSummary(popup())).toEqual({ width: 480, overlay: "dark" });
+    expect(getPopupLayoutSummary(popup({ overlay: "light", overlayOpacity: 40 }))).toEqual({
+      width: 480,
+      overlay: "custom",
+    });
+  });
+
+  test("Colors and Shape & size follow the brand kit until custom styles are on", () => {
+    const off = popup();
+    expect(getPopupColorsSummary(off, styleOf(off), "light")).toEqual({ kind: "lookAndFeel" });
+    expect(getPopupShapeSummary(off, styleOf(off), "desktop")).toEqual({ kind: "lookAndFeel" });
+
+    const on = popup({}, true);
+    expect(getPopupShapeSummary(on, styleOf(on), "phone")).toEqual({
+      kind: "shape",
+      borderRadius: 12,
+      padding: 8,
+    });
+    expect(getPopupColorsSummary(on, styleOf(on), "light")).toMatchObject({ kind: "colors", ownCount: 0 });
   });
 });

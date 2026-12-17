@@ -130,6 +130,7 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
           planAllowed: featureAccess["custom-css"] === "on",
         }}
         workspaceLanguageCodes={workspaceLanguageCodes}
+        isInAppBrandingEnabled={workspace.inAppSurveyBranding}
         isStorageConfigured={IS_STORAGE_CONFIGURED}
         isReadOnly={authorized.access === "read"}
       />

@@ -1,19 +1,8 @@
 import "server-only";
-import type {
-  TPopupColor,
-  TPopupItemPayload,
-  TPopupPayload,
-  TPopupSectionPayload,
-  TPopupStyle,
-} from "@formbricks/creatives";
+import type { TPopupItemPayload, TPopupPayload, TPopupSectionPayload } from "@formbricks/creatives";
 import type { Prisma } from "@formbricks/database/prisma";
-import { ensureReadable, normalizeHex } from "@formbricks/types/colors";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
-import { resolveDarkColors } from "@formbricks/types/dark-palette";
 import type { TSurveyRendererLook } from "@formbricks/types/formbricks-surveys";
-import type { TStylingColor } from "@formbricks/types/styling";
-import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
-import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import { resolveStorageUrl, resolveStorageUrlsInObject } from "@/modules/storage/utils";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
 import { parseCreativeTypedGroups } from "./creative";
@@ -34,7 +23,7 @@ import {
   popupHasSurveyItem,
   storedPopupHasItem,
 } from "./popup";
-import { type TWorkspaceStylingInput, getPopupStyle } from "./style";
+import { getPopupLook } from "./popup-look";
 import { getPopupLabels } from "./visitor-labels";
 
 /**
@@ -118,60 +107,6 @@ const toSectionPayloads = (sections: TPopupSection[], logoUrl: string | null): T
     items: toItemPayloads(items, logoUrl),
   }));
 
-/** The question text colours that sit straight on the Pop-up, since the embedded survey draws no card. */
-const SURVEY_TEXT_KEYS = [
-  "elementHeadlineColor",
-  "elementDescriptionColor",
-  "elementUpperLabelColor",
-] as const;
-
-const toPair = (color: TPopupColor): { light: string; dark: string } => ({
-  light: color.light,
-  dark: color.dark ?? color.light,
-});
-
-/**
- * What the held survey's questions sit on, light and dark: the content background of its Section, else the
- * Section's colour, else the frame. `null` on a Section photo without a content background: a photo's
- * colours are unknown here, so the kit's are kept.
- */
-const getSurveySurface = (
-  sections: TPopupSectionPayload[],
-  frame: TPopupStyle["frame"]
-): { light: string; dark: string } | null => {
-  const section = sections.find(({ items }) => items.some(({ type }) => type === "survey"));
-  if (!section) return null;
-  if (section.contentBackground) return toPair(section.contentBackground);
-  if (section.background.type === "color") return toPair(section.background.color);
-  if (section.background.type === "photo") return null;
-  return { light: frame.light.backgroundColor, dark: frame.dark.backgroundColor };
-};
-
-/**
- * The kit's theme fitted to what the survey sits on inside the Pop-up. The embedded survey is transparent,
- * so its card colour becomes that surface (what the renderer derives from the card then matches it), and
- * each question text colour is nudged, keeping its hue, until it reads on it (WCAG AA), in light and dark.
- */
-export const fitSurveyStylingToSurface = (
-  kitStyling: TWorkspaceStylingInput,
-  surface: { light: string; dark: string } | null
-): TWorkspaceStylingInput => {
-  if (!surface) return kitStyling;
-  const styling = sanitizeThemeStyling(kitStyling);
-  const dark = resolveDarkColors(styling);
-  const fitted: TWorkspaceStylingInput = { ...kitStyling, cardBackgroundColor: { ...surface } };
-  for (const key of SURVEY_TEXT_KEYS) {
-    const stored: TStylingColor | null | undefined = styling[key];
-    const light = normalizeHex(stored?.light ?? STYLE_DEFAULTS[key]?.light ?? "");
-    if (!light) continue;
-    fitted[key] = {
-      light: ensureReadable(light, surface.light),
-      dark: ensureReadable(normalizeHex(dark[key] ?? "") ?? light, surface.dark),
-    };
-  }
-  return fitted;
-};
-
 /** What building every Pop-up of one list shares: the compiled CSS of each kit, compiled once. */
 interface TPopupDeliveryContext extends TCreativeDeliveryContext {
   kitCss: Map<string, TSurveyRendererLook["customCss"]>;
@@ -207,9 +142,14 @@ const toPopupPayload = async (
   });
   if (!base) return null;
 
-  const kitStyling = row.brandKit?.styling ?? defaultKitStyling ?? {};
-  const style = getPopupStyle(styling, kitStyling, await compileAppliedCustomCss("popup", styling.theme));
   const sections = toSectionPayloads(content.sections, getKitLogoUrl(row.brandKit?.logo));
+  // The same look the editor preview computes (`popup-look.ts`), so the site matches the preview.
+  const { style, surveyStyling } = getPopupLook({
+    styling,
+    kitStyling: row.brandKit?.styling ?? defaultKitStyling ?? {},
+    sections,
+    customCss: await compileAppliedCustomCss("popup", styling.theme),
+  });
 
   return {
     ...base,
@@ -225,9 +165,7 @@ const toPopupPayload = async (
             surveyId: heldSurveyId,
             // The Pop-up kit's theme and CSS, never the survey's own kit or styling (ADR 0106).
             look: {
-              styling: resolveStorageUrlsInObject(
-                fitSurveyStylingToSurface(kitStyling, getSurveySurface(sections, style.frame))
-              ),
+              styling: resolveStorageUrlsInObject(surveyStyling),
               customCss: (row.brandKit && kitCss.get(row.brandKit.id)) ?? null,
             },
           },

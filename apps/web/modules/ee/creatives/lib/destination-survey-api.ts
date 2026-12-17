@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TSurveyStatus, TSurveyType, TSurveyVisibility } from "@formbricks/types/surveys/types";
 import { getApiData } from "@/modules/api/lib/internal-api-client";
 import type { TBrandKitLook } from "@/modules/brand-kits/lib/kit-look";
@@ -136,5 +137,20 @@ export const destinationSurveyBrandKitQuery = (surveyId: string) =>
       getApiData<TBrandKitLook>(`/api/internal/surveys/${encodeURIComponent(surveyId)}/brand-kit`, {
         signal,
       }),
+    staleTime: 30_000,
+  });
+
+/**
+ * The survey a Pop-up holds, in the shape the survey renderer takes, for the editor preview to mount in
+ * preview mode (`GET /api/internal/surveys/{id}/preview-survey`).
+ */
+export const popupPreviewSurveyQuery = (surveyId: string) =>
+  queryOptions({
+    queryKey: [...destinationSurveyKeys.all, "previewSurvey", surveyId] as const,
+    queryFn: ({ signal }) =>
+      getApiData<TJsWorkspaceStateSurvey>(
+        `/api/internal/surveys/${encodeURIComponent(surveyId)}/preview-survey`,
+        { signal }
+      ),
     staleTime: 30_000,
   });

@@ -44,8 +44,9 @@ export const CustomCssPanel = ({
   config,
   disabled,
   appearanceSwitch,
+  hint,
 }: Readonly<{
-  /** The CSS a feedback button or a banner targets. */
+  /** The root class the creative's CSS targets. */
   className: string;
   source: TCustomCssInput | null | undefined;
   onChange: (source: TCustomCssInput) => void;
@@ -54,6 +55,8 @@ export const CustomCssPanel = ({
   /** Custom styles off: the field dims and locks; `appearanceSwitch` stays usable. */
   disabled: boolean;
   appearanceSwitch: ReactNode;
+  /** A line under the intro, e.g. the classes a Pop-up's CSS can target. */
+  hint?: string;
 }>) => {
   const { t } = useTranslation();
   const appearance = useStylingAppearance();
@@ -100,6 +103,7 @@ export const CustomCssPanel = ({
         summary: <CustomCssSummary summary={getCustomCssSummary(source, !disabled)} />,
         attention: getAttention(),
       }}>
+      {hint && <p className="text-xs text-slate-500">{hint}</p>}
       {appearanceSwitch}
       {/* Outside the dimmed fieldset, so it reads as the way to unlock the card rather than part of it. */}
       {disabled && (

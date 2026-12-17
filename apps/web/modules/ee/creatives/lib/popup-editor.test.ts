@@ -6,9 +6,11 @@ import {
   getPopupAddContentBlock,
   getPopupContentIssues,
   getPopupErrorRowIds,
+  getPopupRecontactRule,
   popupHasHeadline,
   toPopupContentBody,
   withPopupText,
+  withSectionPhoto,
 } from "./popup-editor";
 
 const LANGUAGES = { defaultLanguage: "en-US", others: [{ code: "de-DE" }] };
@@ -174,7 +176,7 @@ describe("toPopupContentBody", () => {
     ]);
   });
 
-  test("an Image's text alternative is sent only while written, and the kit's logo carries no file", () => {
+  test("an Image's text alternative is sent while any language has it, and the kit's logo carries no file", () => {
     const content = contentWith(
       {
         id: "i1",
@@ -182,7 +184,7 @@ describe("toPopupContentBody", () => {
         source: "brandKitLogo",
         url: "/storage/w/public/a.png",
         width: "small",
-        alt: { "en-US": " ", "de-DE": "Logo" },
+        alt: { "en-US": " ", "de-DE": " " },
       },
       {
         id: "i2",
@@ -218,7 +220,61 @@ describe("toPopupContentBody", () => {
     expect(popupHasHeadline(named([headline("")]))).toBe(true);
   });
 
+  test("a new default language not written yet keeps the others' text alternatives and screen-reader name", () => {
+    const content: TPopupContent = {
+      accessibleName: { "en-US": "Offer" },
+      sections: [
+        sectionWith("s1", [
+          {
+            id: "i1",
+            type: "image",
+            source: "upload",
+            url: "/storage/w/public/a.png",
+            width: "full",
+            alt: { "en-US": "Team" },
+          },
+          button("Go"),
+        ]),
+      ],
+    };
+    const germanDefault = { defaultLanguage: "de-DE", others: [{ code: "en-US" }] };
+    const body = toPopupContentBody(content, germanDefault);
+
+    expect(body.accessibleName).toEqual({ "de-DE": "", "en-US": "Offer" });
+    expect(body.sections[0].items[0]).toMatchObject({ alt: { "de-DE": "", "en-US": "Team" } });
+    // Publishing then asks for the default language's name.
+    expect(getPopupContentIssues(body, "de-DE").map(({ issue }) => issue)).toContain("popup_name_missing");
+  });
+
   test("keeps the survey a Survey item holds", () => {
     expect(toPopupContentBody(contentWith(survey()), LANGUAGES).sections[0].items).toEqual([survey()]);
+  });
+});
+
+describe("withSectionPhoto", () => {
+  test("a Section's first photo gets a white card behind its items, so the kit's text reads on any photo", () => {
+    expect(withSectionPhoto(createPopupSection("s1"), "/storage/w/public/hero.png")).toMatchObject({
+      background: { type: "photo", url: "/storage/w/public/hero.png" },
+      contentBackground: { light: "#ffffff", dark: null },
+    });
+  });
+
+  test("the author's content background stays, and a new file for a photo keeps None", () => {
+    const tinted = { ...createPopupSection("s1"), contentBackground: { light: "#fef3c7", dark: null } };
+    expect(withSectionPhoto(tinted, "/a.png").contentBackground).toEqual({ light: "#fef3c7", dark: null });
+
+    const noCard: TPopupSection = {
+      ...createPopupSection("s1"),
+      background: { type: "photo", url: "/a.png" },
+    };
+    expect(withSectionPhoto(noCard, "/b.png").contentBackground).toBeNull();
+  });
+});
+
+describe("getPopupRecontactRule", () => {
+  test("the survey decides with a Survey item, the visit with a Button or with neither", () => {
+    expect(getPopupRecontactRule(contentWith(headline("Hi"), survey()))).toBe("survey");
+    expect(getPopupRecontactRule(contentWith(button("Go")))).toBe("button");
+    expect(getPopupRecontactRule(contentWith(headline("Hi")))).toBe("neither");
   });
 });

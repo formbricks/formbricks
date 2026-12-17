@@ -1932,7 +1932,7 @@ export const ZV3SurveyCustomCssValidationRequest = z
     workspaceId: z.cuid2(),
     scope: ZCustomCssScope,
     surveyId: z.cuid2().optional(),
-    creativeType: z.enum(["feedbackButton", "banner"]).optional(),
+    creativeType: z.enum(["feedbackButton", "banner", "popup"]).optional(),
     data: z.object({ customCss: ZV3SurveyCustomCss }).strict(),
   })
   .strict()
