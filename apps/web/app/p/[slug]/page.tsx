@@ -31,5 +31,5 @@ export default async function PrettyUrlPage(props: PrettyUrlPageProps) {
   const baseUrl = `/s/${survey.id}`;
   const redirectUrl = queryString ? `${baseUrl}?${queryString}` : baseUrl;
 
-  redirect(redirectUrl);
+  return redirect(redirectUrl);
 }

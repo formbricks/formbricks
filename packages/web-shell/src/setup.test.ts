@@ -67,6 +67,7 @@ describe("setup", () => {
           responseId: null,
           finished: null,
           action: null,
+          reason: null,
         },
       },
     ]);

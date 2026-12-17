@@ -8,7 +8,7 @@ import { replacePresetPlaceholders } from "@/lib/utils/templates";
 import { getChannelMapping, getIndustryMapping, getRoleMapping } from "./utils";
 
 vi.mock("@/lib/pollyfills/structuredClone", () => ({
-  structuredClone: vi.fn((val) => globalThis.structuredClone(val)),
+  structuredClone: vi.fn(<T>(val: T) => globalThis.structuredClone(val)),
 }));
 
 describe("Template utils", () => {

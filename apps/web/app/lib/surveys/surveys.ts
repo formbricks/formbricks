@@ -661,7 +661,7 @@ const processElementFilters = (
   if (!elements.length) return;
 
   const surveyElements = getElementsFromBlocks(survey.blocks);
-  filters.data = filters.data || {};
+  filters.data ??= {};
 
   elements.forEach(({ filterType, elementType }) => {
     const elementId = elementType.id ?? "";
@@ -719,7 +719,7 @@ const processEqualsNotEqualsFilter = (
   if (!filterType.filterComboBoxValue) return;
 
   if (targetKey === "contactAttributes") {
-    filters.contactAttributes = filters.contactAttributes || {};
+    filters.contactAttributes ??= {};
     if (filterType.filterValue === "Equals") {
       filters.contactAttributes[label ?? ""] = {
         op: "equals",
@@ -732,7 +732,7 @@ const processEqualsNotEqualsFilter = (
       };
     }
   } else if (targetKey === "others") {
-    filters.others = filters.others || {};
+    filters.others ??= {};
     if (filterType.filterValue === "Is any of" && Array.isArray(filterType.filterComboBoxValue)) {
       filters.others[label ?? ""] = { op: "in", value: filterType.filterComboBoxValue };
     } else if (filterType.filterValue === "Equals") {
@@ -759,7 +759,7 @@ const processReservedFilters = (
 
     const condition = buildTypedFieldCondition(filterType, entry.dataType);
     if (!condition) return;
-    filters.reserved = filters.reserved || {};
+    filters.reserved ??= {};
     filters.reserved[entry.name] = condition;
   });
 };
@@ -782,7 +782,7 @@ const processVariableFilters = (
 
     const condition = buildTypedFieldCondition(filterType, field.field.dataType);
     if (!condition) return;
-    filters.variables = filters.variables || {};
+    filters.variables ??= {};
     filters.variables[field.link.storageKey] = condition;
   });
 };
@@ -807,7 +807,7 @@ const processIngestedFilters = (
 
     const condition = buildTypedFieldCondition(filterType, field.field.dataType);
     if (!condition) return;
-    filters.data = filters.data || {};
+    filters.data ??= {};
     if (condition.op === "isSet") {
       filters.data[field.link.storageKey] = { op: "submitted" };
     } else if (condition.op === "isNotSet") {
@@ -822,7 +822,7 @@ const processIngestedFilters = (
 const processQuotaFilters = (quotas: FilterValue[], filters: TResponseFilterCriteria) => {
   if (!quotas.length) return;
 
-  filters.quotas = filters.quotas || {};
+  filters.quotas ??= {};
 
   const statusMap: Record<string, "screenedIn" | "screenedOut" | "screenedOutNotInQuota"> = {
     "Screened in": "screenedIn",
@@ -943,7 +943,7 @@ export const getFormattedFilters = (
 
   // for attributes
   if (attributes.length) {
-    filters.contactAttributes = filters.contactAttributes || {};
+    filters.contactAttributes ??= {};
     attributes.forEach(({ filterType, elementType }) => {
       processEqualsNotEqualsFilter(filterType, elementType.label, filters, "contactAttributes");
     });
@@ -951,7 +951,7 @@ export const getFormattedFilters = (
 
   // for others
   if (others.length) {
-    filters.others = filters.others || {};
+    filters.others ??= {};
     others.forEach(({ filterType, elementType }) => {
       processEqualsNotEqualsFilter(filterType, elementType.label, filters, "others");
     });

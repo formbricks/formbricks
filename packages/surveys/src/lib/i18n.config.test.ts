@@ -85,13 +85,14 @@ describe("shipped bundles", () => {
   const localeFiles = readdirSync(new URL("../../locales/", import.meta.url))
     .filter((file) => file.endsWith(".json"))
     .map((file) => file.replace(/\.json$/, ""));
+  const byLocale = (a: string, b: string): number => a.localeCompare(b);
 
   // Every language the runtime advertises must have a bundle that can actually be served — inlined for
   // English, fetchable from /js/locales for the rest. Advertising one with no bundle behind it is the
   // bug this guards (ENG-2068): the survey renders English chrome around translated questions.
   test("every supported language has a bundle on disk to serve", () => {
     const supported = (i18n.options.supportedLngs || []).filter((code: string) => code !== "cimode");
-    expect([...supported].sort()).toEqual([...localeFiles].sort());
+    expect([...supported].sort(byLocale)).toEqual([...localeFiles].sort(byLocale));
   });
 
   // The whole point of loading on demand: shipping a second bundle inside the widget puts that language
@@ -104,7 +105,7 @@ describe("shipped bundles", () => {
   // (ENG-2816). Offering a language whose bundle we do not ship is the bug that setting exists to
   // avoid, so the list has to be provably the shipped set — not a copy of it that can rot.
   test("the runtime language list matches the bundles on disk", () => {
-    expect([...SURVEY_RUNTIME_LANGUAGE_CODES].sort()).toEqual([...localeFiles].sort());
+    expect([...SURVEY_RUNTIME_LANGUAGE_CODES].sort(byLocale)).toEqual([...localeFiles].sort(byLocale));
   });
 
   test("survey strings resolve once a shipped bundle is loaded", () => {

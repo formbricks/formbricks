@@ -84,14 +84,13 @@ describe("type narrowing", () => {
       meta: { target: ["email"] },
     });
 
-    if (isUniqueConstraintError(error)) {
-      // These accesses must compile (proves the guard yields PrismaClientKnownRequestError,
-      // not the namespaced type that resolves to `any`) and be correct at runtime.
-      expect(error.code).toBe("P2002");
-      expect(error.meta?.target).toEqual(["email"]);
-    } else {
+    if (!isUniqueConstraintError(error)) {
       throw new Error("expected isUniqueConstraintError to narrow");
     }
+    // These accesses must compile (proves the guard yields PrismaClientKnownRequestError,
+    // not the namespaced type that resolves to `any`) and be correct at runtime.
+    expect(error.code).toBe("P2002");
+    expect(error.meta?.target).toEqual(["email"]);
   });
 
   test("the negative branch stays usable (regression guard against never-collapse)", () => {

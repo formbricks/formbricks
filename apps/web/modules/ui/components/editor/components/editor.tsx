@@ -171,13 +171,13 @@ export const Editor = (props: TextEditorProps) => {
   const showFallbackInput = fallbackPopover.isOpen;
   const setShowFallbackInput = fallbackPopover.setOpen;
   const [recallItems, setRecallItems] = useState<TSurveyRecallItem[]>([]);
-  const [fallbacks, setFallbacks] = useState<{ [id: string]: string }>(props.fallbacks || {});
+  const [fallbacks, setFallbacks] = useState<{ [id: string]: string }>(props.fallbacks ?? {});
   const [addFallbackFunction, setAddFallbackFunction] = useState<(() => void) | null>(null);
   const [showRecallItemSelect, setShowRecallItemSelect] = useState(false);
   const [showLinkEditor, setShowLinkEditor] = useState(false);
   // A click on a link opens its popover wherever the toolbar's link button edits links.
   const isLinkEditingOffered =
-    (props.isExternalUrlsAllowed || props.linkTargets !== undefined) &&
+    (props.isExternalUrlsAllowed === true || props.linkTargets !== undefined) &&
     !props.excludedToolbarItems?.includes("link");
   const openLinkEditor = useCallback(() => setShowLinkEditor(true), []);
   const { localSurvey, elementId, selectedLanguageCode, recallSource: givenRecallSource } = props;
@@ -264,7 +264,7 @@ export const Editor = (props: TextEditorProps) => {
               />
               <ListPlugin />
               <ListTabIndentationPlugin />
-              {(props.isExternalUrlsAllowed || props.linkTargets) && <LinkPlugin />}
+              {(props.isExternalUrlsAllowed === true || props.linkTargets !== undefined) && <LinkPlugin />}
               {props.isExternalUrlsAllowed && <AutoLinkPlugin />}
               {props.focusOnMount && <AutoFocusPlugin />}
               {recallSource && editable && <ChipClickPlugin onChipClick={fallbackPopover.openForChip} />}
@@ -315,7 +315,7 @@ export const Editor = (props: TextEditorProps) => {
           filteredRecallItems={recallItems}
           fallbacks={fallbacks}
           setFallbacks={setFallbacks}
-          addFallback={addFallbackFunction || props.addFallback || (() => {})}
+          addFallback={addFallbackFunction ?? props.addFallback ?? (() => {})}
           open={showFallbackInput}
           setOpen={setShowFallbackInput}
           focusItemId={fallbackPopover.focusItemId}

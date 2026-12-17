@@ -320,6 +320,7 @@ export const getSurveySummaryDropOff = (
 const getLanguageCode = (surveyLanguages: TSurveyLanguage[], languageCode: string | null) => {
   if (!surveyLanguages?.length || !languageCode) return "default";
   const language = surveyLanguages.find((surveyLanguage) => surveyLanguage.language.code === languageCode);
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language code reads as the default
   return language?.default ? "default" : language?.language.code || "default";
 };
 

@@ -28,10 +28,7 @@ describe("ApiClient", () => {
         displayId: "abc",
         userId: undefined, // ensures we use v2
       } as any);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.id).toBe("display123");
-      }
+      expect(result).toMatchObject({ ok: true, data: { id: "display123" } });
       const requestPath = vi.mocked(globalThis.fetch).mock.calls[0][0];
       expect(requestPath).toContain("/api/v2/");
     });
@@ -43,10 +40,7 @@ describe("ApiClient", () => {
         json: async () => ({ code: "internal_server_error" }),
       } as unknown as Response);
       const result = await client.createDisplay({ displayId: "xyz" } as any);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("network_error");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "network_error" } });
     });
   });
 
@@ -60,10 +54,7 @@ describe("ApiClient", () => {
         contactId: "contact123",
         userId: undefined,
       } as any);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.id).toEqual("response123");
-      }
+      expect(result).toMatchObject({ ok: true, data: { id: "response123" } });
       expect(vi.mocked(globalThis.fetch).mock.calls[0][0]).toContain("/api/v2/");
       expect(vi.mocked(globalThis.fetch).mock.calls[0][1]?.headers).toEqual({
         "Content-Type": "application/json",
@@ -79,10 +70,7 @@ describe("ApiClient", () => {
         userId: "test",
         contactId: null,
       } as any);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.id).toEqual("v1response");
-      }
+      expect(result).toMatchObject({ ok: true, data: { id: "v1response" } });
       expect(vi.mocked(globalThis.fetch).mock.calls[0][0]).toContain("/api/v1/");
     });
 
@@ -93,10 +81,7 @@ describe("ApiClient", () => {
         json: async () => ({ code: "internal_server_error" }),
       } as unknown as Response);
       const result = await client.createResponse({} as any);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("network_error");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "network_error" } });
     });
   });
 
@@ -109,10 +94,7 @@ describe("ApiClient", () => {
 
       const result = await client.getResponseIdByDisplayId("display123");
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.responseId).toBe("response123");
-      }
+      expect(result).toMatchObject({ ok: true, data: { responseId: "response123" } });
       expect(vi.mocked(globalThis.fetch).mock.calls[0][0]).toContain(
         "/api/v1/client/ws-test/displays/display123/response"
       );
@@ -129,10 +111,7 @@ describe("ApiClient", () => {
 
       const result = await client.getResponseIdByDisplayId("missing-display");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.status).toBe(404);
-      }
+      expect(result).toMatchObject({ ok: false, error: { status: 404 } });
     });
   });
 
@@ -183,10 +162,7 @@ describe("ApiClient", () => {
       const result = await client.updateResponse({
         responseId: "respError",
       });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("forbidden");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "forbidden" } });
     });
   });
 

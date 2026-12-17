@@ -106,6 +106,7 @@ const buildElementRecord = (
   lookupLanguage: string,
   collectedIds?: (string | null)[]
 ): FeedbackRecordCreateParams => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the headline
   const fieldLabel = mapping.customFieldLabel || getHeadlineFromElement(element);
 
   const collectedId = collectedIds?.[0];

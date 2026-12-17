@@ -175,7 +175,7 @@ export const apiWrapper = async <S extends ExtendedSchemas>({
   }
 
   if (schemas?.params) {
-    const paramsObject = (await externalParams) || {};
+    const paramsObject = (await externalParams) ?? {};
     const paramsResult = schemas.params.safeParse(paramsObject);
     if (!paramsResult.success) {
       return handleApiError(request, {

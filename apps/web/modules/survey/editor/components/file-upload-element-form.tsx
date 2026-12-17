@@ -29,7 +29,7 @@ export const FileUploadElementForm = ({
   updateElement,
   isInvalid,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: FileUploadFormProps): JSX.Element => {
   const { t } = useTranslation();

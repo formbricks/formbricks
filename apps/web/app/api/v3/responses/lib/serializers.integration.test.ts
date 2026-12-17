@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { resetDb } from "@/integration/reset-db";
 import { ZV3ResponseListItem, ZV3ResponseResource } from "./resources";
 import { createV3ResponseSerializer } from "./serializers";
@@ -44,13 +45,15 @@ const seed = async () => {
           elements: [
             {
               id: "q1",
-              type: "openText",
+              type: TSurveyElementTypeEnum.OpenText,
               headline: { default: "How satisfied?", de: "Wie zufrieden?" },
               required: false,
+              inputType: "text",
+              charLimit: { enabled: false },
             },
             {
               id: "q2",
-              type: "multipleChoiceSingle",
+              type: TSurveyElementTypeEnum.MultipleChoiceSingle,
               headline: { default: "Which plan?" },
               required: false,
               choices: [
@@ -60,7 +63,7 @@ const seed = async () => {
             },
             {
               id: "q3",
-              type: "address",
+              type: TSurveyElementTypeEnum.Address,
               headline: { default: "Where?" },
               required: false,
               addressLine1: { show: true, required: false, placeholder: { default: "Line 1" } },

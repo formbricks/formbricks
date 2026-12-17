@@ -35,7 +35,7 @@ export const ResponseVariables = ({ variables, variablesData }: Readonly<Respons
             <div className="flex gap-x-2 text-sm text-slate-500">
               <p>{field.name}</p>
               <div className="flex items-center gap-x-2 rounded-full bg-slate-100 px-2">
-                <TooltipProvider delayDuration={50}>
+                <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       {field.dataType === "number" ? (

@@ -117,5 +117,10 @@ test("the roster includes every documented public Topic write", () => {
         : []
     )
   );
-  expect(writes.sort()).toEqual(Object.keys(BODIES).sort());
+  // Every documented write names its operation; a missing operationId fails here rather than being skipped.
+  const operationIds = writes.filter((id): id is string => typeof id === "string");
+  expect(operationIds).toHaveLength(writes.length);
+  expect(operationIds.sort((a, b) => a.localeCompare(b))).toEqual(
+    Object.keys(BODIES).sort((a, b) => a.localeCompare(b))
+  );
 });

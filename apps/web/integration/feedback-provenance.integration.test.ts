@@ -2,7 +2,9 @@
 import { expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { TFeedbackSourceFormbricksMapping } from "@formbricks/types/feedback-source";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import {
+  type TSurveyElement,
   ZSurveyMultipleChoiceMultiElement,
   ZSurveyMultipleChoiceSingleElement,
   ZSurveyRankingElement,
@@ -73,9 +75,9 @@ test.skipIf(process.env.TEST_HUB_CONTRACT !== "1")(
     await prisma.survey.update({
       where: { id: surveyRow.id },
       data: {
-        blocks: surveyRow.blocks.map((block) => ({
+        blocks: surveyRow.blocks.map((block: TSurveyBlock) => ({
           ...block,
-          elements: block.elements.map((element) => ({
+          elements: block.elements.map((element: TSurveyElement) => ({
             ...element,
             choices:
               "choices" in element

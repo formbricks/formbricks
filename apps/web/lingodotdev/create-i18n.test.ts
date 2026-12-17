@@ -30,7 +30,7 @@ describe("createI18n", () => {
     await i18n.changeLanguage("en-US");
 
     expect(i18n.language).toBe("en-US");
-    expect(i18n.t("common.report_survey")).toBe("Report Survey");
+    expect(i18n.t("common.report_survey")).toBe("Report survey");
   });
 
   test("lets the latest switch win when an earlier one is still loading", async () => {

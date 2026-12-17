@@ -51,9 +51,9 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
   const hasMultipleLanguages = enabledLanguages.length > 1;
 
   // Set default language - use 'default' if no multi-language is set up
-  const defaultLanguageCode = hasMultipleLanguages
-    ? survey.languages.find((lang) => lang.default)?.language.code || "default"
-    : "default";
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language code reads as the default
+  const surveyDefaultLanguageCode = survey.languages.find((lang) => lang.default)?.language.code || "default";
+  const defaultLanguageCode = hasMultipleLanguages ? surveyDefaultLanguageCode : "default";
 
   const languageCodes = useMemo(() => extractLanguageCodes(survey.languages), [survey.languages]);
 
@@ -72,9 +72,9 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
     };
 
     return {
-      title: metadata.title || createI18nString("", languageCodes),
-      description: metadata.description || createI18nString("", languageCodes),
-      ogImage: metadata.ogImage || "",
+      title: metadata.title ?? createI18nString("", languageCodes),
+      description: metadata.description ?? createI18nString("", languageCodes),
+      ogImage: metadata.ogImage ?? "",
     };
   }, [survey.metadata, languageCodes]);
 
@@ -124,6 +124,7 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
     const updatedSurveyMetadata: TSurveyMetadata = {
       title: updatedTitle,
       description: updatedDescription,
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a cleared image field stores no image
       ogImage: data.ogImage || undefined,
     };
 
@@ -174,6 +175,9 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
           {hasMultipleLanguages && (
             <FormItem>
               <FormLabel>{t("common.language")}</FormLabel>
+              <FormDescription>
+                {t("workspace.surveys.share.link_settings.language_help_text")}
+              </FormDescription>
               <FormControl>
                 <Select value={selectedLanguageCode} onValueChange={setSelectedLanguageCode}>
                   <SelectTrigger className="bg-white">
@@ -188,9 +192,6 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
                   </SelectContent>
                 </Select>
               </FormControl>
-              <FormDescription>
-                {t("workspace.surveys.share.link_settings.language_help_text")}
-              </FormDescription>
             </FormItem>
           )}
 
@@ -203,6 +204,7 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{inputField.label}</FormLabel>
+                    <FormDescription>{inputField.description}</FormDescription>
                     <FormControl>
                       <Input
                         value={field.value[currentLangCode] || ""}
@@ -218,7 +220,6 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
                         disabled={isReadOnly}
                       />
                     </FormControl>
-                    <FormDescription>{inputField.description}</FormDescription>
                     <FormError />
                   </FormItem>
                 )}
@@ -233,6 +234,9 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("workspace.surveys.share.link_settings.preview_image")}</FormLabel>
+                <FormDescription>
+                  {t("workspace.surveys.share.link_settings.preview_image_description")}
+                </FormDescription>
                 <FormControl>
                   <FileInput
                     id={`og-image-upload-${survey.id}`}
@@ -245,9 +249,6 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
                     isStorageConfigured={isStorageConfigured}
                   />
                 </FormControl>
-                <FormDescription>
-                  {t("workspace.surveys.share.link_settings.preview_image_description")}
-                </FormDescription>
                 <FormError />
               </FormItem>
             )}

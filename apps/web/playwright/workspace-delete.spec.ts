@@ -10,7 +10,7 @@ import { seedPublishedSurvey } from "./utils/seed";
  */
 const openDeleteWorkspaceDialog = (page: Page): Promise<void> =>
   clickUntilVisible(
-    page.getByRole("button", { name: "Delete", exact: true }).first(),
+    page.getByRole("button", { name: "Delete workspace", exact: true }).first(),
     page.locator("#deleteWorkspaceConfirmation")
   );
 
@@ -84,12 +84,12 @@ test("deletes a workspace once its name is confirmed and stays in the same organ
   await test.step("delete stays disabled until the workspace name is typed", async () => {
     await openDeleteWorkspaceDialog(page);
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Delete workspace", exact: true })).toBeDisabled();
 
     // The confirmation is case-insensitive.
     await page.locator("#deleteWorkspaceConfirmation").fill(workspaceName.toUpperCase());
-    await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeEnabled();
-    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Delete workspace", exact: true })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Delete workspace", exact: true }).click();
 
     await expect(page.getByText("Workspace deleted successfully", { exact: true }).first()).toBeVisible();
     await expect
@@ -183,7 +183,7 @@ test("keeps the organization in account settings when the delete lands on the on
   await openDeleteWorkspaceDialog(page);
   const dialog = page.getByRole("dialog");
   await page.locator("#deleteWorkspaceConfirmation").fill(workspaceName);
-  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await dialog.getByRole("button", { name: "Delete workspace", exact: true }).click();
 
   await page.waitForURL(`**/organizations/${user.organizationId}/workspaces/new/**`);
 

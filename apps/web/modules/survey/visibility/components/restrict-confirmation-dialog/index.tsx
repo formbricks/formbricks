@@ -118,7 +118,6 @@ export const RestrictConfirmationDialog = ({
         </div>
       }
       buttonText={t("workspace.surveys.visibility.change_to_restricted")}
-      buttonVariant="destructive"
       isButtonDisabled={blockerGroups.length > 0 || impact === null}
       buttonLoading={isSubmitting}
       cancelButtonText={t("workspace.surveys.visibility.keep_visible_to_workspace", {

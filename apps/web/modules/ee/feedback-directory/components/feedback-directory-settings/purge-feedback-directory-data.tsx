@@ -110,7 +110,7 @@ export const PurgeFeedbackDirectoryData = ({
           tooltipContent={t("workspace.settings.feedback_directories.purge_not_allowed")}
           className="w-auto">
           <Button
-            variant="destructive"
+            variant="secondary"
             type="button"
             className="w-auto"
             disabled={!isOwnerOrManager}
@@ -126,7 +126,7 @@ export const PurgeFeedbackDirectoryData = ({
         // deleteWhat only feeds DeleteDialog's fallback title, which `title` below overrides, so it
         // never renders here. It is required by the prop type, hence the value.
         deleteWhat={displayName}
-        title={t("workspace.settings.feedback_directories.purge_all_data")}
+        title={t("workspace.settings.feedback_directories.purge_all_data_question")}
         buttonLabel={t("workspace.settings.feedback_directories.purge_all_data")}
         onDelete={handlePurge}
         isDeleting={isPending}

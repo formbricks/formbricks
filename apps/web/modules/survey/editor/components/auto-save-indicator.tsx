@@ -76,7 +76,7 @@ export const AutoSaveIndicator = ({
 
   return (
     <>
-      <TooltipProvider delayDuration={0}>
+      <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             {/* Always this one button (no action of its own), so keyboard users can reach the tooltip in

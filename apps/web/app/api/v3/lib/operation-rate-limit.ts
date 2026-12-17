@@ -8,6 +8,7 @@ import {
   settleRateLimitUsage,
 } from "@/modules/core/rate-limit/helpers";
 import { acquireInFlightSlot, releaseInFlightSlot } from "@/modules/core/rate-limit/in-flight";
+import { getRateLimitPrincipal } from "@/modules/core/rate-limit/principal";
 import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { problemTooManyRequests } from "./response";
 import type { TV3Authentication } from "./types";
@@ -16,11 +17,7 @@ import type { TV3Authentication } from "./types";
  * The principal an operation's own budget is charged to: the user (session or OAuth), or the API key.
  * REST and MCP share a budget because they share this identifier.
  */
-export const getV3RateLimitPrincipal = (authentication: TV3Authentication): string | null => {
-  if (authentication && "user" in authentication && authentication.user?.id) return authentication.user.id;
-  if (authentication && "apiKeyId" in authentication) return authentication.apiKeyId;
-  return null;
-};
+export const getV3RateLimitPrincipal = getRateLimitPrincipal;
 
 type TProblemContext = { requestId: string; instance?: string };
 

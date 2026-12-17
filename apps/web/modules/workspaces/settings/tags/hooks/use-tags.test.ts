@@ -43,7 +43,7 @@ describe("useTags", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual([tag]);
-    expect(vi.mocked(global.fetch).mock.calls[0][0]).toBe("/api/v3/tags?workspaceId=ws_1");
+    expect(vi.mocked(global.fetch).mock.calls[0][0]).toBe("/api/internal/tags?workspaceId=ws_1");
     // Written under the same key the mutation hooks invalidate — otherwise a write never refreshes this.
     expect(queryClient.getQueryData(tagKeys.list("ws_1"))).toEqual([tag]);
   });

@@ -52,7 +52,7 @@ export const StaleDashboardDialog = ({
           </DialogBody>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onReload} disabled={isSaving}>
+          <Button variant="secondary" onClick={onReload} disabled={isSaving}>
             {t("workspace.analysis.dashboards.stale_reload")}
           </Button>
           <Button onClick={onSaveAnyway} loading={isSaving}>

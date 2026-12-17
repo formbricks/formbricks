@@ -220,6 +220,26 @@ observation instead of one per choke point. And **`page:user` is eligible for
 page traffic; it is kept deliberately as the regression detector if this boundary
 is ever narrowed again.
 
+### Per-request decision memo (ENG-7991)
+
+Within one server render, `can()` memoizes each decision in the same React
+`cache()` slot that holds the `page` surface, keyed by actor, action and every
+resource field. A layout and its page asking the same question (the workspace
+layout's and `getWorkspaceAuth`'s `workspace.read`) reach SpiceDB once. Nothing
+outlives the request.
+
+- Every call is still counted in checks per request, so that histogram keeps
+  meaning "checks issued". The decision outcome/latency metric is recorded once
+  per evaluator call, so a memo hit does not appear there.
+- A rejected evaluator call is dropped from the memo: an operational failure is
+  never a decision.
+- Outside a React request scope (scripts, tests, route handlers) and inside any
+  explicit `AsyncLocalStorage` surface (API, MCP, feedback gateway) nothing is
+  memoized. Those are the paths that write grants, and an MCP check records its
+  grant's reach on every call.
+- Nothing in a server render may write a grant and then check it again; the
+  memo would return the answer from before the write.
+
 ENG-2409 then routed the organization-side gates, which a surface alone could not
 help because they never called `can` at all:
 

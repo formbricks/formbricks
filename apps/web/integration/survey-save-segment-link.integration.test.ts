@@ -5,6 +5,7 @@ import {
   createDefaultAttributeKeys,
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import {
   createSurvey,
@@ -321,7 +322,7 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
     const segmentR = await prisma.segment.findUniqueOrThrow({ where: { id: ids.segmentR } });
 
     await updateSurvey(
-      { ...w, type: "link", segment: { ...segmentR, description: "", surveys: [] } as never },
+      { ...w, type: "link", segment: { ...segmentR, description: "", surveys: [] } },
       { targetingActor: member() }
     );
 
@@ -441,7 +442,7 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
 
     await expect(
       updateSurvey(
-        { ...w, segment: { ...shared, description: "", filters: [], surveys: [ids.W] } as never },
+        { ...w, segment: { ...shared, description: "", filters: [], surveys: [ids.W] } },
         { targetingActor: member() }
       )
     ).rejects.toMatchObject({ name: "InvalidInputError" });
@@ -451,7 +452,7 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
 
   // Load Segment (`loadNewSegmentInSurvey`) holds the same rule as the save.
   test("Load Segment refuses another survey's private segment", async () => {
-    await expect(loadNewSegmentInSurvey(ids.W, ids.segmentR)).rejects.toMatchObject({
+    await expect(loadNewSegmentInSurvey(ids.W, ids.segmentR, member())).rejects.toMatchObject({
       name: "InvalidInputError",
     });
 
@@ -460,21 +461,57 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
   });
 
   test("Load Segment deletes the old private segment only when no survey uses it", async () => {
-    await loadNewSegmentInSurvey(ids.W, ids.shared);
+    await loadNewSegmentInSurvey(ids.W, ids.shared, member());
     expect(await segmentIdOf(ids.W)).toBe(ids.shared);
     expect(await prisma.segment.findUnique({ where: { id: ids.segmentW } })).toBeNull();
 
     // R's private segment, also used by W (only possible before this fix): R keeps it when W moves on.
     await prisma.survey.update({ where: { id: ids.W }, data: { segmentId: ids.segmentR } });
     await prisma.segment.update({ where: { id: ids.segmentR }, data: { title: ids.W } });
-    await loadNewSegmentInSurvey(ids.W, ids.shared);
+    await loadNewSegmentInSurvey(ids.W, ids.shared, member());
 
     expect(await segmentIdOf(ids.R)).toBe(ids.segmentR);
     expect(await prisma.segment.findUnique({ where: { id: ids.segmentR } })).not.toBeNull();
   });
 
+  // ENG-7798: the route checks the caller's sight of the segment's filters before the write. A filter edit
+  // landing after that check, here one that now reads R (Restricted, hidden from the member), is held off
+  // by the attach's lock, or is seen by its re-check, so the attach never commits on filters it didn't check.
+  test("Load Segment re-checks the segment's filters as a concurrent edit left them", async () => {
+    const readsR = [
+      {
+        id: "clfilter00000000000007798",
+        connector: null,
+        resource: {
+          id: "clresrc000000000000007798",
+          root: { type: "surveyInteraction" },
+          qualifier: { operator: "haveCompleted" },
+          value: { surveyScope: "specific", surveyIds: [ids.R], within: { amount: 30, unit: "days" } },
+        },
+      },
+    ];
+
+    let attach: Promise<TSurvey> | undefined;
+    await prisma.$transaction(
+      async (tx) => {
+        // As a segment edit writes: its row `FOR UPDATE`, then the new filters.
+        await tx.$queryRaw`SELECT 1 FROM "Segment" WHERE "id" = ${ids.shared} FOR UPDATE`;
+        await tx.segment.update({ where: { id: ids.shared }, data: { filters: readsR as never } });
+        attach = loadNewSegmentInSurvey(ids.W, ids.shared, member());
+        // Caught here so the rejection isn't unhandled while the edit commits; asserted below.
+        attach.catch(() => undefined);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    await expect(attach).rejects.toMatchObject({ name: "InvalidInputError" });
+    expect(await segmentIdOf(ids.W)).toBe(ids.segmentW);
+    expect(await prisma.segment.findUnique({ where: { id: ids.segmentW } })).not.toBeNull();
+  });
+
   test("Load Segment can re-load the survey's own private segment, which it keeps", async () => {
-    await expect(loadNewSegmentInSurvey(ids.W, ids.segmentW)).resolves.toMatchObject({ id: ids.W });
+    await expect(loadNewSegmentInSurvey(ids.W, ids.segmentW, member())).resolves.toMatchObject({ id: ids.W });
 
     expect(await segmentIdOf(ids.W)).toBe(ids.segmentW);
     expect(await prisma.segment.findUnique({ where: { id: ids.segmentW } })).not.toBeNull();
@@ -501,7 +538,7 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
           name: "New link survey",
           type: "link",
           blocks: BLOCKS as never,
-          segment: { ...stored, surveys: [] } as never,
+          segment: { ...stored, surveys: [] },
         },
         { creationFacts: { ownerId: null, visibility: "workspace" }, targetingActor: member() }
       );
