@@ -71,7 +71,7 @@ Pressing the Button closes the Pop-up, and it stays closed for the rest of the v
 
 ![The Styling tab of a Pop-up with its brand kit, width and overlay](/images/surveys/creatives/pop-up/styling.webp)
 
-- **Brand kit:** the [brand kit](/platform/features/styling-theme) the Pop-up wears: its card colors, fonts, corners and button, and the survey inside wears it too. A new Pop-up starts with the Workspace default kit and keeps the kit you pick: changing the Workspace default kit later doesn't move it. A brand kit that a Pop-up uses can't be deleted.
+- **Brand kit:** the [brand kit](/platform/features/styling-theme) the Pop-up wears: its card colors, fonts, corners and button, and the survey inside wears it too. A new Pop-up starts with the Workspace default kit and keeps the kit you pick: changing the Workspace default kit later doesn't move it. Deleting a brand kit that Pop-ups use [moves them](/platform/features/styling-theme#delete-a-kit-or-remove-workspaces) to the kit you pick as its replacement, live ones included.
 - **Width:** 320 to 1,200 px on desktop, 480 px by default. On a phone the Pop-up takes the width of the screen, less a small margin.
 - **Overlay:** **No overlay**, **Light overlay**, **Dark overlay** (the default) or a **Custom** color and opacity for the backdrop.
 - **Close on a click outside** (on by default, hidden without an overlay): a click on the backdrop closes the Pop-up. The X and the Esc key always close it.
@@ -175,7 +175,7 @@ Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A f
 
 Pop-ups are drawn by the current website script, `/js/sdk/web.umd.cjs`, from Formbricks 6.4 or later. To show them, load that script in your [snippet](/surveys/website-app-surveys/framework-guides#html), or use a release of the `@formbricks/js` package that loads it. The older `/js/formbricks.umd.cjs` never shows Pop-ups, and leaves out the feedback buttons and banners that open one.
 
-The website script loads the code that draws a Pop-up only on pages where one is about to show, from the same folder: `/js/sdk/web-popup-<hash>.js`. A Content Security Policy that allows your Formbricks host, or its `/js/sdk/` path, already covers it. Self-hosted instances serve it from the same build as `web.umd.cjs`; if a CDN sits in front, purge `/js/sdk/*` after every upgrade, as for the rest of the SDK.
+The website script loads the code that draws a Pop-up only on pages where one is about to show, from the same folder: `/js/sdk/web-popup.js`, with a version query (`?v=…`) that changes with each release. A Content Security Policy that allows your Formbricks host, or its `/js/sdk/` path, already covers it, and the script carries your page's nonce when you set one with `formbricks.setNonce()`. Self-hosted instances serve it from the same build as `web.umd.cjs`. A copy of `web.umd.cjs` that a CDN or browser still caches from an earlier release keeps showing Pop-ups with the newer file; purge `/js/sdk/*` after an upgrade anyway, as for the rest of the SDK, so visitors get the new script.
 
 ---
 

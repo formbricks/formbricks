@@ -60,7 +60,7 @@ item names the Intercept survey it holds in `surveyId`, and the Pop-up then has 
 `button` needs a `destination` of type `survey` or `link`. `styling` picks the brand kit (`brandKitId`,
 defaulting to the Workspace default kit), `width`, the backdrop and custom styles. `distribution.showOn`
 has a third value for Pop-ups, `creative` (only when a feedback button or banner opens it, with empty
-`triggers`), and `distribution.delaySeconds` waits 0 to 3,600 seconds before it shows. The caps (Sections,
+`triggers` and `delaySeconds: 0`), and `distribution.delaySeconds` waits 0 to 3,600 seconds before it shows. The caps (Sections,
 items, text lengths) answer `400`, except the 2,000-character Text total, which is a `422`; the write rules (one survey or one button, an Intercept survey of the
 workspace, uploads of this workspace) answer `422`. Publishing needs a content item and a
 default-language headline or `accessibleName`.
