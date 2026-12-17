@@ -463,6 +463,35 @@ describe("handleIntegrations", () => {
       expect(legacyElements).toEqual(["First lineSecond line", "Metadata"]);
     });
 
+    // ENG-3682: a computed field named like a question's spaced label shares that name only on the
+    // responses that carry its value. The question keeps its glued label on every response, so it does
+    // not move into the computed field's column on a response without the value.
+    test.each([
+      ["with", { [variableId]: "Computed" }],
+      ["without", {}],
+    ])(
+      "keeps the glued label when a computed field takes the spaced one, %s its value",
+      async (_, values) => {
+        vi.mocked(googleSheetWriteData).mockResolvedValue(undefined);
+        const survey = structuredClone(mockSurvey);
+        survey.blocks[0].elements[0].headline = { default: "<p>First</p><p>Second</p>" };
+        survey.embeddedFields = embeddedFieldsFromLegacyInput({
+          variables: [{ id: variableId, name: "First Second", type: "text", value: "" }],
+          hiddenFields: { enabled: true, fieldIds: [hiddenFieldId] },
+        });
+        const integration = structuredClone(mockGoogleSheetsIntegration);
+        integration.config.data[0].includeVariables = true;
+        const input = structuredClone(mockPipelineInput);
+        input.response.variables = values;
+
+        await handleIntegrations([integration], input, survey);
+
+        const [, , , elements, legacyElements] = vi.mocked(googleSheetWriteData).mock.calls[0];
+        expect(elements[0]).toBe("FirstSecond");
+        expect(legacyElements[0]).toBe("FirstSecond");
+      }
+    );
+
     test("writes a Signature answer as one absolute URL", async () => {
       vi.mocked(googleSheetWriteData).mockResolvedValue(undefined);
       const signatureSurvey = {

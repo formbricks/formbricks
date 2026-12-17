@@ -127,9 +127,17 @@ const processDataForIntegration = async (
     elements.push("Metadata");
   }
   if (includeVariables) {
+    const computedFields = getComputedEmbeddedFields(survey);
+    // ENG-3682: a computed field is in only the responses that carry its value, so the column matcher
+    // can't see it on the others. A question whose spaced label is a computed field's name keeps its
+    // glued label on every response, so it never moves into that field's column.
+    const computedNames = new Set(computedFields.map(({ field }) => field.name));
+    elementLegacyLabels.forEach((legacyLabel, index) => {
+      if (computedNames.has(elements[index])) elements[index] = legacyLabel;
+    });
     // The raw slot, uncoerced and with no default substituted — a response that never captured this
     // field is skipped rather than exported with a value that run never produced.
-    getComputedEmbeddedFields(survey).forEach(({ field, link }) => {
+    computedFields.forEach(({ field, link }) => {
       const value = data.response.variables[link.storageKey];
       if (value !== undefined) {
         responses.push(String(value));
