@@ -13,7 +13,7 @@ import { Logger } from "@/lib/common/logger";
 import { getIsSetup } from "@/lib/common/status";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
 import { getSurveyExclusionReason } from "@/lib/common/utils";
-import { isScheduled, startShow, waitAndFetch } from "@/lib/survey/show";
+import { isClosedShow, isScheduled, startShow, waitAndFetch } from "@/lib/survey/show";
 import {
   closeSurvey,
   getIsSurveyRunning,
@@ -207,7 +207,9 @@ export const getOpeningPopupId = (): string | undefined => opening?.view.id;
  * without an ending card closes it when it finishes.
  */
 export const watchPopupSurvey = (type: unknown, showId: string): void => {
-  const shown = open?.showId === showId ? open : closedUnclicked.get(showId);
+  // A closed one only while its show may still report back: a logout or user switch forgot it.
+  const closed = isClosedShow(showId) ? closedUnclicked.get(showId) : undefined;
+  const shown = open?.showId === showId ? open : closed;
   if (!shown) return;
   if (type === "survey.responseCreated" && !shown.isClicked) {
     shown.isClicked = true;

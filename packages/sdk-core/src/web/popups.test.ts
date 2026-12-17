@@ -319,6 +319,19 @@ describe("while it is open", () => {
     expect(saved.user.data.displays).toEqual([]);
     expect(saved.user.data.lastDisplayAt).toBeNull();
   });
+
+  test("first answers saved after logout don't count its Click", async () => {
+    const harness = await setUp([popup()]);
+    await visit(harness);
+    const showId = webMessages(harness, "popup.show")[0].survey?.id;
+    harness.receive({ type: "popup.shown", id: "popup-1" });
+
+    await harness.run("logout", undefined);
+    harness.receive({ type: "survey.responseCreated", id: showId, responseId: "response-1" });
+    await harness.advance(2_000);
+
+    expect(sentEvents(harness)).toEqual([{ creativeId: "popup-1", type: "impression" }]);
+  });
 });
 
 describe("closing", () => {

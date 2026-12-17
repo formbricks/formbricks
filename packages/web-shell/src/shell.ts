@@ -149,6 +149,8 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
       case "event": {
         dispatchCoreEvent(message.name, message.payload);
         if (message.name !== "formbricks_setup_successful") return;
+        // SDK Core took the server, also when its 60 s retry completes a setup: later ones can't move it.
+        isAppUrlTaken = true;
         const wirePage = wirePageOnSetup;
         wirePageOnSetup = null;
         wirePage?.();

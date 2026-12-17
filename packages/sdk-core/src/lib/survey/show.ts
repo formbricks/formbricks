@@ -326,6 +326,9 @@ export const forgetClosedShows = (): void => {
   closedShows.clear();
 };
 
+/** Whether a show that ended may still report back: a logout or user switch forgets them all. */
+export const isClosedShow = (id: string): boolean => closedShows.has(id);
+
 export const hasOpenShows = (): boolean => openShows.size > 0;
 
 /** Tells the shell to take every open survey off the screen. */
