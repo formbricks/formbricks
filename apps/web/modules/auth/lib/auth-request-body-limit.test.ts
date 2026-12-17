@@ -18,7 +18,7 @@ const LIMIT = AUTH_REQUEST_BODY_LIMIT_BYTES;
 const ok = (_request?: Request) => new Response("ok", { status: 200 });
 
 /** A POST whose body streams in `chunkBytes` pieces with no Content-Length, like a chunked upload. */
-const chunkedRequest = (totalBytes: number, chunkBytes = 16 * 1024, headers: HeadersInit = {}) => {
+const chunkedRequest = (totalBytes: number, chunkBytes = 16 * 1024, headers: Record<string, string> = {}) => {
   let sent = 0;
   const state = { pulls: 0, cancelled: false };
   const request = new Request("http://localhost/api/auth/sign-in/email", {

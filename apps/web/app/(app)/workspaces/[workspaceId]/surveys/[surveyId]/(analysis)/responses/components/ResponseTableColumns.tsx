@@ -18,21 +18,21 @@ import { TUserLocale } from "@formbricks/types/user";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { extractChoiceIdsFromResponse } from "@/lib/response/utils";
 import { getContactIdentifier } from "@/lib/utils/contact";
-import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { RenderResponse } from "@/modules/analysis/components/SingleResponseCard/components/RenderResponse";
-import { OutcomeBadge } from "@/modules/analysis/response-outcome/components/outcome-badge";
+import { ContactNotAvailable } from "@/modules/analysis/components/contact-not-available";
 import { responseStatus } from "@/modules/analysis/response-outcome/lib/outcome";
 import { displayEmbeddedFieldValue } from "@/modules/embedded-data/lib/value-display";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { formatCodedLabel, getChoiceBadgeText } from "@/modules/survey/lib/element-code-label";
 import { VARIABLES_ICON_MAP, getElementIconMap } from "@/modules/survey/lib/elements";
-import { Badge } from "@/modules/ui/components/badge";
 import { getSelectionColumn } from "@/modules/ui/components/data-table";
 import { IdBadge } from "@/modules/ui/components/id-badge";
 import { ResponseBadges } from "@/modules/ui/components/response-badges";
+import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { cn } from "@/modules/ui/lib/utils";
+import { formatResponseDateCell } from "../lib/date-cell";
 import { isEmptyCellContent, isEmptyResponseValue } from "../lib/empty-cell";
 import {
   RESERVED_COLUMN_ENTRIES,
@@ -58,14 +58,6 @@ const withEmptyDash = (column: ColumnDef<TResponseTableData>): ColumnDef<TRespon
       return isEmptyCellContent(content) ? EMPTY_CELL : content;
     },
   };
-};
-
-const COMPACT_DATE_TIME: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
 };
 
 const getElementColumnsData = (
@@ -94,17 +86,20 @@ const getElementColumnsData = (
     return ElementHeader;
   };
 
-  const getElementHeadline = (element: TSurveyElement, survey: TSurvey) => {
+  const getElementHeadline = (headlineElement: TSurveyElement, headlineSurvey: TSurvey) => {
     return getTextContent(
-      getLocalizedValue(recallToHeadline(element.headline, survey, false, "default"), "default")
+      getLocalizedValue(
+        recallToHeadline(headlineElement.headline, headlineSurvey, false, "default"),
+        "default"
+      )
     );
   };
 
   // Helper function to render choice ID badges
-  const renderChoiceIdBadges = (choiceIds: string[], isExpanded: boolean) => {
+  const renderChoiceIdBadges = (choiceIds: string[], isBadgeListExpanded: boolean) => {
     if (choiceIds.length === 0) return null;
 
-    const containerClasses = cn("flex gap-x-1 w-full", isExpanded && "flex-wrap gap-y-1");
+    const containerClasses = cn("flex gap-x-1 w-full", isBadgeListExpanded && "flex-wrap gap-y-1");
 
     return (
       <div className={containerClasses}>
@@ -116,7 +111,7 @@ const getElementColumnsData = (
   };
 
   switch (element.type) {
-    case "matrix":
+    case TSurveyElementTypeEnum.Matrix:
       return element.rows.map((matrixRow) => {
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + matrixRow.label.default,
@@ -145,11 +140,12 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
 
-    case "address":
+    case TSurveyElementTypeEnum.Address:
       return addressFields.map((addressField) => {
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + addressField,
@@ -169,11 +165,12 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
 
-    case "contactInfo":
+    case TSurveyElementTypeEnum.ContactInfo:
       return contactInfoFields.map((contactInfoField) => {
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + contactInfoField,
@@ -193,14 +190,15 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
 
-    case "multipleChoiceMulti":
-    case "multipleChoiceSingle":
-    case "ranking":
-    case "pictureSelection": {
+    case TSurveyElementTypeEnum.MultipleChoiceMulti:
+    case TSurveyElementTypeEnum.MultipleChoiceSingle:
+    case TSurveyElementTypeEnum.Ranking:
+    case TSurveyElementTypeEnum.PictureSelection: {
       const elementHeadline = getElementHeadline(element, survey);
       return [
         {
@@ -235,6 +233,7 @@ const getElementColumnsData = (
               const choiceIds = extractChoiceIdsFromResponse(
                 responseValue,
                 element,
+                // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language reads as the default
                 row.original.language || undefined
               );
               return renderChoiceIdBadges(choiceIds, isExpanded);
@@ -332,7 +331,9 @@ export const generateResponseTableColumns = (
   isReadOnly: boolean,
   locale: TUserLocale,
   t: TFunction,
-  showQuotasColumn: boolean
+  showQuotasColumn: boolean,
+  /** The viewer's zone, from `useViewerTimeZone`: stored instants are shown in it. */
+  timeZone: string
 ): ColumnDef<TResponseTableData>[] => {
   const elements = getElementsFromBlocks(survey.blocks);
   const elementColumns = elements.flatMap((element) =>
@@ -345,11 +346,10 @@ export const generateResponseTableColumns = (
     header: () => t("common.date"),
     size: 200,
     cell: ({ row }) => {
-      const date = new Date(row.original.createdAt);
-      // A short month keeps date and time inside the column; the tooltip carries the long form.
+      const { text, title } = formatResponseDateCell(row.original.createdAt, locale, timeZone);
       return (
-        <p className="truncate text-slate-900" title={formatDateTimeForDisplay(date, locale)}>
-          {formatDateTimeForDisplay(date, locale, COMPACT_DATE_TIME)}
+        <p className="truncate text-slate-900" title={title}>
+          {text}
         </p>
       );
     },
@@ -361,7 +361,7 @@ export const generateResponseTableColumns = (
     header: () => (
       <div className="flex items-center gap-x-1.5">
         {t("common.person")}
-        <TooltipProvider delayDuration={0}>
+        <TooltipProvider>
           <Tooltip>
             <TooltipTrigger>
               <CircleHelpIcon className="size-3 text-slate-500" strokeWidth={1.5} />
@@ -369,7 +369,7 @@ export const generateResponseTableColumns = (
             <TooltipContent side="bottom" className="space-x-1 font-normal">
               <span>{t("workspace.surveys.responses.how_to_identify_users")}</span>
               <Link
-                className="underline underline-offset-2 hover:text-slate-900"
+                className="underline underline-offset-2 hover:text-slate-300"
                 href="https://formbricks.com/docs/app-surveys/user-identification"
                 target="_blank"
                 rel="noopener noreferrer">
@@ -385,6 +385,14 @@ export const generateResponseTableColumns = (
       const personId = row.original.person
         ? getContactIdentifier(row.original.person, row.original.contactAttributes)
         : t("common.anonymous");
+      if (row.original.person?.unavailable) {
+        return (
+          <div className="flex items-center gap-x-2">
+            <p className="truncate text-slate-900">{personId}</p>
+            <ContactNotAvailable />
+          </div>
+        );
+      }
       return <p className="truncate text-slate-900">{personId}</p>;
     },
   };
@@ -426,12 +434,7 @@ export const generateResponseTableColumns = (
     header: () => <div className="gap-x-1.5">{t("common.status")}</div>,
     cell: ({ row }) => {
       const status = responseStatus(row.original.status, row.original.outcome);
-      if (status === "lowQuality") return <OutcomeBadge outcome="lowQuality" />;
-      return status === "notCompleted" ? (
-        <Badge type="gray" size="normal" text={t("workspace.surveys.responses.status_not_completed")} />
-      ) : (
-        <Badge type="success" size="normal" text={t("workspace.surveys.responses.status_complete")} />
-      );
+      return <StatusBadge status={status} />;
     },
   };
 
@@ -452,6 +455,7 @@ export const generateResponseTableColumns = (
           />
         );
       }
+      return null;
     },
   };
 
@@ -477,7 +481,8 @@ export const generateResponseTableColumns = (
           const shown = displayEmbeddedFieldValue(
             row.original.variables[link.storageKey],
             field.dataType,
-            locale
+            locale,
+            timeZone
           );
           if (shown === null) return null;
           return (
@@ -510,7 +515,8 @@ export const generateResponseTableColumns = (
         const hiddenFieldResponse = displayEmbeddedFieldValue(
           row.original.responseData[link.storageKey],
           field.dataType,
-          locale
+          locale,
+          timeZone
         );
         if (hiddenFieldResponse !== null) {
           return (
@@ -519,6 +525,7 @@ export const generateResponseTableColumns = (
             </div>
           );
         }
+        return null;
       },
     };
   });

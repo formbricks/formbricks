@@ -15,8 +15,8 @@ description: >
   `POST /api/v3/surveys/{surveyId}/visibility`. A round-tripped `updatedAt` additionally acts as an
   optimistic-concurrency precondition, and a stale one is rejected with **409**. `questions`,
   analytics, styling and scripts remain rejected outright. App surveys (stored `type: app`) additionally accept `distribution` and
-  `targeting`; both are rejected for link surveys, and changing `targeting` filters requires the
-  Contacts entitlement.
+  `targeting`; both are rejected for link surveys, and changing `targeting` (its filters, or the saved
+  segment it names) requires the Contacts entitlement.
 
 
   `metadata`, `languages`, `welcomeCard`, `blocks`, `endings`, `hiddenFields`,
@@ -91,6 +91,11 @@ properties:
   name:
     type: string
     minLength: 1
+    maxLength: 2000
+    description: >-
+      At most 2,000 characters on PATCH. A patch of only the name, status or language switches is not
+      measured against the 4 MiB survey size, so the name has its own cap; create takes any length,
+      because a create is always measured.
   status:
     type: string
     enum:
@@ -138,6 +143,13 @@ properties:
   welcomeCard:
     $ref: ./SurveyWelcomeCard.yml
   blocks:
+    description: >-
+      The survey's blocks. The survey a patch that sends content (blocks, endings, welcome card,
+      languages, Embedded Data, start logic, metadata, custom CSS, distribution or targeting) leaves
+      stored, with the ids, copied options and row show-ifs the server fills in, may be at most 4 MiB
+      as JSON, so it can still be saved in the editor; past it the patch is refused at `blocks`
+      (`limit_exceeded`), unless the survey was already past it and the patch does not grow it. A
+      patch of only the name (at most 2,000 characters), status or language switches is not measured.
     type: array
     minItems: 1
     maxItems: 1000
@@ -180,9 +192,14 @@ properties:
       App-survey runtime/display settings. Only valid for stored `type: app`. Replaces the full
       distribution; omitted scalars reset to their defaults.
   targeting:
-    allOf:
+    oneOf:
       - $ref: ./SurveyTargeting.yml
-    description: App-survey contact targeting. Only valid for stored app surveys.
+      - $ref: ./SurveySegmentTargeting.yml
+    description: >-
+      App-survey contact targeting. Only valid for stored app surveys. Either `{ filters }`, the survey's
+      own filters, or `{ segmentId }`, a saved segment of the workspace's contact directory; sending both
+      is a 422. Sending `filters` to a survey targeted with a saved segment moves it onto a private segment
+      of its own holding them; the saved segment, the targeting of every survey on it, is never changed.
   customCss:
     anyOf:
       - $ref: ./CustomCssInput.yml
@@ -194,4 +211,52 @@ properties:
       Cloud (403 `custom_css_plan_required`); clearing never does. A failed write keeps the saved CSS.
       Only an addition or edit is processed, so only it counts against the custom CSS budget of 60 per
       minute per user or API key, shared with custom CSS validation; beyond it the patch is a 429.
+  unlockedOptionTexts:
+    type: array
+    maxItems: 10000
+    description: >-
+      On a published survey, the option texts the caller deliberately unlocked: each may change to
+      another non-empty text in this request, and the option keeps the replaced text in
+      `earlierLabels`, so earlier answers stay on it. Every other changed option text is still a
+      **422** `immutable_option_text`, whose `reason` names the entry to add. A text that another option
+      of the same list has or had in that language is a **422** `reused_option_text`. Ask the person
+      before you unlock: changing what an option means can make earlier answers misleading. Not stored.
+    items:
+      type: object
+      required:
+        - elementId
+        - list
+        - optionId
+        - language
+      properties:
+        elementId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The question's id.
+        list:
+          type: string
+          enum:
+            - choices
+            - rows
+            - columns
+          description: Which option list of the question, since a matrix row and column can share an id.
+        optionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        language:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The language code of the text, the default language's included.
+      additionalProperties: false
+  brandKitId:
+    type: string
+    format: cuid2
+    description: >-
+      Moves the survey to this brand kit. It must be one of the organization's kits available in the
+      survey's workspace, and the caller needs write access there: an unknown kit or one of another
+      organization is a **404**, a kit not available in the workspace a **403**. Sending the stored kit
+      back is a no-op.
 additionalProperties: false

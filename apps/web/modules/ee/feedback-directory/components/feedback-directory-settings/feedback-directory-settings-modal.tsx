@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { FormProvider, SubmitHandler, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -11,7 +11,15 @@ import { TOrganizationRole } from "@formbricks/types/memberships";
 import { getAccessFlags } from "@/lib/membership/utils";
 import { getV3ApiErrorReason } from "@/modules/api/lib/v3-client";
 import { ArchiveFeedbackDirectory } from "@/modules/ee/feedback-directory/components/feedback-directory-settings/archive-feedback-directory";
+import {
+  DashboardViewerAccessSection,
+  type TDashboardViewerAccessHandle,
+} from "@/modules/ee/feedback-directory/components/feedback-directory-settings/dashboard-viewer-access-section";
 import { PurgeFeedbackDirectoryData } from "@/modules/ee/feedback-directory/components/feedback-directory-settings/purge-feedback-directory-data";
+import {
+  type TTopicTaxonomySettingsHandle,
+  TopicTaxonomySettingsSection,
+} from "@/modules/ee/feedback-directory/components/feedback-directory-settings/topic-taxonomy-settings-section";
 import { FeedbackDirectoryQueryClientProvider } from "@/modules/ee/feedback-directory/components/query-client-provider";
 import { createFeedbackDataset, updateFeedbackDataset } from "@/modules/ee/feedback-directory/lib/api-client";
 import { getWorkspaceAccessConflictState } from "@/modules/ee/feedback-directory/lib/workspace-access-conflicts";
@@ -48,6 +56,10 @@ interface FeedbackDirectorySettingsModalProps {
   orgWorkspaces: TOrganizationWorkspace[];
   workspaceAccessByWorkspace: TWorkspaceFeedbackDirectoryAccess[];
   membershipRole: TOrganizationRole;
+  /** Access Control and Dashboards: the plan Dashboard Viewer access needs (ENG-7476). */
+  isDashboardViewerAccessEnabled?: boolean;
+  /** The organization's AI tools; off means topic automation can only be switched off. */
+  isAIEnabled?: boolean;
 }
 
 export const FeedbackDirectorySettingsModal = ({
@@ -58,6 +70,8 @@ export const FeedbackDirectorySettingsModal = ({
   orgWorkspaces,
   workspaceAccessByWorkspace,
   membershipRole,
+  isDashboardViewerAccessEnabled = false,
+  isAIEnabled = false,
 }: Readonly<FeedbackDirectorySettingsModalProps>) => {
   const { t } = useTranslation();
   const { isOwner, isManager } = getAccessFlags(membershipRole);
@@ -68,6 +82,10 @@ export const FeedbackDirectorySettingsModal = ({
   const [confirmAddDialogOpen, setConfirmAddDialogOpen] = useState(false);
   const [pendingAddData, setPendingAddData] = useState<TFeedbackDirectoryUpdateInput | null>(null);
   const [addedWorkspaceIds, setAddedWorkspaceIds] = useState<string[]>([]);
+  // Dashboard Viewer access is edited in its own section but saved with this dialog's Save.
+  const viewerAccessRef = useRef<TDashboardViewerAccessHandle>(null);
+  // Topic taxonomy settings live in Hub, edited here and saved with this dialog's Save.
+  const topicSettingsRef = useRef<TTopicTaxonomySettingsHandle>(null);
 
   const workspaceAccessMap = useMemo(
     () => new Map(workspaceAccessByWorkspace.map((assignment) => [assignment.workspaceId, assignment])),
@@ -166,6 +184,15 @@ export const FeedbackDirectorySettingsModal = ({
   const submitDirectory = async (data: TFeedbackDirectoryUpdateInput) => {
     try {
       if (isEdit && directory) {
+        // Dashboard Viewer access first: its write is checked against the dataset's `updatedAt`, which the
+        // dataset update below changes. The section reports its own failure (a conflict, a refused field);
+        // the dialog stays open and nothing else is saved.
+        if (viewerAccessRef.current && !(await viewerAccessRef.current.save())) {
+          return false;
+        }
+        if (topicSettingsRef.current && !(await topicSettingsRef.current.save())) {
+          return false;
+        }
         await updateFeedbackDataset(directory.id, { name: data.name, workspaceIds: data.workspaceIds });
       } else {
         await createFeedbackDataset(organizationId, {
@@ -209,6 +236,12 @@ export const FeedbackDirectorySettingsModal = ({
   const handleSubmitForm: SubmitHandler<TFeedbackDirectoryUpdateInput> = async (data) => {
     // Removing a workspace that still owns feedback sources is blocked (see blockedRemovals).
     if (blockedRemovals.length > 0) {
+      return;
+    }
+    // An invalid Dashboard Viewer access edit stops the save before anything is written.
+    const viewerAccessError = viewerAccessRef.current?.validate() ?? null;
+    if (viewerAccessError) {
+      toast.error(viewerAccessError);
       return;
     }
 
@@ -272,7 +305,7 @@ export const FeedbackDirectorySettingsModal = ({
 
               <div className="space-y-2">
                 <FormLabel>{t("workspace.settings.feedback_directories.workspace_access")}</FormLabel>
-                <Muted className="block text-slate-500">
+                <Muted className="block text-xs text-slate-500">
                   {t("workspace.settings.feedback_directories.assign_workspaces_description")}
                 </Muted>
                 <MultiSelect
@@ -337,10 +370,33 @@ export const FeedbackDirectorySettingsModal = ({
                 )}
               </div>
 
+              {isEdit && isDashboardViewerAccessEnabled && (
+                <FeedbackDirectoryQueryClientProvider>
+                  <DashboardViewerAccessSection
+                    ref={viewerAccessRef}
+                    datasetId={directory.id}
+                    organizationId={organizationId}
+                    canEdit={isOwnerOrManager}
+                  />
+                </FeedbackDirectoryQueryClientProvider>
+              )}
+
+              {isEdit && initialWorkspaceIds[0] && (
+                <FeedbackDirectoryQueryClientProvider>
+                  <TopicTaxonomySettingsSection
+                    ref={topicSettingsRef}
+                    datasetId={directory.id}
+                    workspaceId={initialWorkspaceIds[0]}
+                    canEdit={isOwnerOrManager}
+                    canEnable={isAIEnabled}
+                  />
+                </FeedbackDirectoryQueryClientProvider>
+              )}
+
               {isEdit && (
                 <div className="space-y-2">
                   <FormLabel>{t("workspace.unify.sources")}</FormLabel>
-                  <Muted className="block text-slate-500">
+                  <Muted className="block text-xs text-slate-500">
                     {t("workspace.settings.feedback_directories.feedback_sources_description")}
                   </Muted>
                   {directory.feedbackSources.length === 0 ? (
@@ -397,7 +453,7 @@ export const FeedbackDirectorySettingsModal = ({
                   </FeedbackDirectoryQueryClientProvider>
                 </div>
               )}
-              <Button size="default" type="button" variant="outline" onClick={closeModal}>
+              <Button type="button" variant="secondary" onClick={closeModal}>
                 {t("common.cancel")}
               </Button>
               <Button
@@ -426,6 +482,7 @@ export const FeedbackDirectorySettingsModal = ({
             <DialogBody className="space-y-3">
               <p className="text-sm text-slate-700">
                 {t("workspace.settings.feedback_directories.grant_workspace_access_warning", {
+                  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an emptied name field falls back to the saved name
                   directoryName: form.watch("name") || directory?.name || "",
                 })}
               </p>
@@ -463,7 +520,7 @@ export const FeedbackDirectorySettingsModal = ({
                 disabled={isSubmitting}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="destructive" onClick={handleConfirmAddAndContinue} loading={isSubmitting}>
+              <Button onClick={handleConfirmAddAndContinue} loading={isSubmitting}>
                 {t("workspace.settings.feedback_directories.grant_access_confirm")}
               </Button>
             </DialogFooter>

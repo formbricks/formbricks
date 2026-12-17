@@ -6,6 +6,7 @@ import { logger } from "@formbricks/logger";
 import {
   PrismaCliTlsConfigError,
   TLS_VERIFICATION_FAILED_HINT,
+  TLS_VERIFICATION_SKIPPED_WARNING,
   assertPrismaCliTlsSupported,
   preparePrismaCliEnvironment,
   resolvePrismaCliTls,
@@ -90,8 +91,23 @@ describe("resolvePrismaCliTls", () => {
     ],
     ["a libpq client certificate with the OS store", "sslmode=verify-full&sslcert=/c.pem"],
     ["Prisma's CA next to a pinned CA", `sslaccept=strict&sslrootcert=${caFile}&sslcert=/c.pem`],
+    [
+      "a client certificate with sslrootcert=system and sslaccept",
+      "sslrootcert=system&sslaccept=strict&sslcert=/c.pem",
+    ],
+    [
+      "a client certificate with its key and sslaccept",
+      "sslmode=verify-full&sslaccept=strict&sslcert=/c.pem&sslkey=/k.pem",
+    ],
   ])("drops sslcert, which Prisma would trust as a root, for %s", (_name, query) => {
     expect(new URL(resolve(`${base}?${query}`).databaseUrl).searchParams.has("sslcert")).toBe(false);
+  });
+
+  test("drops a client certificate (sslcert with sslkey) when no verification is asked for, too", () => {
+    expect(resolve(`${base}?sslmode=require&sslaccept=strict&sslcert=/c.crt&sslkey=/k.key`)).toEqual({
+      databaseUrl: `${base}?sslmode=require&sslaccept=strict&sslkey=%2Fk.key`,
+      verifiesServerCertificate: true,
+    });
   });
 
   test("keeps sslcert as the CA when the URL speaks Prisma's dialect without sslrootcert", () => {
@@ -145,12 +161,19 @@ describe("resolvePrismaCliTls", () => {
       databaseUrl: strictUrl(),
       verifiesServerCertificate: true,
     });
-    expect(
-      resolve(`${base}?sslmode=verify-full&sslaccept=strict&sslaccept=accept_invalid_certs`)
-    ).toMatchObject({
-      verifiesServerCertificate: false,
+    expect(resolve(`${base}?sslmode=verify-full&sslaccept=strict&sslaccept=strict`)).toMatchObject({
+      verifiesServerCertificate: true,
     });
   });
+
+  test.each(["strict&sslaccept=accept_invalid_certs", "accept_invalid_certs&sslaccept=strict"])(
+    "rejects conflicting repeated sslaccept=%s, whose last value would win silently",
+    (query) => {
+      expect(() => resolve(`${base}?sslmode=verify-full&sslaccept=${query}`)).toThrow(
+        "sslaccept more than once"
+      );
+    }
+  );
 
   test("rejects a root certificate path that is a directory", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "prisma-cli-tls-dir-"));
@@ -192,6 +215,7 @@ describe("resolvePrismaCliTls", () => {
     ).toEqual({
       databaseUrl: `${base}?sslmode=require&sslaccept=accept_invalid_certs`,
       verifiesServerCertificate: false,
+      verificationSkipped: true,
     });
   });
 
@@ -242,11 +266,11 @@ describe("resolvePrismaCliTls", () => {
     expect(result.rootCertFile).toBe(absolute);
   });
 
-  test("fails when the root certificate file is missing, without echoing the URL", () => {
+  test("explains why the root certificate cannot be used without echoing the URL or path", () => {
     const call = () => resolve(`${base}?sslmode=verify-full&sslrootcert=/nope/ca.pem`);
     expect(call).toThrow(PrismaCliTlsConfigError);
-    expect(call).toThrow('"/nope/ca.pem"');
-    expect(call).not.toThrow(/s3cret/);
+    expect(call).toThrow("The configured root certificate file is unreadable");
+    expect(call).not.toThrow(/s3cret|\/nope\/ca\.pem/);
   });
 
   test("verifies sslrootcert=system against the OS store", () => {
@@ -321,7 +345,7 @@ describe("preparePrismaCliEnvironment", () => {
 
       await prepared.cleanup();
       await prepared.cleanup();
-      await expect(fs.access(path.dirname(certFile!))).rejects.toThrow();
+      await expect(fs.access(path.dirname(certFile!))).rejects.toThrow(/ENOENT/);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -393,7 +417,7 @@ describe("runPrismaCli", () => {
     expect(databaseUrl).toBe(strictUrl());
     expect(certFile).toMatch(/formbricks-prisma-ca-.*ca\.pem$/);
     expect(certDir).toMatch(/formbricks-prisma-ca-.*certs$/);
-    await expect(fs.access(certDir)).rejects.toThrow();
+    await expect(fs.access(certDir)).rejects.toThrow(/ENOENT/);
   });
 
   test("explains a TLS failure when the URL asked for verification", async () => {
@@ -402,8 +426,24 @@ describe("runPrismaCli", () => {
 
     await expect(
       runPrismaCli(bin, [], { cwd: dir, databaseUrl: `${base}?sslmode=verify-full`, baseEnv: {} })
-    ).rejects.toThrow();
+    ).rejects.toThrow("P1011: Error opening a TLS connection");
     expect(error).toHaveBeenCalledWith(TLS_VERIFICATION_FAILED_HINT);
+  });
+
+  test("warns before starting the CLI when sslaccept=accept_invalid_certs skips a requested check", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const bin = await stubCli(0);
+
+    await runPrismaCli(bin, [], {
+      cwd: dir,
+      databaseUrl: `${base}?sslmode=verify-full&sslaccept=accept_invalid_certs`,
+      baseEnv: {},
+    });
+    expect(warn).toHaveBeenCalledWith(TLS_VERIFICATION_SKIPPED_WARNING);
+
+    warn.mockClear();
+    await runPrismaCli(bin, [], { cwd: dir, databaseUrl: `${base}?sslmode=verify-full`, baseEnv: {} });
+    expect(warn).not.toHaveBeenCalled();
   });
 
   test.each([
@@ -413,7 +453,7 @@ describe("runPrismaCli", () => {
     const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     const bin = await stubCli(1, output);
 
-    await expect(runPrismaCli(bin, [], { cwd: dir, databaseUrl, baseEnv: {} })).rejects.toThrow();
+    await expect(runPrismaCli(bin, [], { cwd: dir, databaseUrl, baseEnv: {} })).rejects.toThrow(output);
     expect(error).not.toHaveBeenCalled();
   });
 });

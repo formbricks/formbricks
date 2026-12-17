@@ -1,4 +1,4 @@
-import type { TMcpGrantPermissions } from "./grant";
+import type { TMcpGrantAccess, TMcpGrantPermissions } from "./grant";
 import { type TMcpCategoryLevel, getMcpGrantSummary } from "./grant-editor";
 import {
   type TMcpPermission,
@@ -17,18 +17,22 @@ import {
 type TTranslate = (key: string, values?: Record<string, string>) => string;
 
 const CATEGORY_LABELS: Record<TMcpPermissionCategory, (t: TTranslate) => string> = {
+  knowledgeGraphs: (t) => t("auth.oauth.grant.categories.knowledge_graphs"),
   surveys: (t) => t("auth.oauth.grant.categories.surveys"),
   responses: (t) => t("auth.oauth.grant.categories.responses"),
   workflows: (t) => t("auth.oauth.grant.categories.workflows"),
   dashboards: (t) => t("auth.oauth.grant.categories.dashboards"),
   feedback: (t) => t("auth.oauth.grant.categories.feedback"),
   audience: (t) => t("auth.oauth.grant.categories.audience"),
+  organization: (t) => t("auth.oauth.grant.categories.organization"),
 };
 
 const PERMISSION_LABELS: Record<TMcpPermission, (t: TTranslate) => string> = {
+  knowledgeGraphs: (t) => t("auth.oauth.grant.permissions.knowledge_graphs"),
   surveys: (t) => t("auth.oauth.grant.permissions.surveys"),
   creatives: (t) => t("auth.oauth.grant.permissions.creatives"),
   surveyStyling: (t) => t("auth.oauth.grant.permissions.survey_styling"),
+  invites: (t) => t("auth.oauth.grant.permissions.invites"),
   responses: (t) => t("auth.oauth.grant.permissions.responses"),
   tags: (t) => t("auth.oauth.grant.permissions.tags"),
   workflows: (t) => t("auth.oauth.grant.permissions.workflows"),
@@ -41,6 +45,9 @@ const PERMISSION_LABELS: Record<TMcpPermission, (t: TTranslate) => string> = {
   contactAttributes: (t) => t("auth.oauth.grant.permissions.contact_attributes"),
   segments: (t) => t("auth.oauth.grant.permissions.segments"),
   actionClasses: (t) => t("auth.oauth.grant.permissions.action_classes"),
+  memberAttributes: (t) => t("auth.oauth.grant.permissions.member_attributes"),
+  accessSettings: (t) => t("auth.oauth.grant.permissions.access_settings"),
+  contactDirectories: (t) => t("auth.oauth.grant.permissions.contact_directories"),
 };
 
 const LEVEL_LABELS: Record<Exclude<TMcpCategoryLevel, "mixed">, (t: TTranslate) => string> = {
@@ -61,6 +68,18 @@ export const getMcpAccessLevelLabel = (level: Exclude<TMcpCategoryLevel, "mixed"
 /** A category's level on Authorized apps' summary: "Custom" where its permissions differ. */
 export const getMcpCategoryLevelLabel = (level: TMcpCategoryLevel, t: TTranslate): string =>
   level === "mixed" ? t("auth.oauth.grant.levels.custom") : getMcpAccessLevelLabel(level, t);
+
+/**
+ * What a permission's toggle says beside its dependency hints, where the level changes what its tools
+ * return: Invites at Read gets every invite without its link (ADR 0077).
+ */
+const PERMISSION_NOTES: Partial<Record<TMcpPermission, (t: TTranslate) => string>> = {
+  invites: (t) => t("auth.oauth.grant.permission_notes.invites"),
+};
+
+/** "Invite links are shown only with Write.", the note under a permission, or null when it has none. */
+export const getMcpPermissionNote = (permission: TMcpPermission, t: TTranslate): string | null =>
+  PERMISSION_NOTES[permission]?.(t) ?? null;
 
 /** "Needs Feedback records: Read.", the hint next to a permission that needs another one. */
 export const getMcpDependencyHint = (requirement: TMcpPermissionRequirement, t: TTranslate): string =>
@@ -84,10 +103,10 @@ export type TMcpGrantSummaryChip = {
  */
 export const getMcpGrantSummaryChips = (
   permissions: TMcpGrantPermissions,
-  { isDashboardViewer }: { isDashboardViewer: boolean },
+  options: { isDashboardViewer: boolean; access: TMcpGrantAccess },
   t: TTranslate
 ): TMcpGrantSummaryChip[] =>
-  getMcpGrantSummary(permissions, { isDashboardViewer }).map(({ category, level }) => ({
+  getMcpGrantSummary(permissions, options).map(({ category, level }) => ({
     category,
     level,
     label: `${getMcpCategoryLabel(category, t)} · ${getMcpCategoryLevelLabel(level, t)}`,

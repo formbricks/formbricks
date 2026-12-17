@@ -22,7 +22,7 @@ beforeEach(() => {
   globalThis.window.history.replaceState(null, "", `${runsPath}?step=trigger`);
 });
 
-test("keeps the new Test run when All steps clears the step before a rerender", () => {
+test("keeps the new Test run when clearing the step (an empty-canvas click) runs before a rerender", () => {
   const { result, rerender } = renderHook(useRunsViewSelection);
 
   act(() => {

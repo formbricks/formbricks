@@ -45,11 +45,21 @@ describe("pickCommonFilter", () => {
       expect(createdAt?.lte).toEqual(params.endDate);
     });
 
-    test("applies sortBy and order when provided", () => {
-      const query: Prisma.WebhookFindManyArgs = { where: {} };
-      const params = { sortBy: "createdAt", order: "desc" } as TGetFilter;
-      const result = buildCommonFilterQuery(query, params);
-      expect(result.orderBy).toEqual({ createdAt: "desc" });
+    test.each(["asc", "desc"] as const)(
+      "sorts by sortBy, then breaks ties by id in the same direction (%s)",
+      (order) => {
+        const query: Prisma.WebhookFindManyArgs = { where: {} };
+        const params = { sortBy: "updatedAt", order } as TGetFilter;
+        const result = buildCommonFilterQuery(query, params);
+        expect(result.orderBy).toEqual([{ updatedAt: order }, { id: order }]);
+      }
+    );
+
+    test("breaks ties by the model's own key when it has no id", () => {
+      const query: Prisma.WorkspaceTeamFindManyArgs = { where: {} };
+      const params = { sortBy: "createdAt", order: "asc" } as TGetFilter;
+      const result = buildCommonFilterQuery(query, params, ["workspaceId", "teamId"]);
+      expect(result.orderBy).toEqual([{ createdAt: "asc" }, { workspaceId: "asc" }, { teamId: "asc" }]);
     });
 
     test("applies limit (take) when provided", () => {

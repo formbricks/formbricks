@@ -25,7 +25,7 @@ import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
  *
  * The survey bundle (`packages/surveys`, also shipped to websites) does not report which rule fired,
  * and this editor nicety doesn't change it. The editor works the answer out itself, the way
- * `startSurvey` in `packages/surveys/src/lib/block-flow.ts` does: the same ingest contract on the
+ * `startSurvey` in `packages/surveys/src/lib/start-survey.ts` does: the same ingest contract on the
  * test values, the same seeded computed fields and reserved values, and the rules evaluated with the
  * app's own `evaluateLogic` / `performActions` (the evaluator quotas use), not a copy of them.
  *

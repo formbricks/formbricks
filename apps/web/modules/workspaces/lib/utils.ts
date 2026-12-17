@@ -19,6 +19,7 @@ import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSession } from "@/modules/auth/lib/session";
+import { workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { getDashboardViewerWorkspaceState } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils";
@@ -26,6 +27,13 @@ import { getWorkspacePermissionByUserId } from "@/modules/ee/teams/lib/roles";
 import { getTeamPermissionFlags } from "@/modules/ee/teams/utils/teams";
 import { withPlanDetailsFor } from "@/modules/organization/lib/plan-details";
 import { TWorkspaceAuth, TWorkspaceLayoutData } from "@/modules/workspaces/types/workspace-auth";
+
+/**
+ * Translates one key on demand. `getTranslate` builds a new i18next instance per call, and the auth
+ * helpers below only need it to word an error that almost never happens, so the success path skips it
+ * (ENG-7990).
+ */
+const translateOnError = async (key: string): Promise<string> => (await getTranslate())(key);
 
 /**
  * Resolves a workspace and returns the caller's authorization context for it.
@@ -45,8 +53,6 @@ export const getWorkspaceAuth = reactCache(
 );
 
 const resolveWorkspaceAuth = async (workspaceId: string): Promise<TWorkspaceAuth> => {
-  const t = await getTranslate();
-
   const [workspace, session] = await Promise.all([getWorkspace(workspaceId), getSession()]);
 
   // A missing workspace and a workspace this user may not read both 404 (ENG-3974): the page must not
@@ -56,13 +62,13 @@ const resolveWorkspaceAuth = async (workspaceId: string): Promise<TWorkspaceAuth
   }
 
   if (!session) {
-    throw new AuthenticationError(t("common.not_authenticated"));
+    throw new AuthenticationError(await translateOnError("common.not_authenticated"));
   }
 
   const organization = await getOrganization(workspace.organizationId);
 
   if (!organization) {
-    throw new ResourceNotFoundError(t("common.organization"), null);
+    throw new ResourceNotFoundError(await translateOnError("common.organization"), null);
   }
 
   const currentUserMembership = await getMembershipByUserIdOrganizationId(session.user.id, organization.id);
@@ -235,8 +241,6 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         organizationId: true,
         languages: true,
         recontactDays: true,
-        linkSurveyBranding: true,
-        inAppSurveyBranding: true,
         config: true,
         placement: true,
         clickOutsideClose: true,
@@ -244,8 +248,8 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         overlayColor: true,
         overlayOpacity: true,
         appSetupCompleted: true,
-        styling: true,
-        logo: true,
+        // The Workspace default kit's theme and logo (ADR-0067), where `TWorkspace` keeps them.
+        ...workspaceDefaultKitSelect,
         customHeadScripts: true,
         organization: {
           select: {
@@ -264,6 +268,8 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
             isAISmartToolsEnabled: true,
             whitelabel: true,
             displayTimeZone: true,
+            linkSurveyBranding: true,
+            inAppSurveyBranding: true,
             memberships: {
               where: { userId },
               select: {
@@ -294,16 +300,18 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         organizationId: data.organizationId,
         languages: data.languages,
         recontactDays: data.recontactDays,
-        linkSurveyBranding: data.linkSurveyBranding,
-        inAppSurveyBranding: data.inAppSurveyBranding,
+        // Branding is the organization's setting; `TWorkspace` carries it for the survey surfaces.
+        linkSurveyBranding: data.organization.linkSurveyBranding,
+        inAppSurveyBranding: data.organization.inAppSurveyBranding,
         config: data.config,
         placement: data.placement,
         clickOutsideClose: data.clickOutsideClose,
         overlay: data.overlay,
         overlayColor: data.overlayColor,
         overlayOpacity: data.overlayOpacity,
-        styling: data.styling,
-        logo: data.logo,
+        defaultBrandKitId: data.defaultBrandKitId,
+        styling: data.defaultBrandKit.styling,
+        logo: data.defaultBrandKit.logo,
         customHeadScripts: data.customHeadScripts,
         appSetupCompleted: data.appSetupCompleted,
       },
@@ -350,11 +358,10 @@ const resolveWorkspaceLayoutData = async (
   validateInputs([workspaceId, ZId]);
   validateInputs([userId, ZId]);
 
-  const t = await getTranslate();
   const session = await getSession();
 
   if (!session?.user) {
-    throw new AuthenticationError(t("common.not_authenticated"));
+    throw new AuthenticationError(await translateOnError("common.not_authenticated"));
   }
 
   if (session.user.id !== userId) {
@@ -363,7 +370,7 @@ const resolveWorkspaceLayoutData = async (
 
   const user = await getUser(userId);
   if (!user) {
-    throw new AuthenticationError(t("common.not_authenticated"));
+    throw new AuthenticationError(await translateOnError("common.not_authenticated"));
   }
 
   // Resolved first so the navigation gate below can name the owning organization. This is

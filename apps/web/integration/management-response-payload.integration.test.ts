@@ -4,6 +4,7 @@ import { ZResponse } from "@formbricks/database/zod/responses";
 import { ZResponse as ZV1Response } from "@formbricks/types/responses";
 import { resetDb } from "@/integration/reset-db";
 import { getResponse as getV1Response } from "@/lib/response/service";
+import { API_KEY_SURVEY_ACTOR } from "@/lib/survey/visibility/api-key";
 import {
   getResponse,
   getResponseForPipeline,
@@ -64,9 +65,21 @@ const seedResponse = async () => {
     },
     select: { id: true },
   });
+  // ADR 0079: the response came from a survey invite, whose ID neither v1 nor v2 serves.
+  const invite = await prisma.surveyInvite.create({
+    data: {
+      surveyId: survey.id,
+      workspaceId: workspace.id,
+      tokenHash: "payload-invite-hash",
+      tokenEncrypted: "encrypted",
+      source: "api",
+    },
+    select: { id: true },
+  });
   const response = await prisma.response.create({
     data: {
       surveyId: survey.id,
+      inviteId: invite.id,
       finished: true,
       data: { plan: "gold" },
       ingestFlags: INGEST_FLAGS,
@@ -114,7 +127,7 @@ describe("what the management APIs serve for a response", () => {
   test("v2 list serves exactly the keys the v2 OpenAPI schema documents", async () => {
     const { workspaceId } = await seedResponse();
 
-    const result = await getResponses([workspaceId], ZGetResponsesFilter.parse({}));
+    const result = await getResponses([workspaceId], ZGetResponsesFilter.parse({}), API_KEY_SURVEY_ACTOR);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -141,6 +154,8 @@ describe("what the management APIs serve for a response", () => {
     if (!result.ok) return;
     expect(result.data).not.toHaveProperty("ingestFlags");
     expect(result.data).not.toHaveProperty("notShown");
+    // The webhook body reads the invite from the row itself, beside this snapshot.
+    expect(result.data).not.toHaveProperty("inviteId");
   });
 
   test("v1 serves exactly its own documented keys, which never included the column", async () => {

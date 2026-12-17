@@ -7,6 +7,7 @@ import {
   type TWorkflowRunContext,
   type TWorkflowTestRequestParams,
   type TWorkflowTestRequestResult,
+  WORKFLOW_HTTP_RUN_LIMITS,
   WORKFLOW_SAMPLE_TRIGGER_SOURCE,
   ZWorkflowHttpRequestActionConfig,
   getLastTestSampleSource,
@@ -19,6 +20,7 @@ import {
   WorkflowInvalidStateError,
   toProblemResponse,
 } from "@formbricks/workflows/server";
+import { getV3SessionUserId } from "@/app/api/v3/lib/auth";
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import { problemNotFound, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
@@ -32,7 +34,8 @@ import {
 } from "@/modules/ee/workflows/lib/http-request/request";
 import { sendWorkflowHttpRequest } from "@/modules/ee/workflows/lib/http-request/send-http-request";
 import { loadWorkflowSecretValues } from "@/modules/ee/workflows/lib/secret-headers/workflow-secret-store";
-import { buildWorkflowApiContext } from "./context";
+import { buildIsSurveyHidden, buildWorkflowApiContext } from "./context";
+import { loadTestRequestResponseData } from "./test-request-response";
 
 const isHttpRequestNode = (
   node: TWorkflowDefinition["nodes"][number]
@@ -48,14 +51,16 @@ const urlHost = (url: string): string | null => {
 
 /**
  * The Variables a Test request renders with: the given test payload, else the workflow's Sample
- * payload; the given step outputs, else each other HTTP request step's expected response body.
+ * payload; the given step outputs, else each other HTTP request step's expected response body; and
+ * `response`, the response Variables when the caller may read them (loadTestRequestResponseData).
  * One query for all samples.
  */
 const loadTestContext = async (
   workflowId: string,
   definition: TWorkflowDefinition,
   stepId: string,
-  variables: TSendWorkflowTestRequestInput["variables"]
+  variables: TSendWorkflowTestRequestInput["variables"],
+  loadResponse: () => Promise<TWorkflowRunContext["response"]>
 ): Promise<TWorkflowRunContext> => {
   const otherHttpStepIds = definition.nodes
     .filter((node) => isHttpRequestNode(node) && node.id !== stepId)
@@ -64,13 +69,15 @@ const loadTestContext = async (
     ...(variables?.payload ? [] : [WORKFLOW_SAMPLE_TRIGGER_SOURCE]),
     ...(variables?.steps ? [] : otherHttpStepIds),
   ];
-  const samples =
+  const [samples, response] = await Promise.all([
     sources.length === 0
       ? []
-      : await prisma.workflowSample.findMany({
+      : prisma.workflowSample.findMany({
           where: { workflowId, source: { in: sources } },
           select: { source: true, sample: true },
-        });
+        }),
+    loadResponse(),
+  ]);
   const bySource = new Map(samples.map((sample) => [sample.source, sample.sample]));
 
   const steps: TWorkflowRunContext["steps"] = variables?.steps ?? {};
@@ -81,7 +88,7 @@ const loadTestContext = async (
     }
   }
   const payload = variables?.payload ?? bySource.get(WORKFLOW_SAMPLE_TRIGGER_SOURCE);
-  return { steps, ...(payload ? { payload } : {}) };
+  return { steps, ...(payload ? { payload } : {}), ...(response ? { response } : {}) };
 };
 
 /**
@@ -134,6 +141,7 @@ export const sendWorkflowTestRequest = async ({
   auditLog,
   params,
   input,
+  readsResponse = false,
 }: {
   authentication: TV3Authentication;
   requestId: string;
@@ -142,6 +150,12 @@ export const sendWorkflowTestRequest = async ({
   params: TWorkflowTestRequestParams;
   /** `config` is parsed here with the shared schema, whichever surface (REST or MCP) read it. */
   input: { config?: unknown; variables?: TSendWorkflowTestRequestInput["variables"] };
+  /**
+   * The caller may have a Response completed step render with the trigger survey's newest response
+   * (ADR 0089). Only the app's own "Send test request" sets it, and only a signed-in member gets it:
+   * an API key or an agent over MCP, which may hold no access to responses, never sends one out.
+   */
+  readsResponse?: boolean;
 }): Promise<Response> => {
   const limited = await applyV3OperationRateLimit({
     config: rateLimitConfigs.api.v3WorkflowTestRequests,
@@ -184,13 +198,24 @@ export const sendWorkflowTestRequest = async ({
       })),
     };
     const [context, resolveSecret] = await Promise.all([
-      loadTestContext(workflow.id, definition, params.stepId, input.variables),
+      loadTestContext(workflow.id, definition, params.stepId, input.variables, async () =>
+        readsResponse && getV3SessionUserId(authentication)
+          ? loadTestRequestResponseData(
+              { workspaceId: workflow.workspaceId, definition },
+              buildIsSurveyHidden(authentication)
+            )
+          : undefined
+      ),
       buildSecretResolver(workflow, savedNode, config.url),
     ]);
     const built = buildWorkflowHttpCall(config, context, resolveSecret);
     if (!built.ok) throw new WorkflowInvalidInputError(built.error);
 
-    const outcome = await sendWorkflowHttpRequest(built.call, { retries: 0 });
+    // One try of 10 s, whatever a run waits (ADR 0088): the panel's hint says so.
+    const outcome = await sendWorkflowHttpRequest(built.call, {
+      retries: 0,
+      timeoutMs: WORKFLOW_HTTP_RUN_LIMITS.testRequestTimeoutMs,
+    });
     const response = outcome.response
       ? summarizeWorkflowHttpResponse(outcome.response, collectSentSecretValues(built.call, built.record))
           .record

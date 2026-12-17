@@ -71,6 +71,10 @@ describe("no-code listeners with no config", () => {
       location: { href: "https://example.com/pricing" },
       scrollY: 1000,
       innerHeight: 500,
+      requestAnimationFrame: (callback: FrameRequestCallback) => {
+        callback(0);
+        return 0;
+      },
     });
     vi.stubGlobal("history", { pushState: vi.fn(), replaceState: vi.fn() });
     vi.stubGlobal("document", {

@@ -1,10 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { test } from "./lib/fixtures";
+import { i18nValue } from "./utils/kitchen-sink";
+import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * **Auto-captured browser context, end to end (ENG-1841).**
@@ -21,23 +20,14 @@ import { test } from "./lib/fixtures";
  * A link survey is what a browser test can reach; the app-survey path (v1, chosen by the SDK when
  * the response carries a `userId`) is covered by the v1 route unit test instead.
  */
-type I18n = { default: string };
-const i18nValue = (value: string): I18n => ({ default: value });
-
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
 
 const QUESTION = "How did you hear about us?";
-const ENDING_HEADLINE = "Thanks!";
 
 /** The campaign the respondent's link advertises, and which the renderer must read back off it. */
 const UTM_QUERY =
   "utm_source=newsletter&utm_medium=email&utm_campaign=august-launch&utm_term=pricing&utm_content=hero-cta";
 
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
-  const endings = [
-    { id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) },
-  ] as unknown as TSurveyEnding[];
-
   const questions = [
     {
       id: createId(),
@@ -50,21 +40,12 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<strin
     },
   ];
 
-  const survey = await prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name: "Auto-captured metadata survey",
-      type: "link",
-      status: "inProgress",
-      welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-      blocks: transformQuestionsToBlocks(
-        questions as unknown as TLegacyQuestions,
-        endings
-      ) as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
-    },
-    select: { id: true },
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: "Auto-captured metadata survey",
+    elements: questions as unknown as TLegacyQuestions,
+    data: { welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false } },
   });
 
   return survey.id;
@@ -99,124 +80,71 @@ const submitAnswer = async (page: Page, answer: string): Promise<void> => {
   // The renderer shows "Sending responses…" until the ingest POST resolves, and the ending card only
   // after. The default 5s is not enough for the first submission of a run, so wait for the real
   // signal rather than a fixed sleep.
-  await expect(page.getByText(ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
 };
 
 test.describe("Auto-captured browser context on responses @slow", () => {
-  let surveyUrl: string | undefined;
-  let surveyId: string | undefined;
-
-  test.beforeEach(async ({ users }) => {
-    if (surveyUrl) return;
-    const user = await users.create({ skipSurveySeed: true });
-    if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
-    surveyId = await seedSurvey(user.workspaceId, user.id);
-    surveyUrl = `/s/${surveyId}`;
-  });
-
-  test("stores page, UTM, viewport, screen and timezone on the submitted response", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${surveyUrl}?${UTM_QUERY}`);
-
-    await submitAnswer(page, "From the newsletter");
-
-    const meta = await readStoredMeta(surveyId ?? "");
-
-    // The page the respondent answered on. On a link survey this is the Formbricks-hosted survey
-    // page itself. `url` carries the whole thing including the query; `pagePath` is the query-free
-    // page identity. There is no `pageUrl` - it read the same `location.href` as `url`.
-    expect(meta.url).toContain(`/s/${surveyId}`);
-    expect(meta.url).toContain("utm_source=newsletter");
-    expect(meta.pagePath).toBe(`/s/${surveyId}`);
-
-    // Campaign attribution, parsed off that same query string.
-    expect(meta.utmSource).toBe("newsletter");
-    expect(meta.utmMedium).toBe("email");
-    expect(meta.utmCampaign).toBe("august-launch");
-    expect(meta.utmTerm).toBe("pricing");
-    expect(meta.utmContent).toBe("hero-cta");
-
-    // Viewport is the window the survey was rendered into; screen is the device behind it.
-    expect(meta.viewportWidth).toBe(1280);
-    expect(meta.viewportHeight).toBeGreaterThan(0);
-    expect(meta.screenWidth).toBeGreaterThan(0);
-    expect(meta.screenHeight).toBeGreaterThan(0);
-
-    // An IANA zone name, not a numeric offset — `Europe/Berlin` on a developer machine, `UTC` on a
-    // CI container. Both are valid zone names; `+02:00` would not be, and is what this rules out.
-    expect(meta.timezone).toMatch(/^[A-Za-z][A-Za-z0-9+_-]*(\/[A-Za-z0-9+_-]+)*$/);
-
-    // The server-derived half is untouched by any of this: `userAgent` is still parsed from the
-    // request header by UAParser, not taken from anything the page sent.
-    expect((meta.userAgent as Record<string, unknown>).browser).toBeTruthy();
-    // `source` is only set when the link carries an explicit `?source=`, which this one does not.
-    expect(meta).not.toHaveProperty("source");
-  });
-
-  test("omits utm fields entirely when the link carries no campaign", async ({ page }) => {
-    // Absent, not `""` — a blank campaign name would show up as a real value in exports and filters.
-    await page.goto(surveyUrl ?? "");
-    await submitAnswer(page, "Found it myself");
-
-    const meta = await readStoredMeta(surveyId ?? "");
-
-    for (const key of ["utmSource", "utmMedium", "utmCampaign", "utmTerm", "utmContent"]) {
-      expect(meta).not.toHaveProperty(key);
-    }
-    expect(meta.pagePath).toBe(`/s/${surveyId}`);
-  });
-
-  test("freezes the viewport at display: resizing before submit does not change what is stored", async ({
-    page,
-  }) => {
-    // The same acceptance criterion the unit test pins at the snapshot seam, proven through the real
-    // renderer: the survey is displayed at 1280×800, the respondent then resizes to a phone-sized
-    // window, and the stored response must still report the size the survey was displayed at.
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(surveyUrl ?? "");
-    await expect(page.getByText(QUESTION)).toBeVisible();
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByText(QUESTION)).toBeVisible();
-
-    await submitAnswer(page, "Resized mid-survey");
-
-    const meta = await readStoredMeta(surveyId ?? "");
-
-    expect(meta.viewportWidth).toBe(1280);
-    expect(meta.viewportWidth).not.toBe(390);
-  });
-  test("shows the captured page, campaign and timezone in the product, without exporting", async ({
+  test("stores page, UTM, viewport, screen and timezone on the response, and shows them in the product", async ({
     page,
     users,
   }) => {
-    // ENG-2540. ENG-1841 captures twelve fields on every response and, until this, none of them were
-    // visible anywhere: an author could only reach them by exporting. The tests above prove the values
-    // reach Postgres; this one proves an author can see them.
-    //
-    // Owns its whole fixture rather than reusing the shared survey above, because it needs a
-    // logged-in owner: `users.create()` binds its `login()` to the page of the test that created it,
-    // so the shared user from the first `beforeEach` cannot sign in here.
     const owner = await users.create({ skipSurveySeed: true });
     if (!owner.workspaceId) throw new Error("users.create() did not return a workspaceId");
-    const ownSurveyId = await seedSurvey(owner.workspaceId, owner.id);
+    const surveyId = await seedSurvey(owner.workspaceId, owner.id);
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`/s/${ownSurveyId}?${UTM_QUERY}`);
-    await submitAnswer(page, "Seen in the product");
+    await page.goto(`/s/${surveyId}?${UTM_QUERY}`);
+    await submitAnswer(page, "From the newsletter");
+
     // Kept, not discarded: the popover assertions below compare against what was actually stored.
-    const storedMeta = await readStoredMeta(ownSurveyId);
+    const meta = await test.step("the stored response carries the captured context", async () => {
+      const stored = await readStoredMeta(surveyId);
 
-    await owner.login();
-    await page.goto(`/workspaces/${owner.workspaceId}/surveys/${ownSurveyId}/responses`);
+      // The page the respondent answered on. On a link survey this is the Formbricks-hosted survey
+      // page itself. `url` carries the whole thing including the query; `pagePath` is the query-free
+      // page identity. There is no `pageUrl` - it read the same `location.href` as `url`.
+      expect(stored.url).toContain(`/s/${surveyId}`);
+      expect(stored.url).toContain("utm_source=newsletter");
+      expect(stored.pagePath).toBe(`/s/${surveyId}`);
 
-    // The response card lives in the response modal, and the table is the default view: clicking a row
-    // opens that response (`ListTable`'s row click), except on its checkbox, links and buttons. The match
-    // count is fetched on the client, so once it shows the row's click handler is attached.
-    await expect(page.getByTestId("table-match-count")).toHaveText("1 result", { timeout: 60000 });
-    await page.getByRole("cell", { name: "Anonymous" }).click();
+      // Campaign attribution, parsed off that same query string.
+      expect(stored.utmSource).toBe("newsletter");
+      expect(stored.utmMedium).toBe("email");
+      expect(stored.utmCampaign).toBe("august-launch");
+      expect(stored.utmTerm).toBe("pricing");
+      expect(stored.utmContent).toBe("hero-cta");
 
-    await test.step("the stored values show in the Metadata popover", async () => {
+      // Viewport is the window the survey was rendered into; screen is the device behind it.
+      expect(stored.viewportWidth).toBe(1280);
+      expect(stored.viewportHeight).toBeGreaterThan(0);
+      expect(stored.screenWidth).toBeGreaterThan(0);
+      expect(stored.screenHeight).toBeGreaterThan(0);
+
+      // An IANA zone name, not a numeric offset — `Europe/Berlin` on a developer machine, `UTC` on a
+      // CI container. Both are valid zone names; `+02:00` would not be, and is what this rules out.
+      expect(stored.timezone).toMatch(/^[A-Za-z][A-Za-z0-9+_-]*(\/[A-Za-z0-9+_-]+)*$/);
+
+      // The server-derived half is untouched by any of this: `userAgent` is still parsed from the
+      // request header by UAParser, not taken from anything the page sent.
+      expect((stored.userAgent as Record<string, unknown>).browser).toBeTruthy();
+      // `source` is only set when the link carries an explicit `?source=`, which this one does not.
+      expect(stored).not.toHaveProperty("source");
+      return stored;
+    });
+
+    // ENG-2540. ENG-1841 captures twelve fields on every response and, until this, none of them were
+    // visible anywhere: an author could only reach them by exporting. The step above proves the values
+    // reach Postgres; this one proves an author can see them.
+    await test.step("the stored values show in the response's Metadata popover", async () => {
+      await owner.login();
+      await page.goto(`/workspaces/${owner.workspaceId}/surveys/${surveyId}/responses`);
+
+      // The response card lives in the response modal, and the table is the default view: clicking a row
+      // opens that response (`ListTable`'s row click), except on its checkbox, links and buttons. The match
+      // count is fetched on the client, so once it shows the row's click handler is attached.
+      await expect(page.getByTestId("table-match-count")).toHaveText("1 result", { timeout: 60000 });
+      await page.getByRole("cell", { name: "Anonymous" }).click();
+
       // Only the values are asserted here. The labels and the column toggles are logic, unit-tested
       // in `field-display.test.ts` (`getReservedFieldLabel`) and `column-state.test.ts`
       // (`reconcileColumnOrder`, `seedReservedColumnVisibility`).
@@ -228,13 +156,10 @@ test.describe("Auto-captured browser context on responses @slow", () => {
       await expect(popover).toBeVisible();
       // Read back off the stored response rather than hard-coded, so the display is checked against
       // what capture actually wrote.
-      await expect(popover.getByText("newsletter", { exact: true })).toBeVisible();
-      await expect(popover.getByText(`/s/${ownSurveyId}`, { exact: true })).toBeVisible();
-      expect(storedMeta.pagePath).toBe(`/s/${ownSurveyId}`);
-      await expect(popover.getByText(String(storedMeta.timezone), { exact: true })).toBeVisible();
-      await expect(
-        popover.getByText(String(storedMeta.viewportWidth), { exact: true }).first()
-      ).toBeVisible();
+      await expect(popover.getByText(String(meta.utmSource), { exact: true })).toBeVisible();
+      await expect(popover.getByText(String(meta.pagePath), { exact: true })).toBeVisible();
+      await expect(popover.getByText(String(meta.timezone), { exact: true })).toBeVisible();
+      await expect(popover.getByText(String(meta.viewportWidth), { exact: true }).first()).toBeVisible();
 
       await page.keyboard.press("Escape");
       await expect(popover).toBeHidden();

@@ -8,6 +8,7 @@ import {
   JOBS_QUEUE_NAME,
   type TDedicatedJobsQueueName,
   type TJobsQueueName,
+  WORKFLOW_RUNS_QUEUE_NAME,
 } from "@/src/constants";
 import type { JobHandlerOverrides } from "@/src/contracts";
 import { processJob } from "@/src/processors/registry";
@@ -24,6 +25,26 @@ const DEFAULT_WORKER_COUNT = 1;
  */
 const DEDICATED_WORKER_CONCURRENCY = 1;
 
+/**
+ * Jobs one process works on at once on `workflow-runs` when the host passes no setting (ADR 0087). Runs
+ * mostly wait on the network, so a slot costs little CPU; each one does hold database connections.
+ */
+const DEFAULT_WORKFLOW_RUNS_CONCURRENCY = 5;
+
+/** The queues served by one worker of their own: each dedicated queue and `workflow-runs`. */
+type TSingleWorkerQueueName = TDedicatedJobsQueueName | typeof WORKFLOW_RUNS_QUEUE_NAME;
+
+/** How many jobs the one worker of each such queue runs at once. */
+const getSingleWorkerQueueConcurrency = (
+  workflowRunsConcurrency: number
+): Readonly<Record<TSingleWorkerQueueName, number>> =>
+  ({
+    ...Object.fromEntries(
+      DEDICATED_JOBS_QUEUE_NAMES.map((queueName) => [queueName, DEDICATED_WORKER_CONCURRENCY])
+    ),
+    [WORKFLOW_RUNS_QUEUE_NAME]: workflowRunsConcurrency,
+  }) as Record<TSingleWorkerQueueName, number>;
+
 export interface JobsRuntimeOptions {
   redisUrl: string;
   /** The embedding HTTP server owns shutdown when false. */
@@ -31,6 +52,13 @@ export interface JobsRuntimeOptions {
   prefix?: string;
   concurrency?: number;
   workerCount?: number;
+  /** Jobs this process works on at once on the `workflow-runs` queue, outside `concurrency`/`workerCount`. */
+  workflowRunsConcurrency?: number;
+  /**
+   * The host's "this process has been told to stop" signal (the embedding HTTP server starts draining
+   * before it closes the runtime). Handlers see it, or the runtime's own close, as `isStopping()`.
+   */
+  isStopping?: () => boolean;
   jobHandlerOverrides?: JobHandlerOverrides;
 }
 
@@ -43,6 +71,8 @@ export interface JobsRuntimeHandle {
   workers: Worker[];
   /** One worker per dedicated queue, sized independently of `workerCount` and `concurrency`. */
   dedicatedWorkers: Readonly<Record<TDedicatedJobsQueueName, Worker>>;
+  /** The worker on `workflow-runs`, running `workflowRunsConcurrency` jobs at once. */
+  workflowRunsWorker: Worker;
   close: () => Promise<void>;
 }
 
@@ -99,10 +129,16 @@ export const startJobsRuntime = async ({
   prefix = JOBS_PREFIX,
   concurrency = DEFAULT_WORKER_CONCURRENCY,
   workerCount = DEFAULT_WORKER_COUNT,
+  workflowRunsConcurrency = DEFAULT_WORKFLOW_RUNS_CONCURRENCY,
+  isStopping: isHostStopping,
   jobHandlerOverrides,
 }: JobsRuntimeOptions): Promise<JobsRuntimeHandle> => {
   const resolvedConcurrency = getPositiveInteger(concurrency, "BullMQ worker concurrency");
   const resolvedWorkerCount = getPositiveInteger(workerCount, "BullMQ worker count");
+  const resolvedWorkflowRunsConcurrency = getPositiveInteger(
+    workflowRunsConcurrency,
+    "Workflow runs worker concurrency"
+  );
   const producerConnection = createProducerConnection({
     redisUrl,
     connectionName: "formbricks-jobs-runtime-producer",
@@ -111,8 +147,12 @@ export const startJobsRuntime = async ({
   let queues: Readonly<Record<TJobsQueueName, Queue>> | undefined;
   const workerConnections: { connection: IORedis; connectionName: string }[] = [];
   const workers: Worker[] = [];
-  const dedicatedWorkers: Partial<Record<TDedicatedJobsQueueName, Worker>> = {};
+  const queueConcurrency = getSingleWorkerQueueConcurrency(resolvedWorkflowRunsConcurrency);
+  const singleWorkerQueueNames = Object.keys(queueConcurrency) as TSingleWorkerQueueName[];
+  // Partial only while starting: a startup that throws midway leaves some unset for `closeRuntime`.
+  const queueWorkers: Partial<Record<TSingleWorkerQueueName, Worker>> = {};
   let closeRuntimePromise: Promise<void> | undefined;
+  const isStopping = (): boolean => closeRuntimePromise !== undefined || isHostStopping?.() === true;
 
   const closeRuntime = async (): Promise<void> => {
     closeRuntimePromise ??= (async () => {
@@ -141,8 +181,8 @@ export const startJobsRuntime = async ({
 
       await Promise.all([
         ...workers.map((worker, index) => closeWorkerSafely(worker, JOBS_QUEUE_NAME, index + 1)),
-        ...DEDICATED_JOBS_QUEUE_NAMES.flatMap((queueName) => {
-          const worker = dedicatedWorkers[queueName];
+        ...singleWorkerQueueNames.flatMap((queueName) => {
+          const worker = queueWorkers[queueName];
           return worker ? [closeWorkerSafely(worker, queueName, 1)] : [];
         }),
       ]);
@@ -201,10 +241,19 @@ export const startJobsRuntime = async ({
       connectionName: `formbricks-jobs-runtime-${connectionName}`,
     });
     workerConnections.push({ connection, connectionName });
-    const worker = new Worker(
+    const worker: Worker = new Worker(
       queueName,
-      async (job: Job) => {
-        await processJob(job, jobHandlerOverrides);
+      async (job: Job, token?: string) => {
+        await processJob(job, {
+          handlerOverrides: jobHandlerOverrides,
+          token,
+          isStopping,
+          // A stopping process that hands a job back must not pick it up again: pause without waiting
+          // for its other active jobs, which hand theirs back at their own next step.
+          onHandOver: async () => {
+            await worker.pause(true);
+          },
+        });
       },
       {
         connection,
@@ -227,23 +276,16 @@ export const startJobsRuntime = async ({
       );
     }
 
-    for (const queueName of DEDICATED_JOBS_QUEUE_NAMES) {
-      dedicatedWorkers[queueName] = startWorker(
-        queueName,
-        1,
-        DEDICATED_WORKER_CONCURRENCY,
-        `${queueName}-worker`
-      );
+    for (const queueName of singleWorkerQueueNames) {
+      queueWorkers[queueName] = startWorker(queueName, 1, queueConcurrency[queueName], `${queueName}-worker`);
     }
-
-    // Every dedicated queue name was just assigned a worker above; the Partial only covers a startup
-    // that throws midway, which `closeRuntime` has to clean up.
-    const startedDedicatedWorkers = dedicatedWorkers as Record<TDedicatedJobsQueueName, Worker>;
+    // Every such queue was just given its worker.
+    const startedQueueWorkers = queueWorkers as Record<TSingleWorkerQueueName, Worker>;
 
     await Promise.all([
       ...Object.values(queues).map((queue) => queue.waitUntilReady()),
       ...workers.map((worker) => worker.waitUntilReady()),
-      ...Object.values(startedDedicatedWorkers).map((worker) => worker.waitUntilReady()),
+      ...Object.values(startedQueueWorkers).map((worker) => worker.waitUntilReady()),
     ]);
 
     if (manageSignals) {
@@ -258,6 +300,7 @@ export const startJobsRuntime = async ({
         prefix,
         workerConcurrency: resolvedConcurrency,
         workerCount: resolvedWorkerCount,
+        workflowRunsConcurrency: resolvedWorkflowRunsConcurrency,
       },
       "BullMQ runtime started"
     );
@@ -266,7 +309,10 @@ export const startJobsRuntime = async ({
       queue: queues[JOBS_QUEUE_NAME],
       queues,
       workers,
-      dedicatedWorkers: startedDedicatedWorkers,
+      dedicatedWorkers: Object.fromEntries(
+        DEDICATED_JOBS_QUEUE_NAMES.map((queueName) => [queueName, startedQueueWorkers[queueName]])
+      ) as Record<TDedicatedJobsQueueName, Worker>,
+      workflowRunsWorker: startedQueueWorkers[WORKFLOW_RUNS_QUEUE_NAME],
       close: closeRuntime,
     };
   } catch (error) {

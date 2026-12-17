@@ -284,6 +284,7 @@ const ImportReviewPane = ({
               triggersChoice={importer.triggersChoice}
               onTriggersChoiceChange={importer.selectTriggersChoice}
               conflict={importer.conflict}
+              refusalSurvey={importer.refusalSurvey}
               isSheet={importer.report?.source.kind === "excel_export"}
             />
           ) : undefined
@@ -374,7 +375,7 @@ export const ImportSurveyForm = ({
           <AlertTitle>{t("common.error")}</AlertTitle>
           <AlertDescription>
             {errorMessage}
-            <ImportFieldProblems problems={importer.invalidParams ?? []} />
+            <ImportFieldProblems problems={importer.invalidParams ?? []} survey={importer.refusalSurvey} />
           </AlertDescription>
         </Alert>
       ) : null}

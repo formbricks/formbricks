@@ -3,8 +3,10 @@ import { listReadableFields } from "@formbricks/types/embedded-data-resolver";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import { MAX_RESPONSE_TTC } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { LINK_SURVEY_SYSTEM_PARAM_KEYS } from "@formbricks/types/surveys/validation";
+import { TTC_TOTAL_KEY } from "@/lib/response/utils";
 import { localizeSurveyString } from "./label-resolution";
 import {
   type TV3ResponseAnswer,
@@ -141,9 +143,6 @@ const indexChoices = (element: TSurveyElement, lookupKey: string): TV3ChoiceInde
 
 const MAX_DURATION_SECONDS = MAX_RESPONSE_TTC / 1000;
 
-/** The whole-response bucket the server keeps in `ttc` alongside real element ids. */
-const TTC_TOTAL_BUCKET = "_total";
-
 /**
  * Milliseconds to seconds, clamped into the range the contract publishes.
  *
@@ -185,7 +184,7 @@ export const sumV3DurationSeconds = (ttc: TResponseTtc | undefined): number | un
   let counted = false;
 
   for (const [key, milliseconds] of Object.entries(ttc)) {
-    if (key === TTC_TOTAL_BUCKET) continue;
+    if (key === TTC_TOTAL_KEY) continue;
 
     const seconds = toDurationSeconds(milliseconds);
     if (seconds === undefined) continue;
@@ -291,7 +290,7 @@ const rankOf = (rank?: number): { rank?: number } => (rank === undefined ? {} : 
 
 /** The sub-field ids and their placeholder configs, in the fixed storage order for each type. */
 const compositeFields = (element: TSurveyElement): readonly string[] =>
-  element.type === "address" ? V3_ADDRESS_FIELD_IDS : V3_CONTACT_INFO_FIELD_IDS;
+  element.type === TSurveyElementTypeEnum.Address ? V3_ADDRESS_FIELD_IDS : V3_CONTACT_INFO_FIELD_IDS;
 
 type Serialized = { answer: TV3ResponseAnswer } | { reason: TV3ResponseUnresolvedEntry["reason"] };
 
@@ -417,7 +416,7 @@ const serializeChoices = (
 ): Serialized => {
   const mismatch = { reason: "valueShapeMismatch" as const };
 
-  if (element.type === "multipleChoiceSingle") {
+  if (element.type === TSurveyElementTypeEnum.MultipleChoiceSingle) {
     if (typeof raw !== "string") return mismatch;
 
     return {
@@ -431,7 +430,7 @@ const serializeChoices = (
 
   if (!isStringArray(raw)) return mismatch;
 
-  if (element.type === "ranking") {
+  if (element.type === TSurveyElementTypeEnum.Ranking) {
     return {
       answer: {
         ...base,
@@ -459,7 +458,7 @@ const serializeTextAnswer = (
   if (typeof raw !== "string") return { reason: "valueShapeMismatch" };
 
   switch (element.type) {
-    case "openText": {
+    case TSurveyElementTypeEnum.OpenText: {
       // Always a string, `inputType: number` included — the contract says so and the renderer agrees.
       return {
         answer: {
@@ -471,26 +470,26 @@ const serializeTextAnswer = (
       };
     }
 
-    case "consent": {
+    case TSurveyElementTypeEnum.Consent: {
       return { answer: { ...base, elementType: "consent", valueBoolean: raw === "accepted", rawValue: raw } };
     }
 
-    case "cta": {
+    case TSurveyElementTypeEnum.CTA: {
       // Legacy rows also hold `"dismissed"`, which is a real skip and reads as `false`.
       return { answer: { ...base, elementType: "cta", valueBoolean: raw === "clicked", rawValue: raw } };
     }
 
-    case "cal": {
+    case TSurveyElementTypeEnum.Cal: {
       return { answer: { ...base, elementType: "cal", booked: raw === "booked", rawValue: raw } };
     }
 
-    case "date": {
+    case TSurveyElementTypeEnum.Date: {
       // Verbatim. Rows written by older clients carry the element's display format rather than an
       // ISO day, and reformatting one without knowing which it is would move the date.
       return { answer: { ...base, elementType: "date", valueDate: raw } };
     }
 
-    case "signature": {
+    case TSurveyElementTypeEnum.Signature: {
       // One URL string, unlike `fileUpload`'s array (ADR 0023). Verbatim and relative, as stored.
       return { answer: { ...base, elementType: "signature", imageUrl: raw } };
     }
@@ -509,15 +508,15 @@ const serializeNumberAnswer = (
   if (typeof raw !== "number") return { reason: "valueShapeMismatch" };
 
   switch (element.type) {
-    case "nps": {
+    case TSurveyElementTypeEnum.NPS: {
       // Hardcoded because `ZSurveyNPSElement` declares neither `range` nor `scale`: NPS is 0-10 by
       // definition. Falling back to the base element's `range` would be wrong — its union omits 0.
       return { answer: { ...base, elementType: "nps", valueNumber: raw, range: { min: 0, max: 10 } } };
     }
 
-    case "rating":
-    case "csat":
-    case "ces": {
+    case TSurveyElementTypeEnum.Rating:
+    case TSurveyElementTypeEnum.CSAT:
+    case TSurveyElementTypeEnum.CES: {
       return {
         answer: {
           ...base,
@@ -551,36 +550,36 @@ const serializeOne = (
   const mismatch = { reason: "valueShapeMismatch" as const };
 
   switch (element.type) {
-    case "openText":
-    case "consent":
-    case "cta":
-    case "cal":
-    case "date":
-    case "signature":
+    case TSurveyElementTypeEnum.OpenText:
+    case TSurveyElementTypeEnum.Consent:
+    case TSurveyElementTypeEnum.CTA:
+    case TSurveyElementTypeEnum.Cal:
+    case TSurveyElementTypeEnum.Date:
+    case TSurveyElementTypeEnum.Signature:
       return serializeTextAnswer(element, raw, base);
 
-    case "nps":
-    case "rating":
-    case "csat":
-    case "ces":
+    case TSurveyElementTypeEnum.NPS:
+    case TSurveyElementTypeEnum.Rating:
+    case TSurveyElementTypeEnum.CSAT:
+    case TSurveyElementTypeEnum.CES:
       return serializeNumberAnswer(element, raw, base);
 
-    case "fileUpload": {
+    case TSurveyElementTypeEnum.FileUpload: {
       if (!isStringArray(raw)) return mismatch;
       return { answer: { ...base, elementType: "fileUpload", fileUrls: raw, fileCount: raw.length } };
     }
 
-    case "address":
-    case "contactInfo":
+    case TSurveyElementTypeEnum.Address:
+    case TSurveyElementTypeEnum.ContactInfo:
       return serializeComposite(element, raw, base, lookupKey);
 
-    case "matrix":
+    case TSurveyElementTypeEnum.Matrix:
       return serializeMatrix(element, raw, base, lookupKey);
 
-    case "multipleChoiceSingle":
-    case "multipleChoiceMulti":
-    case "pictureSelection":
-    case "ranking":
+    case TSurveyElementTypeEnum.MultipleChoiceSingle:
+    case TSurveyElementTypeEnum.MultipleChoiceMulti:
+    case TSurveyElementTypeEnum.PictureSelection:
+    case TSurveyElementTypeEnum.Ranking:
       return serializeChoices(element, raw, base, choiceIndex);
 
     default:

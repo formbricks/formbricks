@@ -33,7 +33,7 @@ icon: "tags"
     var t=document.createElement("script");
     t.type="text/javascript";
     t.async=!0;
-    t.src=appUrl+"/js/formbricks.umd.cjs";
+    t.src=appUrl+"/js/sdk/web.umd.cjs";
     t.onload=function(){
         window.formbricks && window.formbricks.setup({
             workspaceId: workspaceId,
@@ -45,6 +45,12 @@ icon: "tags"
 }();
 </script>
 ```
+
+<Note>
+  `/js/sdk/web.umd.cjs` is served by Formbricks 6.3 and later. On an older self-hosted instance, load
+  `/js/formbricks.umd.cjs` instead. If your site's `script-src` lists file paths, allow `/js/sdk/` too:
+  see [Content Security Policy](/surveys/website-app-surveys/framework-guides#content-security-policy).
+</Note>
 
 ![Add GTM Custom HTML tag](/images/surveys/website-app-surveys/google-tag-manager/create-a-tag.webp)
 
@@ -72,12 +78,15 @@ The SDK pushes its own lifecycle events to `window.dataLayer`, so you can trigge
 | Event                           | Fires when                                                                | Payload                              |
 | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------ |
 | `formbricks_setup_successful`   | `setup()` finished — the SDK is ready                                     | `{ workspaceId }`                    |
+| `formbricks_setup_failed`       | `setup()` ran but did not set the SDK up (see below)                      | `{ reason }`                         |
 | `formbricks_action_tracked`     | An action was tracked (code or no-code)                                   | `{ action }`                         |
 | `formbricks_survey_shown`       | A survey became visible (once per appearance)                             | `{ surveyId }`                       |
 | `formbricks_response_submitted` | The first answer is stored (`finished: false`) and again when it completes | `{ surveyId, responseId?, finished }` |
 | `formbricks_survey_closed`      | The survey was dismissed or finished (once per appearance)                | `{ surveyId }`                       |
 
 `formbricks_survey_shown` reports what the respondent saw, so every appearance is paired with a `formbricks_survey_closed`. The Displays number in your Formbricks dashboard counts what reached the server instead, so it can be lower if the network dropped — worth knowing before you reconcile a GTM-side count against the dashboard.
+
+`formbricks_setup_failed` tells a tag why a `setup()` call left the SDK not set up: `reason` is `error_state` (an earlier failed setup holds for 10 minutes), `missing_field` or `invalid_input` (the setup call is wrong), `forbidden` (check the workspace ID and app URL), `network_error`, or `unknown`. A setup call that comes while the SDK is already set up sends nothing. When the SDK has saved data from an earlier visit, a `network_error` is retried every 60 seconds, and a later success sends `formbricks_setup_successful`. Sent by `/js/sdk/web.umd.cjs` (Formbricks 6.3 and later), not by the older `/js/formbricks.umd.cjs`.
 
 The push happens through the standard `window.dataLayer = window.dataLayer || []` idiom, so it survives load order: events emitted before GTM loads are still in the array when GTM drains it.
 
@@ -115,7 +124,7 @@ For the JavaScript equivalent of these events, see [Lifecycle Events](/surveys/w
 Identify users to enable targeting and attributes. Learn more about [user identification](/surveys/website-app-surveys/user-identification).
 
 <Note>
-  User identification is part of the Formbricks [Enterprise Edition](/self-hosting/advanced/license). 
+  User identification is part of [Pro](/platform/cloud-billing) on Formbricks Cloud and the Pro [license](/self-hosting/advanced/license) on a self-hosted instance.
 </Note>
 
 <Steps>
@@ -255,7 +264,7 @@ window.dataLayer.push({
 
 <Steps>
   <Step title="Declare the fields on the survey">
-    In the Formbricks editor, add a **Hidden Field** for every key you intend to push. A key no survey
+    In the Formbricks editor, add a **Passed-in Field** for every key you intend to push. A key no survey
     declares is dropped and logged, never stored.
   </Step>
 
@@ -321,7 +330,7 @@ if (window.formbricks) {
 - Check timing - Formbricks must be initialized first. Trigger on `formbricks_setup_successful` rather than polling for the global
 
 **Embedded Data not on the response?**
-- Confirm the survey declares a **Hidden Field** with exactly that name
+- Confirm the survey declares a **Passed-in Field** with exactly that name
 - Add `?formbricksDebug=true` to the URL: every `setEmbeddedData` call prints the keys it set and what the bag now holds
 - Remember the bag is snapshotted when the survey is displayed, so a value pushed after that lands on the next response
 

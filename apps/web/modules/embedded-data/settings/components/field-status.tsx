@@ -1,12 +1,21 @@
 "use client";
 
 import { CheckIcon, ClockIcon, EyeOffIcon, type LucideIcon, ScissorsIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import type { TEmbeddedDataSource } from "@formbricks/types/embedded-data";
-import type { TReservedFieldPrivacy } from "@formbricks/types/embedded-data-resolver";
+import type {
+  TReservedFieldCapturedWhen,
+  TReservedFieldPrivacy,
+} from "@formbricks/types/embedded-data-resolver";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import type { TAutoCapturedAvailability } from "../lib/auto-captured-fields";
-import { SOURCE_ICONS, getAvailabilityLabel, getPrivacyLabel, getSourceLabel } from "../lib/field-labels";
+import {
+  SOURCE_ICONS,
+  getAvailabilityLabel,
+  getCapturedWhenLabel,
+  getPrivacyLabel,
+  getSourceLabel,
+} from "../lib/field-labels";
 
 /**
  * The Embedded Data tables' status cells: a glyph and a tooltip where a sentence used to sit.
@@ -39,19 +48,33 @@ import { SOURCE_ICONS, getAvailabilityLabel, getPrivacyLabel, getSourceLabel } f
 export const StatusIcon = ({
   icon: Icon,
   label,
+  title,
   iconClassName = "size-4",
-}: Readonly<{ icon: LucideIcon; label: string; iconClassName?: string }>) => (
-  <TooltipProvider delayDuration={0}>
+}: Readonly<{
+  icon: LucideIcon;
+  label: string;
+  /** A heading above `label` in the tooltip, for a label that is a sentence or two. */
+  title?: string;
+  iconClassName?: string;
+}>) => (
+  <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={label}
+          aria-label={title ?? label}
           className="-m-1 inline-flex w-fit items-center justify-center rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden">
           <Icon className={`${iconClassName} shrink-0`} aria-hidden="true" />
         </button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      {title ? (
+        <TooltipContent className="max-w-96">
+          <span className="block font-semibold">{title}</span>
+          {label}
+        </TooltipContent>
+      ) : (
+        <TooltipContent>{label}</TooltipContent>
+      )}
     </Tooltip>
   </TooltipProvider>
 );
@@ -82,6 +105,49 @@ export const FieldPrivacyIcon = ({ privacy }: Readonly<{ privacy: TReservedField
   const { t } = useTranslation();
 
   return <StatusIcon icon={PRIVACY_ICONS[privacy]} label={getPrivacyLabel(privacy, t)} />;
+};
+
+/** A parameter or SDK call inside a "Captured when" label, kept on one line as the exact text to use. */
+const CODE_TOKEN = <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs whitespace-nowrap" />;
+
+/**
+ * What has to be true for an auto-captured field to carry a value, in words rather than a glyph: the
+ * answer is a condition ("Link or page URL has ?source="), and no icon says that without a hover.
+ *
+ * A URL parameter is set as one unbreakable code token, so `?utm_campaign=` never wraps after the `?`
+ * and reads as the exact text to put on the link.
+ */
+export const FieldCapturedWhen = ({
+  capturedWhen,
+}: Readonly<{ capturedWhen: TReservedFieldCapturedWhen }>) => {
+  const { t } = useTranslation();
+
+  if (capturedWhen.kind === "urlParam") {
+    return (
+      <Trans
+        i18nKey="workspace.embedded_data.captured_url_param"
+        values={{ param: `?${capturedWhen.param}=` }}
+        components={{ code: CODE_TOKEN }}
+      />
+    );
+  }
+
+  // Latitude and longitude read exactly like country, so a self-hoster sees the same two routes: pass
+  // the value yourself, or put Cloudflare or CloudFront in front. One sentence, one translation.
+  if (capturedWhen.kind === "hostOrCdnCountry" || capturedWhen.kind === "hostOrCdnLocation") {
+    return (
+      <Trans
+        i18nKey="workspace.embedded_data.captured_host_or_cdn_country"
+        values={{
+          param: capturedWhen.kind === "hostOrCdnCountry" ? "?country=" : "?latitude=&longitude=",
+          sdkCall: "setEmbeddedData",
+        }}
+        components={{ code: CODE_TOKEN }}
+      />
+    );
+  }
+
+  return <>{getCapturedWhenLabel(capturedWhen, t)}</>;
 };
 
 /**

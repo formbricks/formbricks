@@ -7,7 +7,7 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import {
   type TEmbeddedData,
   type TEmbeddedDataDefaultValue,
-  ZEmbeddedData,
+  getEmbeddedDataRowIssues,
 } from "@formbricks/types/embedded-data";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { assertNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
@@ -81,14 +81,12 @@ const asSharedField = (row: TEmbeddedData): TSharedEmbeddedData => row as TShare
  * step, and the one that drifts is the one nobody reads.
  *
  * The issue message is forwarded verbatim: the editor renders it, and "Key is reserved" is more use
- * than "invalid input".
+ * than "invalid input". `storedKey` is the key an existing row already holds: an update keeps it
+ * even if it has since become reserved (see `getEmbeddedDataRowIssues`).
  */
-const assertValidRow = (candidate: unknown): void => {
-  const parsed = ZEmbeddedData.safeParse(candidate);
-  if (parsed.success) return;
-
-  const [issue] = parsed.error.issues;
-  throw new InvalidInputError(issue.message);
+const assertValidRow = (candidate: unknown, storedKey: string | null = null): void => {
+  const [issue] = getEmbeddedDataRowIssues(candidate, storedKey);
+  if (issue) throw new InvalidInputError(issue.message);
 };
 
 /**
@@ -325,7 +323,7 @@ export const updateSharedEmbeddedData = async (
     defaultValue: patch.defaultValue === undefined ? existing.defaultValue : patch.defaultValue,
     locked: patch.locked ?? existing.locked,
   });
-  assertValidRow(merged);
+  assertValidRow(merged, existing.key);
 
   if (merged.dataType !== existing.dataType && !options.acknowledgeExistingResponses) {
     await assertNoResponsesUnderField(id, workspaceId, options.resolveVisibleSurveyWhere);

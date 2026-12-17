@@ -1,7 +1,6 @@
 "use client";
 
 import { useAtomValue, useSetAtom } from "jotai";
-import { ExternalLinkIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { TWorkflowDefinition, TWorkflowNode, TWorkflowResource } from "@formbricks/workflows";
@@ -148,21 +147,14 @@ export const WorkflowNodeConfigPanel = ({ isEditable }: Readonly<WorkflowNodeCon
           </h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {registryEntry.docsUrl ? (
-            <a
-              href={registryEntry.docsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800">
-              {t("common.docs")}
-              <ExternalLinkIcon className="size-3" aria-hidden />
-            </a>
-          ) : null}
           {/* In the panel it collapses, as in the main navigation (review point 5). */}
           <WorkflowPanelCollapseButton side="right" onCollapse={collapsePanel} />
         </div>
       </header>
-      <div className="scroll-bar min-h-0 flex-1 overflow-y-auto">
+      {/* `relative` makes this scroller the containing block of every absolutely positioned element in a
+          step's form (an `sr-only` label or radio, a Radix form input). Without it they resolve against
+          the page, sit at their place far down the form, and make the whole page scroll (seen three times). */}
+      <div className="scroll-bar relative min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-3 px-3 pt-3 pb-4">
           {blockedReason && <WorkflowAlert variant="info">{blockedReason}</WorkflowAlert>}
           {ConfigForm ? (

@@ -1,135 +1,98 @@
-import { prisma } from "@formbricks/database";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { readAttributeValue } from "@/modules/ee/contacts/lib/attribute-storage";
+import {
+  ContactDirectoryMissingError,
+  type TWorkspaceContactDirectory,
+} from "@/modules/ee/contacts/lib/contact-directory";
+import {
+  type TDirectoryContactWriteRefusal,
+  createDirectoryContact,
+} from "@/modules/ee/contacts/lib/directory-contact-writes";
 import { TContactCreateRequest, TContactResponse } from "@/modules/ee/contacts/types/contact";
 
+/** A refusal of the shared create, in the error shapes this route has always answered with. */
+const toApiError = (refusal: TDirectoryContactWriteRefusal): ApiErrorResponseV2 => {
+  switch (refusal.reason) {
+    case "identity_required":
+      return {
+        type: "bad_request",
+        details: [{ field: "attributes", issue: `${refusal.key} attribute is required` }],
+      };
+    case "value_taken":
+      return {
+        type: "conflict",
+        details: [{ field: refusal.key, issue: `contact with this ${refusal.key} already exists` }],
+      };
+    case "unknown_keys":
+      return {
+        type: "bad_request",
+        details: [{ field: "attributes", issue: `attribute keys not found: ${refusal.keys.join(", ")}. ` }],
+      };
+    case "invalid_values":
+      return {
+        type: "bad_request",
+        details: refusal.issues.map(({ key, message }) => ({ field: `attributes.${key}`, issue: message })),
+      };
+    case "contact_not_found":
+    case "stale":
+      return { type: "internal_server_error", details: [{ field: "contact", issue: refusal.reason }] };
+  }
+};
+
+/**
+ * Creates a contact in `directory`, from the request's workspace, under the rules every contact create
+ * shares (`createDirectoryContact`): the directory's matching key (`email` or `userId`) is required and,
+ * like the other of the two keys when given, must not belong to another contact of the directory; every
+ * key must exist. Values are all text here, so each is stored in its key's columns where it converts.
+ */
 export const createContact = async (
-  contactData: TContactCreateRequest
+  contactData: TContactCreateRequest,
+  directory: TWorkspaceContactDirectory
 ): Promise<Result<TContactResponse, ApiErrorResponseV2>> => {
   const { workspaceId, attributes } = contactData;
 
   try {
-    const emailValue = attributes.email;
-    if (!emailValue) {
-      return err({
-        type: "bad_request",
-        details: [{ field: "attributes", issue: "email attribute is required" }],
-      });
-    }
-
-    // Extract userId if present
-    const userId = attributes.userId;
-
-    // Check for existing contact with same email
-    const existingContactByEmail = await prisma.contact.findFirst({
-      where: {
-        workspaceId,
-        attributes: {
-          some: {
-            attributeKey: { key: "email" },
-            value: emailValue,
-          },
-        },
-      },
-    });
-
-    if (existingContactByEmail) {
-      return err({
-        type: "conflict",
-        details: [{ field: "email", issue: "contact with this email already exists" }],
-      });
-    }
-
-    // Check for existing contact with same userId (if provided)
-    if (userId) {
-      const existingContactByUserId = await prisma.contact.findFirst({
-        where: {
-          workspaceId,
-          attributes: {
-            some: {
-              attributeKey: { key: "userId" },
-              value: userId,
+    const result = await createDirectoryContact({
+      directory,
+      workspaceId,
+      attributes,
+      mode: "lenient",
+      read: (tx, contactId) =>
+        tx.contact.findUniqueOrThrow({
+          where: { id: contactId },
+          select: {
+            id: true,
+            createdAt: true,
+            attributes: {
+              select: {
+                value: true,
+                valueNumber: true,
+                valueDate: true,
+                attributeKey: { select: { key: true, dataType: true } },
+              },
             },
           },
-        },
-      });
-
-      if (existingContactByUserId) {
-        return err({
-          type: "conflict",
-          details: [{ field: "userId", issue: "contact with this userId already exists" }],
-        });
-      }
-    }
-
-    // Get all attribute keys that need to exist
-    const attributeKeys = Object.keys(attributes);
-
-    // Check which attribute keys exist in the workspace
-    const existingAttributeKeys = await prisma.contactAttributeKey.findMany({
-      where: {
-        workspaceId,
-        key: { in: attributeKeys },
-      },
+        }),
     });
-
-    const existingKeySet = new Set(existingAttributeKeys.map((key) => key.key));
-
-    // Identify missing attribute keys
-    const missingKeys = attributeKeys.filter((key) => !existingKeySet.has(key));
-
-    // If any keys are missing, return an error
-    if (missingKeys.length > 0) {
-      return err({
-        type: "bad_request",
-        details: [{ field: "attributes", issue: `attribute keys not found: ${missingKeys.join(", ")}. ` }],
-      });
-    }
-
-    const attributeData = Object.entries(attributes).map(([key, value]) => {
-      const attributeKey = existingAttributeKeys.find((ak) => ak.key === key)!;
-      return {
-        attributeKeyId: attributeKey.id,
-        value,
-      };
-    });
-
-    const result = await prisma.contact.create({
-      data: {
-        workspaceId,
-        attributes: {
-          createMany: {
-            data: attributeData,
-          },
-        },
-      },
-      select: {
-        id: true,
-        createdAt: true,
-        attributes: {
-          include: {
-            attributeKey: true,
-          },
-        },
-      },
-    });
+    if (!result.ok) return err(toApiError(result.refusal));
 
     // Format the response with flattened attributes, resolving from typed columns
     const flattenedAttributes: Record<string, string> = {};
-    result.attributes.forEach((attr) => {
+    result.data.attributes.forEach((attr) => {
       flattenedAttributes[attr.attributeKey.key] = readAttributeValue(attr, attr.attributeKey.dataType);
     });
 
-    const response: TContactResponse = {
-      id: result.id,
-      createdAt: result.createdAt,
+    return ok({
+      id: result.data.id,
+      createdAt: result.data.createdAt,
       workspaceId,
       attributes: flattenedAttributes,
-    };
-
-    return ok(response);
+    });
   } catch (error) {
+    if (error instanceof ContactDirectoryMissingError) {
+      return err({ type: "forbidden", details: [{ field: "workspaceId", issue: error.message }] });
+    }
     return err({
       type: "internal_server_error",
       details: [

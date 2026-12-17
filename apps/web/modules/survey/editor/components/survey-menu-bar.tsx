@@ -1,15 +1,22 @@
 "use client";
 
-import { ArrowLeftIcon, SettingsIcon, UsersIcon } from "lucide-react";
+import { SettingsIcon, UsersIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import type { z } from "zod";
-import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import formbricks from "@formbricks/js";
 import { TSegment } from "@formbricks/types/segment";
 import {
+  getDateFormatLockViolations,
   getPublishedLockViolations,
   parsePublishedLockErrorMessage,
 } from "@formbricks/types/surveys/published-lock";
@@ -18,8 +25,8 @@ import {
   TSurveyEditorTabs,
   TSurveyStatus,
   TSurveyVisibility,
-  ZSurvey,
 } from "@formbricks/types/surveys/types";
+import { cn } from "@/lib/cn";
 import { removeLocalStorage } from "@/lib/localStorage";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import type { TSurveyAccess } from "@/lib/survey/visibility/access";
@@ -28,19 +35,18 @@ import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import type { TCustomCssValidationStatus } from "@/modules/custom-css/components/lib/validation";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { createSegment } from "@/modules/ee/contacts/segments/lib/api-client";
-import { describeCodeIssueAtPath, describeLockRefusal } from "@/modules/survey/editor/lib/code-messages";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
+import { describeLockRefusal } from "@/modules/survey/editor/lib/code-messages";
 import {
   getSurveyToAutosave,
   isCustomCssBlockingManualSave,
 } from "@/modules/survey/editor/lib/custom-css-autosave";
-import { toFlowTabMessage } from "@/modules/survey/editor/lib/flow-error-message";
-import { getInvalidSurveyTargets, isFlowTabIssue } from "@/modules/survey/editor/lib/invalid-survey-targets";
-import { getLogicDestinationErrorMessage } from "@/modules/survey/editor/lib/logic-destination-error";
-import { describeMissingLabelIssue } from "@/modules/survey/editor/lib/missing-label-message";
 import { withPageDates } from "@/modules/survey/editor/lib/survey-dates";
-import { buildSurveySavePayload } from "@/modules/survey/editor/lib/survey-save-payload";
+import {
+  buildDraftSurveyToPersist,
+  buildSurveySavePayload,
+} from "@/modules/survey/editor/lib/survey-save-payload";
 import { hasUnsavedSurveyChanges, isJustSavedBypassValid } from "@/modules/survey/editor/lib/unsaved-changes";
-import { scrollElementCardIntoView } from "@/modules/survey/editor/lib/utils";
 import { TSurveyDraft } from "@/modules/survey/editor/types/survey";
 import { ActivateDialog } from "@/modules/survey/visibility/components/activate-dialog";
 import { CollaborateModal } from "@/modules/survey/visibility/components/collaborate-modal";
@@ -55,7 +61,9 @@ import { type TSurveyVisibilityUiGate, showVisibilityControls } from "@/modules/
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
-import { Input } from "@/modules/ui/components/input";
+import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
+import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { saveSurvey, saveSurveyDraft } from "../lib/api-client";
 import { type TAutoSaveFailure } from "../lib/auto-save-badge";
 import { createAutoSaveInFlight } from "../lib/auto-save-in-flight";
@@ -65,7 +73,7 @@ import {
   isSaveBlockedBySharedSegmentEdit,
   withSavedSharedSegment,
 } from "../lib/shared-segment-edit";
-import { describeElementIssue, isMissingRequiredTrigger, isSurveyValid } from "../lib/validation";
+import { type TEditorIssue, collectEditorIssues, getCustomCssIssue } from "../lib/validation-issues";
 import { AutoSaveIndicator } from "./auto-save-indicator";
 
 interface SurveyMenuBarProps {
@@ -75,15 +83,25 @@ interface SurveyMenuBarProps {
   setLocalSurvey: Dispatch<SetStateAction<TSurvey>>;
   activeId: TSurveyEditorTabs;
   setActiveId: React.Dispatch<React.SetStateAction<TSurveyEditorTabs>>;
-  setInvalidElements: React.Dispatch<React.SetStateAction<string[] | null>>;
-  setHasTriggerError: React.Dispatch<React.SetStateAction<boolean>>;
+  /** What stopped a save or publish: the editor lists it and marks the cards that carry it. */
+  onIssuesFound: (issues: TEditorIssue[], targetStatus: TSurveyStatus) => void;
+  /** A save or publish went ahead, so nothing is in the way any more. */
+  onIssuesCleared: () => void;
+  /** A save or publish that failed for a reason outside the survey's content; `null` clears it. */
+  /** `isRefusal`: the server answered with its own reason, which then reads as the whole message. */
+  onSystemError: (message: string | null, isRefusal?: boolean) => void;
+  /** How many errors the survey has after a refused save or publish; Activate is disabled while there are any. */
+  errorCount: number;
+  /** The red badge listing them, shown between the auto-save badge and the Save button. */
+  errorBadge: ReactNode;
+  /** Activate, Save or Save & Close was clicked while disabled by errors: the editor opens the list. */
+  onBlockedClick: () => void;
   workspace: TWorkspaceWithoutCustomCss;
   responseCount: number;
   finishedResponseCount: number;
   selectedLanguageCode: string;
   isCxMode: boolean;
   locale: string;
-  setIsCautionDialogOpen: (open: boolean) => void;
   isStorageConfigured: boolean;
   /**
    * ENG-3395: the restricted-surveys gate — the server-side flags, with the controls turned off for
@@ -102,6 +120,17 @@ interface SurveyMenuBarProps {
   /** A change was stored (in effect or pending): the editor refreshes what it shows from the server. */
   onVisibilityChanged: () => void;
   onVisibilityNotEnabled: () => void;
+  /**
+   * A manual save or a publish is in flight. Its response replaces the editor's survey with the copy the
+   * request carried, so an editor surface that writes a whole survey (the translations upload) must wait
+   * for it; `true` until the response has landed.
+   */
+  onWritePendingChange?: (pending: boolean) => void;
+  /**
+   * A manual save stored the survey it returns. The editor's `survey` prop only follows once the
+   * refresh the save starts has landed, so a check that needs the stored survey reads this first.
+   */
+  onManualSave: (savedSurvey: TSurvey) => void;
   /** Why this user can see the survey; `null` while the gate is off. */
   surveyAccess: TSurveyAccess | null;
   /** The author's display name; `null` when the survey has no owner or the gate is off. */
@@ -129,27 +158,55 @@ interface SurveyMenuBarProps {
 const isAnsweredRefusal = (error: unknown): error is V3ApiError =>
   error instanceof V3ApiError && error.status !== 0;
 
+/**
+ * Wraps a button that errors have switched off: the tooltip says why, and only shows while blocked. The button
+ * itself uses aria-disabled, not disabled, because a disabled button takes no hover or click, and both are needed.
+ */
+const ErrorBlockedTooltip = ({
+  blocked,
+  message,
+  children,
+}: {
+  readonly blocked: boolean;
+  readonly message: string;
+  readonly children: ReactNode;
+}) => (
+  <TooltipProvider>
+    <Tooltip open={blocked ? undefined : false}>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <InfoTooltipContent side="bottom" align="end">
+        {message}
+      </InfoTooltipContent>
+    </Tooltip>
+  </TooltipProvider>
+);
+
 export const SurveyMenuBar = ({
   localSurvey,
   survey,
   setLocalSurvey,
   activeId,
   setActiveId,
-  setInvalidElements,
-  setHasTriggerError,
+  onIssuesFound,
+  onIssuesCleared,
+  onSystemError,
+  errorCount,
+  errorBadge,
+  onBlockedClick,
   workspace,
   responseCount,
   finishedResponseCount,
   selectedLanguageCode,
   isCxMode,
   locale,
-  setIsCautionDialogOpen,
-  isStorageConfigured = true,
+  isStorageConfigured,
   visibilityGate,
   effectiveVisibility,
   isVisibilityRefreshing,
   onVisibilityChanged,
   onVisibilityNotEnabled,
+  onWritePendingChange,
+  onManualSave,
   surveyAccess,
   ownerName,
   customCssValidationStatus = "empty",
@@ -158,6 +215,8 @@ export const SurveyMenuBar = ({
 }: Readonly<SurveyMenuBarProps>) => {
   const workspaceBasePath = `/workspaces/${workspace.id}`;
   const { t } = useTranslation();
+  // ADR 0069: a save of a published survey carries the option texts the editor unlocked.
+  const { unlockedOptionTexts } = useOptionTextUnlocks();
   const router = useRouter();
   const [audiencePrompt, setAudiencePrompt] = useState(true);
   const [isConfirmDialogOpen, setConfirmDialogOpen] = useState(false);
@@ -232,11 +291,19 @@ export const SurveyMenuBar = ({
     isSurveySavingRef.current = isSurveySaving;
   }, [isSurveySaving]);
 
+  // A translations upload writes a whole survey on Apply; a save already in flight would replace that
+  // survey with the copy its request carried. Publish/schedule overwrite the editor the same way, so the
+  // gate holds for every write the bar starts.
+  useEffect(() => {
+    onWritePendingChange?.(isSurveySaving || isSurveyPublishing);
+  }, [isSurveySaving, isSurveyPublishing, onWritePendingChange]);
+
   // Reset the successfully saved flag when survey prop updates (page refresh complete)
   useEffect(() => {
     if (isSuccessfullySavedRef.current) {
       isSuccessfullySavedRef.current = false;
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new survey prop is the trigger that clears the flag
   }, [survey]);
 
   // An autosave sets the flag above without producing the `survey` prop that clears it, so a later
@@ -268,6 +335,7 @@ export const SurveyMenuBar = ({
 
       if (hasUnsavedSurveyChanges(localSurvey, [survey, lastSavedSurveyRef.current])) {
         e.preventDefault();
+        // oxlint-disable-next-line typescript/no-deprecated -- legacy Chromium shows no unload dialog without returnValue
         return (e.returnValue = warningText);
       }
     };
@@ -284,33 +352,44 @@ export const SurveyMenuBar = ({
   };
 
   /**
-   * A missing trigger used to disable Save / Save & Close / Publish outright, which left the user
-   * with a greyed-out button and no reason for it (ENG-2581). The buttons now stay clickable and the
-   * click reports the problem: the trigger-required toast, plus the Survey Trigger card marked
-   * invalid on the Settings tab, where it can be fixed. The rule itself is unchanged and still
-   * enforced server-side.
+   * Whether the survey can be saved at `targetStatus`. When it cannot, the editor lists everything in the
+   * way, not just the first problem: a missing trigger (ENG-2581), Custom CSS errors, the schema's
+   * objections, and the survey-level rules. The server still enforces all of it.
    */
-  const blockOnMissingTrigger = (targetStatus: TSurveyStatus): boolean => {
-    if (!isMissingRequiredTrigger(localSurvey, targetStatus, isOpenedByCreative)) return false;
+  const checkSurvey = (targetStatus: TSurveyStatus): boolean => {
+    const found = collectEditorIssues(
+      {
+        survey: localSurvey,
+        selectedLanguageCode,
+        finishedResponseCount,
+        targetStatus,
+        isOpenedByCreative,
+        isCustomCssBlocking: isCustomCssBlockingManualSave(customCssValidationStatus),
+        locale,
+        // ADR 0069: an unlocked option text the server would refuse is marked on its input before the save.
+        publishedLock: { storedSurvey: survey, unlockedOptionTexts },
+      },
+      t
+    );
 
-    toast.error(t("workspace.surveys.edit.please_set_a_survey_trigger"));
-    setHasTriggerError(true);
-    setActiveId("settings");
+    if (found.length > 0) {
+      onIssuesFound(found, targetStatus);
+      return false;
+    }
+
+    onIssuesCleared();
     return true;
   };
 
-  // The server re-validates Custom CSS on every save and keeps the previous revision when it fails,
-  // so this only spares the author a round trip and points them at the errors.
-  const blockOnInvalidCustomCss = (): boolean => {
-    if (!isCustomCssBlockingManualSave(customCssValidationStatus)) return false;
-
-    toast.error(t("workspace.custom_css.fix_errors_before_saving"));
-    setActiveId("styling");
-    return true;
-  };
+  // The wording for a failure that is not about the survey's content, picked by whether the browser says
+  // it is online.
+  const getSystemErrorMessage = (): string =>
+    typeof navigator !== "undefined" && !navigator.onLine
+      ? t("workspace.surveys.edit.issue_offline")
+      : t("workspace.surveys.edit.issue_try_again");
 
   // ENG-6957: the survey save leaves a shared segment as stored, so a save now would drop the targeting
-  // card's unsaved filters while reporting success. They are saved with the card's "Save changes".
+  // card's unsaved filters while reporting success. They are saved with the card's "Save".
   const blockOnUnsavedSharedSegmentEdit = (): boolean => {
     if (!isSaveBlockedBySharedSegmentEdit(localSurvey, sharedSegmentEdit)) return false;
 
@@ -328,7 +407,7 @@ export const SurveyMenuBar = ({
     draftPrimaryLabel = t("workspace.surveys.edit.save_and_close");
   }
 
-  /**
+  /*
    * **What every payload below sends for Embedded Data (ENG-2628).**
    *
    * `localSurvey.embeddedFields` is the editor's Embedded Data state — the Variables and Hidden
@@ -350,13 +429,6 @@ export const SurveyMenuBar = ({
    * normalizes all three away before comparing (`editor/lib/unsaved-changes.ts`). Without that
    * normalization a `isDeepEqual` fails on the key count alone and the auto-save never stops.
    */
-  const getDraftSurveyToPersist = (draftSurvey: TSurvey, segment: TSegment | null): TSurveyDraft => ({
-    ...draftSurvey,
-    closeOn: draftSurvey.publishOn ? null : draftSurvey.closeOn,
-    publishOn: null,
-    segment,
-    status: "draft",
-  });
 
   const handleBack = () => {
     if (hasUnsavedSurveyChanges(localSurvey, [survey, lastSavedSurveyRef.current])) {
@@ -390,134 +462,12 @@ export const SurveyMenuBar = ({
   };
 
   const handleSegmentUpdate = async (): Promise<TSegment | null> => {
-    if (localSurvey.segment && localSurvey.segment.id === "temp") {
+    if (localSurvey.segment?.id === "temp") {
       const segment = await handleTemporarySegment();
       return segment ?? null;
     }
 
     return localSurvey.segment;
-  };
-
-  /** A language-code issue names the languages and opens their tab; any other points at the Flow tab. */
-  const reportCustomIssue = (firstError: z.core.$ZodIssueCustom) => {
-    const params = firstError.params ?? ({} as { invalidLanguageCodes: string[] });
-    if (params.invalidLanguageCodes?.length) {
-      const invalidLanguageLabels = params.invalidLanguageCodes.map(
-        (invalidLanguage: string) => getLanguageLabel(invalidLanguage, locale) ?? invalidLanguage
-      );
-
-      const messageSplit = firstError.message.split("-fLang-")[0];
-
-      toast.error(`${messageSplit} ${invalidLanguageLabels.join(", ")}`);
-      setActiveId("language");
-    } else {
-      toast.error(toFlowTabMessage(firstError.message, t("workspace.surveys.edit.flow.tab")), {
-        className: "w-fit max-w-md!",
-      });
-    }
-  };
-
-  /** Tells the author what the first validation issue is, and opens the tab that holds it. */
-  const reportFirstIssue = (firstError: z.core.$ZodIssue) => {
-    // A show condition still missing its value: the schema's own message is technical English, so
-    // say where to look instead, and open the tab that holds the Survey Trigger card.
-    if (firstError.path[0] === "showConditions") {
-      toast.error(t("workspace.surveys.edit.show_conditions.invalid"));
-      setActiveId("settings");
-      return;
-    }
-
-    // The schema can only say "Block name is required"; it has no idea which block. Name it,
-    // so the message matches the card that just turned red.
-    if (firstError.path[0] === "blocks" && firstError.path[2] === "name") {
-      toast.error(
-        t("workspace.surveys.edit.block_name_required_for", {
-          blockNumber: (firstError.path[1] as number) + 1,
-        })
-      );
-      return;
-    }
-
-    const logicDestinationMessage = getLogicDestinationErrorMessage(firstError, localSurvey.blocks, t);
-    if (logicDestinationMessage) {
-      toast.error(logicDestinationMessage, { className: "w-fit max-w-md!" });
-      return;
-    }
-
-    const codeMessage = describeCodeIssueAtPath(
-      localSurvey,
-      firstError.path.filter((part): part is string | number => typeof part !== "symbol"),
-      t
-    );
-    if (codeMessage) {
-      toast.error(codeMessage, { className: "w-fit max-w-md!" });
-      setActiveId("elements");
-      return;
-    }
-
-    // A label missing in the default language or a translation: the schema's message is English for
-    // API callers, so word it in the editor's language instead (ENG-2621).
-    const missingLabel = describeMissingLabelIssue(firstError, t, locale);
-    if (missingLabel) {
-      toast.error(missingLabel.message, { className: "w-fit max-w-md!" });
-      if (missingLabel.hasLanguageList) setActiveId("language");
-      return;
-    }
-
-    if (firstError.code === "custom") {
-      reportCustomIssue(firstError);
-      return;
-    }
-
-    // Anything else reaches here with a raw Zod default ("Invalid input", "Invalid input: expected
-    // string, received undefined") that names no field. The issue path does, so build the message from it.
-    const elementIssue = describeElementIssue(firstError, t, locale);
-
-    if (elementIssue) {
-      toast.error(elementIssue.message, { className: "w-fit max-w-md!" });
-      if (elementIssue.languageCode && elementIssue.languageCode !== "default") {
-        setActiveId("language");
-      }
-      return;
-    }
-
-    toast.error(toFlowTabMessage(firstError.message, t("workspace.surveys.edit.flow.tab")));
-  };
-
-  const validateSurveyWithZod = (): boolean => {
-    const localSurveyValidation = ZSurvey.safeParse(withPageDates(localSurvey));
-    if (!localSurveyValidation.success) {
-      const issues = localSurveyValidation.error.issues;
-      const { invalidIds: newInvalidIds, firstInvalidScrollId } = getInvalidSurveyTargets(
-        localSurvey,
-        issues
-      );
-
-      if (newInvalidIds.length > 0) {
-        // This pass's flags first, in issue order: the Flow tab opens the first flagged rule, which
-        // is the one the toast below names.
-        setInvalidElements((prev) => [
-          ...newInvalidIds,
-          ...(prev ?? []).filter((id) => !newInvalidIds.includes(id)),
-        ]);
-      }
-
-      if (firstInvalidScrollId) {
-        scrollElementCardIntoView(firstInvalidScrollId, "start");
-      }
-
-      const firstError = issues[0];
-
-      // Rules and fallbacks live on the Flow tab (ENG-6929): open it, so the flagged row is on screen.
-      if (isFlowTabIssue(firstError.path)) {
-        setActiveId("flow");
-      }
-
-      reportFirstIssue(firstError);
-      return false;
-    }
-
-    return true;
   };
 
   // Interval-based auto-save for draft surveys (every 10 seconds)
@@ -563,7 +513,7 @@ export const SurveyMenuBar = ({
 
         // The server deletes a private segment when a survey switches from app to link, so the
         // working copy has to take that back. Skipping it is not a cosmetic loss: the stale id
-        // goes back out on the next save, `assertSurveySegmentBelongsToWorkspace` throws
+        // goes back out on the next save, `checkAppSurveySegment` throws
         // `ResourceNotFoundError`, and the catch below swallows it — so this block never runs
         // again and the editor cannot be saved or published until the page is reloaded.
         //
@@ -650,25 +600,30 @@ export const SurveyMenuBar = ({
   };
 
   // ENG-6783: the server refused an edit to a locked field; say why, with its details.
-  const toastSaveRefusal = (errorMessage: string) => {
+  const describeSaveRefusal = (errorMessage: string): string => {
     const lockDetails = parsePublishedLockErrorMessage(errorMessage);
-    if (lockDetails === null) {
-      toast.error(errorMessage);
-      return;
-    }
+    if (lockDetails === null) return errorMessage;
     // The same comparison the server made, rendered with the editor's translated explanations; the server's
     // own sentence (English, with internal IDs) is the fallback when this one finds nothing.
-    const violations = getPublishedLockViolations(survey, localSurvey);
-    toast.error(
-      t("workspace.surveys.edit.published_survey_locked", {
-        details: violations.length > 0 ? describeLockRefusal(violations, localSurvey, t) : lockDetails,
-      })
-    );
+    const violations = [
+      ...getPublishedLockViolations(survey, localSurvey, { unlockedOptionTexts }),
+      // ENG-3944: the order of a date question is locked by responses, not by the status.
+      ...(responseCount > 0 ? getDateFormatLockViolations(survey, localSurvey) : []),
+    ];
+    return t("workspace.surveys.edit.published_survey_locked", {
+      details: violations.length > 0 ? describeLockRefusal(violations, localSurvey, t) : lockDetails,
+    });
   };
 
   const handleSurveySaveDraft = async (): Promise<boolean> => {
-    if (blockOnInvalidCustomCss()) return false;
+    // A draft is not checked against the schema, but the server keeps the previous Custom CSS when the draft's
+    // fails, so say so up front.
+    if (isCustomCssBlockingManualSave(customCssValidationStatus)) {
+      onIssuesFound([getCustomCssIssue(t)], "draft");
+      return false;
+    }
     if (blockOnUnsavedSharedSegmentEdit()) return false;
+    onSystemError(null);
 
     setIsSurveySaving(true);
     await waitOutAutoSave();
@@ -677,11 +632,12 @@ export const SurveyMenuBar = ({
     try {
       const segment = await handleSegmentUpdate();
       clearSurveyLocalStorage();
-      const savedSurvey = await saveSurveyDraft(getDraftSurveyToPersist(localSurvey, segment));
+      const savedSurvey = await saveSurveyDraft(buildDraftSurveyToPersist(localSurvey, segment));
 
       setIsSurveySaving(false);
       setLocalSurvey(savedSurvey);
       lastSavedSurveyRef.current = structuredClone(savedSurvey);
+      onManualSave(savedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
       isSuccessfullySavedRef.current = true;
       if (saveAttemptOrder.settle(attempt)) setAutoSaveFailure(null);
@@ -691,7 +647,7 @@ export const SurveyMenuBar = ({
       setIsSurveySaving(false);
       // Recorded so an older tick that lands afterwards cannot report this draft as saved.
       saveAttemptOrder.settle(attempt);
-      toast.error(describeSaveFailure(e, t("workspace.surveys.edit.error_saving_changes")));
+      onSystemError(describeSaveFailure(e, getSystemErrorMessage()), isAnsweredRefusal(e));
       return false;
     } finally {
       isSurveySavingRef.current = false;
@@ -700,28 +656,15 @@ export const SurveyMenuBar = ({
 
   const handleSurveySave = async (): Promise<boolean> => {
     // Ahead of the spinner: a click that cannot go through should report why, not appear to work.
-    if (blockOnMissingTrigger(localSurvey.status)) return false;
-    if (blockOnInvalidCustomCss()) return false;
+    if (!checkSurvey(localSurvey.status)) return false;
     if (blockOnUnsavedSharedSegmentEdit()) return false;
 
     setIsSurveySaving(true);
     // Begun only once the request is about to go out: a save stopped by validation never raced anything.
     let attempt: number | undefined;
 
-    const isSurveyValidatedWithZod = validateSurveyWithZod();
-
-    if (!isSurveyValidatedWithZod) {
-      setIsSurveySaving(false);
-      return false;
-    }
-
     try {
-      const isSurveyValidResult = isSurveyValid(localSurvey, selectedLanguageCode, t, finishedResponseCount);
-      if (!isSurveyValidResult) {
-        setIsSurveySaving(false);
-        return false;
-      }
-
+      // A copy without draft flags or legacy questions; the editor's survey is not mutated.
       const surveyToSave = buildSurveySavePayload(localSurvey);
 
       await waitOutAutoSave();
@@ -731,12 +674,14 @@ export const SurveyMenuBar = ({
       // isSecondPublish is a transient save flag, not part of the survey — strip it so it
       // doesn't linger in editor state and get echoed back on the next update.
       const { isSecondPublish: _isSecondPublish, ...updatedSurvey } = await saveSurvey(
-        withPageDates({ ...surveyToSave, segment })
+        withPageDates({ ...surveyToSave, segment }),
+        unlockedOptionTexts
       );
 
       setIsSurveySaving(false);
       setLocalSurvey(updatedSurvey);
       lastSavedSurveyRef.current = structuredClone(updatedSurvey);
+      onManualSave(updatedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
       // Set flag to prevent beforeunload warning while the route re-renders
       isSuccessfullySavedRef.current = true;
@@ -749,7 +694,10 @@ export const SurveyMenuBar = ({
     } catch (e) {
       setIsSurveySaving(false);
       if (attempt !== undefined) saveAttemptOrder.settle(attempt);
-      toastSaveRefusal(describeSaveFailure(e, t("workspace.surveys.edit.error_saving_changes")));
+      onSystemError(
+        describeSaveRefusal(describeSaveFailure(e, getSystemErrorMessage())),
+        isAnsweredRefusal(e)
+      );
       return false;
     } finally {
       isSurveySavingRef.current = false;
@@ -759,56 +707,47 @@ export const SurveyMenuBar = ({
   const handleSaveAndGoBack = async () => {
     const isSurveySaved =
       localSurvey.status === "draft" ? await handleSurveySaveDraft() : await handleSurveySave();
-    if (isSurveySaved) {
-      // Navigate explicitly rather than router.back(): the editor is often reached without an
-      // in-app history entry behind it (new tab, pasted/bookmarked URL, hard reload), and back()
-      // silently no-ops there — the survey saves but the editor never closes. The publish path
-      // already navigates to the summary this way.
-      //
-      // Both branches navigate, but not to the same place, because the two callers arrive here from
-      // different pages. The "Save & Close" button renders only for a non-draft, and its editor is
-      // reached from the summary. A draft gets here only through the unsaved-changes dialog, opened
-      // by the back arrow, and its editor is reached from the survey list — the list deliberately
-      // never links a draft to /summary (see `linkHref` in `survey/list/components/survey-card.tsx`),
-      // since a draft has no responses to summarise. So a draft closes to the list.
-      router.push(
-        localSurvey.status === "draft"
-          ? `${workspaceBasePath}/surveys`
-          : `${workspaceBasePath}/surveys/${localSurvey.id}/summary`
-      );
+    if (!isSurveySaved) {
+      // The error shows in the bar behind the dialog; close the dialog (edits stay) so the author can reach it.
+      setConfirmDialogOpen(false);
+      return;
     }
+    // Navigate explicitly rather than router.back(): the editor is often reached without an
+    // in-app history entry behind it (new tab, pasted/bookmarked URL, hard reload), and back()
+    // silently no-ops there — the survey saves but the editor never closes. The publish path
+    // already navigates to the summary this way.
+    //
+    // Both branches navigate, but not to the same place, because the two callers arrive here from
+    // different pages. The "Save & Close" button renders only for a non-draft, and its editor is
+    // reached from the summary. A draft gets here only through the unsaved-changes dialog, opened
+    // by the back arrow, and its editor is reached from the survey list — the list deliberately
+    // never links a draft to /summary (see `linkHref` in `survey/list/components/survey-card.tsx`),
+    // since a draft has no responses to summarise. So a draft closes to the list.
+    router.push(
+      localSurvey.status === "draft"
+        ? `${workspaceBasePath}/surveys`
+        : `${workspaceBasePath}/surveys/${localSurvey.id}/summary`
+    );
   };
 
   const handleSurveyPublish = async () => {
-    if (blockOnMissingTrigger("inProgress")) return;
-    if (blockOnInvalidCustomCss()) return;
+    if (!checkSurvey("inProgress")) return;
     if (blockOnUnsavedSharedSegmentEdit()) return;
 
     isSurveyPublishingRef.current = true;
     setIsSurveyPublishing(true);
 
-    const isSurveyValidatedWithZod = validateSurveyWithZod();
-
-    if (!isSurveyValidatedWithZod) {
-      isSurveyPublishingRef.current = false;
-      setIsSurveyPublishing(false);
-      return;
-    }
-
     try {
-      const isSurveyValidResult = isSurveyValid(localSurvey, selectedLanguageCode, t, finishedResponseCount);
-      if (!isSurveyValidResult) {
-        isSurveyPublishingRef.current = false;
-        setIsSurveyPublishing(false);
-        return;
-      }
       const status = "inProgress";
       // `isSurveyPublishingRef` already holds new ticks off; wait out the one in flight.
       await autoSaveInFlight.settled();
       const segment = await handleSegmentUpdate();
       clearSurveyLocalStorage();
 
-      const publishResult = await saveSurvey(withPageDates({ ...localSurvey, status, segment }));
+      const publishResult = await saveSurvey(
+        withPageDates({ ...localSurvey, status, segment }),
+        unlockedOptionTexts
+      );
 
       // Publishing stays "in progress" until the editor unmounts: the summary page can take a while to
       // render for a large survey, and resetting here re-enabled Activate mid-navigation, inviting a
@@ -827,40 +766,28 @@ export const SurveyMenuBar = ({
     } catch (error) {
       isSurveyPublishingRef.current = false;
       setIsSurveyPublishing(false);
-      toast.error(describeSaveFailure(error, t("workspace.surveys.edit.error_publishing_survey")));
+      onSystemError(
+        describeSaveRefusal(describeSaveFailure(error, getSystemErrorMessage())),
+        isAnsweredRefusal(error)
+      );
     }
   };
 
   const handleSurveySchedule = async () => {
     // Scheduling lands on "paused", which is live enough to need a trigger.
-    if (blockOnMissingTrigger("paused")) return;
-    if (blockOnInvalidCustomCss()) return;
+    if (!checkSurvey("paused")) return;
     if (blockOnUnsavedSharedSegmentEdit()) return;
 
     isSurveyPublishingRef.current = true;
     setIsSurveyPublishing(true);
 
-    const isSurveyValidatedWithZod = validateSurveyWithZod();
-
-    if (!isSurveyValidatedWithZod) {
-      isSurveyPublishingRef.current = false;
-      setIsSurveyPublishing(false);
-      return;
-    }
-
     try {
-      const isSurveyValidResult = isSurveyValid(localSurvey, selectedLanguageCode, t, finishedResponseCount);
-      if (!isSurveyValidResult) {
-        isSurveyPublishingRef.current = false;
-        setIsSurveyPublishing(false);
-        return;
-      }
       const status = "paused";
       await autoSaveInFlight.settled();
       const segment = await handleSegmentUpdate();
       clearSurveyLocalStorage();
 
-      await saveSurvey(withPageDates({ ...localSurvey, status, segment }));
+      await saveSurvey(withPageDates({ ...localSurvey, status, segment }), unlockedOptionTexts);
 
       // Stays in progress until the editor unmounts, as in handleSurveyPublish.
       isSuccessfullySavedRef.current = true;
@@ -868,7 +795,10 @@ export const SurveyMenuBar = ({
     } catch (error) {
       isSurveyPublishingRef.current = false;
       setIsSurveyPublishing(false);
-      toast.error(describeSaveFailure(error, t("workspace.surveys.edit.error_publishing_survey")));
+      onSystemError(
+        describeSaveRefusal(describeSaveFailure(error, getSystemErrorMessage())),
+        isAnsweredRefusal(error)
+      );
     }
   };
 
@@ -877,14 +807,24 @@ export const SurveyMenuBar = ({
   // The same checks the activate path runs, done up front so the dialog never opens for a survey
   // that could not be activated anyway.
   const isReadyToActivate = (): boolean => {
-    if (blockOnMissingTrigger(isPublishScheduled ? "paused" : "inProgress")) return false;
-    if (blockOnInvalidCustomCss()) return false;
-    if (blockOnUnsavedSharedSegmentEdit()) return false;
-    if (!validateSurveyWithZod()) return false;
-    return isSurveyValid(localSurvey, selectedLanguageCode, t, finishedResponseCount);
+    if (!checkSurvey(isPublishScheduled ? "paused" : "inProgress")) return false;
+    return !blockOnUnsavedSharedSegmentEdit();
   };
 
+  // After a refused publish the button says why it is off, and a click on it opens the list of errors.
+  const isActivateBlocked = errorCount > 0;
+  // Save and Save & Close on a live survey are refused by the same errors; a draft's save is not.
+  const isSaveBlocked = isActivateBlocked && localSurvey.status !== "draft";
+  const blockedButtonProps = (blocked: boolean) => ({
+    "aria-disabled": blocked || undefined,
+    className: cn(blocked && "cursor-not-allowed opacity-50"),
+  });
+
   const handleActivateClick = () => {
+    if (isActivateBlocked) {
+      onBlockedClick();
+      return;
+    }
     if (
       !shouldAskWhoCanView({ gate: visibilityGate, access: surveyAccess, visibility: effectiveVisibility })
     ) {
@@ -894,13 +834,10 @@ export const SurveyMenuBar = ({
     if (isReadyToActivate()) setIsActivateDialogOpen(true);
   };
 
-  const makeVisibleForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
+  const storeVisibilityForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
     setIsChangingVisibility(true);
     try {
-      await updateSurveyVisibility.mutateAsync({
-        surveyId: localSurvey.id,
-        visibility: "workspace",
-      });
+      await updateSurveyVisibility.mutateAsync({ surveyId: localSurvey.id, visibility: choice });
       onVisibilityChanged();
       return planActivation(choice, { ok: true });
     } catch (error) {
@@ -919,7 +856,7 @@ export const SurveyMenuBar = ({
 
   const handleActivateConfirm = async (choice: TSurveyVisibility) => {
     let step = planActivation(choice);
-    if (step.kind === "change_visibility") step = await makeVisibleForActivation(choice);
+    if (step.kind === "change_visibility") step = await storeVisibilityForActivation(step.visibility);
 
     if (step.kind === "abort") {
       if (step.hideControls) handleVisibilityNotEnabled();
@@ -933,45 +870,31 @@ export const SurveyMenuBar = ({
   };
 
   return (
-    <div className="border-b border-slate-200 bg-white px-5 py-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-3">
-      <div className="flex h-full min-w-0 flex-wrap items-center gap-2 whitespace-nowrap">
-        {!isCxMode && (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-full"
-            onClick={() => {
-              handleBack();
-            }}>
-            <ArrowLeftIcon />
-            {t("common.back")}
-          </Button>
-        )}
-        <p className="hidden pl-4 font-semibold md:block">{workspace.name} / </p>
-        <Input
-          defaultValue={localSurvey.name}
-          onChange={(e) => {
+    <>
+      <EditorMenuBar
+        back={isCxMode ? undefined : { onClick: handleBack }}
+        prefix={workspace.name}
+        nameInputProps={{
+          defaultValue: localSurvey.name,
+          onChange: (e) => {
             const updatedSurvey = { ...localSurvey, name: e.target.value };
             setLocalSurvey(updatedSurvey);
-          }}
+          },
           // With Collaborate next to it, the input is sized to the name (so the button sits right after
           // it) and widens while editing; browsers without field-sizing keep the input's default width.
-          className={
-            canManageVisibility
-              ? "field-sizing-content h-8 w-auto max-w-72 min-w-16 border-white py-0 hover:border-slate-200 focus:max-w-md focus:min-w-72"
-              : "h-8 w-72 border-white py-0 hover:border-slate-200"
-          }
-          aria-label={t("workspace.surveys.rename_survey_placeholder")}
-        />
-        {canManageVisibility && (
-          <Button size="sm" variant="secondary" onClick={() => setIsCollaborateModalOpen(true)}>
-            <UsersIcon />
-            {t("common.collaborate")}
-          </Button>
-        )}
-      </div>
-
-      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 sm:ms-auto sm:mt-0">
+          className: canManageVisibility
+            ? "field-sizing-content w-auto max-w-72 min-w-16 focus:max-w-md focus:min-w-72"
+            : undefined,
+          "aria-label": t("workspace.surveys.rename_survey_placeholder"),
+        }}
+        afterName={
+          canManageVisibility && (
+            <Button size="sm" variant="secondary" onClick={() => setIsCollaborateModalOpen(true)}>
+              <UsersIcon />
+              {t("common.collaborate")}
+            </Button>
+          )
+        }>
         <AutoSaveIndicator
           isDraft={localSurvey.status === "draft"}
           // Scheduled drafts are not auto-saved (the interval is torn down), so the badge says paused.
@@ -981,6 +904,7 @@ export const SurveyMenuBar = ({
           // CX mode hides the manual save, so the badge must not suggest one.
           canSaveManually={!isCxMode}
         />
+        {errorBadge}
         {!isStorageConfigured && (
           <div>
             <Alert variant="warning" size="small" alertRole="status">
@@ -997,35 +921,40 @@ export const SurveyMenuBar = ({
             </Alert>
           </div>
         )}
-        {responseCount > 0 && (
-          <div>
-            <Alert variant="warning" size="small" alertRole="status">
-              <AlertTitle>{t("workspace.surveys.edit.caution_text")}</AlertTitle>
-              <AlertButton onClick={() => setIsCautionDialogOpen(true)}>{t("common.learn_more")}</AlertButton>
-            </Alert>
-          </div>
-        )}
         {!isCxMode && (
-          <Button
-            data-save-button
-            disabled={isSurveySaving}
-            variant="secondary"
-            size="sm"
-            loading={isSurveySaving}
-            onClick={() => (localSurvey.status === "draft" ? handleSurveySaveDraft() : handleSurveySave())}
-            type="submit">
-            {localSurvey.status === "draft" ? draftSaveLabel : t("common.save")}
-          </Button>
+          <ErrorBlockedTooltip
+            blocked={isSaveBlocked}
+            message={t("workspace.surveys.edit.issue_save_blocked_tooltip")}>
+            <Button
+              data-save-button
+              disabled={isSurveySaving}
+              variant="secondary"
+              size="sm"
+              loading={isSurveySaving}
+              {...blockedButtonProps(isSaveBlocked)}
+              onClick={() => {
+                if (isSaveBlocked) return onBlockedClick();
+                return localSurvey.status === "draft" ? handleSurveySaveDraft() : handleSurveySave();
+              }}
+              type="submit">
+              {localSurvey.status === "draft" ? draftSaveLabel : t("common.save")}
+            </Button>
+          </ErrorBlockedTooltip>
         )}
         {localSurvey.status !== "draft" && (
-          <Button
-            disabled={isSurveySaving}
-            className="mr-3"
-            size="sm"
-            loading={isSurveySaving}
-            onClick={() => handleSaveAndGoBack()}>
-            {t("workspace.surveys.edit.save_and_close")}
-          </Button>
+          <ErrorBlockedTooltip
+            blocked={isSaveBlocked}
+            message={t("workspace.surveys.edit.issue_save_blocked_tooltip")}>
+            <Button
+              disabled={isSurveySaving}
+              size="sm"
+              loading={isSurveySaving}
+              {...blockedButtonProps(isSaveBlocked)}
+              className={cn("mr-3", blockedButtonProps(isSaveBlocked).className)}
+              onClick={() => (isSaveBlocked ? onBlockedClick() : handleSaveAndGoBack())}>
+              {t("workspace.surveys.edit.save_and_close")}
+            </Button>
+          </ErrorBlockedTooltip>
         )}
         {localSurvey.status === "draft" && audiencePrompt && !isLinkSurvey && (
           <Button
@@ -1040,15 +969,20 @@ export const SurveyMenuBar = ({
         )}
         {/* Always display Publish button for link surveys for better CR */}
         {localSurvey.status === "draft" && (!audiencePrompt || isLinkSurvey) && (
-          <Button
-            size="sm"
-            disabled={isSurveySaving || isVisibilityRefreshing}
-            loading={isSurveyPublishing}
-            onClick={handleActivateClick}>
-            {draftPrimaryLabel}
-          </Button>
+          <ErrorBlockedTooltip
+            blocked={isActivateBlocked}
+            message={t("workspace.surveys.edit.issue_activate_blocked_tooltip")}>
+            <Button
+              size="sm"
+              disabled={isSurveySaving || isVisibilityRefreshing}
+              loading={isSurveyPublishing}
+              {...blockedButtonProps(isActivateBlocked)}
+              onClick={handleActivateClick}>
+              {draftPrimaryLabel}
+            </Button>
+          </ErrorBlockedTooltip>
         )}
-      </div>
+      </EditorMenuBar>
       <AlertDialog
         headerText={t("workspace.surveys.edit.confirm_survey_changes")}
         open={isConfirmDialogOpen}
@@ -1084,6 +1018,6 @@ export const SurveyMenuBar = ({
           />
         </>
       )}
-    </div>
+    </>
   );
 };

@@ -68,10 +68,10 @@ export const DeleteOrganization = ({
           <Button
             size="sm"
             disabled={isDeleteDisabled}
-            variant="destructive"
+            variant="secondary"
             className={`mt-4 ${isDeleteDisabled ? "ring-grey-500 ring-1 ring-offset-1" : ""}`}
             onClick={() => setIsDeleteDialogOpen(true)}>
-            {t("common.delete")}
+            {t("common.delete_what", { deleteWhat: t("common.mid_sentence.organization") })}
           </Button>
         </div>
       )}
@@ -104,7 +104,7 @@ const DeleteOrganizationModal = ({
   setOpen,
   open,
   organizationData,
-  deleteOrganization,
+  deleteOrganization: onDeleteOrganization,
   isDeleting,
 }: DeleteOrganizationModalProps) => {
   const [inputValue, setInputValue] = useState("");
@@ -117,8 +117,8 @@ const DeleteOrganizationModal = ({
     <DeleteDialog
       open={open}
       setOpen={setOpen}
-      deleteWhat={t("common.organization")}
-      onDelete={deleteOrganization}
+      deleteWhat={t("common.mid_sentence.organization")}
+      onDelete={onDeleteOrganization}
       text={t("workspace.settings.general.delete_organization_warning")}
       disabled={inputValue !== organizationData?.name}
       isDeleting={isDeleting}>

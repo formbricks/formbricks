@@ -7,6 +7,7 @@ import {
   ZEmbeddedData,
   ZEmbeddedDataSource,
   ZEmbeddedDataType,
+  getEmbeddedDataRowIssues,
 } from "@formbricks/types/embedded-data";
 
 /**
@@ -179,16 +180,15 @@ export interface TFieldDraftIssue {
  */
 export const describeRowIssues = (
   candidate: unknown,
-  draftColumns: ReadonlySet<string>
-): TFieldDraftIssue[] => {
-  const parsed = ZEmbeddedData.safeParse(candidate);
-  if (parsed.success) return [];
-
-  return parsed.error.issues.map((issue) => {
+  draftColumns: ReadonlySet<string>,
+  storedKey: string | null = null
+): TFieldDraftIssue[] =>
+  // `storedKey`: editing a field keeps its key even if that name has since become reserved, as the
+  // service does (`getEmbeddedDataRowIssues`).
+  getEmbeddedDataRowIssues(candidate, storedKey).map((issue) => {
     const [column] = issue.path;
     return {
       message: issue.message,
       path: [typeof column === "string" && draftColumns.has(column) ? column : "name"],
     };
   });
-};

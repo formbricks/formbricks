@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TCustomCssStored, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurvey, TSurveyCreateInput } from "@formbricks/types/surveys/types";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { type TV3SurveyWriteReport, toV3CustomCssError } from "@/app/api/v3/lib/custom-css";
@@ -19,10 +20,14 @@ import { getElementsFromBlocks, transformPrismaSurvey } from "@/lib/survey/utils
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { SurveyWriteAfterCommitError, type TSurveyWriteTransaction } from "@/lib/survey/write-transaction";
+import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
 import { resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
-import { buildV3SurveyCreateInput, getV3SurveyCreateInputInvalidParams } from "./create-input";
-import { v3DistributionToScalars } from "./distribution";
+import {
+  buildV3AppSurveyScalarFields,
+  buildV3SurveyCreateInput,
+  getV3SurveyCreateInputInvalidParams,
+} from "./create-input";
 import {
   type TV3SurveyEmbeddedField,
   V3SurveyEmbeddedFieldsError,
@@ -110,7 +115,7 @@ function hasExternalUrlReferences(
     return Boolean(ending.url);
   });
   const hasExternalCtaButton = getElementsFromBlocks(input.blocks).some(
-    (element) => element.type === "cta" && element.buttonExternal
+    (element) => element.type === TSurveyElementTypeEnum.CTA && element.buttonExternal
   );
 
   return (
@@ -191,7 +196,7 @@ async function buildV3AppSurveyCreateFields(
     return {};
   }
 
-  const fields: Partial<TSurveyCreateInput> = { ...v3DistributionToScalars(distribution), triggers: [] };
+  const fields = buildV3AppSurveyScalarFields(input);
 
   if (distribution.triggers.length > 0) {
     const actionClasses = transaction
@@ -340,8 +345,9 @@ export async function executeV3SurveyCreate(params: {
     );
   }
 
-  // ENG-3282: who owns the survey and whether it starts restricted, decided by the principal — never by
-  // the body, whose schema has no such fields. Both reads happen before any write, as does the cap.
+  // ENG-3282: who owns the survey and whether it starts restricted, decided by the principal and, on
+  // create alone, its explicit `visibility` (ENG-7508). The creation facts are resolved before any
+  // write, as is the cap, and a refusal here lands before the language upserts: nothing is written.
   const actor = getV3AuthorizationActor(authentication);
   const organizationId =
     actor?.type === "user"
@@ -353,7 +359,16 @@ export async function executeV3SurveyCreate(params: {
     );
   }
   await assertWorkspaceSurveyLimit(input.workspaceId);
-  const creationFacts = await resolveSurveyCreationFacts({ actor, organizationId });
+  // ENG-7670: a named kit must be usable in the workspace (ADR-0068): `BrandKitNotUsableError` (404/403)
+  // otherwise. Without one, the survey takes the Workspace default kit.
+  if (input.brandKitId) {
+    await assertBrandKitUsable({ actor, brandKitId: input.brandKitId, workspaceId: input.workspaceId });
+  }
+  const creationFacts = await resolveSurveyCreationFacts({
+    actor,
+    organizationId,
+    requestedVisibility: input.visibility,
+  });
 
   const embeddedFields = await toV3SurveyCreateEmbeddedFields(input, transaction);
   const languages = await ensureV3WorkspaceLanguages(
@@ -393,6 +408,7 @@ export async function executeV3SurveyCreate(params: {
       privateSegmentFilters,
       customCss,
       targetingActor,
+      ...(input.brandKitId ? { brandKitId: input.brandKitId } : {}),
       ...(transaction ? { transaction } : {}),
     });
   } catch (error) {

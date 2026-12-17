@@ -57,8 +57,13 @@ const writeResult = (result: object): void => {
 // Annotated rather than cast: adding a field to the source types must break this at compile time, not
 // at runtime inside the CI smoke job.
 const emptySource: TAuthzedOrganizationSource = {
+  knowledgeGraphIds: [],
+  knowledgeGraphOrganizationIds: [],
   apiKeyIds: [],
   apiKeyWorkspaceGrants: [],
+  brandKitIds: [],
+  dashboardIds: [],
+  dashboardPageIds: [],
   expectedRelationships: [],
   feedbackDirectoryAssignments: [],
   feedbackDirectoryIds: [],
@@ -159,6 +164,8 @@ const run = async (): Promise<void> => {
       readSurveySource: () => Promise.resolve({ expectedRelationships: [], surveyIds: [] }),
       readWorkspaceSource: async () => ({
         apiKeyWorkspaceGrants: [],
+        dashboardIds: [],
+        dashboardPageIds: [],
         expectedRelationships: [],
         feedbackDirectoryAssignments: [],
         invalidApiKeyWorkspaceGrants: [],
@@ -191,8 +198,12 @@ const run = async (): Promise<void> => {
       },
       {
         apply: {
+          pruneKnowledgeGraphIdentities: record,
+          reconcileKnowledgeGraphs: record,
           deleteFeedbackDirectoryAssignmentResources: record,
           reconcileApiKeys: record,
+          reconcileBrandKits: record,
+          reconcileDashboards: record,
           reconcileFeedbackDirectories: record,
           reconcileMcpGrants: record,
           reconcileMemberships: record,

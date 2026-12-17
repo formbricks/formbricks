@@ -1,6 +1,11 @@
 import { describe, expect, test, vi } from "vitest";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
-import { type TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
+import {
+  RESERVED_FIELD_CATALOG,
+  type TEmbeddedValueResponse,
+  buildEmbeddedLookup,
+  projectClientReservedValues,
+} from "@formbricks/types/embedded-data-resolver";
 import { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { TResponseData, TResponseVariables } from "@formbricks/types/responses";
 import { TSurveyBlockLogic, TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
@@ -393,6 +398,20 @@ describe("surveyLogic", () => {
     expect(result.jumpTarget).toBe("q3");
   });
 
+  test("performActions keeps the value for an operator the schema doesn't know", () => {
+    const actions = [
+      {
+        id: "a1",
+        objective: "calculate",
+        variableId: "v",
+        operator: "modulo",
+        value: { type: "static", value: 3 },
+      },
+    ] as unknown as TSurveyBlockLogicAction[];
+    const result = performActions(mockSurvey, actions, {}, { v: 7 });
+    expect(result.calculations.v).toBe(7);
+  });
+
   test("evaluateLogic reads a Signature answer (one URL string) as signed, and empty or missing as not signed", () => {
     // eslint-disable-next-line typescript/no-unnecessary-type-assertion -- tsc 5.9, which typechecks apps/web, still needs it
     const surveyWithSignature = {
@@ -430,7 +449,7 @@ describe("surveyLogic", () => {
   });
 
   test("evaluateLogic handles all operators and error cases", () => {
-    const baseCond = (operator: string, right: unknown = undefined) => ({
+    const baseCond = (operator: string, right?: unknown) => ({
       id: "c",
       leftOperand: { type: "hiddenField", value: "f" },
       operator,
@@ -712,6 +731,78 @@ describe("surveyLogic", () => {
       },
     ];
     expect(performActions(survey, actions, { plan: "" }, {}).calculations).toEqual({ score: "" });
+  });
+
+  // ENG-7431: the one-step "set to a metadata value" shape the API accepts. It used to write nothing on
+  // the server too; the server reads the same reserved values the expression form reads.
+  test("performActions assigns and adds a reserved (metadata) field like the survey bundle (ENG-7431)", () => {
+    const survey: TJsWorkspaceStateSurvey = {
+      ...mockSurvey,
+      embeddedFields: embeddedFieldsFromLegacyInput({
+        variables: [
+          { id: "pages", name: "pages", type: "number", value: 0 },
+          { id: "total", name: "total", type: "number", value: 0 },
+          { id: "path", name: "path", type: "text", value: "" },
+          { id: "where", name: "where", type: "text", value: "" },
+        ],
+      }),
+    };
+    const actions: TSurveyBlockLogicAction[] = [
+      {
+        id: "a1",
+        objective: "calculate",
+        variableId: "pages",
+        operator: "assign",
+        value: { type: "reserved", value: "visitPagesViewed" },
+      },
+      {
+        id: "a2",
+        objective: "calculate",
+        variableId: "total",
+        operator: "add",
+        value: { type: "reserved", value: "visitPagesViewed" },
+      },
+      {
+        id: "a3",
+        objective: "calculate",
+        variableId: "path",
+        operator: "assign",
+        value: { type: "reserved", value: "pagePath" },
+      },
+      // Not in the map this evaluator was given: the field keeps its value, nothing is manufactured.
+      {
+        id: "a4",
+        objective: "calculate",
+        variableId: "where",
+        operator: "assign",
+        value: { type: "reserved", value: "country" },
+      },
+    ];
+
+    expect(
+      performActions(
+        survey,
+        actions,
+        {},
+        { total: 2 },
+        {
+          // Built as the start-screen preview builds it, from the catalog, so a name the catalog does
+          // not use would read as unset here too.
+          embeddedValues: buildEmbeddedLookup(
+            survey,
+            projectClientReservedValues(RESERVED_FIELD_CATALOG, {
+              surveyId: "survey_1",
+              language: null,
+              data: {},
+              variables: {},
+              ttc: {},
+              meta: { visitPagesViewed: 6, pagePath: "/pricing" },
+            }),
+            {}
+          ),
+        }
+      ).calculations
+    ).toEqual({ pages: 6, total: 8, path: "/pricing" });
   });
 
   test("getUpdatedActionBody returns same action if objective matches", () => {

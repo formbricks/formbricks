@@ -46,7 +46,7 @@ export function registerWorkspaceTools(server: McpServer): void {
     {
       title: "List workspaces",
       description:
-        "List the Formbricks workspaces the authenticated user can access. Use this to discover the workspaceId required by the survey, workflow, feedback-record, response, chart, dashboard and audience tools.",
+        "List the Formbricks workspaces the authenticated user can access, by name, each with the contact directory it uses (contactDirectoryId, or null). Use this to discover the workspaceId the survey, workflow, feedback-record, response, chart and dashboard tools take, and the contactDirectoryId the contact, attribute and segment tools take. Page with meta.nextCursor.",
       inputSchema: ZMcpListWorkspacesInput,
       annotations: {
         readOnlyHint: true,
@@ -56,11 +56,12 @@ export function registerWorkspaceTools(server: McpServer): void {
       },
     },
     { anyOf: ANY_PERMISSION_AT_READ },
-    async (_input: TMcpListWorkspacesInput, ctx) => {
+    async (input: TMcpListWorkspacesInput, ctx) => {
       const authInfo = getMcpToolAuthInfo(ctx);
       const requestId = getMcpRequestId(authInfo);
       const response = await listV3Workspaces({
         authentication: getMcpAuthentication(authInfo),
+        query: { limit: input.limit, cursor: input.cursor },
         requestId,
         instance: MCP_API_ROUTE,
       });
@@ -69,16 +70,17 @@ export function registerWorkspaceTools(server: McpServer): void {
     }
   );
 
-  // ENG-3641. `surveys:read` covers reading shared survey CSS, like any survey content. The write is
+  // ENG-3641; deprecated by the brand kit tools (ENG-7674), which own the CSS now. Both still work on the
+  // workspace's default kit. `surveys:read` covers reading shared survey CSS, like any survey content. The write is
   // gated on `surveys:write`, but the scope is only the first gate: the operation still requires an
-  // organization owner or manager (OAuth / session user) or a `manage` grant (API key) on the workspace.
+  // organization owner or manager (OAuth / session user) or Access Control write (API key) on the organization.
   registerMcpTool(
     server,
     "get_workspace_custom_css",
     {
       title: "Get workspace custom CSS",
       description:
-        "Read a workspace's shared survey CSS source (light and dark), its one recoverable previous revision, whether stored CSS is being delivered (status), and whether you may edit it (canEdit, planAllowed).",
+        "Deprecated: use get_brand_kit. Reads the CSS of the workspace's default brand kit, which may be shared with other workspaces: its source (light and dark), its one recoverable previous revision, whether stored CSS is being delivered (status), and whether you may edit it (canEdit, planAllowed).",
       inputSchema: ZMcpGetWorkspaceCustomCssInput,
       outputSchema: ZMcpWorkspaceCustomCssOutput,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -104,10 +106,10 @@ export function registerWorkspaceTools(server: McpServer): void {
     {
       title: "Save workspace custom CSS",
       description: [
-        "Save or clear the shared survey CSS that applies to every survey in a workspace.",
+        "Deprecated: use patch_brand_kit. Saves or clears the CSS of the workspace's default brand kit, which may be shared with other workspaces: the change reaches every survey using that kit, in every workspace.",
         "`customCss` replaces both fields: `{ light, dark }` source, each a CSS string or null; null clears both.",
         "Run validate_survey with operation customCss first to preview warnings. Removed constructs come back as warnings; invalid CSS is rejected and the saved CSS is kept.",
-        "Needs an organization owner or manager (or an API key with manage access), and the Scale plan on Cloud to add or edit; clearing never needs the plan.",
+        "Needs an organization owner or manager (or an API key with Access Control write), and the Scale plan on Cloud to add or edit; clearing never needs the plan.",
         "The replaced CSS stays recoverable as `previous` until the next change.",
       ].join(" "),
       inputSchema: ZMcpPatchWorkspaceCustomCssInput,

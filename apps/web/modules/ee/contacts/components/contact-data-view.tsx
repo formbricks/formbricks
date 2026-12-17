@@ -19,6 +19,7 @@ import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
 import { deleteContact as deleteContactRequest } from "../lib/api-client";
+import { getTranslatedContactDeleteError } from "../lib/contact-delete-errors";
 import { contactQueryKeys } from "../lib/query-keys";
 import {
   CONTACT_SORT_VALUES,
@@ -56,19 +57,25 @@ const toContactRow = (
 
 interface ContactDataViewProps {
   workspaceId: string;
+  /** The workspace's contact directory, whose contents the table reads (ADR 0096). */
+  contactDirectoryId: string;
   contactAttributeKeys: TContactAttributeKey[];
   itemsPerPage: number;
   isReadOnly: boolean;
   isQuotasAllowed: boolean;
+  /** Set when other workspaces use this directory too: its contacts can't be deleted from here. */
+  sharedDirectoryName?: string | null;
 }
 
 /** Contacts on the shared table toolbar: filter by any attribute (ENG-3542), on the server. */
 export const ContactDataView = ({
   workspaceId,
+  contactDirectoryId,
   itemsPerPage,
   contactAttributeKeys,
   isReadOnly,
   isQuotasAllowed,
+  sharedDirectoryName,
 }: Readonly<ContactDataViewProps>) => {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? i18n.language ?? "en-US") as TUserLocale;
@@ -84,7 +91,7 @@ export const ContactDataView = ({
   );
 
   const filterProperties = getContactFilterProperties(t, contactAttributeKeys, async (key, search) => {
-    const values = await listContactAttributeValues({ workspaceId, key, search });
+    const values = await listContactAttributeValues({ contactDirectoryId, key, search });
     return values.map((value) => ({ value, label: value }));
   });
   const tableState = useTableUrlState({
@@ -102,12 +109,18 @@ export const ContactDataView = ({
   const hasFilters = tableState.filters.length > 0 || tableState.search.trim().length > 0;
 
   const query = useInfiniteQuery({
-    queryKey: contactQueryKeys.contactList(workspaceId, listParams),
+    queryKey: contactQueryKeys.contactList(workspaceId, contactDirectoryId, listParams),
     initialPageParam: null as string | null,
     enabled: listParams !== null,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
-      listContacts({ workspaceId, limit: itemsPerPage, cursor: pageParam, params: listParams!, signal }),
+      listContacts({
+        contactDirectoryId,
+        limit: itemsPerPage,
+        cursor: pageParam,
+        params: listParams!,
+        signal,
+      }),
     getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
   });
 
@@ -167,10 +180,16 @@ export const ContactDataView = ({
 
   const deleteContact = async (contactId: string) => {
     try {
-      await deleteContactRequest(contactId);
+      await deleteContactRequest(contactId, workspaceId);
     } catch (error) {
       // The bulk delete shows the message of what it caught.
-      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
+      throw new Error(
+        getTranslatedContactDeleteError(
+          getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")),
+          t
+        ),
+        { cause: error }
+      );
     }
   };
 
@@ -227,6 +246,13 @@ export const ContactDataView = ({
               type="contact"
               deleteAction={deleteContact}
               isQuotasAllowed={isQuotasAllowed}
+              deleteDisabledReason={
+                sharedDirectoryName
+                  ? t("workspace.contacts.delete_contact_shared_directory_note", {
+                      directoryName: sharedDirectoryName,
+                    })
+                  : undefined
+              }
             />
           ) : undefined
         }

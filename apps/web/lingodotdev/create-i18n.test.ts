@@ -30,7 +30,7 @@ describe("createI18n", () => {
     await i18n.changeLanguage("en-US");
 
     expect(i18n.language).toBe("en-US");
-    expect(i18n.t("common.report_survey")).toBe("Report Survey");
+    expect(i18n.t("common.report_survey")).toBe("Report survey");
   });
 
   test("lets the latest switch win when an earlier one is still loading", async () => {
@@ -46,7 +46,7 @@ describe("createI18n", () => {
   test("rejects a switch to a locale that does not exist", async () => {
     const i18n = createI18n("en-US", { greeting: "Hello" });
 
-    await expect(i18n.changeLanguage("xx-XX")).rejects.toThrow();
+    await expect(i18n.changeLanguage("xx-XX")).rejects.toThrow(/xx-XX\.json/);
     expect(i18n.language).toBe("en-US");
   });
 });

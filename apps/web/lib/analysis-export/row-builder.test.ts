@@ -435,6 +435,23 @@ describe("matrix", () => {
     });
   });
 
+  test("a row and a column renamed on the live survey still code answers given before (ADR 0069)", () => {
+    const renamed = element({
+      id: "e4",
+      code: "q4",
+      type: "matrix",
+      rows: [
+        { id: "r1", code: "1", label: i18n("Support", "الدعم"), earlierLabels: { default: ["Service"] } },
+        { id: "r2", code: "2", label: i18n("Price", "السعر") },
+      ],
+      columns: [
+        { id: "m1", code: "1", label: i18n("Great", "ممتاز"), earlierLabels: { default: ["Good"] } },
+        { id: "m2", code: "2", label: i18n("Bad", "سيئ") },
+      ],
+    });
+    expect(run([renamed], [response({ e4: { Service: "Good" } })]).cells()).toMatchObject({ q4_1: "1" });
+  });
+
   test("a column text that matches nothing is unmapped for that row's column", () => {
     const { cells, reports } = run([matrix], [response({ e4: { Service: "Meh" } })]);
     expect(cells().q4_1).toBe("UNMAPPED:Meh");

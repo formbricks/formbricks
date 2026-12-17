@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TFeedbackSourceWithMappings } from "@formbricks/types/feedback-source";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { MAX_CSV_VALUES, TFieldMapping, TSourceField, TUnifySurvey } from "./types";
 import {
   areAllRequiredCsvFieldsMapped,
@@ -8,6 +9,7 @@ import {
   getCsvIdentityMappingAlert,
   getFeedbackSourceOptions,
   getMappedSurveyIds,
+  getSelectionElementScope,
   getSuggestedSurveys,
   inferFieldType,
   isCsvUserDefinedStaticValueMapping,
@@ -613,6 +615,51 @@ describe("toggleQuestionId", () => {
 
   test("removes only the matching id when duplicates exist", () => {
     expect(toggleQuestionId(["a", "b", "a"], "a")).toEqual(["b"]);
+  });
+});
+
+describe("getSelectionElementScope", () => {
+  const element = (id: string, type: TSurveyElementTypeEnum) => ({ id, type, headline: id, required: false });
+  const survey = makeUnifySurvey({
+    elements: [
+      element("q-open", TSurveyElementTypeEnum.OpenText),
+      element("q-nps", TSurveyElementTypeEnum.NPS),
+      element("q-file", TSurveyElementTypeEnum.FileUpload),
+    ],
+  });
+
+  test("returns all when every selectable question is ticked", () => {
+    const supportedOnly = makeUnifySurvey({
+      elements: [
+        element("q-open", TSurveyElementTypeEnum.OpenText),
+        element("q-nps", TSurveyElementTypeEnum.NPS),
+      ],
+    });
+    expect(getSelectionElementScope(supportedOnly, ["q-open", "q-nps"])).toBe("all");
+  });
+
+  test("returns specific when a selectable question is unticked", () => {
+    expect(getSelectionElementScope(survey, ["q-open"])).toBe("specific");
+  });
+
+  test("returns specific when nothing is ticked", () => {
+    expect(getSelectionElementScope(survey, [])).toBe("specific");
+  });
+
+  test("ignores an unticked unsupported question", () => {
+    // q-file is a file upload, which the server cannot map, so leaving it out still covers everything.
+    expect(getSelectionElementScope(survey, ["q-nps", "q-open"])).toBe("all");
+  });
+
+  test("returns null when the survey has no selectable questions", () => {
+    const unsupportedOnly = makeUnifySurvey({
+      elements: [
+        element("q-file", TSurveyElementTypeEnum.FileUpload),
+        element("q-sig", TSurveyElementTypeEnum.Signature),
+      ],
+    });
+    expect(getSelectionElementScope(unsupportedOnly, [])).toBeNull();
+    expect(getSelectionElementScope(makeUnifySurvey(), [])).toBeNull();
   });
 });
 

@@ -59,6 +59,7 @@ const row = (over: Partial<TV3ResponseRow> = {}): TV3ResponseRow =>
     meta: {},
     displayId: null,
     singleUseId: null,
+    inviteId: null,
     contact: null,
     tags: [],
     ...over,
@@ -174,16 +175,17 @@ describe("durationSeconds", () => {
 });
 
 describe("the detailed view", () => {
-  test("adds the four fields the list omits, and returns answer values unreshaped", () => {
+  test("adds the five fields the list omits, and returns answer values unreshaped", () => {
     const stored = { q1: "good", legacy: ["a", "b"] };
     const resource = createV3ResponseSerializer().toResource(
-      row({ data: stored as never, displayId: "cldp1", singleUseId: "su1" }),
+      row({ data: stored as never, displayId: "cldp1", singleUseId: "su1", inviteId: "clin1" }),
       survey()
     );
 
     expect(resource.data).toEqual(stored);
     expect(resource.displayId).toBe("cldp1");
     expect(resource.singleUseId).toBe("su1");
+    expect(resource.inviteId).toBe("clin1");
     expect(resource.contact).toBeNull();
   });
 
@@ -213,6 +215,7 @@ describe("the detailed view", () => {
       contact: _contact,
       displayId: _displayId,
       singleUseId: _singleUseId,
+      inviteId: _inviteId,
       data: _data,
       ...rest
     } = serializer.toResource(r, survey());

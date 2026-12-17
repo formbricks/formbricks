@@ -42,16 +42,26 @@ export const formatDateTimeForDisplay = (
   return new Intl.DateTimeFormat(locale, options).format(date);
 };
 
+/** An amount of time in the locale's words: "42 sec", or with `long` "58 minutes", "3 Stunden". */
+export const formatTimeAmount = (
+  value: number,
+  unit: "second" | "minute" | "hour",
+  locale: string = DEFAULT_LOCALE,
+  unitDisplay: "short" | "long" = "short"
+): string => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay }).format(value);
+
 const STORED_CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // The shape of an ISO timestamp; `Date` decides the rest (a value it can't read is not one).
 const STORED_TIMESTAMP_START = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const STORED_UTC_MIDNIGHT = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0{1,3})?Z$/;
+// A timestamp that names its own instant: it ends in `Z` or a UTC offset.
+const STORED_ZONE_SUFFIX = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/i;
 
 /**
  * A stored date value as people read it (P65): a calendar date (`2026-11-04`) as that day only, in
  * the app's day format; a timestamp (`now()`, `2026-11-04T10:12:30.000Z`) as the same day format
  * plus the time, in the viewer's time zone (`timeZone`, else the runtime's); a timestamp at exactly
- * UTC midnight as its calendar day only. `null` for anything
+ * UTC midnight as its calendar day only; a timestamp with no zone as the time it names. `null` for anything
  * else, so the caller shows the value as it is. Callers keep the stored value as a tooltip.
  */
 export const formatStoredDateValue = (
@@ -70,13 +80,17 @@ export const formatStoredDateValue = (
     return formatDateForDisplay(day, locale, { ...DATE_DISPLAY_OPTIONS, timeZone: "UTC" });
   }
   if (!STORED_TIMESTAMP_START.test(value)) return null;
-  const instant = new Date(value);
+  // A timestamp with no zone is a wall-clock time: shown as written, read and printed in UTC so no
+  // zone shifts it. Read in the runtime's zone instead, a UTC server and a Berlin browser would print
+  // different times (ENG-7069).
+  const isWallClock = !STORED_ZONE_SUFFIX.test(value);
+  const instant = new Date(isWallClock ? `${value}Z` : value);
   if (Number.isNaN(instant.getTime())) return null;
   return formatDateTimeForDisplay(instant, locale, {
     ...DATE_DISPLAY_OPTIONS,
     hour: "numeric",
     minute: "2-digit",
-    timeZone,
+    timeZone: isWallClock ? "UTC" : timeZone,
   });
 };
 

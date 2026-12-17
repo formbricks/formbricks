@@ -45,7 +45,8 @@ const tableFetcher = async (key: TIntegrationAirtableCredential, baseId: string)
     throw new Error(`Airtable API error fetching tables: ${req.status} ${req.statusText} ${body}`);
   }
 
-  const res = await req.json();
+  // Unchecked until a caller parses it with the schema of the shape it needs.
+  const res: unknown = await req.json();
 
   return res;
 };
@@ -136,7 +137,7 @@ export const getAirtableToken = async (workspaceId: string) => {
       },
       "Failed to get Airtable token"
     );
-    throw new Error("Failed to get Airtable token");
+    throw new Error("Failed to get Airtable token", { cause: error });
   }
 };
 
@@ -173,7 +174,7 @@ const addRecords = async (
       typecast: true,
     }),
   });
-  const res = await req.json();
+  const res: unknown = await req.json();
 
   return res;
 };
@@ -193,7 +194,9 @@ const addField = async (
     body: JSON.stringify(data),
   });
 
-  return await req.json();
+  // Airtable answers a refused field with an `error` object; the caller only checks for it.
+  const res: { error?: unknown } | null = await req.json();
+  return res;
 };
 
 const getExistingFields = async (key: TIntegrationAirtableCredential, baseId: string, tableId: string) => {

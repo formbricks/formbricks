@@ -60,6 +60,10 @@ const codeIn = async (response: Response): Promise<string | null> => {
   return null;
 };
 
+/** The code for the step after the current one, which Better Auth's ±1 window still accepts. */
+const nextStepCode = (secret: string): string =>
+  generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + 30 });
+
 /** A user with TOTP who has consented to the client once, signed in with both factors. */
 const consentingTwoFactorUser = async (): Promise<{ clientId: string; secret: string; userId: string }> => {
   await createUser(EMAIL, PASSWORD, "Mcp 2FA");
@@ -168,7 +172,8 @@ describe("MCP authorization for a user with two-factor authentication (real Post
       const totp = await handle("/two-factor/verify-totp", {
         method: "POST",
         headers: requestHeaders(mode, cookiesOf(challenge)),
-        body: JSON.stringify({ code: generateSync({ secret }), oauth_query: signedQuery }),
+        // The enrolment used this step's code, and a code is accepted once (ENG-7599): take the next step's.
+        body: JSON.stringify({ code: nextStepCode(secret), oauth_query: signedQuery }),
       });
       const code = await codeIn(totp);
       expect(code).toBeTruthy();

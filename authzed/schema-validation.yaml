@@ -19,6 +19,8 @@
 #                                              floating free of the organization)
 #     api_key_reader api_key:org_reader_key   (accessControl.read)
 #     api_key_writer api_key:org_writer_key   (accessControl.write)
+#     api_key_contact_directory_reader api_key:dir_reader_key   (contactDirectories.read)
+#     api_key_contact_directory_writer api_key:dir_writer_key   (contactDirectories.write)
 #   workspace:main, workspace:other            (both owned by acme)
 #   team:product   admin user:tom, contributor user:tina, contributor user:bella
 #                                                          -> readWrite on workspace:main
@@ -55,6 +57,26 @@
 #     user:viola contributor on team:globex_team, a team of organization:globex granted
 #                workspace:foreign, while viola is acme's viewer, not globex's: reaches nothing
 #   response:r1 (survey:onboarding), response:r2 (survey:draft)
+#   ADR-0068 brand kits:
+#     brand_kit:kit_all       acme, available in all workspaces (self-marker)
+#     brand_kit:kit_main      acme, available only in workspace:main
+#     brand_kit:kit_globex    globex, available in all workspaces
+#   ADR-0060 dashboard and page team limits, all in workspace:dac (acme). Every team below is
+#   granted `read` on workspace:dac except team:dac_stray:
+#     dashboard:dac_one, dashboard:dac_two, dashboard:dac_three
+#     team:dac_open  no dashboard limit           viewer user:vopen, viewer user:vboth
+#     team:dac_red   limited to dac_one            viewer user:vred, viewer user:vboth,
+#                                                  viewer user:vpair, member user:mdac,
+#                                                  billing user:bella
+#     team:dac_blue  limited to dac_two            viewer user:vblue, viewer user:vpair
+#     team:dac_stray limited to dac_three, NOT granted workspace:dac; viewer user:vstray. Its
+#                    `selected_by_team` edge is written anyway (the projector never writes one for a
+#                    team without the grant) to show the workspace intersection still refuses it.
+#     api_key:dac_reader  read on workspace:dac
+#     dashboard_page:dac_open_page   on dac_one, no team limit (`open_on`)
+#     dashboard_page:dac_red_page    on dac_one, limited to team:dac_red
+#     dashboard_page:dac_blue_page   on dac_one, limited to team:dac_blue
+#     dashboard_page:dac_two_page    on dac_two, no team limit
 
 schemaFile: schema.zed
 
@@ -70,6 +92,17 @@ relationships: |-
   organization:acme#api_key_writer@api_key:org_writer_key
   api_key:org_reader_key#organization@organization:acme
   api_key:org_writer_key#organization@organization:acme
+  organization:acme#api_key_contact_directory_reader@api_key:dir_reader_key
+  organization:acme#api_key_contact_directory_writer@api_key:dir_writer_key
+  api_key:dir_reader_key#organization@organization:acme
+  api_key:dir_writer_key#organization@organization:acme
+  organization:acme#api_key_knowledge_graph_reader@api_key:kg_reader_key
+  organization:acme#api_key_knowledge_graph_writer@api_key:kg_writer_key
+  api_key:kg_reader_key#organization@organization:acme
+  api_key:kg_writer_key#organization@organization:acme
+  knowledge_graph:acme_graph#organization@organization:acme
+  knowledge_graph_organization:acme#organization@organization:acme
+  knowledge_graph:globex_graph#organization@organization:globex
   api_key:ci_reader#organization@organization:acme
   api_key:ci_writer#organization@organization:acme
   api_key:ci_manager#organization@organization:acme
@@ -126,9 +159,75 @@ relationships: |-
   workspace:foreign#reader_team@team:globex_team#member
   organization:acme#mcp_grant@mcp_grant:acme_org
   workspace:other#mcp_grant@mcp_grant:other_only
+  workspace:dac#organization@organization:acme
+  organization:acme#dashboard_viewer@user:vopen
+  organization:acme#dashboard_viewer@user:vboth
+  organization:acme#dashboard_viewer@user:vred
+  organization:acme#dashboard_viewer@user:vblue
+  organization:acme#dashboard_viewer@user:vpair
+  organization:acme#dashboard_viewer@user:vstray
+  organization:acme#member@user:mdac
+  team:dac_open#organization@organization:acme
+  team:dac_open#contributor@user:vopen
+  team:dac_open#contributor@user:vboth
+  team:dac_red#organization@organization:acme
+  team:dac_red#contributor@user:vred
+  team:dac_red#contributor@user:vboth
+  team:dac_red#contributor@user:vpair
+  team:dac_red#contributor@user:mdac
+  team:dac_red#contributor@user:bella
+  team:dac_red#dashboard_limited@team:dac_red
+  team:dac_blue#organization@organization:acme
+  team:dac_blue#contributor@user:vblue
+  team:dac_blue#contributor@user:vpair
+  team:dac_blue#dashboard_limited@team:dac_blue
+  team:dac_stray#organization@organization:acme
+  team:dac_stray#contributor@user:vstray
+  team:dac_stray#dashboard_limited@team:dac_stray
+  workspace:dac#reader_team@team:dac_open#member
+  workspace:dac#reader_team@team:dac_red#member
+  workspace:dac#reader_team@team:dac_blue#member
+  workspace:dac#reader@api_key:dac_reader
+  api_key:dac_reader#organization@organization:acme
+  dashboard:dac_one#workspace@workspace:dac
+  dashboard:dac_one#selected_by_team@team:dac_red
+  dashboard:dac_two#workspace@workspace:dac
+  dashboard:dac_two#selected_by_team@team:dac_blue
+  dashboard:dac_three#workspace@workspace:dac
+  dashboard:dac_three#selected_by_team@team:dac_stray
+  dashboard_page:dac_open_page#dashboard@dashboard:dac_one
+  dashboard_page:dac_open_page#open_on@dashboard:dac_one
+  dashboard_page:dac_red_page#dashboard@dashboard:dac_one
+  dashboard_page:dac_red_page#limited_team@team:dac_red
+  dashboard_page:dac_blue_page#dashboard@dashboard:dac_one
+  dashboard_page:dac_blue_page#limited_team@team:dac_blue
+  dashboard_page:dac_two_page#dashboard@dashboard:dac_two
+  dashboard_page:dac_two_page#open_on@dashboard:dac_two
+  brand_kit:kit_all#organization@organization:acme
+  brand_kit:kit_all#all_workspaces@brand_kit:kit_all
+  brand_kit:kit_main#organization@organization:acme
+  brand_kit:kit_main#workspace@workspace:main
+  brand_kit:kit_globex#organization@organization:globex
+  brand_kit:kit_globex#all_workspaces@brand_kit:kit_globex
 
 assertions:
   assertTrue:
+    # ------------------------------------------------------------------
+    # ADR-0068 — brand kits. Owners and managers manage every kit of their
+    # organization. A kit available in all workspaces is available through its
+    # organization (every workspace of it, later ones included); a kit limited
+    # to selected workspaces only in those. Using a kit in a workspace is this
+    # plus `workspace#write`, asked beside it.
+    # ------------------------------------------------------------------
+    - brand_kit:kit_all#manage@user:olivia
+    - brand_kit:kit_all#manage@user:mark
+    - brand_kit:kit_main#manage@user:olivia
+    - brand_kit:kit_main#manage@user:mark
+    - brand_kit:kit_all#available_in@organization:acme
+    - brand_kit:kit_main#available_in@workspace:main
+    - brand_kit:kit_globex#available_in@organization:globex
+    - brand_kit:kit_all#mcp_reach@mcp_grant:acme_org
+    - brand_kit:kit_main#mcp_reach@mcp_grant:acme_org
     # ------------------------------------------------------------------
     # ENG-7153 / ADR-0042 — an MCP grant's organization & workspace access.
     # mcp_grant:acme_org selects organization:acme (Only selected organizations),
@@ -295,6 +394,27 @@ assertions:
     - team:product#read@api_key:org_writer_key
     - team:product#manage@api_key:org_writer_key
     - team:product#delete@api_key:org_writer_key
+    # ADR 0096: Contact directories access reads (read or write) and manages (write) the
+    # organization's contact directories, as owners and managers do.
+    - organization:acme#read_contact_directories@user:olivia
+    - organization:acme#read_contact_directories@user:mark
+    - organization:acme#read_contact_directories@api_key:dir_reader_key
+    - organization:acme#read_contact_directories@api_key:dir_writer_key
+    - organization:acme#manage_contact_directories@user:olivia
+    - organization:acme#manage_contact_directories@user:mark
+    - organization:acme#manage_contact_directories@api_key:dir_writer_key
+    # Knowledge Graphs are organization resources: owners, managers and keys with
+    # knowledgeGraphs.read/.write read them; only write (and owners, managers) creates and manages.
+    # MCP reach comes from a grant that selects the organization (ADR-0042).
+    - knowledge_graph:acme_graph#read@user:olivia
+    - knowledge_graph:acme_graph#read@user:mark
+    - knowledge_graph:acme_graph#read@api_key:kg_reader_key
+    - knowledge_graph:acme_graph#read@api_key:kg_writer_key
+    - knowledge_graph:acme_graph#manage@user:mark
+    - knowledge_graph:acme_graph#manage@api_key:kg_writer_key
+    - knowledge_graph_organization:acme#create@api_key:kg_writer_key
+    - knowledge_graph:acme_graph#mcp_read@mcp_grant:acme_org
+    - knowledge_graph:acme_graph#mcp_manage@mcp_grant:acme_org
     - workspace:main#write@api_key:ci_writer
     - survey:onboarding#write_v2@api_key:ci_writer
     - survey:onboarding#delete_v2@api_key:ci_writer
@@ -329,7 +449,88 @@ assertions:
     # organization's workspace grants that organization's members read on this survey.
     - survey:leaky#read_v2@user:gary
 
+    # ------------------------------------------------------------------
+    # Scenario 9 (ADR-0060) — team dashboard limits and page team limits.
+    # Owners, managers, members and API keys with workspace read reach every
+    # dashboard and page: limits bind Dashboard Viewers only.
+    # ------------------------------------------------------------------
+    - dashboard:dac_one#read@user:olivia
+    - dashboard:dac_three#read@user:mark
+    - dashboard:dac_three#read@user:mdac
+    - dashboard_page:dac_red_page#read@user:olivia
+    - dashboard_page:dac_blue_page#read@user:mark
+    - dashboard_page:dac_blue_page#read@user:mdac
+    - dashboard:dac_three#read@api_key:dac_reader
+    - dashboard_page:dac_blue_page#read@api_key:dac_reader
+    - dashboard_page:dac_two_page#read@api_key:dac_reader
+    # Only Owners and Managers change who can open a dashboard's pages.
+    - dashboard:dac_one#manage_access@user:olivia
+    - dashboard:dac_one#manage_access@user:mark
+    # A viewer of a granted team without a dashboard limit reads every dashboard of the workspace.
+    - dashboard:dac_one#read@user:vopen
+    - dashboard:dac_two#read@user:vopen
+    - dashboard:dac_three#read@user:vopen
+    - team:dac_open#unlimited_dashboard_member@user:vopen
+    - workspace:dac#unlimited_dashboard_read@user:vopen
+    # A viewer of a limited team reads only the dashboards it selected.
+    - dashboard:dac_one#read@user:vred
+    - dashboard:dac_two#read@user:vblue
+    # Union across teams: one limited and one unlimited team reach everything.
+    - dashboard:dac_one#read@user:vboth
+    - dashboard:dac_two#read@user:vboth
+    - dashboard:dac_three#read@user:vboth
+    # Union across two limited teams: both selections, nothing more.
+    - dashboard:dac_one#read@user:vpair
+    - dashboard:dac_two#read@user:vpair
+    # A page without a team limit is open to everyone who reads its dashboard.
+    - dashboard_page:dac_open_page#read@user:vred
+    - dashboard_page:dac_open_page#read@user:vopen
+    - dashboard_page:dac_two_page#read@user:vblue
+    # A limited page: its teams' viewers who can read the dashboard, through any team.
+    - dashboard_page:dac_red_page#read@user:vred
+    - dashboard_page:dac_red_page#read@user:vboth
+    - dashboard_page:dac_blue_page#read@user:vpair
+
   assertFalse:
+    # ------------------------------------------------------------------
+    # Knowledge Graphs: never inferred from accessControl, contact directories, workspace access or
+    # membership; read never manages or creates; workspace-scoped MCP grants never reach them; a key
+    # never reaches another organization's graph.
+    - knowledge_graph:acme_graph#read@api_key:org_writer_key
+    - knowledge_graph:acme_graph#read@api_key:dir_writer_key
+    - knowledge_graph:acme_graph#read@api_key:ci_manager
+    - knowledge_graph:acme_graph#read@user:mia
+    - knowledge_graph:acme_graph#read@user:tom
+    - knowledge_graph:acme_graph#read@user:bella
+    - knowledge_graph:acme_graph#manage@api_key:kg_reader_key
+    - knowledge_graph_organization:acme#create@api_key:kg_reader_key
+    - knowledge_graph:acme_graph#mcp_read@mcp_grant:other_only
+    - knowledge_graph:globex_graph#read@api_key:kg_writer_key
+    - knowledge_graph:globex_graph#read@user:mark
+    # ------------------------------------------------------------------
+    # ADR-0068 — brand kits. Workspace Manage access, team admins, members and
+    # billing never manage a kit. A kit limited to workspace:main is not
+    # available in workspace:other, nor organization-wide; a kit available in all
+    # workspaces is not reached through a single workspace subject, and another
+    # organization's kit is never available in acme.
+    # ------------------------------------------------------------------
+    - brand_kit:kit_all#manage@user:mo
+    - brand_kit:kit_all#manage@user:tom
+    - brand_kit:kit_all#manage@user:tina
+    - brand_kit:kit_all#manage@user:mia
+    - brand_kit:kit_all#manage@user:bella
+    - brand_kit:kit_globex#manage@user:olivia
+    - brand_kit:kit_all#manage@user:gary
+    - brand_kit:kit_main#available_in@workspace:other
+    - brand_kit:kit_main#available_in@organization:acme
+    - brand_kit:kit_all#available_in@workspace:main
+    - brand_kit:kit_globex#available_in@organization:acme
+    - brand_kit:kit_all#available_in@organization:globex
+    - brand_kit:kit_main#mcp_reach@mcp_grant:other_only
+    # ENG-7674 / ADR-0068: the graph has no organization -> workspace edge, so a workspace
+    # grant doesn't reach an all-workspaces kit here. Brand kit reads under such a grant
+    # add it in the app (resolveBrandKitMcpReach); kit writes stay organization-only.
+    - brand_kit:kit_all#mcp_reach@mcp_grant:other_only
     # ENG-7153 / ADR-0042: a grant reaches nothing outside what it selects. Another
     # organization's workspace is out of an organization grant; a workspace grant
     # reaches neither its sibling workspaces nor the organization itself, so no
@@ -486,6 +687,22 @@ assertions:
     # because `read_access` gained org-page gates and its api_key arm is granted by the
     # `api_key_reader`/`api_key_writer` relations on the organization, which ci_reader lacks.
     - organization:acme#read_access@api_key:ci_reader
+    # ADR 0096: the two organization permissions stay apart, and neither reaches contents. Contact
+    # directories access gives no access control, no workspace and no survey; access control and
+    # workspace keys give no contact directory; reading never manages.
+    - organization:acme#manage_contact_directories@api_key:dir_reader_key
+    - organization:acme#read_contact_directories@api_key:org_reader_key
+    - organization:acme#read_contact_directories@api_key:org_writer_key
+    - organization:acme#read_contact_directories@api_key:ci_manager
+    - organization:acme#read_access@api_key:dir_writer_key
+    - organization:acme#manage_access@api_key:dir_writer_key
+    - workspace:main#read@api_key:dir_writer_key
+    - survey:onboarding#read_v2@api_key:dir_writer_key
+    - organization:acme#read_contact_directories@user:mia
+    - organization:acme#read_contact_directories@user:tina
+    - organization:acme#read_contact_directories@user:bella
+    - organization:acme#read_contact_directories@user:vera
+    - organization:acme#manage_contact_directories@user:mia
 
     # Scenario 8 (ADR-0025) — a Dashboard viewer holds nothing but dashboard
     # reads: no organization, team, workspace, survey, response, Feedback
@@ -557,11 +774,50 @@ assertions:
     # Organization-only keys and a key on another workspace see no dashboard data.
     - workspace:main#dashboard_read@api_key:org_writer_key
     - feedback_directory_assignment:fdwa_main#dashboard_read@api_key:org_reader_key
+    # ADR-0060 — team dashboard limits and page team limits (scenario 9).
+    # A limited team's viewers reach no dashboard it did not select.
+    - dashboard:dac_two#read@user:vred
+    - dashboard:dac_three#read@user:vred
+    - dashboard:dac_one#read@user:vblue
+    - dashboard:dac_three#read@user:vpair
+    - team:dac_red#unlimited_dashboard_member@user:vred
+    - workspace:dac#unlimited_dashboard_read@user:vpair
+    # A selection by a team without the workspace grant gives nothing, even with the edge written.
+    - dashboard:dac_three#read@user:vstray
+    - workspace:dac#dashboard_read@user:vstray
+    # A page limit narrows within the dashboard and never grants it: blue's viewer is in the page's
+    # team but cannot read dac_one, and the unlimited team's viewer is in neither page team.
+    - dashboard_page:dac_blue_page#read@user:vblue
+    - dashboard_page:dac_open_page#read@user:vblue
+    - dashboard_page:dac_red_page#read@user:vopen
+    - dashboard_page:dac_blue_page#read@user:vred
+    - dashboard_page:dac_blue_page#read@user:vboth
+    # Billing on a limited team reaches no dashboard and no page.
+    - dashboard:dac_one#read@user:bella
+    - dashboard_page:dac_open_page#read@user:bella
+    - dashboard_page:dac_red_page#read@user:bella
+    # Members, viewers and API keys never change page access.
+    - dashboard:dac_one#manage_access@user:mdac
+    - dashboard:dac_one#manage_access@user:vopen
 
 # Expected-relations documentation: enumerates, for key permissions, every
 # subject that holds them and through which relation. Kept exact so any
 # schema change that widens or narrows these permissions shows up as a diff.
 validation:
+  # ADR-0060: who reads a dashboard one team selected. Exact, so a limit that stops narrowing (or a
+  # viewer path that widens) shows up as a diff.
+  dashboard:dac_two#read:
+    - "[api_key:dac_reader] is <workspace:dac#reader>"
+    - "[team:dac_blue#member] is <workspace:dac#reader_team>"
+    - "[team:dac_open#member] is <workspace:dac#reader_team>"
+    - "[team:dac_red#member] is <workspace:dac#reader_team>"
+    - "[user:mark] is <organization:acme#manager>"
+    - "[user:mdac] is <organization:acme#member>/<team:dac_red#contributor>"
+    - "[user:olivia] is <organization:acme#owner>"
+    - "[user:vblue] is <organization:acme#dashboard_viewer>/<team:dac_blue#contributor>"
+    - "[user:vboth] is <organization:acme#dashboard_viewer>/<team:dac_open#contributor>"
+    - "[user:vopen] is <organization:acme#dashboard_viewer>/<team:dac_open#contributor>"
+    - "[user:vpair] is <organization:acme#dashboard_viewer>/<team:dac_blue#contributor>/<team:dac_red#contributor>"
   workspace:main#read:
     - "[api_key:ci_reader] is <workspace:main#reader>"
     - "[api_key:ci_writer] is <workspace:main#writer>"
@@ -582,6 +838,7 @@ validation:
     - "[api_key:org_reader_key] is <organization:acme#api_key_reader>"
     - "[api_key:org_writer_key] is <organization:acme#api_key_writer>"
     - "[user:mark] is <organization:acme#manager>"
+    - "[user:mdac] is <organization:acme#member>"
     - "[user:mia] is <organization:acme#member>"
     - "[user:mo] is <organization:acme#member>"
     - "[user:olivia] is <organization:acme#owner>"
@@ -589,6 +846,16 @@ validation:
     - "[user:tom] is <organization:acme#member>"
     - "[user:uma] is <organization:acme#member>"
   organization:acme#manage_api_keys:
+    - "[user:mark] is <organization:acme#manager>"
+    - "[user:olivia] is <organization:acme#owner>"
+  # ADR 0096: exact, so a widening of who manages or reads contact directories shows up as a diff.
+  organization:acme#read_contact_directories:
+    - "[api_key:dir_reader_key] is <organization:acme#api_key_contact_directory_reader>"
+    - "[api_key:dir_writer_key] is <organization:acme#api_key_contact_directory_writer>"
+    - "[user:mark] is <organization:acme#manager>"
+    - "[user:olivia] is <organization:acme#owner>"
+  organization:acme#manage_contact_directories:
+    - "[api_key:dir_writer_key] is <organization:acme#api_key_contact_directory_writer>"
     - "[user:mark] is <organization:acme#manager>"
     - "[user:olivia] is <organization:acme#owner>"
   # ENG-2409: `read` backs the getOrganizationAuth tenancy gate and `manage_billing` backs the
@@ -600,6 +867,7 @@ validation:
     - "[api_key:org_writer_key] is <organization:acme#api_key_writer>"
     - "[user:bella] is <organization:acme#billing>"
     - "[user:mark] is <organization:acme#manager>"
+    - "[user:mdac] is <organization:acme#member>"
     - "[user:mia] is <organization:acme#member>"
     - "[user:mo] is <organization:acme#member>"
     - "[user:olivia] is <organization:acme#owner>"

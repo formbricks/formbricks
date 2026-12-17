@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { createResponseWithQuotaEvaluation as createV1ManagementResponse } from "@/app/api/v1/management/responses/lib/response";
+import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { createResponseWithQuotaEvaluation as createV2ManagementResponse } from "@/modules/api/v2/management/responses/lib/response";
 import { ZResponseInput as ZV2ManagementResponseInput } from "@/modules/api/v2/management/responses/types/responses";
@@ -43,12 +44,11 @@ const seed = async () => {
     data: {
       name: "ENG-3722 org",
       // The v2 create refuses an organization without a billing row.
-      billing: { create: { limits: { projects: null, monthly: { responses: null, miu: null } } } },
+      billing: { create: { limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } } } },
     },
   });
-  const workspace = await prisma.workspace.create({
-    data: { name: "ENG-3722 workspace", organizationId: organization.id },
-  });
+  const { workspaceId } = await createWorkspaceWithContactDirectory(organization.id, "ENG-3722 workspace");
+  const workspace = { id: workspaceId };
   const survey = await prisma.survey.create({
     data: { name: "ENG-3722 survey", workspaceId: workspace.id, status: "inProgress" },
   });
@@ -108,8 +108,7 @@ describe("management response creates on a saturated pool (ENG-3722)", () => {
     const { workspaceId, surveyId, quotaId, contactId } = await seed();
     const loggedError = vi.spyOn(logger, "error");
 
-    // Parsed with the route's own schema, so the fixture is the shape the route would hand over (this
-    // directory is outside the typecheck).
+    // Parsed with the route's own schema, so the fixture is the shape the route would hand over.
     const result = await createV2ManagementResponse(
       workspaceId,
       ZV2ManagementResponseInput.parse({ surveyId, userId: USER_ID, finished: false, data: {} })

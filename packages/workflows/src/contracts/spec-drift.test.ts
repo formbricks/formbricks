@@ -12,6 +12,7 @@ import {
   WORKFLOW_API_OPERATIONS,
   ZCreateWorkflowInput,
   ZCursorPaginationMeta,
+  ZPatchWorkflowBody,
   ZWorkflowListItem,
   ZWorkflowListPaginationMeta,
   ZWorkflowRunHttpRequestDetail,
@@ -163,6 +164,18 @@ describe("resource shapes", () => {
     const yamlSchema = await loadYaml(`components/schemas/${schemaName}.yml`);
     expect(yamlPropertyKeys(yamlSchema)).toEqual(schemaKeys(zodSchema));
     expect([...((yamlSchema.required as string[] | undefined) ?? [])].sort()).toEqual(schemaKeys(zodSchema));
+  });
+
+  test("PatchWorkflowRequest properties match the patch body (ENG-3080)", async () => {
+    const yamlSchema = await loadYaml("components/schemas/PatchWorkflowRequest.yml");
+    expect(yamlPropertyKeys(yamlSchema)).toEqual(schemaKeys(ZPatchWorkflowBody));
+  });
+
+  test("the patch body accepts every field the workflow resource returns (ENG-3080)", () => {
+    const bodyKeys = schemaKeys(ZPatchWorkflowBody);
+    for (const key of [...schemaKeys(ZWorkflowListItem), "definition"]) {
+      expect(bodyKeys).toContain(key);
+    }
   });
 
   test("CursorPaginationMeta matches the contract shape", async () => {

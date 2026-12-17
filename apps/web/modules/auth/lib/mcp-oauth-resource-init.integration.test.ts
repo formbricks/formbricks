@@ -59,7 +59,7 @@ describe("MCP OAuth resource initialization (real Postgres)", () => {
     const database: typeof createAdapter = (options) => {
       const adapter = createAdapter(options);
       return new Proxy(adapter, {
-        get(target, property, receiver) {
+        get(target, property, receiver): unknown {
           if (property !== "findOne") return Reflect.get(target, property, receiver);
 
           return async (...args: Parameters<typeof target.findOne>) => {
@@ -78,8 +78,8 @@ describe("MCP OAuth resource initialization (real Postgres)", () => {
     await expect(auth.$context).resolves.toBeDefined();
     expect(await prisma.oauthResource.count()).toBe(0);
     expect(log).toHaveBeenCalledWith(
-      "warn",
-      "oauth-provider: resource seed failed during init; deferring to first resource access.",
+      "error",
+      "oauth-provider: could not seed `resources` at startup; retrying on first resource access.",
       seedError
     );
 

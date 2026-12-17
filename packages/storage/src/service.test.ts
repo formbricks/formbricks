@@ -11,6 +11,23 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 type Paginator<T> = AsyncGenerator<T, undefined, unknown>;
+
+// A real async generator, so each mock is a Paginator by type rather than through an `unknown` cast.
+// eslint-disable-next-line typescript/require-await -- a Paginator is async by contract; the pages are fixtures
+async function* listingPages(
+  ...pages: Pick<ListObjectsV2CommandOutput, "Contents">[]
+): Paginator<ListObjectsV2CommandOutput> {
+  for (const page of pages) {
+    yield { $metadata: {}, ...page };
+  }
+  return undefined;
+}
+
+// eslint-disable-next-line require-yield, typescript/require-await -- the listing fails before it yields a page
+async function* failingListing(error: Error): Paginator<ListObjectsV2CommandOutput> {
+  throw error;
+}
+
 const mockLogger = vi.hoisted(() => ({
   debug: vi.fn(),
   error: vi.fn(),
@@ -107,14 +124,13 @@ describe("service.ts", () => {
         Conditions: [["content-length-range", 0, mockMaxSize]],
       });
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           signedUrl: mockResponse.url,
           presignedFields: mockResponse.fields,
-        });
-      }
+        },
+      });
     });
 
     test("should return error if bucket name is not set", async () => {
@@ -127,11 +143,7 @@ describe("service.ts", () => {
 
       const result = await getSignedUploadUrl("test.txt", "text/plain", "text", mockMaxSize);
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should return error if s3Client is null", async () => {
@@ -144,11 +156,7 @@ describe("service.ts", () => {
 
       const result = await getSignedUploadUrl("test.txt", "text/plain", "text", mockMaxSize);
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("should handle createPresignedPost throwing an error", async () => {
@@ -165,11 +173,7 @@ describe("service.ts", () => {
 
       const result = await getSignedUploadUrl("test.txt", "text/plain", "text", mockMaxSize);
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
 
     test("should create presigned upload URL without maxSize", async () => {
@@ -202,14 +206,13 @@ describe("service.ts", () => {
         Conditions: [["content-length-range", 0, mockMaxSize]],
       });
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           signedUrl: mockResponse.url,
           presignedFields: mockResponse.fields,
-        });
-      }
+        },
+      });
     });
   });
 
@@ -229,11 +232,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("documents/important-file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should create signed download URL", async () => {
@@ -275,11 +274,7 @@ describe("service.ts", () => {
         { expiresIn: 60 * 30 } // 30 minutes
       );
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBe(mockSignedUrl);
-      }
+      expect(result).toEqual({ ok: true, data: mockSignedUrl });
     });
 
     test("should handle different file keys", async () => {
@@ -325,11 +320,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("test-file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("should handle getSignedUrl throwing an error", async () => {
@@ -352,11 +343,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("test-file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
 
     test("should return file not found error when file does not exist", async () => {
@@ -382,11 +369,7 @@ describe("service.ts", () => {
         Key: "non-existent-file.pdf",
       });
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("should return file not found error when S3 returns 404", async () => {
@@ -408,11 +391,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("another-non-existent-file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("warns and still signs when head object fails with a non-404 error", async () => {
@@ -436,11 +415,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("documents/recovered.pdf");
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBe(mockSignedUrl);
-      }
+      expect(result).toEqual({ ok: true, data: mockSignedUrl });
 
       expect(mockLogger.warn).toHaveBeenCalledWith(
         { error: { name: "Error", httpStatusCode: 500, requestId: undefined, attempts: undefined } },
@@ -460,11 +435,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("returns a credentials error when the bucket name is missing", async () => {
@@ -482,11 +453,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("returns the streamed body and metadata when the file exists", async () => {
@@ -515,15 +482,14 @@ describe("service.ts", () => {
         Bucket: mockConstants.S3_BUCKET_NAME,
         Key: "responses/file.pdf",
       });
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           body: stream,
           contentLength: 42,
           contentType: "application/pdf",
-        });
-      }
+        },
+      });
     });
 
     test("returns file not found when the object body is missing", async () => {
@@ -543,11 +509,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("returns file not found when S3 reports NoSuchKey", async () => {
@@ -567,11 +529,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/missing.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("returns file not found when S3 reports NotFound", async () => {
@@ -591,11 +549,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/missing.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("returns file not found when S3 error carries a 404 status code", async () => {
@@ -616,11 +570,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/missing.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("logs and returns unknown when streaming fails unexpectedly", async () => {
@@ -643,11 +593,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/error.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
 
       expect(mockLogger.error).toHaveBeenCalledWith(
         {
@@ -813,11 +759,7 @@ describe("service.ts", () => {
 
       const result = await deleteFile("test-file.txt");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should delete file from S3", async () => {
@@ -844,11 +786,7 @@ describe("service.ts", () => {
 
       expect(mockS3Client.send).toHaveBeenCalledWith(expect.any(Object));
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should handle different file keys for deletion", async () => {
@@ -873,11 +811,7 @@ describe("service.ts", () => {
         Key: "deep/nested/path/file.zip",
       });
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should not return anything", async () => {
@@ -899,11 +833,7 @@ describe("service.ts", () => {
 
       expect(mockS3Client.send).toHaveBeenCalledWith(expect.any(Object));
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should return error if s3Client is null", async () => {
@@ -916,11 +846,7 @@ describe("service.ts", () => {
 
       const result = await deleteFile("test-file.txt");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("should handle s3Client.send throwing an error", async () => {
@@ -938,11 +864,7 @@ describe("service.ts", () => {
 
       const result = await deleteFile("test-file.txt");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
   });
 
@@ -962,11 +884,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("uploads/images/");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should return error if s3Client is null", async () => {
@@ -979,11 +897,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("uploads/images/");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("logs partial batch failures and still resolves successfully", async () => {
@@ -1002,13 +916,9 @@ describe("service.ts", () => {
         createS3Client: vi.fn(() => mockS3Client),
       }));
 
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [{ Key: "uploads/ok-1.txt" }, { Key: "uploads/ok-2.txt" }, { Key: "uploads/fail.txt" }],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [{ Key: "uploads/ok-1.txt" }, { Key: "uploads/ok-2.txt" }, { Key: "uploads/fail.txt" }],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1028,6 +938,40 @@ describe("service.ts", () => {
       );
     });
 
+    test("keeps the files named in `keep` and deletes the rest of the prefix", async () => {
+      vi.doMock("./constants", () => ({ ...mockConstants }));
+      const mockS3Client = { send: vi.fn().mockResolvedValue({}) };
+      vi.doMock("./client", () => ({ createS3Client: vi.fn(() => mockS3Client) }));
+      const mockPaginator = listingPages(
+        { Contents: [{ Key: "ws/public/logo.png" }, { Key: "ws/public/other.png" }] },
+        { Contents: [{ Key: "ws/private/answer.pdf" }] }
+      );
+      mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
+
+      const { deleteFilesByPrefix } = await import("./service");
+      const result = await deleteFilesByPrefix("ws/", { keep: new Set(["ws/public/logo.png"]) });
+
+      expect(result.ok).toBe(true);
+      expect(mockDeleteObjectsCommand).toHaveBeenCalledWith({
+        Bucket: mockConstants.S3_BUCKET_NAME,
+        Delete: { Objects: [{ Key: "ws/public/other.png" }, { Key: "ws/private/answer.pdf" }] },
+      });
+    });
+
+    test("deletes nothing when every file under the prefix is kept", async () => {
+      vi.doMock("./constants", () => ({ ...mockConstants }));
+      const mockS3Client = { send: vi.fn() };
+      vi.doMock("./client", () => ({ createS3Client: vi.fn(() => mockS3Client) }));
+      const mockPaginator = listingPages({ Contents: [{ Key: "ws/public/logo.png" }] });
+      mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
+
+      const { deleteFilesByPrefix } = await import("./service");
+      const result = await deleteFilesByPrefix("ws/", { keep: new Set(["ws/public/logo.png"]) });
+
+      expect(result.ok).toBe(true);
+      expect(mockS3Client.send).not.toHaveBeenCalled();
+    });
+
     test("should delete multiple files with given prefix", async () => {
       vi.doMock("./constants", () => ({
         ...mockConstants,
@@ -1042,17 +986,13 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return pages with files
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [
-              { Key: "uploads/images/file1.jpg" },
-              { Key: "uploads/images/file2.png" },
-              { Key: "uploads/images/subfolder/file3.gif" },
-            ],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [
+          { Key: "uploads/images/file1.jpg" },
+          { Key: "uploads/images/file2.png" },
+          { Key: "uploads/images/subfolder/file3.gif" },
+        ],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1081,11 +1021,7 @@ describe("service.ts", () => {
 
       expect(mockS3Client.send).toHaveBeenCalledTimes(1);
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should handle empty result list (no files found)", async () => {
@@ -1102,13 +1038,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return empty pages
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: undefined, // No files found
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: undefined, // No files found
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1128,11 +1060,7 @@ describe("service.ts", () => {
       expect(mockDeleteObjectsCommand).not.toHaveBeenCalled();
       expect(mockS3Client.send).not.toHaveBeenCalled();
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should handle empty Contents array", async () => {
@@ -1149,13 +1077,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return empty array
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [], // Empty array
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [], // Empty array
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1175,11 +1099,7 @@ describe("service.ts", () => {
       expect(mockDeleteObjectsCommand).not.toHaveBeenCalled();
       expect(mockS3Client.send).not.toHaveBeenCalled();
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should handle different prefix patterns", async () => {
@@ -1196,13 +1116,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return a single file
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [{ Key: "surveys/123/responses/response1.json" }],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [{ Key: "surveys/123/responses/response1.json" }],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1243,11 +1159,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("uploads/test/");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
 
     test("should handle DeleteObjectsCommand throwing an error", async () => {
@@ -1262,13 +1174,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return files
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [{ Key: "test-file.txt" }],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [{ Key: "test-file.txt" }],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1291,11 +1199,7 @@ describe("service.ts", () => {
         },
       });
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
 
     test("should handle pagination with multiple pages", async () => {
@@ -1312,18 +1216,16 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return multiple pages
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          // First page
-          yield {
-            Contents: [{ Key: "page1/file1.jpg" }, { Key: "page1/file2.png" }],
-          };
-          // Second page
-          yield {
-            Contents: [{ Key: "page2/file3.gif" }, { Key: "page2/file4.pdf" }],
-          };
+      const mockPaginator = listingPages(
+        // First page
+        {
+          Contents: [{ Key: "page1/file1.jpg" }, { Key: "page1/file2.png" }],
         },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+        // Second page
+        {
+          Contents: [{ Key: "page2/file3.gif" }, { Key: "page2/file4.pdf" }],
+        }
+      );
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1377,13 +1279,9 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return large file set
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: files,
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: files,
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1430,11 +1328,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("invalid_input");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "invalid_input" } });
     });
 
     test("should handle root prefix", async () => {
@@ -1446,11 +1340,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("/");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("invalid_input");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "invalid_input" } });
     });
 
     test("should handle pagination with empty pages", async () => {
@@ -1467,18 +1357,16 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return mixed pages (one with files, one empty)
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          // First page with files
-          yield {
-            Contents: [{ Key: "file1.txt" }],
-          };
-          // Second page empty
-          yield {
-            Contents: [], // Empty page
-          };
+      const mockPaginator = listingPages(
+        // First page with files
+        {
+          Contents: [{ Key: "file1.txt" }],
         },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+        // Second page empty
+        {
+          Contents: [], // Empty page
+        }
+      );
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1519,18 +1407,14 @@ describe("service.ts", () => {
       }));
 
       // Mock paginator to return mixed valid and invalid keys
-      const mockPaginator = {
-        *[Symbol.asyncIterator]() {
-          yield {
-            Contents: [
-              { Key: "valid-file.txt" },
-              { Key: undefined }, // Invalid key
-              { Key: "another-valid-file.pdf" },
-              {}, // Object without Key property
-            ],
-          };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      const mockPaginator = listingPages({
+        Contents: [
+          { Key: "valid-file.txt" },
+          { Key: undefined }, // Invalid key
+          { Key: "another-valid-file.pdf" },
+          {}, // Object without Key property
+        ],
+      });
 
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -1615,20 +1499,11 @@ describe("service.ts", () => {
           Errors: [{ Key: KEY, Code: "AccessDenied", Message: `Access denied: ${KEY}` }],
         })
       );
-      mockPaginateListObjectsV2.mockReturnValueOnce({
-        *[Symbol.asyncIterator]() {
-          yield { Contents: [{ Key: KEY }] };
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>);
+      mockPaginateListObjectsV2.mockReturnValueOnce(listingPages({ Contents: [{ Key: KEY }] }));
       const { deleteFilesByPrefix } = await import("./service");
       await deleteFilesByPrefix("ws1/private/");
 
-      mockPaginateListObjectsV2.mockReturnValueOnce({
-        // eslint-disable-next-line require-yield -- the listing fails before it yields a page
-        *[Symbol.asyncIterator]() {
-          throw providerError();
-        },
-      } as unknown as Paginator<ListObjectsV2CommandOutput>);
+      mockPaginateListObjectsV2.mockReturnValueOnce(failingListing(providerError()));
       await deleteFilesByPrefix("ws1/private/");
 
       expect(mockLogger.error).toHaveBeenCalledWith(

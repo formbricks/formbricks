@@ -1,0 +1,288 @@
+type: object
+description: >-
+  A brand kit's theme: the same values as the Appearance page's theme. Every key except
+  `allowStyleOverwrite` is optional, and every optional one also takes `null`. Colors are
+  `{ light, dark }` pairs of hex colors (`dark` is used when the survey renders dark). Sizes take a
+  number of pixels or a CSS length string. Strings and numbers are bounded as the Appearance page's save
+  bounds them, and a key not listed here answers **400** `unsupported_field`, at any depth.
+required:
+  - allowStyleOverwrite
+additionalProperties: false
+properties:
+  allowStyleOverwrite:
+    type: boolean
+    description: >-
+      The lock. `false` locks the kit: surveys using it ignore their own styling, logo and custom CSS
+      (kept, not deleted). `true` lets a survey override the kit.
+  brandColor:
+    anyOf:
+      - $ref: ./BrandKitColorUnusedDark.yml
+      - type: "null"
+  accentBgColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  accentBgColorSelected:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  footerLinkColor:
+    anyOf:
+      - $ref: ./BrandKitColorUnusedDark.yml
+      - type: "null"
+  fontFamily:
+    type:
+      - string
+      - "null"
+    deprecated: true
+    description: >-
+      Deprecated. Surveys render in the theme's own fonts; only the email preview reads it. Still
+      accepted and stored; a later release removes it.
+  pageFont:
+    type:
+      - boolean
+      - "null"
+    description: App surveys render in the host page's font instead of the survey font.
+  buttonBgColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  buttonTextColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  buttonBorderRadius:
+    type:
+      - number
+      - string
+      - "null"
+  buttonHeight:
+    type:
+      - number
+      - string
+      - "null"
+  buttonFontSize:
+    type:
+      - number
+      - string
+      - "null"
+  buttonFontWeight:
+    type:
+      - number
+      - string
+      - "null"
+  buttonPaddingX:
+    type:
+      - number
+      - string
+      - "null"
+  buttonPaddingY:
+    type:
+      - number
+      - string
+      - "null"
+  inputBgColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  inputBorderColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  inputBorderRadius:
+    type:
+      - number
+      - string
+      - "null"
+  inputHeight:
+    type:
+      - number
+      - string
+      - "null"
+  inputTextColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  inputFontSize:
+    type:
+      - number
+      - string
+      - "null"
+  inputPlaceholderOpacity:
+    type:
+      - number
+      - "null"
+    minimum: 0
+    maximum: 1
+  inputPaddingX:
+    type:
+      - number
+      - string
+      - "null"
+  inputPaddingY:
+    type:
+      - number
+      - string
+      - "null"
+  inputShadow:
+    type:
+      - string
+      - "null"
+  optionBgColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  optionLabelColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  optionBorderColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  optionBorderRadius:
+    type:
+      - number
+      - string
+      - "null"
+  optionPaddingX:
+    type:
+      - number
+      - string
+      - "null"
+  optionPaddingY:
+    type:
+      - number
+      - string
+      - "null"
+  optionFontSize:
+    type:
+      - number
+      - string
+      - "null"
+  elementHeadlineFontSize:
+    type:
+      - number
+      - string
+      - "null"
+  elementHeadlineFontWeight:
+    type:
+      - number
+      - string
+      - "null"
+  elementHeadlineColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  elementDescriptionFontSize:
+    type:
+      - number
+      - string
+      - "null"
+  elementDescriptionFontWeight:
+    type:
+      - number
+      - string
+      - "null"
+  elementDescriptionColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  elementUpperLabelFontSize:
+    type:
+      - number
+      - string
+      - "null"
+  elementUpperLabelColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  elementUpperLabelFontWeight:
+    type:
+      - number
+      - string
+      - "null"
+  progressTrackHeight:
+    type:
+      - number
+      - string
+      - "null"
+  progressTrackBgColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  progressIndicatorBgColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  cardBackgroundColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  cardBorderColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  highlightBorderColor:
+    anyOf:
+      - $ref: ./BrandKitColor.yml
+      - type: "null"
+  isDarkModeEnabled:
+    type:
+      - boolean
+      - "null"
+    deprecated: true
+    description: >-
+      Deprecated. Dark mode follows the host page's appearance (`formbricks.setAppearance`). Still
+      accepted and stored; a later release removes it.
+  roundness:
+    type:
+      - number
+      - string
+      - "null"
+  cardArrangement:
+    anyOf:
+      - type: object
+        additionalProperties: false
+        required:
+          - linkSurveys
+          - appSurveys
+        properties:
+          linkSurveys:
+            type: string
+            enum: [casual, straight, simple, cardless]
+          appSurveys:
+            type: string
+            enum: [casual, straight, simple]
+      - type: "null"
+  linkSurveyCardWidth:
+    type:
+      - string
+      - "null"
+    enum: [narrow, default, wide, null]
+  background:
+    anyOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          bg:
+            type: [string, "null"]
+          bgType:
+            type: [string, "null"]
+            enum: [animation, color, image, upload, null]
+          brightness:
+            type: [number, "null"]
+      - type: "null"
+  hideProgressBar:
+    type:
+      - boolean
+      - "null"
+  isLogoHidden:
+    type:
+      - boolean
+      - "null"
+  logo:
+    anyOf:
+      - $ref: ./BrandKitLogo.yml
+      - type: "null"
+    description: A logo inside the theme, kept for themes copied from workspaces; prefer the kit's own `logo`.

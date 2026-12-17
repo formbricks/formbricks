@@ -96,6 +96,23 @@ describe("handleApiError", () => {
       );
     });
 
+    // ADR 0069: a save that lost the race to another (v1 PUT included) is told to reload, not a 500.
+    // The survey service's class, by the name and status the boundary reads.
+    test("SurveyChangedWhileSavingError -> 409 asking to reload", async () => {
+      const error = Object.assign(new Error("The survey changed while saving. Reload and try again."), {
+        name: "SurveyChangedWhileSavingError",
+        statusCode: 409,
+      });
+
+      const result = handleApiError(error);
+
+      expect(result.response.status).toBe(409);
+      expect(result.error).toBeUndefined();
+      expect((await result.response.json()).message).toBe(
+        "The survey changed while saving. Reload and try again."
+      );
+    });
+
     test("ResourceNotFoundError -> 404 with resource details", async () => {
       const result = handleApiError(new ResourceNotFoundError("Survey", "abc123"));
 

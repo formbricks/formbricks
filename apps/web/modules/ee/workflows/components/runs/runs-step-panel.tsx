@@ -1,7 +1,7 @@
 "use client";
 
 import type { TFunction } from "i18next";
-import { ArrowLeftIcon, CopyPlusIcon, PencilIcon } from "lucide-react";
+import { FlaskConicalIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import type { TWorkflowDefinition } from "@formbricks/workflows";
@@ -11,12 +11,13 @@ import {
   WorkflowPanelCollapseButton,
   WorkflowPanelPill,
 } from "@/modules/ee/workflows/components/workflow-side-panel";
+import { getWorkflowRunStatusBadge } from "@/modules/ee/workflows/lib/display";
 import { getNodeRegistryEntry } from "@/modules/ee/workflows/lib/node-registry";
-import type { TRunDetailBadge, TRunDetailRow } from "@/modules/ee/workflows/lib/run-detail-rows";
+import type { TRunDetailRow } from "@/modules/ee/workflows/lib/run-detail-rows";
 import { formatRunTime } from "@/modules/ee/workflows/lib/runs-view";
 import type { TWorkflowRunDetail } from "@/modules/ee/workflows/types";
 import { Button } from "@/modules/ui/components/button";
-import { RunDetailRow } from "./run-detail-steps";
+import { RunDetailRow, getRunDetailBadge } from "./run-detail-steps";
 import { RunStepsBody } from "./run-steps-body";
 import { RunSummarySection } from "./run-summary-section";
 import { TestRunNotice } from "./workflow-run-detail-drawer";
@@ -90,16 +91,6 @@ export const RunsStepPanel = (props: Readonly<RunsStepPanelProps>) => {
       <header className="flex shrink-0 items-center gap-2 border-b border-slate-200 py-2 pr-2 pl-4">
         {entry ? <WorkflowNodeChip icon={entry.icon} category={entry.category} size="sm" /> : null}
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{title}</h2>
-        {node ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0 text-slate-600"
-            onClick={() => props.onSelectStep(null)}>
-            <ArrowLeftIcon />
-            {t("workspace.workflows.runs_all_steps")}
-          </Button>
-        ) : null}
         <WorkflowPanelCollapseButton side="right" onCollapse={() => props.onCollapsedChange(true)} />
       </header>
       <div className="scroll-bar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
@@ -166,7 +157,7 @@ const SelectedStepResult = ({
                 size="sm"
                 className="w-fit"
                 onClick={() => onUseAsTestInput(triggerPayload)}>
-                <CopyPlusIcon />
+                <FlaskConicalIcon />
                 {t("workspace.workflows.runs_use_as_test_input")}
               </Button>
             ) : null
@@ -192,8 +183,8 @@ const RunOverview = (props: Readonly<RunsStepPanelProps>) => {
     <>
       {run ? (
         <>
-          <RunSummarySection run={run} locale={props.locale} />
           {run.isDryRun ? <TestRunNotice /> : null}
+          <RunSummarySection run={run} locale={props.locale} />
         </>
       ) : null}
       <RunStepsBody
@@ -206,17 +197,6 @@ const RunOverview = (props: Readonly<RunsStepPanelProps>) => {
       />
     </>
   );
-};
-
-const STEP_DOT: Partial<Record<TRunDetailBadge, "success" | "error" | "gray">> = {
-  succeeded: "success",
-  sent: "success",
-  would_send: "success",
-  would_call: "success",
-  failed: "error",
-  delivery_failed: "error",
-  not_taken: "gray",
-  skipped: "gray",
 };
 
 /**
@@ -243,7 +223,7 @@ export const RunsStepPill = ({
   const entry = node ? getNodeRegistryEntry(node) : null;
   if (node && entry) {
     const row = rows?.find((candidate) => candidate.kind !== "trigger" && candidate.stepId === node.id);
-    const stepDot = row && row.kind !== "trigger" ? STEP_DOT[row.badge] : undefined;
+    const stepDot = row && row.kind !== "trigger" ? getRunDetailBadge(row.badge, t).type : undefined;
     const status = node.id === definition?.trigger?.id ? "success" : stepDot;
     return (
       <WorkflowPanelPill
@@ -255,8 +235,7 @@ export const RunsStepPill = ({
       />
     );
   }
-  let runStatus: "success" | "error" | undefined;
-  if (run) runStatus = run.status === "failed" ? "error" : "success";
+  const runStatus = run ? getWorkflowRunStatusBadge(run.status, t).type : undefined;
   return (
     <WorkflowPanelPill
       side="right"

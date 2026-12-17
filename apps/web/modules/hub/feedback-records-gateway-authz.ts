@@ -39,8 +39,16 @@ const apiKeyPermissionWeight: Record<ApiKeyPermission, number> = {
 export const canApiKeyMutateFeedbackDirectoryRecords = (workspaceIds: string[]): boolean =>
   workspaceIds.length === 1;
 
+// Why `getApiKeyFeedbackDirectoryDenyReason` refused. The gateway logs it so a cross-tenant probe
+// (`organization_mismatch`, the one worth alerting on) can be told apart from a key that is simply short
+// of a permission (ENG-2248). Log values only: no caller-supplied identifiers ever go in here.
+export type TApiKeyFeedbackDirectoryDenyReason =
+  | "organization_mismatch"
+  | "shared_directory_mutation"
+  | "insufficient_workspace_permission";
+
 /**
- * Whether an API key may access a feedback directory's records.
+ * Why an API key may not access a feedback directory's records, or `null` when it may.
  *
  * Feedback records are workspace-scoped DATA, so access is granted solely by the key's per-workspace
  * permissions (`workspacePermissions`) — never by `organizationAccess.accessControl`. That org-level
@@ -66,23 +74,23 @@ export const canApiKeyMutateFeedbackDirectoryRecords = (workspaceIds: string[]):
  * entry makes an empty `matchingWeights` mean precisely "the key holds nothing on that workspace".
  * There is no resolved workspace to compare against — the permission match *is* the authorization.
  */
-export const hasApiKeyImplicitFeedbackDirectoryAccess = (
+export const getApiKeyFeedbackDirectoryDenyReason = (
   authentication: TAuthenticationApiKey,
   directoryOrganizationId: string,
   workspaceIds: string[],
   requiredPermission: TFeedbackRecordsGatewayPermission,
   isRecordMutation: boolean
-): boolean => {
+): TApiKeyFeedbackDirectoryDenyReason | null => {
   // The key must belong to the directory's organization.
   if (authentication.organizationId !== directoryOrganizationId) {
-    return false;
+    return "organization_mismatch";
   }
 
   // Checked before the permission weight, because no amount of workspace permission can buy out of it:
   // in a shared directory the question is not "how much may this key do in workspace X" but "is X the
   // workspace these records belong to", and that is unanswerable.
   if (isRecordMutation && !canApiKeyMutateFeedbackDirectoryRecords(workspaceIds)) {
-    return false;
+    return "shared_directory_mutation";
   }
 
   const matchingWeights = authentication.workspacePermissions
@@ -90,9 +98,9 @@ export const hasApiKeyImplicitFeedbackDirectoryAccess = (
     .map((permission) => apiKeyPermissionWeight[permission.permission]);
 
   if (matchingWeights.length === 0) {
-    return false;
+    return "insufficient_workspace_permission";
   }
 
   const maxWeight = Math.max(...matchingWeights);
-  return maxWeight >= apiKeyPermissionWeight[requiredPermission];
+  return maxWeight >= apiKeyPermissionWeight[requiredPermission] ? null : "insufficient_workspace_permission";
 };

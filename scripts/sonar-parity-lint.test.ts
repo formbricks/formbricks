@@ -1,16 +1,19 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { FIXTURE_DIR_PREFIX } from "@formbricks/config-oxlint/fixture-dirs";
 import { lintFixtures } from "@formbricks/config-oxlint/testing";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 // Fixtures live beside real sources so the packages' own oxlint configs (type-aware, jsx-a11y)
 // resolve them; they are written for the test and removed afterwards. `packages/types` keeps its
-// sources at the package root (its tsconfig includes "."), `packages/survey-ui` under `src/`.
+// sources at the package root (its tsconfig includes "."), `packages/survey-ui` under `src/`. The test
+// file sits in a fixture dir, which vitest configs exclude, so the types suite never collects it.
 const typesFixture = "packages/types/sonar-parity-fixture.ts";
-const typesTestFixture = "packages/types/sonar-parity-fixture.test.ts";
+const typesTestFixtureDir = `packages/types/${FIXTURE_DIR_PREFIX}sonar-parity`;
+const typesTestFixture = `${typesTestFixtureDir}/sonar-parity-fixture.test.ts`;
 const uiFixture = "packages/survey-ui/src/sonar-parity-fixture.tsx";
 const cleanFixture = "packages/types/sonar-parity-clean-fixture.ts";
 const fixtures = [typesFixture, typesTestFixture, uiFixture, cleanFixture];
@@ -31,6 +34,13 @@ const complexFunction = `function complex(a: number[], b: boolean) {
   }
 }`;
 
+// S1479: 31 cases is one over Sonar's threshold; 30 passes.
+const switchWith = (cases: number) =>
+  `export const pick = (n: number) => {\n  switch (n) {\n${Array.from(
+    { length: cases },
+    (_, index) => `    case ${index}:\n      return ${index};\n`
+  ).join("")}    default:\n      return -1;\n  }\n};\n`;
+
 const violations = `import { z } from "zod";
 
 ${complexFunction}
@@ -45,7 +55,7 @@ export const isoTimestamp =
 export const nullish = (o?: { a: number }) => o || { a: 1 };
 // zod 4 deprecates \`.finite()\`, a no-op there.
 export const finiteNumber = z.number().finite();
-`;
+${switchWith(31)}`;
 
 const testViolations =
   'import { expect, test } from "vitest";\ntest("x", () => { expect([1].length).toBe(1); });\n';
@@ -57,13 +67,18 @@ const staged = (...files: string[]) =>
 describe("Sonar-parity lint rules", () => {
   beforeAll(() => {
     writeFileSync(`${root}${typesFixture}`, violations);
+    mkdirSync(`${root}${typesTestFixtureDir}`, { recursive: true });
     writeFileSync(`${root}${typesTestFixture}`, testViolations);
     writeFileSync(`${root}${uiFixture}`, focusableAriaHidden);
-    writeFileSync(`${root}${cleanFixture}`, "export const clean = (n: number) => (n > 1 ? 1 : 0);\n");
+    writeFileSync(
+      `${root}${cleanFixture}`,
+      `export const clean = (n: number) => (n > 1 ? 1 : 0);\n${switchWith(30)}`
+    );
   });
 
   afterAll(() => {
     for (const fixture of fixtures) if (existsSync(`${root}${fixture}`)) rmSync(`${root}${fixture}`);
+    rmSync(`${root}${typesTestFixtureDir}`, { recursive: true, force: true });
   });
 
   test("the staged-file runner fails on each mirrored Sonar rule", () => {
@@ -76,6 +91,7 @@ describe("Sonar-parity lint rules", () => {
       "sonarjs/no-nested-conditional",
       "sonarjs/no-nested-template-literals",
       "sonarjs/no-nested-functions",
+      "sonarjs/max-switch-cases",
       "unicorn-js/prefer-string-raw",
       "typescript/prefer-optional-chain",
       "vitest/prefer-to-have-length",
@@ -104,6 +120,7 @@ describe("Sonar-parity lint rules", () => {
     "sonarjs/no-nested-functions",
     "sonarjs/no-nested-conditional",
     "sonarjs/no-nested-template-literals",
+    "sonarjs/max-switch-cases",
     "unicorn-js/prefer-string-raw",
     "typescript/prefer-optional-chain",
     "typescript/prefer-nullish-coalescing",

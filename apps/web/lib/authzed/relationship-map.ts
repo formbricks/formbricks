@@ -67,45 +67,120 @@ export const SURVEY_RELATIONS = {
 } as const;
 
 /**
- * An API key's organization-level access rights.
- *
- * Unlike the role ladders these two flags are independent: a key may hold both, either, or neither.
+ * `Dashboard` facts → `dashboard#<relation>` (ADR-0060). Which of these a dashboard carries is decided by
+ * `expectedDashboardRelationships` in `./dashboard-relationships`; this is only the vocabulary, shared
+ * with the backfill so the audit derives the expected set from the same names the projector writes.
  */
-export type TOrganizationAccessSnapshot = Readonly<{
+export const DASHBOARD_RELATIONS = {
+  selectedByTeam: "selected_by_team",
+  workspace: "workspace",
+} as const;
+
+/** `DashboardPage` facts → `dashboard_page#<relation>` (ADR-0060). */
+export const DASHBOARD_PAGE_RELATIONS = {
+  dashboard: "dashboard",
+  limitedTeam: "limited_team",
+  openOn: "open_on",
+} as const;
+
+/**
+ * `BrandKit` facts → `brand_kit#<relation>` (ADR-0068). Which of these a kit carries is decided by
+ * `expectedBrandKitRelationships` in `./brand-kit-relationships`. `allWorkspaces` is the self-marker
+ * `brand_kit:K#all_workspaces@brand_kit:K`, written while the kit is available in all workspaces.
+ */
+export const BRAND_KIT_RELATIONS = {
+  allWorkspaces: "all_workspaces",
+  organization: "organization",
+  workspace: "workspace",
+} as const;
+
+/**
+ * The team self-marker `team:T#dashboard_limited@team:T` (ADR-0060), written by the team reconciler
+ * while the team has a dashboard limit (`TeamDashboard` rows). Never names another team: the schema
+ * subtracts the marked team's members, so a marker naming another team would strip that team's
+ * viewers from this one.
+ */
+export const TEAM_DASHBOARD_LIMITED_RELATION = "dashboard_limited";
+
+/** One organization-level access group of an API key: two independent flags, read and write. */
+export type TOrganizationAccessFlagsSnapshot = Readonly<{
   read: boolean;
   write: boolean;
 }>;
 
+/** The organization-level access groups an API key can hold (`ApiKey.organizationAccess`). */
+export type TOrganizationAccessGroup = "accessControl" | "contactDirectories" | "knowledgeGraphs";
+
 /**
- * `ApiKey.organizationAccess.accessControl.{read,write}` → `organization#<relation>@api_key`.
+ * An API key's organization-level access rights.
+ *
+ * Unlike the role ladders these flags are independent: a key may hold any combination of them.
+ */
+export type TOrganizationAccessSnapshot = Readonly<
+  Record<TOrganizationAccessGroup, TOrganizationAccessFlagsSnapshot>
+>;
+
+/**
+ * `ApiKey.organizationAccess.<group>.{read,write}` → `organization#<relation>@api_key`.
  *
  * Note the inverted direction relative to the workspace relations: the organization is the resource
- * and the API key is the subject.
+ * and the API key is the subject. `contactDirectories` gates the organization's contact directories
+ * themselves (ADR 0096), never their contacts.
  */
 export const ORGANIZATION_ACCESS_RELATIONS = {
-  read: "api_key_reader",
-  write: "api_key_writer",
-} as const satisfies Record<keyof TOrganizationAccessSnapshot, string>;
+  accessControl: { read: "api_key_reader", write: "api_key_writer" },
+  contactDirectories: {
+    read: "api_key_contact_directory_reader",
+    write: "api_key_contact_directory_writer",
+  },
+  knowledgeGraphs: {
+    read: "api_key_knowledge_graph_reader",
+    write: "api_key_knowledge_graph_writer",
+  },
+} as const satisfies Record<TOrganizationAccessGroup, Record<keyof TOrganizationAccessFlagsSnapshot, string>>;
+
+const ORGANIZATION_ACCESS_GROUPS = Object.keys(ORGANIZATION_ACCESS_RELATIONS) as TOrganizationAccessGroup[];
+const ORGANIZATION_ACCESS_LEVELS = ["read", "write"] as const;
+
+/** Every `organization#…@api_key` relation the API-key projector owns. */
+export const ORGANIZATION_ACCESS_RELATION_NAMES: ReadonlyArray<string> = ORGANIZATION_ACCESS_GROUPS.flatMap(
+  (group) => ORGANIZATION_ACCESS_LEVELS.map((level) => ORGANIZATION_ACCESS_RELATIONS[group][level])
+);
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const normalizeFlags = (value: unknown): TOrganizationAccessFlagsSnapshot =>
+  isRecord(value)
+    ? { read: value.read === true, write: value.write === true }
+    : { read: false, write: false };
 
 /**
  * Read an API key's organization access out of its untyped JSON column.
  *
  * Strictly `=== true`, so a missing, malformed, or non-boolean value denies — matching the current
- * evaluator rather than guessing at intent.
+ * evaluator rather than guessing at intent. A key minted before a group existed has no entry for it,
+ * which reads as no access.
  */
 export const normalizeOrganizationAccess = (value: unknown): TOrganizationAccessSnapshot => {
-  if (!isRecord(value) || !isRecord(value.accessControl)) {
-    return { read: false, write: false };
-  }
-
+  const access = isRecord(value) ? value : {};
   return {
-    read: value.accessControl.read === true,
-    write: value.accessControl.write === true,
+    accessControl: normalizeFlags(access.accessControl),
+    contactDirectories: normalizeFlags(access.contactDirectories),
+    knowledgeGraphs: normalizeFlags(access.knowledgeGraphs),
   };
 };
+
+/** Each organization access relation, in a fixed order, with whether the key holds it. */
+export const listOrganizationAccessRelations = (
+  access: TOrganizationAccessSnapshot
+): ReadonlyArray<Readonly<{ relation: string; granted: boolean }>> =>
+  ORGANIZATION_ACCESS_GROUPS.flatMap((group) =>
+    ORGANIZATION_ACCESS_LEVELS.map((level) => ({
+      relation: ORGANIZATION_ACCESS_RELATIONS[group][level],
+      granted: access[group][level],
+    }))
+  );
 
 /**
  * An MCP grant's organization & workspace access (ENG-7153, ADR-0042): `organization#mcp_grant@mcp_grant`

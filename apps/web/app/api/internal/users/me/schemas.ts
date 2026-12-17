@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ZUserName, ZUserPersonalInfoUpdateInput } from "@formbricks/types/user";
-import { SIGNUP_NAME_MAX } from "@/app/api/internal/signups/schemas";
+import { SIGNUP_NAME_MAX } from "@/modules/auth/signup/lib/signup-input";
 
 /**
  * `PATCH /api/internal/users/me` body. A changed email needs the current password (checked by the

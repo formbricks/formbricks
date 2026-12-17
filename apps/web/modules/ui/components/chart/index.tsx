@@ -40,6 +40,7 @@ const ChartContainer = React.forwardRef<
   }
 >(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId();
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty id falls back to the generated one
   const chartId = `chart-${id || uniqueId.replaceAll(":", "")}`;
   const contextValue = React.useMemo(() => ({ config }), [config]);
 
@@ -112,9 +113,11 @@ const ChartTooltipContent = React.forwardRef<
       }
 
       const [item] = payload;
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty key falls back to the next one
       const key = `${labelKey || (item as { dataKey?: string; name?: string }).dataKey || (item as { name?: string }).name || "value"}`;
       const itemConfig = getPayloadConfigFromPayload(config, item, key);
       const value =
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty configured label falls back to the raw one
         !labelKey && typeof label === "string" ? config[label]?.label || label : itemConfig?.label;
 
       if (labelFormatter) {
@@ -151,8 +154,10 @@ const ChartTooltipContent = React.forwardRef<
               value?: number;
               payload?: { fill?: string };
             };
+            // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty key falls back to the next one
             const key = `${nameKey || itemObj.name || itemObj.dataKey || "value"}`;
             const itemConfig = getPayloadConfigFromPayload(config, item, key);
+            // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty color falls back to the next one
             const indicatorColor = color || itemObj.payload?.fill || (item as { color?: string }).color;
 
             return (
@@ -193,6 +198,7 @@ const ChartTooltipContent = React.forwardRef<
                       )}>
                       <div className="grid gap-1.5">
                         {nestLabel ? tooltipLabel : null}
+                        {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty configured label falls back to the name */}
                         <span className="text-muted-foreground">{itemConfig?.label || itemObj.name}</span>
                       </div>
                       {itemObj.value !== undefined && (
@@ -240,6 +246,7 @@ const ChartLegendContent = React.forwardRef<
       )}>
       {payload.map((item) => {
         const itemObj = item as { dataKey?: string; value?: unknown; color?: string };
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty key falls back to the next one
         const key = `${nameKey || itemObj.dataKey || "value"}`;
         const itemConfig = getPayloadConfigFromPayload(config, item, key);
 
@@ -291,12 +298,15 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
 const ChartStyle = ({ id, config }: Readonly<{ id: string; config: ChartConfig }>) => {
   // The page's CSP applies a <style> element only with its nonce.
   const nonce = useCspNonce();
-  const colorConfig = Object.entries(config).filter(([, c]) => c.theme || c.color);
+  const colorConfig = Object.entries(config).filter(([, c]) => Boolean(c.theme) || Boolean(c.color));
 
   if (!colorConfig.length) {
     return null;
   }
 
+  // Colours are fixed palette constants and keys are Cube result column names (measure keys must be in the
+  // result rows), so no user text reaches this CSS. The <style> carries the request's nonce.
+  // nosemgrep: javascript.react.dangerouslysetinnerhtml
   return (
     <style
       nonce={nonce}
@@ -307,6 +317,7 @@ const ChartStyle = ({ id, config }: Readonly<{ id: string; config: ChartConfig }
 ${prefix} [data-chart=${id}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty theme color falls back to the plain one
     const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
     return color ? `  --color-${key}: ${color};` : null;
   })

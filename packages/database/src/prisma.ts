@@ -60,6 +60,8 @@ export type {
   FeedbackSourceFieldMapping,
   FeedbackDirectory,
   FeedbackDirectoryWorkspace,
+  KnowledgeGraph,
+  KnowledgeGraphRevision,
   Workflow,
   WorkflowVersion,
   WorkflowRun,
@@ -133,11 +135,18 @@ export namespace Prisma {
     S extends boolean | null | undefined | PrismaModelTypes.DashboardWidgetDefaultArgs,
   > = PrismaModelTypes.DashboardWidgetGetPayload<S>;
   export type DashboardWidgetSelect = PrismaModelTypes.DashboardWidgetSelect;
+  export type DashboardPageGetPayload<
+    S extends boolean | null | undefined | PrismaModelTypes.DashboardPageDefaultArgs,
+  > = PrismaModelTypes.DashboardPageGetPayload<S>;
+  export type DashboardPageSelect = PrismaModelTypes.DashboardPageSelect;
   export type DateTimeFilter = PrismaModelTypes.DateTimeFilter;
   export type DateTimeNullableFilter = PrismaModelTypes.DateTimeNullableFilter;
   export type DisplaySelect = PrismaModelTypes.DisplaySelect;
   export type EmbeddedDataSelect = PrismaModelTypes.EmbeddedDataSelect;
   export type FeedbackDirectoryUpdateInput = PrismaModelTypes.FeedbackDirectoryUpdateInput;
+  export type KnowledgeGraphGetPayload<
+    S extends boolean | null | undefined | PrismaModelTypes.KnowledgeGraphDefaultArgs,
+  > = PrismaModelTypes.KnowledgeGraphGetPayload<S>;
   export type FeedbackDirectoryWorkspaceUpdateManyWithoutFeedbackDirectoryNestedInput =
     PrismaModelTypes.FeedbackDirectoryWorkspaceUpdateManyWithoutFeedbackDirectoryNestedInput;
   export type FeedbackSourceGetPayload<

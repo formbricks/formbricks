@@ -57,8 +57,9 @@ export async function querySurveyResponsesOperation({
       offset,
       filterCriteria,
       undefined,
-      // The response cards on this page mark what each respondent was not shown (ENG-6936).
-      { withNotShown: true }
+      // The response cards on this page mark what each respondent was not shown (ENG-6936), which
+      // contacts the workspace no longer reaches, and the survey invite each came from (ADR 0079).
+      { withNotShown: true, withContactAvailability: true, withInviteId: true }
     );
     return successResponse(responses.map(serializeResponseCard), { requestId, cache: READ_CACHE });
   } catch (error) {

@@ -25,5 +25,9 @@ export const useWorkflowTestResponses = ({
     getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
   });
 
-  return { ...query, responses: query.data?.pages.flatMap((page) => page.data) ?? [] };
+  return {
+    ...query,
+    responses: query.data?.pages.flatMap((page) => page.data) ?? [],
+    surveyName: query.data?.pages[0]?.meta.surveyName ?? null,
+  };
 };

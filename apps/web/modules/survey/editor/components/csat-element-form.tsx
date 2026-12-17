@@ -30,7 +30,7 @@ export const CSATElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: CSATElementFormProps) => {
   const { t } = useTranslation();

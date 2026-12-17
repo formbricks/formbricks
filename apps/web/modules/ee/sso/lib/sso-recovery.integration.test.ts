@@ -15,6 +15,11 @@ import {
   getApiKeyWithPermissions,
 } from "@/modules/organization/settings/api-keys/lib/api-key";
 
+// Completing a recovery queues its notice with `after()`, which throws outside a request.
+vi.mock("next/server", async (importOriginal) =>
+  (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
+);
+
 /**
  * The real red-green proof for ENG-2557, against real Postgres and real Redis.
  *
@@ -99,10 +104,10 @@ const seedSquatterAccount = async () => {
 
 /**
  * A 2FA enrolment in both stores, the shape `enableTwoFactorAuth` leaves behind. The `TwoFactor` row's
- * contents never need to verify (assertions only count rows), but the LEGACY columns must be genuinely
- * decryptable: the backfill shim re-encodes them on sign-in inside a swallow-all try/catch, so a
- * placeholder there would make the resurrection assertion below pass because the shim crashed, not
- * because recovery disarmed it.
+ * contents never need to verify (assertions only count rows). The legacy columns hold real ciphertext so
+ * the fixture is the state production leaves, but no test here submits a second factor, so the verify
+ * hooks' fallback that copies them into a missing row never runs: what disarms it is checked on the
+ * columns themselves.
  */
 const enrollTwoFactor = async (userId: string) => {
   await prisma.twoFactor.create({
@@ -180,8 +185,9 @@ describe("SSO recovery strips the live local auth factors (real Postgres + Redis
     // `user.twoFactorEnabled`, which the legacy update already cleared), but a stale TOTP secret and
     // backup codes must not outlive the handover.
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
-    // The legacy columns stay null too: `better-auth-two-factor-backfill` rebuilds a `TwoFactor` row from
-    // them on the next credential sign-in, so leaving them set would re-arm the factor.
+    // The legacy columns stay null too: the verify hooks' fallback
+    // (`legacy-two-factor-copy.ts`) inserts a `TwoFactor` row from them, so leaving them set would re-arm the
+    // factor.
     const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(after.twoFactorEnabled).toBe(false);
     expect(after.twoFactorSecret).toBeNull();
@@ -356,13 +362,18 @@ describe("SSO recovery strips the live local auth factors (real Postgres + Redis
     const newPassword = "Passw0rd!rightful-owner";
     await auth.api.resetPassword({ body: { newPassword, token: token! } });
 
-    expect((await signIn(newPassword)).status).toBe(200);
+    // A 2FA challenge also answers 200, with no session cookie. Resolving the session the sign-in set is
+    // what shows the new password alone signs the owner in.
+    const resetSignIn = await signIn(newPassword);
+    expect(resetSignIn.status).toBe(200);
+    const resetSession = await auth.api.getSession({ headers: { cookie: sessionTokenCookie(resetSignIn) } });
+    expect(resetSession?.user.id).toBe(user.id);
     expect((await signIn(ATTACKER_PASSWORD)).status).toBe(401);
 
-    // The resurrection channel: that successful credential sign-in is exactly when the backfill shim
-    // (`better-auth-two-factor-backfill`) would rebuild a `TwoFactor` row from the legacy `User` columns.
-    // Recovery cleared both halves — the row AND the legacy columns — so nothing may come back. This is
-    // the assertion that goes red if a refactor ever drops the "redundant" legacy nulls from the strip.
+    // The `TwoFactor` row is absent after the reset sign-in. No second factor is submitted, so this does
+    // not exercise the verify hooks' fallback that would copy one back from the legacy `User` columns; the
+    // guard on those columns is the direct assertions in "the 2FA enrolment does not survive on an
+    // account that changed hands" above.
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
   });
 

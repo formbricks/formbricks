@@ -7,6 +7,9 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { TDisplay, TDisplayFilters, TDisplayWithContact, ZDisplayFilters } from "@formbricks/types/displays";
 import { DatabaseError, InvalidInputError, ValidationError } from "@formbricks/types/errors";
+import { type TCreatedAtKeyset, ZCreatedAtKeyset, createdAtKeysetArgs } from "@/lib/utils/created-at-keyset";
+import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
+import { isContactReachable } from "../response/results-contact";
 import { validateInputs } from "../utils/validate";
 import { DISPLAY_REJECTED_MESSAGE } from "./errors";
 
@@ -65,35 +68,79 @@ export const getDisplayCountBySurveyId = reactCache(
 );
 
 /**
+ * The displays of a contact that a viewer of the workspace may see: the contact must be in the
+ * workspace's directory (ENG-2290), and the display's survey must belong to the workspace and pass the
+ * viewer's survey-visibility clause (ENG-3282). The contact list and its count share it, so they can't drift.
+ * Its type is inferred: `@formbricks/database` does not re-export `Prisma.DisplayWhereInput`.
+ */
+const whereDisplaysOfContact = (
+  contactId: string,
+  workspaceId: string,
+  visibleSurveyWhere: Prisma.SurveyWhereInput
+) => ({
+  contactId,
+  contact: whereContactsOfWorkspace(workspaceId),
+  survey:
+    Object.keys(visibleSurveyWhere).length > 0
+      ? { AND: [{ workspaceId }, visibleSurveyWhere] }
+      : { workspaceId },
+});
+
+/**
  * Scoped by workspace on purpose: this feeds the contact detail page, which is reached through a
- * workspace id in the URL. A contact id alone is not a tenant boundary, so the displays are
- * filtered through the workspace of the contact they belong to.
+ * workspace id in the URL. A contact id alone is not a tenant boundary, so the contact must be in the
+ * workspace's contact directory. A shared directory shares its contacts, not their displays: only
+ * displays to this workspace's surveys are listed.
  */
 export const getDisplaysByContactId = reactCache(
   async (
     contactId: string,
     workspaceId: string,
     /** ENG-3282: the viewer's survey-visibility clause, applied to each display's survey. */
-    visibleSurveyWhere: Prisma.SurveyWhereInput
+    visibleSurveyWhere: Prisma.SurveyWhereInput,
+    /** ENG-7962: one page of the contact's activity timeline, never every display. */
+    keyset: TCreatedAtKeyset
   ): Promise<Pick<TDisplay, "id" | "createdAt" | "surveyId">[]> => {
-    validateInputs([contactId, ZId], [workspaceId, ZId]);
+    validateInputs([contactId, ZId], [workspaceId, ZId], [keyset, ZCreatedAtKeyset]);
+    const page = createdAtKeysetArgs(keyset);
+    const scope = whereDisplaysOfContact(contactId, workspaceId, visibleSurveyWhere);
 
     try {
       const displays = await prisma.display.findMany({
-        where: {
-          contactId,
-          contact: { workspaceId },
-          ...(Object.keys(visibleSurveyWhere).length > 0 ? { survey: visibleSurveyWhere } : {}),
-        },
+        where: page.where ? { AND: [scope, page.where] } : scope,
         select: {
           id: true,
           createdAt: true,
           surveyId: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: page.orderBy,
+        take: page.take,
       });
 
       return displays;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        throw new DatabaseError(error.message);
+      }
+      throw error;
+    }
+  }
+);
+
+/** The number of displays `getDisplaysByContactId` lists, counted without loading them (ENG-7963). */
+export const getDisplayCountByContactId = reactCache(
+  async (
+    contactId: string,
+    workspaceId: string,
+    /** ENG-3282: the viewer's survey-visibility clause, applied to each display's survey. */
+    visibleSurveyWhere: Prisma.SurveyWhereInput
+  ): Promise<number> => {
+    validateInputs([contactId, ZId], [workspaceId, ZId]);
+
+    try {
+      return await prisma.display.count({
+        where: whereDisplaysOfContact(contactId, workspaceId, visibleSurveyWhere),
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
@@ -112,54 +159,71 @@ export const getDisplaysBySurveyIdWithContact = reactCache(
     );
 
     try {
-      const displays = await prisma.display.findMany({
-        where: {
-          surveyId,
-          contactId: { not: null },
-        },
-        select: {
-          id: true,
-          createdAt: true,
-          surveyId: true,
-          contact: {
-            select: {
-              id: true,
-              attributes: {
-                where: {
-                  attributeKey: {
-                    key: { in: ["email", "userId"] },
+      const [displays, survey] = await Promise.all([
+        prisma.display.findMany({
+          where: {
+            surveyId,
+            contactId: { not: null },
+          },
+          select: {
+            id: true,
+            createdAt: true,
+            surveyId: true,
+            contact: {
+              select: {
+                id: true,
+                directoryId: true,
+                attributes: {
+                  where: {
+                    attributeKey: {
+                      key: { in: ["email", "userId"] },
+                    },
                   },
-                },
-                select: {
-                  attributeKey: { select: { key: true } },
-                  value: true,
+                  select: {
+                    attributeKey: { select: { key: true } },
+                    value: true,
+                  },
                 },
               },
             },
           },
-        },
-        orderBy: { createdAt: "desc" },
-        take: limit,
-        skip: offset,
-      });
+          orderBy: { createdAt: "desc" },
+          take: limit,
+          skip: offset,
+        }),
+        prisma.survey.findUnique({
+          where: { id: surveyId },
+          select: { workspace: { select: { contactDirectoryId: true } } },
+        }),
+      ]);
+      const workspaceDirectoryId = survey?.workspace.contactDirectoryId ?? null;
 
-      return displays.map((display) => ({
-        id: display.id,
-        createdAt: display.createdAt,
-        surveyId: display.surveyId,
-        contact: display.contact
-          ? {
-              id: display.contact.id,
-              attributes: display.contact.attributes.reduce(
-                (acc, attr) => {
-                  acc[attr.attributeKey.key] = attr.value;
-                  return acc;
-                },
-                {} as Record<string, string>
-              ),
-            }
-          : null,
-      }));
+      return displays.map((display) => {
+        if (!display.contact) {
+          return { id: display.id, createdAt: display.createdAt, surveyId: display.surveyId, contact: null };
+        }
+        // A contact the workspace no longer reaches (decision 8): its current email and userId belong to
+        // another directory, so only its id goes out, marked unavailable.
+        if (!isContactReachable(display.contact.directoryId, workspaceDirectoryId)) {
+          return {
+            id: display.id,
+            createdAt: display.createdAt,
+            surveyId: display.surveyId,
+            contact: { id: display.contact.id, attributes: {}, unavailable: true },
+          };
+        }
+        return {
+          id: display.id,
+          createdAt: display.createdAt,
+          surveyId: display.surveyId,
+          contact: {
+            id: display.contact.id,
+            attributes: Object.fromEntries(
+              display.contact.attributes.map((attr) => [attr.attributeKey.key, attr.value])
+            ),
+          },
+        };
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
@@ -222,6 +286,21 @@ export const assertDisplayOwnership = async (
   }
 };
 
+type TDisplayForResponseValidation = Awaited<ReturnType<typeof getDisplayForResponseValidation>>;
+
+/** `getDisplayForResponseValidation`, with a malformed id (it fails the cuid2 check before the lookup) as a value. */
+const readDisplayForResponseValidation = async (
+  displayId: string,
+  tx?: Prisma.TransactionClient
+): Promise<TDisplayForResponseValidation | "malformed_id"> => {
+  try {
+    return await getDisplayForResponseValidation(displayId, tx);
+  } catch (error) {
+    if (error instanceof ValidationError) return "malformed_id";
+    throw error;
+  }
+};
+
 const findDisplayRejectionReason = async (
   displayId: string,
   workspaceId: string,
@@ -229,14 +308,8 @@ const findDisplayRejectionReason = async (
   contactId: string | null,
   tx?: Prisma.TransactionClient
 ): Promise<TDisplayRejectionReason | null> => {
-  let display: Awaited<ReturnType<typeof getDisplayForResponseValidation>>;
-  try {
-    display = await getDisplayForResponseValidation(displayId, tx);
-  } catch (error) {
-    // A malformed id fails the cuid2 check before the lookup, as in validateDisplayScope.
-    if (error instanceof ValidationError) return "malformed_id";
-    throw error;
-  }
+  const display = await readDisplayForResponseValidation(displayId, tx);
+  if (display === "malformed_id") return display;
   return getDisplayRejectionReason(display, workspaceId, surveyId, contactId);
 };
 
@@ -249,7 +322,7 @@ type TDisplayRejectionReason =
   | "different_contact";
 
 const getDisplayRejectionReason = (
-  display: Awaited<ReturnType<typeof getDisplayForResponseValidation>>,
+  display: TDisplayForResponseValidation,
   workspaceId: string,
   surveyId: string,
   contactId: string | null
@@ -263,27 +336,28 @@ const getDisplayRejectionReason = (
 };
 
 /**
- * Whether a caller-supplied `displayId` names a display of `surveyId`. A display belongs to exactly one
- * survey, so matching it against the survey the response is written to is the tightest check there is
- * without requiring more than the management APIs know.
+ * Whether a caller-supplied `displayId` can be linked to a NEW response of `surveyId`: the display
+ * exists, belongs to that survey, and no response claims it yet. The management create paths (v1, v2)
+ * use it; the v2 update path applies its own rule (unclaimed or claimed by the response being updated)
+ * over the same `getDisplayForResponseValidation` query.
  *
  * Display <-> Response is one-to-one, so connecting a display of another workspace either fails or moves
- * that display onto this response and corrupts the other tenant's display and completion counts.
- * "Does not exist" and "belongs elsewhere" are deliberately the same `false`: telling them apart would
- * make the endpoint a cross-tenant existence oracle for display ids. Callers map `false` to one uniform
- * not-found. The client APIs use `assertDisplayOwnership` instead, whose distinct messages are fine for
- * an unauthenticated respondent that already holds the display id.
+ * that display onto this response and corrupts the other tenant's display and completion counts, and
+ * connecting one already linked to another response of the same survey silently moves it off that
+ * response.
+ * "Does not exist", "malformed id", "belongs elsewhere" and "already linked" are deliberately the same
+ * `false`: telling them apart would make the endpoint a cross-tenant existence oracle for display ids.
+ * Callers map `false` to one uniform not-found. The client APIs use `assertDisplayOwnership` instead,
+ * which logs the reason and returns one uniform message (ENG-2240).
  */
-export const isDisplayOfSurvey = async (
+export const isDisplayLinkableToNewResponse = async (
   displayId: string,
   surveyId: string,
   tx?: Prisma.TransactionClient
 ): Promise<boolean> => {
-  const display = await (tx ?? prisma).display.findUnique({
-    where: { id: displayId },
-    select: { surveyId: true },
-  });
-  return display?.surveyId === surveyId;
+  const display = await readDisplayForResponseValidation(displayId, tx);
+  if (display === "malformed_id" || display === null) return false;
+  return display.surveyId === surveyId && display.responseId === null;
 };
 
 export const deleteDisplay = async (displayId: string, tx?: Prisma.TransactionClient): Promise<TDisplay> => {

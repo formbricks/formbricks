@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { hungFetch, shortenFetchDeadlines } from "@/lib/utils/fetch-deadline-test-utils";
 import { PINNED_SSO_PROVIDER_IDS } from "@/modules/auth/lib/legacy-sso-callback";
 
 // captureSsoIdentity is request-scoped (server-only AsyncLocalStorage); stub it so the mappers run in
@@ -808,6 +809,29 @@ describe("Azure identity comes from Graph, not an unverified id_token (#9017 rev
     const provider = await initializedAzureProvider("common");
     expect(await provider?.getUserInfo?.({ accessToken: "t", idToken: forgedIdToken })).toBeNull();
   });
+
+  test(
+    "a Graph that never answers fails the sign-in closed at the deadline",
+    { timeout: 5_000 },
+    async () => {
+      const { MICROSOFT_GRAPH_USERINFO_TIMEOUT_MS } = await loadProviders();
+      const timeoutSpy = shortenFetchDeadlines();
+      const graph = hungFetch();
+      vi.stubGlobal("fetch", graph);
+
+      try {
+        const provider = await initializedAzureProvider("common");
+        expect(await provider?.getUserInfo?.({ accessToken: "t", idToken: forgedIdToken })).toBeNull();
+        expect(graph).toHaveBeenCalledWith(
+          "https://graph.microsoft.com/oidc/userinfo",
+          expect.objectContaining({ signal: expect.any(AbortSignal) })
+        );
+        expect(timeoutSpy).toHaveBeenCalledWith(MICROSOFT_GRAPH_USERINFO_TIMEOUT_MS);
+      } finally {
+        timeoutSpy.mockRestore();
+      }
+    }
+  );
 
   // The concrete-tenant branch keeps discovery, where Better Auth verifies the id_token before any
   // profile is resolved — so it is intentionally left on the default path.

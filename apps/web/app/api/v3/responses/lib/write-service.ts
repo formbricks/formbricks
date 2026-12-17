@@ -3,12 +3,12 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import type { TCalBookingsByQuestionId } from "@formbricks/types/cal-booking";
+import type { TContactAttributes } from "@formbricks/types/contact-attribute";
 import type { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type {
   TResponse,
   TResponseData,
-  TResponseDataValue,
   TResponseMeta,
   TResponseOutcome,
   TResponseTtc,
@@ -21,11 +21,13 @@ import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { calBookingsForAnswers } from "@/lib/response/cal-bookings";
 import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
+import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 import {
   type TOutcomeScope,
   type TV3OutcomeChange,
@@ -175,16 +177,16 @@ export async function readbackV3Response(
 /**
  * Resolve the contact a create attributes the response to, and snapshot its attributes.
  *
- * Scoped to the caller's workspace, so "not in this workspace" and "does not exist" are one answer —
- * which is what keeps it from being an existence oracle for the tenant next door.
+ * Scoped to the caller's workspace's contact directory, so "not in this directory" and "does not exist"
+ * are one answer — which is what keeps it from being an existence oracle for the tenant next door.
  */
 async function checkContact(
   tx: Prisma.TransactionClient,
   workspaceId: string,
   contactId: string
-): Promise<{ issue?: InvalidParam; contactAttributes?: Prisma.JsonValue }> {
+): Promise<{ issue?: InvalidParam; contactAttributes?: TContactAttributes }> {
   const contact = await tx.contact.findFirst({
-    where: { id: contactId, workspaceId },
+    where: { id: contactId, ...whereContactsOfWorkspace(workspaceId) },
     select: { id: true, attributes: { select: { value: true, attributeKey: { select: { key: true } } } } },
   });
 
@@ -309,9 +311,9 @@ export async function collectReferenceIssues(
     tagIds?: string[];
     excludeResponseId?: string;
   }
-): Promise<{ issues: InvalidParam[]; contactAttributes: Prisma.JsonValue | undefined }> {
+): Promise<{ issues: InvalidParam[]; contactAttributes: TContactAttributes | undefined }> {
   const issues: InvalidParam[] = [];
-  let contactAttributes: Prisma.JsonValue | undefined;
+  let contactAttributes: TContactAttributes | undefined;
 
   if (contactId) {
     const result = await checkContact(tx, workspaceId, contactId);
@@ -487,7 +489,7 @@ export async function createScopedResponse(input: TV3CreateResponsePersist): Pro
             : {}),
           ...(contactId
             ? {
-                contact: { connect: { id: contactId, workspaceId } },
+                contact: { connect: { id: contactId, ...whereContactsOfWorkspace(workspaceId) } },
                 contactAttributes: contactAttributes ?? Prisma.JsonNull,
               }
             : {}),
@@ -517,8 +519,8 @@ export async function createScopedResponse(input: TV3CreateResponsePersist): Pro
       await evaluateResponseQuotas({
         surveyId: survey.id,
         responseId: created.id,
-        data: created.data as TResponseData,
-        variables: created.variables as Record<string, TResponseDataValue>,
+        data: created.data,
+        variables: created.variables,
         language: language ?? "default",
         responseFinished: created.finished,
         // The row as persisted, so `reserved` quota operands resolve (ENG-1840).
@@ -650,17 +652,19 @@ export async function updateScopedResponse({
       // Evaluated on every patch, not only on one that finishes the response. For a quota with
       // `countPartialSubmissions: false` the link row is written only once the response is finished,
       // so a create-only evaluation silently under-counts every response that finishes later.
-      await evaluateResponseQuotas({
+      const quotaResult = await evaluateResponseQuotas({
         surveyId: survey.id,
         responseId: updated.id,
-        data: updated.data as TResponseData,
-        variables: updated.variables as Record<string, TResponseDataValue>,
+        data: updated.data,
+        variables: updated.variables,
         language: updated.language ?? "default",
         responseFinished: updated.finished,
         response: toQuotaEvaluationRow(updated),
         tx,
         quotaContext,
       });
+      // Spec 5.1: finishing an invite's response completes the invite, in this transaction.
+      if (updated.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, updated.id);
 
       const { drainNowIds } = outcomeChanged
         ? await enqueueOutcomeCleanup(tx, workspaceId, [{ id: updated.id, surveyId: survey.id }])

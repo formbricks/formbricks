@@ -201,6 +201,8 @@ export const V3_RESPONSE_DENIED_FIELDS = [
  */
 export const V3_RESPONSE_DENIED_NESTED_FIELDS = [
   "meta.country",
+  "meta.latitude",
+  "meta.longitude",
   "meta.userAgent",
   "meta.ipAddress",
   "meta.openedByCreativeId",

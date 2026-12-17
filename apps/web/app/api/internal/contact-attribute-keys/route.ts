@@ -4,7 +4,8 @@ import { ZCreateContactAttributeKeyBody } from "./schemas";
 
 /**
  * `POST /api/internal/contact-attribute-keys`: add a custom attribute key to the workspace the body names.
- * Contacts-licence gated. Listing keys is `GET /api/v3/contact-attribute-keys`.
+ * Contacts-licence gated. Listing keys is
+ * `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`.
  */
 export const POST = withV3ApiWrapper({
   auth: "session",

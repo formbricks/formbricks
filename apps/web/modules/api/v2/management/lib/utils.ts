@@ -16,7 +16,16 @@ type HasFindMany =
   | Prisma.ChartFindManyArgs
   | Prisma.DashboardFindManyArgs;
 
-export function buildCommonFilterQuery<T extends HasFindMany>(query: T, params: TGetFilter): T {
+/**
+ * Applies the shared v2 list parameters to a `findMany`. The sort ends with `tieBreakers`, the model's
+ * unique key, in the same direction: offset pages over rows that share a timestamp (a CSV import, a bulk
+ * create) are otherwise unordered, so a row can repeat on one page and never appear on another.
+ */
+export function buildCommonFilterQuery<T extends HasFindMany>(
+  query: T,
+  params: TGetFilter,
+  tieBreakers: readonly string[] = ["id"]
+): T {
   const { limit, skip, sortBy, order, startDate, endDate, filterDateField = "createdAt" } = params || {};
 
   let filteredQuery = {
@@ -54,9 +63,7 @@ export function buildCommonFilterQuery<T extends HasFindMany>(query: T, params: 
   if (sortBy) {
     filteredQuery = {
       ...filteredQuery,
-      orderBy: {
-        [sortBy]: order,
-      },
+      orderBy: [{ [sortBy]: order }, ...tieBreakers.map((field) => ({ [field]: order }))],
     };
   }
 

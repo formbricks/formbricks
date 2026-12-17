@@ -1,0 +1,86 @@
+name: SonarQube scan
+description: >
+  Merges this run's unit reports, imports its native integration coverage and scans the repository
+  with SonarQube. Run it after both test workflows, from a checkout with full history.
+inputs:
+  coverage:
+    description: >
+      "true" when both test workflows collected coverage. "false" for backport pull requests (base `release/*`),
+      which carry no tests: the scan then ignores coverage.
+    required: true
+  native-coverage:
+    description: Native integration coverage is expected for the checked-out harness.
+    default: "false"
+  wait-for-quality-gate:
+    description: >
+      "true" to wait for SonarQube's quality gate and fail when it fails. Without it the scan passes
+      once the report is uploaded, whatever the gate says later.
+    required: true
+  sonar-token:
+    description: The SonarQube token.
+    required: true
+  github-token:
+    description: Lets the scanner read the pull request it reports on.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - name: Setup Node.js (version from .nvmrc)
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: ".nvmrc"
+        cache: pnpm
+
+    - name: Setup Java 21
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "21"
+
+    # The scanner's TypeScript analysis resolves types through node_modules.
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
+
+    # apps/web/.env is a tracked symlink to the root .env; this writes its target, so the scanned tree
+    # holds no dangling link.
+    - name: Create .env
+      shell: bash
+      run: pnpm dev:setup
+
+    - name: Download the packages' coverage
+      if: inputs.coverage == 'true'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: unit-test-coverage-packages
+        path: packages
+
+    # The web app's lcov report, merged from its shards by test.yml's `Unit Tests (web coverage)`, which
+    # also checks the coverage thresholds.
+    - name: Download the web app's coverage
+      if: inputs.coverage == 'true'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: unit-test-coverage-web
+        path: apps/web/coverage
+
+    - name: Download native integration coverage
+      if: inputs.coverage == 'true' && inputs.native-coverage == 'true'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: native-integration-coverage-web
+        path: apps/web/coverage-integration
+
+    - name: SonarQube Scan
+      uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      with:
+        args: >
+          -Dsonar.verbose=true
+          ${{ inputs.coverage != 'true' && '-Dsonar.coverage.exclusions=**/*' || '' }}
+          ${{ inputs.wait-for-quality-gate == 'true' && '-Dsonar.qualitygate.wait=true' || '' }}
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        SONAR_TOKEN: ${{ inputs.sonar-token }}

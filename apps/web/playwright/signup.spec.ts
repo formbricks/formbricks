@@ -1,72 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
+import { VERIFICATION_REQUESTED_URL, openEmailSignup, uniqueEmail } from "./utils/auth-forms";
 import { clickUntilVisible } from "./utils/click-until";
-import { mockUsers } from "./utils/mock";
+import { MOCK_PASSWORD } from "./utils/mock";
 
-const { name, email, password } = mockUsers.signup[0];
-const mixedCaseEmail = email.replace("signup", "SignUp");
-const normalizedEmailPattern = new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-
-// "Continue with Email" is server-rendered, so a click that lands before hydration does nothing and the
-// form never opens. Click again until the name field shows; once it does, the button is the disabled
-// submit, so it is never clicked a second time.
-const openEmailSignup = (page: Page) =>
-  clickUntilVisible(page.getByText("Continue with Email"), page.getByTestId("signup-name"));
-
-test.describe("Email Signup Flow Test", async () => {
-  test.describe.configure({ mode: "serial" });
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/auth/signup");
-    await openEmailSignup(page);
-  });
-
-  test("Valid User", async ({ page }) => {
-    await page.fill('input[name="name"]', name);
-    await page.getByPlaceholder("Full Name").press("Tab");
-    await page.fill('input[name="email"]', mixedCaseEmail);
-    await page.getByPlaceholder("work@email.com").press("Tab");
-    await page.fill('input[name="password"]', password);
-    await page.press('input[name="password"]', "Enter");
-    await page.waitForURL(/\/auth\/signup-without-verification-success.*/);
-    await expect(page).toHaveURL(/\/auth\/signup-without-verification-success.*/);
-    await expect(page).not.toHaveURL(/token=undefined/);
-    await expect(page.getByText(normalizedEmailPattern)).toBeVisible();
-  });
-
-  test("No Name", async ({ page }) => {
-    await page.fill('input[name="name"]', "");
-    await page.getByPlaceholder("Full Name").press("Tab");
-    await page.fill('input[name="email"]', email);
-    await page.getByPlaceholder("work@email.com").press("Tab");
-    await page.fill('input[name="password"]', password);
-    await page.press('input[name="password"]', "Enter");
-    const button = page.getByText("Continue with Email");
-    await expect(button).toBeDisabled();
-  });
-
-  test("Invalid Email", async ({ page }) => {
-    await page.fill('input[name="name"]', name);
-    await page.getByPlaceholder("Full Name").press("Tab");
-    await page.fill('input[name="email"]', "invalid");
-    await page.getByPlaceholder("work@email.com").press("Tab");
-    await page.fill('input[name="password"]', password);
-    await page.press('input[name="password"]', "Enter");
-    const button = page.getByText("Continue with Email");
-    await expect(button).toBeDisabled();
-  });
-
-  test("Invalid Password", async ({ page }) => {
-    await page.fill('input[name="name"]', name);
-    await page.getByPlaceholder("Full Name").press("Tab");
-    await page.fill('input[name="email"]', email);
-    await page.getByPlaceholder("work@email.com").press("Tab");
-    await page.fill('input[name="password"]', "invalid");
-    await page.press('input[name="password"]', "Enter");
-    const button = page.getByText("Continue with Email");
-    await expect(button).toBeDisabled();
-  });
-});
+const name = "SignUp Flow User";
+const password = MOCK_PASSWORD;
 
 // ENG-2428. The signed-out screens used to be covered by NoMobileOverlay below 640px, so
 // nothing here could run at a phone width. These two guard what removing it bought: the
@@ -95,15 +35,17 @@ test.describe("Signed-out screens on a phone", () => {
       // The email step is what actually fills the card — six SSO buttons, two fields and a
       // captcha only exist once it is expanded.
       await page.goto("/auth/login");
-      await page.getByRole("button", { name: "Log in with Email" }).dispatchEvent("click");
-      await expect(page.getByPlaceholder("work@email.com")).toBeVisible();
+      // Server-rendered: a click before hydration does nothing, so click until the fields show.
+      await clickUntilVisible(
+        page.getByRole("button", { name: "Log in with email" }),
+        page.getByPlaceholder("work@email.com")
+      );
       expect(await horizontalOverflow(page), `expanded login at ${width}px`).toBe(0);
     }
   });
 
   test("the signup form is labelled and operable at 375px", async ({ page }) => {
-    // A distinct address: the serial block above already registers mockUsers.signup[0].
-    const mobileEmail = `signup-mobile-${Date.now()}@formbricks.com`;
+    const mobileEmail = uniqueEmail("signup-mobile");
 
     await page.setViewportSize(MOBILE);
     await page.goto("/auth/signup");
@@ -121,6 +63,6 @@ test.describe("Signed-out screens on a phone", () => {
     expect(results.violations, `axe AA violations: ${summary}`).toEqual([]);
 
     await page.getByTestId("signup-submit").click();
-    await page.waitForURL(/\/auth\/signup-without-verification-success.*/);
+    await page.waitForURL(VERIFICATION_REQUESTED_URL);
   });
 });

@@ -1,37 +1,10 @@
 import { AsyncParser } from "@json2csv/node";
 import * as xlsx from "xlsx";
 import { logger } from "@formbricks/logger";
+import { sanitizeFormulaInjection } from "./csv-cell";
 
-// Defang formula injection in CSV. A CSV cell starting with =, +, -, @, tab,
-// or CR is evaluated as a formula by Excel/Sheets/Numbers. CSV only: xlsx
-// writes typed text cells instead (see `toXlsxCell`).
-// Sanitize at the render boundary only — never rewrite row keys, since
-// distinct user-controlled labels could collide after prefixing (e.g.
-// "=field" and "'=field" both map to "'=field"), dropping cell data.
-const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
-
-export const sanitizeFormulaInjection = <T>(value: T): T => {
-  if (typeof value === "string" && FORMULA_TRIGGER.test(value)) {
-    return `'${value}` as T;
-  }
-  return value;
-};
-
-export type TCsvCell = string | number | null | undefined;
-
-/**
- * One RFC 4180 CSV line, for writers that stream rows instead of building the whole file with
- * `convertToCsv`. Strings are defanged with `sanitizeFormulaInjection` and always quoted (inner quotes
- * doubled), numbers are written bare, and null/undefined become an empty cell. Ends with CRLF.
- */
-export const toCsvLine = (cells: readonly TCsvCell[]): string =>
-  cells
-    .map((cell) => {
-      if (cell === null || cell === undefined) return "";
-      if (typeof cell === "number") return String(cell);
-      return `"${sanitizeFormulaInjection(cell).replaceAll('"', '""')}"`;
-    })
-    .join(",") + "\r\n";
+// The cell helpers live in `csv-cell.ts`, which the browser can import too; re-exported for callers here.
+export { sanitizeFormulaInjection, toCsvLine, type TCsvCell } from "./csv-cell";
 
 export const convertToCsv = async (fields: string[], jsonData: Record<string, string | number>[]) => {
   let csv: string = "";
@@ -49,7 +22,7 @@ export const convertToCsv = async (fields: string[], jsonData: Record<string, st
     csv = await parser.parse(jsonData).promise();
   } catch (err) {
     logger.error(err, "Failed to convert to CSV");
-    throw new Error("Failed to convert to CSV");
+    throw new Error("Failed to convert to CSV", { cause: err });
   }
 
   return csv;
@@ -93,5 +66,6 @@ export const convertToXlsxBuffer = (
   const wb = xlsx.utils.book_new();
   const ws = xlsx.utils.aoa_to_sheet([headerRow, ...dataRows]);
   xlsx.utils.book_append_sheet(wb, ws, "Response Data");
-  return xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
+  const buffer: Buffer = xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
+  return buffer;
 };

@@ -4,6 +4,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import type { TContactAttributes } from "@formbricks/types/contact-attribute";
 import type { TIngestFlag } from "@formbricks/types/embedded-data-ingest";
 import type { TResponse } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TTag } from "@formbricks/types/tags";
 import { normalizeResponseLanguage } from "@/lib/response/utils";
 import {
@@ -11,6 +12,7 @@ import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
+import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 import {
   type TLowQualityMark,
   auditLowQualityMark,
@@ -88,7 +90,9 @@ export const createResponseWithQuotaEvaluation = async <TInput extends TQuotaEva
   // rollback would then leave the response behind. Omitted by the request paths, which own a single
   // response each and get their own transaction below. The quota and response contexts come with it
   // because both must be read before that transaction opened.
-  txContext?: TCreateResponseTxContext
+  txContext?: TCreateResponseTxContext,
+  // The full survey the route already loaded, so quota evaluation doesn't read it again (ENG-7972).
+  loadedSurvey?: TSurvey
 ) => {
   // Canonicalize once so quota evaluation uses the same code persisted on the response (createResponse
   // canonicalizes the stored value via the same helper). Keeps a request internally consistent.
@@ -118,6 +122,8 @@ export const createResponseWithQuotaEvaluation = async <TInput extends TQuotaEva
       tx: txClient,
       quotaContext,
     });
+    // A quota that ends the survey finished the response after its invite's timestamps were written.
+    if (quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(txClient, response.id);
 
     return {
       ...response,
@@ -136,7 +142,7 @@ export const createResponseWithQuotaEvaluation = async <TInput extends TQuotaEva
   // rejected context read leaves nothing unhandled behind it.
   const [responseContext, quotaContext] = await Promise.all([
     resolveContext(responseInput),
-    loadQuotaEvaluationContext(responseInput.surveyId),
+    loadQuotaEvaluationContext(responseInput.surveyId, loadedSurvey),
   ]);
   const result = await prisma.$transaction((txClient) => create(txClient, quotaContext, responseContext));
   // After commit: a rolled-back mark files no audit entry.

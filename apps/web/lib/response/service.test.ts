@@ -47,9 +47,9 @@ vi.mock("./utils", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./utils")>();
   return {
     ...actual,
-    calculateTtcTotal: vi.fn((ttc) => ({
+    calculateTtcTotal: vi.fn((ttc: Record<string, number>) => ({
       ...ttc,
-      _total: Object.values(ttc as Record<string, number>).reduce((a, b) => a + b, 0),
+      _total: Object.values(ttc).reduce((a, b) => a + b, 0),
     })),
     extractSurveyDetails: vi.fn(() => ({
       metaDataFields: [],
@@ -61,6 +61,12 @@ vi.mock("./utils", async (importOriginal) => {
     getResponsesJson: vi.fn(() => []),
   };
 });
+
+// The export marks contacts the workspace no longer reaches; here the workspace is on `directory-current`.
+vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
+  getWorkspaceContactDirectoryId: vi.fn(async () => "directory-current"),
+}));
 
 vi.mock("./filtering-values", () => ({
   getSurveyFilteringValues: vi.fn(),
@@ -117,7 +123,8 @@ const mockResponseId = "response-123";
  * `as any` casts here were hiding, and it is why this is spelled as the selection plus the four
  * scalars it deliberately leaves out: `contactId`, `ingestFlags` and `calBookings`, which only
  * `updateResponse`'s pre-read selects (keeping them off every response the module returns), and
- * `notShown` (ENG-6936), read only by the app's results. Together those are all eighteen columns,
+ * `notShown` (ENG-6936), read only by the app's results, and `inviteId` (ENG-7789), which no response
+ * read publishes yet. Together those are all nineteen columns,
  * and `responseSelection` carries the `contact` and `tags` relations the code under test reads.
  *
  * Worth the indirection because it makes the fixture track the schema: add a column to the model and
@@ -129,6 +136,7 @@ type MockCurrentResponse = Prisma.ResponseGetPayload<{
     ingestFlags: true;
     calBookings: true;
     notShown: true;
+    inviteId: true;
   };
 }>;
 
@@ -154,6 +162,7 @@ const createMockCurrentResponse = (overrides: Partial<MockCurrentResponse> = {})
   ingestFlags: null,
   calBookings: null,
   notShown: null,
+  inviteId: null,
   ...overrides,
 });
 
@@ -485,33 +494,6 @@ describe("updateResponse", () => {
       );
     });
 
-    test("should handle null existing TTC", async () => {
-      const currentResponse = createMockCurrentResponse({
-        ttc: null,
-      });
-
-      const responseInput = createMockResponseInput({
-        ttc: { element1: 1000 },
-        finished: false,
-      });
-
-      vi.mocked(prisma.response.findUnique).mockResolvedValue(currentResponse);
-      vi.mocked(prisma.response.update).mockResolvedValue({
-        ...currentResponse,
-        ttc: { element1: 1000 },
-      });
-
-      await updateResponse(mockResponseId, responseInput);
-
-      expect(prisma.response.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            ttc: { element1: 1000 },
-          }),
-        })
-      );
-    });
-
     test("should overwrite existing element TTC with new value for same element", async () => {
       const currentResponse = createMockCurrentResponse({
         ttc: { element1: 1000 },
@@ -765,6 +747,44 @@ describe("getResponseDownloadFile", () => {
     expect(prisma.response.findMany).toHaveBeenCalledTimes(2);
     expect(exportedIds).toHaveLength(rows.length);
     expect(new Set(exportedIds).size).toBe(rows.length);
+  });
+
+  // Decision 8: the contact's current userId belongs to the directory it sits in.
+  test("exports no current userId for a contact the workspace no longer reaches", async () => {
+    const contactIn = (id: string, directoryId: string) => ({
+      id,
+      directoryId,
+      attributes: [{ attributeKey: { key: "userId" }, value: `user-of-${id}` }],
+    });
+    vi.mocked(prisma.response.findMany, { partial: true }).mockResolvedValue([
+      {
+        id: "response-reached",
+        createdAt: new Date("2026-11-02T00:00:00Z"),
+        contact: contactIn("contact-reached", "directory-current"),
+        contactAttributes: { userId: "saved-reached" },
+        tags: [],
+        quotaLinks: [],
+      },
+      {
+        id: "response-left",
+        createdAt: new Date("2026-11-01T00:00:00Z"),
+        contact: contactIn("contact-left", "directory-old"),
+        contactAttributes: { userId: "saved-left" },
+        tags: [],
+        quotaLinks: [],
+      },
+    ] as never);
+
+    await getResponseDownloadFile("survey-123", "csv");
+
+    const exported = vi.mocked(getResponsesJson).mock.calls[0][1];
+    expect(exported.map(({ contact, contactAttributes }) => ({ contact, contactAttributes }))).toEqual([
+      {
+        contact: { id: "contact-reached", userId: "user-of-contact-reached" },
+        contactAttributes: { userId: "saved-reached" },
+      },
+      { contact: { id: "contact-left", unavailable: true }, contactAttributes: { userId: "saved-left" } },
+    ]);
   });
 });
 

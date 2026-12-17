@@ -6,10 +6,12 @@
     "close_enlarged_image": "Tutup gambar yang diperbesar",
     "close_survey": "Tutup survei",
     "company_logo": "Logo Perusahaan",
+    "day": "Hari",
     "enlarge_image_of": "Perbesar gambar {option}",
     "finish": "Selesai",
     "language_switch": "Ganti bahasa",
     "language_switch_current": "Bahasa: {language}",
+    "month": "Bulan",
     "next": "Selanjutnya",
     "no_results_found": "Tidak ada hasil ditemukan",
     "open_in_new_tab": "Buka di tab baru",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Mereka akan segera diarahkan",
     "time_remaining_before_the_survey_closes": "Waktu tersisa sebelum survei ditutup",
     "welcome_video": "Video Kartu Selamat Datang",
+    "year": "Tahun",
     "your_feedback_is_stuck": "Umpan balikmu macet :("
   },
   "errors": {
@@ -79,6 +82,7 @@
     "max_length": "Silakan masukkan tidak lebih dari {max} karakter",
     "max_selections": "Silakan pilih tidak lebih dari {max} opsi",
     "max_value": "Silakan masukkan nilai tidak lebih dari {max}",
+    "maximum_options_ranked": "Harap beri peringkat maksimal {max} opsi",
     "min_length": "Silakan masukkan minimal {min} karakter",
     "min_selections": "Silakan pilih minimal {min} opsi",
     "min_value": "Silakan masukkan nilai minimal {min}",

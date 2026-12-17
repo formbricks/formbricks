@@ -3,19 +3,27 @@ import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/typ
 import { getOrganization } from "@/lib/organization/service";
 import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
 
-type TBrandingInput = Readonly<{ inAppSurveyBranding?: boolean; linkSurveyBranding?: boolean }>;
+type TBrandingInput = Readonly<{
+  inAppSurveyBranding?: boolean;
+  linkSurveyBranding?: boolean;
+  emailBranding?: boolean;
+}>;
 
 /**
- * The remove-branding licence gate, for every write that can set a workspace's branding: creating a
- * workspace, the workspace settings update and the branding update. Setting either field at all needs
- * the licence, as it always has on update, so no entry point can store a value the others would refuse
- * (ENG-6840).
+ * The remove-branding licence gate on the organization's branding write. Setting any field at all
+ * needs the licence, re-showing the badge included, as it always has (ENG-6840).
  */
 export const assertBrandingChangeAllowed = async (
   organizationId: string,
   data: TBrandingInput
 ): Promise<void> => {
-  if (data.inAppSurveyBranding === undefined && data.linkSurveyBranding === undefined) return;
+  if (
+    data.inAppSurveyBranding === undefined &&
+    data.linkSurveyBranding === undefined &&
+    data.emailBranding === undefined
+  ) {
+    return;
+  }
 
   const organization = await getOrganization(organizationId);
   if (!organization) {
@@ -27,5 +35,8 @@ export const assertBrandingChangeAllowed = async (
   if (data.inAppSurveyBranding !== undefined) {
     throw new OperationNotAllowedError("You are not allowed to remove in-app branding");
   }
-  throw new OperationNotAllowedError("You are not allowed to remove link survey branding");
+  if (data.linkSurveyBranding !== undefined) {
+    throw new OperationNotAllowedError("You are not allowed to remove link survey branding");
+  }
+  throw new OperationNotAllowedError("You are not allowed to remove email branding");
 };

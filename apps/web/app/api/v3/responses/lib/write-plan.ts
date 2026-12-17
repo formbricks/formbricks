@@ -5,9 +5,14 @@ import {
   normalizeIngestedValue,
 } from "@formbricks/types/embedded-data-ingest";
 import { RESERVED_FIELD_CATALOG, type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
-import type { TResponseData, TResponseDataValue, TResponseTtc } from "@formbricks/types/responses";
+import type {
+  TResponseData,
+  TResponseDataValue,
+  TResponseTtc,
+  TResponseVariables,
+} from "@formbricks/types/responses";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
-import { calculateTtcTotal } from "@/lib/response/utils";
+import { TTC_TOTAL_KEY, calculateTtcTotal, clampTtcBuckets } from "@/lib/response/utils";
 import { type TV3AnswerPlan, isPublishableDataKey, publishedDataValue } from "./answers";
 
 /**
@@ -18,34 +23,8 @@ import { type TV3AnswerPlan, isPublishableDataKey, publishedDataValue } from "./
 const UTF8_ENCODER = new TextEncoder();
 const utf8ByteLength = (value: string): number => UTF8_ENCODER.encode(value).length;
 
-/** Milliseconds in a day: the contract's upper bound for one element's time-to-complete. */
-const TTC_MAX_MS = 86_400_000;
-
 /**
- * The bucket the server owns. A caller-supplied `_total` is dropped rather than trusted: it is
- * derived, so honouring one would let a caller disagree with the sum of its own buckets, and
- * `calculateTtcTotal` would then add it into the total a second time.
- */
-const TTC_TOTAL_KEY = "_total";
-
-const clampTtcBuckets = (ttc: Readonly<Record<string, number>>): TResponseTtc => {
-  // Null-prototype, like `ingestedBag` below: the keys are element ids, which the caller chooses at
-  // survey creation, so `__proto__` is a legal one. On a plain `{}` it hits `Object.prototype`'s
-  // setter and the bucket vanishes with no error.
-  const clamped = Object.create(null) as TResponseTtc;
-
-  for (const [key, value] of Object.entries(ttc)) {
-    if (key === TTC_TOTAL_KEY) continue;
-    clamped[key] = Math.min(Math.max(value, 0), TTC_MAX_MS);
-  }
-
-  return clamped;
-};
-
-/**
- * Clamp rather than reject, which is the contract's choice and worth restating: `ttc` is client
- * telemetry, and a single absurd bucket from a laptop that slept mid-survey should not cost a caller
- * the whole response.
+ * Clamps each bucket with `clampTtcBuckets` (clamp, not reject: see there).
  *
  * **An omitted `ttc` stores `{}`, never `{_total: 0}`.** Every other write path treats a missing map
  * as "no timing was collected" and stores an empty object; totalling an absent map instead publishes
@@ -175,7 +154,7 @@ export const planAnswerDataWrite = (
  * What a `Response.variables` entry holds on this path: the ingest contract's stored forms, plus the
  * real boolean of a true/false variable (ENG-6973).
  */
-export type TV3VariableWrites = Record<string, TResponseDataValue | boolean>;
+export type TV3VariableWrites = TResponseVariables;
 
 export type TV3EmbeddedDataPlan = TV3WritePlanIssues & {
   /** Answer-map keys to set — a hidden field is stored in `Response.data` under its storage key. */
@@ -193,7 +172,7 @@ type TV3EmbeddedDataInput = Readonly<Record<string, string | number | boolean | 
  * Index the survey's declared fields by lower-cased name, keeping collisions as a group so
  * {@link matchDeclaredField} can refuse them rather than silently taking the first.
  */
-const indexFieldsByName = (
+export const indexFieldsByName = (
   embeddedFields: readonly TLinkedEmbeddedField[]
 ): Map<string, TLinkedEmbeddedField[]> => {
   const byName = new Map<string, TLinkedEmbeddedField[]>();
@@ -235,9 +214,12 @@ const ingestDropIssues = (dropped: readonly { key: string; reason: string }[]): 
  * the payload such a name cannot say which field it means. Writing the caller's value into the wrong
  * one is worse than refusing. The set is finite, frozen and tracked — nothing new can enter it.
  */
-const matchDeclaredField = (
+export const matchDeclaredField = (
   byName: ReadonlyMap<string, TLinkedEmbeddedField[]>,
-  name: string
+  name: string,
+  /** What a write path says about a reserved name; the responses API points at `meta`. */
+  reservedReason: (name: string) => string = (reserved) =>
+    `'${reserved}' is auto-captured context and is not writable. 'source', 'url' and 'action' are accepted under 'meta' on create.`
 ): { ok: true; linked: TLinkedEmbeddedField } | { ok: false; issue: InvalidParam } => {
   const group = byName.get(name.toLowerCase());
 
@@ -253,9 +235,7 @@ const matchDeclaredField = (
       ok: false,
       issue: {
         name,
-        reason: isReserved
-          ? `'${name}' is auto-captured context and is not writable. 'source', 'url' and 'action' are accepted under 'meta' on create.`
-          : `'${name}' is not an Embedded Data field on this survey.`,
+        reason: isReserved ? reservedReason(name) : `'${name}' is not an Embedded Data field on this survey.`,
         code: "unsupported_field",
       },
     };

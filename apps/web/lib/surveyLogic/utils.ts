@@ -16,6 +16,7 @@ import {
 import { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { TResponseData, TResponseVariables } from "@formbricks/types/responses";
 import {
+  type TActionPreselectAnswer,
   type TActionCalculate as TBlockActionCalculate,
   TSurveyBlockLogic,
   TSurveyBlockLogicAction,
@@ -35,6 +36,7 @@ import {
   resolveMatrixColumnValue,
   resolveMatrixRowIndex,
 } from "@formbricks/types/surveys/matrix-conditions";
+import { getOneStepOperand } from "@formbricks/types/surveys/one-step-operand";
 import { TActionCalculate, TSurveyLogicAction } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 
@@ -247,6 +249,24 @@ export const createEmptyFormulaAction = (id: string, variableId = ""): TSurveyBl
   value: { type: "expression", value: { type: "static", value: "" } },
 });
 
+/**
+ * The empty Pre-select answer action (ENG-7437): no question yet, so no options. Refused on save until
+ * a question and its answer are picked; picking a question resets the answer to fit it
+ * ({@link getEmptyPreselectValue}).
+ */
+export const createEmptyPreselectAnswerAction = (id: string): TSurveyBlockLogicAction => ({
+  id,
+  objective: "preselectAnswer",
+  target: "",
+  value: { type: "choices", choiceIds: [] },
+});
+
+/** The empty answer that fits a question: no options for a select, an empty value for free text. */
+export const getEmptyPreselectValue = (elementType: string | undefined): TActionPreselectAnswer["value"] =>
+  elementType === TSurveyElementTypeEnum.OpenText
+    ? { type: "static", value: "" }
+    : { type: "choices", choiceIds: [] };
+
 export const getUpdatedActionBody = (
   action: TSurveyBlockLogicAction,
   objective: TSurveyBlockLogicActionObjective
@@ -269,6 +289,8 @@ export const getUpdatedActionBody = (
       };
     case "markLowQuality":
       return { id: action.id, objective: "markLowQuality" };
+    case "preselectAnswer":
+      return createEmptyPreselectAnswerAction(action.id);
     default:
       return action;
   }
@@ -520,7 +542,12 @@ const getMatrixRowAnswerValue = (
   const rowIndex = resolveMatrixRowIndex(currentElement, meta);
   if (rowIndex === undefined) return undefined;
 
-  const row = findMatrixRowKey(currentElement.rows[rowIndex].label, responseValue, selectedLanguage);
+  const row = findMatrixRowKey(
+    currentElement.rows[rowIndex].label,
+    responseValue,
+    selectedLanguage,
+    currentElement.rows[rowIndex].earlierLabels
+  );
 
   const rowValue = row === undefined ? undefined : responseValue[row];
   if (rowValue === "") return "";
@@ -546,17 +573,20 @@ const getElementOperandValue = (
 
   const responseValue = data[leftOperand.value];
 
-  if (currentElement.type === "openText" && currentElement.inputType === "number") {
+  if (currentElement.type === TSurveyElementTypeEnum.OpenText && currentElement.inputType === "number") {
     return getNumberAnswerValue(responseValue);
   }
 
-  if (currentElement.type === "multipleChoiceSingle" || currentElement.type === "multipleChoiceMulti") {
+  if (
+    currentElement.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+    currentElement.type === TSurveyElementTypeEnum.MultipleChoiceMulti
+  ) {
     return getChoiceAnswerValue(currentElement, responseValue, selectedLanguage);
   }
 
   // T21 (ENG-6937): a ranking stores the ranked labels in the respondent's language; conditions name
   // option ids, so "was ranked" maps each label back, as multi select does.
-  if (currentElement.type === "ranking" && Array.isArray(responseValue)) {
+  if (currentElement.type === TSurveyElementTypeEnum.Ranking && Array.isArray(responseValue)) {
     return responseValue.flatMap((value) => {
       const choice = findByLocalizedLabel(currentElement.choices, value, selectedLanguage);
       return choice ? [choice.id] : [];
@@ -564,7 +594,7 @@ const getElementOperandValue = (
   }
 
   if (
-    currentElement.type === "matrix" &&
+    currentElement.type === TSurveyElementTypeEnum.Matrix &&
     typeof responseValue === "object" &&
     !Array.isArray(responseValue) &&
     isMatrixRowCondition(leftOperand.meta)
@@ -660,51 +690,12 @@ export const performActions = (
         requiredElementIds.push(action.target);
         break;
       case "jumpToBlock":
-        if (!jumpTarget) {
-          jumpTarget = action.target;
-        }
+        jumpTarget ??= action.target;
         break;
     }
   });
 
   return { jumpTarget, requiredElementIds, calculations };
-};
-
-/**
- * Whether an answer or hidden field reads as a number. Blank text is not one: `Number("")` is 0, which
- * would turn an empty field into a real 0 and stop an `isSkipped` condition from seeing it. Same rule
- * as the survey bundle (packages/surveys/src/lib/logic.ts).
- */
-const isNumericOperand = (val: string | number): boolean =>
-  typeof val === "number" || (val.trim() !== "" && !Number.isNaN(Number(val)));
-
-/** The value a one-step calculation applies: a static value, a variable, or an answer. */
-const getCalculationOperand = (
-  action: TActionCalculate | TBlockActionCalculate,
-  data: TResponseData,
-  calculations: TResponseVariables,
-  dataType: string
-): string | number | undefined => {
-  // Determine the operand value based on the action.value type
-  switch (action.value.type) {
-    case "static":
-      // True and False belong to a true/false field, handled in performCalculation.
-      return typeof action.value.value === "boolean" ? undefined : action.value.value;
-    case "variable": {
-      const value = calculations[action.value.value];
-      return typeof value === "number" || typeof value === "string" ? value : undefined;
-    }
-    // Deliberately no `default` arm: a legacy `"question"` operand (admitted at the type level by
-    // ZDynamicLogicFieldValueDeprecated, normalized away at the API boundary) stays unresolved and
-    // the calculation returns undefined, exactly as before.
-    case "element":
-    case "hiddenField": {
-      const val = data[action.value.value];
-      if (typeof val !== "number" && typeof val !== "string") return undefined;
-      return dataType === "number" && isNumericOperand(val) ? Number(val) : val;
-    }
-  }
-  return undefined;
 };
 
 /**
@@ -742,6 +733,7 @@ const applyCalculationOperator = (
     case "concat":
       return String(currentValue) + String(operandValue);
   }
+  return undefined;
 };
 
 const performCalculation = (
@@ -775,7 +767,12 @@ const performCalculation = (
   }
 
   const currentValue = getOneStepCurrentValue(calculations[action.variableId], dataType);
-  const operandValue = getCalculationOperand(action, data, calculations, dataType);
+  const operandValue = getOneStepOperand(action.value, {
+    data,
+    variables: calculations,
+    reservedValues: context.embeddedValues,
+    dataType,
+  });
   if (operandValue === undefined || operandValue === null) return undefined;
 
   return applyCalculationOperator(action.operator, currentValue, operandValue);

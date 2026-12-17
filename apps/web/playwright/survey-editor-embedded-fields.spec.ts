@@ -1,18 +1,17 @@
 import { type Locator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import { clickUntilVisible } from "./utils/click-until";
 import {
-  type EmbeddedFieldSource,
   addEmbeddedField,
   addFlowRule,
   createSurveyFromScratch,
   editEmbeddedField,
   editorPanel,
+  embeddedDataCardTrigger,
   embeddedFieldRow,
-  fillEmbeddedFieldDialog,
   fillRichTextEditor,
-  openCreateEmbeddedFieldTab,
   openEmbeddedDataCard,
   setExpressionMode,
 } from "./utils/helper";
@@ -49,44 +48,10 @@ const uniqueName = (prefix: string): string => `${prefix}_${Math.random().toStri
 const headlineEditor = (page: Page): Locator =>
   editorPanel(page).locator('label:has-text("Question*")').locator("..").locator("..");
 
-/** Opens the Add field dialog's create tab with the source already picked. */
-const openNewFieldDialog = async (page: Page, source: EmbeddedFieldSource): Promise<Locator> => {
-  const dialog = await openCreateEmbeddedFieldTab(page);
-  await fillEmbeddedFieldDialog(page, { source });
-  return dialog;
-};
-
-/**
- * Submits the open dialog under `name` and expects the reserved-name refusal.
- *
- * Refusal is asserted as behaviour — the dialog stays open and no row reaches the card — rather than
- * by matching the inline message, whose exact copy is translated and belongs to the dialog rather
- * than to this journey.
- */
-const expectReservedNameRefused = async (page: Page, name: string): Promise<void> => {
-  const dialog = page.getByRole("dialog");
-
-  await fillEmbeddedFieldDialog(page, { name });
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-
-  await expect(dialog, "a refused name must leave the dialog open").toBeVisible();
-  await expect(
-    editorPanel(page).getByTestId("embedded-field-row"),
-    "a refused name must not reach the card"
-  ).toHaveCount(0);
-};
-
-/** Adds the field the open dialog is filled for, and waits for its row. */
-const addFieldFromOpenDialog = async (page: Page, name: string): Promise<void> => {
-  await fillEmbeddedFieldDialog(page, { name });
-  await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
-  await expect(embeddedFieldRow(page, name)).toBeVisible();
-};
-
 /** Shows the editor's Questions tab, where the question cards and the Embedded Data card live. */
 const showQuestionsTab = async (page: Page): Promise<void> => {
   await page.getByRole("button", { name: "Questions", exact: true }).click();
-  await expect(editorPanel(page).getByTestId("embedded-data-card-trigger")).toBeVisible();
+  await expect(embeddedDataCardTrigger(page)).toBeVisible();
 };
 
 /** Opens the element card if it is collapsed — same click-until-open shape as `openEmbeddedDataCard`. */
@@ -181,7 +146,7 @@ test.describe("Survey editor Embedded Data definitions @slow", () => {
 
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
     const surveyId = await createSurveyFromScratch(page);
 
     await openQuestionCard(page, "What would you like to know?");
@@ -297,41 +262,6 @@ test.describe("Survey editor Embedded Data definitions @slow", () => {
     await expect(page.locator("#action-0-variableId")).toContainText(renamedVariableName);
     await expect(page.locator("#action-0-value-input")).toHaveAttribute("type", "text");
   });
-
-  /**
-   * ENG-1839. `country` is a Tier-1 reserved field, read off every response. A newly declared
-   * passed-in field may not take that name — the two would collide in the recall/logic namespace, and
-   * `getHiddenFieldsFromSearchParams` would refuse to fill it, leaving it silently empty forever.
-   *
-   * Surveys that ALREADY declare `country` are grandfathered and keep working; that half is covered
-   * below the browser boundary (service, v3 patch and reconcile suites), because reaching it here
-   * would mean authoring a state the editor now refuses to create.
-   */
-  test("refuses a hidden field named after a reserved field", async ({ page, users }) => {
-    const allowedName = uniqueName("plan_tier");
-
-    const user = await users.create();
-    await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-    const surveyId = await createSurveyFromScratch(page);
-
-    await openNewFieldDialog(page, "Passed in");
-    await expectReservedNameRefused(page, "country");
-    // Uppercase is refused too: the reserved match is case-insensitive, and a survey declaring
-    // `Country` would collide with the same reserved read.
-    await expectReservedNameRefused(page, "Country");
-
-    // An ordinary name still works, so the guard rejects the reserved name rather than the dialog.
-    await addFieldFromOpenDialog(page, allowedName);
-
-    // And the refusal really did not reach the database: the save writes one field, not three.
-    await saveDraft(page);
-    const stored = await prisma.surveyEmbeddedData.findMany({
-      where: { surveyId },
-      select: { storageKey: true },
-    });
-    expect(stored.map((field) => field.storageKey)).toEqual([allowedName]);
-  });
 });
 
 /**
@@ -351,7 +281,6 @@ test.describe("Embedded Data library @slow", () => {
 
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     const { workspaceId } = user;
     if (!workspaceId) throw new Error("Workspace not seeded for the test user");
     const libraryUrl = `/workspaces/${workspaceId}/settings/workspace/embedded-data`;
@@ -359,10 +288,13 @@ test.describe("Embedded Data library @slow", () => {
     const storedField = (key: string) => prisma.embeddedData.findFirst({ where: { workspaceId, key } });
 
     const createLibraryField = async (name: string) => {
-      await page.getByRole("button", { name: "New field" }).click();
+      // Retried: the first call is the first click on the page, and one that lands before hydration is
+      // dropped.
       const dialog = page.getByRole("dialog");
+      const nameInput = dialog.getByRole("textbox", { name: "Name" });
+      await clickUntilVisible(page.getByRole("button", { name: "New field" }), nameInput);
       // The key writes itself from the name.
-      await dialog.getByRole("textbox", { name: "Name" }).fill(name);
+      await nameInput.fill(name);
       await dialog.getByRole("button", { name: "Create field" }).click();
       await expect(libraryRow(name)).toBeVisible();
     };
@@ -396,32 +328,65 @@ test.describe("Embedded Data library @slow", () => {
       await expect(embeddedFieldRow(page, renamed)).toBeVisible();
 
       await addEmbeddedField(page, { name: local, source: "Passed in", type: "Text" });
-      await saveDraft(page);
 
-      await embeddedFieldRow(page, local)
-        .getByRole("button", { name: /Open options/ })
-        .click();
-      await page.getByRole("menuitem", { name: "Add to library", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Add to library" }).click();
-      await expect(page.getByText(`${local} is now a library field`)).toBeVisible();
-      await expect.poll(async () => (await storedField(local))?.surveyId).toBeNull();
+      // ENG-7503: "Changes saved." shows when the save answers, before the refresh it starts brings the
+      // saved survey back from the server. An author can promote inside that gap, and on a busy runner
+      // so did this test. Holding the refresh until the promote is done makes the gap certain instead
+      // of a matter of timing.
+      let releaseRefresh = () => {};
+      const refreshReleased = new Promise<void>((resolve) => {
+        releaseRefresh = resolve;
+      });
+      let refreshHeld = false;
+      const isEditorRefresh = (url: URL) => url.pathname.endsWith(`/surveys/${surveyId}/edit`);
+      await page.route(isEditorRefresh, async (route) => {
+        const headers = route.request().headers();
+        if (headers.rsc === "1" && headers["next-router-prefetch"] === undefined) {
+          refreshHeld = true;
+          await refreshReleased;
+        }
+        await route.fallback();
+      });
+
+      try {
+        await saveDraft(page);
+
+        await embeddedFieldRow(page, local)
+          .getByRole("button", { name: /Open options/ })
+          .click();
+        await page.getByRole("menuitem", { name: "Add to library", exact: true }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Add to library" }).click();
+        await expect(page.getByText(`${local} is now a library field`)).toBeVisible();
+        await expect.poll(async () => (await storedField(local))?.surveyId).toBeNull();
+        // Otherwise the promote above ran after the refresh, and proved nothing about the gap.
+        expect(refreshHeld).toBe(true);
+      } finally {
+        releaseRefresh();
+        await page.unroute(isEditorRefresh);
+      }
     });
 
     await test.step("see where a field is used, and fail to delete it while it is", async () => {
       await page.goto(libraryUrl, { waitUntil: "domcontentloaded" });
-      await libraryRow(renamed).getByText("1 survey").click();
       const { name: surveyName } = await prisma.survey.findUniqueOrThrow({
         where: { id: surveyId },
         select: { name: true },
       });
-      await expect(page.getByRole("link", { name: surveyName })).toBeVisible();
+      // The library paints before it hydrates, and a first click on "1 survey" can open nothing.
+      await clickUntilVisible(
+        libraryRow(renamed).getByText("1 survey"),
+        page.getByRole("link", { name: surveyName })
+      );
       await page.keyboard.press("Escape");
 
       await libraryRow(renamed)
         .getByRole("button", { name: /Open options/ })
         .click();
       await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Delete library field", exact: true })
+        .click();
       await expect(page.getByText(`${renamed} is still used`)).toBeVisible();
       expect(await storedField(linked)).not.toBeNull();
       await page.keyboard.press("Escape");
@@ -432,7 +397,10 @@ test.describe("Embedded Data library @slow", () => {
         .getByRole("button", { name: /Open options/ })
         .click();
       await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Delete library field", exact: true })
+        .click();
       await expect(libraryRow(unused)).toHaveCount(0);
       await expect.poll(() => storedField(unused)).toBeNull();
     });

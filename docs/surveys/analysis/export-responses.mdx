@@ -12,7 +12,7 @@ There are two kinds of export:
 | --- | --- | --- |
 | For | Reading and sharing responses | Statistics tools such as SPSS, Excel and Power BI |
 | Settings | The defaults of the modal | Anything else: codes for questions or answers, any analysis option, or the SPSS syntax file |
-| Columns | One column per question, named `1. Question text`, plus an `- Option ID` column for choice questions | One column per question, named by its [question code](/surveys/analysis/question-codes) (`q1`, `q5_1`) |
+| Columns | One column per question, named `1. Question text`, plus an `- Option ID` column for choice questions | One column per question, named by its [question code](/surveys/general-features/recoding) (`q1`, `q5_1`) |
 | Answers | The text the respondent saw | Answer codes, text, or both |
 | Files | A CSV file, or an Excel file with one sheet named `Response Data` | An Excel workbook with several sheets, or a zip of CSV files and an SPSS syntax file |
 | Low quality responses | Included by default | Left out by default |
@@ -22,6 +22,15 @@ The Standard export is the file Formbricks has always produced, with one change:
 <Note>
   Anyone who can read a survey can export it, including read-only seats.
 </Note>
+
+<iframe
+  className="w-full aspect-video rounded-xl"
+  src="https://www.youtube-nocookie.com/embed/W7bpJw9YJyc?rel=0"
+  title="Analysis Exports in Formbricks: Coded Survey Data for SPSS and Excel"
+  frameBorder="0"
+  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+  allowFullScreen
+></iframe>
 
 ## Choose what to export
 
@@ -55,6 +64,11 @@ The Standard export is the file Formbricks has always produced, with one change:
 ### Attachments
 
 If the survey has a file upload question, the modal also has an **Attachments** section with a **Download attachments** button. It downloads the files respondents uploaded, in one zip, for the responses the current filter matches, then closes the modal. The attachments section is not offered when you open the modal for ticked rows.
+
+### Excel cells
+
+- An Excel cell holds at most 32,767 characters, so a longer answer is cut to fit. In the Standard export the cut text ends in `...[truncated]`. CSV files have no such limit.
+- Text answers are written to Excel as text, not interpreted. In an Analysis export, line breaks are unified and control characters that Excel can't store are removed. Numbers, such as an NPS score in an Analysis export, stay numbers. A text answer that starts with `=`, `+`, `-` or `@` is not run as a formula.
 
 ## Files in an Analysis export
 

@@ -63,6 +63,9 @@ describe("assertCanGrantOrganizationAccess", () => {
   test.each([
     ["read-only", access(true, false)],
     ["no organization access", access(false, false)],
+    // Managing contact directories is an Owner or Manager decision, the same set that may mint keys at
+    // all, so it carries no user-management floor of its own.
+    ["contact directory write", { ...access(false, false), contactDirectories: { read: true, write: true } }],
   ])("does not consult the floor for %s", async (_label, granted) => {
     await expect(assertCanGrantOrganizationAccess(userId, organizationId, granted)).resolves.toBeUndefined();
     expect(can).not.toHaveBeenCalled();

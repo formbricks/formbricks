@@ -405,6 +405,16 @@ class DocumentDraftBuilder {
       case "consent": {
         // The text to agree to is the checkbox's label, not a description above it as well.
         const { subheader: _subheader, ...consent } = base;
+        if (!subheader) {
+          // Kept rather than dropped, its text standing in as the label, and flagged: no text the
+          // file has for the checkbox was found, and consent wording is never made up (ENG-7068).
+          this.issues.push({
+            code: "consent_label_from_headline",
+            severity: "warning",
+            questionTag: entry.label ?? entry.ref,
+            questionRef: entry.ref,
+          });
+        }
         return { ...consent, type: "consent", label: subheader ?? base.headline };
       }
       case "address":

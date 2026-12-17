@@ -1,7 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import {
+  listTagsOperation,
+  mergeTagsOperation,
+  renameTagOperation,
+} from "@/app/api/internal/tags/lib/operations";
 import { problemForbidden } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
-import { listV3Tags, mergeV3Tags, renameV3Tag } from "@/app/api/v3/tags/lib/operations";
 import { MCP_API_ROUTE } from "@/modules/mcp/constants";
 import { responseToMcpToolResult } from "../errors";
 import { runConfirmedDelete } from "./delete-confirmation";
@@ -26,7 +30,7 @@ import { DESTRUCTIVE_WRITE_ANNOTATIONS, READ_ANNOTATIONS, toolContext } from "./
  * source one, but it moves every response onto the target first, so no tagging is lost: it fixes a
  * duplicate or a misspelling. That is the one allowed exception.
  *
- * **OAuth only.** `/api/v3/tags` is session-only, because tags were only ever managed by signed-in users
+ * **OAuth only.** `/api/internal/tags` is session-only, because tags were only ever managed by signed-in users
  * through server actions; an API key has never had tag access. An OAuth connection acts as its user, so
  * it gets these tools; an API key is refused here as it is over HTTP, so MCP does not widen what a key
  * can do.
@@ -38,7 +42,7 @@ import { DESTRUCTIVE_WRITE_ANNOTATIONS, READ_ANNOTATIONS, toolContext } from "./
 const API_KEY_REFUSAL =
   "Tags can only be managed by a signed-in user. Connect over OAuth; API keys have no tag access.";
 
-/** The operation's answer, or the same 403 `/api/v3/tags` gives an API key. */
+/** The operation's answer, or the same 403 `/api/internal/tags` gives an API key. */
 const asUser = (
   authentication: TV3Authentication,
   requestId: string,
@@ -59,7 +63,7 @@ const mergeTags = (input: TMcpMergeTagsInput, ctx: Parameters<typeof runMcpMutat
     },
     ({ authentication, requestId, auditLog }) =>
       asUser(authentication, requestId, () =>
-        mergeV3Tags({
+        mergeTagsOperation({
           tagId: input.tagId,
           newTagId: input.newTagId,
           authentication,
@@ -86,7 +90,7 @@ export function registerTagTools(server: McpServer): void {
     async (input: TMcpListTagsInput, ctx) => {
       const context = toolContext(ctx);
       const response = await asUser(context.authentication, context.requestId, () =>
-        listV3Tags({ workspaceId: input.workspaceId, ...context })
+        listTagsOperation({ workspaceId: input.workspaceId, ...context })
       );
 
       return await responseToMcpToolResult(response, context.requestId);
@@ -112,7 +116,7 @@ export function registerTagTools(server: McpServer): void {
         { action: "updated", resource: "tag", logContext: { tagId: input.tagId } },
         ({ authentication, requestId, auditLog }) =>
           asUser(authentication, requestId, () =>
-            renameV3Tag({
+            renameTagOperation({
               tagId: input.tagId,
               name: input.name,
               authentication,
@@ -159,6 +163,7 @@ export function registerTagTools(server: McpServer): void {
         confirm: input.confirm,
         ctx,
         run: () => mergeTags(input, ctx),
+        wording: { action: "The merge", unchanged: "no tag was merged" },
       });
     }
   );

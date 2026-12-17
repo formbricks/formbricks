@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@formbricks/database";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
+import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { setHeadersInFlight } from "@/integration/next-headers";
 import { BASE_URL, signIn as signInForCookie } from "@/integration/oauth-flow";
 import { hashSecret } from "@/lib/crypto";
@@ -38,6 +39,8 @@ export type TRouteRequest = {
   apiKey?: string;
   /** A `Cookie` header from {@link signIn}. Sent with the same-origin marker a browser's `fetch` carries. */
   cookie?: string;
+  /** A multipart body, sent as-is: the runtime sets `Content-Type` with the boundary it chose. */
+  formData?: FormData;
 };
 
 export const callRoute = async (handler: unknown, request: TRouteRequest): Promise<TRouteResult> => {
@@ -59,7 +62,7 @@ export const callRoute = async (handler: unknown, request: TRouteRequest): Promi
     new NextRequest(url, {
       method: request.method ?? "GET",
       headers,
-      body: request.body === undefined ? undefined : JSON.stringify(request.body),
+      body: request.formData ?? (request.body === undefined ? undefined : JSON.stringify(request.body)),
     }),
     { params: Promise.resolve(request.params ?? {}) }
   );
@@ -94,18 +97,18 @@ export const seedOwner = async (name = "owner"): Promise<TApiOwner> => {
   const organization = await prisma.organization.create({
     data: {
       name: `${name}'s organization`,
-      billing: { create: { limits: { projects: null, monthly: { responses: null, miu: null } } } },
+      billing: { create: { limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } } } },
     },
   });
-  const workspace = await prisma.workspace.create({
-    data: { name: `${name}'s workspace`, organizationId: organization.id },
-  });
+  // On a contact directory of its own, as the migration leaves every existing workspace: without one the
+  // workspace has no contacts to manage.
+  const { workspaceId } = await createWorkspaceWithContactDirectory(organization.id, `${name}'s workspace`);
   await prisma.contactAttributeKey.createMany({
     data: [
-      { name: "Email", key: "email", isUnique: true, type: "default", workspaceId: workspace.id },
-      { name: "First Name", key: "firstName", isUnique: false, type: "default", workspaceId: workspace.id },
-      { name: "Last Name", key: "lastName", isUnique: false, type: "default", workspaceId: workspace.id },
-      { name: "userId", key: "userId", isUnique: true, type: "default", workspaceId: workspace.id },
+      { name: "Email", key: "email", isUnique: true, type: "default", workspaceId },
+      { name: "First Name", key: "firstName", isUnique: false, type: "default", workspaceId },
+      { name: "Last Name", key: "lastName", isUnique: false, type: "default", workspaceId },
+      { name: "userId", key: "userId", isUnique: true, type: "default", workspaceId },
     ],
   });
   const user = await prisma.user.create({
@@ -130,7 +133,7 @@ export const seedOwner = async (name = "owner"): Promise<TApiOwner> => {
   });
   await synchronizeAuthzedIntegrationFixture();
 
-  return { userId: user.id, email, password, organizationId: organization.id, workspaceId: workspace.id };
+  return { userId: user.id, email, password, organizationId: organization.id, workspaceId };
 };
 
 /**

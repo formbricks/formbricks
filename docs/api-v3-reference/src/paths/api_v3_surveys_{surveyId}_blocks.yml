@@ -4,13 +4,21 @@ patch:
   description: >
     Edits a survey's blocks in place — update, insert or remove whole blocks without resending the
     ones you are not changing. Operations apply in order against a single snapshot and are applied
-    atomically: either all of them land or none do.
+    atomically: either all of them land or none do. The survey they leave stored may be at most 4 MiB
+    as JSON, so it can still be saved in the editor; past it the edit is refused at `blocks`
+    (`limit_exceeded`), unless the survey was already past it and the edit does not grow it.
 
 
     Blocks are addressed by id, never by position, so a concurrent edit cannot silently redirect an
     operation onto a different block. An `update` replaces the target block entirely, the same
     whole-subtree rule `PATCH /api/v3/surveys/{surveyId}` uses, and the replacement must carry every
     language the survey has configured.
+
+
+    An inserted block is new, so every id it leaves out is generated: the block's and its elements',
+    options', rules' and conditions'. An `update` gets generated ids only for its logic rules,
+    conditions, actions and validation rules; its elements, options, matrix rows and columns must
+    keep their ids, because collected answers are keyed by them.
 
 
     Pass `expectedUpdatedAt` (the `updatedAt` from your last read) to make the write conditional; see
@@ -74,12 +82,16 @@ patch:
       description: Blocks updated; returns the full survey resource.
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -134,7 +146,8 @@ patch:
         `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`,
         `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a
         question type or option text of a published survey, or delete an option that existed at
-        launch),
+        launch), `immutable_date_format` (an op that would change the order of a date question once
+        the survey has responses),
         and `stored_survey_invalid` when the stored survey itself fails the document contract.
         The edit is also refused when it newly *introduces* a loop in the conditional logic —
         jumps, fallbacks and next blocks leading back on themselves, so a respondent could never

@@ -24,6 +24,72 @@ const RECALL_EXCLUDED_ELEMENT_TYPES = new Set<TSurveyElementTypeEnum>([
 export const isRecallExcludedElementType = (element: Pick<TSurveyElement, "type">): boolean =>
   RECALL_EXCLUDED_ELEMENT_TYPES.has(element.type);
 
+/** Whether a question's Required switch is locked: always for a CTA, and for an address or contact info question by its fields. */
+export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefined): boolean => {
+  if (!currentElement) return false;
+
+  // CTA elements should always have the required toggle disabled
+  if (currentElement.type === TSurveyElementTypeEnum.CTA) {
+    return true;
+  }
+
+  if (currentElement.type === TSurveyElementTypeEnum.Address) {
+    const allFieldsAreOptional = [
+      currentElement.addressLine1,
+      currentElement.addressLine2,
+      currentElement.city,
+      currentElement.state,
+      currentElement.zip,
+      currentElement.country,
+    ]
+      .filter((field) => field.show)
+      .every((field) => !field.required);
+
+    if (allFieldsAreOptional) {
+      return true;
+    }
+
+    return [
+      currentElement.addressLine1,
+      currentElement.addressLine2,
+      currentElement.city,
+      currentElement.state,
+      currentElement.zip,
+      currentElement.country,
+    ]
+      .filter((field) => field.show)
+      .some((condition) => condition.required === true);
+  }
+
+  if (currentElement.type === TSurveyElementTypeEnum.ContactInfo) {
+    const allFieldsAreOptional = [
+      currentElement.firstName,
+      currentElement.lastName,
+      currentElement.email,
+      currentElement.phone,
+      currentElement.company,
+    ]
+      .filter((field) => field.show)
+      .every((field) => !field.required);
+
+    if (allFieldsAreOptional) {
+      return true;
+    }
+
+    return [
+      currentElement.firstName,
+      currentElement.lastName,
+      currentElement.email,
+      currentElement.phone,
+      currentElement.company,
+    ]
+      .filter((field) => field.show)
+      .some((condition) => condition.required === true);
+  }
+
+  return false;
+};
+
 // Function to get index for choice /rowLabel /columnLabel
 export const getIndex = (id: string, isChoice: boolean) => {
   if (!isChoice) return null;
@@ -146,6 +212,32 @@ export interface TRecallItemRemoval {
   fallbacks: Record<string, string>;
   value: string;
 }
+
+/**
+ * The order in which `RecallWrapper` paints a rendered headline: the runs of text, and the `@Label`s it
+ * highlights as recall chips.
+ *
+ * `getRecallItems`/`addRecallItem` blank a label's complete nested tokens in one pass that never rescans
+ * what it inserted, so a label can itself read as a token afterwards (`#recall:a` + `___` +
+ * `/fallback:z#`, ENG-7858). The chip is matched against the label as they normalized it; re-parsing it
+ * here would look up the id its text now spells and drop the chip from text that still shows it. A label
+ * the rendered text does not hold is skipped, and its text stays in the run around it.
+ */
+export type TRecallTextSegment = { kind: "text"; value: string } | { kind: "recall"; value: string };
+
+export const segmentRecallChips = (renderedText: string, labels: readonly string[]): TRecallTextSegment[] => {
+  const segments: TRecallTextSegment[] = [];
+  let remaining = renderedText;
+  for (const label of labels) {
+    const index = remaining.indexOf(`@${label}`);
+    if (index === -1) continue;
+    if (index > 0) segments.push({ kind: "text", value: remaining.substring(0, index) });
+    segments.push({ kind: "recall", value: `@${label}` });
+    remaining = remaining.substring(index + label.length + 1);
+  }
+  if (remaining.length > 0) segments.push({ kind: "text", value: remaining });
+  return segments;
+};
 
 /**
  * Works out which recall items are no longer present in the rendered text, and what the whole

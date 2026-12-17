@@ -1,10 +1,14 @@
 import { z } from "zod";
 import { ZWorkflowExecutableDefinition } from "./document";
-import { ZWorkflowResponseCompletedTriggerPayload, ZWorkflowWebhookTriggerPayload } from "./triggers";
+import {
+  ZWorkflowResponseCompletedTriggerPayload,
+  ZWorkflowScheduleTriggerPayload,
+  ZWorkflowWebhookTriggerPayload,
+} from "./triggers";
 
 const ZIsoDateTime = z.iso.datetime({ offset: true });
 
-export const ZWorkflowRunStatus = z.enum(["queued", "running", "completed", "failed", "canceled"]);
+export const ZWorkflowRunStatus = z.enum(["queued", "running", "completed", "failed", "canceled", "skipped"]);
 export type TWorkflowRunStatus = z.infer<typeof ZWorkflowRunStatus>;
 
 export const ZWorkflowRunLogStatus = z.enum(["pending", "running", "succeeded", "failed", "skipped"]);
@@ -17,6 +21,7 @@ export const ZWorkflowTriggerRunPayload = z
   .discriminatedUnion("type", [
     ZWorkflowResponseCompletedTriggerPayload.extend(ZTriggeredAt),
     ZWorkflowWebhookTriggerPayload.extend(ZTriggeredAt),
+    ZWorkflowScheduleTriggerPayload.extend(ZTriggeredAt),
   ])
   .describe("Trigger payload snapshot stored with a workflow run.");
 export type TWorkflowTriggerRunPayload = z.infer<typeof ZWorkflowTriggerRunPayload>;
@@ -46,6 +51,7 @@ export const ZWorkflowRunNotTakenStep = z.object({
 });
 export type TWorkflowRunNotTakenStep = z.infer<typeof ZWorkflowRunNotTakenStep>;
 
+// oxlint-disable-next-line formbricks/no-loose-schema -- run data the server writes as one JSON value.
 export const ZWorkflowRunData = z
   .object({
     trigger: ZWorkflowTriggerRunPayload.optional(),

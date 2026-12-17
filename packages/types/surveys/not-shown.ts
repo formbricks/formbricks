@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OPTION_LIST_KEYS } from "./earlier-labels";
 import type { TElementOptionsNotShown, TOptionListKey } from "./show-if";
 
 /**
@@ -96,8 +97,6 @@ export const OPTION_LIST_NAMES = {
 
 /** One item of an option list: an option, a matrix row or a matrix column. */
 export type TOptionItemNoun = (typeof OPTION_LIST_NAMES)[TOptionListKey]["noun"];
-
-const OPTION_LIST_KEYS = ["choices", "rows", "columns"] as const satisfies readonly TOptionListKey[];
 
 /** The option list whose items `noun` names: `choices` for an option, `rows` / `columns` for a matrix. */
 export const getOptionListKeyOfNoun = (noun: TOptionItemNoun): TOptionListKey | undefined =>

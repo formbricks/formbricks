@@ -1,6 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { problemUnprocessableContent, successResponse } from "@/app/api/v3/lib/response";
+import { HEIC_CONVERSION_MAX_PIXELS } from "@/lib/constants";
 import { loggableError } from "@/lib/utils/loggable-error";
 import type { THeicConversionBody } from "../schemas";
 import { serializeHeicConversion } from "../serializers";
@@ -20,14 +21,44 @@ export async function convertHeicToJpegOperation({
   instance?: string;
 }): Promise<Response> {
   // Loaded on first use: the decoder is large and only this route needs it.
-  const convert = (await import("heic-convert")).default;
+  const [{ default: convert }, { default: decode }] = await Promise.all([
+    import("heic-convert"),
+    import("heic-decode"),
+  ]);
+  const buffer = Buffer.from(body.image, "base64");
 
   let jpeg: ArrayBuffer;
   try {
+    // all() reads image handles and dimensions; pixels are only allocated by an image's decode().
+    const images = await decode.all({ buffer });
+    try {
+      // heic-convert converts the first image, so inspect the same one, including for multi-image HEICs.
+      const image = images[0];
+      if (
+        !image ||
+        !Number.isSafeInteger(image.width) ||
+        !Number.isSafeInteger(image.height) ||
+        image.width <= 0 ||
+        image.height <= 0
+      ) {
+        throw new TypeError("Invalid HEIC image dimensions");
+      }
+      if (image.width * image.height > HEIC_CONVERSION_MAX_PIXELS) {
+        return problemUnprocessableContent(
+          requestId,
+          `The image exceeds the ${HEIC_CONVERSION_MAX_PIXELS / 1_000_000} megapixel conversion limit.`,
+          { instance }
+        );
+      }
+    } finally {
+      // Free the metadata handles even on refusal, before convert creates its own decoder context.
+      images.dispose();
+    }
+
     jpeg = await convert({
       // `heic-decode` reads the bytes by index, so it needs a typed array; `@types/heic-convert` says
       // ArrayBufferLike, which a bare ArrayBuffer satisfies and the decoder then rejects.
-      buffer: Buffer.from(body.image, "base64") as unknown as ArrayBufferLike,
+      buffer: buffer as unknown as ArrayBufferLike,
       format: "JPEG",
       quality: HEIC_CONVERSION_JPEG_QUALITY,
     });

@@ -5,7 +5,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatedSurveyBg } from "@/modules/survey/editor/components/animated-survey-bg";
 import { ColorSurveyBg } from "@/modules/survey/editor/components/color-survey-bg";
-import { UploadImageSurveyBg } from "@/modules/survey/editor/components/image-survey-bg";
+import {
+  type TBackgroundImageUpload,
+  UploadImageSurveyBg,
+} from "@/modules/survey/editor/components/image-survey-bg";
 import { ImageFromUnsplashSurveyBg } from "@/modules/survey/editor/components/unsplash-images";
 import { TabBar } from "@/modules/ui/components/tab-bar";
 
@@ -17,6 +20,7 @@ interface SurveyBgSelectorTabProps {
   readonly isUnsplashConfigured: boolean;
   readonly bg: string;
   readonly isStorageConfigured: boolean;
+  readonly imageUpload?: TBackgroundImageUpload;
 }
 
 export const SurveyBgSelectorTab = ({
@@ -26,8 +30,10 @@ export const SurveyBgSelectorTab = ({
   bg,
   workspaceId,
   isUnsplashConfigured,
-  isStorageConfigured = true,
+  isStorageConfigured,
+  imageUpload,
 }: SurveyBgSelectorTabProps) => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty type opens the color tab too
   const [activeTab, setActiveTab] = useState(bgType || "color");
   const { t } = useTranslation();
   const [parent] = useAutoAnimate();
@@ -92,6 +98,7 @@ export const SurveyBgSelectorTab = ({
             handleBgChange={handleBgChange}
             background={uploadBackground}
             isStorageConfigured={isStorageConfigured}
+            imageUpload={imageUpload}
           />
         );
       case "image":

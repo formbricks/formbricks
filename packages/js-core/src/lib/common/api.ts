@@ -15,7 +15,9 @@ export const makeRequest = async <T>(
   const res = await wrapThrowsAsync(fetch)(url.toString(), {
     method,
     headers: {
-      "Content-Type": "application/json",
+      // Only with a body: Content-Type: application/json is not CORS-safelisted, so on a body-less
+      // GET it would make the browser send an OPTIONS preflight first (ENG-3775).
+      ...(body !== undefined && { "Content-Type": "application/json" }),
       ...(isDebug && { "Cache-Control": "no-cache" }),
     },
     body,
@@ -53,15 +55,7 @@ export class ApiClient {
   private workspaceId: string;
   private isDebug: boolean;
 
-  constructor({
-    appUrl,
-    workspaceId,
-    isDebug = false,
-  }: {
-    appUrl: string;
-    workspaceId: string;
-    isDebug: boolean;
-  }) {
+  constructor({ appUrl, workspaceId, isDebug }: { appUrl: string; workspaceId: string; isDebug: boolean }) {
     this.appUrl = appUrl;
     this.workspaceId = workspaceId;
     this.isDebug = isDebug;

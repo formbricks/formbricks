@@ -1,103 +1,100 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
-import toast from "react-hot-toast";
+import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
-import { ZUserCurrentPassword } from "@formbricks/types/user";
-import { getFormattedErrorMessage } from "@/lib/utils/error-message";
-import { setupTwoFactorAuthAction } from "@/modules/ee/two-factor-auth/actions";
+import type { TTwoFactorEnrollment } from "@/app/api/internal/users/me/two-factor/serializers";
+import { useOneSubmitAtATime } from "@/modules/ee/two-factor-auth/hooks/use-one-submit-at-a-time";
+import { useTwoFactorErrorHandler } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-error-handler";
+import { useStartTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
+import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
+import {
+  type TTwoFactorPasswordFormData,
+  getTwoFactorPasswordFormSchema,
+} from "@/modules/ee/two-factor-auth/lib/validate-two-factor-forms";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
-import { FormControl, FormError, FormField, FormItem } from "@/modules/ui/components/form";
+import { DialogBody, DialogFooter } from "@/modules/ui/components/dialog";
+import { FormControl, FormError, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
 import { PasswordInput } from "@/modules/ui/components/password-input";
-import { EnableTwoFactorModalStep } from "./enable-two-factor-modal";
-
-const ZConfirmPasswordFormState = z.object({
-  password: ZUserCurrentPassword,
-});
-type TConfirmPasswordFormState = z.infer<typeof ZConfirmPasswordFormState>;
 
 interface ConfirmPasswordFormProps {
-  readonly setCurrentStep: (step: EnableTwoFactorModalStep) => void;
-  readonly setBackupCodes: (codes: string[]) => void;
-  readonly setDataUri: (dataUri: string) => void;
-  readonly setSecret: (secret: string) => void;
-  readonly setOpen: (open: boolean) => void;
+  /** A setup was started before and never confirmed: say that continuing voids its QR code. */
+  readonly showRestartHint: boolean;
+  readonly banner: React.ReactNode;
+  readonly onStarted: (enrollment: TTwoFactorEnrollment) => void;
+  readonly onBanner: (banner: TTwoFactorBanner | null) => void;
+  readonly onCancel: () => void;
 }
-export const ConfirmPasswordForm = ({
-  setBackupCodes,
-  setCurrentStep,
-  setDataUri,
-  setSecret,
-  setOpen,
-}: ConfirmPasswordFormProps) => {
-  const form = useForm<TConfirmPasswordFormState>({
-    defaultValues: {
-      password: "",
-    },
-    resolver: zodResolver(ZConfirmPasswordFormState),
-  });
-  const { handleSubmit } = form;
-  const { t } = useTranslation();
 
-  const onSubmit: SubmitHandler<TConfirmPasswordFormState> = async (data) => {
-    const setupTwoFactorAuthResponse = await setupTwoFactorAuthAction({ password: data.password });
-    if (setupTwoFactorAuthResponse?.data) {
-      const { backupCodes, dataUri, secret } = setupTwoFactorAuthResponse.data;
-      setBackupCodes(backupCodes);
-      setDataUri(dataUri);
-      setSecret(secret);
-      setCurrentStep("scanQRCode");
-    } else {
-      // Always surface something: getFormattedErrorMessage can resolve to an empty string for some
-      // action errors, which would show a blank toast (the "spinner then nothing" symptom).
-      const errorMessage = getFormattedErrorMessage(setupTwoFactorAuthResponse);
-      toast.error(errorMessage || t("common.something_went_wrong_please_try_again"));
-    }
+/** Step one of turning 2FA on: the account password starts a setup. */
+export const ConfirmPasswordForm = ({
+  showRestartHint,
+  banner,
+  onStarted,
+  onBanner,
+  onCancel,
+}: ConfirmPasswordFormProps) => {
+  const { t } = useTranslation();
+  const form = useForm<TTwoFactorPasswordFormData>({
+    defaultValues: { password: "" },
+    resolver: zodResolver(getTwoFactorPasswordFormSchema(t)),
+  });
+  const startEnrollment = useStartTwoFactorEnrollment();
+  const submitOnce = useOneSubmitAtATime();
+  const onEnrollmentError = useTwoFactorErrorHandler({
+    form,
+    isPending: startEnrollment.isPending,
+    onBanner,
+    toFormField: () => "password",
+  });
+
+  const onSubmit: SubmitHandler<TTwoFactorPasswordFormData> = ({ password }) => {
+    submitOnce((settled) => {
+      onBanner(null);
+      startEnrollment.mutate(
+        { password },
+        { onSuccess: onStarted, onError: onEnrollmentError, onSettled: settled }
+      );
+    });
   };
 
   return (
     <FormProvider {...form}>
-      <form className="flex flex-col gap-y-4" onSubmit={handleSubmit(onSubmit)}>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="password" className="text-sm font-medium text-slate-700">
-            {t("common.password")}
-          </label>
+      <form className="flex min-h-0 flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+        <DialogBody className="flex flex-col gap-y-4">
+          {showRestartHint && (
+            <Alert variant="warning" alertRole="note" data-testid="two-factor-restart-hint">
+              <AlertDescription>{t("workspace.settings.profile.two_factor.restart_hint")}</AlertDescription>
+            </Alert>
+          )}
+          {banner}
           <FormField
             control={form.control}
             name="password"
-            render={({ field, fieldState: { error } }) => (
-              <FormItem className="w-full">
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("common.password")}</FormLabel>
                 <FormControl>
-                  <FormItem>
-                    <PasswordInput
-                      id="password"
-                      autoComplete="current-password"
-                      placeholder="*******"
-                      aria-placeholder="password"
-                      required
-                      onChange={(password) => field.onChange(password)}
-                      value={field.value}
-                      className="block w-full rounded-md border-slate-300 shadow-xs focus:border-brand-dark focus:ring-brand-dark sm:text-sm"
-                    />
-                    {error?.message && <FormError className="text-left">{error.message}</FormError>}
-                  </FormItem>
+                  <PasswordInput
+                    {...field}
+                    autoComplete="current-password"
+                    disabled={startEnrollment.isPending}
+                  />
                 </FormControl>
+                <FormError role="alert" />
               </FormItem>
             )}
           />
-        </div>
-
-        <div className="flex w-full items-center justify-end gap-x-2">
-          <Button variant="secondary" size="sm" type="button" onClick={() => setOpen(false)}>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="secondary" type="button" onClick={onCancel} disabled={startEnrollment.isPending}>
             {t("common.cancel")}
           </Button>
-
-          <Button size="sm" loading={form.formState.isSubmitting}>
-            {t("common.confirm")}
+          <Button type="submit" loading={startEnrollment.isPending}>
+            {t("common.continue")}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </FormProvider>
   );

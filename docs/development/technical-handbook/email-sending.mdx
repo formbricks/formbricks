@@ -61,11 +61,11 @@ anyone's.
 | `password_reset_notification` | A password was reset | Server (the account) | Only a valid reset token sends it |
 | `account_deletion` | An SSO user deletes their account | Server (the account) | User (where it starts) |
 | `sso_recovery_notification` | SSO recovery removed local sign-in factors | Server (the account) | Follows the recovery flow |
-| `sso_sign_in_hint` | Forgot password on an SSO-only account | Whoever asks | Account (where it starts); recipient |
+| `sso_sign_in_hint` | Forgot password on an account that signs in with SSO | Whoever asks | Account (where it starts); recipient |
 | `data_retention_notice` | Nightly data retention sweep | Server (organization members) | Bounded by the sweep |
 | `response_notification` | A response is completed | Server (subscribed members) | Organization |
 | `survey_preview` | "Send preview" from the embed tab | Server (the user) | User |
-| `customization_preview` | Test email from email customization | Server (the user) | User |
+| `customization_preview` | "Send test email" in a brand kit's Email tab | Server (the user) | User |
 | `verified_survey_link` | A visitor asks for a verified survey link | The visitor | IP (where it starts); outside-address budget: organization, survey owner, recipient |
 | `survey_follow_up` | A response is completed and the survey has follow-ups | The survey author, or a respondent's answer | Organization (50 an hour where it starts); to an outside address, the outside-address budget |
 | `workflow_email` | A workflow runs its "send email" step | The workflow author (workspace members only), or a respondent's answer | To a respondent's address, the outside-address budget |

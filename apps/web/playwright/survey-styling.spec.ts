@@ -1,6 +1,8 @@
 import { type Page, expect } from "@playwright/test";
+import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-import { clickUntilExpanded } from "./utils/click-until";
+import { gotoSurveyList } from "./lib/utils";
+import { clickUntil, clickUntilExpanded, clickUntilURL, clickUntilVisible } from "./utils/click-until";
 import { createSurveyFromScratch, publishSurvey } from "./utils/helper";
 
 test.describe("Survey Styling", async () => {
@@ -18,6 +20,28 @@ test.describe("Survey Styling", async () => {
     await container.getByRole("textbox").blur();
   };
 
+  // Organization settings › Brand kits, then the editor of the kit its link names (ENG-7662): the
+  // full-page editor that replaced the Appearance page's theme and CSS editors. A kit opens once SpiceDB
+  // holds it (ADR-0068), and a seeded one waits for the outbox worker, so the visit is retried until the
+  // editor shows.
+  const openBrandKitEditor = async (page: Page, organizationId: string, linkName: RegExp | string) => {
+    await expect(async () => {
+      await page.goto(`/organizations/${organizationId}/settings/brand-kits`);
+      await clickUntilURL(
+        page.getByRole("link", { name: linkName, exact: typeof linkName === "string" }).first(),
+        new RegExp(`/organizations/${organizationId}/brand-kits/[^/]+$`)
+      );
+      await expect(page.getByRole("textbox", { name: "Brand kit name" })).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 60_000 });
+  };
+
+  // One of the kit editor's folding Style panels (Card, Custom CSS…), by the start of its toggle's name:
+  // a folded panel's name also carries its summary.
+  const openStylePanel = (page: Page, title: string) =>
+    clickUntilExpanded(page.getByRole("button", { name: new RegExp(`^${title}`) }).first());
+
+  const saveBrandKit = (page: Page) => page.getByRole("button", { name: "Save", exact: true }).click();
+
   const setDimension = async (page: Page, label: string, value: string) => {
     const labelEl = page.locator("label").filter({ hasText: label }).locator("visible=true").last();
     const container = labelEl.locator("..");
@@ -27,279 +51,82 @@ test.describe("Survey Styling", async () => {
     await input.blur();
   };
 
-  test("Global Theme Styling (Workspace Level)", async ({ page, users }) => {
+  // How each styling field maps to the preview's CSS variables is unit-tested in
+  // packages/surveys/src/lib/styles.test.ts, and what Suggest colors derives in
+  // apps/web/lib/styling/constants.test.ts. This proves the brand kit editor saves the look it shows.
+  test("Brand kit styling is saved and kept after a reload", async ({ page, users }) => {
     const user = await users.create();
     await user.login();
 
-    // Navigate to Appearance settings
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-    const workspaceId = /\/workspaces\/([^/]+)\//.exec(page.url())?.[1];
-    await page.goto(`/workspaces/${workspaceId}/settings/workspace/look`);
-    await page.waitForURL(/\/workspaces\/[^/]+\/settings\/workspace\/look/);
+    // A new workspace starts with its own kit, the only one in the organization.
+    await openBrandKitEditor(page, user.organizationId, /^Edit /);
 
-    // Toggle "Allow survey-level styling"
-    const addCustomStyles = page.getByLabel("Allow survey-level styling");
-    if (!(await addCustomStyles.isChecked())) {
-      await addCustomStyles.click();
-    }
+    // Colors and text starts open; its Headlines & descriptions section does not.
+    const openHeadlineSettings = () => openAccordion(page, "Headlines & descriptions");
+    const fieldContainer = (label: string) =>
+      page.locator("label").filter({ hasText: label }).locator("visible=true").last().locator("..");
 
-    // --- Survey styling ---
-    await openAccordion(page, "Survey styling");
-
-    // 1. Headlines & Descriptions
-    await openAccordion(page, "Headlines & Descriptions");
-    await setColor(page, "Headline Color", "aa0000"); // Red-ish
-    await setColor(page, "Description Color", "00aa00"); // Green-ish
-    await setDimension(page, "Headline Font Size", "24");
-    await setDimension(page, "Description Font Size", "18");
-    await setDimension(page, "Headline Font Weight", "700");
-    await setColor(page, "Label Color", "0000aa"); // Blue-ish
-    await setDimension(page, "Label Font Size", "14");
-    await setDimension(page, "Label Font Weight", "600");
-
-    // Verify Typography Variables
-    await page.waitForTimeout(1000);
-    let css = await page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML);
-    expect(css).toContain("--fb-element-headline-color: #aa0000");
-    expect(css).toContain("--fb-element-description-color: #00aa00");
-    expect(css).toContain("--fb-element-headline-font-size: 24px");
-    expect(css).toContain("--fb-element-description-font-size: 18px");
-    expect(css).toContain("--fb-element-headline-font-weight: 700");
-    expect(css).toContain("--fb-element-upper-label-color: #0000aa");
-    expect(css).toContain("--fb-element-upper-label-font-size: 14px");
-    expect(css).toContain("--fb-element-upper-label-font-weight: 600");
-
-    // 2. Inputs
-    await openAccordion(page, "Inputs");
-    await setColor(page, "Input color", "eeeeee");
-    await setColor(page, "Input border color", "cccccc");
-    await setColor(page, "Input Text", "024eff");
-    await setDimension(page, "Border Radius", "5");
-    await setDimension(page, "Height", "50");
-    await setDimension(page, "Font Size", "16");
-    await setDimension(page, "Padding X", "20");
-    await setDimension(page, "Padding Y", "10");
-    await setDimension(page, "Placeholder Opacity", "0.8");
-    // Shadow is a text input – use setDimension helper (label→parent→input)
-    // because getByLabel relies on for/id linkage which FormLabel doesn't guarantee
-    await setDimension(page, "Shadow", "0 4px 6px -1px rgba(0, 0, 0, 0.1)");
-
-    await page.waitForTimeout(1000);
-    css = await page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML);
-    expect(css).toContain("--fb-input-background-color: #eeeeee");
-    expect(css).toContain("--fb-input-border-color: #cccccc");
-    expect(css).toContain("--fb-input-text-color: #024eff");
-    expect(css).toContain("--fb-input-placeholder-color:");
-    expect(css).toContain("--fb-input-border-radius: 5px");
-    expect(css).toContain("--fb-input-height: 50px");
-    expect(css).toContain("--fb-input-font-size: 16px");
-    expect(css).toContain("--fb-input-padding-x: 20px");
-    expect(css).toContain("--fb-input-padding-y: 10px");
-    expect(css).toContain("--fb-input-placeholder-opacity: 0.8");
-    expect(css).toContain("--fb-input-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1)");
-
-    // 3. Buttons
-    await openAccordion(page, "Buttons");
-    await setColor(page, "Button Background", "ff00ff");
-    await setColor(page, "Button Text", "ffffff");
-    await setDimension(page, "Border Radius", "12");
-    await setDimension(page, "Height", "48");
-    await setDimension(page, "Font Size", "18");
-    await setDimension(page, "Font Weight", "600");
-    await setDimension(page, "Padding X", "24");
-    await setDimension(page, "Padding Y", "12");
-
-    await page.waitForTimeout(1000);
-    // Partial verification for Buttons to ensure state is good before moving to Options
-    css = await page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML);
-    expect(css).toContain("--fb-button-bg-color: #ff00ff");
-    expect(css).toContain("--fb-button-text-color: #ffffff");
-    expect(css).toContain("--fb-button-border-radius: 12px");
-    expect(css).toContain("--fb-button-height: 48px");
-    expect(css).toContain("--fb-button-font-size: 18px");
-    expect(css).toContain("--fb-button-font-weight: 600");
-    expect(css).toContain("--fb-button-padding-x: 24px");
-    expect(css).toContain("--fb-button-padding-y: 12px");
-
-    // 4. Options (Radio/Checkbox)
-    await openAccordion(page, "Options (Radio/Checkbox)");
-    await setColor(page, "Background", "dddddd");
-    await setColor(page, "Label Color", "111111");
-    await setColor(page, "Border Color", "999999");
-    // Note: Border Radius is reused, but we can set it here to be sure
-    await setDimension(page, "Border Radius", "6");
-    await setDimension(page, "Padding X", "12");
-    await setDimension(page, "Padding Y", "8");
-    await setDimension(page, "Font Size", "15");
-
-    await page.waitForTimeout(1000);
-    css = await page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML);
-    expect(css).toContain("--fb-option-bg-color: #dddddd");
-    expect(css).toContain("--fb-option-label-color: #111111");
-    expect(css).toContain("--fb-option-border-color: #999999");
-    expect(css).toContain("--fb-option-border-radius: 6px");
-    expect(css).toContain("--fb-option-padding-x: 12px");
-    expect(css).toContain("--fb-option-padding-y: 8px");
-    expect(css).toContain("--fb-option-font-size: 15px");
-
-    // --- Card styling ---
-    await openAccordion(page, "Card styling");
-    // Toggle progress bar off/on to ensure visibility
-    const hideProgressSwitch = page.locator("#hideProgressBar");
-    if ((await hideProgressSwitch.getAttribute("aria-checked")) === "true") {
-      await hideProgressSwitch.click();
-    }
-    await setDimension(page, "Track Height", "15");
-    await setDimension(page, "Roundness", "20");
-
-    await page.waitForTimeout(1000);
-    css = await page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML);
-    expect(css).toContain("--fb-progress-track-height: 15px");
-    expect(css).toContain("--fb-progress-track-border-radius: 20px");
-
-    await test.step("Dark tab edits dark overrides and previews the app survey in dark", async () => {
+    const openDarkCardStyling = async () => {
       await page.locator('label[for="styling-appearance-dark"]').click();
       await expect(page.locator("#fbjs").first()).toHaveAttribute("data-appearance", "dark");
+      await openStylePanel(page, "Card");
+    };
 
-      await setColor(page, "Card background color", "1b1530");
-      await expect
-        .poll(() => page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML))
-        .toContain("--fb-survey-background-color: #1b1530");
-      css = await page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML);
-      const darkBlock = css?.split('#fbjs[data-appearance="dark"]')[1] ?? "";
-      expect(darkBlock).toContain("--fb-survey-background-color: #1b1530");
-      // The light palette is untouched by editing dark: the edited field keeps its light value.
-      const lightBlock = css?.split('#fbjs[data-appearance="dark"]')[0] ?? "";
-      expect(lightBlock).not.toContain("#1b1530");
-      expect(css).toContain("--fb-option-bg-color: #dddddd");
+    // One light field and one Dark-tab override, so both palettes make the save-and-reload round trip.
+    await openHeadlineSettings();
+    await setColor(page, "Headline color", "aa0000");
+    await openDarkCardStyling();
+    await setColor(page, "Card background color", "1b1530");
 
-      await page.getByRole("button", { name: "Save", exact: true }).first().click();
-      await expect(page.getByText("Styling updated successfully")).toBeVisible();
+    await saveBrandKit(page);
+    await expect(page.getByText(/^Brand kit saved/)).toBeVisible();
+
+    await page.reload();
+    await openHeadlineSettings();
+    await expect(fieldContainer("Headline color").getByRole("textbox")).toHaveValue("aa0000");
+    await openDarkCardStyling();
+    await expect(fieldContainer("Card background color").getByRole("textbox")).toHaveValue("1b1530");
+
+    // The email style (ENG-7914): the Email tab's preview is rendered on the server from the unsaved
+    // draft, and the kit's one Save stores it with the rest. Which colors an unset field follows is
+    // unit-tested in resolve-email-style.test.ts.
+    await test.step("The Email tab's Buttons and links color reaches the sample email and is kept after a reload", async () => {
+      const emailTab = page
+        .getByRole("navigation", { name: "Brand kit sections" })
+        .getByRole("button", { name: "Email" });
+      // The email's "Buttons and links" color; while it follows the survey style, its hint is part of its name.
+      const brandField = page.getByRole("textbox", { name: /^Buttons and links(\s+From survey style)?$/ });
+      const openEmailTab = () => clickUntilVisible(emailTab, brandField);
+
+      await openEmailTab();
+      await brandField.fill("7c3aed");
+      await brandField.blur();
+      // The sample email's button sits on a cell in that color.
+      const sampleEmail = page.frameLocator('[data-testid="email-preview-frame"]');
+      await expect(sampleEmail.locator('[bgcolor="#7c3aed"]').first()).toBeAttached();
+
+      await saveBrandKit(page);
+      await expect(page.getByText(/^Brand kit saved/)).toBeVisible();
+
       await page.reload();
-      await page.locator('label[for="styling-appearance-dark"]').click();
-      await openAccordion(page, "Card styling");
-      const cardBackground = page
-        .locator("label")
-        .filter({ hasText: "Card background color" })
-        .locator("visible=true")
-        .last()
-        .locator("..")
-        .getByRole("textbox");
-      await expect(cardBackground).toHaveValue("1b1530");
-      // The saved override reaches the preview after a reload, and "Use automatic color" returns to derived.
-      await expect
-        .poll(() => page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML))
-        .toContain("--fb-survey-background-color: #1b1530");
-      await page.getByRole("button", { name: "Use automatic color" }).first().click();
-      await expect(cardBackground).toHaveValue("");
-      await expect
-        .poll(() => page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML))
-        .not.toContain("--fb-survey-background-color: #1b1530");
+      await openEmailTab();
+      await expect(brandField).toHaveValue("7c3aed");
     });
-  });
-
-  test("Suggest Colors derives all colors from brand color without changing non-color properties", async ({
-    page,
-    users,
-  }) => {
-    const user = await users.create();
-    await user.login();
-
-    // Navigate to Appearance settings
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-    const workspaceId = /\/workspaces\/([^/]+)\//.exec(page.url())?.[1];
-    await page.goto(`/workspaces/${workspaceId}/settings/workspace/look`);
-    await page.waitForURL(/\/workspaces\/[^/]+\/settings\/workspace\/look/);
-
-    // Toggle "Allow survey-level styling"
-    const addCustomStyles = page.getByLabel("Allow survey-level styling");
-    if (!(await addCustomStyles.isChecked())) {
-      await addCustomStyles.click();
-    }
-
-    // Set some non-color properties BEFORE suggesting colors, so we can verify they aren't overwritten
-    await openAccordion(page, "Survey styling");
-    await openAccordion(page, "Inputs");
-    await setDimension(page, "Border Radius", "12");
-    await setDimension(page, "Padding Y", "20");
-
-    await openAccordion(page, "Options (Radio/Checkbox)");
-    await setDimension(page, "Border Radius", "10");
-    await setDimension(page, "Padding Y", "14");
-
-    await page.waitForTimeout(1000);
-
-    // Verify non-color CSS vars are set before suggesting
-    let cssBefore = await page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML);
-    expect(cssBefore).toContain("--fb-input-border-radius: 12px");
-    expect(cssBefore).toContain("--fb-input-padding-y: 20px");
-    expect(cssBefore).toContain("--fb-option-border-radius: 10px");
-    expect(cssBefore).toContain("--fb-option-padding-y: 14px");
-
-    // Set a distinctive brand color (rose-600)
-    await setColor(page, "Brand color", "e11d48");
-    await page.waitForTimeout(500);
-
-    // Click "Suggest colors" button (the top-level one, not the disabled one inside FormStylingSettings)
-    await page.getByRole("button", { name: "Suggest colors" }).first().click();
-
-    // Confirm the dialog
-    await page.getByRole("button", { name: "Generate" }).click();
-
-    // Wait for the preview to update with derived colors
-    await page.waitForTimeout(1500);
-
-    const css = await page.evaluate(() => document.getElementById("formbricks__css__custom")?.innerHTML);
-    expect(css).toBeDefined();
-
-    // --- Verify colors ARE derived from brand (not hardcoded) ---
-
-    // Brand color itself should be present
-    expect(css).toContain("--fb-brand-color: #e11d48");
-
-    // Input background should be brand-tinted, NOT hardcoded #ffffff
-    expect(css).toContain("--fb-input-background-color:");
-    expect(css).not.toContain("--fb-input-background-color: #ffffff");
-
-    // Card/survey background should always be white
-    expect(css).toContain("--fb-survey-background-color: #ffffff");
-
-    // Question/heading color should be derived, NOT the old hardcoded #2b2524
-    expect(css).toContain("--fb-heading-color:");
-    expect(css).not.toContain("--fb-heading-color: #2b2524");
-
-    // Input text color should be derived, NOT hardcoded #0f172a
-    expect(css).toContain("--fb-input-text-color:");
-    expect(css).not.toContain("--fb-input-text-color: #0f172a");
-
-    // Option label color should be derived, NOT hardcoded #0f172a
-    expect(css).toContain("--fb-option-label-color:");
-    expect(css).not.toContain("--fb-option-label-color: #0f172a");
-
-    // Option background should be brand-tinted (same as input bg)
-    expect(css).toContain("--fb-option-bg-color:");
-    expect(css).not.toContain("--fb-option-bg-color: #ffffff");
-
-    // --- Verify non-color properties were NOT changed ---
-    expect(css).toContain("--fb-input-border-radius: 12px");
-    expect(css).toContain("--fb-input-padding-y: 20px");
-    expect(css).toContain("--fb-option-border-radius: 10px");
-    expect(css).toContain("--fb-option-padding-y: 14px");
   });
 
   test("Survey Specific Styling (Survey Editor Override)", async ({ page, users }) => {
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     await createSurveyFromScratch(page);
 
     // Ensure Welcome Card is active so we can see it
     await page.locator("p", { hasText: "Welcome card" }).first().click({ force: true });
-    await page.waitForTimeout(1000);
 
-    // Check toggle state for Welcome Card
+    // Check toggle state for Welcome Card, once the opened card has rendered it
     const welcomeToggle = page.locator("#welcome-toggle");
+    await expect(welcomeToggle).toBeVisible();
     if ((await welcomeToggle.getAttribute("data-state")) === "unchecked") {
       await welcomeToggle.click();
     }
@@ -327,22 +154,17 @@ test.describe("Survey Styling", async () => {
       await addCustomStyles.click();
     }
 
-    // Apply Overrides
-    await openAccordion(page, "Survey styling");
-    await openAccordion(page, "Headlines & Descriptions");
+    // Apply Overrides. Custom styling shows the kit editor's panels, Colors and text open.
+    await openAccordion(page, "Headlines & descriptions");
 
-    // Override Headline Color (Blue)
-    await setColor(page, "Headline Color", "0000ff");
-    await setDimension(page, "Headline Font Size", "30");
-
-    // Wait for Preview Update
-    await page.waitForTimeout(2000);
+    // Override Headline color (Blue)
+    await setColor(page, "Headline color", "0000ff");
+    await setDimension(page, "Headline font size", "30");
 
     // Click Restart to be sure we are on welcome card
     await page.getByRole("button", { name: "Restart" }).click();
-    await page.waitForTimeout(1000);
 
-    // Check Preview Computed Styles
+    // Check Preview Computed Styles. The preview re-renders after the override; the assertions retry until it has.
     const headlinePreview = page.locator("#fbjs .label-headline").first();
     await expect(headlinePreview).toBeVisible();
     await expect(headlinePreview).toHaveText("My Custom Headline");
@@ -360,15 +182,26 @@ test.describe("Survey Styling", async () => {
 
   // ENG-3553. A synthetic CMS-style stylesheet (M2.11): its `@import` is removed (processor unit tests
   // cover the removal and its warning) without blocking the rest, the supported `data-fb-part` hooks
-  // style the preview and the published survey, and survey CSS wins over workspace CSS. Self-hosted in
-  // E2E, so there is no plan gate.
-  test("Custom CSS: workspace and survey CSS reach the link survey", async ({ page, users }) => {
+  // style the preview and the published survey, and survey CSS wins over the brand kit's CSS. The kit
+  // reaches the survey through the Appearance page's kit picker (ENG-7663): new surveys start with the
+  // Workspace default kit. Self-hosted in E2E, so CSS has no plan gate.
+  test("Custom CSS: brand kit and survey CSS reach the link survey", async ({ page, users }) => {
     const user = await users.create();
+    const workspaceId = user.workspaceId;
+    const kitName = `Acme ${Date.now()}`;
+    // A second kit, available in every workspace, made the way "New brand kit" makes one. Seeded so the
+    // test does not hang on the second-kit plan gate (a licence), which the kits route and integration tests cover.
+    await prisma.brandKit.create({
+      data: {
+        organizationId: user.organizationId,
+        name: kitName,
+        styling: { allowStyleOverwrite: true, pageFont: true },
+        availability: "all",
+      },
+    });
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-    const workspaceId = /\/workspaces\/([^/]+)\//.exec(page.url())?.[1];
 
-    const workspaceCss = [
+    const kitCss = [
       '@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap");',
       ":root { --acme-ink: #10283a; --acme-brand: #1f5f8b; }",
       '[data-fb-part="headline"] { color: var(--acme-ink); font-weight: 600; }',
@@ -378,34 +211,46 @@ test.describe("Survey Styling", async () => {
     const ink = "rgb(16, 40, 58)";
     const surveyButton = "rgb(200, 30, 60)";
 
-    await test.step("Workspace CSS styles the preview despite the removed @import", async () => {
-      await page.goto(`/workspaces/${workspaceId}/settings/workspace/look`);
-      await page.getByRole("button", { name: /^Custom CSS/ }).click();
-      await page.getByLabel("Base CSS", { exact: true }).fill(workspaceCss);
+    await test.step("A second kit's CSS styles the preview despite the removed @import", async () => {
+      await openBrandKitEditor(page, user.organizationId, `Edit ${kitName}`);
+      await openStylePanel(page, "Custom CSS");
+      await page.getByLabel("Base CSS", { exact: true }).fill(kitCss);
 
       // The preview renders only CSS the server validated, so this also waits for validation.
       await expect(page.locator('#fbjs [data-fb-part="headline"]').first()).toHaveCSS("color", ink);
     });
 
-    await test.step("The page's one Save stores the workspace CSS with the theme", async () => {
-      await page
-        .locator("form")
-        .filter({ has: page.getByRole("button", { name: /^Custom CSS/ }) })
-        .getByRole("button", { name: "Save", exact: true })
-        .click();
-      // The removed @import is counted in the page's one confirmation.
+    await test.step("The editor's one Save stores the kit's CSS with its styling", async () => {
+      await saveBrandKit(page);
+      // The removed @import is counted in the editor's one confirmation.
       await expect(page.getByText("Styling saved. 1 CSS rule was removed.")).toBeVisible();
 
       await page.reload();
-      await page.getByRole("button", { name: /^Custom CSS/ }).click();
-      await expect(page.getByLabel("Base CSS", { exact: true })).toHaveValue(workspaceCss);
+      await openStylePanel(page, "Custom CSS");
+      await expect(page.getByLabel("Base CSS", { exact: true })).toHaveValue(kitCss);
+    });
+
+    await test.step("The Appearance page's kit picker makes the kit the Workspace default", async () => {
+      await page.goto(`/workspaces/${workspaceId}/settings/workspace/look`);
+      const kit = page.getByRole("radio", { name: kitName });
+      await clickUntil(
+        page.locator("label").filter({ hasText: kitName }),
+        () => kit.isChecked(),
+        () => expect(kit).toBeChecked({ timeout: 5000 })
+      );
+      // Picking only changes the draft; the kit card's Save makes it the Workspace default.
+      await page.getByRole("button", { name: "Save", exact: true }).first().click();
+      await expect(
+        page.getByText(`New surveys in this workspace now start with ${kitName}.`, { exact: false })
+      ).toBeVisible();
     });
 
     let surveyId = "";
-    await test.step("The survey inherits workspace CSS and adds its own", async () => {
+    await test.step("A new survey starts with the kit's CSS and adds its own", async () => {
       await page.goto(`/workspaces/${workspaceId}/surveys`);
       surveyId = await createSurveyFromScratch(page);
       await page.getByRole("button", { name: "Styling" }).click();
+      await expect(page.getByRole("radio", { name: kitName })).toBeChecked();
       // Survey CSS follows the survey's other style overrides (ENG-3723).
       const addCustomStyles = page.getByRole("switch", { name: "Use custom styling for this survey" });
       await addCustomStyles.click();
@@ -417,7 +262,7 @@ test.describe("Survey Styling", async () => {
       await expect(previewButton).toHaveCSS("background-color", surveyButton);
       await expect(preview.locator('[data-fb-part="headline"]').first()).toHaveCSS("color", ink);
 
-      // Off, the survey's CSS stops applying while the workspace CSS stays; on again, it is back.
+      // Off, the survey's CSS stops applying while the kit's CSS stays; on again, it is back.
       await addCustomStyles.click();
       await expect(previewButton).not.toHaveCSS("background-color", surveyButton);
       await expect(preview.locator('[data-fb-part="headline"]').first()).toHaveCSS("color", ink);

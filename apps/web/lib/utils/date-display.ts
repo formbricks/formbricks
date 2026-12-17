@@ -1,3 +1,4 @@
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyDateElement, TSurveyElement } from "@formbricks/types/surveys/elements";
 import { formatDateWithOrdinal } from "./datetime";
 
@@ -40,6 +41,7 @@ const parseLegacyStoredDateValue = (value: string, format: TSurveyDateElement["f
     case "y-M-d":
       return buildDate(first, second, third);
   }
+  return null;
 };
 
 export const parseStoredDateValue = (value: string, format?: TSurveyDateElement["format"]): Date | null => {
@@ -76,7 +78,7 @@ export const formatStoredDateForDisplay = (
 
 export const getSurveyDateFormatMap = (elements: TSurveyElement[]): TSurveyDateFormatMap => {
   return elements.reduce<TSurveyDateFormatMap>((dateFormats, element) => {
-    if (element.type === "date") {
+    if (element.type === TSurveyElementTypeEnum.Date) {
       dateFormats[element.id] = element.format;
     }
 

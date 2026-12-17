@@ -46,7 +46,6 @@ export const WebsiteEmbedTab = ({ surveyUrl }: WebsiteEmbedTabProps) => {
       />
       <Button
         className="self-start"
-        title={t("common.copy_code")}
         aria-label={t("common.copy_code")}
         onClick={async () => {
           if (await copyToClipboard(iframeCode)) {
@@ -61,9 +60,13 @@ export const WebsiteEmbedTab = ({ surveyUrl }: WebsiteEmbedTabProps) => {
 
       <p className="text-base font-medium text-slate-800">{t("common.preview")}</p>
       <div className="relative h-[500px] w-full overflow-hidden rounded-lg border border-slate-300">
+        {/* The preview is our own survey page, so it never gets `allow-same-origin`: with scripts, that
+            pair would let it lift its own sandbox. The survey needs scripts to run, forms to submit
+            its pages, and popups for links that open a new tab. */}
         <iframe
           title={t("common.preview")}
           src={previewSrc}
+          sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
           className="absolute inset-0 h-full w-full border-0"
         />
       </div>

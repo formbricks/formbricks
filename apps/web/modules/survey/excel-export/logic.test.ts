@@ -263,16 +263,20 @@ describe("createLogicRenderer: conditions", () => {
       "question “Headline of grid” is completely submitted",
     ],
     ["isSet", { leftOperand: { type: "reserved", value: "country" } }, "Country is set"],
-    ["isNotSet", { leftOperand: { type: "hiddenField", value: "plan" } }, "hidden field Plan is not set"],
+    ["isNotSet", { leftOperand: { type: "hiddenField", value: "plan" } }, "passed-in field Plan is not set"],
     ["isEmpty", { leftOperand: { type: "variable", value: VARIABLE_ID } }, "variable Total score is empty"],
-    ["isNotEmpty", { leftOperand: { type: "hiddenField", value: "plan" } }, "hidden field Plan is not empty"],
+    [
+      "isNotEmpty",
+      { leftOperand: { type: "hiddenField", value: "plan" } },
+      "passed-in field Plan is not empty",
+    ],
     [
       "isAnyOf",
       {
         leftOperand: { type: "hiddenField", value: "plan" },
         rightOperand: { type: "static", value: ["pro", "team"] },
       },
-      "hidden field Plan is one of “pro”, “team”",
+      "passed-in field Plan is one of “pro”, “team”",
     ],
   ])("states %s in plain words", (operator, operands, phrase) => {
     expect(renderCondition({ operator, ...operands })).toBe(
@@ -386,6 +390,35 @@ describe("createLogicRenderer: actions and fallback", () => {
     conditions: [{ id: createId(), leftOperand: onElement("score"), operator: "isSubmitted" }],
   };
 
+  // ENG-7437: the options by their labels in the default language, or the value as typed.
+  test("states a Pre-select answer with its options' labels, or its value", () => {
+    expect(
+      render(
+        blockWith([
+          {
+            conditions: always,
+            actions: [
+              {
+                id: createId(),
+                objective: "preselectAnswer",
+                target: "toppings",
+                value: { type: "choices", choiceIds: ["nuts", "cream"] },
+              },
+              {
+                id: createId(),
+                objective: "preselectAnswer",
+                target: "comment",
+                value: { type: "static", value: "none" },
+              },
+            ],
+          },
+        ])
+      )
+    ).toBe(
+      "If question “Headline of score” is submitted, then pre-select “Nuts”, “Cream” in question “Headline of toppings” and pre-select “none” in question “Headline of comment”."
+    );
+  });
+
   test("states every action of a rule, joined as a list", () => {
     expect(
       render(
@@ -465,7 +498,7 @@ describe("createLogicRenderer: actions and fallback", () => {
         operator: "divide",
         value: { type: "hiddenField", value: "plan" },
       },
-      "divide Total score by hidden field Plan",
+      "divide Total score by passed-in field Plan",
     ],
     [
       "True on a true/false field (ENG-6973)",

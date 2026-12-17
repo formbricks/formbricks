@@ -1,7 +1,10 @@
 import { expect } from "@playwright/test";
+import { randomInt } from "node:crypto";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { clickUntilURL } from "./utils/click-until";
+import { waitForEmailLink } from "./utils/mailbox";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * The personal account settings end to end: the way back to the workspace, email alerts, the profile, and an
@@ -9,11 +12,11 @@ import { clickUntilURL } from "./utils/click-until";
  *
  * Asserted at feature level — what the page shows and what the database holds — never how the page talks to
  * the server, so the same spec holds before and after these pages moved from server actions onto
- * `/api/internal/users/me` (ENG-3984). Password reset and SSO account deletion are off in the E2E stack
- * (`PASSWORD_RESET_DISABLED`, no identity provider), so their routes are covered by route tests instead.
+ * `/api/internal/users/me` (ENG-3984). The password reset journey is password-reset.spec.ts; SSO account deletion
+ * needs an identity provider the E2E stack does not have, so its routes are covered by route tests instead.
  */
 
-const stamp = () => `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+const stamp = () => `${Date.now()}-${randomInt(1e6)}`;
 
 const storedUser = (id: string) =>
   prisma.user.findUniqueOrThrow({
@@ -37,19 +40,9 @@ test.describe("Account settings", () => {
     const { workspaceId, organizationId } = user;
     if (!workspaceId || !organizationId) throw new Error("Workspace not seeded for the test user");
 
-    const survey = await prisma.survey.create({
-      data: {
-        workspaceId,
-        createdBy: user.id,
-        name: `Alert survey ${run}`,
-        status: "inProgress",
-        type: "link",
-      },
-      select: { id: true },
-    });
+    const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: `Alert survey ${run}` });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
 
     // ENG-1700: the settings sidebar's back arrow router.push-es the workspace the settings shell resolved.
     // Visiting a second workspace first points the proxy's formbricks-workspace-id cookie at it, while the
@@ -120,7 +113,7 @@ test.describe("Account settings", () => {
     });
 
     await test.step("rename yourself", async () => {
-      // `load`: a value filled before hydration is reset by it, leaving the form clean and Update disabled.
+      // `load`: a value filled before hydration is reset by it, leaving the form clean and Save disabled.
       await page.goto("/account/settings/profile", { waitUntil: "load" });
       const nameInput = page.getByRole("textbox", { name: "Full name" });
       await expect(nameInput).toHaveValue(name);
@@ -128,7 +121,7 @@ test.describe("Account settings", () => {
       await nameInput.fill(`Renamed ${run}`);
       // The form reloads the page once the name is saved; wait for that before the next step fills it in.
       const reloaded = page.waitForEvent("load");
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await reloaded;
 
       await expect(page.getByRole("textbox", { name: "Full name" })).toHaveValue(`Renamed ${run}`);
@@ -138,14 +131,22 @@ test.describe("Account settings", () => {
     await test.step("change the email address, confirmed with the password", async () => {
       const newEmail = `account-changed-${run}@example.com`;
       await page.getByRole("textbox", { name: "Email" }).fill(newEmail);
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
 
       // The fixture's password is the user's original name.
       await page.getByPlaceholder("*******").fill(name);
-      await page.getByRole("button", { name: "Confirm" }).click();
+      // With verification on, the form reloads the page once the link is sent; let it finish before leaving.
+      const reloaded = page.waitForEvent("load");
+      await page.getByRole("button", { name: "Change email" }).click();
+      await reloaded;
 
-      // Email verification is off in the E2E stack: the address changes at once and the user is signed out.
-      await page.waitForURL("**/email-change-without-verification-success");
+      // Email verification is on in the E2E stack: a link goes to the new address, and nothing changes until it
+      // is opened. The toast is gone with the reload, so the email is the signal.
+      const verifyLink = await waitForEmailLink(newEmail, /verify-email-change/);
+      expect((await storedUser(user.id)).email).toBe(`account-${run}@example.com`);
+
+      // Opening it changes the address and signs the user out.
+      await page.goto(verifyLink);
       await expect(page.getByText("Email changed successfully")).toBeVisible();
       await expect.poll(async () => (await storedUser(user.id)).email).toBe(newEmail);
     });

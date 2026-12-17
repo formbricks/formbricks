@@ -7,6 +7,7 @@ import { type TResponseData, type TResponseTtc, type TResponseVariables } from "
 import { SubmitButton } from "@/components/buttons/submit-button";
 import { ScrollableContainer } from "@/components/wrappers/scrollable-container";
 import { getLocalizedValue } from "@/lib/i18n";
+import { getI18nLanguage } from "@/lib/i18n-utils";
 import { replaceRecallInfo } from "@/lib/recall";
 import { calculateElementIdx, getElementsFromSurveyBlocks } from "@/lib/utils";
 import { ElementMedia } from "./element-media";
@@ -37,6 +38,10 @@ interface WelcomeCardProps {
   isCardless?: boolean;
   isPreviewMode?: boolean;
 }
+
+// Enter without Cmd/Ctrl: Cmd/Ctrl+Enter is the submit shortcut `SubmitButton` already handles, and handling
+// it here as well would start the survey twice.
+const isEnterWithoutShortcut = (e: KeyboardEvent) => e.key === "Enter" && !e.metaKey && !e.ctrlKey;
 
 function TimerIcon() {
   return (
@@ -94,6 +99,7 @@ export function WelcomeCard({
   isPreviewMode = false,
 }: WelcomeCardProps) {
   const { t } = useTranslation();
+  const dayFirstLocale = getI18nLanguage(languageCode, survey.languages);
 
   const calculateTimeToComplete = () => {
     const questions = getElementsFromSurveyBlocks(survey.blocks);
@@ -132,26 +138,26 @@ export function WelcomeCard({
     onSubmit({ welcomeCard: "clicked" }, {});
   };
 
+  // A live link survey starts on Enter anywhere on the page, so the respondent needn't focus the button.
+  // Everywhere else (the editor preview, app surveys) Enter starts it only from the focused button.
+  const startsOnDocumentEnter = isCurrent && survey.type === "link" && !isPreviewMode;
+
   useEffect(() => {
     const handleEnter = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
+      // A held key's repeats would start the survey again.
+      if (isEnterWithoutShortcut(e) && !e.repeat) {
         handleSubmit();
       }
     };
 
-    // Only attach listener when current, link type, and NOT in preview mode
-    if (isCurrent && survey.type === "link" && !isPreviewMode) {
-      document.addEventListener("keydown", handleEnter);
-    } else {
-      document.removeEventListener("keydown", handleEnter);
-    }
-
+    if (!startsOnDocumentEnter) return undefined;
+    document.addEventListener("keydown", handleEnter);
     return () => {
       document.removeEventListener("keydown", handleEnter);
     };
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only want to run this effect when isCurrent or isPreviewMode changes
-  }, [isCurrent, isPreviewMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-attach only when the listener should switch on or off
+  }, [startsOnDocumentEnter]);
 
   let media: ComponentChildren = null;
   if (fileUrl) {
@@ -172,7 +178,9 @@ export function WelcomeCard({
             getLocalizedValue(headline, languageCode),
             responseData,
             variablesData,
-            languageCode
+            languageCode,
+            "rich",
+            dayFirstLocale
           )}
         />
         <Subheader
@@ -180,7 +188,9 @@ export function WelcomeCard({
             getLocalizedValue(subheader, languageCode),
             responseData,
             variablesData,
-            languageCode
+            languageCode,
+            "rich",
+            dayFirstLocale
           )}
         />
         <div className="mt-4 flex gap-4 pt-4">
@@ -192,9 +202,12 @@ export function WelcomeCard({
             onClick={handleSubmit}
             type="button"
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-              }
+              if (!isEnterWithoutShortcut(e)) return;
+              // Handle Enter here instead of letting the browser click the button, so the survey starts
+              // once: on a live link survey the document listener above already handles this keydown, and a
+              // held key's repeats start nothing.
+              e.preventDefault();
+              if (!e.repeat && !startsOnDocumentEnter) handleSubmit();
             }}
           />
         </div>

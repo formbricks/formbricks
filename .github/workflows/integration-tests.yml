@@ -5,41 +5,53 @@ name: Integration Tests
 # (no DB mocks). The unit suite (`pnpm test`) mocks @formbricks/database, so these would otherwise
 # only run locally. Services + .env setup mirror e2e.yml.
 
-on:
-  pull_request:
-    # apps/web holds the auth code under test; packages/** because the harness transitively imports
-    # several workspace packages (@formbricks/logger, cache, types, email, database) whose changes
-    # can affect the BA boundary. The dependency/toolchain files are included because a lockfile-only
-    # Better Auth/Prisma transitive bump, a workspace/root-manifest change, or an edit to the shared
-    # checkout action can all alter this job's behavior without touching apps/web or packages/**.
-    paths:
-      - "apps/web/**"
-      - "packages/**"
-      - "pnpm-lock.yaml"
-      - "package.json"
-      - "pnpm-workspace.yaml"
-      - ".github/actions/dangerous-git-checkout/action.yml"
-      - ".github/actions/restore-test-services/action.yml"
-      - ".github/workflows/integration-tests.yml"
-  # Also run in the merge queue (matches pr.yml / docker-build-validation.yml) so this suite can be
-  # promoted to a required check that actually gates merges. merge_group events ignore `paths`, so the
-  # job always runs in the queue regardless of the PR-event filter above.
-  merge_group:
-  workflow_dispatch:
+# The files share one database, Redis and SpiceDB, so a process runs them one at a time
+# (`fileParallelism: false`); in one job that took 21 minutes of a 24-minute job. They are split
+# across shards instead, each a job with its own services. `Better Auth integration tests` gates on
+# all of them and joins their coverage, so callers and `PR Check Summary` still see one result and one
+# coverage artifact whatever the shard count.
 
-# Cancel superseded runs on the same PR/ref (matches pr.yml).
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+# Called by PR Update and the main Sonar workflow so native coverage belongs to the same run.
+# A separate concurrency group also cancels superseded manual runs without cancelling the caller.
+on:
+  workflow_call:
+    inputs:
+      coverage:
+        type: boolean
+        default: false
+    outputs:
+      coverage-available:
+        description: Native coverage is expected for the checked-out harness
+        value: ${{ jobs.integration.outputs.coverage-available }}
+  workflow_dispatch:
+    inputs:
+      coverage:
+        type: boolean
+        default: false
+        description: Collect the native integration coverage report
 
 permissions:
   contents: read
 
+concurrency:
+  group: native-integration-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  integration:
-    name: Better Auth integration tests
+  shards:
+    name: Integration tests (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A shard takes about 9 minutes with coverage, setup included.
+    timeout-minutes: 20
+    strategy:
+      # One failing shard must not cancel the others: their failures are part of the answer.
+      fail-fast: false
+      matrix:
+        # The shard count is this list's length (`strategy.job-total`); nothing else names it.
+        shard: [1, 2, 3, 4, 5]
+    outputs:
+      # Every shard checks out the same ref, so they all write the same value.
+      harness-present: ${{ steps.harness.outputs.present }}
     services:
       postgres:
         image: pgvector/pgvector@sha256:9ae02a756ba16a2d69dd78058e25915e36e189bb36ddf01ceae86390d7ed786a
@@ -55,12 +67,12 @@ jobs:
           --health-timeout=5s
           --health-retries=5
       valkey:
-        image: valkey/valkey@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+        image: valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
         ports:
           - 6379:6379
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -97,7 +109,7 @@ jobs:
 
       - name: Setup Node.js (version from .nvmrc)
         if: steps.harness.outputs.present == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
           cache: pnpm
@@ -143,21 +155,33 @@ jobs:
         run: pnpm build --filter=@formbricks/web^...
         shell: bash
 
+      # The three package suites below are not sharded: they take seconds, so one shard runs them.
       - name: Verify online migration recovery against PostgreSQL
-        if: steps.harness.outputs.present == 'true'
+        if: steps.harness.outputs.present == 'true' && matrix.shard == 1
         run: >-
           pnpm --filter @formbricks/database exec vitest run
           src/scripts/online-upgrade.integration.test.ts
           src/scripts/migration-runner.integration.test.ts
           migration/20261104140000_backfill_matrix_condition_ids/migration.integration.test.ts
+          migration/20261201120002_backfill_contact_directories/migration.integration.test.ts
+          migration/20261201130002_backfill_survey_brand_kits/migration.integration.test.ts
+          migration/20261209120003_delete_survey_invite_with_its_response/migration.integration.test.ts
+          migration/20261210100001_backfill_brand_kit_email_logo/migration.integration.test.ts
+          migration/20261210100200_backfill_send_email_step_brand_kit/migration.integration.test.ts
         env:
           ONLINE_UPGRADE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
       - name: Verify online queue handoff against Redis
-        if: steps.harness.outputs.present == 'true'
+        if: steps.harness.outputs.present == 'true' && matrix.shard == 1
         run: pnpm --filter @formbricks/jobs exec vitest run src/upgrade.integration.test.ts
         env:
           ONLINE_UPGRADE_TEST_REDIS_URL: redis://localhost:6379/14
+
+      - name: Verify job handler put-backs and the stopping signal against Redis
+        if: steps.harness.outputs.present == 'true' && matrix.shard == 1
+        run: pnpm --filter @formbricks/jobs exec vitest run src/handler-requests.integration.test.ts
+        env:
+          JOBS_INTEGRATION_TEST_REDIS_URL: redis://localhost:6379/13
 
       - name: Create the test database
         if: steps.harness.outputs.present == 'true'
@@ -191,12 +215,94 @@ jobs:
       - name: Run Better Auth integration tests
         if: steps.harness.outputs.present == 'true'
         # The DB is provisioned above, so global-setup skips its docker-exec clone (TEST_DB_PROVISIONED).
-        run: cd apps/web && pnpm test:integration
+        # apps/web/vitest.integration.config.mts deals the files out to the shards in path order.
+        working-directory: apps/web
+        run: |
+          if [ "$COLLECT_COVERAGE" = "true" ]; then
+            pnpm test:integration --coverage --shard="$SHARD"
+          else
+            pnpm test:integration --shard="$SHARD"
+          fi
         env:
           TEST_DB_PROVISIONED: "1"
+          COLLECT_COVERAGE: ${{ inputs.coverage }}
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        shell: bash
+
+      - name: Upload native integration coverage
+        if: success() && inputs.coverage && steps.harness.outputs.present == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-integration-coverage-web-shard-${{ matrix.shard }}
+          path: apps/web/coverage-integration/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
+      # SpiceDB's memory datastore never frees what the suite writes, so its heap only climbs over a run
+      # (ENG-8015). Printing where it ended, pass or fail, shows how much of the limit in
+      # scripts/start-authzed-ci.sh is left before the next suite tips it over.
+      - name: Report AuthZed memory headroom
+        if: always() && steps.harness.outputs.present == 'true'
+        run: |
+          curl -fsS --max-time 5 http://localhost:9090/metrics \
+            | awk '/^go_memstats_heap_inuse_bytes /{printf "SpiceDB heap in use at the end of the run: %d MiB\n", $2/1048576}' || true
+          docker stats --no-stream --format 'SpiceDB container memory: {{.MemUsage}}' formbricks-authzed-ci || true
         shell: bash
 
       - name: Output AuthZed logs
         if: failure() && steps.harness.outputs.present == 'true'
         run: docker logs formbricks-authzed-ci 2>&1 || true
         shell: bash
+
+  # The one result callers and `PR Check Summary` read. `always()`, not the default: a job whose
+  # `needs` failed is skipped, and a skipped job counts as passing.
+  integration:
+    name: Better Auth integration tests
+    needs: shards
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      coverage-available: ${{ inputs.coverage && needs.shards.outputs.harness-present == 'true' }}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Fail unless every shard passed
+        env:
+          SHARDS: ${{ needs.shards.result }}
+        run: |
+          echo "shards: $SHARDS"
+          [[ "$SHARDS" == "success" ]]
+        shell: bash
+
+      - name: Download the shards' coverage
+        if: inputs.coverage && needs.shards.outputs.harness-present == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-integration-coverage-web-shard-*
+          path: shards
+
+      # One lcov file for the SonarQube scan, under the name it downloads. A file two shards cover has
+      # one record per shard; the scanner adds up the hits of records for the same file, as it does
+      # for a file both this report and the unit report cover.
+      - name: Join the shards' coverage
+        if: inputs.coverage && needs.shards.outputs.harness-present == 'true'
+        run: |
+          # A shard that produced no report failed its own upload step, so every shard's is here.
+          reports=(shards/*/lcov.info)
+          echo "joining ${#reports[@]} lcov reports"
+          cat "${reports[@]}" > lcov.info
+        shell: bash
+
+      - name: Upload native integration coverage
+        if: inputs.coverage && needs.shards.outputs.harness-present == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-integration-coverage-web
+          path: lcov.info
+          if-no-files-found: error
+          retention-days: 1

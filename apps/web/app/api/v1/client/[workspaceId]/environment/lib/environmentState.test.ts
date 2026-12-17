@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { ErrorCode } from "@formbricks/cache";
 import { DEFAULT_CREATIVE_STYLE } from "@formbricks/creatives";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
@@ -8,7 +9,6 @@ import { TJsWorkspaceStateSurvey, TJsWorkspaceStateWorkspaceSetting } from "@for
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { cache } from "@/lib/cache";
 import { capturePostHogEvent } from "@/lib/posthog";
-import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { WorkspaceStateData, getWorkspaceStateData } from "./data";
 import { getWorkspaceState } from "./environmentState";
 
@@ -32,7 +32,7 @@ vi.mock("@/lib/cache", () => ({
 vi.mock("@formbricks/database", () => ({
   prisma: {
     workspace: {
-      update: vi.fn(),
+      updateMany: vi.fn(),
     },
     project: {
       findUnique: vi.fn(),
@@ -80,10 +80,6 @@ vi.mock("@/lib/constants", () => ({
 
 vi.mock("@/lib/posthog", () => ({
   capturePostHogEvent: vi.fn(),
-}));
-
-vi.mock("@/lib/utils/helper", () => ({
-  getOrganizationIdFromWorkspaceId: vi.fn().mockResolvedValue("mock-org-id"),
 }));
 
 // Mock @formbricks/cache
@@ -167,6 +163,7 @@ const mockActionClasses = [
 const mockWorkspaceStateData: WorkspaceStateData = {
   workspace: {
     id: workspaceId,
+    organizationId: "mock-org-id",
     appSetupCompleted: true,
     workspaceSettings: mockWorkspace,
   },
@@ -185,7 +182,7 @@ describe("getWorkspaceState", () => {
 
     // Default mocks for successful retrieval
     vi.mocked(getWorkspaceStateData).mockResolvedValue(mockWorkspaceStateData);
-    vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue("mock-org-id");
+    vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 1 });
   });
 
   afterEach(() => {
@@ -212,7 +209,7 @@ describe("getWorkspaceState", () => {
 
     expect(result.data).toEqual(expectedData);
     expect(getWorkspaceStateData).toHaveBeenCalledWith(workspaceId);
-    expect(prisma.workspace.update).not.toHaveBeenCalled();
+    expect(prisma.workspace.updateMany).not.toHaveBeenCalled();
   });
 
   test("sends the workspace custom CSS once: not repeated in the legacy project alias (ENG-3552)", async () => {
@@ -287,8 +284,8 @@ describe("getWorkspaceState", () => {
 
     const result = await getWorkspaceState(workspaceId);
 
-    expect(prisma.workspace.update).toHaveBeenCalledWith({
-      where: { id: workspaceId },
+    expect(prisma.workspace.updateMany).toHaveBeenCalledWith({
+      where: { id: workspaceId, appSetupCompleted: false },
       data: { appSetupCompleted: true },
     });
     expect(result.data).toBeDefined();
@@ -315,7 +312,7 @@ describe("getWorkspaceState", () => {
     const outageWorkspaceId = "outage-workspace";
     const now = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(now);
-    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
 
     await getWorkspaceState(outageWorkspaceId);
     await getWorkspaceState(outageWorkspaceId);
@@ -332,7 +329,7 @@ describe("getWorkspaceState", () => {
     const recoveringWorkspaceId = "recovering-workspace";
     vi.mocked(cache.get).mockResolvedValueOnce({
       ok: false,
-      error: { code: "redis_connection_error" },
+      error: { code: ErrorCode.RedisConnectionError },
     });
 
     const duringOutage = await getWorkspaceState(recoveringWorkspaceId);
@@ -344,7 +341,7 @@ describe("getWorkspaceState", () => {
   });
 
   test("coalesces concurrent database refreshes during a Redis outage", async () => {
-    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
     let finishLoad: ((value: WorkspaceStateData) => void) | undefined;
     vi.mocked(getWorkspaceStateData).mockReturnValue(
       new Promise<WorkspaceStateData>((resolve) => {
@@ -359,6 +356,92 @@ describe("getWorkspaceState", () => {
 
     await expect(Promise.all([first, second])).resolves.toHaveLength(2);
     expect(getWorkspaceStateData).toHaveBeenCalledOnce();
+  });
+
+  // ENG-3762: when a hot workspace's state expires, the requests that miss together load it once.
+  test("loads and caches the state once for concurrent misses while Redis is healthy", async () => {
+    let finishLoad: ((value: WorkspaceStateData) => void) | undefined;
+    vi.mocked(getWorkspaceStateData).mockReturnValue(
+      new Promise<WorkspaceStateData>((resolve) => {
+        finishLoad = resolve;
+      })
+    );
+
+    const requests = Array.from({ length: 50 }, () => getWorkspaceState("expired-hot-workspace"));
+    await vi.waitFor(() => expect(getWorkspaceStateData).toHaveBeenCalled());
+    finishLoad?.(mockWorkspaceStateData);
+
+    await Promise.all(requests);
+    expect(getWorkspaceStateData).toHaveBeenCalledOnce();
+    expect(cache.set).toHaveBeenCalledOnce();
+  });
+
+  test("loads again on the next miss once a healthy load has finished", async () => {
+    await getWorkspaceState("reloaded-workspace");
+    await getWorkspaceState("reloaded-workspace");
+
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(2);
+  });
+
+  test("loads a miss on its own once the process holds the most healthy loads it coalesces", async () => {
+    let finishHeld: ((value: WorkspaceStateData) => void) | undefined;
+    vi.mocked(getWorkspaceStateData).mockReturnValue(
+      new Promise<WorkspaceStateData>((resolve) => {
+        finishHeld = resolve;
+      })
+    );
+    const held = Array.from({ length: 10_000 }, (_, index) => getWorkspaceState(`held-workspace-${index}`));
+    await vi.waitFor(() => expect(getWorkspaceStateData).toHaveBeenCalledTimes(10_000), { timeout: 10_000 });
+
+    vi.mocked(getWorkspaceStateData).mockResolvedValue(mockWorkspaceStateData);
+    await Promise.all([getWorkspaceState("over-the-cap"), getWorkspaceState("over-the-cap")]);
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(10_002);
+
+    finishHeld?.(mockWorkspaceStateData);
+    await Promise.all(held);
+  });
+
+  test("counts a workspace's outage state once when two loads past the coalescing cap both store it", async () => {
+    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
+    let finishHeld: ((value: WorkspaceStateData) => void) | undefined;
+    vi.mocked(getWorkspaceStateData).mockReturnValue(
+      new Promise<WorkspaceStateData>((resolve) => {
+        finishHeld = resolve;
+      })
+    );
+    const held = Array.from({ length: 10_000 }, (_, index) => getWorkspaceState(`held-outage-${index}`));
+    await vi.waitFor(() => expect(getWorkspaceStateData).toHaveBeenCalledTimes(10_000), { timeout: 10_000 });
+
+    // Large states, so the 16 MiB outage budget decides which ones stay.
+    vi.mocked(getWorkspaceStateData).mockResolvedValue({
+      ...mockWorkspaceStateData,
+      actionClasses: [{ ...mockActionClasses[0], name: "x".repeat(250_000) }],
+    });
+    const [state] = await Promise.all([getWorkspaceState("loaded-twice"), getWorkspaceState("loaded-twice")]);
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(10_002);
+
+    // Fill the budget to exactly what fits beside one copy of "loaded-twice": counted twice, it is evicted.
+    const entryBytes = JSON.stringify(state).length * 2;
+    const fillers = Math.floor((16 * 1024 * 1024) / entryBytes) - 1;
+    for (let index = 0; index < fillers; index += 1) {
+      await getWorkspaceState(`outage-filler-${index}`);
+    }
+    const loadsBefore = vi.mocked(getWorkspaceStateData).mock.calls.length;
+    await getWorkspaceState("loaded-twice");
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(loadsBefore);
+
+    finishHeld?.(mockWorkspaceStateData);
+    await Promise.all(held);
+  });
+
+  test("lets a failed healthy load go, so the next miss loads again", async () => {
+    vi.mocked(getWorkspaceStateData)
+      .mockRejectedValueOnce(new Error("database unavailable"))
+      .mockResolvedValueOnce(mockWorkspaceStateData);
+
+    await expect(getWorkspaceState("failing-workspace")).rejects.toThrow("database unavailable");
+    await expect(getWorkspaceState("failing-workspace")).resolves.toHaveProperty("data");
+    expect(getWorkspaceStateData).toHaveBeenCalledTimes(2);
   });
 
   test("falls back and logs safely when the cache read throws", async () => {
@@ -386,7 +469,7 @@ describe("getWorkspaceState", () => {
   });
 
   test("evicts the oldest fallback state when a Redis outage exceeds the local entry limit", async () => {
-    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: "redis_connection_error" } });
+    vi.mocked(cache.get).mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
 
     for (let index = 0; index < 101; index += 1) {
       await getWorkspaceState(`eviction-workspace-${index}`);
@@ -406,7 +489,7 @@ describe("getWorkspaceState", () => {
       },
     };
     vi.mocked(getWorkspaceStateData).mockResolvedValue(incompleteData);
-    vi.mocked(prisma.workspace.update).mockRejectedValue(new Error("Database error"));
+    vi.mocked(prisma.workspace.updateMany).mockRejectedValue(new Error("Database error"));
 
     // Should throw error since Promise.all will fail if database update fails
     await expect(getWorkspaceState(workspaceId)).rejects.toThrow("Database error");
@@ -507,6 +590,18 @@ describe("getWorkspaceState", () => {
       },
       { organizationId: "mock-org-id", workspaceId }
     );
+  });
+
+  test("does not capture app_connected when another request already connected the app", async () => {
+    vi.mocked(getWorkspaceStateData).mockResolvedValue({
+      ...mockWorkspaceStateData,
+      workspace: { ...mockWorkspaceStateData.workspace, appSetupCompleted: false },
+    });
+    vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 0 });
+
+    await getWorkspaceState(workspaceId);
+
+    expect(capturePostHogEvent).not.toHaveBeenCalled();
   });
 
   test("should not capture app_connected event when app setup already completed", async () => {

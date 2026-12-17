@@ -17,7 +17,8 @@ export type TSetupOrganizationCreation =
 /**
  * Whether this user may create an organization from the setup flow (`flow: "setup"`), and whether it would
  * be the instance's first. The one place the rule lives: `POST /api/internal/organizations` enforces it and
- * the setup page asks it, so the form is offered exactly where the route accepts it.
+ * the setup page asks it, so the form is offered exactly where the route accepts it. SSO sign-ups re-creating
+ * a missing `DEFAULT_ORGANIZATION_ID` organization ask it too (`ensureDefaultOrganization`, ENG-7530).
  *
  * - Multi-organization licence: anyone may, as with `flow: "additional"`; each user gets their own
  *   organization, so the instance-level owner rule does not apply.

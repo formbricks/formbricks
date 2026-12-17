@@ -1,30 +1,16 @@
 import { expect } from "@playwright/test";
-import { createDecipheriv } from "node:crypto";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-
-/**
- * The app's AES-256-GCM at-rest format (`<iv>:<ciphertext>:<tag>`, hex). Kept local on purpose: every app
- * module that reaches the key imports `lib/constants`, which is `server-only` and cannot load in the
- * Playwright process. Strict GCM decryption also fails if the row is still plaintext.
- */
-const decryptAtRest = (payload: string): string => {
-  const key = process.env.ENCRYPTION_KEY ?? "";
-  const [iv, ciphertext, tag] = payload.split(":");
-  const decipher = createDecipheriv(
-    "aes-256-gcm",
-    Buffer.from(key, key.length === 32 ? "latin1" : "hex"),
-    Buffer.from(iv, "hex")
-  );
-  decipher.setAuthTag(Buffer.from(tag, "hex"));
-  return decipher.update(ciphertext, "hex", "utf8") + decipher.final("utf8");
-};
+import { clickUntilVisible } from "./utils/click-until";
 
 /**
  * Integration settings, driven through Slack: remove a channel mapping, then disconnect. The integration
  * is seeded as an OAuth callback would leave it, with credentials Slack won't accept, so the page's
  * channel lookup fails; neither step needs it. Asserted on what the database holds, so it holds before and
- * after the pages moved from server actions onto `/api/internal/integrations` (ENG-3984).
+ * after the pages moved from server actions onto `/api/internal/integrations` (ENG-3984). That a mapping
+ * change keeps the stored credentials, encrypted at rest (ENG-7311), is covered against a real database in
+ * `apps/web/integration/integration-key-race.integration.test.ts` ("keeps the stored key when the client
+ * sends redacted credentials") and `apps/web/integration/integration-token-encryption.integration.test.ts`.
  */
 test.describe("Integrations", () => {
   test("removes a Slack channel mapping and disconnects Slack", async ({ page, users }) => {
@@ -51,7 +37,7 @@ test.describe("Integrations", () => {
           },
           data: [
             {
-              createdAt: new Date().toISOString(),
+              createdAt: new Date(),
               elementIds: [],
               elements: "All questions",
               surveyId: survey.id,
@@ -68,28 +54,25 @@ test.describe("Integrations", () => {
       prisma.integration.findUnique({ where: { id: integration.id }, select: { config: true } });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/workspace/integrations/slack`, {
       waitUntil: "domcontentloaded",
     });
 
     await test.step("remove the channel mapping", async () => {
-      await page.getByRole("button", { name: /e2e-feedback/ }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      // The first click on the page: retried, since one that lands before hydration is dropped.
+      const deleteMapping = page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true });
+      await clickUntilVisible(page.getByRole("button", { name: /e2e-feedback/ }), deleteMapping);
+      await deleteMapping.click();
 
       await expect(page.getByText("Integration removed successfully")).toBeVisible();
       await expect
         .poll(async () => ((await stored())?.config as { data: unknown[] } | undefined)?.data)
         .toEqual([]);
-      // The stored credentials survive a mapping change: the page only ever saw them redacted. They are
-      // encrypted at rest (ENG-7311), so decrypt the stored ciphertext before comparing.
-      const storedToken = ((await stored())?.config as { key: { access_token: string } }).key.access_token;
-      expect(decryptAtRest(storedToken)).toBe("xoxb-e2e-not-a-real-token");
     });
 
     await test.step("disconnect Slack", async () => {
-      await page.getByRole("button", { name: "Delete Integration" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("button", { name: "Delete integration" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Delete integration", exact: true }).click();
 
       await expect.poll(stored).toBeNull();
     });
@@ -116,7 +99,6 @@ test.describe("Integrations", () => {
     });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/workspace/integrations/webhooks`, {
       waitUntil: "domcontentloaded",
     });
@@ -125,11 +107,15 @@ test.describe("Integrations", () => {
     await expect(page.getByText("E2E webhook")).toBeVisible();
     expect(await page.content()).not.toContain(secret);
 
-    await page.getByRole("button", { name: /E2E webhook/ }).click();
+    // The first click on the page: retried, since one that lands before hydration is dropped.
     const dialog = page.getByRole("dialog");
+    await clickUntilVisible(
+      page.getByRole("button", { name: /E2E webhook/ }),
+      dialog.getByRole("button", { name: "Settings" })
+    );
     await dialog.getByRole("button", { name: "Settings" }).click();
 
-    const secretInput = dialog.getByLabel("Signing Secret");
+    const secretInput = dialog.getByLabel("Signing secret");
     await expect(secretInput).toHaveValue("••••••••••••••••••••••••");
 
     await dialog.getByRole("button", { name: "Show" }).click();

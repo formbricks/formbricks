@@ -48,7 +48,11 @@ const readEnvelope = async <T>(response: Response): Promise<T> => {
   }
 };
 
-const request = async <T>(url: string, init: RequestInit): Promise<T> => {
+const request = async <T>(
+  url: string,
+  init: RequestInit,
+  onResponse?: (response: Response) => void
+): Promise<T> => {
   let response: Response;
   try {
     response = await fetch(url, init);
@@ -57,10 +61,15 @@ const request = async <T>(url: string, init: RequestInit): Promise<T> => {
     if (init.signal?.aborted && init.signal.reason?.name === "AbortError") throw error;
     throw transportError(error);
   }
+  onResponse?.(response);
   return readEnvelope<T>(response);
 };
 
 const unwrap = <T>(envelope: { data: T } | undefined): T => envelope?.data as T;
+
+/** A body the browser must frame itself, with the boundary it chose: no JSON, no Content-Type of ours. */
+const isMultipart = (body: unknown): body is FormData =>
+  typeof FormData !== "undefined" && body instanceof FormData;
 
 /** `GET` a resource and unwrap its `{ data }` envelope. Throws a `V3ApiError` on any failure. */
 export const getApiData = async <T>(url: string, { signal }: { signal?: AbortSignal } = {}): Promise<T> =>
@@ -75,6 +84,9 @@ export const getApiPage = <T>(
 /**
  * Send a write and unwrap its `{ data }` envelope (`undefined` for a 204). Throws a `V3ApiError` on any
  * failure, which callers turn into a message with `getV3ApiErrorMessage`.
+ *
+ * A `FormData` body goes as it is, multipart: the browser sets `Content-Type` with the boundary, so none
+ * is set here, and the timeout and caller cancellation apply to the upload like any other write.
  */
 export const sendApiRequest = async <T>(
   url: string,
@@ -84,6 +96,7 @@ export const sendApiRequest = async <T>(
     timeoutMs = API_MUTATION_TIMEOUT_MS,
     signal,
     headers,
+    onResponse,
   }: {
     method: "POST" | "PUT" | "PATCH" | "DELETE";
     body?: unknown;
@@ -93,19 +106,40 @@ export const sendApiRequest = async <T>(
     signal?: AbortSignal;
     /** Request headers beside the JSON content type, such as an `Idempotency-Key`. */
     headers?: Record<string, string>;
+    /** Sees the response (its headers) before the body is read, whether it succeeded or not. */
+    onResponse?: (response: Response) => void;
   }
 ): Promise<T> => {
   const timeout = timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs);
   const combined = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
+  const multipart = isMultipart(body);
+  const requestHeaders: Record<string, string> = {
+    ...(body === undefined || multipart ? {} : { "Content-Type": "application/json" }),
+    ...headers,
+  };
   return unwrap(
-    await request<{ data: T }>(url, {
-      method,
-      cache: "no-store",
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      ...(body === undefined && !headers
-        ? {}
-        : { headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers } }),
-      ...(combined ? { signal: combined } : {}),
-    })
+    await request<{ data: T }>(
+      url,
+      {
+        method,
+        cache: "no-store",
+        ...(body === undefined ? {} : { body: multipart ? body : JSON.stringify(body) }),
+        ...(Object.keys(requestHeaders).length === 0 ? {} : { headers: requestHeaders }),
+        ...(combined ? { signal: combined } : {}),
+      },
+      onResponse
+    )
   );
 };
+
+/** Search endpoints POST a bounded query and retain the list cursor alongside their scored rows. */
+export const postApiPage = <T>(url: string, body: unknown, signal?: AbortSignal): Promise<TApiListPage<T>> =>
+  request<TApiListPage<T>>(url, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(API_MUTATION_TIMEOUT_MS)])
+      : AbortSignal.timeout(API_MUTATION_TIMEOUT_MS),
+  });

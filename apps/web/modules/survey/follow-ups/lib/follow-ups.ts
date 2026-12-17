@@ -1,30 +1,26 @@
 import { z } from "zod";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import { logger } from "@formbricks/logger";
-import { ZId } from "@formbricks/types/common";
 import { Result, err } from "@formbricks/types/error-handlers";
-import { ValidationError } from "@formbricks/types/errors";
-import { TOrganization } from "@formbricks/types/organizations";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
-import { getResponse } from "@/lib/response/service";
-import { getSurvey } from "@/lib/survey/service";
 import { normalizeEmailForComparison } from "@/lib/utils/email";
-import { validateInputs } from "@/lib/utils/validate";
+import { getSurveyEmailStyle } from "@/modules/brand-kits/lib/survey-email-style";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getOrganizationMemberEmails, resolveEmailActorUserId } from "@/modules/email/lib/email-actor";
+import type { TSurveyResponseEmailSurvey } from "@/modules/email/lib/survey-response-email";
 import { sendFollowUpEmail } from "@/modules/survey/follow-ups/lib/email";
 import { getSurveyFollowUpsPermission } from "@/modules/survey/follow-ups/lib/utils";
 import { FollowUpResult, FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
 
 const evaluateFollowUp = async (
   followUp: TSurveyFollowUp,
-  survey: TSurvey,
+  survey: TFollowUpSurvey,
   response: TResponse,
-  organization: TOrganization,
+  emailStyle: TResolvedEmailStyle,
   rateLimit: { organizationId: string; actorUserId: string | null },
   organizationMemberEmails: ReadonlySet<string>,
   locale?: TUserLocale
@@ -33,7 +29,6 @@ const evaluateFollowUp = async (
     const { properties } = followUp.action;
     const { to, replyTo } = properties;
     const toValueFromResponse = response.data[to];
-    const logoUrl = organization.whitelabel?.logoUrl ?? "";
 
     // Check if 'to' is a direct email address (team member or user email)
     const parsedEmailTo = z.email().safeParse(to);
@@ -48,7 +43,7 @@ const evaluateFollowUp = async (
         attachResponseData: properties.attachResponseData,
         includeVariables: properties.includeVariables,
         includeHiddenFields: properties.includeHiddenFields,
-        logoUrl,
+        emailStyle,
         locale,
         // The author can type any address, so only a member's counts as the organization's own mail.
         rateLimit: {
@@ -81,7 +76,7 @@ const evaluateFollowUp = async (
           followUp,
           to: parsedResult.data,
           replyTo,
-          logoUrl,
+          emailStyle,
           survey,
           response,
           attachResponseData: properties.attachResponseData,
@@ -118,7 +113,7 @@ const evaluateFollowUp = async (
           followUp,
           to: parsedResult.data,
           replyTo,
-          logoUrl,
+          emailStyle,
           survey,
           response,
           attachResponseData: properties.attachResponseData,
@@ -156,61 +151,55 @@ const evaluateFollowUp = async (
 };
 
 /**
- * Sends follow-up emails for a survey response.
- * This is the main entry point for sending follow-ups - it handles all the logic internally
- * and only requires a response ID.
+ * What follow-ups read from a survey: its id, owner and follow-ups, plus what the email body resolves
+ * through. The response pipeline's narrow survey select satisfies it, so the job's survey is reused.
  */
-export const sendFollowUpsForResponse = async (
-  responseId: string,
-  locale?: TUserLocale
-): Promise<
+export type TFollowUpSurvey = TSurveyResponseEmailSurvey & Pick<TSurvey, "id" | "ownerId" | "followUps">;
+
+/**
+ * Sends follow-up emails for a survey response. The response pipeline is the only caller and has already
+ * loaded the response, the survey and the organization, so they are passed in rather than read again
+ * (ENG-7960).
+ */
+export const sendFollowUpsForResponse = async ({
+  response,
+  survey,
+  organizationId,
+  locale,
+}: {
+  response: TResponse;
+  survey: TFollowUpSurvey;
+  organizationId: string;
+  locale?: TUserLocale;
+}): Promise<
   Result<FollowUpResult[], { code: FollowUpSendError; message: string; meta?: Record<string, string> }>
 > => {
+  const responseId = response.id;
+  const surveyId = survey.id;
   try {
-    validateInputs([responseId, ZId]);
-    // Get the response first to get the survey ID
-    const response = await getResponse(responseId);
-    if (!response) {
+    // The job's response and survey are loaded separately; a mismatch would mail one survey's answers
+    // through another survey's follow-ups.
+    if (response.surveyId !== surveyId) {
       return err({
-        code: FollowUpSendError.RESPONSE_NOT_FOUND,
-        message: "Response not found",
-        meta: { responseId },
-      });
-    }
-
-    const surveyId = response.surveyId;
-    const survey = await getSurvey(surveyId);
-    if (!survey) {
-      return err({
-        code: FollowUpSendError.SURVEY_NOT_FOUND,
-        message: "Survey not found",
+        code: FollowUpSendError.RESPONSE_SURVEY_MISMATCH,
+        message: "Response does not belong to the survey",
         meta: { responseId, surveyId },
       });
     }
 
-    // Get organization from survey's workspaceId
-    const organization = await getOrganizationByWorkspaceId(survey.workspaceId);
-    if (!organization) {
-      return err({
-        code: FollowUpSendError.ORG_NOT_FOUND,
-        message: "Organization not found",
-        meta: { responseId, surveyId, workspaceId: survey.workspaceId },
-      });
-    }
-
     // Check if follow-ups are allowed for this organization
-    const surveyFollowUpsPermission = await getSurveyFollowUpsPermission(organization.id);
+    const surveyFollowUpsPermission = await getSurveyFollowUpsPermission(organizationId);
     if (!surveyFollowUpsPermission) {
       return err({
         code: FollowUpSendError.FOLLOW_UP_NOT_ALLOWED,
         message: "Survey follow-ups are not allowed for this organization",
-        meta: { responseId, surveyId, organizationId: organization.id },
+        meta: { responseId, surveyId, organizationId },
       });
     }
 
     // Check rate limit
     try {
-      await applyRateLimit(rateLimitConfigs.actions.surveyFollowUp, organization.id);
+      await applyRateLimit(rateLimitConfigs.actions.surveyFollowUp, organizationId);
     } catch {
       return err({
         code: FollowUpSendError.RATE_LIMIT_EXCEEDED,
@@ -228,9 +217,9 @@ export const sendFollowUpsForResponse = async (
 
     // The only addresses this run classifies are the literal ones each follow-up names, and the actor is only
     // looked up for a survey without an owner; the two reads are independent, so they run together.
-    const [organizationMemberEmails, actorUserId] = await Promise.all([
+    const [organizationMemberEmails, actorUserId, emailStyle] = await Promise.all([
       getOrganizationMemberEmails(
-        organization.id,
+        organizationId,
         survey.followUps.flatMap((followUp) => {
           const parsedTo = z.email().safeParse(followUp.action.properties.to);
           return parsedTo.success ? [parsedTo.data] : [];
@@ -238,11 +227,13 @@ export const sendFollowUpsForResponse = async (
       ),
       // The respondent is anonymous, so the survey's organization and owner carry the email limits. The owner,
       // not `createdBy`, which an API caller can set to anyone.
-      resolveEmailActorUserId(survey.ownerId, organization.id),
+      resolveEmailActorUserId(survey.ownerId, organizationId),
+      // Follow-ups are respondent emails: they wear the survey's kit email style, read once per response.
+      getSurveyEmailStyle(survey.id, organizationId),
     ]);
 
     const rateLimit = {
-      organizationId: organization.id,
+      organizationId,
       actorUserId,
     };
 
@@ -267,7 +258,7 @@ export const sendFollowUpsForResponse = async (
         followUp,
         survey,
         response,
-        organization,
+        emailStyle,
         rateLimit,
         organizationMemberEmails,
         locale
@@ -288,7 +279,7 @@ export const sendFollowUpsForResponse = async (
           meta: {
             responseId,
             surveyId,
-            organizationId: organization.id,
+            organizationId,
           },
         },
         "Follow-up processing errors"
@@ -307,14 +298,6 @@ export const sendFollowUpsForResponse = async (
       },
       "Unexpected error while sending follow-ups"
     );
-
-    if (error instanceof ValidationError) {
-      return err({
-        code: FollowUpSendError.VALIDATION_ERROR,
-        message: error.message,
-        meta: { responseId },
-      });
-    }
 
     return err({
       code: FollowUpSendError.UNEXPECTED_ERROR,

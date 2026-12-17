@@ -30,6 +30,10 @@ and `docker/` needs that config's `include` widened, or it never runs.
 package — it is in Sonar's scope (ENG-2432), so treat it as covered code, not as a types-only
 workspace.
 
+Migration suites import the Prisma facade even when their database tests are disabled. Run them after
+the database build: the build cleans and regenerates the client, so waiting only for a preceding
+generation task leaves a race. Both database test tasks wait for the build.
+
 Consuming one of those source-only packages from another package's build config
 (`../vite-plugins/node-next-dts`, `.../postcss-scope-fbjs.cjs`, `.../copy-compiled-assets`) takes two
 things: declare it in `devDependencies`, and give every build task that reads it a `^build` /
@@ -44,6 +48,34 @@ per field, so it only needs `dependsOn` when it is changing it. Guarded by
 The root `turbo.json` is strict JSON, although Turbo accepts comments: the `apps/web/lib/turbo-*.test.ts`
 suites parse it with `JSON.parse` to guard its env, outputs and cache settings. After editing it, run
 `pnpm --filter @formbricks/web exec vitest run lib/turbo-`.
+
+## Web typecheck memory
+
+The web typecheck checks the complete `apps/web/tsconfig.typecheck.json` file set in five sequential
+source compiler scopes plus a generated Next.js contract scope, each with the existing 8 GB heap. `apps/web/scripts/typecheck.mjs` verifies that their
+union equals the original configuration plus every `.next/types` validation file before invoking TypeScript. Shared environment declarations,
+SDK globals and test matchers stay visible to each scope; the two explicit negative compile tests run
+in every scope. Assign a new source directory to a scope when extending the original configuration.
+
+The integration tests (`apps/web/integration/`) are not in that set: the production build runs the web
+typecheck, and must not compile tests or need a test client. They have their own program,
+`integration/tsconfig.json`, which extends the app's for the `@/` mapping and which type-aware lint and
+editors find. `@formbricks/web#typecheck:integration` checks it, and root `pnpm typecheck` (the CI
+Typecheck job) runs that task beside `typecheck`. Three integration files type against the
+Boolean-`emailVerified` test client that `integration/gen-boolean-client.mjs` generates into the gitignored
+`packages/database/generated/prisma-test`, so that task and `//#lint:code` depend on the
+`@formbricks/web#integration:client` Turbo task that generates it (ENG-7923). Without the client, lint
+reports every call into it as unsafe.
+
+Compiler diagnostic flags are forwarded. Trace files go into one subdirectory per scope, and
+`--help`, `--version` and `--showConfig` run once against the original configuration. File arguments,
+project overrides, watch mode and emitting output are rejected explicitly because they bypass the
+complete, one-shot typecheck contract.
+
+The web production build runs this same complete check including generated page, layout and route-export contracts before invoking Next.js. The generated
+files are explicit roots in the `next` scope so the general `.next` exclusion cannot hide them. Next's duplicate
+monolithic checker is disabled in `next.config.mjs`; use the package's `build` script (through Turbo)
+so a failed scope stops the build before compilation. Do not invoke `next build` directly.
 
 ## Shared dependency versions (pnpm catalog)
 
@@ -87,6 +119,11 @@ The `@formbricks/surveys` package is pre-compiled (Vite → UMD + ESM) and the b
 
 ## Stale package builds after a branch switch
 
+`@formbricks/jobs` bundles shared response schemas into its runtime and declarations. Its build and
+typecheck explicitly hash the shared TypeScript sources and package manifest, since that source-only
+package has no build task to carry schema changes into the dependency hash. Keep those inputs when
+changing either task; exclude generated logs and caches from the globs.
+
 The same trap applies to **every** workspace package consumed through its built output rather than its
 source — `@formbricks/ai`, `@formbricks/database` and `@formbricks/i18n-utils` resolve via `dist/` in
 their `exports` map, so `apps/web` imports the build, not `src/`. `git switch`, a rebase, or a pull changes `src/` but leaves
@@ -97,9 +134,13 @@ their `exports` map, so `apps/web` imports the build, not `src/`. `git switch`, 
 usually meet it, iterating on one test file. The root `pnpm test` and `pnpm typecheck` are safe:
 `@formbricks/web#test` and `@formbricks/web#typecheck` in `turbo.json` each declare `dependsOn` on
 `@formbricks/ai#build`, `@formbricks/database#build` and five more, so turbo rebuilds them before the
-suite runs. That is also why the unit-test workflow (`test.yml`) stays green with no build step of its
-own — do **not** read "green on CI, red locally" as evidence of a stale `dist/`; both run the same
-graph.
+suite runs. The unit-test workflow (`test.yml`) builds through the same graph: its packages job runs
+`turbo run test:coverage`, and each web shard runs `turbo run build --filter='@formbricks/web^...'`
+before Vitest — do **not** read "green on CI, red locally" as evidence of a stale `dist/`; both build
+from the same graph. In CI those builds are usually cache hits: each unit-test job restores the Turborepo cache that
+the last push to `main` saved (`.github/actions/setup-unit-tests`), so a pull request rebuilds only
+the packages whose inputs it changed. A build output missing from a task's `outputs` is therefore
+missing from a CI cache hit too.
 
 The failure looks nothing like a stale build. A symbol added on the branch you just checked out is
 absent from `dist/`, so depending on what is missing the import either resolves to `undefined` or fails
@@ -179,6 +220,14 @@ packages built (`pnpm build --filter=@formbricks/web^...`, since this command by
 (`apps/web/integration/global-setup.ts`) copies the dev database's schema, without its data, into
 `formbricks_ba_test` and flushes Valkey database 15, so the dev Postgres and Valkey data are safe; it
 copies whatever schema the dev database has.
+
+In a fresh container two more steps fail in ways that do not name their cause:
+
+- A new SpiceDB has no schema. Every suite that calls `synchronizeAuthzedIntegrationFixture` then fails
+  with "AuthZed integration fixture reconciliation failed" and `authzed_failed_precondition` warnings.
+  `pnpm authzed:upgrade prepare` writes the schema.
+- The `<path>` argument is a Vitest filter, not a path, and Next's `[segment]` folders read as a pattern
+  that matches nothing. Pass a substring instead: `content/lib/operations.integration`.
 
 SpiceDB is not redirected. The suites that call `synchronizeAuthzedIntegrationFixture`
 (`apps/web/integration/authzed.ts`) converge the SpiceDB in `.env` with the test database, pruning the

@@ -54,8 +54,7 @@ export const ActionSettingsTab = ({
   const [isDeletingAction, setIsDeletingAction] = useState(false);
 
   const actionClassNames = useMemo(
-    () =>
-      actionClasses.filter((action) => action.id !== actionClass.id).map((actionClass) => actionClass.name),
+    () => actionClasses.filter((action) => action.id !== actionClass.id).map((action) => action.name),
     [actionClass.id, actionClasses]
   );
 
@@ -155,7 +154,7 @@ export const ActionSettingsTab = ({
               {isReadOnly || hideDelete ? null : (
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="secondary"
                   onClick={() => setOpenDeleteDialog(true)}
                   id="deleteActionModalTrigger">
                   <TrashIcon />
@@ -173,7 +172,7 @@ export const ActionSettingsTab = ({
             {isReadOnly ? null : (
               <div className="flex gap-x-2">
                 <Button type="submit" loading={isUpdatingAction} disabled={!isDirty}>
-                  {t("common.save_changes")}
+                  {t("common.save")}
                 </Button>
               </div>
             )}
@@ -185,7 +184,7 @@ export const ActionSettingsTab = ({
         open={openDeleteDialog}
         setOpen={setOpenDeleteDialog}
         isDeleting={isDeletingAction}
-        deleteWhat={t("common.action")}
+        deleteWhat={t("common.mid_sentence.action")}
         text={t("workspace.actions.delete_action_text")}
         onDelete={handleDeleteAction}
       />

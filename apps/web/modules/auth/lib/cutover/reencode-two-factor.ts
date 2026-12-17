@@ -18,20 +18,43 @@ import { symmetricDecrypt } from "@/lib/crypto";
  * (`randomBytes(20).toString("ascii")`) BEFORE base32-encoding, so `base32.decode` always yields bytes
  * ≤ 0x7F. Within that 7-bit range latin1 and utf8 coincide, so `latin1 → symmetricEncrypt(utf8) →
  * symmetricDecrypt(utf8) → HMAC(utf8)` round-trips byte-exact. This is NOT generically latin1-safe — it
- * holds because `two-factor-auth.ts` is the only writer of `twoFactorSecret` and always uses
- * `generateSecret(20)`. Validated end-to-end (the user's current authenticator code verifies via BA) by
- * reencode-two-factor.integration.test.ts.
+ * holds because the pre-6.3 setup was the only writer of `twoFactorSecret` and always used
+ * `generateSecret(20)`; `LEGACY_SECRET_PATTERN` refuses anything else. Validated end-to-end (the user's
+ * current authenticator code verifies via BA) by reencode-two-factor.integration.test.ts.
  *
  * `secretConfig` comes from `(await auth.$context).secretConfig` (the BA secret string, or — under key
  * rotation — the SecretConfig object). These run at the cutover deploy; the per-user functions are pure
  * so they're harness-testable.
  */
+/**
+ * The shape the legacy enrollment wrote, and the 6.3 data migration (`20261130130000_copy_legacy_two_factor`)
+ * checks before it copies a setup. Both copies refuse the same values, so a setup the migration reports as
+ * unreadable is never written here instead: otplib's base32 of a 20-byte secret, every byte <= 0x7F (the
+ * latin1 string below only survives Better Auth's UTF-8 HMAC in that range), and backup codes that are
+ * `crypto.randomBytes(5).toString("hex")`.
+ */
+const LEGACY_SECRET_PATTERN = /^[A-Z2-7]{32}$/;
+const LEGACY_SECRET_BYTES = 20;
+const LEGACY_BACKUP_CODE_PATTERN = /^[0-9a-f]{10}$/;
+
+/** A legacy value that decrypted but isn't what the legacy code wrote. Carries the rule, never the value. */
+export class LegacyTwoFactorShapeError extends Error {
+  constructor(readonly field: "secret" | "backupCodes") {
+    super(`The legacy two-factor ${field} doesn't have the shape the legacy enrollment wrote`);
+    this.name = "LegacyTwoFactorShapeError";
+  }
+}
+
 export const reencodeTwoFactorSecret = async (
   encryptedFormbricksSecret: string,
   secretConfig: string | SecretConfig
 ): Promise<string> => {
   const formbricksSecret = symmetricDecrypt(encryptedFormbricksSecret, ENCRYPTION_KEY); // otplib base32
+  if (!LEGACY_SECRET_PATTERN.test(formbricksSecret)) throw new LegacyTwoFactorShapeError("secret");
   const keyBytes = Buffer.from(base32.decode(formbricksSecret));
+  if (keyBytes.length !== LEGACY_SECRET_BYTES || keyBytes.some((byte) => byte > 0x7f)) {
+    throw new LegacyTwoFactorShapeError("secret");
+  }
   return symmetricEncrypt({ key: secretConfig, data: keyBytes.toString("latin1") });
 };
 
@@ -53,13 +76,23 @@ export const reencodeTwoFactorBackupCodes = async (
   encryptedFormbricksBackupCodes: string,
   secretConfig: string | SecretConfig
 ): Promise<string> => {
-  const storedCodes = JSON.parse(symmetricDecrypt(encryptedFormbricksBackupCodes, ENCRYPTION_KEY)) as (
-    | string
-    | null
-  )[];
-  const displayedCodes = storedCodes
-    .filter((code): code is string => typeof code === "string")
-    .map((code) => `${code.slice(0, 5)}-${code.slice(5, 10)}`);
+  let storedCodes: unknown;
+  try {
+    storedCodes = JSON.parse(symmetricDecrypt(encryptedFormbricksBackupCodes, ENCRYPTION_KEY));
+  } catch (error) {
+    // A decrypt failure stays itself; plaintext that isn't JSON is the wrong shape.
+    if (error instanceof SyntaxError) throw new LegacyTwoFactorShapeError("backupCodes");
+    throw error;
+  }
+  if (!Array.isArray(storedCodes)) throw new LegacyTwoFactorShapeError("backupCodes");
+  const displayedCodes: string[] = [];
+  for (const code of storedCodes as unknown[]) {
+    if (code === null) continue;
+    if (typeof code !== "string" || !LEGACY_BACKUP_CODE_PATTERN.test(code)) {
+      throw new LegacyTwoFactorShapeError("backupCodes");
+    }
+    displayedCodes.push(`${code.slice(0, 5)}-${code.slice(5, 10)}`);
+  }
   return symmetricEncrypt({ key: secretConfig, data: JSON.stringify(displayedCodes) });
 };
 
@@ -75,9 +108,10 @@ export const buildReencodedTwoFactorData = async (
   secretConfig: string | SecretConfig
 ): Promise<{ secret: string; backupCodes: string }> => ({
   secret: await reencodeTwoFactorSecret(encryptedFormbricksSecret, secretConfig),
-  backupCodes: encryptedFormbricksBackupCodes
-    ? await reencodeTwoFactorBackupCodes(encryptedFormbricksBackupCodes, secretConfig)
-    : await symmetricEncrypt({ key: secretConfig, data: "[]" }),
+  backupCodes:
+    encryptedFormbricksBackupCodes !== null
+      ? await reencodeTwoFactorBackupCodes(encryptedFormbricksBackupCodes, secretConfig)
+      : await symmetricEncrypt({ key: secretConfig, data: "[]" }),
 });
 
 interface TwoFactorUserRow {

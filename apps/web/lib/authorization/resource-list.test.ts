@@ -1,14 +1,24 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getAuthzedClient } from "@/lib/authzed/client";
+import { AUTHZED_MAX_BULK_CHECK_ITEMS } from "@/lib/authzed/constants";
 import { AUTHZED_ERROR_CODES, AuthzedError } from "@/lib/authzed/errors";
 import { assertAuthzedProjectionFreshness } from "@/lib/authzed/outbox-freshness";
 import { isSurveyVisibilityReady } from "@/lib/authzed/scope-readiness";
-import { getAuthorizationSurface, getMcpGrantForActor, recordAuthorizationCheckIssued } from "./context";
+import {
+  getAuthorizationSurface,
+  getMcpGrantForActor,
+  recordAuthorizationCheckIssued,
+  recordMcpReachConfirmed,
+  recordMcpReachDenied,
+} from "./context";
 import { recordAuthorizationDecision } from "./metrics";
 import {
+  filterReadableDashboardPageIds,
   filterReadableSurveyIds,
   lookupAuthorizedOrganizationIds,
   lookupAuthorizedWorkspaceIds,
+  lookupAuthorizedWorkspaceIdsAmong,
+  lookupReadableDashboardIds,
 } from "./resource-list";
 
 vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn() }));
@@ -19,6 +29,7 @@ vi.mock("./context", () => ({
   getMcpGrantForActor: vi.fn(() => null),
   recordAuthorizationCheckIssued: vi.fn(),
   recordMcpReachDenied: vi.fn(),
+  recordMcpReachConfirmed: vi.fn(),
 }));
 vi.mock("./metrics", () => ({ recordAuthorizationDecision: vi.fn() }));
 
@@ -224,5 +235,156 @@ describe("under an MCP grant that limits organization & workspace access (ENG-71
 
     await expect(lookupAuthorizedWorkspaceIds(user)).resolves.toEqual(["ws-1"]);
     expect(lookupResources).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the workspaces among a set the actor holds (a contact directory's linked workspaces, ADR 0096)", () => {
+  const user = { type: "user", id: "user-1" } as const;
+  const grantLookups = (held: string[], reached: string[]) =>
+    lookupResources.mockImplementation(async ({ subject }: { subject: { objectType: string } }) => ({
+      resourceIds: subject.objectType === "mcp_grant" ? reached : held,
+    }));
+
+  test("keeps only the candidates the actor holds, in one lookup without a grant", async () => {
+    lookupResources.mockResolvedValue({ resourceIds: ["ws-1", "ws-2", "ws-9"] });
+
+    await expect(
+      lookupAuthorizedWorkspaceIdsAmong(user, "read", Promise.resolve(["ws-2", "ws-3", "ws-1"]))
+    ).resolves.toEqual(["ws-2", "ws-1"]);
+    expect(lookupResources).toHaveBeenCalledExactlyOnceWith({
+      permission: "read",
+      resourceType: "workspace",
+      subject: { objectId: "user-1", objectType: "user" },
+    });
+    expect(recordMcpReachConfirmed).not.toHaveBeenCalled();
+    expect(recordMcpReachDenied).not.toHaveBeenCalled();
+  });
+
+  test("under a grant, a reached candidate confirms the reach, whatever else the grant drops", async () => {
+    vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "user-1" });
+    // ws-9 is held and outside the grant, but is not a candidate: it says nothing about this call.
+    grantLookups(["ws-1", "ws-2", "ws-9"], ["ws-2"]);
+
+    await expect(
+      lookupAuthorizedWorkspaceIdsAmong(user, "read", Promise.resolve(["ws-1", "ws-2"]))
+    ).resolves.toEqual(["ws-2"]);
+    expect(recordMcpReachConfirmed).toHaveBeenCalledOnce();
+    expect(recordMcpReachDenied).not.toHaveBeenCalled();
+  });
+
+  test("under a grant, held candidates none of which it reaches are a reach denial", async () => {
+    vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "user-1" });
+    grantLookups(["ws-1", "ws-2"], ["ws-3"]);
+
+    await expect(
+      lookupAuthorizedWorkspaceIdsAmong(user, "read", Promise.resolve(["ws-1", "ws-2"]))
+    ).resolves.toEqual([]);
+    expect(recordMcpReachDenied).toHaveBeenCalledOnce();
+    expect(recordMcpReachConfirmed).not.toHaveBeenCalled();
+  });
+
+  test("under a grant, candidates the actor doesn't hold record nothing", async () => {
+    vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "user-1" });
+    grantLookups(["ws-9"], ["ws-9", "ws-1"]);
+
+    await expect(lookupAuthorizedWorkspaceIdsAmong(user, "read", Promise.resolve(["ws-1"]))).resolves.toEqual(
+      []
+    );
+    expect(recordMcpReachDenied).not.toHaveBeenCalled();
+    expect(recordMcpReachConfirmed).not.toHaveBeenCalled();
+  });
+});
+
+describe("dashboard and page access (ADR-0060)", () => {
+  const viewer = { type: "user", id: "viewer-1" } as const;
+
+  test("looks up the dashboards an actor reads on dashboard#read, after the freshness guard", async () => {
+    lookupResources.mockResolvedValue({ resourceIds: ["dash-1"] });
+
+    await expect(lookupReadableDashboardIds(viewer)).resolves.toEqual(["dash-1"]);
+
+    expect(assertAuthzedProjectionFreshness).toHaveBeenCalledOnce();
+    expect(lookupResources).toHaveBeenCalledExactlyOnceWith({
+      permission: "read",
+      resourceType: "dashboard",
+      subject: { objectId: "viewer-1", objectType: "user" },
+    });
+  });
+
+  test("keeps only the dashboards an MCP grant reaches", async () => {
+    vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "viewer-1" });
+    lookupResources.mockImplementation(async ({ subject }: { subject: { objectType: string } }) => ({
+      resourceIds: subject.objectType === "mcp_grant" ? ["dash-2"] : ["dash-1", "dash-2"],
+    }));
+
+    await expect(lookupReadableDashboardIds(viewer)).resolves.toEqual(["dash-2"]);
+    expect(lookupResources).toHaveBeenCalledWith(
+      expect.objectContaining({ permission: "mcp_reach", resourceType: "dashboard" })
+    );
+  });
+
+  test("checks page reads in batches no larger than one bulk request", async () => {
+    const pageIds = Array.from({ length: AUTHZED_MAX_BULK_CHECK_ITEMS + 1 }, (_, index) => `page-${index}`);
+    const checkBulkPermissions = vi.fn(
+      async ({ resourceIds }: { resourceIds: ReadonlyArray<string> }) =>
+        new Set(resourceIds.filter((id) => id !== "page-0"))
+    );
+    vi.mocked(getAuthzedClient).mockReturnValue({ checkBulkPermissions } as never);
+
+    const allowed = await filterReadableDashboardPageIds(viewer, pageIds);
+
+    expect(checkBulkPermissions).toHaveBeenCalledTimes(2);
+    expect(checkBulkPermissions.mock.calls[0][0]).toMatchObject({
+      permission: "read",
+      resourceType: "dashboard_page",
+      subject: { objectId: "viewer-1", objectType: "user" },
+    });
+    expect(checkBulkPermissions.mock.calls[0][0].resourceIds).toHaveLength(AUTHZED_MAX_BULK_CHECK_ITEMS);
+    expect(checkBulkPermissions.mock.calls[1][0].resourceIds).toEqual([
+      `page-${AUTHZED_MAX_BULK_CHECK_ITEMS}`,
+    ]);
+    expect(allowed.size).toBe(AUTHZED_MAX_BULK_CHECK_ITEMS);
+    expect(allowed.has("page-0")).toBe(false);
+  });
+
+  test("keeps only the pages an MCP grant reaches", async () => {
+    vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "viewer-1" });
+    const checkBulkPermissions = vi.fn(async ({ subject }: { subject: { objectType: string } }) =>
+      subject.objectType === "mcp_grant" ? new Set(["page-1"]) : new Set(["page-1", "page-2"])
+    );
+    vi.mocked(getAuthzedClient).mockReturnValue({ checkBulkPermissions } as never);
+
+    await expect(filterReadableDashboardPageIds(viewer, ["page-1", "page-2"])).resolves.toEqual(
+      new Set(["page-1"])
+    );
+  });
+
+  test("normalizes an operational failure instead of reading it as a denial", async () => {
+    vi.mocked(getAuthzedClient).mockReturnValue({
+      checkBulkPermissions: vi.fn().mockRejectedValue(
+        new AuthzedError({
+          attempts: 3,
+          code: AUTHZED_ERROR_CODES.UNAVAILABLE,
+          operation: "check_bulk_permissions",
+          retryable: true,
+        })
+      ),
+    } as never);
+
+    const rejection = filterReadableDashboardPageIds(viewer, ["page-1"]);
+    await expect(rejection).rejects.toThrow(AuthzedError);
+    // The list's own operation, not the client's: the error was normalized, not passed through.
+    await expect(rejection).rejects.toMatchObject({
+      code: AUTHZED_ERROR_CODES.UNAVAILABLE,
+      operation: "authorization_list",
+    });
+    expect(recordAuthorizationDecision).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "dashboardPage.read", outcome: "operational_error" })
+    );
+  });
+
+  test("asks nothing for no pages", async () => {
+    await expect(filterReadableDashboardPageIds(viewer, [])).resolves.toEqual(new Set());
+    expect(assertAuthzedProjectionFreshness).not.toHaveBeenCalled();
   });
 });

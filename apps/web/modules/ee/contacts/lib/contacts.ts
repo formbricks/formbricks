@@ -4,46 +4,75 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
-import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
-import { DatabaseError, ValidationError } from "@formbricks/types/errors";
-import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
-import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
+import {
+  DatabaseError,
+  OperationNotAllowedError,
+  ResourceNotFoundError,
+  ValidationError,
+} from "@formbricks/types/errors";
+import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
 import { getSurvey } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
-  getReservedFutureDefaultAttributeKeyIssue,
-  getReservedFutureDefaultAttributeKeys,
-} from "@/modules/ee/contacts/lib/attribute-key-policy";
-import { prepareAttributeColumnsForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
-import { getContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
-import { detectAttributeDataType } from "@/modules/ee/contacts/lib/detect-attribute-type";
+  whereContactsOfWorkspace,
+  withCreatingOrCallerWorkspace,
+} from "@/modules/ee/contacts/lib/contact-directory";
+import { buildContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
 import {
   SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE,
   SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE,
 } from "@/modules/ee/contacts/lib/personal-link-errors";
 import { segmentFilterToPrismaQuery } from "@/modules/ee/contacts/segments/lib/filter/prisma-query";
 import { segmentFiltersReadHiddenSurvey } from "@/modules/ee/contacts/segments/lib/helper";
-import { getSegment } from "@/modules/ee/contacts/segments/lib/segments";
-import {
-  TContact,
-  ZContactCSVAttributeMap,
-  ZContactCSVDuplicateAction,
-  ZContactCSVUploadResponse,
-} from "../types/contact";
+import { getSegment, isSegmentOfWorkspace } from "@/modules/ee/contacts/segments/lib/segments";
+import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
+import { TContact } from "../types/contact";
 
-export const getContactsInSegment = reactCache(async (segmentId: string) => {
+/** Rows read per query when loading a segment for personal links. */
+export const SEGMENT_CONTACTS_PAGE_SIZE = 1000;
+
+const PERSONAL_LINK_ATTRIBUTE_KEYS = ["userId", "firstName", "lastName", "email"];
+
+const selectSegmentContact = {
+  id: true,
+  createdAt: true,
+  attributes: {
+    where: {
+      attributeKey: {
+        key: {
+          in: PERSONAL_LINK_ATTRIBUTE_KEYS,
+        },
+      },
+    },
+    select: {
+      attributeKey: {
+        select: {
+          key: true,
+        },
+      },
+      value: true,
+    },
+  },
+} satisfies Prisma.ContactSelect;
+
+export const getContactsInSegment = reactCache(async (segmentId: string, workspaceId: string) => {
   try {
     const segment = await getSegment(segmentId);
 
-    if (!segment) {
+    // A segment is evaluated against the contacts of its own directory (decision 24).
+    if (!segment?.directoryId) {
       return null;
     }
 
     const segmentFilterToPrismaQueryResult = await segmentFilterToPrismaQuery(
       segment.id,
       segment.filters,
-      segment.workspaceId
+      segment.directoryId,
+      workspaceId
     );
 
     if (!segmentFilterToPrismaQueryResult.ok) {
@@ -52,34 +81,35 @@ export const getContactsInSegment = reactCache(async (segmentId: string) => {
 
     const { whereClause } = segmentFilterToPrismaQueryResult.data;
 
-    const requiredAttributes = ["userId", "firstName", "lastName", "email"];
-
-    const contacts = await prisma.contact.findMany({
-      where: whereClause,
-      select: {
-        id: true,
-        attributes: {
-          where: {
-            attributeKey: {
-              key: {
-                in: requiredAttributes,
-              },
-            },
-          },
-          select: {
-            attributeKey: {
-              select: {
-                key: true,
-              },
-            },
-            value: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    // Read the segment in pages: one `findMany` over a large segment would pull every contact and
+    // its attribute rows in a single query (ENG-3796). Each page starts strictly after the last row
+    // of the one before, by (`createdAt`, `id`): unlike Prisma's `cursor`, this keeps going when that
+    // row is deleted mid-read, and `id` breaks `createdAt` ties so no contact is skipped or repeated.
+    const contacts: Prisma.ContactGetPayload<{ select: typeof selectSegmentContact }>[] = [];
+    let last: { createdAt: Date; id: string } | undefined;
+    for (;;) {
+      const page = await prisma.contact.findMany({
+        where: last
+          ? {
+              AND: [
+                whereClause,
+                {
+                  OR: [
+                    { createdAt: { lt: last.createdAt } },
+                    { createdAt: last.createdAt, id: { lt: last.id } },
+                  ],
+                },
+              ],
+            }
+          : whereClause,
+        select: selectSegmentContact,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: SEGMENT_CONTACTS_PAGE_SIZE,
+      });
+      contacts.push(...page);
+      if (page.length < SEGMENT_CONTACTS_PAGE_SIZE) break;
+      last = page.at(-1);
+    }
 
     const contactsWithAttributes = contacts.map((contact) => {
       const attributes = contact.attributes.reduce(
@@ -123,68 +153,45 @@ const selectContact = {
   },
 } satisfies Prisma.ContactSelect;
 
-export const buildContactWhereClause = (workspaceId: string, search?: string): Prisma.ContactWhereInput => {
-  const whereClause: Prisma.ContactWhereInput = { workspaceId };
-
-  if (search) {
-    whereClause.OR = [
-      {
-        attributes: {
-          some: {
-            value: {
-              contains: search,
-              mode: "insensitive",
-            },
-          },
-        },
-      },
-      {
-        id: {
-          contains: search,
-          mode: "insensitive",
-        },
-      },
-    ];
-  }
-
-  return whereClause;
+/** Adds the Contacts search (any attribute value, or the id, case-insensitively) to a scope. */
+const withContactSearch = (scope: Prisma.ContactWhereInput, search?: string): Prisma.ContactWhereInput => {
+  if (!search) return scope;
+  return {
+    ...scope,
+    OR: [
+      { attributes: { some: { value: { contains: search, mode: "insensitive" } } } },
+      { id: { contains: search, mode: "insensitive" } },
+    ],
+  };
 };
 
-export const getContact = reactCache(async (contactId: string): Promise<TContact | null> => {
-  validateInputs([contactId, ZId]);
+/** The contacts the workspace sees (its contact directory's), optionally searched. */
+export const buildContactWhereClause = (workspaceId: string, search?: string): Prisma.ContactWhereInput =>
+  withContactSearch({ ...whereContactsOfWorkspace(workspaceId) }, search);
 
-  try {
-    return await prisma.contact.findUnique({
-      where: {
-        id: contactId,
-      },
-      select: selectContact,
-    });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      throw new DatabaseError(error.message);
-    }
-
-    throw error;
-  }
-});
+/** The contacts of one contact directory, optionally searched: the same search as the workspace's. */
+export const buildDirectoryContactWhereClause = (
+  directoryId: string,
+  search?: string
+): Prisma.ContactWhereInput => withContactSearch({ directoryId }, search);
 
 /**
- * Workspace-scoped variant of {@link getContact}: returns null when the contact exists but lives in
- * another workspace, so a caller holding an authorized workspace id cannot read a foreign contact.
+ * The contact, when it is in the workspace's contact directory; null otherwise, so a caller holding an
+ * authorized workspace id cannot read a contact of another directory.
  */
 export const getContactInWorkspace = reactCache(
   async (contactId: string, workspaceId: string): Promise<TContact | null> => {
     validateInputs([contactId, ZId], [workspaceId, ZId]);
 
     try {
-      return await prisma.contact.findFirst({
+      const contact = await prisma.contact.findFirst({
         where: {
           id: contactId,
-          workspaceId,
+          ...whereContactsOfWorkspace(workspaceId),
         },
         select: selectContact,
       });
+      return contact ? withCreatingOrCallerWorkspace(contact, workspaceId) : null;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
@@ -195,532 +202,172 @@ export const getContactInWorkspace = reactCache(
   }
 );
 
-export const deleteContact = async (contactId: string): Promise<TContact | null> => {
-  validateInputs([contactId, ZId]);
-
-  try {
-    const contact = await prisma.contact.delete({
-      where: {
-        id: contactId,
-      },
-      select: selectContact,
-    });
-
-    return contact;
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      throw new DatabaseError(error.message);
-    }
-
-    throw error;
-  }
-};
-
-// Shared include clause for contact queries
-const contactAttributesInclude = {
-  attributes: {
-    select: {
-      attributeKey: { select: { key: true } },
-      value: true,
-    },
-  },
-} satisfies Prisma.ContactInclude;
-
-// Helper to create attribute objects for Prisma create operations with typed columns
-const createAttributeConnections = (
-  record: Record<string, string>,
-  workspaceId: string,
-  attributeTypeMap: Map<string, TAttributeTypeInfo>
-) =>
-  Object.entries(record).map(([key, value]) => {
-    const dataType = attributeTypeMap.get(key)?.dataType ?? "string";
-    const columns = prepareAttributeColumnsForStorage(value, dataType);
-
-    return {
-      attributeKey: {
-        connect: { key_workspaceId: { key, workspaceId } },
-      },
-      value: columns.value,
-      valueNumber: columns.valueNumber,
-      valueDate: columns.valueDate,
-    };
-  });
-
-// Helper to handle userId conflicts when updating/overwriting contacts
-const resolveUserIdConflict = (
-  mappedRecord: Record<string, string>,
-  existingContact: { id: string; attributes: { attributeKey: { key: string }; value: string }[] },
-  existingUserIds: { value: string; contactId: string }[]
-): Record<string, string> => {
-  const existingUserId = existingUserIds.find(
-    (attr) => attr.value === mappedRecord.userId && attr.contactId !== existingContact.id
-  );
-
-  if (!existingUserId) {
-    return { ...mappedRecord };
-  }
-
-  const { userId: _userId, ...rest } = mappedRecord;
-  const existingContactUserId = existingContact.attributes.find(
-    (attr) => attr.attributeKey.key === "userId"
-  )?.value;
-
-  return {
-    ...rest,
-    ...(existingContactUserId && { userId: existingContactUserId }),
-  };
-};
+/** Shown by the APIs; the Contacts page translates {@link CONTACT_IN_SHARED_DIRECTORY_ERROR_CODE} instead. */
+export const CONTACT_IN_SHARED_DIRECTORY_MESSAGE =
+  "This contact is in a contact directory that other workspaces use, or has responses or survey invites in another workspace, so it can't be deleted.";
 
 /**
- * Extracts unique emails, userIds, and attribute keys from CSV data
+ * Deleting the contact would also delete its responses, displays and survey invites in the other
+ * workspaces: those of the directory's other workspaces, or of a workspace that has left the directory
+ * (decision 1).
  */
-const extractCsvMetadata = (
-  csvData: Record<string, string>[]
-): {
-  csvEmails: string[];
-  csvUserIds: string[];
-  csvKeys: Set<string>;
-  attributeValuesByKey: Map<string, string[]>;
-} => {
-  const csvEmails = Array.from(new Set(csvData.map((r) => r.email).filter(Boolean)));
-  const csvUserIds = Array.from(new Set(csvData.map((r) => r.userId).filter(Boolean)));
-  const csvKeys = new Set<string>();
-  const attributeValuesByKey = new Map<string, string[]>();
-
-  for (const record of csvData) {
-    for (const [key, value] of Object.entries(record)) {
-      csvKeys.add(key);
-
-      const existingValues = attributeValuesByKey.get(key) ?? [];
-      if (value && value.trim() !== "") {
-        existingValues.push(value);
-      }
-      attributeValuesByKey.set(key, existingValues);
-    }
+export class ContactInSharedDirectoryError extends OperationNotAllowedError {
+  constructor() {
+    super(CONTACT_IN_SHARED_DIRECTORY_MESSAGE);
   }
-
-  return { csvEmails, csvUserIds, csvKeys, attributeValuesByKey };
-};
-
-/**
- * Builds a map of attribute keys to their detected/existing data types
- */
-type TAttributeTypeInfo = {
-  dataType: TContactAttributeDataType;
-  isExisting: boolean; // true = from DB, false = newly detected
-};
-
-const buildAttributeTypeMap = (
-  attributeValuesByKey: Map<string, string[]>,
-  existingAttributeKeys: { key: string; dataType: TContactAttributeDataType }[],
-  lowercaseToActualKeyMap: Map<string, string>
-): Map<string, TAttributeTypeInfo> => {
-  const attributeTypeMap = new Map<string, TAttributeTypeInfo>();
-
-  for (const [key, values] of attributeValuesByKey) {
-    const actualKey = lowercaseToActualKeyMap.get(key.toLowerCase());
-    const existingKey = actualKey ? existingAttributeKeys.find((ak) => ak.key === actualKey) : null;
-
-    if (existingKey) {
-      attributeTypeMap.set(key, { dataType: existingKey.dataType, isExisting: true });
-    } else {
-      const firstValue = values.find((v) => v !== "");
-      const detectedType = firstValue ? detectAttributeDataType(firstValue) : "string";
-      attributeTypeMap.set(key, { dataType: detectedType, isExisting: false });
-    }
-  }
-
-  return attributeTypeMap;
-};
-
-/**
- * Finds invalid values for a given attribute type
- */
-const findInvalidValuesForType = (values: string[], dataType: TContactAttributeDataType): string[] => {
-  const invalidValues: string[] = [];
-
-  for (const value of values) {
-    const columns = prepareAttributeColumnsForStorage(value, dataType);
-    const parseFailed =
-      (dataType === "number" && columns.valueNumber === null) ||
-      (dataType === "date" && columns.valueDate === null);
-
-    if (parseFailed) {
-      invalidValues.push(value);
-    }
-  }
-
-  return invalidValues;
-};
-
-interface TCsvAttributeValidationError {
-  key: string;
-  dataType: TContactAttributeDataType;
-  invalidValues: string[];
 }
 
 /**
- * Validates attribute values against their types.
- * - For EXISTING typed attributes: returns validation errors
- * - For NEW attributes: downgrades to string if values are inconsistent
+ * Responses of a contact deleted per transaction: the v3 batch delete's and the retention sweep's batch,
+ * so one transaction never reads an unbounded number of rows or files.
  */
-const validateAndAdjustCsvAttributeTypes = (
-  attributeTypeMap: Map<string, TAttributeTypeInfo>,
-  attributeValuesByKey: Map<string, string[]>
-): TCsvAttributeValidationError[] => {
-  const typeValidationWarnings: string[] = [];
-  const validationErrors: TCsvAttributeValidationError[] = [];
-
-  for (const [key, typeInfo] of attributeTypeMap) {
-    if (typeInfo.dataType === "string") continue;
-
-    const values = attributeValuesByKey.get(key) || [];
-    const invalidValues = findInvalidValuesForType(values, typeInfo.dataType);
-
-    if (invalidValues.length === 0) continue;
-
-    if (typeInfo.isExisting) {
-      // EXISTING typed attribute: collect error
-      validationErrors.push({ key, dataType: typeInfo.dataType, invalidValues });
-      continue;
-    }
-
-    // NEW attribute: downgrade to string
-    attributeTypeMap.set(key, { dataType: "string", isExisting: false });
-    typeValidationWarnings.push(
-      `Attribute "${key}" has mixed or invalid values for type "${typeInfo.dataType}", treating as string type`
-    );
-  }
-
-  if (typeValidationWarnings.length > 0) {
-    logger.warn({ warnings: typeValidationWarnings }, "Type validation warnings during CSV upload");
-  }
-
-  return validationErrors;
-};
+export const CONTACT_DELETE_RESPONSE_BATCH_SIZE = 100;
 
 /**
- * Creates missing attribute keys in the database, refusing (`ValidationError`, before anything is written)
- * keys that aren't safe identifiers, reserved keys, and an import that would take the workspace past
- * `MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT` keys, the cap every other path that creates keys holds.
+ * The contact, when it may be deleted: an unshared directory and no response, display or survey invite
+ * elsewhere.
  */
-const createMissingAttributeKeys = async (
-  csvKeys: Set<string>,
-  lowercaseToActualKeyMap: Map<string, string>,
-  attributeKeyMap: Map<string, string>,
-  attributeTypeMap: Map<string, TAttributeTypeInfo>,
-  workspaceId: string
-): Promise<void> => {
-  const missingKeys = Array.from(csvKeys).filter((key) => !lowercaseToActualKeyMap.has(key.toLowerCase()));
+const whereDeletableContact = (contactId: string, workspaceId: string): Prisma.ContactWhereInput => ({
+  id: contactId,
+  directory: { workspaces: { some: { id: workspaceId }, every: { id: workspaceId } } },
+  responses: { none: { survey: { workspaceId: { not: workspaceId } } } },
+  displays: { none: { survey: { workspaceId: { not: workspaceId } } } },
+  // ADR 0078: the contact's invites go with it, and their responses with them.
+  surveyInvites: { none: { survey: { workspaceId: { not: workspaceId } } } },
+});
 
-  if (missingKeys.length === 0) return;
+type TContactDeleteBatch<T> =
+  | { status: "refused"; drainNowIds: string[] }
+  | { status: "more"; drainNowIds: string[] }
+  | { status: "deleted"; drainNowIds: string[]; contact: T };
 
-  // Validate that all missing keys are safe identifiers
-  const invalidKeys = missingKeys.filter((key) => !isSafeIdentifier(key));
-  if (invalidKeys.length > 0) {
-    throw new ValidationError(
-      `Invalid attribute key(s): ${invalidKeys.join(", ")}. Keys must only contain lowercase letters, numbers, and underscores, and must start with a letter.`
-    );
-  }
-
-  const reservedKeys = getReservedFutureDefaultAttributeKeys(missingKeys);
-  if (reservedKeys.length > 0) {
-    throw new ValidationError(getReservedFutureDefaultAttributeKeyIssue(reservedKeys));
-  }
-
-  // Deduplicate by lowercase to avoid creating duplicates like "firstName" and "firstname"
-  const uniqueMissingKeys = new Map<string, string>();
-  for (const key of missingKeys) {
-    const lowerKey = key.toLowerCase();
-    if (!uniqueMissingKeys.has(lowerKey)) {
-      uniqueMissingKeys.set(lowerKey, key);
-    }
-  }
-
-  // `attributeKeyMap` holds every key the workspace has, read with the import's other lookups.
-  if (attributeKeyMap.size + uniqueMissingKeys.size > MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT) {
-    throw new ValidationError(
-      `Importing these contacts adds ${uniqueMissingKeys.size} attribute keys, past the ${MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT} a workspace can have`
-    );
-  }
-
-  await prisma.contactAttributeKey.createMany({
-    data: Array.from(uniqueMissingKeys.values()).map((key) => ({
-      key,
-      name: formatSnakeCaseToTitleCase(key),
-      dataType: attributeTypeMap.get(key)?.dataType ?? "string",
-      workspaceId,
-    })),
-    skipDuplicates: true,
-  });
-
-  // Fetch and update the maps with new keys
-  const newAttributeKeys = await prisma.contactAttributeKey.findMany({
-    where: {
-      key: { in: Array.from(uniqueMissingKeys.values()) },
-      workspaceId,
-    },
-    select: { key: true, id: true, dataType: true },
-  });
-
-  for (const attrKey of newAttributeKeys) {
-    attributeKeyMap.set(attrKey.key, attrKey.id);
-    lowercaseToActualKeyMap.set(attrKey.key.toLowerCase(), attrKey.key);
-  }
-};
-
-type TExistingContactFromCsv = {
-  id: string;
-  attributes: { attributeKey: { key: string; id: string }; value: string }[];
-};
-
-type TExistingUserId = { value: string; contactId: string };
-
-type TCsvProcessingContext = {
-  lowercaseToActualKeyMap: Map<string, string>;
-  emailToContactMap: Map<string, TExistingContactFromCsv>;
-  existingUserIds: TExistingUserId[];
-  attributeKeyMap: Map<string, string>;
-  attributeTypeMap: Map<string, TAttributeTypeInfo>;
-  duplicateContactsAction: "skip" | "update" | "overwrite";
-  workspaceId: string;
-};
+type TReadDeletedContact<T> = (tx: Prisma.TransactionClient, contactId: string) => Promise<T | null>;
 
 /**
- * Processes a single CSV record to create or update a contact
+ * One transaction of a contact's delete: up to a batch of its responses, through
+ * `deleteResponsesInTransaction` like every other response delete, so their email audit entries are marked
+ * for erasure and their files and Hub records queued for cleanup (`ON DELETE CASCADE` reaches only
+ * Postgres). The contact row goes in the transaction that finds fewer than a batch left, which reads it
+ * with `read` under the row lock first (ENG-7746), so what it returns is the contact it deleted.
  */
-const processCsvRecord = async (
-  record: Record<string, string>,
-  ctx: TCsvProcessingContext
-): Promise<TContact | null> => {
-  const {
-    lowercaseToActualKeyMap,
-    emailToContactMap,
-    existingUserIds,
-    attributeKeyMap,
-    attributeTypeMap,
-    duplicateContactsAction,
-    workspaceId,
-  } = ctx;
-  // Map CSV keys to actual DB keys (case-insensitive matching)
-  const mappedRecord: Record<string, string> = {};
-  for (const [key, value] of Object.entries(record)) {
-    const actualKey = lowercaseToActualKeyMap.get(key.toLowerCase());
-    if (!actualKey) {
-      throw new ValidationError(`Attribute key "${key}" not found in attribute key map`);
-    }
-    mappedRecord[actualKey] = value;
-  }
-
-  if (!mappedRecord.email) {
-    throw new ValidationError("Email is required for all contacts");
-  }
-
-  const existingContact = emailToContactMap.get(mappedRecord.email);
-
-  if (!existingContact) {
-    // Create new contact
-    return prisma.contact.create({
-      data: {
-        workspaceId,
-        attributes: {
-          create: createAttributeConnections(mappedRecord, workspaceId, attributeTypeMap),
-        },
-      },
-      include: contactAttributesInclude,
-    });
-  }
-
-  // Handle duplicate based on action
-  return handleDuplicateContact(
-    mappedRecord,
-    existingContact,
-    existingUserIds,
-    attributeKeyMap,
-    attributeTypeMap,
-    duplicateContactsAction,
-    workspaceId
-  );
-};
-
-/**
- * Handles duplicate contact based on the specified action
- */
-const handleDuplicateContact = async (
-  mappedRecord: Record<string, string>,
-  existingContact: TExistingContactFromCsv,
-  existingUserIds: TExistingUserId[],
-  attributeKeyMap: Map<string, string>,
-  attributeTypeMap: Map<string, TAttributeTypeInfo>,
-  duplicateContactsAction: "skip" | "update" | "overwrite",
-  workspaceId: string
-): Promise<TContact | null> => {
-  if (duplicateContactsAction === "skip") {
-    return null;
-  }
-
-  const recordToProcess = resolveUserIdConflict(mappedRecord, existingContact, existingUserIds);
-
-  if (duplicateContactsAction === "update") {
-    const attributesToUpsert = Object.entries(recordToProcess).map(([key, value]) => {
-      const dataType = attributeTypeMap.get(key)?.dataType ?? "string";
-      const columns = prepareAttributeColumnsForStorage(value, dataType);
-
-      return {
-        where: {
-          contactId_attributeKeyId: {
-            contactId: existingContact.id,
-            attributeKeyId: attributeKeyMap.get(key),
-          },
-        },
-        update: {
-          value: columns.value,
-          valueNumber: columns.valueNumber,
-          valueDate: columns.valueDate,
-        },
-        create: {
-          attributeKeyId: attributeKeyMap.get(key),
-          value: columns.value,
-          valueNumber: columns.valueNumber,
-          valueDate: columns.valueDate,
-        },
-      };
-    });
-
-    return prisma.contact.update({
-      where: { id: existingContact.id },
-      data: {
-        attributes: {
-          // @ts-expect-error - Prisma types don't fully support upsert array
-          upsert: attributesToUpsert,
-        },
-      },
-      include: contactAttributesInclude,
-    });
-  }
-
-  // duplicateContactsAction = "overwrite" here
-  await prisma.contactAttribute.deleteMany({
-    where: { contactId: existingContact.id },
-  });
-
-  return prisma.contact.update({
-    where: { id: existingContact.id },
-    data: {
-      attributes: {
-        create: createAttributeConnections(recordToProcess, workspaceId, attributeTypeMap),
-      },
-    },
-    include: contactAttributesInclude,
-  });
-};
-
-export type TCreateContactsFromCSVResult =
-  | { contacts: TContact[] }
-  | { validationErrors: TCsvAttributeValidationError[] };
-
-export const createContactsFromCSV = async (
-  csvData: Record<string, string>[],
+const deleteContactBatch = <T>(
+  contactId: string,
   workspaceId: string,
-  duplicateContactsAction: "skip" | "update" | "overwrite",
-  attributeMap: Record<string, string>
-): Promise<TCreateContactsFromCSVResult> => {
-  validateInputs(
-    [csvData, ZContactCSVUploadResponse],
-    [workspaceId, ZId],
-    [duplicateContactsAction, ZContactCSVDuplicateAction],
-    [attributeMap, ZContactCSVAttributeMap]
-  );
+  read: TReadDeletedContact<T>
+): Promise<TContactDeleteBatch<T>> =>
+  prisma.$transaction(async (tx): Promise<TContactDeleteBatch<T>> => {
+    // A response, display or invite being written for the contact holds a key-share lock on its row until
+    // it commits. Waiting for it here means the checks below see that row, so its cascade never deletes it,
+    // and no response joins the contact while this transaction runs.
+    const lockedRows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR UPDATE`;
+    // Deleted by a concurrent request since the caller's read: gone, not shared.
+    if (lockedRows.length === 0) throw new ResourceNotFoundError("contact", contactId);
+    // Re-checked in every batch, before anything is deleted: a workspace joining the directory meanwhile
+    // stops the delete.
+    const deletable = await tx.contact.findFirst({
+      where: whereDeletableContact(contactId, workspaceId),
+      select: { id: true },
+    });
+    if (!deletable) return { status: "refused", drainNowIds: [] };
 
-  try {
-    // Step 2: Extract metadata from CSV data
-    const { csvEmails, csvUserIds, csvKeys, attributeValuesByKey } = extractCsvMetadata(csvData);
+    const batch = await tx.response.findMany({
+      where: { contactId, survey: { workspaceId } },
+      select: { id: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: CONTACT_DELETE_RESPONSE_BATCH_SIZE,
+    });
 
-    // Step 3: Fetch existing data from database
-    const [existingContactsByEmail, existingUserIds, existingAttributeKeys] = await Promise.all([
-      prisma.contact.findMany({
-        where: {
+    let drainNowIds: string[] = [];
+    if (batch.length > 0) {
+      const { deletedIds, bySurvey } = await deleteResponsesInTransaction(tx, {
+        contactId,
+        id: { in: batch.map((row) => row.id) },
+        survey: { workspaceId },
+      });
+      await requestEmailAuditErasureRequired({ responseIds: deletedIds }, tx);
+      if (bySurvey.length > 0) {
+        const { organizationId } = await tx.workspace.findUniqueOrThrow({
+          where: { id: workspaceId },
+          select: { organizationId: true },
+        });
+        ({ drainNowIds } = await enqueueResponsesDeletionCleanups(tx, {
+          organizationId,
           workspaceId,
-          attributes: { some: { attributeKey: { key: "email" }, value: { in: csvEmails } } },
-        },
-        select: {
-          id: true,
-          attributes: { select: { attributeKey: { select: { key: true, id: true } }, value: true } },
-        },
-      }),
-      prisma.contactAttribute.findMany({
-        where: { attributeKey: { key: "userId", workspaceId }, value: { in: csvUserIds } },
-        select: { value: true, contactId: true },
-      }),
-      prisma.contactAttributeKey.findMany({
-        where: { workspaceId },
-        select: { key: true, id: true, dataType: true },
-      }),
-    ]);
-
-    // Step 3: Build lookup maps
-    const emailToContactMap = new Map<string, TExistingContactFromCsv>();
-    for (const contact of existingContactsByEmail) {
-      const emailAttr = contact.attributes.find((attr) => attr.attributeKey.key === "email");
-      if (emailAttr) {
-        emailToContactMap.set(emailAttr.value, contact);
+          surveys: bySurvey,
+        }));
       }
     }
+    if (batch.length === CONTACT_DELETE_RESPONSE_BATCH_SIZE) return { status: "more", drainNowIds };
 
-    const attributeKeyMap = new Map<string, string>();
-    const lowercaseToActualKeyMap = new Map<string, string>();
-    for (const attrKey of existingAttributeKeys) {
-      attributeKeyMap.set(attrKey.key, attrKey.id);
-      lowercaseToActualKeyMap.set(attrKey.key.toLowerCase(), attrKey.key);
+    // The row is locked and was found deletable above, so it is there to read.
+    const contact = await read(tx, contactId);
+    if (contact === null) throw new ResourceNotFoundError("contact", contactId);
+    const { count } = await tx.contact.deleteMany({ where: whereDeletableContact(contactId, workspaceId) });
+    // A refusal here still commits this batch's response deletes, so its cleanups are drained too.
+    return count === 0 ? { status: "refused", drainNowIds } : { status: "deleted", drainNowIds, contact };
+  });
+
+/**
+ * Deletes a contact of the workspace's contact directory (decision 9). Refused with
+ * {@link ContactInSharedDirectoryError} when another workspace uses the directory too, or when the
+ * contact has a response, display or survey invite in another workspace's survey (one that left the
+ * directory), and with `ResourceNotFoundError` when the contact is not in the directory. The share check
+ * is part of the delete itself, so a workspace joining the directory meanwhile cannot slip past it.
+ *
+ * Its responses are deleted first, a batch per transaction ({@link CONTACT_DELETE_RESPONSE_BATCH_SIZE}),
+ * each queuing its files and Hub records for cleanup and marking its email audit entries for erasure; the
+ * storage cleanups are drained after each commit, as the v3 batch delete does. A refusal can only come
+ * before the first batch, unless the directory became shared in the middle of the delete: then the
+ * responses already deleted stay deleted (they were the caller's to delete) and the contact stays.
+ */
+export const deleteContactInWorkspace = async (contactId: string, workspaceId: string): Promise<TContact> => {
+  const deleted = await deleteContactOfWorkspace(contactId, workspaceId, (tx, id) =>
+    tx.contact.findUnique({ where: { id }, select: selectContact })
+  );
+  return withCreatingOrCallerWorkspace(deleted, workspaceId);
+};
+
+/**
+ * {@link deleteContactInWorkspace}, returning the contact as `read` finds it under the delete's lock: the
+ * contact the delete removed, for an audit trail, rather than one read before a concurrent write landed.
+ * `read` runs in the transaction that deletes the row; null (the contact went meanwhile) is
+ * `ResourceNotFoundError`.
+ */
+export const deleteContactOfWorkspace = async <T>(
+  contactId: string,
+  workspaceId: string,
+  read: TReadDeletedContact<T>
+): Promise<T> => {
+  validateInputs([contactId, ZId], [workspaceId, ZId]);
+
+  try {
+    const inDirectory = await prisma.contact.findFirst({
+      where: { id: contactId, ...whereContactsOfWorkspace(workspaceId) },
+      select: { id: true },
+    });
+    if (!inDirectory) throw new ResourceNotFoundError("contact", contactId);
+
+    for (;;) {
+      const batch = await deleteContactBatch(contactId, workspaceId, read);
+      try {
+        await drainDeletionCleanups({ ids: batch.drainNowIds });
+      } catch (error) {
+        logger.error(
+          { ...loggableError(error), workspaceId, contactId },
+          "Deferred the deleted contact's response file cleanup to the drain job"
+        );
+      }
+      if (batch.status === "refused") {
+        throw new ContactInSharedDirectoryError();
+      }
+      if (batch.status === "deleted") return batch.contact;
     }
-
-    // Step 4: Detect and validate attribute types
-    const attributeTypeMap = buildAttributeTypeMap(
-      attributeValuesByKey,
-      existingAttributeKeys,
-      lowercaseToActualKeyMap
-    );
-    const validationErrors = validateAndAdjustCsvAttributeTypes(attributeTypeMap, attributeValuesByKey);
-    if (validationErrors.length > 0) {
-      return { validationErrors };
-    }
-
-    // Step 5: Create missing attribute keys
-    await createMissingAttributeKeys(
-      csvKeys,
-      lowercaseToActualKeyMap,
-      attributeKeyMap,
-      attributeTypeMap,
-      workspaceId
-    );
-
-    // Step 6: Process each CSV record
-    const processingContext: TCsvProcessingContext = {
-      lowercaseToActualKeyMap,
-      emailToContactMap,
-      existingUserIds,
-      attributeKeyMap,
-      attributeTypeMap,
-      duplicateContactsAction,
-      workspaceId,
-    };
-
-    const CHUNK_SIZE = 50;
-    const allResults: (TContact | null)[] = [];
-
-    for (let i = 0; i < csvData.length; i += CHUNK_SIZE) {
-      const chunk = csvData.slice(i, i + CHUNK_SIZE);
-      const chunkResults = await Promise.all(
-        chunk.map((record) => processCsvRecord(record, processingContext))
-      );
-      allResults.push(...chunkResults);
-    }
-
-    return { contacts: allResults.filter((contact): contact is TContact => contact !== null) };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
     }
+
     throw error;
   }
 };
@@ -741,57 +388,56 @@ export const generatePersonalLinks = async (
     return null;
   }
 
+  // Cross-tenant guard: the segment must belong to the directory of the workspace
+  // of the survey the caller is authorized against (decision 24: every workspace
+  // on a directory shares its segments). Without this, a caller with access to
+  // `surveyId`'s workspace could pass a `segmentId` from another directory and
+  // exfiltrate its contact PII. Mirrors the v2 management API
+  // (contact-links/segments) which rejects the same mismatch. The message is a
+  // stable error code the client maps to a localized string.
   const segment = await getSegment(segmentId);
 
   if (!segment) {
     return null;
   }
 
-  // Cross-tenant guard: the segment must belong to the same workspace as the
-  // survey the caller is authorized against. Without this, a caller with access
-  // to `surveyId`'s workspace could pass a `segmentId` from another workspace and
-  // exfiltrate that workspace's contact PII. Mirrors the v2 management API
-  // (contact-links/segments) which rejects the same mismatch. The message is a
-  // stable error code the client maps to a localized string.
-  if (survey.workspaceId !== segment.workspaceId) {
+  if (!(await isSegmentOfWorkspace(segment, survey.workspaceId))) {
     throw new ValidationError(SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE);
   }
 
   // Survey-visibility guard (ENG-6870): the contacts a survey-interaction filter matches are the people
   // who saw, started or completed the surveys it reads, so the caller must see every one of them.
-  if (await segmentFiltersReadHiddenSurvey(segment.filters, segment.workspaceId, actor, segment.id)) {
+  if (await segmentFiltersReadHiddenSurvey(segment.filters, survey.workspaceId, actor, segment.id)) {
     throw new ValidationError(SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE);
   }
 
-  const contactsResult = await getContactsInSegment(segmentId);
+  const contactsResult = await getContactsInSegment(segmentId, survey.workspaceId);
 
   if (!contactsResult) {
     return null;
   }
 
-  // Generate survey links for each contact
-  const contactLinks = await Promise.all(
-    contactsResult.map(async (contact) => {
-      const { contactId, attributes } = contact;
+  // The survey is already loaded, so building a link is pure CPU work: no query per contact.
+  const contactLinks = contactsResult.map((contact) => {
+    const { contactId, attributes } = contact;
 
-      const surveyUrlResult = await getContactSurveyLink(contactId, surveyId, expirationDays);
+    const surveyUrlResult = buildContactSurveyLink(contactId, survey, expirationDays);
 
-      if (!surveyUrlResult.ok) {
-        logger.error(
-          { error: surveyUrlResult.error, contactId: contactId, surveyId: surveyId },
-          "Failed to generate survey URL for contact"
-        );
-        return null;
-      }
+    if (!surveyUrlResult.ok) {
+      logger.error(
+        { error: surveyUrlResult.error, contactId: contactId, surveyId: surveyId },
+        "Failed to generate survey URL for contact"
+      );
+      return null;
+    }
 
-      return {
-        contactId,
-        attributes,
-        surveyUrl: surveyUrlResult.data,
-        expirationDays,
-      };
-    })
-  );
+    return {
+      contactId,
+      attributes,
+      surveyUrl: surveyUrlResult.data,
+      expirationDays,
+    };
+  });
 
   const filteredContactLinks = contactLinks.filter(Boolean);
   return filteredContactLinks;

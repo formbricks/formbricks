@@ -1,0 +1,110 @@
+---
+title: "Databricks"
+description: "Stream Formbricks responses into a Databricks Delta table as they come in, and load past responses with the Management API."
+icon: "database"
+---
+
+<Note>
+  There is no native Databricks connector yet. Connect the two with Formbricks
+  [webhooks](/platform/features/integrations/webhooks) for real-time data and the
+  [Management API](/api-reference/management-api--response/get-survey-responses) for past responses.
+</Note>
+
+## Why send responses to Databricks
+
+- **Real time.** Formbricks sends a webhook when a response is created, updated and finished, so your lakehouse holds an answer moments after someone gives it. No nightly export.
+- **Readable columns.** Each response carries its answers by [question code](/surveys/general-features/recoding) in `dataByQuestionCode`, such as `visit_reason` or `nps`. Codes are locked once a survey is published, so your notebooks and models don't break when someone edits a question's wording.
+- **Your data stays yours.** With a [self-hosted](/self-hosting/overview) Formbricks, responses travel from your servers to your Databricks workspace and nowhere else.
+
+## Choose a method
+
+| | Webhooks | Management API |
+|---|---|---|
+| **When** | As each response comes in | On a schedule, or once for history |
+| **Best for** | Live dashboards, alerts, ML features | Backfilling, daily reloads |
+| **Runs on** | A small endpoint you host | A Databricks job |
+
+Most teams use both: the API once to load past responses, then webhooks for everything after.
+
+## Create the table
+
+Both methods write the same response object, so one Delta table holds them. Keep the whole response as JSON and the fields you filter on as columns.
+
+```sql
+create table if not exists formbricks.responses (
+  response_id string,
+  survey_id   string,
+  finished    boolean,
+  created_at  timestamp,
+  updated_at  timestamp,
+  response    string  -- the full response as JSON
+);
+```
+
+## Method 1: Stream responses with webhooks
+
+<Steps>
+  <Step title="Host an endpoint">
+    Write a small HTTP endpoint (a cloud function works) that [verifies the webhook signature](/platform/features/integrations/webhooks#webhook-security-with-standard-webhooks), answers `2xx` quickly, and hands the payload's `data` object to Databricks. Two common ways: write it as a JSON file to cloud storage and pick it up with [Auto Loader](https://docs.databricks.com/en/ingestion/cloud-object-storage/auto-loader/index.html), or run a `MERGE` through the [SQL Statement Execution API](https://docs.databricks.com/en/dev-tools/sql-execution-tutorial.html).
+  </Step>
+  <Step title="Upsert by response ID">
+    A response can arrive three times: created, updated and finished. Merge on its ID and keep the newest version:
+
+    ```sql
+    merge into formbricks.responses t
+    using new_responses s
+      on t.response_id = s.response_id
+    when matched and s.updated_at >= t.updated_at then update set *
+    when not matched then insert *;
+    ```
+  </Step>
+  <Step title="Add the webhook in Formbricks">
+    Go to **Configuration** → **Integrations** → **Manage Webhooks** → **Add Webhook**. Enter your endpoint, select **Response Created**, **Response Updated** and **Response Finished**, and pick your surveys. Formbricks [retries](/platform/features/integrations/webhooks#delivery-and-retries) failed deliveries, and the `webhook-id` header lets you skip duplicates.
+  </Step>
+</Steps>
+
+## Method 2: Load responses with the Management API
+
+Schedule a notebook as a Databricks job. It calls [`GET /api/v1/management/responses`](/api-reference/management-api--response/get-survey-responses) with an [API key](/api-reference/generate-key), pages through the results with `limit` (up to 250) and `skip`, and merges them into the table. Keep the key in a [secret scope](https://docs.databricks.com/en/security/secrets/index.html).
+
+```python
+import json, requests
+
+FORMBRICKS_URL = "https://app.formbricks.com"  # or your self-hosted URL
+API_KEY = dbutils.secrets.get("formbricks", "api-key")
+SURVEY_ID = "<survey-id>"
+
+rows, skip = [], 0
+while True:
+    page = requests.get(
+        f"{FORMBRICKS_URL}/api/v1/management/responses",
+        headers={"x-api-key": API_KEY},
+        params={"surveyId": SURVEY_ID, "limit": 250, "skip": skip},
+        timeout=30,
+    ).json()["data"]
+    if not page:
+        break
+    rows += [(r["id"], r["surveyId"], r["finished"], r["createdAt"], r["updatedAt"], json.dumps(r)) for r in page]
+    skip += len(page)
+
+(spark.createDataFrame(rows, "response_id string, survey_id string, finished boolean, created_at string, updated_at string, response string")
+    .selectExpr("response_id", "survey_id", "finished", "cast(created_at as timestamp) as created_at",
+                "cast(updated_at as timestamp) as updated_at", "response")
+    .createOrReplaceTempView("new_responses"))
+spark.sql("""merge into formbricks.responses t using new_responses s on t.response_id = s.response_id
+  when matched and s.updated_at >= t.updated_at then update set *
+  when not matched then insert *""")
+```
+
+## Query the answers
+
+Read answers by question code:
+
+```sql
+select
+  response:dataByQuestionCode.nps::int              as nps,
+  response:dataByQuestionCode.visit_reason::string  as visit_reason,
+  created_at
+from formbricks.responses
+where survey_id = '<survey-id>' and finished;
+```

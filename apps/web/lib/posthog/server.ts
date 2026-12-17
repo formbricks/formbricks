@@ -20,6 +20,10 @@ const TRACING_FLUSH_INTERVAL_MS = 10_000;
  * client-level bug we can't fix upstream, so strip it here instead - this is
  * the one place both AI and MCP tracing events funnel through. `$ai_is_error`
  * (a plain boolean) is untouched, so the failure-rate metric still works.
+ *
+ * This is a denylist audited against one @posthog/ai version: a new content-bearing
+ * `$ai_*` property in a later version would ship. ai-privacy-audit.test.ts fails on
+ * any other version and lists the re-audit to do before accepting it.
  */
 const stripAiError: BeforeSendFn = (event) => {
   if (event?.properties && "$ai_error" in event.properties) {

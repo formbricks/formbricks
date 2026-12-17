@@ -4,8 +4,16 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { GripIcon, PencilIcon } from "lucide-react";
-import { type Dispatch, type KeyboardEvent, type SetStateAction, memo, useRef, useState } from "react";
+import { AlertCircleIcon, GripIcon, PencilIcon } from "lucide-react";
+import {
+  type Dispatch,
+  type KeyboardEvent,
+  type SetStateAction,
+  memo,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
@@ -29,12 +37,14 @@ import { CSATElementForm } from "@/modules/survey/editor/components/csat-element
 import { CTAElementForm } from "@/modules/survey/editor/components/cta-element-form";
 import { DateElementForm } from "@/modules/survey/editor/components/date-element-form";
 import { EditorCardMenu } from "@/modules/survey/editor/components/editor-card-menu";
+import { useEditorIssues } from "@/modules/survey/editor/components/editor-issues-context";
 import { FileUploadElementForm } from "@/modules/survey/editor/components/file-upload-element-form";
 import { MatrixElementForm } from "@/modules/survey/editor/components/matrix-element-form";
 import { MultipleChoiceElementForm } from "@/modules/survey/editor/components/multiple-choice-element-form";
 import { NPSElementForm } from "@/modules/survey/editor/components/nps-element-form";
 import { OpenElementForm } from "@/modules/survey/editor/components/open-element-form";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { PictureSelectionForm } from "@/modules/survey/editor/components/picture-selection-form";
 import { QuestionTabs } from "@/modules/survey/editor/components/question-tabs";
 import { RankingElementForm } from "@/modules/survey/editor/components/ranking-element-form";
@@ -45,16 +55,24 @@ import { areBlockCardPropsEqual } from "@/modules/survey/editor/lib/block-card-m
 import { BLOCK_NAME_MAX_LENGTH } from "@/modules/survey/editor/lib/blocks";
 import { getElementCodeIssues } from "@/modules/survey/editor/lib/element-codes";
 import { setOptionHiddenById } from "@/modules/survey/editor/lib/option-hide-toggle";
-import { getElementLock } from "@/modules/survey/editor/lib/published-lock";
+import { getElementLock, isDateFormatLocked } from "@/modules/survey/editor/lib/published-lock";
 import { formatTextWithSlashes } from "@/modules/survey/editor/lib/utils";
+import { getIssueFieldKey, isInlineIssueField } from "@/modules/survey/editor/lib/validation-issues";
 import { getElementIconMap, getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
+import { FieldError } from "@/modules/ui/components/field-error";
 import { Input } from "@/modules/ui/components/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/modules/ui/components/tabs";
+
+/** A fresh object for every followed issue link: the card sees a new request, whatever else is unchanged. */
+export interface TRevealRequest {
+  readonly request: number;
+}
 
 interface BlockCardProps {
   localSurvey: TSurvey;
   /** The survey as last saved. The published lock is read from it, not from the working copy. */
   persistedSurvey: TSurvey;
+  responseCount: number;
   workspace: TWorkspaceWithoutCustomCss;
   block: TSurveyBlock;
   blockIdx: number;
@@ -73,6 +91,8 @@ interface BlockCardProps {
   lastElement: boolean;
   lastElementIndex: number;
   invalidElements?: string[];
+  /** Set when an issue's link was followed: the card that owns the question opens, even if it was folded. */
+  revealRequest?: TRevealRequest | null;
   addElement: (element: TSurveyElement, index?: number) => void;
   isFormbricksCloud: boolean;
   isCxMode: boolean;
@@ -91,9 +111,26 @@ interface BlockCardProps {
   onInteract: (blockId: string) => void;
 }
 
+/**
+ * Following an issue's link opens the card it is in, even one the author folded by hand: nothing else about
+ * the card changes then, so the request itself is what says "open now". Adjusted during render rather than
+ * in an effect, so the field is mounted before the scroll looks for it.
+ */
+const useRevealOnRequest = (
+  revealRequest: TRevealRequest | null | undefined,
+  isBlockOpen: boolean,
+  onReveal: () => void
+) => {
+  const [lastReveal, setLastReveal] = useState(revealRequest);
+  if (lastReveal === revealRequest) return;
+  setLastReveal(revealRequest);
+  if (revealRequest && isBlockOpen) onReveal();
+};
+
 const BlockCardComponent = ({
   localSurvey,
   persistedSurvey,
+  responseCount,
   workspace,
   block,
   blockIdx,
@@ -108,11 +145,12 @@ const BlockCardComponent = ({
   lastElement,
   lastElementIndex,
   invalidElements,
+  revealRequest,
   addElement,
   isFormbricksCloud,
   isCxMode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   setLocalSurvey,
   duplicateBlock,
@@ -130,6 +168,10 @@ const BlockCardComponent = ({
   });
   const { t } = useTranslation();
   const ELEMENTS_ICON_MAP = getElementIconMap(t);
+  const issues = useEditorIssues();
+  const { unlockedOptionTexts } = useOptionTextUnlocks();
+  const blockNameIssue = issues.find((issue) => issue.targetId === block.id && issue.field === "name");
+  const blockNameErrorId = `${block.id}-name-error`;
 
   // The question codes of the block, in order: the names an export and a webhook know its questions by.
   const blockCodes = block.elements
@@ -150,6 +192,12 @@ const BlockCardComponent = ({
 
   const [isBlockCollapsed, setIsBlockCollapsed] = useState(false);
   const [blockTab, setBlockTab] = useState("questions");
+  // A question's show-if chip asks for that question's Settings tab; taken once the tabs have switched.
+  const [questionSettingsRequest, setQuestionSettingsRequest] = useState<{
+    elementId: string;
+    request: number;
+  } | null>(null);
+  const clearQuestionSettingsRequest = useCallback(() => setQuestionSettingsRequest(null), []);
 
   // Questions live on the Questions tab, so a flagged one switches back to it: the
   // error is then visible, and the publish check's scroll finds the question's card (the Settings tab
@@ -165,6 +213,11 @@ const BlockCardComponent = ({
     setLastIssueCheck({ invalidElements, hasQuestionsTabIssue });
     if (hasQuestionsTabIssue) setBlockTab("questions");
   }
+
+  useRevealOnRequest(revealRequest, isBlockOpen, () => {
+    setIsBlockCollapsed(false);
+    setBlockTab("questions");
+  });
 
   const nameInputRef = useRef<HTMLInputElement>(null);
 
@@ -204,7 +257,7 @@ const BlockCardComponent = ({
     locale,
     isStorageConfigured,
     isExternalUrlsAllowed,
-    lock: getElementLock(persistedSurvey, element.id),
+    lock: getElementLock(persistedSurvey, element.id, unlockedOptionTexts),
     // The Hide quick action on options, rows and columns (ENG-6949). Read only by the forms with options.
     onSetOptionHidden: ((listKey, optionId, hidden) =>
       setLocalSurvey((survey) =>
@@ -307,18 +360,20 @@ const BlockCardComponent = ({
           <GripIcon className="size-4" />
         </button>
       </div>
-      <div className="flex-1 rounded-r-lg border border-slate-200">
+      <div className="min-w-0 flex-1 rounded-r-lg border border-slate-200">
         <Collapsible.Root
           open={!isBlockCollapsed}
           onOpenChange={() => setIsBlockCollapsed(!isBlockCollapsed)}
           className={cn(isBlockCollapsed ? "h-full" : "")}>
           <Collapsible.CollapsibleTrigger asChild>
-            <div className="block h-full w-full cursor-pointer hover:bg-slate-100">
+            <div className="block h-full w-full cursor-pointer hover:bg-slate-100 has-[[data-show-if-chip]:hover]:bg-transparent">
               <div
                 className="flex h-full items-center justify-between px-4 py-2"
                 data-testid="block-card-header">
                 <div className="flex min-w-0 items-center gap-2">
-                  <div className="group/name relative min-w-0">
+                  <div
+                    className="group/name relative min-w-0"
+                    data-issue-field={getIssueFieldKey(block.id, "name")}>
                     <Input
                       ref={nameInputRef}
                       // Controlled: an auto-generated name is resequenced in place by a reorder,
@@ -328,6 +383,7 @@ const BlockCardComponent = ({
                       aria-label={t("workspace.surveys.edit.block_name")}
                       maxLength={BLOCK_NAME_MAX_LENGTH}
                       isInvalid={hasInvalidName}
+                      aria-describedby={blockNameIssue ? blockNameErrorId : undefined}
                       onChange={(e) => updateBlockName(blockIdx, e.target.value)}
                       onKeyDown={handleNameKeyDown}
                       // The whole header row is the collapse trigger, so a click meant for the
@@ -358,12 +414,26 @@ const BlockCardComponent = ({
                       className="pointer-events-none absolute top-1 right-2 size-3.5 text-slate-400 opacity-0 transition-opacity group-focus-within/name:opacity-0 group-hover/name:opacity-100"
                     />
                     <div className="flex min-w-0 items-center gap-2">
-                      <p className="shrink-0 text-xs text-slate-500">
-                        {[t("common.count_questions", { count: block.elements.length }), blockCodes]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      <ShowIfBadge localSurvey={localSurvey} target={{ type: "block", blockIdx }} />
+                      {blockNameIssue ? (
+                        <p id={blockNameErrorId} className="flex items-center gap-1 text-xs text-error">
+                          <AlertCircleIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                          {blockNameIssue.message}
+                        </p>
+                      ) : (
+                        <p className="shrink-0 text-xs text-slate-500">
+                          {[t("common.count_questions", { count: block.elements.length }), blockCodes]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      )}
+                      <ShowIfBadge
+                        localSurvey={localSurvey}
+                        target={{ type: "block", blockIdx }}
+                        onOpen={() => {
+                          setIsBlockCollapsed(false);
+                          setBlockTab("settings");
+                        }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -404,6 +474,13 @@ const BlockCardComponent = ({
                     elementIdx += elementIndex;
 
                     const isOpen = activeElementId === element.id;
+                    const elementIssues = issues.filter(
+                      (issue) => issue.tab === "elements" && issue.targetId === element.id
+                    );
+                    // Problems about the whole question, or about a field that has no input of its own to sit next to.
+                    const cardIssues = elementIssues.filter(
+                      (issue) => issue.level === "question" || !isInlineIssueField(issue.field)
+                    );
 
                     return (
                       <div
@@ -430,13 +507,15 @@ const BlockCardComponent = ({
                               "flex w-full cursor-pointer justify-between gap-4 p-4 hover:bg-slate-50"
                             )}
                             aria-label="Toggle question details">
-                            <div>
-                              <div className="flex grow">
-                                <div className="flex grow items-center gap-3" dir="auto">
+                            {/* min-w-0 down to the summary line, so a long show-if chip there is cut
+                              short instead of widening the card past the editor column. */}
+                            <div className="min-w-0">
+                              <div className="flex min-w-0 grow">
+                                <div className="flex min-w-0 grow items-center gap-3" dir="auto">
                                   <div className="flex items-center text-slate-600">
                                     {ELEMENTS_ICON_MAP[element.type]}
                                   </div>
-                                  <div className="flex grow flex-col justify-center">
+                                  <div className="flex min-w-0 grow flex-col justify-center">
                                     <h3 className="flex items-center gap-2 text-sm font-semibold">
                                       {getElementHeadline(element, selectedLanguageCode)}
                                       {codeIssues.has(element.id) && (
@@ -467,7 +546,22 @@ const BlockCardComponent = ({
                                       <ShowIfBadge
                                         localSurvey={localSurvey}
                                         target={{ type: "element", blockIdx, elementIdx: elementIndex }}
+                                        onOpen={() => {
+                                          setActiveElementId(element.id);
+                                          setQuestionSettingsRequest((previous) => ({
+                                            elementId: element.id,
+                                            request: (previous?.request ?? 0) + 1,
+                                          }));
+                                        }}
                                       />
+                                      {!isOpen && elementIssues.length > 0 && (
+                                        <p className="flex shrink-0 items-center gap-1 text-xs text-error">
+                                          <AlertCircleIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                                          {t("workspace.surveys.edit.issue_card_errors", {
+                                            count: elementIssues.length,
+                                          })}
+                                        </p>
+                                      )}
                                     </div>
                                   </div>
                                 </div>
@@ -476,7 +570,10 @@ const BlockCardComponent = ({
                               <div className="flex items-center gap-x-2">
                                 <EditorCardMenu
                                   survey={localSurvey}
-                                  isTypeLocked={getElementLock(persistedSurvey, element.id).isTypeLocked}
+                                  isTypeLocked={
+                                    getElementLock(persistedSurvey, element.id, unlockedOptionTexts)
+                                      .isTypeLocked
+                                  }
                                   cardIdx={elementIdx}
                                   lastCard={lastElement && elementIndex === lastElementIndex}
                                   blockId={block.id}
@@ -503,19 +600,38 @@ const BlockCardComponent = ({
                           </Collapsible.CollapsibleTrigger>
                           <Collapsible.CollapsibleContent
                             className={`flex flex-col px-4 ${isOpen && "pb-4"}`}>
+                            {cardIssues.map((issue) => (
+                              <FieldError
+                                key={issue.key}
+                                id={`${element.id}-${issue.field ?? "question"}-error`}
+                                message={issue.message}
+                                className="pt-2"
+                              />
+                            ))}
                             <QuestionTabs
                               content={renderElementForm(element, elementIdx)}
                               hasSettingsIssue={codeIssues.has(element.id)}
+                              settingsRequest={
+                                questionSettingsRequest?.elementId === element.id
+                                  ? questionSettingsRequest.request
+                                  : 0
+                              }
+                              onSettingsRequestHandled={clearQuestionSettingsRequest}
                               settings={
                                 <AdvancedSettings
                                   // TODO -- We should remove this when we can confirm that everything works fine with the survey editor, not changing this right now in this file because it would require changing the element type to the respective element type in all the element forms.
                                   element={element}
                                   elementIdx={elementIdx}
                                   localSurvey={localSurvey}
-                                  lock={getElementLock(persistedSurvey, element.id)}
+                                  lock={getElementLock(persistedSurvey, element.id, unlockedOptionTexts)}
                                   updateElement={updateElement}
                                   workspace={workspace}
                                   isFormbricksCloud={isFormbricksCloud}
+                                  isDateFormatLocked={isDateFormatLocked(
+                                    persistedSurvey,
+                                    element.id,
+                                    responseCount
+                                  )}
                                   showIfSettings={
                                     <QuestionShowIfSettings
                                       localSurvey={localSurvey}

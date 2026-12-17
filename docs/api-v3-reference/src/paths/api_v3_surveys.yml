@@ -168,12 +168,16 @@ get:
       description: Surveys retrieved successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -226,16 +230,13 @@ post:
     `invalid_params` instead of silently mutating workspace languages.
 
 
-    `blocks[].id` and `variables[].id` are stable public identifiers. They may
-    be omitted on
-
-    create, in which case the server generates cuid2 ids. If the same create
-    request needs to
-
-    reference a block or variable from logic, provide explicit valid ids and use
-    those references
-
-    consistently.
+    Ids are stable public identifiers. Every structural id may be omitted on
+    create and the server generates it: blocks, elements, options, matrix rows
+    and columns, endings, variables, logic rules, conditions, actions and
+    validation rules. Block, ending, variable, logic, condition and action ids
+    use lowercase letters a-z and digits 0-9 only (no capitals, `_` or `-`).
+    If the same request needs to reference something from logic or a jump,
+    send an explicit valid id for it and use that id consistently.
 
 
     For normal sequential surveys, omit `logic` and `logicFallback`.
@@ -443,17 +444,22 @@ post:
       description: Survey created successfully
       headers:
         Location:
+          required: true
           schema:
             type: string
           description: Relative URL of the created survey resource.
           example: /api/v3/surveys/clsv1234567890123456789012
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -496,11 +502,18 @@ post:
         Contacts entitlement for app-survey targeting, or workspace does not
         exist (404 not used; avoids existence leak). Survey custom CSS on an
         organization without the Scale plan (Formbricks Cloud) is refused with
-        `code: custom_css_plan_required`.
+        `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403.
+        A create asking for
+        `visibility: restricted` while survey visibility is not enabled for the
+        organization (or the deployment's readiness marker is unset) is refused
+        with `code: visibility_not_enabled`; nothing is written, and the survey
+        is never silently created as `workspace` instead.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+    "404":
+      $ref: ../components/responses/V3BrandKitNotFound.yml
     "422":
       description: >-
         Unprocessable Content — the document passed schema validation but failed a cross-reference
@@ -509,7 +522,8 @@ post:
         `distribution.triggers[].actionClassId` referencing an action class that does not exist in
         the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters`
         entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an
-        unsupported person identifier, or an unknown device value. Also returned when the document
+        unsupported person identifier, an unknown device value, or a nested segment that is another
+        survey's own (private) targeting segment. Also returned when the document
         passes this endpoint's request schema but is rejected by the stricter validation the survey
         service applies on write — for example a CTA `buttonUrl` whose scheme the service does not
         accept. The `invalid_params`
@@ -523,6 +537,11 @@ post:
         the maximum number of surveys. That problem carries no `invalid_params`; instead `details`
         is `{ count, limit }` — the workspace's current survey count and the limit it has reached —
         so a client can tell the user how many surveys to archive or delete before retrying.
+
+        Also returned with `code: visibility_change_not_allowed` when the create asks for
+        `visibility: restricted` from an API key (or any caller that can own no survey): a survey
+        without an author cannot be restricted, and nothing is written. Send `visibility: workspace`,
+        or create the survey from the app as a signed-in user.
       content:
         application/problem+json:
           schema:

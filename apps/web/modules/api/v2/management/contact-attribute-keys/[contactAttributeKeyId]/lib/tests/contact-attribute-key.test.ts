@@ -4,6 +4,10 @@ import { ContactAttributeKey, Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { TContactAttributeKeyUpdateSchema } from "@/modules/api/v2/management/contact-attribute-keys/[contactAttributeKeyId]/types/contact-attribute-keys";
 import {
+  ContactAttributeKeyInUseError,
+  deleteContactAttributeKey as deleteKeyOfWorkspaceDirectory,
+} from "@/modules/ee/contacts/lib/contact-attribute-keys";
+import {
   deleteContactAttributeKey,
   getContactAttributeKey,
   updateContactAttributeKey,
@@ -21,7 +25,21 @@ vi.mock("@formbricks/database", () => ({
     contactAttribute: {
       findMany: vi.fn(),
     },
+    // The writes run in a transaction that locks the caller's workspace and reads its directory.
+    $transaction: vi.fn(async (run: (tx: unknown) => unknown) =>
+      run((await import("@formbricks/database")).prisma)
+    ),
+    $executeRaw: vi.fn(),
+    workspace: {
+      findUnique: vi.fn(async () => ({ contactDirectory: { id: "directory-1", matchingKey: "email" } })),
+    },
   },
+}));
+
+// The shared delete owns the lock and the "a segment names this key" refusal; its own suite covers it.
+vi.mock("@/modules/ee/contacts/lib/contact-attribute-keys", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-attribute-keys")>()),
+  deleteContactAttributeKey: vi.fn(),
 }));
 
 // Mock data
@@ -31,12 +49,22 @@ const mockContactAttributeKey: ContactAttributeKey = {
   name: "Email",
   description: "User's email address",
   workspaceId: "workspace123",
+  directoryId: "directory-1",
   isUnique: true,
   type: "default",
   dataType: "string",
   createdAt: new Date(),
   updatedAt: new Date(),
 };
+
+// What the update and delete `select` returns: no directoryId and no stored workspaceId.
+const {
+  directoryId: _directoryId,
+  workspaceId: _workspaceId,
+  ...selectedKeyFields
+} = mockContactAttributeKey;
+// The Prisma mock is typed with the full model; the production select returns only these fields.
+const asSelected = (fields: typeof selectedKeyFields) => fields as unknown as ContactAttributeKey;
 
 const mockUpdateInput: TContactAttributeKeyUpdateSchema = {
   name: "Email Address",
@@ -62,6 +90,11 @@ describe("getContactAttributeKey", () => {
     if (result.ok) {
       expect(result.data).toEqual(mockContactAttributeKey);
     }
+    // The directory decides who may reach the key; the route reports the caller's workspace.
+    expect(prisma.contactAttributeKey.findUnique).toHaveBeenCalledWith({
+      where: { id: "cak123" },
+      select: expect.objectContaining({ directoryId: true }),
+    });
   });
 
   test("returns err if contact attribute key not found", async () => {
@@ -93,8 +126,8 @@ describe("getContactAttributeKey", () => {
 
 describe("updateContactAttributeKey", () => {
   test("returns ok on successful update", async () => {
-    const updatedKey = { ...mockContactAttributeKey, ...mockUpdateInput };
-    vi.mocked(prisma.contactAttributeKey.update).mockResolvedValueOnce(updatedKey);
+    const updatedKey = { ...selectedKeyFields, ...mockUpdateInput };
+    vi.mocked(prisma.contactAttributeKey.update).mockResolvedValueOnce(asSelected(updatedKey));
 
     vi.mocked(prisma.contactAttribute.findMany).mockResolvedValueOnce([
       {
@@ -119,18 +152,33 @@ describe("updateContactAttributeKey", () => {
       },
     ]);
 
-    const result = await updateContactAttributeKey("cak123", mockUpdateInput);
+    const result = await updateContactAttributeKey("cak123", "caller-workspace", mockUpdateInput);
     expect(result.ok).toBe(true);
 
     if (result.ok) {
-      expect(result.data).toEqual(updatedKey);
+      expect(result.data).toEqual({ ...updatedKey, workspaceId: "caller-workspace" });
+      expect(result.data).not.toHaveProperty("directoryId");
     }
+    // Only while the key is in the caller's workspace's directory.
+    expect(prisma.contactAttributeKey.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "cak123", directoryId: "directory-1" } })
+    );
+  });
+
+  test("returns not_found once the caller's workspace has no directory", async () => {
+    vi.mocked(prisma.workspace.findUnique).mockResolvedValueOnce({ contactDirectory: null } as never);
+
+    const result = await updateContactAttributeKey("cak123", "caller-workspace", mockUpdateInput);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.type).toBe("not_found");
+    expect(prisma.contactAttributeKey.update).not.toHaveBeenCalled();
   });
 
   test("returns not_found if record does not exist", async () => {
     vi.mocked(prisma.contactAttributeKey.update).mockRejectedValueOnce(prismaNotFoundError);
 
-    const result = await updateContactAttributeKey("cak999", mockUpdateInput);
+    const result = await updateContactAttributeKey("cak999", "caller-workspace", mockUpdateInput);
     expect(result.ok).toBe(false);
 
     if (!result.ok) {
@@ -144,7 +192,7 @@ describe("updateContactAttributeKey", () => {
   test("returns conflict error if key already exists", async () => {
     vi.mocked(prisma.contactAttributeKey.update).mockRejectedValueOnce(prismaUniqueConstraintError);
 
-    const result = await updateContactAttributeKey("cak123", mockUpdateInput);
+    const result = await updateContactAttributeKey("cak123", "caller-workspace", mockUpdateInput);
     expect(result.ok).toBe(false);
 
     if (!result.ok) {
@@ -158,7 +206,7 @@ describe("updateContactAttributeKey", () => {
   test("returns internal_server_error if other error occurs", async () => {
     vi.mocked(prisma.contactAttributeKey.update).mockRejectedValueOnce(new Error("Unknown error"));
 
-    const result = await updateContactAttributeKey("cak123", mockUpdateInput);
+    const result = await updateContactAttributeKey("cak123", "caller-workspace", mockUpdateInput);
     expect(result.ok).toBe(false);
 
     if (!result.ok) {
@@ -171,42 +219,40 @@ describe("updateContactAttributeKey", () => {
 });
 
 describe("deleteContactAttributeKey", () => {
-  test("returns ok on successful delete", async () => {
-    vi.mocked(prisma.contactAttributeKey.delete).mockResolvedValueOnce(mockContactAttributeKey);
-    vi.mocked(prisma.contactAttribute.findMany).mockResolvedValueOnce([
-      {
-        id: "contact1",
-        contactId: "contact1",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        value: "test",
-        attributeKeyId: "cak123",
-        valueNumber: null,
-        valueDate: null,
-      },
-      {
-        id: "contact2",
-        contactId: "contact2",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        value: "test",
-        attributeKeyId: "cak123",
-        valueNumber: null,
-        valueDate: null,
-      },
-    ]);
-    const result = await deleteContactAttributeKey("cak123");
-    expect(result.ok).toBe(true);
+  test("deletes through the shared directory delete, which holds the key against segments", async () => {
+    const deleted = { ...selectedKeyFields, workspaceId: "caller-workspace" };
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockResolvedValueOnce(deleted);
 
+    const result = await deleteContactAttributeKey("cak123", "caller-workspace");
+    expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.data).toEqual(mockContactAttributeKey);
+      expect(result.data).toEqual({ ...selectedKeyFields, workspaceId: "caller-workspace" });
+      expect(result.data).not.toHaveProperty("directoryId");
+    }
+    expect(deleteKeyOfWorkspaceDirectory).toHaveBeenCalledWith("cak123", "caller-workspace");
+  });
+
+  test("returns conflict when a segment of the directory names the key", async () => {
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockRejectedValueOnce(
+      new ContactAttributeKeyInUseError({
+        segments: [{ id: "seg_1", title: "Pro customers" }],
+        segmentCount: 1,
+        surveyTargetingCount: 0,
+      })
+    );
+
+    const result = await deleteContactAttributeKey("cak123", "caller-workspace");
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.type).toBe("conflict");
+      expect(result.error.details?.[0]).toMatchObject({ field: "contactAttributeKey" });
     }
   });
 
   test("returns not_found if record does not exist", async () => {
-    vi.mocked(prisma.contactAttributeKey.delete).mockRejectedValueOnce(prismaNotFoundError);
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockRejectedValueOnce(prismaNotFoundError);
 
-    const result = await deleteContactAttributeKey("cak999");
+    const result = await deleteContactAttributeKey("cak999", "caller-workspace");
     expect(result.ok).toBe(false);
 
     if (!result.ok) {
@@ -218,9 +264,9 @@ describe("deleteContactAttributeKey", () => {
   });
 
   test("returns internal_server_error on other errors", async () => {
-    vi.mocked(prisma.contactAttributeKey.delete).mockRejectedValueOnce(new Error("Delete error"));
+    vi.mocked(deleteKeyOfWorkspaceDirectory).mockRejectedValueOnce(new Error("Delete error"));
 
-    const result = await deleteContactAttributeKey("cak123");
+    const result = await deleteContactAttributeKey("cak123", "caller-workspace");
     expect(result.ok).toBe(false);
 
     if (!result.ok) {

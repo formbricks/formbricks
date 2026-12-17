@@ -1,10 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Locator, type Page, expect } from "@playwright/test";
-import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { test } from "./lib/fixtures";
+import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * Per-step document titles on a public link survey (ENG-2334, WCAG 2.4.2).
@@ -18,7 +15,8 @@ import { test } from "./lib/fixtures";
  * (`getSurveyPagePosition`, `buildSurveyDocumentTitle`) are unit-tested, but the wiring between them
  * runs across the Preact bundle → `onPageChange` → the React host's `document.title`, and axe cannot
  * judge title descriptiveness at all. `cross-tenant-survey-access.spec.ts` is the existing
- * `toHaveTitle` precedent.
+ * `toHaveTitle` precedent. The named form landmark and its persistent instructions are an attribute
+ * contract, covered by packages/surveys/src/components/general/survey-form-landmark.test.tsx.
  *
  * Seeds straight through Prisma — the same boundary the `users` fixture writes through — so no login
  * is needed, and with the welcome card DISABLED so the base title falls through to the survey name
@@ -36,12 +34,7 @@ const TOTAL_PAGES = HEADLINES.length + 1;
 const CARD_TIMEOUT = 15_000;
 const ACTION_TIMEOUT = 8_000;
 
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
-
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
-  const endings = [
-    { id: createId(), type: "endScreen" as const, headline: i18nValue("Thanks!") },
-  ] as unknown as TSurveyEnding[];
   const questions = HEADLINES.map((headline) => ({
     id: createId(),
     type: "openText",
@@ -53,21 +46,12 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<strin
     charLimit: { enabled: false },
   }));
 
-  const survey = await prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name: SURVEY_NAME,
-      type: "link",
-      status: "inProgress",
-      welcomeCard: { enabled: false } as unknown as Prisma.InputJsonValue,
-      blocks: transformQuestionsToBlocks(
-        questions as unknown as TLegacyQuestions,
-        endings
-      ) as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
-    },
-    select: { id: true },
+  // One ending card (the preset's), no welcome card: the column default is disabled.
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: SURVEY_NAME,
+    elements: questions as unknown as TLegacyQuestions,
   });
   return survey.id;
 };
@@ -116,71 +100,7 @@ test.describe("Public survey page titles", () => {
     // The ending card is the last page, so the count must land exactly on the total rather than
     // overshooting it.
     await advanceButton(page).click({ timeout: ACTION_TIMEOUT });
-    await expect(page.getByText("Thanks!")).toBeVisible({ timeout: CARD_TIMEOUT });
+    await expect(page.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible({ timeout: CARD_TIMEOUT });
     await expect(page).toHaveTitle(new RegExp(`Page ${TOTAL_PAGES.toString()} of ${TOTAL_PAGES.toString()}`));
-  });
-
-  test("the survey exposes a named form landmark with its instructions", async ({ page, users }) => {
-    // The other half of the VPAT finding: "forms themselves have no titles", and the instructions
-    // were shown once on the welcome card and never again. Seeded WITH a welcome card here, since
-    // its subheader is the only instructions text a survey has.
-    const user = await users.create({ skipSurveySeed: true });
-    if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
-    const endings = [
-      { id: createId(), type: "endScreen" as const, headline: i18nValue("Thanks!") },
-    ] as unknown as TSurveyEnding[];
-    const survey = await prisma.survey.create({
-      data: {
-        workspaceId: user.workspaceId,
-        createdBy: user.id,
-        name: "Instructions survey",
-        type: "link",
-        status: "inProgress",
-        welcomeCard: {
-          enabled: true,
-          headline: i18nValue("Welcome"),
-          subheader: i18nValue("Answer honestly, there are no wrong answers."),
-          timeToFinish: false,
-          showResponseCount: false,
-        } as unknown as Prisma.InputJsonValue,
-        blocks: transformQuestionsToBlocks(
-          [
-            {
-              id: createId(),
-              type: "openText",
-              headline: i18nValue(HEADLINES[0]),
-              required: false,
-              inputType: "text",
-              charLimit: { enabled: false },
-            },
-          ] as unknown as TLegacyQuestions,
-          endings
-        ) as unknown as Prisma.InputJsonValue[],
-        endings: endings as unknown as Prisma.InputJsonValue[],
-      },
-      select: { id: true },
-    });
-
-    await page.goto(`/s/${survey.id}`, { waitUntil: "domcontentloaded" });
-
-    const form = page.locator("#fbjs");
-    await expect(form).toBeVisible({ timeout: CARD_TIMEOUT });
-    await expect(form).toHaveAttribute("role", "form");
-    await expect(form).toHaveAttribute("aria-label", "Instructions survey");
-    await expect(form).toHaveAttribute("aria-describedby", "fb__survey-instructions");
-
-    const instructions = page.locator("#fb__survey-instructions");
-    await expect(instructions).toHaveCount(1);
-    await expect(instructions).toContainText("Answer honestly, there are no wrong answers.");
-
-    // Persistence is the requirement: advance past the welcome card and the region must still be
-    // there, still singular. The stacked layout keeps several cards mounted, so a duplicated id
-    // would break the aria-describedby reference — hence the count assertion after navigating too.
-    await advanceButton(page).click({ timeout: ACTION_TIMEOUT });
-    await expect(page.getByText(HEADLINES[0])).toBeVisible({ timeout: CARD_TIMEOUT });
-    await expect(page.locator("#fb__survey-instructions")).toHaveCount(1);
-    await expect(page.locator("#fb__survey-instructions")).toContainText(
-      "Answer honestly, there are no wrong answers."
-    );
   });
 });

@@ -6,12 +6,15 @@ export type {
   JobHandlerOverrides,
   JobExecutionContext,
   JobHandler,
+  JobPutBack,
 } from "./contracts";
+export { putJobBackFirst, putJobBackLater } from "./contracts";
 export {
   ONE_SHOT_JOB_NAMES,
   enqueueAttachmentExportJob,
   enqueueResponsePipelineJob,
   enqueueTestLogJob,
+  enqueueTwoFactorSessionRevocationJob,
   enqueueWebhookDeliveryJob,
   enqueueWorkflowRunJob,
   enqueueWorkflowHttpRequestDeliveryJob,
@@ -45,6 +48,7 @@ export {
   ZSurveyArchivePurgeJobData,
   ZSurveySchedulingJobData,
   ZTestLogJobData,
+  ZTwoFactorSessionRevocationJobData,
   ZUsageTelemetryJobData,
   ZWebhookDeliveryJobData,
   ZWorkflowHttpRequestDeliveryJobData,
@@ -64,6 +68,7 @@ export type {
   TSurveyArchivePurgeJobData,
   TSurveySchedulingJobData,
   TTestLogJobData,
+  TTwoFactorSessionRevocationJobData,
   TUsageTelemetryJobData,
   TWebhookDeliveryJobData,
   TWorkflowsUsageSnapshotJobData,

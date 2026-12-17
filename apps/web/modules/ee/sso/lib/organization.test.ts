@@ -25,10 +25,14 @@ describe("getFirstOrganization", () => {
       id: "org-1",
       name: "Test Org",
       createdAt: new Date(),
-      whitelabel: null,
+      whitelabel: { logoUrl: null },
       updatedAt: new Date(),
       isAISmartToolsEnabled: false,
       displayTimeZone: null,
+      defaultBrandKitId: null,
+      linkSurveyBranding: true,
+      inAppSurveyBranding: true,
+      emailBranding: true,
     };
     vi.mocked(prisma.organization.findFirst).mockResolvedValue(org);
     const result = await getFirstOrganization();

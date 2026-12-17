@@ -11,7 +11,7 @@ import {
 } from "@formbricks/storage";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { type TAccessType, getMimeTypeForFileName } from "@formbricks/types/storage";
-import { sanitizeFileName } from "./utils";
+import { decodeStorageUrlFileName, sanitizeFileName } from "./utils";
 
 const SAFE_FILE_PATH_SEGMENT = /^[A-Za-z0-9_-]+$/;
 
@@ -33,10 +33,10 @@ const hasTraversalSegment = (fileName: string): boolean =>
 /**
  * `hasTraversalSegment` on the name as given and on one more decode of it.
  *
- * The key is built from the name as given: the route hands over the name its router has already decoded
- * once, and objects are stored under that name. The extra decode here never feeds the key. It only catches
- * a `%252e%252e` that arrives as `%2e%2e`, so the traversal guard does not depend on whether a proxy or
- * storage backend decodes paths. Only the `%2e` (dot) and `%2f` (slash) escapes are read, so a bare `%`
+ * The route hands over the name its router has already decoded once, and objects are stored under that
+ * name. The extra decode here only catches a `%252e%252e` that arrives as `%2e%2e`, so the traversal guard
+ * does not depend on whether a proxy or storage backend decodes paths. (A download may also try a name
+ * decoded once more, for links encoded twice; that name passes this check itself.) Only the `%2e` (dot) and `%2f` (slash) escapes are read, so a bare `%`
  * elsewhere in the name cannot stop the check, as a full `decodeURIComponent` would.
  */
 const hasTraversalSegmentOrEncodedForm = (fileName: string): boolean =>
@@ -133,15 +133,27 @@ export const getFileStreamForDownload = async (
       return err({ code: StorageErrorCode.InvalidInput });
     }
 
-    // `fileName` is already decoded (once, by the route's router), which is how the object is stored.
-    // Decoding it again would turn a stored `%20` into a space and throw on a bare `%`.
-    const primaryKey = `${primaryId}/${accessType}/${fileName}`;
+    // `fileName` is already decoded (once, by the route's router), which is how the object is stored, so
+    // the name as given is tried first. Decoding it up front would turn a stored `%20` into a space and
+    // throw on a bare `%`.
+    const ids = fallbackId ? [primaryId, fallbackId] : [primaryId];
+    const keys = ids.map((id) => `${id}/${accessType}/${fileName}`);
 
-    const streamResult = await getFileStream(primaryKey);
+    // Until ENG-7751 the editor's file input ran `encodeURI` over the already-encoded upload URL, and
+    // surveys store those links: `My logo.png` is linked as `My%2520logo.png`, which reaches here as
+    // `My%20logo.png`. The name decoded once more is tried last, so those links keep working.
+    // Editor uploads are public, so only public names are retried. A private download is authorized on
+    // the survey scope read from the name as given, and a decoded name (`%2573urveys`, `%252F`) could name
+    // a scope that check never saw; a public download has no such check to get past.
+    const legacyName = accessType === "public" ? decodeStorageUrlFileName(fileName) : null;
+    if (legacyName !== null && legacyName !== fileName && !hasTraversalSegmentOrEncodedForm(legacyName)) {
+      keys.push(...ids.map((id) => `${id}/${accessType}/${legacyName}`));
+    }
 
-    if (!streamResult.ok && streamResult.error.code === StorageErrorCode.FileNotFoundError && fallbackId) {
-      const fallbackKey = `${fallbackId}/${accessType}/${fileName}`;
-      return await getFileStream(fallbackKey);
+    let streamResult = await getFileStream(keys[0]);
+    for (const key of keys.slice(1)) {
+      if (streamResult.ok || streamResult.error.code !== StorageErrorCode.FileNotFoundError) break;
+      streamResult = await getFileStream(key);
     }
 
     return streamResult;
@@ -185,10 +197,15 @@ export const deleteFile = async (
 
 // Deletes all files for a workspace — cleans up both workspaceId-prefixed (new uploads) and
 // environmentId-prefixed (legacy uploads) paths. Errors are not thrown; callers should check results.
-export const deleteFilesByWorkspaceId = async (workspaceId: string, environmentIds: string[]) => {
+// `keep`: exact keys that stay, files a brand kit still shows (`readKitReferencedKeys`).
+export const deleteFilesByWorkspaceId = async (
+  workspaceId: string,
+  environmentIds: string[],
+  keep?: ReadonlySet<string>
+) => {
   const results = await Promise.all([
-    deleteFilesByPrefix(workspaceId),
-    ...environmentIds.map((envId) => deleteFilesByPrefix(envId)),
+    deleteFilesByPrefix(workspaceId, { keep }),
+    ...environmentIds.map((envId) => deleteFilesByPrefix(envId, { keep })),
   ]);
 
   // Return the first error if any, otherwise success
@@ -211,10 +228,14 @@ export const deleteFilesByWorkspaceId = async (workspaceId: string, environmentI
  * are gone. The cost of that choice is orphaned objects when storage is down, which is the same
  * trade-off `deleteWorkspace` has always made.
  */
-export const deleteWorkspaceFilesBestEffort = async (workspace: {
-  id: string;
-  legacyEnvironmentId?: string | null;
-}): Promise<void> => {
+export const deleteWorkspaceFilesBestEffort = async (
+  workspace: {
+    id: string;
+    legacyEnvironmentId?: string | null;
+  },
+  /** Exact keys that stay: an upgraded kit's logo filed here that a surviving kit still shows. */
+  keep?: ReadonlySet<string>
+): Promise<void> => {
   // Pre-#8044 uploads are keyed by the environment id the workspace was migrated from, so both
   // prefixes have to go. A null id is dropped here and never reaches deleteFilesByPrefix.
   const legacyPrefixes = [workspace.legacyEnvironmentId].filter((prefix): prefix is string =>
@@ -222,7 +243,7 @@ export const deleteWorkspaceFilesBestEffort = async (workspace: {
   );
 
   try {
-    const result = await deleteFilesByWorkspaceId(workspace.id, legacyPrefixes);
+    const result = await deleteFilesByWorkspaceId(workspace.id, legacyPrefixes, keep);
 
     if (!result.ok) {
       logger.error({ error: result.error, workspaceId: workspace.id }, "Error deleting S3 files");

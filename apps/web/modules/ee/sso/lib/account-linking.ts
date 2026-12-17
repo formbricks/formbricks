@@ -60,6 +60,7 @@ const getAccountTokenUpdate = (account: TSsoAccountLinkInput): TAccountTokenUpda
   return accountTokenUpdate;
 };
 
+/** Links the identity to the user; answers whether it created the account row (an identity new to the user). */
 const syncSsoIdentityForUserWithTx = async ({
   userId,
   provider,
@@ -72,7 +73,8 @@ const syncSsoIdentityForUserWithTx = async ({
   account: TSsoAccountLinkInput;
   tx: Prisma.TransactionClient;
   legacyAccountIdToNormalize?: string;
-}) => {
+}): Promise<boolean> => {
+  let created = false;
   const existingCanonicalAccount = await tx.account.findUnique({
     where: {
       provider_providerAccountId: {
@@ -137,6 +139,7 @@ const syncSsoIdentityForUserWithTx = async ({
       data: { issuer: canonicalAccountIssuer(provider), ...getAccountTokenUpdate(account) },
     });
   } else {
+    created = true;
     await tx.account.create({
       data: {
         userId,
@@ -166,6 +169,7 @@ const syncSsoIdentityForUserWithTx = async ({
       identityProviderAccountId: account.providerAccountId,
     },
   });
+  return created;
 };
 
 export const syncSsoIdentityForUser = async ({
@@ -180,25 +184,12 @@ export const syncSsoIdentityForUser = async ({
   account: TSsoAccountLinkInput;
   tx?: Prisma.TransactionClient;
   legacyAccountIdToNormalize?: string;
-}) => {
+}): Promise<boolean> => {
   if (tx) {
-    await syncSsoIdentityForUserWithTx({
-      userId,
-      provider,
-      account,
-      tx,
-      legacyAccountIdToNormalize,
-    });
-    return;
+    return syncSsoIdentityForUserWithTx({ userId, provider, account, tx, legacyAccountIdToNormalize });
   }
 
-  await prisma.$transaction(async (transactionTx) => {
-    await syncSsoIdentityForUserWithTx({
-      userId,
-      provider,
-      account,
-      tx: transactionTx,
-      legacyAccountIdToNormalize,
-    });
-  });
+  return prisma.$transaction((transactionTx) =>
+    syncSsoIdentityForUserWithTx({ userId, provider, account, tx: transactionTx, legacyAccountIdToNormalize })
+  );
 };

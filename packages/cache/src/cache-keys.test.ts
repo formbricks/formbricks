@@ -12,6 +12,10 @@ describe("@formbricks/cache cacheKeys", () => {
         expect(typeof key).toBe("string");
       });
 
+      test("should create the Targeting list key", () => {
+        expect(createCacheKey.workspace.targeting("ws-123")).toBe("fb:env:ws-123:targeting");
+      });
+
       test("should create environment config key", () => {
         const key = createCacheKey.workspace.config("env-abc");
         expect(key).toBe("fb:env:env-abc:config");
@@ -25,6 +29,10 @@ describe("@formbricks/cache cacheKeys", () => {
       test("should handle special characters in environment IDs", () => {
         const key = createCacheKey.workspace.state("env-test_123-special");
         expect(key).toBe("fb:env:env-test_123-special:state");
+      });
+
+      test("should create a per-survey app survey key inside the workspace's namespace", () => {
+        expect(createCacheKey.workspace.appSurvey("ws-1", "survey-1")).toBe("fb:env:ws-1:survey:survey-1");
       });
 
       test("should throw error for empty environment ID", () => {
@@ -43,6 +51,20 @@ describe("@formbricks/cache cacheKeys", () => {
       });
     });
 
+    describe("twoFactor namespace", () => {
+      test("should create the per-user 2FA operation lock key", () => {
+        expect(createCacheKey.twoFactor.operationLock("user-123")).toBe(
+          "fb:two_factor:user-123:operation_lock"
+        );
+      });
+
+      test("should create the per-user 2FA removal proof key", () => {
+        expect(createCacheKey.twoFactor.removalProof("user-123")).toBe(
+          "fb:two_factor:user-123:removal_proof"
+        );
+      });
+    });
+
     describe("organization namespace", () => {
       test("should create organization billing key", () => {
         const key = createCacheKey.organization.billing("org-123");
@@ -57,6 +79,11 @@ describe("@formbricks/cache cacheKeys", () => {
       test("should create monthly-response-count key scoped to the org and usage cycle", () => {
         const key = createCacheKey.organization.monthlyResponseCount("org-123", "1793491200000");
         expect(key).toBe("fb:org:org-123:monthly-response-count:1793491200000");
+      });
+
+      test("should create the PostHog response counter key scoped to the survey", () => {
+        const key = createCacheKey.response.postHogResponseCount("survey-123");
+        expect(key).toBe("fb:response:survey-123:posthog-count");
       });
 
       test("should handle complex organization IDs", () => {
@@ -210,6 +237,38 @@ describe("@formbricks/cache cacheKeys", () => {
         expect(() => createCacheKey.hub.feedbackRecordTenant("")).toThrow(
           "Invalid Cache key: Parts cannot be empty"
         );
+      });
+
+      test("keys the enrichment-status aggregate on the workspace", () => {
+        expect(createCacheKey.hub.enrichmentStatus("workspace-1")).toBe(
+          "fb:hub:workspace-1:enrichment_status"
+        );
+      });
+    });
+
+    describe("posthog namespace", () => {
+      test("keys a feature flag variant by flag and distinct id", () => {
+        expect(createCacheKey.posthog.featureFlag("a-b_flag", "user-1")).toBe(
+          "fb:posthog:feature-flag:a-b_flag:user-1"
+        );
+      });
+
+      test("adds each group id the flag was evaluated with", () => {
+        expect(
+          createCacheKey.posthog.featureFlag("a-b_flag", "user-1", {
+            organizationId: "org-1",
+            workspaceId: "ws-1",
+          })
+        ).toBe("fb:posthog:feature-flag:a-b_flag:user-1:org:org-1:ws:ws-1");
+        expect(createCacheKey.posthog.featureFlag("a-b_flag", "user-1", { workspaceId: "ws-1" })).toBe(
+          "fb:posthog:feature-flag:a-b_flag:user-1:ws:ws-1"
+        );
+      });
+
+      test("keeps evaluations for different groups apart", () => {
+        expect(
+          createCacheKey.posthog.featureFlag("a-b_flag", "user-1", { organizationId: "org-1" })
+        ).not.toBe(createCacheKey.posthog.featureFlag("a-b_flag", "user-1", { organizationId: "org-2" }));
       });
     });
 

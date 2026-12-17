@@ -1070,12 +1070,18 @@ describe("countV3FeedbackRecords", () => {
     vi.mocked(countFeedbackRecords).mockResolvedValue({ data: { count: 42 }, error: null });
   });
 
-  test("returns the count and names the dataset it came from", async () => {
+  test("returns the count and names the dataset it came from, under both key pairs", async () => {
     const response = await countV3FeedbackRecords(base);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      data: { count: 42, dataset_id: directoryId, dataset_name: "Support" },
+      data: {
+        count: 42,
+        datasetId: directoryId,
+        datasetName: "Support",
+        dataset_id: directoryId,
+        dataset_name: "Support",
+      },
     });
     expect(countFeedbackRecords).toHaveBeenCalledWith({ tenant_id: directoryId });
   });

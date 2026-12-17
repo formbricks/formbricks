@@ -61,9 +61,9 @@ const SERVED_OVER_HTTP: Record<string, string> = {
   "/oauth2/get-client": "MCP OAuth client management",
   "/oauth2/get-clients": "MCP OAuth client management",
   // Registration is `/oauth2/register` only, behind the redirect allowlist (ENG-3086, ENG-3471).
-  // `/oauth2/create-client`, `/oauth2/update-client`, `/oauth2/delete-client` and
-  // `/oauth2/client/rotate-secret` are closed in `disabledPaths` (ENG-3253): no screen calls them and
-  // they skip that allowlist for any signed-in user.
+  // `/oauth2/create-client`, `/oauth2/update-client`, `/oauth2/delete-client`,
+  // `/oauth2/client/rotate-secret` and `/oauth2/client/rotate-keys` are closed in `disabledPaths`
+  // (ENG-3253): no screen calls them and they skip that allowlist for any signed-in user.
   "/admin/oauth2/create-client": "MCP OAuth admin",
   "/admin/oauth2/update-client": "MCP OAuth admin",
   "/admin/oauth2/resources": "MCP OAuth admin",
@@ -98,7 +98,10 @@ const cookiesOf = (res: Response): string =>
     .join("; ");
 
 const secretFromUri = (uri: string): string => /[?&]secret=([^&]+)/.exec(uri)?.[1] ?? "";
-const totp = (secret: string): string => generateSync({ secret });
+// A code is accepted once (ENG-7599), so a second use in one test takes the next step's code
+// (`stepsAhead: 1`), which Better Auth's ±1 window still accepts.
+const totp = (secret: string, stepsAhead = 0): string =>
+  generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + 30 * stepsAhead });
 
 const rawPost = (path: string, cookie: string, body: Record<string, unknown> = {}): Promise<Response> =>
   runWithSsoRequestContext(() =>
@@ -198,6 +201,7 @@ describe("Better Auth native endpoints", () => {
       "/oauth2/update-client",
       "/oauth2/delete-client",
       "/oauth2/client/rotate-secret",
+      "/oauth2/client/rotate-keys",
     ];
 
     // One at a time: before the fix several of these mutate the same user and race each other.
@@ -229,6 +233,7 @@ describe("Better Auth native endpoints", () => {
         "/oauth2/update-client",
         "/oauth2/delete-client",
         "/oauth2/client/rotate-secret",
+        "/oauth2/client/rotate-keys",
       ])
     );
     expect(await prisma.oauthClient.count()).toBe(0);
@@ -251,7 +256,8 @@ describe("Better Auth native endpoints", () => {
     const challenge = async (): Promise<string> =>
       cookiesOf(await auth.api.signInEmail({ body: { email: EMAIL, password: PASSWORD }, asResponse: true }));
 
-    const withTotp = await rawPost("/two-factor/verify-totp", await challenge(), { code: totp(secret) });
+    // The enrolment used this step's code.
+    const withTotp = await rawPost("/two-factor/verify-totp", await challenge(), { code: totp(secret, 1) });
     const withBackup = await rawPost("/two-factor/verify-backup-code", await challenge(), {
       code: backupCodes[0],
     });

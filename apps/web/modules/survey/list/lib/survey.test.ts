@@ -6,16 +6,23 @@ import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { TActionClassType } from "@formbricks/types/action-classes";
 import {
+  AuthorizationError,
   DatabaseError,
+  InvalidInputError,
   OperationNotAllowedError,
   ResourceNotFoundError,
   TooManyRequestsError,
 } from "@formbricks/types/errors";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { can } from "@/lib/authorization";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import { validateInputs } from "@/lib/utils/validate";
+import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
+import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
@@ -36,10 +43,17 @@ const UNENFORCED_CONTEXT = {
 vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
 vi.mock("server-only", () => ({}));
 const targetingMocks = vi.hoisted(() => ({
+  assertNoAddedPrivateSegmentReferences: vi.fn(),
   assertSegmentSurveyFiltersVisible: vi.fn(),
   resolveSurveyActorContext: vi.fn(),
 }));
+// Each workspace is on a contact directory of its own, `dir_<workspaceId>`, unless a test says otherwise.
+vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
+  getWorkspaceContactDirectoryId: vi.fn(async (workspaceId: string) => `dir_${workspaceId}`),
+}));
+
 vi.mock("@/modules/ee/contacts/segments/lib/helper", () => ({
+  assertNoAddedPrivateSegmentReferences: targetingMocks.assertNoAddedPrivateSegmentReferences,
   assertSegmentSurveyFiltersVisible: targetingMocks.assertSegmentSurveyFiltersVisible,
 }));
 vi.mock("@/lib/survey/visibility/actor-context", () => ({
@@ -50,7 +64,7 @@ vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
   return {
     ...actual,
-    cache: vi.fn((fn) => fn), // Return the function itself, as reactCache is a HOF
+    cache: vi.fn(<T>(fn: T) => fn), // Return the function itself, as reactCache is a HOF
   };
 });
 
@@ -93,6 +107,15 @@ vi.mock("@/modules/custom-css/lib/service", () => ({
   resolveCopiedSurveyCustomCss: vi.fn(async () => ({ customCss: null })),
 }));
 
+// ENG-7664: whether the source's kit is usable in the target is SpiceDB's decision (its own suite,
+// `authorization.integration.test.ts`); here only that the copy asks it and acts on the answer.
+vi.mock("@/modules/brand-kits/lib/authorization", () => ({
+  assertCanUseBrandKit: vi.fn(async () => undefined),
+}));
+
+// The database half of the kit check (its own suite, `kit-use.integration.test.ts`).
+vi.mock("@/modules/brand-kits/lib/kit-use", () => ({ lockBrandKitForUse: vi.fn(async () => undefined) }));
+
 vi.mock("@/modules/ee/quotas/lib/quotas", () => ({
   getQuotas: vi.fn(),
 }));
@@ -133,6 +156,9 @@ vi.mock("@formbricks/database", () => ({
     },
     organization: {
       findFirst: vi.fn(),
+    },
+    workspace: {
+      findUnique: vi.fn(),
     },
     // Added for the Embedded Data reconcile the copy runs (ENG-1978). `findMany` is ENG-3228: a
     // cross-workspace copy looks the source's shared fields up in the target's library before it
@@ -200,6 +226,13 @@ const resetMocks = () => {
   vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([]);
   vi.mocked(prisma.embeddedData.create).mockResolvedValue({ id: "ed_1" } as never);
   vi.mocked(prisma.surveyEmbeddedData.create).mockResolvedValue({} as never);
+  vi.mocked(assertCanUseBrandKit).mockReset();
+  vi.mocked(assertCanUseBrandKit).mockResolvedValue(undefined);
+  // The target workspace's name and Workspace default kit, as `resolveCopiedBrandKit` selects them.
+  vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    name: "Sweden",
+    defaultBrandKit: { id: "kit_electrolux", name: "Electrolux" },
+  } as never);
 };
 
 const makePrismaKnownError = () =>
@@ -243,21 +276,37 @@ describe("getSurveyCount", () => {
   });
 });
 
+const mockSourceBlocks: TSurveyBlock[] = [
+  {
+    id: "block1",
+    name: "Block 1",
+    elements: [
+      {
+        id: "q1",
+        type: TSurveyElementTypeEnum.OpenText,
+        headline: { default: "Question 1" },
+        required: true,
+        inputType: "text",
+        charLimit: { enabled: false },
+      },
+    ],
+  },
+];
+
 const mockExistingSurveyDetails = {
   name: "Original Survey",
   // A legacy survey type the database can still hold
   type: "web" as unknown as TSurvey["type"],
   languages: [{ default: true, enabled: true, language: { code: "en", alias: "English" } }],
-  welcomeCard: { enabled: true, headline: { default: "Welcome!" } },
-  blocks: [
-    {
-      id: "block1",
-      name: "Block 1",
-      elements: [{ id: "q1", type: "openText", headline: { default: "Question 1" } }],
-    },
-  ],
+  welcomeCard: {
+    enabled: true,
+    headline: { default: "Welcome!" },
+    timeToFinish: false,
+    showResponseCount: false,
+  },
+  blocks: mockSourceBlocks,
   questions: [],
-  endings: [{ type: "default", headline: { default: "Thanks!" } }],
+  endings: [{ id: "ending1", type: "endScreen" as const, headline: { default: "Thanks!" } }],
   // ENG-3228: the copy plans its Embedded Data off the source's ROWS, so this relation is what
   // decides which fields the duplicate gets and who owns each one — since ENG-2404 it is all there is.
   embeddedDataLinks: [
@@ -287,9 +336,10 @@ const mockExistingSurveyDetails = {
     },
   ],
   surveyClosedMessage: { enabled: false },
-  singleUse: { enabled: false },
+  singleUse: { enabled: false, isEncrypted: false },
   workspaceOverwrites: null,
-  styling: { theme: {} },
+  styling: { brandColor: { light: "#64748b" } },
+  brandKit: { id: "kit_source", name: "Source kit" },
   segment: null,
   followUps: [{ name: "Follow Up 1", trigger: {}, action: {} }],
   displayOption: "respondMultiple" as const,
@@ -461,6 +511,39 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(second.code).toBe("q1");
   });
 
+  test("leaves the source's earlier texts behind, as the copy has no answers yet (ADR 0069)", async () => {
+    mockSourceSurvey({
+      blocks: [
+        {
+          id: "block1",
+          name: "Block 1",
+          elements: [
+            {
+              id: "a",
+              type: "multipleChoiceSingle",
+              code: "fruit",
+              headline: { default: "Fruit?" },
+              choices: [
+                { id: "c1", code: "1", label: { default: "Apple" }, earlierLabels: { default: ["Pear"] } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, sourceWorkspaceId, userId);
+
+    const { data } = vi.mocked(prisma.survey.create).mock.calls[0][0] as unknown as {
+      data: { blocks: { elements: { choices: Record<string, unknown>[] }[] }[] };
+    };
+    expect(data.blocks[0].elements[0].choices[0]).toEqual({
+      id: "c1",
+      code: "1",
+      label: { default: "Apple" },
+    });
+  });
+
   test("carries the source survey's behaviour and security settings onto the copy", async () => {
     const configuredSettings = {
       pin: "1234",
@@ -571,6 +654,69 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(prisma.survey.create).toHaveBeenCalled();
   });
 
+  describe("brand kit (ENG-7664)", () => {
+    test("keeps the source's kit when it is available in the target workspace", async () => {
+      mockSourceSurvey({ brandKit: { id: "kit_aeg", name: "AEG" } });
+
+      const result = await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+      expect(assertCanUseBrandKit).toHaveBeenCalledWith({
+        actor: { type: "user", id: userId },
+        brandKitId: "kit_aeg",
+        workspaceId: targetWorkspaceId,
+      });
+      const { data } = vi.mocked(prisma.survey.create).mock.calls[0][0];
+      expect(data.brandKit).toEqual({ connect: { id: "kit_aeg" } });
+      expect(result).not.toHaveProperty("brandKitNotice");
+    });
+
+    test("gives the copy the target's Workspace default kit, and says so, when the kit is not available there", async () => {
+      mockSourceSurvey({
+        brandKit: { id: "kit_aeg", name: "AEG" },
+        styling: { brandColor: { light: "#f00" } },
+      });
+      vi.mocked(assertCanUseBrandKit).mockRejectedValueOnce(
+        new AuthorizationError("Brand kit is not available in this workspace")
+      );
+
+      const result = await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+      const { data } = vi.mocked(prisma.survey.create).mock.calls[0][0];
+      expect(data.brandKit).toEqual({ connect: { id: "kit_electrolux" } });
+      // Survey-level styling is copied as-is, whichever kit the copy gets.
+      expect(data.styling).toEqual({ brandColor: { light: "#f00" } });
+      expect(result).toMatchObject({
+        brandKitNotice: { kitName: "AEG", workspaceName: "Sweden", fallbackKitName: "Electrolux" },
+      });
+    });
+
+    test("re-checks the kit it connects inside the copy's transaction, and a refusal there fails the copy", async () => {
+      mockSourceSurvey({ brandKit: { id: "kit_aeg", name: "AEG" } });
+      vi.mocked(lockBrandKitForUse).mockRejectedValueOnce(
+        new BrandKitNotUsableError("not_available", "kit_aeg")
+      );
+
+      await expect(
+        copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+      ).rejects.toBeInstanceOf(BrandKitNotUsableError);
+      expect(lockBrandKitForUse).toHaveBeenCalledWith(expect.anything(), {
+        brandKitId: "kit_aeg",
+        workspaceId: targetWorkspaceId,
+      });
+      expect(prisma.survey.create).not.toHaveBeenCalled();
+    });
+
+    test("a failed availability check other than a refusal fails the copy", async () => {
+      mockSourceSurvey({ brandKit: { id: "kit_aeg", name: "AEG" } });
+      vi.mocked(assertCanUseBrandKit).mockRejectedValueOnce(new Error("SpiceDB unreachable"));
+
+      await expect(
+        copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+      ).rejects.toThrow("SpiceDB unreachable");
+      expect(prisma.survey.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe("custom CSS (ENG-2949)", () => {
     const sourceCss = {
       light: { source: ".a{}", compiled: "@layer fb-survey{.a}" },
@@ -657,6 +803,7 @@ describe("copySurveyToOtherWorkspace", () => {
       // Lifecycle: every copy starts as an unpublished, unarchived draft with its own link.
       "status",
       "archivedAt",
+      "purgingAt",
       "slug",
       "publishOn",
       "closeOn",
@@ -669,6 +816,8 @@ describe("copySurveyToOtherWorkspace", () => {
       "visibilityPending",
       "visibilityChangedAt",
       "visibilityChangedById",
+      // Not reset: the copy connects a kit it can use through the `brandKit` relation (ENG-7664).
+      "brandKitId",
     ]);
 
     await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, sourceWorkspaceId, userId);
@@ -919,11 +1068,62 @@ describe("copySurveyToOtherWorkspace", () => {
               isPrivate: true,
               filters: surveyWithPrivateSegment.segment.filters,
               workspace: { connect: { id: targetWorkspaceId } },
+              directory: { connect: { id: `dir_${targetWorkspaceId}` } },
             },
           },
         }),
       })
     );
+  });
+
+  test("refuses a copy whose private segment would nest another survey's private segment (ENG-7269)", async () => {
+    const surveyWithPrivateSegment = {
+      ...mockExistingSurveyDetails,
+      segment: { id: "seg_private", isPrivate: true, filters: [{ type: "user", value: "test" }] },
+    };
+    vi.mocked(prisma.survey.findUnique, { partial: true, deep: true }).mockResolvedValue(
+      surveyWithPrivateSegment
+    );
+    targetingMocks.assertNoAddedPrivateSegmentReferences.mockRejectedValueOnce(
+      new InvalidInputError("A segment filter can't use a survey's own targeting segment")
+    );
+
+    await expect(
+      copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+    ).rejects.toThrow(InvalidInputError);
+    expect(targetingMocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
+      surveyWithPrivateSegment.segment.filters,
+      [],
+      targetWorkspaceId,
+      `dir_${targetWorkspaceId}`
+    );
+    expect(prisma.survey.create).not.toHaveBeenCalled();
+  });
+
+  test("refuses a cross-workspace copy whose shared segment nests a private segment there (ENG-7269)", async () => {
+    const surveyWithPublicSegment = {
+      ...mockExistingSurveyDetails,
+      segment: { id: "seg_public", title: "Public Segment", isPrivate: false, filters: [{ id: "nests" }] },
+    };
+    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue(surveyWithPublicSegment);
+    vi.mocked(doesWorkspaceExist).mockResolvedValue(sourceWorkspaceId);
+    vi.mocked(getWorkspaceWithLanguages)
+      .mockResolvedValueOnce(mockSourceWorkspace)
+      .mockResolvedValueOnce(mockTargetWorkspace);
+    targetingMocks.assertNoAddedPrivateSegmentReferences.mockRejectedValueOnce(
+      new InvalidInputError("A segment filter can't use a survey's own targeting segment")
+    );
+
+    await expect(
+      copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+    ).rejects.toThrow(InvalidInputError);
+    expect(targetingMocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
+      surveyWithPublicSegment.segment.filters,
+      [],
+      targetWorkspaceId,
+      `dir_${targetWorkspaceId}`
+    );
+    expect(prisma.survey.create).not.toHaveBeenCalled();
   });
 
   test("should handle public segment: connect if same workspace, create new if different workspace (no existing in target)", async () => {
@@ -966,6 +1166,13 @@ describe("copySurveyToOtherWorkspace", () => {
 
     // Case 2: Different workspace, segment with same title does not exist in target
     await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+    // ENG-7269: the copied tree is new in the target workspace, so its references are checked there.
+    expect(targetingMocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
+      surveyWithPublicSegment.segment.filters,
+      [],
+      targetWorkspaceId,
+      `dir_${targetWorkspaceId}`
+    );
     expect(prisma.survey.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -975,6 +1182,7 @@ describe("copySurveyToOtherWorkspace", () => {
               isPrivate: false,
               filters: [],
               workspace: { connect: { id: targetWorkspaceId } },
+              directory: { connect: { id: `dir_${targetWorkspaceId}` } },
             },
           },
         }),
@@ -1008,6 +1216,10 @@ describe("copySurveyToOtherWorkspace", () => {
     const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(1234567890);
 
     await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+    // Titles are unique per directory, so the clash is looked for in the target's directory.
+    expect(prisma.segment.findFirst).toHaveBeenCalledWith({
+      where: { title: "Public Segment", isPrivate: false, directoryId: `dir_${targetWorkspaceId}` },
+    });
     expect(prisma.survey.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -1017,12 +1229,105 @@ describe("copySurveyToOtherWorkspace", () => {
               isPrivate: false,
               filters: [],
               workspace: { connect: { id: targetWorkspaceId } },
+              directory: { connect: { id: `dir_${targetWorkspaceId}` } },
             },
           },
         }),
       })
     );
     dateNowSpy.mockRestore();
+  });
+
+  test("renames a public segment whose title is the id of a survey of the target (ENG-7561)", async () => {
+    const surveyWithPublicSegment = {
+      ...mockExistingSurveyDetails,
+      segment: { id: "seg_public", title: "Public Segment", isPrivate: false, filters: [] },
+    };
+    resetMocks();
+    vi.mocked(createId).mockReturnValue("new_cuid2_id");
+    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue(surveyWithPublicSegment);
+    vi.mocked(doesWorkspaceExist).mockResolvedValue(sourceWorkspaceId);
+    vi.mocked(getWorkspaceWithLanguages)
+      .mockResolvedValueOnce(mockSourceWorkspace)
+      .mockResolvedValueOnce(mockTargetWorkspace);
+    vi.mocked(prisma.survey.create, { partial: true, deep: true }).mockResolvedValue(mockNewSurveyResult);
+    // No segment of that title in the target, but a survey of the target has the title as its id: its save
+    // would take the copy for its own private segment.
+    vi.mocked(prisma.segment.findFirst, { partial: true, deep: true }).mockResolvedValue(null);
+    vi.mocked(prisma.survey.findFirst, { partial: true, deep: true }).mockResolvedValue({
+      id: "Public Segment",
+    });
+    vi.mocked(prisma.actionClass.findMany).mockResolvedValue([]);
+    vi.mocked(getQuotas).mockResolvedValue([]);
+    vi.mocked(getIsQuotasEnabled).mockResolvedValue(true);
+    vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
+      billing: {},
+      id: "org_123",
+    } as Awaited<ReturnType<typeof getOrganizationByWorkspaceId>>);
+    const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(1234567890);
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+    expect(prisma.survey.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "Public Segment",
+        workspace: { organization: { contactDirectories: { some: { id: `dir_${targetWorkspaceId}` } } } },
+      },
+      select: { id: true },
+    });
+    expect(prisma.survey.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          segment: {
+            create: {
+              title: `Public Segment-1234567890`,
+              isPrivate: false,
+              filters: [],
+              workspace: { connect: { id: targetWorkspaceId } },
+              directory: { connect: { id: `dir_${targetWorkspaceId}` } },
+            },
+          },
+        }),
+      })
+    );
+    dateNowSpy.mockRestore();
+  });
+
+  // Decision 24: a workspace on the segment's directory shares it, so the copy uses the segment itself.
+  test("should connect a public segment when the target workspace is on its directory", async () => {
+    const surveyWithPublicSegment = {
+      ...mockExistingSurveyDetails,
+      segment: {
+        id: "seg_public",
+        title: "Public Segment",
+        isPrivate: false,
+        filters: [],
+        directoryId: `dir_${targetWorkspaceId}`,
+      },
+    };
+    resetMocks();
+    vi.mocked(createId).mockReturnValue("new_cuid2_id");
+    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue(surveyWithPublicSegment);
+    vi.mocked(doesWorkspaceExist).mockResolvedValue(sourceWorkspaceId);
+    vi.mocked(getWorkspaceWithLanguages)
+      .mockResolvedValueOnce(mockSourceWorkspace)
+      .mockResolvedValueOnce(mockTargetWorkspace);
+    vi.mocked(prisma.survey.create, { partial: true }).mockResolvedValue(mockNewSurveyResult);
+    vi.mocked(prisma.actionClass.findMany).mockResolvedValue([]);
+    vi.mocked(getQuotas).mockResolvedValue([]);
+    vi.mocked(getIsQuotasEnabled).mockResolvedValue(true);
+    vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
+      billing: {},
+      id: "org_123",
+    } as Awaited<ReturnType<typeof getOrganizationByWorkspaceId>>);
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+    expect(prisma.survey.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ segment: { connect: { id: "seg_public" } } }),
+      })
+    );
+    expect(prisma.segment.findFirst).not.toHaveBeenCalled();
   });
 
   test("should throw ResourceNotFoundError if source workspace not found", async () => {
@@ -1100,6 +1405,30 @@ describe("copySurveyToOtherWorkspace", () => {
         }),
       })
     );
+  });
+
+  test("creates a copy without inline triggers with an explicit SQL NULL (Prisma.DbNull)", async () => {
+    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue({
+      ...mockExistingSurveyDetails,
+      inlineTriggers: null,
+    });
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+    const data = vi.mocked(prisma.survey.create).mock.calls[0][0].data;
+    expect(data.inlineTriggers).toBe(Prisma.DbNull);
+  });
+
+  test("refuses a copy whose blocks carry invalid media, before writing anything", async () => {
+    vi.mocked(checkForInvalidMediaInBlocks).mockReturnValueOnce({
+      ok: false,
+      error: new InvalidInputError("Invalid image URL in block1"),
+    });
+
+    await expect(
+      copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+    ).rejects.toThrow(new InvalidInputError("Invalid image URL in block1"));
+    expect(prisma.survey.create).not.toHaveBeenCalled();
   });
 
   test("should copy recontact options (displayOption, recontactDays, displayLimit)", async () => {

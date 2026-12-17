@@ -2,6 +2,8 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { deleteHubTenantData } from "@/modules/hub/service";
+import { isHubNotConfigured } from "@/modules/hub/utils";
 import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
 import { deleteSurveyUploadFolder } from "@/modules/storage/service";
 import {
@@ -24,8 +26,10 @@ type TClaimedCleanup = {
   id: string;
   kind: string;
   organizationId: string;
-  workspaceId: string;
-  surveyId: string;
+  /** Null only for `hubTenant` (the table's CHECK). */
+  workspaceId: string | null;
+  /** Null only for `hubTenant` (the table's CHECK). */
+  surveyId: string | null;
   tenantIds: string[];
   responseIds: string[];
   fileKeys: string[];
@@ -33,6 +37,9 @@ type TClaimedCleanup = {
   /** The lease this drain holds, as written to `nextAttemptAt`; the fence for finishing the row. */
   leaseUntil: Date;
 };
+
+/** A claimed row of a kind that is scoped to one workspace and survey: every kind but `hubTenant`. */
+type TScopedCleanup = TClaimedCleanup & { workspaceId: string; surveyId: string };
 
 type TCleanupOutcome =
   | { status: "done" }
@@ -74,7 +81,7 @@ const surveyExists = async (surveyId: string): Promise<boolean> =>
  * deletes broadly re-checks that its data is really gone first: removing a live survey's upload folder or
  * Hub records would be unrecoverable, so a row that names a live survey or response waits instead.
  */
-const getStillExistsError = async (row: TClaimedCleanup): Promise<string | null> => {
+const getStillExistsError = async (row: TScopedCleanup): Promise<string | null> => {
   if (row.kind === "hubResponses") {
     const live = await prisma.response.findFirst({
       where: { id: { in: row.responseIds } },
@@ -120,7 +127,31 @@ const reconcileOutcomeRows = async (
   }
 };
 
-const processCleanup = async (row: TClaimedCleanup, hubBudget: THubCallBudget): Promise<TCleanupOutcome> => {
+/**
+ * Purge a deleted organisation's Hub tenant whole (ENG-7614): its records, embeddings, taxonomy, webhooks and
+ * settings. One Hub call, idempotent on the Hub side, so a retry after a timeout or a purge already running
+ * is safe. No existence check: the organisation, and with it every workspace, survey and response, is gone.
+ */
+const purgeHubTenant = async (row: TClaimedCleanup, hubBudget: THubCallBudget): Promise<TCleanupOutcome> => {
+  // Exactly one tenant (the table's CHECK); anything else is never sent to the Hub.
+  if (row.tenantIds.length !== 1) return { status: "failed", error: "invalidRow" };
+  hubBudget.remaining -= 1;
+  const { error } = await deleteHubTenantData(row.tenantIds[0]);
+  if (!error) return { status: "done" };
+  return {
+    status: "failed",
+    error: isHubNotConfigured(error) ? "hubNotConfigured" : `hubTenant:${error.status}`,
+  };
+};
+
+const processScopedCleanup = async (
+  claimed: TClaimedCleanup,
+  hubBudget: THubCallBudget
+): Promise<TCleanupOutcome> => {
+  const { workspaceId, surveyId } = claimed;
+  // Set for every kind but `hubTenant` (the table's CHECK): a row without them would widen a delete.
+  if (!workspaceId || !surveyId) return { status: "failed", error: "invalidRow" };
+  const row: TScopedCleanup = { ...claimed, workspaceId, surveyId };
   switch (row.kind) {
     case "hubSurvey":
     case "hubResponses": {
@@ -153,6 +184,11 @@ const processCleanup = async (row: TClaimedCleanup, hubBudget: THubCallBudget): 
     default:
       return { status: "failed", error: "unknownKind" };
   }
+};
+
+const processCleanup = async (row: TClaimedCleanup, hubBudget: THubCallBudget): Promise<TCleanupOutcome> => {
+  if (row.kind === "hubTenant") return purgeHubTenant(row, hubBudget);
+  return processScopedCleanup(row, hubBudget);
 };
 
 /** The row as this drain claimed it: matches nothing once another drain has claimed it since. */

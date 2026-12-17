@@ -13,6 +13,7 @@ import {
   projectReservedValues,
 } from "@formbricks/types/embedded-data-resolver";
 import {
+  MAX_RESPONSE_TTC,
   TResponse,
   TResponseDataValue,
   TResponseHiddenFieldsFilter,
@@ -22,12 +23,20 @@ import {
   TSurveyMetaFieldFilter,
 } from "@formbricks/types/responses";
 import { formatFieldNameToTitleCase } from "@formbricks/types/safe-identifier";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { earlierTextsIn } from "@formbricks/types/surveys/earlier-labels";
 import {
   TSurveyElement,
   TSurveyMultipleChoiceElement,
   TSurveyPictureSelectionElement,
   TSurveyRankingElement,
 } from "@formbricks/types/surveys/elements";
+import {
+  findByLocalizedLabel,
+  getLabelInLanguage,
+  getOwnLabelInLanguage,
+  matrixRowKeysOf,
+} from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLanguageCode, getLocalizedValue } from "@/lib/i18n/utils";
@@ -52,15 +61,15 @@ export const extractChoiceIdsFromResponse = (
   language: string = "default"
 ): string[] => {
   if (
-    element.type !== "multipleChoiceMulti" &&
-    element.type !== "multipleChoiceSingle" &&
-    element.type !== "ranking" &&
-    element.type !== "pictureSelection"
+    element.type !== TSurveyElementTypeEnum.MultipleChoiceMulti &&
+    element.type !== TSurveyElementTypeEnum.MultipleChoiceSingle &&
+    element.type !== TSurveyElementTypeEnum.Ranking &&
+    element.type !== TSurveyElementTypeEnum.PictureSelection
   ) {
     return [];
   }
 
-  const isPictureSelection = element.type === "pictureSelection";
+  const isPictureSelection = element.type === TSurveyElementTypeEnum.PictureSelection;
 
   if (!responseValue) {
     return [];
@@ -80,18 +89,9 @@ export const extractChoiceIdsFromResponse = (
 
   const defaultLanguage = language ?? "default";
 
-  // Helper function to find choice by label - eliminates duplication
-  const findChoiceByLabel = (choiceLabel: string): string | null => {
-    const targetChoice = element.choices.find((c) => {
-      // Try exact language match first
-      if (c.label[defaultLanguage] === choiceLabel) {
-        return true;
-      }
-      // Fall back to checking all language values
-      return Object.values(c.label).includes(choiceLabel);
-    });
-    return targetChoice?.id || "other";
-  };
+  // The response language first, then any language, each before the options' earlier texts (ADR 0069).
+  const findChoiceByLabel = (choiceLabel: string): string =>
+    findByLocalizedLabel(element.choices, choiceLabel, defaultLanguage)?.id ?? "other";
 
   if (Array.isArray(responseValue)) {
     // Multiple choice case - response is an array of selected choice labels
@@ -114,22 +114,56 @@ export const getChoiceIdByValue = (
   element: TSurveyMultipleChoiceElement | TSurveyRankingElement | TSurveyPictureSelectionElement,
   language: string = "default"
 ) => {
-  if (element.type === "pictureSelection") {
+  if (element.type === TSurveyElementTypeEnum.PictureSelection) {
     return element.choices.find((choice) => choice.imageUrl === value)?.id ?? "other";
   }
 
-  // Response language first, then the default label (stored when a choice has no translation).
-  // No cross-language fallback: free text that happens to equal another language's label stays "other".
+  // The response language first: each choice's own text in it, then the default text an untranslated
+  // choice shows there, then its earlier texts in it (ADR 0069). Only then the default language's texts and
+  // earlier texts, so another choice's default text cannot take an answer given in the response language.
+  // No other cross-language fallback: free text that happens to equal another language's label stays
+  // "other".
   const match =
-    element.choices.find((choice) => choice.label[language] === value) ??
-    element.choices.find((choice) => choice.label.default === value);
+    element.choices.find((choice) => getOwnLabelInLanguage(choice.label, language) === value) ??
+    element.choices.find((choice) => getLabelInLanguage(choice.label, language) === value) ??
+    element.choices.find((choice) => earlierTextsIn(choice.earlierLabels, language).includes(value)) ??
+    element.choices.find((choice) => choice.label.default === value) ??
+    element.choices.find((choice) => earlierTextsIn(choice.earlierLabels, "default").includes(value));
 
   return match?.id ?? "other";
 };
 
+/**
+ * The ttc bucket the server owns. A caller-supplied `_total` is dropped rather than trusted: it is
+ * derived, so honouring one would let a caller disagree with the sum of its own buckets, and
+ * `calculateTtcTotal` would then add it into the total a second time.
+ */
+export const TTC_TOTAL_KEY = "_total";
+
+/**
+ * Clamp each per-element time-to-complete into `[0, MAX_RESPONSE_TTC]` and drop any `_total`.
+ *
+ * Clamp rather than reject: `ttc` is client telemetry, and one absurd bucket from a laptop that slept
+ * mid-survey should not cost a caller the whole response. Callers keep non-finite numbers out: the
+ * request schemas' `z.number()` rejects NaN and Infinity, and stored-ttc callers filter with
+ * `Number.isFinite` first.
+ */
+export const clampTtcBuckets = (ttc: Readonly<Record<string, number>>): TResponseTtc => {
+  // Null-prototype: the keys are element ids, which the survey author chooses, so `__proto__` is a
+  // legal one. On a plain `{}` it hits `Object.prototype`'s setter and the bucket vanishes silently.
+  const clamped = Object.create(null) as TResponseTtc;
+
+  for (const [key, value] of Object.entries(ttc)) {
+    if (key === TTC_TOTAL_KEY) continue;
+    clamped[key] = Math.min(Math.max(value, 0), MAX_RESPONSE_TTC);
+  }
+
+  return clamped;
+};
+
 export const calculateTtcTotal = (ttc: TResponseTtc) => {
   const result = { ...ttc };
-  result._total = Object.values(result).reduce((acc: number, val: number) => acc + val, 0);
+  result[TTC_TOTAL_KEY] = Object.values(result).reduce((acc: number, val: number) => acc + val, 0);
 
   return result;
 };
@@ -235,6 +269,20 @@ const addBoundedValue = (values: Record<string, Set<string>>, key: string, value
 };
 
 /**
+ * Reserved filter entries the filter offers as typed text and "is set" only, with no list of observed
+ * values: the survey invite's ID (ADR 0079) is different on every response, so its options would be fifty
+ * random IDs, and "has an invite ID" is what the filter is for. It is also the one string entry that is
+ * not a `meta` path, which the distinct-value queries read.
+ */
+const RESERVED_FILTER_ENTRIES_WITHOUT_OBSERVED_VALUES: ReadonlySet<string> = new Set(["inviteId"]);
+
+/** The reserved filter entries that offer a list of observed values: string-typed, read from `meta`. */
+export const getReservedFilterValueEntries = (survey: TSurvey): TReservedFieldCatalogEntry[] =>
+  getReservedFilterEntries(survey).filter(
+    (entry) => entry.dataType === "string" && !RESERVED_FILTER_ENTRIES_WITHOUT_OBSERVED_VALUES.has(entry.name)
+  );
+
+/**
  * Observed values for the string-typed reserved filter fields, through the shared projection — so
  * `redactQuery` entries (url, pageReferrer) never leak query strings into the filter dropdown.
  * Number-typed entries are skipped: they get a numeric input, not an options list.
@@ -243,7 +291,7 @@ export const getResponseReservedFilterValues = (
   survey: TSurvey,
   responses: TEmbeddedValueResponse[]
 ): TSurveyMetaFieldFilter => {
-  const entries = getReservedFilterEntries(survey).filter((entry) => entry.dataType === "string");
+  const entries = getReservedFilterValueEntries(survey);
   const values: Record<string, Set<string>> = {};
 
   responses.forEach((response) => {
@@ -285,14 +333,14 @@ const exportElementHeadlines = (survey: TSurvey): string[][] => {
 
   return modifiedElements.map((element, idx) => {
     const headline = getTextContent(getLocalizedValue(element.headline, "default")) ?? element.id;
-    if (element.type === "matrix") {
+    if (element.type === TSurveyElementTypeEnum.Matrix) {
       return element.rows.map((row) => {
         return `${idx + 1}. ${headline} - ${getTextContent(getLocalizedValue(row.label, "default"))}`;
       });
     } else if (
-      element.type === "multipleChoiceMulti" ||
-      element.type === "multipleChoiceSingle" ||
-      element.type === "ranking"
+      element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
+      element.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+      element.type === TSurveyElementTypeEnum.Ranking
     ) {
       return [`${idx + 1}. ${headline}`, `${idx + 1}. ${headline} - Option ID`];
     } else {
@@ -381,10 +429,6 @@ export const extractSurveyDetails = (survey: TSurvey, responses: TResponse[]) =>
 const newExportRow = (fixedColumns: Record<string, string | number>): Record<string, string | number> =>
   Object.assign(Object.create(null) as Record<string, string | number>, fixedColumns);
 
-/** The first of `keys` that `answers` holds a value under. */
-const findAnsweredKey = (keys: string[], answers: Record<string, string>) =>
-  keys.find((key) => key && answers[key] !== undefined);
-
 export const getResponsesJson = (
   survey: TSurvey,
   responses: TResponseWithQuotas[],
@@ -411,14 +455,14 @@ export const getResponsesJson = (
         Timestamp: getFormattedDateTimeString(response.createdAt, timeZone),
         Finished: response.finished ? "Yes" : "No",
         "Survey ID": response.surveyId,
-        "Formbricks ID (internal)": response.contact?.id || "",
-        "User ID": response.contact?.userId || "",
+        "Formbricks ID (internal)": response.contact?.id ?? "",
+        "User ID": response.contact?.userId ?? "",
         Tags: response.tags.map((tag) => tag.name).join(", "),
       })
     );
 
     if (isQuotasAllowed) {
-      jsonData[idx]["Quotas"] = response.quotas?.map((quota) => quota.name).join(", ") || "";
+      jsonData[idx]["Quotas"] = response.quotas?.map((quota) => quota.name).join(", ") ?? "";
     }
 
     // Reserved fields, through the same projection recall/logic read (coercion to the declared
@@ -436,32 +480,32 @@ export const getResponsesJson = (
       const element = elements[elementIndex];
       const answer = response.data[element.id];
 
-      if (element.type === "matrix") {
+      if (element.type === TSurveyElementTypeEnum.Matrix) {
         // For matrix elements, we need to handle each row separately. The answer is keyed by the row
         // label in the respondent's language (as the summary reads it); the default-language label is
         // the fallback, which is what answers given in the default language are stored under.
         const responseLanguageCode = getLanguageCode(survey.languages, response.language);
+        // Each key is the one row's it names, earlier texts included (ADR 0069).
+        const rowAnswers = (answer ?? {}) as Record<string, string>;
+        const rowKeys = matrixRowKeysOf(element.rows, rowAnswers, responseLanguageCode);
         elementHeadline.forEach((headline, index) => {
           if (answer) {
             const row = element.rows[index];
-            const rowAnswers = answer as Record<string, string>;
-            const rowKeys = row
-              ? [getLocalizedValue(row.label, responseLanguageCode), row.label.default]
-              : [];
-            const rowKey = findAnsweredKey(rowKeys, rowAnswers);
+            const rowKey = row ? rowKeys.get(row) : undefined;
             jsonData[idx][headline] = rowKey ? rowAnswers[rowKey] : "";
           }
         });
       } else if (
-        element.type === "multipleChoiceMulti" ||
-        element.type === "multipleChoiceSingle" ||
-        element.type === "ranking"
+        element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
+        element.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+        element.type === TSurveyElementTypeEnum.Ranking
       ) {
         // Set the main response value
         jsonData[idx][elementHeadline[0]] = processResponseData(answer);
 
         // Set the option IDs using the reusable function
         if (elementHeadline[1]) {
+          // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language reads as the default
           const choiceIds = extractChoiceIdsFromResponse(answer, element, response.language || "default");
           jsonData[idx][elementHeadline[1]] = choiceIds.join(", ");
         }
@@ -480,7 +524,7 @@ export const getResponsesJson = (
     });
 
     userAttributes.forEach((attribute) => {
-      jsonData[idx][`person.${attribute}`] = response.contactAttributes?.[attribute] || "";
+      jsonData[idx][`person.${attribute}`] = response.contactAttributes?.[attribute] ?? "";
     });
 
     // Hidden fields, keyed by the same labels `extractSurveyDetails` put in the header row — derived
@@ -517,9 +561,9 @@ export const getResponseContactAttributes = (
   responses.forEach((response) => {
     Object.keys(response.contactAttributes ?? {}).forEach((key) => {
       if (response.contactAttributes && attributes[key]) {
-        attributes[key].push(response.contactAttributes[key].toString());
+        attributes[key].push(response.contactAttributes[key]);
       } else if (response.contactAttributes) {
-        attributes[key] = [response.contactAttributes[key].toString()];
+        attributes[key] = [response.contactAttributes[key]];
       }
     });
   });

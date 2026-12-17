@@ -47,7 +47,7 @@ vi.mock("@/lib/appearance", () => ({ setAppearance: vi.fn() }));
 
 const { renderSurvey, setNonce } = await import("./index");
 const { applyCustomCss, releaseCustomCss, syncCustomCssNonce } = await import("@/lib/custom-css");
-const { setStyleNonce } = await import("@/lib/styles");
+const { setStyleNonce, addCustomThemeToDom } = await import("@/lib/styles");
 
 const COMPILED: TRendererCustomCss = {
   workspace: { light: "@layer fb-workspace { #fbjs { color: red !important } }" },
@@ -97,6 +97,29 @@ describe("renderSurvey custom CSS", () => {
 
     // Called — so stale CSS from an earlier survey is cleared — but with nothing to apply.
     expect(applyCustomCss).toHaveBeenCalledWith(undefined);
+  });
+
+  test("applies the survey's brandKitCustomCss in place of the workspace CSS the host passed", () => {
+    document.body.innerHTML = '<div id="survey-container"></div>';
+    const kitCss = { light: "@layer fb-workspace { #fbjs { color: green !important } }" };
+
+    renderInline({
+      customCss: COMPILED,
+      survey: { id: "survey-1", type: "app", languages: [], brandKitCustomCss: kitCss },
+    } as unknown as Partial<SurveyContainerProps>);
+
+    expect(applyCustomCss).toHaveBeenCalledWith({ workspace: kitCss, survey: COMPILED.survey });
+  });
+
+  test("themes the survey with its resolvedStyling instead of the styling the host passed", () => {
+    document.body.innerHTML = '<div id="survey-container"></div>';
+    const resolvedStyling = { brandColor: { light: "#00ff00" } };
+
+    renderInline({
+      survey: { id: "survey-1", type: "app", languages: [], resolvedStyling },
+    } as unknown as Partial<SurveyContainerProps>);
+
+    expect(addCustomThemeToDom).toHaveBeenCalledWith(expect.objectContaining({ styling: resolvedStyling }));
   });
 
   test("the host's late CSP nonce reaches the custom CSS elements too", () => {

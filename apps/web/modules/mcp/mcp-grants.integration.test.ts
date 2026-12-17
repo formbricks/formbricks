@@ -146,7 +146,7 @@ const renameSurvey = (accessToken: string, setup: TSetup) =>
   callMcpTool({ accessToken }, "patch_survey", { surveyId: setup.surveyId, data: { name: "Renamed" } });
 
 const archiveSurvey = (accessToken: string, setup: TSetup) =>
-  callMcpTool({ accessToken }, "archive_survey", { surveyId: setup.surveyId });
+  callMcpTool({ accessToken }, "archive_survey", { surveyId: setup.surveyId, confirm: true });
 
 const restoreSurvey = (accessToken: string, setup: TSetup) =>
   callMcpTool({ accessToken }, "restore_survey", { surveyId: setup.surveyId });
@@ -194,12 +194,13 @@ describe("a connection's grant", () => {
         surveys: "read",
         creatives: "read",
         surveyStyling: "read",
+        invites: "read",
         responses: "write",
         tags: "write",
       },
     });
     expect(Object.keys(stored?.permissions ?? {}).sort()).toEqual(
-      ["creatives", "responses", "surveyStyling", "surveys", "tags"].sort()
+      ["creatives", "invites", "responses", "surveyStyling", "surveys", "tags"].sort()
     );
     expect(queueAuditEventBackground).toHaveBeenCalledWith(
       expect.objectContaining({

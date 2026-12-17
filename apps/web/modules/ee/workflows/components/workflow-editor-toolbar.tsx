@@ -51,7 +51,8 @@ export const WorkflowEditorToolbar = ({ isReadOnly }: Readonly<{ isReadOnly: boo
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
+              className="text-slate-500"
               aria-label={t("workspace.workflows.undo")}
               disabled={!history.canUndo}
               onClick={history.undo}>
@@ -62,7 +63,8 @@ export const WorkflowEditorToolbar = ({ isReadOnly }: Readonly<{ isReadOnly: boo
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
+              className="text-slate-500"
               aria-label={t("workspace.workflows.redo")}
               disabled={!history.canRedo}
               onClick={history.redo}>

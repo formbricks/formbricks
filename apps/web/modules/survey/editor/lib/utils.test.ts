@@ -9,19 +9,21 @@ import {
   surveyFlowFixture,
 } from "@formbricks/types/surveys/test-fixtures/survey-flow-fixture";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import type { TComboboxGroupedOption, TComboboxOption } from "@/modules/ui/components/input-combo-box";
 import {
   START_LOGIC_USE_INDEX,
+  findHiddenFieldUse,
+  findReservedFieldUse,
+  findVariableUse,
+} from "@/modules/survey/lib/field-use";
+import type { TComboboxGroupedOption, TComboboxOption } from "@/modules/ui/components/input-combo-box";
+import {
   findBlockUsedInLogic,
   findElementUse,
   findElementUsedInLogic,
   findEndingCardUsedInLogic,
-  findHiddenFieldUse,
   findHiddenFieldUsedInLogic,
   findOptionUse,
   findOptionUsedInLogic,
-  findReservedFieldUse,
-  findVariableUse,
   findVariableUsedInLogic,
   getActionObjectiveOptions,
   getActionOperatorOptions,
@@ -32,6 +34,9 @@ import {
   getFormatLeftOperandValue,
   getFormatRightOperandValue,
   getMatchValueProps,
+  getNextPreselectChoiceIds,
+  getPreselectChoiceOptions,
+  getPreselectTargetOptions,
   isComputedBooleanField,
   isComputedDateField,
 } from "./utils";
@@ -271,8 +276,8 @@ describe("getConditionOperatorOptions", () => {
   });
 
   test("a boolean field gets equality only", () => {
-    expect(operatorsFor("is_trial").toSorted()).toStrictEqual(
-      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted()
+    expect(operatorsFor("is_trial").toSorted((a, b) => String(a).localeCompare(String(b)))).toStrictEqual(
+      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted((a: string, b: string) => a.localeCompare(b))
     );
   });
 
@@ -552,8 +557,12 @@ describe("a calculated true/false field (ENG-6973)", () => {
   test("a condition on it compares by True / False, with no free text", () => {
     const variableCondition = condition({ type: "variable", value: "qualified" });
 
-    expect(operatorValues(getConditionOperatorOptions(variableCondition, withBoolean, t)).toSorted()).toEqual(
-      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted()
+    expect(
+      operatorValues(getConditionOperatorOptions(variableCondition, withBoolean, t)).toSorted((a, b) =>
+        String(a).localeCompare(String(b))
+      )
+    ).toEqual(
+      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted((a: string, b: string) => a.localeCompare(b))
     );
     const props = getMatchValueProps(variableCondition, withBoolean, t);
     expect(props.showInput).toBe(false);
@@ -645,6 +654,40 @@ describe("getMatchValueProps for an element operand", () => {
               shuffleOption: "none",
             },
             {
+              id: "q_retired",
+              type: TSurveyElementTypeEnum.MultipleChoiceMulti,
+              headline: { default: "Pick some" },
+              required: false,
+              choices: [
+                { id: "r1", label: { default: "Alpha" } },
+                { id: "r2", label: { default: "Beta" }, hidden: true },
+              ],
+              shuffleOption: "none",
+            },
+            {
+              id: "q_pictures",
+              type: TSurveyElementTypeEnum.PictureSelection,
+              headline: { default: "Pick a picture" },
+              required: false,
+              allowMulti: false,
+              choices: [
+                { id: "p1", imageUrl: "https://example.com/1.png" },
+                { id: "p2", imageUrl: "https://example.com/2.png", hidden: true },
+              ],
+            },
+            {
+              id: "q_grid",
+              type: TSurveyElementTypeEnum.Matrix,
+              headline: { default: "Rate each" },
+              required: false,
+              rows: [{ id: "row1", label: { default: "Speed" } }],
+              columns: [
+                { id: "col1", label: { default: "Good" } },
+                { id: "col2", label: { default: "Bad" }, hidden: true },
+              ],
+              shuffleOption: "none",
+            },
+            {
               id: "q_when",
               type: TSurveyElementTypeEnum.Date,
               headline: { default: "When?" },
@@ -700,6 +743,45 @@ describe("getMatchValueProps for an element operand", () => {
     expect(groupNamed(propsForElement("q_choice").options, "common.choices")?.options).toEqual([
       { label: "Alpha", value: "c1", meta: { type: "static" } },
       { label: "Beta", value: "c2", meta: { type: "static" } },
+    ]);
+  });
+
+  test("a Hidden choice stays in the list, marked Hidden, with its id, order and label (ENG-7035)", () => {
+    // No respondent can pick a Hidden option, so a condition on it looks like any other but matches
+    // nobody. It stays listed, not dropped: a condition saved before the option was hidden still has
+    // to show its value. Only the badge tells it apart; `meta.type` is what gets stored.
+    expect(groupNamed(propsForElement("q_retired").options, "common.choices")?.options).toEqual([
+      { label: "Alpha", value: "r1", meta: { type: "static" } },
+      { label: "Beta", value: "r2", meta: { type: "static", badge: "common.hidden" } },
+    ]);
+  });
+
+  test("unhiding the choice drops the badge and leaves the option as it was", () => {
+    const unhidden = withElements();
+    const retired = unhidden.blocks[0].elements.find((element) => element.id === "q_retired");
+    if (retired?.type !== TSurveyElementTypeEnum.MultipleChoiceMulti) throw new Error("fixture changed");
+    retired.choices[1].hidden = false;
+
+    const props = getMatchValueProps(condition({ type: "element", value: "q_retired" }), unhidden, t);
+    expect(groupNamed(props.options, "common.choices")?.options).toEqual([
+      { label: "Alpha", value: "r1", meta: { type: "static" } },
+      { label: "Beta", value: "r2", meta: { type: "static" } },
+    ]);
+  });
+
+  test("a Hidden picture choice and a Hidden matrix column are marked the same way", () => {
+    // Hidden applies to every item a respondent picks from (ZOptionVisibility), so the other two
+    // static value lists mark it too.
+    const pictures = groupNamed(propsForElement("q_pictures").options, "common.choices")?.options;
+    expect(pictures?.map((option) => [option.value, option.meta])).toEqual([
+      ["p1", { type: "static" }],
+      ["p2", { type: "static", badge: "common.hidden" }],
+    ]);
+
+    const columns = groupNamed(propsForElement("q_grid").options, "common.choices")?.options;
+    expect(columns).toEqual([
+      { label: "Good", value: "0", meta: { type: "static" } },
+      { label: "Bad", value: "1", meta: { type: "static", badge: "common.hidden" } },
     ]);
   });
 });
@@ -820,6 +902,37 @@ describe("removal guards also see show-if (ENG-6931)", () => {
     expect(findElementUsedInLogic(survey, "fav")).toBe(flatIndexOf(survey, "apple_reason"));
   });
 
+  // ENG-7437: removing a question or option a Pre-select answer step fills in would leave it dangling.
+  test("a question and an option a Pre-select answer step targets are reported as used", () => {
+    const preselect = {
+      id: "preselectrule00000000001",
+      conditions: { id: "preselectgroup0000000001", connector: "and" as const, conditions: [] },
+      actions: [
+        {
+          id: "preselectaction000000001",
+          objective: "preselectAnswer" as const,
+          target: "bundle",
+          value: { type: "choices" as const, choiceIds: ["no_bundle"] },
+        },
+      ],
+    };
+    const inBlock = withoutLogic();
+    inBlock.blocks[3].logic = [preselect];
+    const inStart: TSurvey = { ...withoutLogic(), startLogic: [preselect] };
+
+    expect(findElementUsedInLogic(inBlock, "bundle")).toBe(flatIndexOf(inBlock, "concept"));
+    expect(findOptionUsedInLogic(inBlock, "bundle", "no_bundle")).toBe(flatIndexOf(inBlock, "concept"));
+    expect(findOptionUsedInLogic(inBlock, "bundle", "netflix_prime")).toBe(-1);
+    expect(findElementUse(inStart, "bundle")).toEqual({
+      kind: "startLogic",
+      elementIndex: START_LOGIC_USE_INDEX,
+    });
+    expect(findOptionUse(inStart, "bundle", "no_bundle")).toEqual({
+      kind: "startLogic",
+      elementIndex: START_LOGIC_USE_INDEX,
+    });
+  });
+
   test("an option a show-if compares against is reported as used", () => {
     const survey = withoutLogic();
 
@@ -913,16 +1026,52 @@ describe("getActionObjectiveOptions", () => {
     );
   });
 
+  test("Pre-select answer offers the select and free text questions after the rule's block, never Other (ENG-7437)", () => {
+    const after = (scope: number) =>
+      getPreselectTargetOptions(surveyFlowFixture, scope, t).map((option) => option.value);
+
+    // After the Concept block (index 3): the Overall block's questions, then the Profile block's.
+    expect(after(3)).toEqual(["fav", "apple_reason", "bundle", "email", "recommend"]);
+    // Before the first question every block comes later, the first one included.
+    expect(after(-1)[0]).toBe("services");
+    expect(after(-1)).toContain("hours");
+    expect(after(5)).toEqual([]);
+
+    const fav = surveyFlowFixture.blocks[4].elements[0];
+    const withOther = {
+      ...fav,
+      choices: [
+        ...("choices" in fav ? fav.choices : []),
+        { id: "other", label: { default: "Other" }, code: "9" },
+        { id: "retired", label: { default: "Retired" }, code: "8", hidden: true },
+      ],
+    };
+    const offered = getPreselectChoiceOptions(withOther as typeof fav).map((option) => option.value);
+    expect(offered).not.toContain("other");
+    // A hidden (retired) option is never shown, so it is not offered either.
+    expect(offered).not.toContain("retired");
+    expect(getPreselectChoiceOptions(undefined)).toEqual([]);
+  });
+
+  test('a multi select\'s "None of these" is picked alone: it clears the others, and another pick clears it', () => {
+    expect(getNextPreselectChoiceIds(["a", "b"], ["a", "b", "none"])).toEqual(["none"]);
+    expect(getNextPreselectChoiceIds(["none"], ["none", "a"])).toEqual(["a"]);
+    expect(getNextPreselectChoiceIds(["a"], ["a", "b"])).toEqual(["a", "b"]);
+    // Removing a pick changes nothing else.
+    expect(getNextPreselectChoiceIds(["a", "b"], ["b"])).toEqual(["b"]);
+  });
+
   test("lists the rule types in Add logic's order, each with its own icon", () => {
     const options = getActionObjectiveOptions(t);
 
     expect(options.map((option) => [option.value, option.label])).toEqual([
       ["jumpToBlock", "workspace.surveys.edit.flow.jump_to"],
       ["calculate", "workspace.surveys.edit.flow.set_value"],
+      ["preselectAnswer", "workspace.surveys.edit.flow.preselect_answer"],
       ["requireAnswer", "workspace.surveys.edit.require_answer"],
       ["markLowQuality", "workspace.surveys.edit.mark_as_low_quality"],
     ]);
-    expect(new Set(options.map((option) => option.icon)).size).toBe(4);
+    expect(new Set(options.map((option) => option.icon)).size).toBe(5);
     expect(options.every((option) => option.icon)).toBe(true);
   });
 });

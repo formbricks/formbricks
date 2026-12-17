@@ -177,7 +177,7 @@ const RESOURCE_FUNCTION_PATTERN = new RegExp(String.raw`(?:${[...RESOURCE_FUNCTI
 const decodeCssEscapes = (raw: string): string =>
   raw.replaceAll(
     /\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|([^\n]))/g,
-    (_match, hex: string | undefined, char = "") => {
+    (_match, hex: string | undefined, char: string = "") => {
       if (!hex) return char;
       const codePoint = Number.parseInt(hex, 16);
       const isValid = codePoint > 0 && codePoint <= 0x10ffff && (codePoint < 0xd800 || codePoint > 0xdfff);

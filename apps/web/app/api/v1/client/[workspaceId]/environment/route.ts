@@ -1,19 +1,22 @@
+import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import {
+  SDK_PAYLOAD_CACHE_CONTROL,
+  readClientPayload,
+} from "@/app/api/v1/client/[workspaceId]/environment/lib/cached-state";
 import { getWorkspaceState } from "@/app/api/v1/client/[workspaceId]/environment/lib/environmentState";
+import { forOldSdk, readSdkClient } from "@/app/api/v1/client/[workspaceId]/environment/lib/sdk-client";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
-import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 
 export const OPTIONS = async (): Promise<Response> => {
   return responses.successResponse(
     {},
     true,
-    // Cache CORS preflight responses for 1 hour (balanced approach)
-    // Allows for reasonable flexibility while still providing good performance
-    // max-age=3600: 1hr browser cache
-    // s-maxage=3600: 1hr Cloudflare cache
+    // HTTP caching of this OPTIONS response (1 h in the browser and at Cloudflare). Browsers cache
+    // the preflight result itself through Access-Control-Max-Age, which the CORS headers set.
     "public, s-maxage=3600, max-age=3600"
   );
 };
@@ -48,18 +51,16 @@ export const GET = withV1ApiWrapper({
         };
       }
 
-      // Resolve: accepts either an environmentId (old SDK) or a workspaceId (new SDK)
-      const resolved = await resolveClientApiIds(idParam);
-      if (!resolved) {
+      // Accepts either an environmentId (old SDK) or a workspaceId (new SDK). A warm request skips the
+      // workspace lookup (ENG-3703).
+      const found = await readClientPayload(idParam, createCacheKey.workspace.state, getWorkspaceState);
+      if (!found) {
         return {
           response: responses.notFoundResponse("Workspace", idParam),
         };
       }
 
-      const { workspaceId } = resolved;
-
-      // Use optimized environment state fetcher with new caching approach
-      const workspace = await getWorkspaceState(workspaceId);
+      const { workspaceId, payload: workspace } = found;
 
       // Guard against unexpected empty state before destructuring.
       if (!workspace?.data) {
@@ -72,7 +73,12 @@ export const GET = withV1ApiWrapper({
         };
       }
 
-      const { data } = workspace;
+      // The CDN caches this response per full URL, so a request with `?sdk=` never gets an Old SDK's copy
+      // or the other way round. With the 60 s cache below, this line comes about once a minute per URL
+      // behind a CDN, and once a minute per visitor without one: it samples traffic, it doesn't count it.
+      const sdkClient = readSdkClient(new URL(req.url).searchParams);
+      if (sdkClient) logger.info({ workspaceId, ...sdkClient }, "SDK Core environment request");
+      const data = sdkClient ? workspace.data : forOldSdk(workspace.data);
       const now = Date.now();
 
       return {
@@ -85,12 +91,7 @@ export const GET = withV1ApiWrapper({
             serverTime: new Date(now),
           },
           true,
-          // Cache headers aligned with Redis cache TTL (1 minute)
-          // max-age=60: 1min browser cache
-          // s-maxage=60: 1min Cloudflare CDN cache
-          // stale-while-revalidate=60: 1min stale serving during revalidation
-          // stale-if-error=60: 1min stale serving on origin errors
-          "public, s-maxage=60, max-age=60, stale-while-revalidate=60, stale-if-error=60"
+          SDK_PAYLOAD_CACHE_CONTROL
         ),
       };
     } catch (err) {

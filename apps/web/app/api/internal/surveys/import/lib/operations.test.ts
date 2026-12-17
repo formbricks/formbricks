@@ -8,6 +8,7 @@ import {
   V3_REQUEST_MAX_DEPTH,
 } from "@/app/api/v3/lib/array-budget";
 import { problemForbidden } from "@/app/api/v3/lib/response";
+import { toError } from "@/lib/utils/to-error";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
   openSurveyImportUploadInProcess,
@@ -197,7 +198,7 @@ const hangUntilAborted = () =>
     ({ signal, onProgress }: TRunQsfImportParams) =>
       new Promise((_resolve, reject) => {
         onProgress("ai");
-        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        signal.addEventListener("abort", () => reject(toError(signal.reason)), { once: true });
       })
   );
 
@@ -441,7 +442,13 @@ describe("streamSurveyImport", () => {
         workspaceId: body.workspaceId,
         updatedAt: "2026-10-29T09:00:00.000Z",
       };
-      const plan = { actionClasses: new Map(), attributeKeysToCreate: [], languagesToCreate: [], issues: [] };
+      const plan = {
+        actionClasses: new Map(),
+        attributeKeysToCreate: [],
+        attributeKeyDirectoryId: null,
+        languagesToCreate: [],
+        issues: [],
+      };
       mocks.previewFormbricksFileImport.mockResolvedValue({
         draft,
         references,
@@ -770,7 +777,13 @@ describe("streamSurveyImport", () => {
           references: { actionClasses: [], attributeKeys: [], embeddedFields: [] },
           issues: [],
           source: null,
-          plan: { actionClasses: new Map(), attributeKeysToCreate: [], languagesToCreate: [], issues: [] },
+          plan: {
+            actionClasses: new Map(),
+            attributeKeysToCreate: [],
+            attributeKeyDirectoryId: null,
+            languagesToCreate: [],
+            issues: [],
+          },
         });
         mocks.findFormbricksFileMatch.mockResolvedValue(null);
       };

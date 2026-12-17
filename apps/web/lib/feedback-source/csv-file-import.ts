@@ -9,7 +9,9 @@ import {
   CSV_INCONSISTENT_COLUMNS_ERROR_CODE,
   CSV_MAX_RECORDS_ERROR_CODE,
   CSV_PARSE_ERROR_CODE,
+  FEEDBACK_CSV_PARSE_OPTIONS,
   MAX_CSV_VALUES,
+  validateCsvRows,
 } from "@/modules/ee/unify-feedback/sources/types";
 import type { TImportResult } from "./import";
 
@@ -54,27 +56,10 @@ const assertValidCsvFile = (file: File): void => {
 };
 
 const assertValidCsvRows = (rows: Record<string, string>[]): void => {
-  if (rows.length === 0) {
-    throw new CsvImportValidationError(CSV_AT_LEAST_ONE_ROW_ERROR_CODE);
-  }
-
-  if (rows.length > MAX_CSV_VALUES.RECORDS) {
-    throw new CsvImportValidationError(CSV_MAX_RECORDS_ERROR_CODE, { max: MAX_CSV_VALUES.RECORDS });
-  }
-
-  const localeSort = (a: string, b: string) => a.localeCompare(b);
-  const firstRowKeys = Object.keys(rows[0]);
-  const firstRowKeysFingerprint = firstRowKeys.sort(localeSort).join(",");
-
-  if (firstRowKeys.some((key) => key.trim() === "")) {
-    throw new CsvImportValidationError(CSV_EMPTY_COLUMN_HEADERS_ERROR_CODE);
-  }
-
-  for (let i = 1; i < rows.length; i++) {
-    const rowKeysFingerprint = Object.keys(rows[i]).sort(localeSort).join(",");
-    if (rowKeysFingerprint !== firstRowKeysFingerprint) {
-      throw new CsvImportValidationError(CSV_INCONSISTENT_COLUMNS_ERROR_CODE, { row: i + 1 });
-    }
+  const issue = validateCsvRows(rows);
+  if (issue) {
+    const { code, ...options } = issue;
+    throw new CsvImportValidationError(code, options);
   }
 };
 
@@ -83,7 +68,7 @@ export const parseCsvImportFile = async (file: File): Promise<Record<string, str
 
   let rows: Record<string, string>[];
   try {
-    rows = parse(await file.text(), { columns: true, relax_column_count: true, skip_empty_lines: true });
+    rows = parse(await file.text(), FEEDBACK_CSV_PARSE_OPTIONS);
   } catch {
     throw new CsvImportValidationError(CSV_PARSE_ERROR_CODE);
   }

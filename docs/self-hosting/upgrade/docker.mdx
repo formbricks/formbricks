@@ -66,7 +66,10 @@ Before you start:
 
     If PostgreSQL or SpiceDB run outside this Compose project, skip the first command and check that they're healthy instead.
     Preparation applies the app's database migrations, then prepares the permissions. It must end with
-    `upgrade_prepared`. If it fails, keep the app stopped and see [permission preparation](/self-hosting/upgrade/prepare#results-and-recovery).
+    `upgrade_prepared`. If it fails, keep the app stopped and see [permission preparation](/self-hosting/upgrade/prepare#results-and-recovery);
+    once you've fixed the cause, run the same command again. From 6.2 to 6.3, run preparation in the `formbricks`
+    service instead, as the [6.3 upgrade notes](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade) show: the 6.2 `authzed-ops` service doesn't have the app's
+    `ENCRYPTION_KEY` and auth secret.
 
     When the permission schema changes, as from 6.0 to 6.1, preparation needs the current schema digest:
     run `docker compose --profile authzed-ops run --rm --no-deps authzed-ops schema check`, then add

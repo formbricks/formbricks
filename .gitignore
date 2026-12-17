@@ -8,6 +8,8 @@
 
 # testing
 **/coverage
+# Vitest blob reports of a sharded run (`--reporter=blob`), merged with `vitest --merge-reports`
+**/.vitest-reports
 
 # next.js
 **/.next/
@@ -121,3 +123,6 @@ skills-lock.json
 
 # Throwaway fixture dirs from @formbricks/config-oxlint/testing (removed after each run)
 oxlint-fixtures-*/
+
+# Runtime integration coverage is generated alongside the unit coverage report.
+apps/web/coverage-integration/

@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { getSurvey } from "@/lib/survey/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
 import {
   collectResponseFileUrls,
@@ -17,10 +18,9 @@ import {
 const RESPONSE_FILE_SCAN_PAGE_SIZE = 500;
 
 /**
- * Storage deletes are issued in bounded chunks. `deleteResponseFileUrls` fans out with `Promise.all`
- * over every URL it is handed, so passing a whole survey's worth at once would open one storage
- * request per uploaded file. Chunking caps the in-flight requests no matter how many files the scan
- * collected.
+ * Storage deletes are issued in chunks. `deleteResponseFileUrls` already caps its own in-flight requests
+ * (`RESPONSE_FILE_DELETE_CONCURRENCY`); the chunk keeps an unexpected throw to one chunk's files, so the
+ * rest of the survey's files are still deleted.
  */
 const STORAGE_DELETE_CHUNK_SIZE = 100;
 
@@ -52,6 +52,24 @@ const collectPageFileUrls = (
       (fileUrl) => !flatKeysOnly || getStorageUrlSurveyId(fileUrl) === null
     )
   );
+
+/**
+ * Reads the flat (pre-#8044) file keys out of responses a survey delete is about to remove, for the
+ * statements that delete them to queue in their own transaction (ENG-7803): a key that is only read once
+ * its response is gone, or read before an update adds it, can't be queued. Returns `null` when the survey
+ * has no current File upload element, as a flat key only counts under one: then there is nothing to read,
+ * and the delete needs no `data` back. A survey already gone reads nothing either. Once the survey is marked
+ * (`purgingAt`), no save can change its upload elements, so every statement of the delete reads by the same ones.
+ */
+export const getSurveyFlatFileKeyReader = async (
+  surveyId: string
+): Promise<((responses: { data: unknown }[]) => string[]) | null> => {
+  const survey = await getSurvey(surveyId);
+  if (!survey) return null;
+  const uploadElementIds = getSurveyUploadElementIds(survey);
+  if (uploadElementIds.fileUpload.size === 0) return null;
+  return (responses) => collectPageFileUrls(responses, uploadElementIds, surveyId, true);
+};
 
 /**
  * Collects the storage URLs a survey's responses own, so they can be deleted once the responses
@@ -153,7 +171,7 @@ export const deleteSurveyResponseFiles = async (
       await deleteResponseFileUrls(chunk, workspaceId);
     } catch (error) {
       logger.error(
-        { error, surveyId, workspaceId, fileCount: chunk.length },
+        { err: loggableError(error), surveyId, workspaceId, fileCount: chunk.length },
         "Failed to delete a survey's response files from storage"
       );
     }

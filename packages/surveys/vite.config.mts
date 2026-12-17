@@ -7,6 +7,7 @@ import { visualizer } from "rollup-plugin-visualizer";
 import { type Plugin, loadEnv } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
+import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
 import { copyCompiledAssetsPlugin } from "../vite-plugins/copy-compiled-assets";
 import { UMD_WITHOUT_AMD_OUTPUT } from "../vite-plugins/umd-without-amd";
 
@@ -143,7 +144,8 @@ const config = ({ mode }) => {
     ...sharedConfig,
     test: {
       setupFiles: ["./vitestSetup.ts"],
-      exclude: ["dist/**", "node_modules/**"],
+      // Lint tests write throwaway `*.test.ts` fixtures here (@formbricks/config-oxlint/fixture-dirs).
+      exclude: ["dist/**", "node_modules/**", FIXTURE_DIR_EXCLUDE],
       env: env,
       // Environment selection (ENG-1680): Vitest 4 removed `environmentMatchGlobs`, so environments
       // are assigned via projects. *.test.tsx (component tests) run in happy-dom automatically;
@@ -166,6 +168,11 @@ const config = ({ mode }) => {
             environment: "happy-dom",
             include: ["**/*.test.tsx"],
             exclude: ["dist/**", "node_modules/**"],
+            // Component tests render the real survey-ui controls, whose React dependencies (Radix,
+            // react-day-picker, floating-ui, auto-animate, …) import `react` from node_modules.
+            // Externalized, they would bypass the preact/compat alias above and call hooks on a
+            // second, uninitialised React, so every dependency goes through Vite's resolver here.
+            server: { deps: { inline: true } },
           },
         },
       ],

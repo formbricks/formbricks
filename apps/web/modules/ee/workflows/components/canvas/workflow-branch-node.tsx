@@ -38,7 +38,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { BranchEndMarker } from "./branch-end-marker";
+import { BranchEndMarker, TakenBranchEnd } from "./branch-end-marker";
 import { BranchLabel } from "./branch-label";
 import { MoveStepMenuItem } from "./move-step-menu-item";
 import { StepClipboardMenuItems } from "./step-clipboard-menu-items";
@@ -137,7 +137,7 @@ export const WorkflowBranchNode = memo(
     return (
       <div
         ref={nodeRef}
-        className={cn("flex", isHorizontal ? "flex-row items-start" : "flex-col items-center")}
+        className={cn("flex", isHorizontal ? "flex-row items-stretch" : "flex-col items-center")}
         style={
           isHorizontal
             ? { width: WORKFLOW_CANVAS_HORIZONTAL.branchStepWidth }
@@ -190,7 +190,9 @@ export const WorkflowBranchNode = memo(
             }}
             title={deleteTitle}
             body={deleteBody}
-            buttonText={t("common.delete")}
+            buttonText={
+              isSwitch ? t("workspace.workflows.delete_switch") : t("workspace.workflows.delete_if_else")
+            }
             buttonVariant="destructive"
             onConfirm={() => {
               trackWorkflowEvent(WORKFLOW_CLIENT_EVENTS.nodeDeleted, { node_type: data.nodeType });
@@ -205,7 +207,7 @@ export const WorkflowBranchNode = memo(
           // right from the bar, level with its branch's first step.
           <div
             className="pointer-events-none relative flex-1"
-            style={{ height: WORKFLOW_CANVAS_HORIZONTAL.cardHeight }}>
+            style={{ minHeight: WORKFLOW_CANVAS_HORIZONTAL.cardHeight }}>
             {/* Zero-height origin at the card's vertical centre, on its right edge. */}
             <div className="absolute inset-x-0 top-1/2 h-0">
               <div
@@ -267,7 +269,13 @@ export const WorkflowBranchNode = memo(
                           </div>
                         ) : (
                           <div className="absolute top-1/2 left-full -translate-y-1/2">
-                            <BranchEndMarker direction="horizontal" />
+                            {takenBranch === branch.handle ? (
+                              <div className="ml-1">
+                                <TakenBranchEnd />
+                              </div>
+                            ) : (
+                              <BranchEndMarker direction="horizontal" />
+                            )}
                           </div>
                         )}
                       </div>
@@ -344,7 +352,13 @@ export const WorkflowBranchNode = memo(
                         ) : (
                           // Nothing runs on this branch and nothing can be added here now: the line ends.
                           <div className="absolute top-full left-1/2 -translate-x-1/2">
-                            <BranchEndMarker />
+                            {takenBranch === branch.handle ? (
+                              <div className="mt-1">
+                                <TakenBranchEnd />
+                              </div>
+                            ) : (
+                              <BranchEndMarker />
+                            )}
                           </div>
                         )}
                       </div>

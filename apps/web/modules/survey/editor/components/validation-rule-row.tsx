@@ -1,6 +1,6 @@
 "use client";
 
-import { InfoIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { CircleAlertIcon, InfoIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { TAllowedFileExtension } from "@formbricks/types/storage";
 import {
@@ -16,8 +16,14 @@ import {
 } from "@formbricks/types/surveys/validation-rules";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { RULE_TYPE_CONFIG } from "../lib/validation-rules-config";
-import { describeRelativeDateRule, getAvailableRuleTypes, getRuleValue } from "../lib/validation-rules-utils";
+import {
+  describeRelativeDateRule,
+  getAvailableRuleTypes,
+  getMaxRankedRuleMessage,
+  getRuleValue,
+} from "../lib/validation-rules-utils";
 import { ValidationRuleFieldSelector } from "./validation-rule-field-selector";
 import { ValidationRuleInputTypeSelector } from "./validation-rule-input-type-selector";
 import { ValidationRuleTypeSelector } from "./validation-rule-type-selector";
@@ -78,7 +84,7 @@ export const ValidationRuleRow = ({
     validationRules.filter((r) => r.id !== rule.id),
     elementType === TSurveyElementTypeEnum.OpenText ? inputType : undefined,
     ruleField
-  ).filter((t) => t !== ruleType);
+  ).filter((availableType) => availableType !== ruleType);
   const availableTypesForSelect = [ruleType, ...otherAvailableTypes];
 
   // Check if this is OpenText and first rule - show input type selector
@@ -168,33 +174,59 @@ export const ValidationRuleRow = ({
       )}
 
       {/* Delete button */}
-      <Button
-        variant="outline"
-        size="icon"
-        type="button"
-        onClick={() => onDelete(rule.id)}
-        className="shrink-0 bg-white"
-        aria-label={t("workspace.surveys.edit.validation.delete_validation_rule")}>
-        <TrashIcon className="size-4" />
-      </Button>
-
-      {/* Add button */}
-      {canAddMore && (
+      <TooltipRenderer
+        tooltipContent={t("workspace.surveys.edit.validation.delete_validation_rule")}
+        triggerClass="flex shrink-0">
         <Button
           variant="outline"
           size="icon"
           type="button"
-          onClick={() => onAdd(index)}
+          onClick={() => onDelete(rule.id)}
           className="shrink-0 bg-white"
-          aria-label={t("workspace.surveys.edit.validation.add_validation_rule")}>
-          <PlusIcon className="size-4" />
+          aria-label={t("workspace.surveys.edit.validation.delete_validation_rule")}>
+          <TrashIcon className="size-4" />
         </Button>
+      </TooltipRenderer>
+
+      {/* Add button */}
+      {canAddMore && (
+        <TooltipRenderer
+          tooltipContent={t("workspace.surveys.edit.validation.add_validation_rule")}
+          triggerClass="flex shrink-0">
+          <Button
+            variant="outline"
+            size="icon"
+            type="button"
+            onClick={() => onAdd(index)}
+            className="shrink-0 bg-white"
+            aria-label={t("workspace.surveys.edit.validation.add_validation_rule")}>
+            <PlusIcon className="size-4" />
+          </Button>
+        </TooltipRenderer>
       )}
     </div>
   );
 
   // A relative date rule is an offset expression; the sentence under the row says what it accepts.
   const relativeSummary = config.supportsRelative ? describeRelativeDateRule(ruleType, rule.params, t) : null;
+
+  // A Maximum ranked rule that contradicts the question's other rules or options; saving refuses it too.
+  const maxRankedMessage =
+    ruleType === "maxRanked" && element?.type === TSurveyElementTypeEnum.Ranking
+      ? getMaxRankedRuleMessage(rule, validationRules, element.choices.length, t)
+      : null;
+
+  if (maxRankedMessage) {
+    return (
+      <div className="flex w-full flex-col gap-1.5">
+        {row}
+        <p role="alert" className="flex items-start gap-1.5 px-0.5 text-xs text-red-600">
+          <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>{maxRankedMessage}</span>
+        </p>
+      </div>
+    );
+  }
 
   if (!relativeSummary) return row;
 

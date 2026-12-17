@@ -14,6 +14,7 @@ import type {
   WorkflowRunRow,
   WorkflowRunWithLogsRow,
 } from "../services/ports";
+import type { TWorkflowDefinition } from "../types/document";
 import { WORKFLOW_TRIGGERS } from "../types/triggers/enum";
 import { describeWorkflowRunSteps } from "./run-detail";
 
@@ -44,7 +45,26 @@ export const toWorkflowRunSummary = (run: WorkflowRunRow): TWorkflowRunSummary =
   updatedAt: run.updatedAt.toISOString(),
   startedAt: toIso(run.startedAt),
   finishedAt: toIso(run.finishedAt),
+  queuedReason: getWorkflowRunQueuedReason(run),
+  ...getWorkflowRunSchedule(run),
 });
+
+/** A Schedule run's scheduled time and, for a skipped one, why; read from its trigger payload. */
+const getWorkflowRunSchedule = (
+  run: Pick<WorkflowRunRow, "triggerPayload">
+): Pick<TWorkflowRunSummary, "scheduledAt" | "skip"> =>
+  run.triggerPayload?.type === WORKFLOW_TRIGGERS.SCHEDULE
+    ? { scheduledAt: run.triggerPayload.scheduledAt, skip: run.triggerPayload.skip ?? null }
+    : { scheduledAt: null, skip: null };
+
+/**
+ * A run waits behind its organization's cap while it is `queued` with its next check recorded: the
+ * runner sets `nextAttemptAt` when it puts the run back and clears it when the run takes its slot.
+ */
+export const getWorkflowRunQueuedReason = (
+  run: Pick<WorkflowRunRow, "status" | "nextAttemptAt">
+): TWorkflowRunSummary["queuedReason"] =>
+  run.status === "queued" && run.nextAttemptAt ? "organization_concurrency_limit" : null;
 
 export const toWorkflowRunListItem = (run: WorkflowRunListRow): TWorkflowRunListItem => ({
   ...toWorkflowRunSummary(run),
@@ -81,23 +101,32 @@ export const toWorkflowRunResource = (run: WorkflowRunWithLogsRow): TWorkflowRun
   contentRetentionDays: run.contentRetentionDays,
 });
 
-export const toWorkflowListItem = (row: WorkflowRowWithLastRun): TWorkflowListItem => {
-  const { trigger } = row.definition;
+/** The resource's `triggerType` and `surveyId`, which are not columns but read off the trigger. */
+export const deriveWorkflowTrigger = (
+  definition: Pick<TWorkflowDefinition, "trigger">
+): Pick<TWorkflowListItem, "triggerType" | "surveyId"> => {
+  const { trigger } = definition;
+  return {
+    triggerType: trigger?.triggerType ?? null,
+    surveyId: trigger?.triggerType === WORKFLOW_TRIGGERS.RESPONSE_COMPLETED ? trigger.config.surveyId : null,
+  };
+};
 
+export const toWorkflowListItem = (row: WorkflowRowWithLastRun): TWorkflowListItem => {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
     name: row.name,
     description: row.description,
     status: row.status,
-    triggerType: trigger?.triggerType ?? null,
-    surveyId: trigger?.triggerType === WORKFLOW_TRIGGERS.RESPONSE_COMPLETED ? trigger.config.surveyId : null,
+    ...deriveWorkflowTrigger(row.definition),
     createdBy: row.createdBy,
     creator: row.creator ? { name: row.creator.name } : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     lastRun: row.runs[0] ? toWorkflowRunSummary(row.runs[0]) : null,
     runCount: row._count.runs,
+    nextRunAt: toIso(row.schedule?.nextRunAt ?? null),
   };
 };
 

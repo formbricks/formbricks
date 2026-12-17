@@ -6,10 +6,12 @@
     "close_enlarged_image": "Закрыть увеличенное изображение",
     "close_survey": "Закрыть опрос",
     "company_logo": "Логотип компании",
+    "day": "День",
     "enlarge_image_of": "Увеличить изображение: {option}",
     "finish": "Завершить",
     "language_switch": "Переключение языка",
     "language_switch_current": "Язык: {language}",
+    "month": "Месяц",
     "next": "Далее",
     "no_results_found": "Результатов не найдено",
     "open_in_new_tab": "Открыть в новой вкладке",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Они будут немедленно перенаправлены",
     "time_remaining_before_the_survey_closes": "Время до закрытия опроса",
     "welcome_video": "Видео приветственной карточки",
+    "year": "Год",
     "your_feedback_is_stuck": "Ваш отзыв застрял :("
   },
   "errors": {
@@ -79,6 +82,7 @@
     "max_length": "Пожалуйста, введите не более {max} символов",
     "max_selections": "Пожалуйста, выберите не более {max} вариантов",
     "max_value": "Пожалуйста, введите значение не больше {max}",
+    "maximum_options_ranked": "Пожалуйста, расставь по рангам не более {max} вариантов",
     "min_length": "Пожалуйста, введите не менее {min} символов",
     "min_selections": "Пожалуйста, выберите не менее {min} вариантов",
     "min_value": "Пожалуйста, введите значение не меньше {min}",

@@ -1,12 +1,11 @@
 import { type Page, type Response, expect } from "@playwright/test";
-import { prisma } from "@formbricks/database";
-import { type Prisma } from "@formbricks/database/prisma";
 import {
   EMBED_SURVEY_PREVIEW_HEADLINE,
   createEmbedSurveyPreviewEmailSurvey,
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
 import { test } from "./lib/fixtures";
 import { collectCspViolations, expectNoCspViolations } from "./utils/sdk-host-page";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * CSP gate for the app's own pages.
@@ -54,7 +53,7 @@ test.describe("App CSP", () => {
 
         // Hydrated: the page's own scripts ran under the policy.
         await expect(
-          page.getByRole("button", { name: /Log in with Email|Continue with Email|Reset/ }).first()
+          page.getByRole("button", { name: /Log in with email|Continue with email|Reset/ }).first()
         ).toBeVisible();
         await expectNoCspViolations(page, cspConsoleMessages);
       });
@@ -74,22 +73,20 @@ test.describe("App CSP", () => {
     if (!user.workspaceId) throw new Error("Workspace not seeded for test user");
 
     const fixture = createEmbedSurveyPreviewEmailSurvey();
-    const survey = await prisma.survey.create({
+    const survey = await seedPublishedSurvey({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      name: `CSP Survey ${timestamp}`,
+      elements: "none",
       data: {
-        workspaceId: user.workspaceId,
-        createdBy: user.id,
-        name: `CSP Survey ${timestamp}`,
-        status: "inProgress",
-        type: "link",
         welcomeCard: fixture.welcomeCard,
-        blocks: fixture.blocks as unknown as Prisma.InputJsonValue[],
-        endings: fixture.endings as unknown as Prisma.InputJsonValue[],
+        blocks: fixture.blocks,
+        endings: fixture.endings,
       },
     });
 
     const cspConsoleMessages = await collectCspViolations(page);
     await user.login();
-    await expect(page).toHaveURL(/\/workspaces\/[^/]+/);
 
     await test.step("the survey summary and its distribute dialog", async () => {
       await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/summary`);
@@ -97,7 +94,7 @@ test.describe("App CSP", () => {
       await page.getByRole("button", { name: "Email embed" }).click();
 
       // A srcDoc frame inherits the page's policy, so its <style> needs the nonce too.
-      const previewFrame = page.frameLocator('[data-testid="survey-email-preview-frame"]');
+      const previewFrame = page.frameLocator('[data-testid="email-preview-frame"]');
       await expect(previewFrame.getByText("Apples", { exact: true })).toBeVisible();
       await expect(previewFrame.locator("body")).toHaveCSS("margin-top", "0px");
       await expectNoCspViolations(page, cspConsoleMessages);

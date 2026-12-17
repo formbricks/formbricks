@@ -351,12 +351,22 @@ export const deleteFile = async (fileKey: string): Promise<Result<void, StorageE
   }
 };
 
+/** Options for {@link deleteFilesByPrefix}. */
+export interface DeleteFilesByPrefixOptions {
+  /** Exact keys under the prefix that stay: files something outside the prefix's owner still uses. */
+  keep?: ReadonlySet<string>;
+}
+
 /**
  * Delete all files by prefix
  * @param prefix - The prefix of the files to delete
+ * @param options - `keep`: exact keys to leave in place
  * @returns A Result containing the void or an error: StorageError
  */
-export const deleteFilesByPrefix = async (prefix: string): Promise<Result<void, StorageError>> => {
+export const deleteFilesByPrefix = async (
+  prefix: string,
+  options: DeleteFilesByPrefixOptions = {}
+): Promise<Result<void, StorageError>> => {
   try {
     const s3Client = createS3Client();
 
@@ -391,7 +401,9 @@ export const deleteFilesByPrefix = async (prefix: string): Promise<Result<void, 
     );
 
     for await (const page of paginator) {
-      const pageKeys = page.Contents?.flatMap((obj) => (obj.Key ? [{ Key: obj.Key }] : [])) ?? [];
+      const pageKeys =
+        page.Contents?.flatMap((obj) => (obj.Key && !options.keep?.has(obj.Key) ? [{ Key: obj.Key }] : [])) ??
+        [];
       keys.push(...pageKeys);
     }
 

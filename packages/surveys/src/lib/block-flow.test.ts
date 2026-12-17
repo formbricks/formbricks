@@ -4,14 +4,8 @@ import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TConditionGroup } from "@formbricks/types/surveys/logic";
-import {
-  type TAdvanceFromBlockInput,
-  type TStartSurveyInput,
-  advanceFromBlock,
-  enterBlock,
-  getPageVisibility,
-  startSurvey,
-} from "./block-flow";
+import { type TAdvanceFromBlockInput, advanceFromBlock, enterBlock, getPageVisibility } from "./block-flow";
+import { type TStartSurveyInput, startSurvey } from "./start-survey";
 
 vi.mock("@/lib/i18n", () => ({
   getLocalizedValue: vi.fn((value, language) =>
@@ -677,6 +671,23 @@ describe("startSurvey: rules before the first question (ENG-6932)", () => {
     expect(start(withStart([]), { startAtBlockId: "b2" })).toMatchObject({ firstCardId: "b2" });
   });
 
+  // ENG-7431: a one-step Set value from a reserved (metadata) field, before the first question.
+  test("a start rule's one-step Set value reads a reserved field", () => {
+    const fromPagesViewed = {
+      id: "set-pages",
+      objective: "calculate" as const,
+      variableId: "score",
+      operator: "assign" as const,
+      value: { type: "reserved" as const, value: "visitPagesViewed" },
+    };
+    const result = start(withStart([startRule("pages", "seg", "heavy", [fromPagesViewed])]), {
+      responseData: { seg: "heavy" },
+      reservedFieldValues: { visitPagesViewed: 6 },
+    });
+
+    expect(result.variables).toEqual({ score: 6 });
+  });
+
   test("falls through to the first block when no rule matches", () => {
     const result = start(withStart(screener), { responseData: { panel: "p1", seg: "light" } });
 
@@ -687,6 +698,7 @@ describe("startSurvey: rules before the first question (ENG-6932)", () => {
       endingId: undefined,
       variables: { score: 0 },
       markLowQuality: false,
+      preselections: {},
     });
   });
 

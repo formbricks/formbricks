@@ -14,6 +14,6 @@ allOf:
         $ref: ./BannerStyling.yml
         description: >-
           Omit for the top of the page, in page, on every device, with custom styles off (the
-          workspace Look & Feel).
+          brand kit's look; see `BannerTheme`).
 unevaluatedProperties: false
 description: Create a banner.

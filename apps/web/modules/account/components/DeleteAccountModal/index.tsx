@@ -59,7 +59,7 @@ export const DeleteAccountModal = ({
   const isDeleteDisabled = !hasValidConfirmation || ssoEmailSent;
 
   // Credential users: Better Auth verifies the password, runs the sole-owner guard (beforeDelete), then
-  // deletes + cleans up (afterDelete). On success we sign out and redirect exactly as before.
+  // deletes + cleans up (its post-commit user hook). On success we sign out and redirect exactly as before.
   const deleteCredentialAccount = async () => {
     const { error } = await authClient.deleteUser({ password });
 
@@ -134,7 +134,7 @@ export const DeleteAccountModal = ({
     <DeleteDialog
       open={open}
       setOpen={handleOpenChange}
-      deleteWhat={t("common.account")}
+      deleteWhat={t("common.mid_sentence.account")}
       onDelete={() => deleteAccount()}
       text={t("workspace.settings.profile.account_deletion_consequences_warning")}
       isDeleting={deleting}

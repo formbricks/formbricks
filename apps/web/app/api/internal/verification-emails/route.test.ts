@@ -278,6 +278,8 @@ describe("POST /api/internal/verification-emails — resend flow", () => {
       linkTtlSeconds: 777,
       // The resent link is bound to the same recovery as the first (ENG-7310).
       ssoRecoveryStateId: "test-state",
+      // The mail names the provider the recovery would link (ENG-7420).
+      ssoRecoveryProviderName: "Google",
     });
     expect(response.status).toBe(204);
   });

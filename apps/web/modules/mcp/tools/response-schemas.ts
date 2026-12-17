@@ -189,6 +189,7 @@ export type TMcpValidateResponseInput = z.infer<typeof ZMcpValidateResponseInput
 export const ZMcpResponseOutput = mcpToolOutput(ZV3ResponseResource);
 export const ZMcpResponseListOutput = mcpToolOutput(z.array(ZV3ResponseListItem));
 export const ZMcpResponseCountOutput = mcpToolOutput(
+  // oxlint-disable-next-line formbricks/no-loose-schema -- tool output, never parsed from input.
   z
     .object({
       count: z.number().int(),
@@ -205,14 +206,19 @@ export const ZMcpResponseCountOutput = mcpToolOutput(
     .loose()
 );
 export const ZMcpResponseDeleteOutput = mcpToolOutput(z.unknown());
+// oxlint-disable-next-line formbricks/no-loose-schema -- tool output, never parsed from input.
 export const ZMcpResponseBatchDeleteOutput = mcpToolOutput(z.object({ deleted: z.number().int() }).loose());
+// oxlint-disable-next-line formbricks/no-loose-schema -- tool output, never parsed from input.
 export const ZMcpResponseBatchOutcomeOutput = mcpToolOutput(z.object({ updated: z.number().int() }).loose());
 export const ZMcpResponseValidationOutput = mcpToolOutput(
+  // oxlint-disable-next-line formbricks/no-loose-schema -- tool output, never parsed from input.
   z
     .object({
       valid: z.boolean(),
       operation: z.enum(["create", "patch"]),
+      // oxlint-disable-next-line formbricks/no-loose-schema -- tool output, never parsed from input.
       invalid_params: z.array(z.object({ name: z.string(), reason: z.string() }).loose()),
+      // oxlint-disable-next-line formbricks/no-loose-schema -- tool output, never parsed from input.
       effects: z
         .object({
           language: z.string().nullable(),
@@ -222,6 +228,7 @@ export const ZMcpResponseValidationOutput = mcpToolOutput(
           countsTowardMeteredResponses: z.boolean(),
           quotas: z
             .array(
+              // oxlint-disable-next-line formbricks/no-loose-schema -- tool output, never parsed from input.
               z
                 .object({
                   quotaId: z.string(),

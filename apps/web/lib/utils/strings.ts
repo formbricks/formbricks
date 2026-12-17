@@ -12,6 +12,18 @@ export const sanitizeString = (str: string, delimiter: string = "_", length: num
   return str.replace(/[^0-9a-zA-Z\-._]+/g, delimiter).substring(0, length);
 };
 
+/**
+ * The value without its trailing slashes, in one reverse scan.
+ *
+ * Not `replace(/\/+$/, "")`: that pattern is greedy and unanchored at the start, so on a run of N slashes the
+ * engine retries from every offset and backtracks the whole run each time, O(N^2).
+ */
+export const trimTrailingSlashes = (value: string): string => {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+};
+
 export const isCapitalized = (str: string) => str.charAt(0) === str.charAt(0).toUpperCase();
 
 export const startsWithVowel = (str: string): boolean => {
@@ -30,6 +42,15 @@ export const truncateText = (text: string, limit: number): string => {
 const LOG_UNSAFE_CHARACTERS =
   // eslint-disable-next-line no-control-regex -- matching control characters is the point
   /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
+
+/** One match is enough to tell, and a pattern without the `g` flag keeps no state between calls. */
+const LOG_UNSAFE_CHARACTER = new RegExp(LOG_UNSAFE_CHARACTERS.source);
+
+/**
+ * Whether text holds a character `toLogText` would replace: for an identifier that is refused rather than
+ * cleaned, because it is matched exactly.
+ */
+export const hasLogUnsafeCharacters = (value: string): boolean => LOG_UNSAFE_CHARACTER.test(value);
 
 /**
  * Untrusted text made safe to log: control and bidi-override characters replaced by `?`, and the result capped

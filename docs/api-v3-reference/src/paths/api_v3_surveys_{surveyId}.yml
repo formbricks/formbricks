@@ -68,12 +68,16 @@ get:
       description: Survey retrieved successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -244,7 +248,11 @@ patch:
     for preflight, then
 
     submit the same patch here. Missing ids in replaced arrays are treated as
-    deletions. Variable
+    deletions. Logic rules, conditions, actions and validation rules sent
+    without an id get a generated one; blocks, elements, options, matrix rows
+    and columns, endings and variables must keep their ids, because stored data
+    is keyed by them (answers, response endings, variable values, the record of
+    which blocks a respondent saw, start-at links). Variable
 
     name renames are allowed but may be destructive for downstream exports or
     integrations.
@@ -292,6 +300,16 @@ patch:
             summary: Rename a survey
             value:
               name: Updated Product Feedback
+          targetSavedSegment:
+            summary: Target an app survey at a saved segment
+            value:
+              targeting:
+                segmentId: clsgshared0000000000000001
+          detachToOwnFilters:
+            summary: Give an app survey its own filters, leaving the saved segment it was targeted with
+            value:
+              targeting:
+                filters: []
           replaceMetadata:
             summary: Replace metadata
             value:
@@ -330,12 +348,16 @@ patch:
       description: Survey updated successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -376,19 +398,27 @@ patch:
     "403":
       description: >-
         Forbidden — no write access, missing external URL permission, missing
-        Contacts entitlement for app-survey targeting, or survey does not exist
+        Contacts entitlement for app-survey targeting, targeting (filters or a saved segment) in a
+        workspace with no contact directory, or survey does not exist
         (404 not used; avoids existence leak). Adding or editing `customCss` on an
         organization without the Scale plan (Formbricks Cloud) is refused with
         `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not.
+        A new `brandKitId` not available in the survey's workspace is a 403.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+    "404":
+      $ref: ../components/responses/V3BrandKitNotFound.yml
     "409":
       description: >-
         Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since
         your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live
         `currentUpdatedAt`, so a client can re-read and retry without guessing.
+        Also returned, without `details`, when the patch changes `targeting` (its filters, or the saved
+        segment it names) and the survey's targeting changed since this request read it, or when it
+        sends back the survey's `brandKitId` and another save moved the survey to another kit since
+        this request read it; re-read and retry.
       content:
         application/problem+json:
           schema:
@@ -418,12 +448,22 @@ patch:
         change to a question code, answer code, question type or option text of a published survey, or
         the deletion of an option that existed at launch (`immutable_question_code`,
         `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`,
-        `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a
+        `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the
+        order of a date question once the survey has responses (`immutable_date_format`), a
         dangling logic/jump reference, an invalid media URL, a
         `distribution.triggers[].actionClassId` referencing an action class that does not exist in
         the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters`
         entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an
-        unsupported person identifier, or an unknown device value. An app survey set to any status
+        unsupported person identifier, or an unknown device value. A survey targeted with a saved segment
+        that is sent `targeting.filters` leaves that segment for a private segment of its own holding those
+        filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only
+        when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that
+        nests another survey's own (private) targeting segment, and a survey whose own segment another
+        segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused
+        at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact
+        directory (another directory's, or one that doesn't exist), a private segment (another survey's
+        own targeting), or a segment whose filters read a survey you can't see is refused with
+        `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status
         but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither
         it is refused at `name: triggers`. The `invalid_params`
         array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`).
@@ -517,12 +557,16 @@ delete:
       description: Survey deleted successfully
       headers:
         X-Request-Id:
+          required: true
           schema:
             type: string
           description: Request correlation ID
         Cache-Control:
+          required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
     "400":
       $ref: ../components/responses/V3BadRequest.yml

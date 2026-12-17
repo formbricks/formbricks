@@ -1,64 +1,35 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { Workspace } from "@formbricks/database/prisma-browser";
 import { TLogo } from "@formbricks/types/styling";
 import { isSafeThemeColor } from "@formbricks/types/styling-values";
 import { cn } from "@/lib/cn";
 import { isExternalImageSrc } from "@/lib/image-hosts";
+import { type TLogoAlign, getLogoOverlayClassName } from "@/modules/brand-kits/lib/logo-placement";
 
 interface ClientLogoProps {
-  workspaceLogo: Workspace["logo"];
-  workspaceId: string;
+  workspaceLogo: TLogo | null | undefined;
   surveyLogo?: TLogo | null;
   previewSurvey?: boolean;
   position?: "overlay" | "inline";
   dir?: "ltr" | "rtl" | "auto";
-  /**
-   * Render the logo without its own interactive links. Use this when the logo is wrapped
-   * in a clickable parent (e.g. a button) to avoid nesting interactive elements.
-   */
-  disableLinks?: boolean;
+  /** Where along the top edge the overlay sits, from the brand kit's logo placement (ENG-7668). */
+  align?: TLogoAlign;
 }
 
 export const ClientLogo = ({
   workspaceLogo,
-  workspaceId,
   surveyLogo,
   previewSurvey = false,
   position = "overlay",
   dir = "auto",
-  disableLinks = false,
+  align = "start",
 }: Readonly<ClientLogoProps>) => {
   const { t } = useTranslation();
   const logoToUse = surveyLogo?.url ? surveyLogo : workspaceLogo;
-  const lookSettingsHref = `/workspaces/${workspaceId}/settings/workspace/look`;
 
-  let positionClasses = "";
-  if (position === "overlay" && !previewSurvey) {
-    if (dir === "rtl") {
-      positionClasses = "top-3 right-3 md:top-7 md:right-7";
-    } else {
-      positionClasses = "top-3 left-3 md:top-7 md:left-7";
-    }
-  }
-
-  // Shown when there is no logo to render.
-  const addLogoPlaceholder = disableLinks ? (
-    <span className="rounded-md border border-dashed border-slate-400 bg-slate-200 px-6 py-3 text-xs whitespace-nowrap text-slate-900 opacity-50 backdrop-blur-xs">
-      {t("common.add_logo")}
-    </span>
-  ) : (
-    <Link
-      href={lookSettingsHref}
-      className="rounded-md border border-dashed border-slate-400 bg-slate-200 px-6 py-3 text-xs whitespace-nowrap text-slate-900 opacity-50 backdrop-blur-xs hover:cursor-pointer hover:border-slate-600"
-      target="_blank">
-      {t("common.add_logo")}
-    </Link>
-  );
+  const positionClasses = position === "overlay" && !previewSurvey ? getLogoOverlayClassName(align, dir) : "";
 
   return (
     <div
@@ -70,18 +41,6 @@ export const ClientLogo = ({
       // Server-rendered into a style attribute, so a stored value that is not a color (legacy rows
       // predate the write-side check) is dropped rather than able to add declarations (ENG-2950).
       style={{ backgroundColor: isSafeThemeColor(logoToUse?.bgColor) ? logoToUse?.bgColor : undefined }}>
-      {previewSurvey && !disableLinks && (
-        <Link
-          href={lookSettingsHref}
-          className="group/link absolute h-full w-full hover:cursor-pointer"
-          target="_blank"
-          aria-label={t("workspace.surveys.edit.logo_settings")}>
-          <ArrowUpRight
-            size={24}
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transform rounded-md bg-white/80 p-0.5 text-slate-700 opacity-0 transition-all duration-200 ease-in-out group-hover/link:opacity-100"
-          />
-        </Link>
-      )}
       {logoToUse?.url ? (
         <Image
           src={logoToUse?.url}
@@ -95,7 +54,9 @@ export const ClientLogo = ({
           unoptimized={isExternalImageSrc(logoToUse?.url)}
         />
       ) : (
-        addLogoPlaceholder
+        <span className="rounded-md border border-dashed border-slate-400 bg-slate-200 px-6 py-3 text-xs whitespace-nowrap text-slate-900 opacity-50 backdrop-blur-xs">
+          {t("common.add_logo")}
+        </span>
       )}
     </div>
   );

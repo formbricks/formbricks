@@ -10,7 +10,6 @@ import {
 import {
   getWorkflowRunLogStatusBadge,
   getWorkflowRunStatusBadge,
-  getWorkflowStatusBadge,
   getWorkflowTriggerTypeLabel,
   getWorkflowValidationProblemFocusTarget,
   getWorkflowValidationProblemLocation,
@@ -19,38 +18,27 @@ import {
 // Identity translator so assertions can check the i18n key each helper resolves.
 const t = ((key: string) => key) as unknown as TFunction;
 
-describe("getWorkflowStatusBadge", () => {
-  test.each([
-    ["enabled", "common.enabled", "success"],
-    ["disabled", "common.disabled", "gray"],
-    ["archived", "common.archived", "gray"],
-    ["draft", "common.draft", "gray"],
-  ] as const)("maps %s to label %s / type %s", (status, label, type) => {
-    expect(getWorkflowStatusBadge(status, t)).toEqual({ label, type });
-  });
-});
-
 describe("getWorkflowRunStatusBadge", () => {
   test.each([
-    ["completed", "common.completed", "success"],
-    ["failed", "common.failed", "error"],
-    ["running", "common.running", "warning"],
-    ["canceled", "common.canceled", "gray"],
-    ["queued", "common.queued", "gray"],
-  ] as const)("maps %s to label %s / type %s", (status, label, type) => {
-    expect(getWorkflowRunStatusBadge(status, t)).toEqual({ label, type });
+    ["completed", "common.completed", "success", "double"],
+    ["failed", "common.failed", "error", undefined],
+    ["running", "common.running", "warning", undefined],
+    ["canceled", "common.canceled", "gray", undefined],
+    ["queued", "common.queued", "gray", undefined],
+  ] as const)("maps %s to label %s / type %s (tick %s)", (status, label, type, tick) => {
+    expect(getWorkflowRunStatusBadge(status, t)).toEqual(tick ? { label, type, tick } : { label, type });
   });
 });
 
 describe("getWorkflowRunLogStatusBadge", () => {
   test.each([
-    ["succeeded", "common.succeeded", "success"],
-    ["failed", "common.failed", "error"],
-    ["running", "common.running", "warning"],
-    ["skipped", "common.skipped", "gray"],
-    ["pending", "common.pending", "gray"],
-  ] as const)("maps %s to label %s / type %s", (status, label, type) => {
-    expect(getWorkflowRunLogStatusBadge(status, t)).toEqual({ label, type });
+    ["succeeded", "common.succeeded", "success", "single"],
+    ["failed", "common.failed", "error", undefined],
+    ["running", "common.running", "warning", undefined],
+    ["skipped", "common.skipped", "gray", undefined],
+    ["pending", "common.pending", "gray", undefined],
+  ] as const)("maps %s to label %s / type %s (tick %s)", (status, label, type, tick) => {
+    expect(getWorkflowRunLogStatusBadge(status, t)).toEqual(tick ? { label, type, tick } : { label, type });
   });
 });
 
@@ -163,9 +151,9 @@ describe("problem field paths stay shared between producer and consumer", () => 
     });
   });
 
-  test("a survey link the body doesn't place sends the user to the body", () => {
+  test("a link whose target is refused sends the user to the body", () => {
     const [email] = definition.nodes as unknown as { config: Record<string, unknown> }[];
-    const withUnplacedLink = {
+    const withBadLink = {
       ...definition,
       nodes: [
         {
@@ -174,20 +162,19 @@ describe("problem field paths stay shared between producer and consumer", () => 
             ...email.config,
             to: "jane@example.com",
             subject: "Thanks",
-            body: "<p>Thanks</p>",
-            surveyLink: { surveyId: "cm9zr4mps000008l8btfy1vtz", embeddedData: [] },
+            body: '<p><a href="#recall:response.q1/fallback:#">Open</a></p>',
           },
         },
       ],
     } as unknown as TWorkflowDefinition;
     const { problems } = deriveWorkflowValidation({
       workflowName: "wf",
-      definition: withUnplacedLink,
+      definition: withBadLink,
       hasBoundTriggerSurvey: true,
     });
-    const linkProblem = problems.find((p) => p.code === "survey_link_not_placed");
+    const linkProblem = problems.find((p) => p.code === "email_link_target_invalid");
     expect(linkProblem).toBeDefined();
-    expect(getWorkflowValidationProblemFocusTarget(linkProblem!, withUnplacedLink)).toEqual({
+    expect(getWorkflowValidationProblemFocusTarget(linkProblem!, withBadLink)).toEqual({
       nodeId: "email-1",
       field: "body",
     });

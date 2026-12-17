@@ -21,3 +21,5 @@ properties:
       Optimistic-concurrency precondition: the survey's `updatedAt` from your last read. If the
       survey changed since, the write is rejected with **409** and the response carries the current
       value. Omit it to accept last-write-wins.
+  unlockedOptionTexts:
+    $ref: PatchSurveyRequest.yml#/properties/unlockedOptionTexts

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { FIXTURE_DIR_PREFIX } from "@formbricks/config-oxlint/fixture-dirs";
 
 /*
  * A disable directive that suppresses nothing fails lint (`reportUnusedDisableDirectives` in the root
@@ -14,7 +15,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 
 describe("stale disable directives", () => {
   test("are reported as errors", () => {
-    const fixtureDir = mkdtempSync(path.join(root, "oxlint-fixtures-"));
+    const fixtureDir = mkdtempSync(path.join(root, FIXTURE_DIR_PREFIX));
     try {
       const file = path.join(fixtureDir, "stale.ts");
       writeFileSync(

@@ -6,6 +6,7 @@ import { convertFloatToNDecimal } from "../lib/utils";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { OptionBaseNote } from "./OptionBaseNote";
 import { OtherValuesList } from "./OtherValuesList";
+import { UnmappedValuesNote } from "./UnmappedValuesNote";
 
 interface RankingSummaryProps {
   readonly elementSummary: TSurveyElementSummaryRanking;
@@ -58,6 +59,7 @@ export const RankingSummary = ({ elementSummary, surveyType, survey }: RankingSu
             </div>
           );
         })}
+        <UnmappedValuesNote count={elementSummary.unmappedCount} />
       </div>
     </div>
   );

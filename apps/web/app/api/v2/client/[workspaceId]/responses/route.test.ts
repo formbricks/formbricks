@@ -160,6 +160,16 @@ describe("POST /api/v2/client/[workspaceId]/responses — Embedded Data ingest c
     });
   });
 
+  test("hands the survey it loaded to the write, so quota evaluation doesn't read it again (ENG-7972)", async () => {
+    const survey = getSurveyWithFields([]);
+    mocks.getSurvey.mockResolvedValue(survey);
+
+    const response = await postRawBody({ q1: "answer" });
+
+    expect(response.status).toBe(200);
+    expect(mocks.createResponseWithQuotaEvaluation.mock.calls[0][2]).toBe(survey);
+  });
+
   test("drops a key no ingested field declares", async () => {
     mocks.getSurvey.mockResolvedValue(getSurveyWithFields([ingestedField({ storageKey: "plan" })]));
 
@@ -221,7 +231,8 @@ describe("POST /api/v2/client/[workspaceId]/responses — Embedded Data ingest c
     expect(mocks.checkSurveyValidity).toHaveBeenCalledWith(
       expect.anything(),
       workspaceId,
-      expect.objectContaining({ data: { seats: 12 } })
+      expect.objectContaining({ data: { seats: 12 } }),
+      { viaSurveyInvite: false }
     );
   });
 
@@ -336,6 +347,73 @@ describe("POST /api/v2/client/[workspaceId]/responses — opened by creative (EN
 
     expect(mocks.getOpenedByCreativeMeta).not.toHaveBeenCalled();
     expect(persistedMeta()).not.toHaveProperty("openedByCreativeName");
+  });
+});
+
+describe("POST /api/v2/client/[workspaceId]/responses — country and location", () => {
+  const persistedMeta = () => mocks.createResponseWithQuotaEvaluation.mock.calls[0][0].meta;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
+    mocks.getSurvey.mockResolvedValue(getSurveyWithFields([]));
+    mocks.checkSurveyValidity.mockResolvedValue(null);
+    mocks.validateClientFileUploads.mockReturnValue(true);
+    mocks.validateOtherOptionLengthForMultipleChoice.mockReturnValue(null);
+    mocks.validateResponseData.mockReturnValue(null);
+    mocks.createQuotaFullObject.mockReturnValue({});
+    mocks.findRecentDuplicateResponse.mockResolvedValue(null);
+    mocks.createResponseWithQuotaEvaluation.mockResolvedValue({
+      id: responseId,
+      surveyId,
+      finished: false,
+      quotaFull: undefined,
+    });
+  });
+
+  test("stores a country the client set, upper-cased, with no CDN header in front", async () => {
+    const result = await postRawBody({ q1: "answer" }, { meta: { country: "de" } });
+
+    expect(result.status).toBe(200);
+    expect(persistedMeta()).toEqual(expect.objectContaining({ country: "DE" }));
+  });
+
+  test("drops a client country that is not a two-letter code", async () => {
+    await postRawBody({ q1: "answer" }, { meta: { country: "Germany" } });
+
+    expect(persistedMeta().country).toBeUndefined();
+  });
+
+  test("drops even an explicit country when the survey anonymizes responses", async () => {
+    mocks.getSurvey.mockResolvedValue({ ...getSurveyWithFields([]), isAnonymizeResponsesEnabled: true });
+
+    await postRawBody({ q1: "answer" }, { meta: { country: "DE" } });
+
+    expect(persistedMeta()).not.toHaveProperty("country");
+  });
+
+  test("stores a latitude/longitude pair the client set, with no CDN header in front", async () => {
+    const result = await postRawBody({ q1: "answer" }, { meta: { latitude: 38.9, longitude: -77.04 } });
+
+    expect(result.status).toBe(200);
+    expect(persistedMeta()).toEqual(expect.objectContaining({ latitude: 38.9, longitude: -77.04 }));
+  });
+
+  test("drops half a pair rather than storing a location from two sources", async () => {
+    await postRawBody({ q1: "answer" }, { meta: { latitude: 38.9 } });
+
+    expect(persistedMeta()).not.toHaveProperty("latitude");
+    expect(persistedMeta()).not.toHaveProperty("longitude");
+  });
+
+  test("drops even an explicit location when the survey anonymizes responses", async () => {
+    mocks.getSurvey.mockResolvedValue({ ...getSurveyWithFields([]), isAnonymizeResponsesEnabled: true });
+
+    await postRawBody({ q1: "answer" }, { meta: { latitude: 38.9, longitude: -77.04 } });
+
+    expect(persistedMeta()).not.toHaveProperty("latitude");
+    expect(persistedMeta()).not.toHaveProperty("longitude");
   });
 });
 

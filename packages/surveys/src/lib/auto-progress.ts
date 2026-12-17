@@ -78,10 +78,24 @@ export const getAutoProgressElement = (
   return isAutoProgressElement(element) ? element : null;
 };
 
+const hasAnswer = (value: TResponseData[string] | undefined): boolean => {
+  if (value === undefined || value === "") return false;
+  if (Array.isArray(value)) return value.length > 0;
+  return true;
+};
+
+/**
+ * Next is hidden on a lone required auto-progress question, since picking an answer submits the
+ * page. It shows again when the question already has an answer the respondent did not just pick
+ * (a Pre-select answer, ENG-7437, or their own answer after Back): re-picking a checked option
+ * changes nothing, so it would not submit. While a pick is submitting (`isAutoProgressing`), it
+ * stays hidden, so it does not flash during the submit delay.
+ */
 export const shouldHideSubmitButtonForAutoProgress = (
   elements: TSurveyElement[],
   isAutoProgressingEnabled: boolean,
-  mergedValue: TResponseData = {}
+  mergedValue: TResponseData = {},
+  isAutoProgressing = false
 ): boolean => {
   const autoProgressElement = getAutoProgressElement(elements, isAutoProgressingEnabled);
   if (!autoProgressElement?.required) {
@@ -92,7 +106,7 @@ export const shouldHideSubmitButtonForAutoProgress = (
     return false;
   }
 
-  return true;
+  return isAutoProgressing || !hasAnswer(mergedValue[autoProgressElement.id]);
 };
 
 export const shouldTriggerAutoProgress = ({

@@ -5,6 +5,7 @@ import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
 import { can } from "@/lib/authorization";
 import { getIssuedAuthorizationCheckCount, withAuthorizationSurface } from "@/lib/authorization/context";
+import { hasSetupInviteAccess } from "@/modules/setup/organization/[organizationId]/invite/lib/authorization";
 
 /**
  * ENG-2409 — the equivalence claims behind the organization page gates, decided against real rows.
@@ -25,6 +26,7 @@ import { getIssuedAuthorizationCheckCount, withAuthorizationSurface } from "@/li
  *   organization.manage_billing = owner + manager + billing            (the enterprise page)
  *   organization.manage         = owner + manager                      (feedback directories)
  *   organization.manage_api_keys= owner + manager                      (API keys)
+ *   organization.write          = owner                                (the onboarding invite page)
  */
 const scenario: { organizationId: string; userIdByRole: Map<TOrganizationRole, string>; outsiderId: string } =
   { organizationId: "", userIdByRole: new Map(), outsiderId: "" };
@@ -67,6 +69,7 @@ describe("organization page gates, against a real database", () => {
     { action: "organization.manage_billing", allowed: ["owner", "manager", "billing"] },
     { action: "organization.manage", allowed: ["owner", "manager"] },
     { action: "organization.manage_api_keys", allowed: ["owner", "manager"] },
+    { action: "organization.write", allowed: ["owner"] },
   ] as const;
 
   test.each(GATES)("$action admits exactly $allowed", async ({ action, allowed }) => {
@@ -81,6 +84,27 @@ describe("organization page gates, against a real database", () => {
 
   test.each(GATES)("$action refuses a user with no membership in the organization", async ({ action }) => {
     expect(await check(scenario.outsiderId, action)).toBe(false);
+  });
+
+  // ENG-2169: the onboarding invite page always creates OWNER invites, so it 404s for everyone but an
+  // owner — a manager reaching it by URL must not be able to mint an owner. This is the page's own gate,
+  // not just the permission it names.
+  test("the onboarding invite page admits only an owner", async () => {
+    const decisions = await Promise.all(
+      ORGANIZATION_ROLES.map(async (role) => [
+        role,
+        await withAuthorizationSurface("page", () =>
+          hasSetupInviteAccess(scenario.userIdByRole.get(role)!, scenario.organizationId)
+        ),
+      ])
+    );
+
+    expect(Object.fromEntries(decisions)).toEqual({
+      owner: true,
+      manager: false,
+      member: false,
+      billing: false,
+    });
   });
 
   test("a page's gates cost one check each, and do not scale with anything", async () => {

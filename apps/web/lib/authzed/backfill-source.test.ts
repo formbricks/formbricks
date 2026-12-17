@@ -1,61 +1,14 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
-import type { TAuthzedSourceRef } from "./backfill-diff";
 import {
-  findMismatchedParentEdges,
-  findMissingSourceRefs,
+  AUTHZED_BACKFILL_ORGANIZATION_PAGE_SIZE,
+  ORGANIZATION_ID,
+  getFeedbackDirectoryAssignmentObjectId,
   organizationExists,
+  prisma,
   readOrganizationIdPage,
   readOrganizationSource,
-  readSurveyIdPage,
-  readSurveySource,
   readWorkspaceSource,
-} from "./backfill-source";
-import { AUTHZED_BACKFILL_ORGANIZATION_PAGE_SIZE, AUTHZED_TARGET_CHUNK_SIZE } from "./constants";
-import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-assignment-id";
-
-vi.mock("node:crypto", async (importOriginal) => importOriginal());
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    apiKey: { findMany: vi.fn() },
-    apiKeyWorkspace: { findMany: vi.fn() },
-    feedbackDirectory: { findMany: vi.fn() },
-    feedbackDirectoryWorkspace: { findMany: vi.fn() },
-    mcpGrantOrganization: { findMany: vi.fn() },
-    mcpGrantWorkspace: { findMany: vi.fn() },
-    membership: { findMany: vi.fn() },
-    organization: { count: vi.fn(), findMany: vi.fn() },
-    survey: { findMany: vi.fn() },
-    team: { findMany: vi.fn() },
-    teamUser: { findMany: vi.fn() },
-    workspace: { findMany: vi.fn(), findUnique: vi.fn() },
-    workspaceTeam: { findMany: vi.fn() },
-  },
-}));
-
-const ORGANIZATION_ID = "org-1";
-
-const setEmptySource = (): void => {
-  vi.mocked(prisma.membership.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.team.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.workspace.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.workspace.findUnique).mockResolvedValue(null);
-  vi.mocked(prisma.apiKey.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.feedbackDirectory.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.teamUser.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.workspaceTeam.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.apiKeyWorkspace.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.survey.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.mcpGrantOrganization.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.mcpGrantWorkspace.findMany).mockResolvedValue([] as never);
-};
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  setEmptySource();
-});
+} from "./__mocks__/backfill-source-fixtures";
+import { describe, expect, test, vi } from "vitest";
 
 describe("readOrganizationIdPage", () => {
   test("reads the first page without a cursor, ordered so the sweep is stable", async () => {
@@ -163,8 +116,13 @@ describe("readOrganizationSource", () => {
     ] as never);
 
     await expect(readOrganizationSource(ORGANIZATION_ID)).resolves.toEqual({
+      knowledgeGraphIds: [],
+      knowledgeGraphOrganizationIds: [],
       apiKeyIds: ["key-1"],
       apiKeyWorkspaceGrants: [{ apiKeyId: "key-1", workspaceId: "ws-1" }],
+      brandKitIds: [],
+      dashboardIds: [],
+      dashboardPageIds: [],
       expectedRelationships: expect.arrayContaining([
         expect.objectContaining({ relation: "owner" }),
         expect.objectContaining({ relation: "admin" }),
@@ -299,6 +257,8 @@ describe("readOrganizationSource", () => {
 
     await expect(readWorkspaceSource("ws-1")).resolves.toEqual({
       apiKeyWorkspaceGrants: [],
+      dashboardIds: [],
+      dashboardPageIds: [],
       expectedRelationships: expect.arrayContaining([
         expect.objectContaining({ relation: "organization" }),
         expect.objectContaining({ relation: "reader_team" }),
@@ -390,8 +350,13 @@ describe("readOrganizationSource", () => {
     const source = await readOrganizationSource(ORGANIZATION_ID);
 
     expect(source).toEqual({
+      knowledgeGraphIds: [],
+      knowledgeGraphOrganizationIds: [],
       apiKeyIds: [],
       apiKeyWorkspaceGrants: [],
+      brandKitIds: [],
+      dashboardIds: [],
+      dashboardPageIds: [],
       expectedRelationships: [],
       feedbackDirectoryAssignments: [],
       feedbackDirectoryIds: [],
@@ -411,353 +376,5 @@ describe("readOrganizationSource", () => {
     vi.mocked(prisma.teamUser.findMany).mockRejectedValue(new Error("statement timeout"));
 
     await expect(readOrganizationSource(ORGANIZATION_ID)).rejects.toThrow("statement timeout");
-  });
-});
-
-describe("findMismatchedParentEdges", () => {
-  test("reports a resource attached to an organization that does not own it", async () => {
-    // The cross-tenant escalation an existence check cannot see: the workspace exists, so it is not an
-    // orphan, but the edge names an organization whose owners and managers thereby gain access to it.
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue([
-      { id: "ws-1", organizationId: ORGANIZATION_ID },
-    ] as never);
-
-    await expect(
-      findMismatchedParentEdges([
-        { childId: "ws-1", childType: "workspace", organizationId: "other-org", relation: "organization" },
-      ])
-    ).resolves.toEqual([
-      { childId: "ws-1", childType: "workspace", organizationId: "other-org", relation: "organization" },
-    ]);
-  });
-
-  test("accepts an edge naming the true owner", async () => {
-    vi.mocked(prisma.team.findMany).mockResolvedValue([
-      { id: "team-1", organizationId: ORGANIZATION_ID },
-    ] as never);
-
-    await expect(
-      findMismatchedParentEdges([
-        { childId: "team-1", childType: "team", organizationId: ORGANIZATION_ID, relation: "organization" },
-      ])
-    ).resolves.toEqual([]);
-  });
-
-  test("leaves an edge whose resource has no row to the orphan path", async () => {
-    // That is a different finding with a working repair, so reporting it here too would double-count it.
-    await expect(
-      findMismatchedParentEdges([
-        { childId: "gone", childType: "api_key", organizationId: ORGANIZATION_ID, relation: "organization" },
-      ])
-    ).resolves.toEqual([]);
-  });
-
-  test("checks all three child types in one batch per type", async () => {
-    await findMismatchedParentEdges([
-      { childId: "team-1", childType: "team", organizationId: ORGANIZATION_ID, relation: "organization" },
-      { childId: "ws-1", childType: "workspace", organizationId: ORGANIZATION_ID, relation: "organization" },
-      { childId: "key-1", childType: "api_key", organizationId: ORGANIZATION_ID, relation: "organization" },
-    ]);
-
-    expect(prisma.team.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.workspace.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.apiKey.findMany).toHaveBeenCalledTimes(1);
-  });
-
-  test("fails closed on a lookup error rather than reporting no mismatch", async () => {
-    vi.mocked(prisma.workspace.findMany).mockRejectedValue(new Error("connection reset"));
-
-    await expect(
-      findMismatchedParentEdges([
-        { childId: "ws-1", childType: "workspace", organizationId: "other-org", relation: "organization" },
-      ])
-    ).rejects.toThrow("connection reset");
-  });
-});
-
-describe("findMissingSourceRefs", () => {
-  const allKinds: ReadonlyArray<TAuthzedSourceRef> = [
-    { apiKeyId: "key-1", kind: "apiKey" },
-    { apiKeyId: "key-1", kind: "apiKeyWorkspaceGrant", workspaceId: "ws-1" },
-    { feedbackDirectoryId: "directory-1", kind: "feedbackDirectory" },
-    {
-      assignmentId: getFeedbackDirectoryAssignmentObjectId("directory-1", "ws-1"),
-      feedbackDirectoryId: "directory-1",
-      kind: "feedbackDirectoryAssignment",
-    },
-    { kind: "membership", organizationId: ORGANIZATION_ID, userId: "user-1" },
-    { kind: "team", teamId: "team-1" },
-    { kind: "teamMembership", teamId: "team-1", userId: "user-1" },
-    { kind: "workspace", workspaceId: "ws-1" },
-    { kind: "workspaceTeamGrant", teamId: "team-1", workspaceId: "ws-1" },
-  ];
-
-  test("reports nothing missing when every record is present", async () => {
-    vi.mocked(prisma.apiKey.findMany).mockResolvedValue([{ id: "key-1" }] as never);
-    vi.mocked(prisma.apiKeyWorkspace.findMany).mockResolvedValue([
-      { apiKeyId: "key-1", workspaceId: "ws-1" },
-    ] as never);
-    vi.mocked(prisma.feedbackDirectory.findMany).mockResolvedValue([{ id: "directory-1" }] as never);
-    vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValue([
-      { feedbackDirectoryId: "directory-1", workspaceId: "ws-1" },
-    ] as never);
-    vi.mocked(prisma.membership.findMany).mockResolvedValue([
-      { organizationId: ORGANIZATION_ID, userId: "user-1" },
-    ] as never);
-    vi.mocked(prisma.team.findMany).mockResolvedValue([{ id: "team-1" }] as never);
-    vi.mocked(prisma.teamUser.findMany).mockResolvedValue([{ teamId: "team-1", userId: "user-1" }] as never);
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue([{ id: "ws-1" }] as never);
-    vi.mocked(prisma.workspaceTeam.findMany).mockResolvedValue([
-      { teamId: "team-1", workspaceId: "ws-1" },
-    ] as never);
-
-    await expect(findMissingSourceRefs(allKinds)).resolves.toEqual([]);
-  });
-
-  test("reports every kind of record that PostgreSQL does not hold", async () => {
-    // Every query returns nothing, so every current source kind is missing.
-    await expect(findMissingSourceRefs(allKinds)).resolves.toEqual(allKinds);
-  });
-
-  test("verifies hashed assignments from either observable edge without reversing the hash", async () => {
-    const assignmentId = getFeedbackDirectoryAssignmentObjectId("directory-1", "ws-1");
-    vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValue([
-      { feedbackDirectoryId: "directory-1", workspaceId: "ws-1" },
-    ] as never);
-
-    await expect(
-      findMissingSourceRefs([
-        {
-          assignmentId,
-          feedbackDirectoryId: "directory-1",
-          kind: "feedbackDirectoryAssignment",
-        },
-        { assignmentId, kind: "feedbackDirectoryAssignment", workspaceId: "ws-1" },
-      ])
-    ).resolves.toEqual([]);
-
-    expect(prisma.feedbackDirectoryWorkspace.findMany).toHaveBeenCalledWith({
-      where: {
-        feedbackDirectory: { isArchived: false },
-        OR: [{ feedbackDirectoryId: "directory-1" }, { workspaceId: "ws-1" }],
-      },
-      select: { feedbackDirectoryId: true, workspaceId: true },
-    });
-  });
-
-  test("distinguishes a present record from an absent one of the same kind", async () => {
-    vi.mocked(prisma.team.findMany).mockResolvedValue([{ id: "present-team" }] as never);
-
-    await expect(
-      findMissingSourceRefs([
-        { kind: "team", teamId: "present-team" },
-        { kind: "team", teamId: "absent-team" },
-      ])
-    ).resolves.toEqual([{ kind: "team", teamId: "absent-team" }]);
-  });
-
-  test("does not confuse composite keys across pair boundaries", async () => {
-    // A naive concatenated key would match ("ab", "c") against ("a", "bc").
-    vi.mocked(prisma.teamUser.findMany).mockResolvedValue([{ teamId: "ab", userId: "c" }] as never);
-
-    await expect(
-      findMissingSourceRefs([
-        { kind: "teamMembership", teamId: "ab", userId: "c" },
-        { kind: "teamMembership", teamId: "a", userId: "bc" },
-      ])
-    ).resolves.toEqual([{ kind: "teamMembership", teamId: "a", userId: "bc" }]);
-  });
-
-  test("skips the query for a kind that was not asked about", async () => {
-    await findMissingSourceRefs([{ kind: "team", teamId: "team-1" }]);
-
-    expect(prisma.team.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.membership.findMany).not.toHaveBeenCalled();
-    expect(prisma.apiKey.findMany).not.toHaveBeenCalled();
-  });
-
-  test("chunks a large request so the query cannot approach the bind-parameter ceiling", async () => {
-    // The composite-key kinds contribute two bind parameters per record, so an unchunked list would build
-    // exactly the unbounded OR that the chunk size exists to prevent.
-    const refs = Array.from({ length: AUTHZED_TARGET_CHUNK_SIZE + 1 }, (_unused, index) => ({
-      kind: "teamMembership" as const,
-      teamId: "team-1",
-      userId: `user-${index}`,
-    }));
-
-    await findMissingSourceRefs(refs);
-
-    expect(prisma.teamUser.findMany).toHaveBeenCalledTimes(2);
-  });
-
-  test("issues one batched query per kind rather than one per record", async () => {
-    await findMissingSourceRefs([
-      { kind: "team", teamId: "team-1" },
-      { kind: "team", teamId: "team-2" },
-      { kind: "team", teamId: "team-3" },
-    ]);
-
-    expect(prisma.team.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.team.findMany).toHaveBeenCalledWith({
-      where: { id: { in: ["team-1", "team-2", "team-3"] } },
-      select: { id: true },
-    });
-  });
-
-  test("fails closed: a query failure never presents records as absent", async () => {
-    // This is the single most dangerous mistake available to this tooling. Treating a failed lookup as
-    // "no source row" would classify live access as orphaned and, under pruning, revoke it at scale.
-    vi.mocked(prisma.team.findMany).mockRejectedValue(new Error("connection pool exhausted"));
-
-    await expect(findMissingSourceRefs([{ kind: "team", teamId: "team-1" }])).rejects.toThrow(
-      "connection pool exhausted"
-    );
-  });
-
-  test("returns nothing for an empty request without querying", async () => {
-    await expect(findMissingSourceRefs([])).resolves.toEqual([]);
-
-    expect(prisma.team.findMany).not.toHaveBeenCalled();
-  });
-});
-
-describe("survey sources (ENG-3282)", () => {
-  const surveyRow = (id: string, overrides: Record<string, unknown> = {}) => ({
-    id,
-    ownerId: "user-1",
-    visibility: "restricted",
-    visibilityVersion: 0,
-    workspaceId: "ws-1",
-    ...overrides,
-  });
-
-  test("pages survey ids by keyset", async () => {
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: "s-2" }, { id: "s-3" }] as never);
-
-    await expect(readSurveyIdPage({ afterSurveyId: "s-1", limit: 2 })).resolves.toEqual(["s-2", "s-3"]);
-    expect(prisma.survey.findMany).toHaveBeenCalledWith({
-      where: { id: { gt: "s-1" } },
-      select: { id: true },
-      orderBy: { id: "asc" },
-      take: 2,
-    });
-  });
-
-  test("derives the expected edges with the projector's own function, for rows that still exist", async () => {
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([surveyRow("s-1")] as never);
-
-    await expect(readSurveySource(["s-1", "s-gone"])).resolves.toEqual({
-      expectedRelationships: [
-        {
-          relation: "workspace",
-          resource: { objectId: "s-1", objectType: "survey" },
-          subject: { objectId: "ws-1", objectType: "workspace" },
-        },
-        {
-          relation: "owner",
-          resource: { objectId: "s-1", objectType: "survey" },
-          subject: { objectId: "user-1", objectType: "user" },
-        },
-        {
-          relation: "private_owner",
-          resource: { objectId: "s-1", objectType: "survey" },
-          subject: { objectId: "user-1", objectType: "user" },
-        },
-      ],
-      surveyIds: ["s-1"],
-    });
-  });
-
-  test("includes a workspace's surveys in its repair scope", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({ organizationId: ORGANIZATION_ID } as never);
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([
-      surveyRow("s-1", { visibility: "workspace" }),
-    ] as never);
-
-    const source = await readWorkspaceSource("ws-1");
-
-    expect(source.surveyIds).toEqual(["s-1"]);
-    expect(source.expectedRelationships).toEqual(
-      expect.arrayContaining([expect.objectContaining({ relation: "shared_workspace" })])
-    );
-  });
-
-  test("reports a survey edge that names a workspace other than the survey's own", async () => {
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: "s-1", workspaceId: "ws-1" }] as never);
-
-    await expect(
-      findMismatchedParentEdges([
-        { childId: "s-1", childType: "survey", relation: "workspace", workspaceId: "ws-1" },
-        { childId: "s-1", childType: "survey", relation: "shared_workspace", workspaceId: "ws-foreign" },
-      ])
-    ).resolves.toEqual([
-      { childId: "s-1", childType: "survey", relation: "shared_workspace", workspaceId: "ws-foreign" },
-    ]);
-  });
-
-  test("names a survey with no row as missing", async () => {
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: "s-1" }] as never);
-
-    await expect(
-      findMissingSourceRefs([
-        { kind: "survey", surveyId: "s-1" },
-        { kind: "survey", surveyId: "s-gone" },
-      ])
-    ).resolves.toEqual([{ kind: "survey", surveyId: "s-gone" }]);
-  });
-});
-
-describe("MCP grant selections (ENG-7153)", () => {
-  test("an organization's expected graph holds its grant selections, and only those of the matching mode", async () => {
-    vi.mocked(prisma.mcpGrantOrganization.findMany).mockResolvedValue([{ grantId: "grant-org" }] as never);
-    vi.mocked(prisma.mcpGrantWorkspace.findMany).mockResolvedValue([
-      { grantId: "grant-ws", workspaceId: "ws-1" },
-    ] as never);
-
-    const source = await readOrganizationSource(ORGANIZATION_ID);
-
-    expect(prisma.mcpGrantOrganization.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { organizationId: ORGANIZATION_ID, grant: { access: "organizations" } },
-      })
-    );
-    expect(prisma.mcpGrantWorkspace.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { workspace: { organizationId: ORGANIZATION_ID }, grant: { access: "workspaces" } },
-      })
-    );
-    expect(source.mcpGrantSelections).toEqual([
-      { grantId: "grant-org", resourceId: ORGANIZATION_ID, resourceType: "organization" },
-      { grantId: "grant-ws", resourceId: "ws-1", resourceType: "workspace" },
-    ]);
-    expect(source.expectedRelationships).toEqual(
-      expect.arrayContaining([
-        {
-          relation: "mcp_grant",
-          resource: { objectId: ORGANIZATION_ID, objectType: "organization" },
-          subject: { objectId: "grant-org", objectType: "mcp_grant" },
-        },
-        {
-          relation: "mcp_grant",
-          resource: { objectId: "ws-1", objectType: "workspace" },
-          subject: { objectId: "grant-ws", objectType: "mcp_grant" },
-        },
-      ])
-    );
-  });
-
-  test("a selection row whose grant no longer selects that kind is missing", async () => {
-    vi.mocked(prisma.mcpGrantWorkspace.findMany).mockResolvedValue([] as never);
-
-    const missing = await findMissingSourceRefs([
-      { grantId: "grant-1", kind: "mcpGrantSelection", resourceId: "ws-1", resourceType: "workspace" },
-    ]);
-
-    expect(prisma.mcpGrantWorkspace.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { grant: { access: "workspaces" }, OR: [{ grantId: "grant-1", workspaceId: "ws-1" }] },
-      })
-    );
-    expect(missing).toHaveLength(1);
   });
 });

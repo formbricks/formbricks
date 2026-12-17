@@ -2,7 +2,7 @@ import { Response } from "@formbricks/database/prisma";
 import { TOrganizationBilling } from "@formbricks/types/organizations";
 import { TGetResponsesFilter } from "@/modules/api/v2/management/responses/types/responses";
 
-export const responseInput: Omit<Response, "id"> = {
+export const responseInput = {
   surveyId: "lygo31gfsexlr4lh6rq8dxyl",
   displayId: "cgt5e6dw1vsf1bv2ki5gj845",
   finished: true,
@@ -19,11 +19,12 @@ export const responseInput: Omit<Response, "id"> = {
   contactId: null,
   ingestFlags: null,
   calBookings: null,
+  inviteId: null,
   notShown: null,
   outcome: null,
-};
+} satisfies Omit<Response, "id">;
 
-export const responseInputNotFinished: Omit<Response, "id"> = {
+export const responseInputNotFinished = {
   surveyId: "lygo31gfsexlr4lh6rq8dxyl",
   displayId: "cgt5e6dw1vsf1bv2ki5gj845",
   finished: false,
@@ -40,11 +41,12 @@ export const responseInputNotFinished: Omit<Response, "id"> = {
   contactId: null,
   ingestFlags: null,
   calBookings: null,
+  inviteId: null,
   notShown: null,
   outcome: null,
-};
+} satisfies Omit<Response, "id">;
 
-export const responseInputWithoutTtc: Omit<Response, "id"> = {
+export const responseInputWithoutTtc = {
   surveyId: "lygo31gfsexlr4lh6rq8dxyl",
   displayId: "cgt5e6dw1vsf1bv2ki5gj845",
   finished: false,
@@ -53,7 +55,6 @@ export const responseInputWithoutTtc: Omit<Response, "id"> = {
   meta: {},
   singleUseId: "c9471238-d6c5-42b4-bd13-00e4d0360586",
   variables: {},
-  ttc: null,
   createdAt: new Date(),
   updatedAt: new Date(),
   endingId: "lowzqpqnmjbmjowvth1u87wp",
@@ -61,11 +62,12 @@ export const responseInputWithoutTtc: Omit<Response, "id"> = {
   contactId: null,
   ingestFlags: null,
   calBookings: null,
+  inviteId: null,
   notShown: null,
   outcome: null,
-};
+} satisfies Omit<Response, "id" | "ttc">;
 
-export const responseInputWithoutDisplay: Omit<Response, "id"> = {
+export const responseInputWithoutDisplay = {
   surveyId: "lygo31gfsexlr4lh6rq8dxyl",
   displayId: null,
   finished: false,
@@ -82,14 +84,15 @@ export const responseInputWithoutDisplay: Omit<Response, "id"> = {
   contactId: null,
   ingestFlags: null,
   calBookings: null,
+  inviteId: null,
   notShown: null,
   outcome: null,
-};
+} satisfies Omit<Response, "id">;
 
-export const response: Response = {
+export const response = {
   id: "bauptoqxslg42k7axss0q146",
   ...responseInput,
-};
+} satisfies Response;
 
 export const workspaceId = "ou9sjm7a7qnilxhhhfszct95";
 export const organizationId = "qybv4vk77pw71vnq9rmfrsvi";
@@ -108,4 +111,5 @@ export const responseFilter: TGetResponsesFilter = {
   skip: 0,
   sortBy: "createdAt",
   order: "asc",
+  precision: "capped",
 };

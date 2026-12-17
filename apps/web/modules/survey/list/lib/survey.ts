@@ -16,6 +16,7 @@ import {
   OperationNotAllowedError,
   ResourceNotFoundError,
 } from "@formbricks/types/errors";
+import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
@@ -28,8 +29,16 @@ import { WorkspaceSurveyLimitError, assertWorkspaceSurveyLimit } from "@/lib/sur
 import { type TSurveyVisibilityFilter, buildSurveyAccessWhere } from "@/lib/survey/visibility/predicate";
 import { validateInputs } from "@/lib/utils/validate";
 import { getTranslate } from "@/lingodotdev/server";
+import { resolveCopiedBrandKit } from "@/modules/brand-kits/lib/copied-kit";
+import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
-import { assertSegmentSurveyFiltersVisible } from "@/modules/ee/contacts/segments/lib/helper";
+import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
+import {
+  assertNoAddedPrivateSegmentReferences,
+  assertSegmentSurveyFiltersVisible,
+} from "@/modules/ee/contacts/segments/lib/helper";
+import { whereSegmentsOfDirectoryOrWorkspace } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { isTitleASurveyId } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
 import { assertCanWriteCustomHeadScripts } from "@/modules/survey/lib/custom-head-scripts-permission";
@@ -119,6 +128,8 @@ const getExistingSurvey = async (surveyId: string) => {
       // ENG-2949: read for its source only. It is never spread into the copy; the copy gets this source
       // processed afresh under the destination's plan (`resolveCopiedSurveyCustomCss`).
       customCss: true,
+      // ENG-7664: read for the decision only — the copy connects the kit it can use (`resolveCopiedBrandKit`).
+      brandKit: { select: { id: true, name: true } },
       inlineTriggers: true,
       // `publishOn` and `closeOn` are the deliberate exceptions. The scheduler promotes a survey on
       // `paused` + publishOn <= now and closes it on `inProgress` + closeOn <= now, so a copy that
@@ -428,45 +439,68 @@ const copyQuotaData = (existingQuotas: Awaited<ReturnType<typeof getQuotas>>) =>
   }));
 
 /**
- * The copy's segment: a private one is recreated for it; a public one is shared in the same workspace,
- * and recreated in another (renamed when the target already has one by that title).
+ * The copy's segment: a private one is recreated for it; a public one is shared in the same workspace or
+ * when the target workspace is on the segment's contact directory (decision 24), and recreated in the
+ * target's directory otherwise (renamed when the directory already has one by that title).
+ * `targetDirectoryId` is null while the target workspace has no directory; its segments are then kept by
+ * workspace.
  */
 const buildCopiedSegment = async (
   segment: NonNullable<TCopiedSurvey["segment"]>,
   surveyId: string,
-  isSameWorkspace: boolean,
-  targetWorkspaceId: string
+  { isSameWorkspace, targetWorkspaceId, targetDirectoryId }: TCopyTarget
 ): Promise<Prisma.SurveyCreateInput["segment"]> => {
+  const owner = { workspace: { connect: { id: targetWorkspaceId } } };
+  const directory = targetDirectoryId ? { directory: { connect: { id: targetDirectoryId } } } : {};
   if (segment.isPrivate) {
+    // ENG-7269: the copy's tree is new, so a private segment it names would be a nesting it adds. It is
+    // written into `targetDirectoryId` (ENG-7756), so that is the directory the guard counts.
+    await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
     return {
-      create: {
-        title: surveyId,
-        isPrivate: true,
-        filters: segment.filters,
-        workspace: { connect: { id: targetWorkspaceId } },
-      },
+      create: { title: surveyId, isPrivate: true, filters: segment.filters, ...owner, ...directory },
     };
   }
-  if (isSameWorkspace) {
+  if (isSegmentShared(segment, { isSameWorkspace, targetWorkspaceId, targetDirectoryId })) {
     return { connect: { id: segment.id } };
   }
-  const existingSegmentInTargetEnvironment = await prisma.segment.findFirst({
-    where: {
-      title: segment.title,
-      isPrivate: false,
-      workspaceId: targetWorkspaceId,
-    },
-  });
+  // ENG-7269: the copy is a new tree in the target workspace's directory, where an id its filters name can be a private
+  // segment the source workspace never had.
+  await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
+  // ENG-7561: the copy's title is the source's, written before this check covered the whole organization. In
+  // the target it can be another survey's id, which that survey's save would take as its own private
+  // segment, so it is renamed like a title the target already holds.
+  const [existingSegmentInTarget, titleIsTargetSurveyId] = await Promise.all([
+    prisma.segment.findFirst({
+      where: {
+        title: segment.title,
+        isPrivate: false,
+        ...whereSegmentsOfDirectoryOrWorkspace(targetDirectoryId, targetWorkspaceId),
+      },
+    }),
+    isTitleASurveyId(targetDirectoryId, targetWorkspaceId, segment.title),
+  ]);
 
   return {
     create: {
-      title: existingSegmentInTargetEnvironment ? `${segment.title}-${Date.now()}` : segment.title,
+      title:
+        existingSegmentInTarget || titleIsTargetSurveyId ? `${segment.title}-${Date.now()}` : segment.title,
       isPrivate: false,
       filters: segment.filters,
-      workspace: { connect: { id: targetWorkspaceId } },
+      ...owner,
+      ...directory,
     },
   };
 };
+
+type TCopyTarget = { isSameWorkspace: boolean; targetWorkspaceId: string; targetDirectoryId: string | null };
+
+/** Whether the copy can use the source's public segment itself. */
+const isSegmentShared = (
+  segment: NonNullable<TCopiedSurvey["segment"]>,
+  { isSameWorkspace, targetDirectoryId }: TCopyTarget
+): boolean =>
+  !segment.isPrivate &&
+  (isSameWorkspace || (targetDirectoryId !== null && segment.directoryId === targetDirectoryId));
 
 /** The source workspace, survey, quotas and organization a copy reads; each must exist. */
 const loadCopySource = async (workspaceId: string, surveyId: string) => {
@@ -489,18 +523,14 @@ const loadCopySource = async (workspaceId: string, surveyId: string) => {
 /** The copier must see every survey the copied segment's filters read, in the target workspace. */
 const assertCopiedSegmentVisible = async (
   segment: NonNullable<TCopiedSurvey["segment"]>,
-  {
-    targetWorkspaceId,
-    userId,
-    organizationId,
-    isSameWorkspace,
-  }: { targetWorkspaceId: string; userId: string; organizationId: string; isSameWorkspace: boolean }
+  target: TCopyTarget,
+  { userId, organizationId }: { userId: string; organizationId: string }
 ): Promise<void> => {
   await assertSegmentSurveyFiltersVisible(
     segment.filters,
-    targetWorkspaceId,
+    target.targetWorkspaceId,
     await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
-    isSameWorkspace && !segment.isPrivate ? segment.id : undefined
+    isSegmentShared(segment, target) ? segment.id : undefined
   );
 };
 
@@ -541,12 +571,18 @@ export const copySurveyToOtherWorkspace = async (
     // into a new one in the target), and the copier then reads the copy's responses, so the copier must
     // see every survey that targeting reads *in the workspace it lands in*. Checked against the target:
     // a stored filter can name an id that is foreign to the source but a hidden survey in the target.
+    // The target's contact directory, which a copied segment belongs to (decision 24).
+    const segmentTarget: TCopyTarget = {
+      isSameWorkspace,
+      targetWorkspaceId,
+      targetDirectoryId: existingSurvey.segment
+        ? await getWorkspaceContactDirectoryId(targetWorkspaceId)
+        : null,
+    };
     if (existingSurvey.segment) {
-      await assertCopiedSegmentVisible(existingSurvey.segment, {
-        targetWorkspaceId,
+      await assertCopiedSegmentVisible(existingSurvey.segment, segmentTarget, {
         userId,
         organizationId: organization.id,
-        isSameWorkspace,
       });
     }
 
@@ -576,11 +612,23 @@ export const copySurveyToOtherWorkspace = async (
     // ENG-2949: custom CSS is carried as source and processed for the destination, under the destination
     // organization's plan. A destination that may not add CSS still gets the copy — without the CSS, and
     // with a notice — and the source survey is only ever read.
-    const { embeddedDataLinks, customCss: sourceCustomCss, ...restExistingSurvey } = existingSurvey;
+    const {
+      embeddedDataLinks,
+      customCss: sourceCustomCss,
+      brandKit: sourceBrandKit,
+      ...restExistingSurvey
+    } = existingSurvey;
     const copiedCustomCss = await resolveCopiedSurveyCustomCss({
       source: sourceCustomCss,
       destinationOrganizationId: targetOrganizationId,
       principal: userId,
+    });
+    // ENG-7664 (ADR-0067): the copy keeps its source's kit where the copier may use it in the target,
+    // otherwise it gets the target's Workspace default kit and says so. Survey-level styling is copied as-is.
+    const copiedBrandKit = await resolveCopiedBrandKit({
+      actor: { type: "user", id: userId },
+      sourceKit: sourceBrandKit,
+      targetWorkspaceId: targetWorkspace.id,
     });
     const t = await getTranslate();
 
@@ -591,6 +639,16 @@ export const copySurveyToOtherWorkspace = async (
       targetWorkspaceId: targetWorkspace.id,
     });
 
+    // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
+    // ADR 0069: the copy has no answers yet, so it starts without the source's earlier texts.
+    const copiedBlocks = fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(existingSurvey.blocks)), {
+      embeddedFields: copiedEmbeddedFields,
+    });
+    const mediaCheck = checkForInvalidMediaInBlocks(copiedBlocks);
+    if (!mediaCheck.ok) {
+      throw new InvalidInputError(mediaCheck.error.message);
+    }
+
     // Prepare survey data
     const surveyData: Prisma.SurveyCreateInput = {
       ...restExistingSurvey,
@@ -599,10 +657,7 @@ export const copySurveyToOtherWorkspace = async (
       type: existingSurvey.type,
       status: "draft",
       welcomeCard: structuredClone(existingSurvey.welcomeCard),
-      // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
-      blocks: fillSurveyBlockCodes(structuredClone(existingSurvey.blocks), {
-        embeddedFields: copiedEmbeddedFields,
-      }),
+      blocks: copiedBlocks,
       endings: structuredClone(existingSurvey.endings),
       languages: buildCopiedLanguages(existingSurvey, targetWorkspace.id),
       triggers: {
@@ -632,6 +687,9 @@ export const copySurveyToOtherWorkspace = async (
       singleUse: cloneJsonOr(existingSurvey.singleUse, Prisma.JsonNull),
       workspaceOverwrites: cloneJsonOr(existingSurvey.workspaceOverwrites, Prisma.JsonNull),
       styling: cloneJsonOr(existingSurvey.styling, Prisma.JsonNull),
+      // A nullable JSON column takes Prisma.DbNull, not a bare null, for "no inline triggers".
+      inlineTriggers: cloneJsonOr(existingSurvey.inlineTriggers, Prisma.DbNull),
+      brandKit: { connect: { id: copiedBrandKit.brandKitId } },
       // Holds no ids, so it copies to another workspace as it is.
       showConditions: cloneJsonOr(existingSurvey.showConditions, Prisma.DbNull),
       // Names this survey's own blocks, endings and fields, whose ids the copy keeps.
@@ -660,23 +718,17 @@ export const copySurveyToOtherWorkspace = async (
 
     // Handle segment
     if (existingSurvey.segment) {
-      surveyData.segment = await buildCopiedSegment(
-        existingSurvey.segment,
-        surveyData.id!,
-        isSameWorkspace,
-        targetWorkspace.id
-      );
-    }
-
-    if (surveyData.blocks) {
-      const result = checkForInvalidMediaInBlocks(surveyData.blocks);
-      if (!result.ok) {
-        throw new InvalidInputError(result.error.message);
-      }
+      surveyData.segment = await buildCopiedSegment(existingSurvey.segment, surveyData.id!, segmentTarget);
     }
 
     const newSurvey = await prisma.$transaction(
       async (tx) => {
+        // ADR-0068: the kit must still be available in the target when the copy lands; this serializes
+        // with a save that narrows it, which commits either before (and is refused here) or after.
+        await lockBrandKitForUse(tx, {
+          brandKitId: copiedBrandKit.brandKitId,
+          workspaceId: targetWorkspace.id,
+        });
         const createdSurvey = await tx.survey.create({
           data: surveyData,
           select: {
@@ -729,6 +781,8 @@ export const copySurveyToOtherWorkspace = async (
           ...toLegacyEmbeddedFields(linkedToDesiredEmbeddedFields(copiedEmbeddedFields)),
           // ENG-2949: why the copy has no custom CSS although its source had some. Absent otherwise.
           ...(copiedCustomCss.notice ? { customCssNotice: copiedCustomCss.notice } : {}),
+          // ENG-7664: why the copy has another kit than its source. Absent otherwise.
+          ...(copiedBrandKit.notice ? { brandKitNotice: copiedBrandKit.notice } : {}),
         };
       },
       // This create was untransacted before ENG-1978, so wrapping it introduced Prisma's 5s

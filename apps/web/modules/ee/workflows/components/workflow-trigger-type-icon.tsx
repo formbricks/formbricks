@@ -19,6 +19,7 @@ export const WorkflowTriggerTypeIcon = ({
     : t("workspace.workflows.trigger_none_yet");
   let Icon: (typeof NODE_ICONS)[keyof typeof NODE_ICONS] | null = null;
   if (triggerType === "webhook") Icon = NODE_ICONS.webhook;
+  else if (triggerType === "schedule") Icon = NODE_ICONS.schedule;
   else if (triggerType) Icon = NODE_ICONS.survey;
   return (
     <span title={label} className="flex size-4 shrink-0 items-center justify-center text-slate-500">

@@ -25,18 +25,14 @@ interface SurveyCustomCssCardProps {
   /** Run by the editor, which also feeds the preview from it. */
   validation: TCustomCssValidationState;
   appearance: TCustomCssAppearance;
-  /** The Appearance settings, where the inherited workspace CSS is edited. */
+  /** Where the inherited brand kit CSS is edited. */
   appearanceHref: string;
-  /** "Use custom styling for this survey" is off, so the survey's CSS does not apply (ENG-3723). */
-  disabled: boolean;
-  open: boolean;
-  setOpen: (open: boolean) => void;
 }
 
 /**
- * Survey Custom CSS in the Styling tab (ENG-3553). Like the tab's other styling cards it is only
- * available while "Use custom styling for this survey" is on; turned off, the saved CSS stays but
- * stops applying (ENG-3723). Edits go into the working copy of the survey and are saved — and
+ * Survey Custom CSS in the Styling tab (ENG-3553): the fields of its Custom CSS panel, the survey's layer
+ * on top of the inherited brand kit CSS. Like the tab's other panels it is only shown while "Use custom
+ * styling for this survey" is on; turned off, the saved CSS stays but stops applying (ENG-3723). Edits go into the working copy of the survey and are saved — and
  * validated again — by the editor's normal save and publish, which is what the survey's own edit
  * permission already governs.
  */
@@ -48,9 +44,6 @@ export const SurveyCustomCssCard = ({
   validation,
   appearance,
   appearanceHref,
-  disabled,
-  open,
-  setOpen,
 }: Readonly<SurveyCustomCssCardProps>) => {
   const mode = getCustomCssEditMode({ canEdit: true, planAllowed: config.planAllowed });
   const draft = toCustomCssDraft(getCustomCssSource(localSurvey.customCss));
@@ -82,24 +75,20 @@ export const SurveyCustomCssCard = ({
       mode={mode}
       savedStatus={config.surveyStatus}
       hasHeadScriptStyles={config.hasHeadScriptStyles}
-      notice={
-        isPlanLocked && hasSavedCss ? (
-          <CustomCssPlanNotice billingHref={config.billingHref} hasSavedCss />
-        ) : undefined
-      }
+      notice={isPlanLocked && hasSavedCss ? <CustomCssPlanNotice hasSavedCss /> : undefined}
       lockedContent={
         // Nothing of its own to show or clear: the inherited CSS still applies, so it stays visible.
         isPlanLocked && !hasSavedCss ? (
           <div className="flex flex-col gap-4 p-6 pt-2">
             {inherited}
-            <CustomCssPlanNotice billingHref={config.billingHref} hasSavedCss={false} />
+            <CustomCssPlanNotice hasSavedCss={false} />
           </div>
         ) : undefined
       }
       inherited={inherited}
-      disabled={disabled}
-      open={open}
-      setOpen={setOpen}
+      open
+      setOpen={() => {}}
+      embedded
     />
   );
 };

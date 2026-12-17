@@ -6,10 +6,12 @@
     "close_enlarged_image": "Κλείσιμο μεγεθυμένης εικόνας",
     "close_survey": "Κλείσιμο ερευνητικού ερωτηματολογίου",
     "company_logo": "Λογότυπο Εταιρείας",
+    "day": "Ημέρα",
     "enlarge_image_of": "Μεγέθυνση της εικόνας {option}",
     "finish": "Ολοκλήρωση",
     "language_switch": "Αλλαγή γλώσσας",
     "language_switch_current": "Γλώσσα: {language}",
+    "month": "Μήνας",
     "next": "Επόμενο",
     "no_results_found": "Δεν βρέθηκαν αποτελέσματα",
     "open_in_new_tab": "Άνοιγμα σε νέα καρτέλα",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Θα ανακατευθυνθούν αμέσως",
     "time_remaining_before_the_survey_closes": "Χρόνος που απομένει πριν κλείσει η έρευνα",
     "welcome_video": "Βίντeo Καρτέλας Καλωσορίσματος",
+    "year": "Έτος",
     "your_feedback_is_stuck": "Τα σχόλιά σου κόλλησαν :("
   },
   "errors": {
@@ -79,6 +82,7 @@
     "max_length": "Παρακαλούμε εισάγαγε το πολύ {max} χαρακτήρες",
     "max_selections": "Παρακαλούμε επίλεξε το πολύ {max} επιλογές",
     "max_value": "Παρακαλούμε εισάγαγε μια τιμή όχι μεγαλύτερη από {max}",
+    "maximum_options_ranked": "Κατάταξε το πολύ {max} επιλογές",
     "min_length": "Παρακαλούμε εισάγαγε τουλάχιστον {min} χαρακτήρες",
     "min_selections": "Παρακαλούμε επίλεξε τουλάχιστον {min} επιλογές",
     "min_value": "Παρακαλούμε εισάγαγε μια τιμή τουλάχιστον {min}",

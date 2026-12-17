@@ -1,15 +1,26 @@
 import { describe, expect, test } from "vitest";
 import {
+  hasLogUnsafeCharacters,
   isCapitalized,
   isStringMatch,
   sanitizeString,
   startsWithVowel,
   toLogText,
+  trimTrailingSlashes,
   truncate,
   truncateText,
 } from "./strings";
 
 describe("String Utilities", () => {
+  describe("trimTrailingSlashes", () => {
+    test("removes every trailing slash and keeps the rest", () => {
+      expect(trimTrailingSlashes("https://app.example.com/base///")).toBe("https://app.example.com/base");
+      expect(trimTrailingSlashes("/a/b")).toBe("/a/b");
+      expect(trimTrailingSlashes("///")).toBe("");
+      expect(trimTrailingSlashes("")).toBe("");
+    });
+  });
+
   describe("truncate", () => {
     test("returns the string as is if length is less than the specified length", () => {
       expect(truncate("hello", 10)).toBe("hello");
@@ -149,6 +160,15 @@ describe("isStringMatch", () => {
       expect(toLogText("a\nb\r\u0000c\u0085d\u202ee\u2066f", 100)).toBe("a?b??c?d?e?f");
       // Line and paragraph separators, which JSON.stringify leaves raw, and the bidi marks.
       expect(toLogText("a\u2028b\u2029c\u200ed\u200fe\u061cf", 100)).toBe("a?b?c?d?e?f");
+    });
+
+    test("hasLogUnsafeCharacters tells the same characters, call after call", () => {
+      expect(hasLogUnsafeCharacters("order\u0007")).toBe(true);
+      expect(hasLogUnsafeCharacters("order\u202e1")).toBe(true);
+      // Asked twice: a global pattern's state would make the second answer differ.
+      expect(hasLogUnsafeCharacters("order\u2028")).toBe(true);
+      expect(hasLogUnsafeCharacters("order\u2028")).toBe(true);
+      expect(hasLogUnsafeCharacters("Bestellung-ü 1")).toBe(false);
     });
 
     test("caps the text at the limit", () => {

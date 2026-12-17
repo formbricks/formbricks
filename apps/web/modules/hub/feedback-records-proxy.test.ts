@@ -54,7 +54,7 @@ vi.mock("@/modules/hub/feedback-records-gateway", () => ({
 const serializeIncludingErrors = (value: unknown): string => {
   const seen = new WeakSet<Error>();
 
-  return JSON.stringify(value, (_key, val) => {
+  return JSON.stringify(value, (_key, val: unknown) => {
     if (!(val instanceof Error)) return val;
     if (seen.has(val)) return "[circular]";
     seen.add(val);
@@ -79,7 +79,7 @@ const serializeIncludingErrors = (value: unknown): string => {
  */
 const wrapLikeNextAppRoute = (request: NextRequest): NextRequest => {
   const handlers: ProxyHandler<Request> = {
-    get(target, prop) {
+    get(target, prop): unknown {
       if (prop === "clone") return () => new Proxy(target.clone(), handlers);
       const value: unknown = Reflect.get(target, prop, target);
       return typeof value === "function" ? value.bind(target) : value;

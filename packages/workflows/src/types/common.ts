@@ -21,6 +21,7 @@ export const ZWorkflowNodePosition = z.object({
 });
 export type TWorkflowNodePosition = z.infer<typeof ZWorkflowNodePosition>;
 
+// oxlint-disable-next-line formbricks/no-loose-schema -- builder UI metadata, stored inside the definition's JSON value.
 export const ZWorkflowNodeUi = z
   .object({
     position: ZWorkflowNodePosition.optional(),
@@ -35,6 +36,7 @@ export const ZWorkflowCanvasDirection = z
   .describe("Which way the builder's canvas reads: top to bottom (the default) or left to right.");
 export type TWorkflowCanvasDirection = z.infer<typeof ZWorkflowCanvasDirection>;
 
+// oxlint-disable-next-line formbricks/no-loose-schema -- builder UI metadata, stored inside the definition's JSON value.
 export const ZWorkflowDefinitionUi = z
   .object({
     direction: ZWorkflowCanvasDirection.optional(),
@@ -56,7 +58,7 @@ export const ZWorkflowDataRef = z
       .string()
       .min(1)
       .describe(
-        `Variable path in the run context: payload.<path>, steps.<stepId>.status, steps.<stepId>.body.<path> or response.<questionId>, at most ${MAX_WORKFLOW_VARIABLE_PATH_LENGTH} characters. Segments __proto__, prototype and constructor are refused.`
+        `Variable path in the run context: payload.<path>, steps.<stepId>.status, steps.<stepId>.body.<path> or response.<name>, at most ${MAX_WORKFLOW_VARIABLE_PATH_LENGTH} characters. On a Response completed run, response.<name> is a question's answer, an Embedded Data field or a built-in value: responseId, surveyId, responseLink, contactId, startedAt, finishedAt, durationSeconds, country, browser, os, deviceType, openedByCreativeId and openedByCreativeName (timestamps in UTC, the duration a number; contactId only with the contacts licence), and the URL, language and other Survey info fields. A survey's own field with a built-in name wins. On a Schedule run, schedule.scheduledAt is the scheduled time with the trigger zone's offset and schedule.date that day's date in the zone. Segments __proto__, prototype and constructor are refused.`
       ),
     fallback: z
       .string()

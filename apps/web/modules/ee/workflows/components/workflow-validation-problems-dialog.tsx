@@ -60,12 +60,16 @@ export const WorkflowValidationProblemsDialog = ({
     trigger_survey_restricted: t("workspace.workflows.validation_problem_trigger_survey_restricted"),
     trigger_ending_not_found: t("workspace.workflows.validation_problem_trigger_ending_not_found"),
     trigger_not_connected: t("workspace.workflows.validation_problem_trigger_not_connected"),
+    trigger_schedule_no_days: t("workspace.workflows.validation_problem_trigger_schedule_no_days"),
     flow_invalid: t("workspace.workflows.validation_problem_flow_invalid"),
     step_not_executable: t("workspace.workflows.validation_problem_step_not_executable"),
     step_incomplete: t("workspace.workflows.validation_problem_step_incomplete"),
     step_needs_setup: t("workspace.workflows.validation_problem_step_needs_setup"),
-    survey_link_not_placed: t("workspace.workflows.validation_problem_survey_link_not_placed"),
-    survey_link_without_survey: t("workspace.workflows.validation_problem_survey_link_without_survey"),
+    email_body_not_fixed: t("workspace.workflows.validation_problem_email_body_not_fixed"),
+    email_link_target_invalid: t("workspace.workflows.validation_problem_email_link_target_invalid"),
+    create_invite_fixed_email_link_parameter: t(
+      "workspace.workflows.validation_problem_create_invite_fixed_email_link_parameter"
+    ),
     definition_invalid: t("workspace.workflows.validation_problem_generic"),
   };
 

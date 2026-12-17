@@ -44,6 +44,18 @@ const meta: Meta<StoryProps> = {
       description: "Maximum date allowed (ISO format: YYYY-MM-DD)",
       table: { category: "Validation" },
     },
+    displayType: {
+      control: { type: "select" },
+      options: ["calendar", "dropdowns"],
+      description: "Calendar grid, or Day, Month and Year selects",
+      table: { category: "Behavior" },
+    },
+    format: {
+      control: { type: "select" },
+      options: ["M-d-y", "d-M-y", "y-M-d"],
+      description: "Order of the selects in dropdowns mode",
+      table: { category: "Behavior" },
+    },
     locale: {
       control: { type: "select" },
       options: [
@@ -312,4 +324,29 @@ export const LocaleExamples: Story = {
       </div>
     </div>
   ),
+};
+
+export const Dropdowns: Story = {
+  render: createStatefulRender(DateElement),
+  args: {
+    headline: "What is your date of birth?",
+    displayType: "dropdowns",
+    format: "M-d-y",
+    minDate: "1926-01-01",
+    maxDate: "2008-06-15",
+  },
+};
+
+export const DropdownsRTLArabic: Story = {
+  render: createStatefulRender(DateElement),
+  args: {
+    headline: "ما هو تاريخ ميلادك؟",
+    displayType: "dropdowns",
+    format: "d-M-y",
+    locale: "ar",
+    dir: "rtl",
+    dateLabels: { day: "اليوم", month: "الشهر", year: "السنة" },
+    minDate: "1926-01-01",
+    maxDate: "2008-06-15",
+  },
 };

@@ -16,10 +16,14 @@ const CHECK_TIMEOUT_MS = 5000;
 export const clickUntil = async (
   trigger: Locator,
   isDone: () => Promise<boolean>,
-  expectDone: () => Promise<void>
+  expectDone: () => Promise<void>,
+  beforeClick?: () => Promise<void>
 ): Promise<void> => {
   await expect(async () => {
-    if (!(await isDone())) await trigger.click({ timeout: 3000 });
+    if (!(await isDone())) {
+      await beforeClick?.();
+      await trigger.click({ timeout: 3000 });
+    }
     await expectDone();
   }).toPass({ timeout: 30_000 });
 };
@@ -32,13 +36,21 @@ export const clickUntilVisible = (trigger: Locator, target: Locator): Promise<vo
     () => expect(target).toBeVisible({ timeout: CHECK_TIMEOUT_MS })
   );
 
-/** Clicks `trigger`, which navigates, until the page is at `url`. */
-export const clickUntilURL = (trigger: Locator, url: RegExp): Promise<void> => {
+/**
+ * Clicks `trigger`, which navigates, until the page is at `url`. For a form's submit button, `beforeClick`
+ * fills the form before every attempt, because hydration also clears what was typed before it.
+ */
+export const clickUntilURL = (
+  trigger: Locator,
+  url: RegExp,
+  { beforeClick }: { beforeClick?: () => Promise<void> } = {}
+): Promise<void> => {
   const page = trigger.page();
   return clickUntil(
     trigger,
     async () => url.test(page.url()),
-    () => expect(page).toHaveURL(url, { timeout: CHECK_TIMEOUT_MS })
+    () => expect(page).toHaveURL(url, { timeout: CHECK_TIMEOUT_MS }),
+    beforeClick
   );
 };
 

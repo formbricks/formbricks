@@ -64,8 +64,8 @@ describe("buildContentSecurityPolicy", () => {
   test("allows survey images from any HTTPS host where survey content is shown, and nothing else", () => {
     const workspace = build("workspace");
     expect(workspace.get("img-src")).toContain("https:");
-    for (const [name, sources] of workspace) {
-      if (name !== "img-src") expect(sources, name).not.toContain("https:");
+    for (const [name, sources] of [...workspace].filter(([directive]) => directive !== "img-src")) {
+      expect(sources, name).not.toContain("https:");
     }
   });
 
@@ -131,6 +131,7 @@ describe("getCspRoute", () => {
     ["/workspaces/ws1/surveys", "workspace", "'self'"],
     ["/s/survey1", "survey", "*"],
     ["/c/token", "survey", "*"],
+    ["/i/aB3dE5gH7jK9mN1pQ3sT5v", "survey", "*"],
     ["/p/pretty-slug", "app", "'self'"],
     // Prefixes only match whole segments.
     ["/sso-recoveryx", "app", "'self'"],

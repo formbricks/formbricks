@@ -58,6 +58,19 @@ export const useRelativeTime = () => {
     );
 };
 
+/**
+ * A time of day when `iso` is today ("8:01 PM"), else null: for sentences that read "today at …",
+ * where the shared relative date ("Today, 8:01 PM") would start mid-sentence with a capital.
+ */
+export const useTimeIfToday = () => {
+  const { i18n } = useTranslation();
+  return (iso: string): string | null => {
+    const date = new Date(iso);
+    if (date.toDateString() !== new Date().toDateString()) return null;
+    return date.toLocaleTimeString(i18n.language || "en-US", { hour: "numeric", minute: "2-digit" });
+  };
+};
+
 export const useCallerIpLabel = () => {
   const { t } = useTranslation();
   return (ip: string | null): string => {

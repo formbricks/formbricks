@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migration under test (auto-discovered by the migration runner at deploy).
@@ -8,6 +9,11 @@ import { eng2862GrantResponsesScopes } from "../../../packages/database/migratio
 import { grantDashboardsScopes } from "../../../packages/database/migration/20261022120000_grant_dashboards_scopes/migration";
 // And the next family's (ENG-7151).
 import { grantAudienceScope } from "../../../packages/database/migration/20261112130000_grant_audience_scope/migration";
+import { grantOrganizationScope } from "../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
+// And the audience write repair (ENG-7746).
+import { grantAudienceWriteScope } from "../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
+import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
+import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261214110013_grant_knowledge_graph_scopes/migration";
 
 /**
  * ENG-2862 against real Postgres. This migration exists because the failure it prevents is silent:
@@ -17,10 +23,10 @@ import { grantAudienceScope } from "../../../packages/database/migration/2026111
  * broken `UPDATE`, and the sibling seed test only proves the *literal lists* agree, not that an already
  * upgraded row is repaired.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in, the same shape
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`), the same shape
  * the credential-backfill and repair-account-issuer tests use.
  */
-const runGrant = () => eng2862GrantResponsesScopes.run!({ prisma, tx: prisma as never });
+const runGrant = () => eng2862GrantResponsesScopes.run!(migrationContext);
 
 /** The scope list exactly as it stood before this change — what an upgraded instance actually holds. */
 const PRE_ENG2862_SCOPES = [
@@ -69,8 +75,12 @@ describe("ENG-2862 responses scope grant", () => {
     await seedResource(identifier, PRE_ENG2862_SCOPES);
 
     await runGrant();
-    await grantDashboardsScopes.run!({ prisma, tx: prisma as never });
-    await grantAudienceScope.run!({ prisma, tx: prisma as never });
+    await grantDashboardsScopes.run!(migrationContext);
+    await grantAudienceScope.run!(migrationContext);
+    await grantOrganizationScope.run!(migrationContext);
+    await grantAudienceWriteScope.run!(migrationContext);
+    await grantOrganizationWriteScope.run!(migrationContext);
+    await grantKnowledgeGraphScopes.run!(migrationContext);
 
     const allowed = new Set(await scopesOf(identifier));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);

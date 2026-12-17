@@ -5,7 +5,29 @@ programming or UI concepts, and no implementation details.
 
 ## Tenancy
 
-**Workspace** — The tenant unit inside an organization: surveys, contacts, API key permissions and stored files belong to exactly one. It replaced the older project and its environments. _Avoid_: environment, project.
+**Workspace** — The tenant unit inside an organization: surveys, API key permissions and stored files belong to exactly one. Its contacts belong to its contact directory, which other workspaces can share. It replaced the older project and its environments. _Avoid_: environment, project.
+
+**Contact directory** — The organization-level set of contacts, their attribute keys and public segments that its workspaces share. An archived directory has no workspaces and keeps its contacts out of view; an active one may have none. A workspace uses at most one; a contact is matched by email or by userId, fixed when the directory is made, and one userId is one contact across all its workspaces. _Avoid_: contact list, audience, directory alone (it clashes with the Feedback Dataset's internal name).
+
+**Organization invite** — An invitation for a person to join an organization as a Member, accepted through its own link. A bare "invite" means this only in organization and member settings; everywhere else say which one. _Avoid_: member invite, team invite, user invite; survey invite (a different thing, see Survey links and invites).
+
+## Plans and feature access
+
+**Feature** — One thing an organization can have or lack, such as Contacts, Workflows or 1 GB uploads. The unit every access decision is made for. _Avoid_: entitlement (in copy), capability, add-on.
+
+**Module** — A navigation section made of features: Analyze, Act or Creatives. A module disappears when none of its features is shown. _Avoid_: product, app, area.
+
+**Feature access** — What an organization gets for one feature: **On** (its license or plan includes it), **Upsell** (not included, but for sale online) or **Hidden** (neither: not in the navigation, and its pages are not found). Decided per feature, never per organization. _Avoid_: gate, locked, enabled/disabled, entitlement state.
+
+**Upsell** — The one offer shown for a feature with Upsell access, as a card or an inline row, with one button to the plan page: Billing on Cloud, the License page on a self-hosted instance. A member who is not an Owner or Manager sees it without the button. _Avoid_: upgrade prompt, paywall, teaser.
+
+**Contract** — An organization whose plan or license is a negotiated deal rather than a self-serve plan. It never sees an upsell; a feature its contract lacks is Hidden. On a self-hosted instance every paid license not marked Lite or Pro is a contract. _Avoid_: enterprise customer, custom plan, Scale.
+
+**Self-serve plan** — A plan anyone can buy online: Free and Pro on Cloud; Community (no license), the free Lite license and the Pro license on a self-hosted instance. _Avoid_: tier, standard plan.
+
+**Legacy plan** — A Cloud plan from an earlier price list, such as Hobby, the old Pro or Scale. It keeps its features and limits and can switch to Pro, with no way back. Hobby reads as Free. _Avoid_: old plan, grandfathered plan.
+
+**Experience Suite** — The name on the price list and plan pages for the modules sold by people, not online. Never a state an organization is in. _Avoid_: enterprise edition, product mode.
 
 ## MCP access
 
@@ -21,9 +43,21 @@ programming or UI concepts, and no implementation details.
 
 **Category** — A group of permissions shown as one expandable row, such as Surveys (Surveys, Creatives, Survey styling). _Avoid_: area, permission group.
 
+**Audience** — The category for contacts, their attribute keys, segments and action classes. It names only this category, never a contact directory. _Avoid_: contacts (for the category).
+
 **Preset** — A one-click setting for every permission at once: Read-only, Select all (the highest level each permission offers) or Deselect all. _Avoid_: shortcut, template.
 
 **Scope** — The OAuth string an MCP client requests, such as `surveys:write`. It caps what a grant can give that client; it is not the grant itself. _Avoid_ (in UI copy): scope, for anything the user picks.
+
+## Account security
+
+**Second factor** — Proof besides the password that the person signing in owns the account: an authenticator code or a backup code. _Avoid_: MFA, OTP.
+
+**Authenticator code** — The six-digit code an authenticator app shows, which changes every 30 seconds. Each code works once. _Avoid_ (in user-facing text): TOTP, two-factor code.
+
+**Backup code** — One of the single-use codes a user saves when turning on 2FA, for when the authenticator isn't available. _Avoid_: recovery code.
+
+**2FA enrollment** — A user's 2FA setup. It is pending from the password step until the first authenticator code confirms it, then active until turned off. _Avoid_: registration, activation.
 
 ## Survey runtime
 
@@ -33,7 +67,7 @@ programming or UI concepts, and no implementation details.
 
 **Element** — One input inside a block, which the editor calls a question. Its id, which the editor shows as Question ID, is the key responses are stored under, so it never changes once a survey is published.
 
-**Choice id** — The stable id of one option of a choice element. Responses, filters, charts and Hub records store and compare it, never the label, whose text differs per language. The editor shows it as Option ID.
+**Choice id** — The stable id of one option of a choice element. Survey logic and show-if compare it, never the label, whose text differs per language. The editor shows it as Option ID.
 
 **Default language** — A survey's fallback language, used wherever another language has no translation.
 
@@ -51,15 +85,65 @@ programming or UI concepts, and no implementation details.
 
 **Not shown** — What a respondent never saw because of a show-if, a hidden option, or a question left with no options. Recorded on the response while they answer, never worked out later from the current rules. A question passed over is skipped, and one never reached is a drop-off; neither is not shown. _Avoid_: skipped (for hidden items), hidden (for responses).
 
-**Copied options** — The options of a question copied from an earlier question, keeping their ids and answer codes, each shown only if it was picked in the source. _Avoid_: carry-forward list, piped options.
+**Carried-forward options** — The options a question carries forward from an earlier question: the options picked there, keeping their ids and answer codes, each shown only if it was picked in the source, and kept in sync with it. The question's own options follow them. When the respondent typed text into the source's "Other", that text takes the place of the question's own "Other" as an option ready to pick; picking it stores the text, so results read it as Other plus that text. The survey stores the link as `optionsCopiedFrom`. _Avoid_: copied options, piped options.
 
-**Start logic** — The rules that run before the respondent sees the first block: they can screen out to an ending, jump, or set a value. The editor labels it "Before the first question". _Avoid_: pre-qualification logic, pre-Q1 logic.
+**Start logic** — The rules that run before the respondent sees the first block: they can screen out to an ending, jump, set a value, mark the response Low quality or pre-select an answer. The editor labels it "Before the first question". _Avoid_: pre-qualification logic, pre-Q1 logic.
 
-**Embedded Data** — Values stored on a response that the respondent didn't type: set by rules, links or the SDK.
+**Embedded Data** — Values stored on a response that the respondent didn't type: set by rules, links, invites or the SDK. A survey invite holds its own Embedded Data until its response exists. _Avoid_: invite values, invite data, predefined Embedded Data (an invite's is plain Embedded Data).
 
 **Set value** — The rule action that writes a computed Embedded Data field from a fixed value, an answer, another field or an expression. The editor names it "Set value" whether or not the rule has a condition; a rule with none reads "Always". _Avoid_: assign, variable update, calculation, "Set a value".
 
+**Pre-select answer** — The rule action that opens a later single select, multi select or free text question with an answer already given: options picked by id, or a value typed in. The respondent can change it, and the response stores only what their page submits, so a question on a page they never see has no answer. It never writes Embedded Data; that is Set value. _Avoid_: default answer, default value, prefill (that is the URL parameter).
+
 **Expression** — A formula a Set value computes from answers, Embedded Data fields and fixed values, using arithmetic and a fixed list of functions. A rule's conditions never contain one. _Avoid_: formula, script.
+
+## SDKs
+
+**SDK** — What a customer installs to show surveys in their site or app: Web, iOS, Android, React Native or Flutter. Each one is a shell with SDK Core inside.
+
+**SDK Core** — The one code base with all the business logic, which every SDK runs: a web build inside the web shell and a mobile build the mobile shells download. It has its own version. _Avoid_: brain, mobile core.
+
+**Business logic** — The rules SDK Core owns: which survey to show and when, setup, sync, the update queue and the saved data.
+
+**Shell** — The platform part of an SDK. It runs SDK Core and does what SDK Core asks: storage, network calls, showing the survey and logging.
+
+**Web shell** — The browser shell, served by the Formbricks server as one file with SDK Core inside.
+
+**Old JS Core** — The web SDK from before SDK Core. Deprecated, and deleted at 7.0.
+
+**Old SDK** — Any SDK version from before SDK Core. Its requests carry no `sdk` parameter. _Avoid_: legacy SDK, old shell.
+
+**Renderer** — The part that draws the survey a shell shows.
+
+**Bridge contract** — The fixed set of JSON messages and data shapes between SDK Core and a shell. It only grows by adding (ADR 0070).
+
+**Runtime baseline** — What SDK Core may assume from any JS engine: the JS language (`Promise`, `JSON`, `Date`, `Math`, `Intl`) plus `setTimeout` and `clearTimeout`. Everything else goes through the bridge.
+
+**Feature** — An optional bridge message a shell says it understands when it starts SDK Core. SDK Core never sends one the shell didn't list.
+
+**Protocol** — SDK Core's major version, as the bridge states it. A shell runs only copies of its own protocol.
+
+**Set up** — The state of an SDK that has workspace data it can target with, either just fetched or saved and still valid.
+
+**Targeting list** — The newest of a workspace's live app surveys up to a limit, plus any older one a creative opens, with what SDK Core needs to decide whether one shows (triggers, display rules, segment and languages) and where it shows, but no content. _Avoid_: targeting document, environment state.
+
+**Storage shape** — The one JSON shape every SDK saves, the one the web saved before SDK Core.
+
+**Old SDK data** — The values an Old SDK saved on the device, handed to SDK Core once, at the first start after the update.
+
+**Migration marker** — The flag a shell saves once it has handed Old SDK data over, so the migration never runs twice.
+
+**Bundled copy** — The SDK Core file shipped inside an SDK release, which a mobile shell falls back to.
+
+**Stored copy** — The last downloaded SDK Core file that passed the hash check, kept on the device.
+
+**Manifest** — The server's list of SDK Core copies, each with its protocol, version and SHA-256.
+
+**Loader** — The part of a mobile shell that picks, downloads and checks SDK Core copies.
+
+**JS loader** — The `@formbricks/js` package, which only fetches the web shell. _Avoid_: loader (that is the mobile shell's part).
+
+**Conformance script** — The fake SDK Core every shell runs in its real engine to prove it follows the bridge contract.
 
 ## Dashboards
 
@@ -81,11 +165,21 @@ programming or UI concepts, and no implementation details.
 
 **Dashboard** — A named grid of widgets in a workspace. Its charts can come from different Feedback Datasets.
 
-**Widget** — One chart's placement on one dashboard: its position, size and order. A chart sits on a dashboard at most once; removing a widget keeps the chart. User-facing copy says "chart". _Avoid_: placement, tile, panel.
+**Dashboard page** — A tab of a dashboard. Every dashboard has at least one; an upgraded dashboard opens as one page called "Overview". A page can be limited to selected teams, and then only those teams' Dashboard Viewers can open it, in the app, by link, and through the API and MCP. A page limited to no team, or whose limited teams were all deleted, is open to no Dashboard Viewer; it never reopens to all of them on its own. Owners, Managers and Members see every page. _Avoid_: tab (in code), section, sheet.
+
+**Widget** — One block on one Dashboard page: a chart's placement, or a layout block (an image, a text block or a separator). Each has a position, size and order on the page's grid. A chart sits on a page at most once, but can sit on several pages of one dashboard; removing a widget keeps the chart. User-facing copy says "chart" or names the block. _Avoid_: placement, tile, panel.
 
 **Dashboard filter** — A filter on one field and operator that a dashboard's editors pin to the dashboard's top bar, shared by everyone who opens it. Each person picks or enters its value (their **filter pick**); the pick applies to every chart on the dashboard and only ever narrows what a chart's own saved filters let through, never widens it. A chart whose Feedback Dataset lacks the field shows no data and says it cannot be filtered by it. _Avoid_: global filter, slicer.
 
-**Dashboard viewer** — An organization role that can only read the dashboards of the workspaces its teams are granted, and pick values in their dashboard filters. It never sees surveys, responses, contacts or Feedback Records, and never runs a chart query of its own: only the saved charts on dashboards it can see. _Avoid_: viewer, read-only member (a Member on a read team still sees raw data).
+**Dashboard Viewer** — An organization role that can only read the dashboards of the workspaces its teams are granted, and pick values in their dashboard filters. A team can limit its Dashboard Viewers to selected dashboards of its workspaces (a **team dashboard limit**), which only ever narrows the team's workspace grant. It never sees surveys, responses, contacts or Feedback Records, and never runs a chart query of its own: only the saved charts on dashboards and pages it can see. Capitalized wherever it names the role. _Avoid_: viewer, read-only member (a Member on a read team still sees raw data).
+
+**Member** — A person's membership of an organization: their role, teams and Member attributes. _Avoid_: user (the account, which can hold several memberships), contact (a survey respondent).
+
+**Member attribute** — A named value on a Member, such as Country, from an organization-wide list of keys that Owners and Managers define. A Member can hold several values for one key. The built-in Email attribute is always the login email. Set in Member settings, by CSV, or through the API; MCP only reads them. _Avoid_: user attribute, contact attribute (contacts are respondents), property.
+
+**Dashboard Viewer access** — The conditions on a Feedback Dataset that decide which of its records a Dashboard Viewer sees: each condition says a record field equals one of the viewer's values for a Member attribute, and they combine with "all" or "any". Matching ignores case and surrounding spaces; a viewer with no value for the attribute matches nothing. A dataset without conditions shows Dashboard Viewers every record. It never binds Owners, Managers or Members. _Avoid_: row rule, row-level security, data lock (in code and copy).
+
+**View as** — How an Owner or Manager opens a dashboard as a chosen Member sees it: their pages, their records and their locked chips. Read-only, and audited. _Avoid_: impersonate, log in as.
 
 ## Tables and filtering
 
@@ -113,15 +207,15 @@ programming or UI concepts, and no implementation details.
 
 **Click** — One press on a creative that opened its Destination. Dismissing a Banner is not a Click. _Avoid_: conversion, interaction.
 
-**Wind-down** — The Creatives access level of a self-hosted workspace that still has creatives after the Enterprise license stops including Creatives: they stop showing on sites and turn read-only, and authors can still pause, close and delete them.
-
 ## Recoding and exports
 
 **Question code** — The short, readable name of a question, such as `q1`, used in exported data, webhooks, and prefill and start-at links. Integrations key on it, not on the element's id. Set automatically and editable until the survey is published. _Avoid_: variable name, question number, question ID (when the readable name is meant).
 
 **Answer code** — The short code of one answer option, or one matrix row or column, such as `1` or `98`. Defaults to 1…n, is unique within its question and is never reused. Scale questions (NPS, rating, CSAT, CES) use their number instead. The editor section that holds them is labelled "Recode". _Avoid_: option code, value.
 
-**Published** — A survey that has left draft: active, paused or completed. From then on its codes, question types and options are locked.
+**Published** — A survey that has left draft: active, paused or completed. From then on its codes and question types are locked, options that existed at launch cannot be deleted, and each option text is locked until an editor unlocks it.
+
+**Earlier text** — Text an option had in one language before it was changed on a published survey. Answers given with it still belong to that option. _Avoid_: alias, old label, label history.
 
 **Standard export** — Today's CSV or Excel file, which the export modal's default settings reproduce unchanged.
 
@@ -129,11 +223,27 @@ programming or UI concepts, and no implementation details.
 
 **Datamap** — The codebook that comes with an Analysis export: one row per column and per answer code, with the question text, type and labels.
 
-**Unmapped value** — An answer that matches no option of its question. An Analysis export keeps it as given and lists it, instead of coding it or counting it as Other.
+**Unmapped value** — An answer that matches neither the text nor an earlier text of any option of its question. An Analysis export keeps it as given and lists it, instead of coding it or counting it as Other.
 
 **Outcome** — The single status of a response. It is empty unless a reviewer or a survey rule sets one; Low quality is the only value for now.
 
 **Low quality** — The outcome of a response that should not count. A reviewer or a survey rule sets it, only a reviewer undoes it, nothing is deleted, and the response drops out of the Analysis export and of Dashboards. _Avoid_: rejected, deleted.
+
+## Brand kits
+
+**Brand kit** — An organization-level look for surveys and respondent emails: a theme, a logo, custom CSS, a favicon, a link preview image and an email style, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones; every survey and every Send email step uses exactly one. _Avoid_: theme, look & feel, workspace styling, brand.
+
+**Workspace default kit** — The brand kit a workspace's new surveys and new Send email steps start with. Changing it does not move existing surveys or steps. _Avoid_: workspace theme, workspace kit.
+
+**Organization default kit** — The brand kit a new workspace starts with as its Workspace default kit. An organization has at most one; without one, a new workspace gets a fresh kit. _Avoid_: global kit, main kit.
+
+**Email style** — The part of a brand kit that sets how respondent emails look: a logo, six colors (Buttons and links, Button text, Card background, Card text, Canvas background, Canvas text), an email-safe font and footer text. Each field but the font and the footer text follows the kit's survey style until an owner sets it. _Avoid_: email theme, email template, email branding.
+
+**Respondent email** — An email sent to someone who answers or is invited to answer a survey: a workflow's Send email, a follow-up and the verification email of a link survey. It wears its brand kit's email style. _Avoid_: customer email, survey email.
+
+**Team email** — An email sent to an organization's members about their work: member invites, invite accepted, response notifications, export notices, retention notices and the survey embed preview email, which goes to the member who asked for it. It shows the organization default kit's email logo and otherwise keeps the Formbricks look. Sign-in and account emails are neither team nor respondent emails. _Avoid_: internal email, notification email.
+
+**Survey-level styling** — A survey's own styling, logo and custom CSS, turned on with "Use custom styling for this survey". It applies only while the survey's brand kit allows it; a locked kit ignores it but keeps it. _Avoid_: survey theme, style overwrite, override styling.
 
 ## Survey import and export
 
@@ -151,13 +261,41 @@ programming or UI concepts, and no implementation details.
 
 **Import report** — The warnings and notes an import shows before anything is created or updated: what was removed, changed or needs a check.
 
+**Skipped question** — In an import, a question of the file that the import could not bring over (not a respondent's skipped answer, see Not shown). The import report names it by its number or label in the file, the start of its text and a plain reason; the editor keeps listing it, in that browser, until dismissed. _Avoid_: unmapped question, dropped element.
+
 **Excel export** — A survey written as a workbook for reviewers and translators: one row per question and option, one column per language, plus a Survey sheet of its properties. It is not a Formbricks file, but it names its survey: imported back, it matches that survey, its rows match the survey's texts by id, and it only changes and adds, never removes.
+
+## Survey links and invites
+
+**Survey link** — Any link that opens a link survey. There are four kinds: multi-use, single-use, personal and invite. _Avoid_: share link, public link; "survey link" for the multi-use link alone.
+
+**Multi-use link** — A survey's one shared survey link: anyone holding it can answer, and it takes any number of responses. _Avoid_: public link, shared link, normal link, anonymous link (the Share dialog's tab for multi-use and single-use links).
+
+**Single-use link** — A survey link that carries a single-use ID and takes one response per ID. _Avoid_: one-time link, unique link; single-use for a survey invite.
+
+**Personal link** — A survey link made for one contact of a segment, which ties the response to that contact. Its long form is "personal survey link". _Avoid_: contact link, individual link; personal link for an invite link.
+
+**Survey invite** — One entry to a link survey that is answered once: it has at most one response, and an unfinished response is continued when its link is opened again. The API or a Create survey invite step makes it, with a contact or without one, and making one sends nothing. An invite doesn't outlive its response: deleting the response deletes the invite, and only an invite without a response can be deleted by itself. Say "invite" wherever a survey or workflow is the context; code says `SurveyInvite`. _Avoid_: invitation, personal link, token, recipient (nothing is sent to anyone); anonymous invite (say "without a contact"); single-use, one-time or unique for "answered once"; resume or restore for "continue" (see Continue); a bare `Invite` in code (the organization invite).
+
+**Continue** — To go on with a survey invite's unfinished response when its link is opened again. Any browser that opens the link starts on the block where the response stopped, with the earlier answers shown. An invite can be continued only while its link still opens. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save); continue for progress a browser keeps for itself.
+
+**Invite link** — The survey link of one survey invite. It names its invite by a token alone, so the invite's contact and Embedded Data are never in the link. _Avoid_: personal link, unique link, individual link, magic link, token link.
+
+**Link parameter** — A key and value after a survey link's address that the link survey reads for itself, such as the language, a prefilled answer, the question to start at, `source` or a UTM value. An invite stores none: a Create survey invite step adds them to its invite link from a fixed list of keys, as its Extra link parameters, and anyone holding the link can read and change them. _Avoid_: URL parameter for these alone, query parameter (an HTTP request's rows), Embedded Data for a value in the link (an invite's Embedded Data is never in its link).
+
+**External reference** — The caller's own ID for the occasion a survey invite is for, such as an order, a ticket or a visit. It names the occasion, not the person, and a survey has at most one invite per external reference: asking again with the same one returns the same invite unchanged, whatever else the second request carries. It stays on the invite: a response carries its invite's ID, never the external reference. _Avoid_: reference alone (see Survey import and export), invite reference (it reads as an ID Formbricks issues), external ID (it reads as a contact's user ID), idempotency key, transaction ID.
+
+**Invite status** — Where a survey invite stands, one of six. When several apply, the first of Completed, Revoked, Expired, Started, Opened and Created is its status. **Created**: made, its survey not loaded by anyone yet. **Opened**: a browser loaded its survey at least once; from then on its Embedded Data can't change. A link preview or any other fetch of the link that doesn't run the page doesn't open it. **Started**: its response exists. **Completed**: its response is completed; this is final. **Expired**: its expiry passed before it was completed. **Revoked**: someone ended it; this is final. _Avoid_: sent, delivered, bounced (nothing is sent); pending, unopened; answered, finished, used; opened for an email that was opened.
+
+**Revoke** — To end a survey invite on purpose: its link stops working at once, also for a respondent who is halfway through, and the invite and any response stay. It can't be undone, and a completed invite can't be revoked. It is not deleting the invite, which removes it and frees its external reference. _Avoid_: cancel, deactivate, disable, close, invalidate; restore, reactivate (there is no way back).
+
+**Expiry** — The time after which a survey invite expires: its link no longer opens and no response can start, but a respondent who is already answering can finish. An invite expires by itself; ending one on purpose is Revoke. The expiry can be moved or removed until the invite is completed or revoked, so an expired invite can be answered again. _Avoid_: expiration date, valid until, deadline, TTL; "expire an invite" as something a person does.
 
 ## Workflows
 
 **Workflow** — An automation in a workspace: one trigger followed by steps, kept as a draft, enabled, disabled or archived. Only an enabled workflow starts runs. _Avoid_: automation, flow (a flow is a survey's block flow).
 
-**Trigger** — The event that starts a workflow's runs: Response completed, or a call to its Webhook Secret URL. A workflow has exactly one. _Avoid_: event, start.
+**Trigger** — What starts a workflow's runs: Response completed, a call to its Webhook Secret URL, or a schedule. A workflow has exactly one. _Avoid_: event, start.
 
 **Webhook trigger** — The trigger that starts a run when an outside system POSTs JSON to the workflow's Webhook Secret URL. _Avoid_: incoming webhook, API trigger, JSON event.
 
@@ -165,9 +303,17 @@ programming or UI concepts, and no implementation details.
 
 **Payload** — The JSON a Webhook trigger received to start a run. _Avoid_: event, body, request.
 
-**Expected payload** — What a Webhook trigger's calling system sends to the Secret URL, set by an editor: typed, pasted, or a received call they chose to use. Its fields become the Variables the @ picker offers, a Test run sends it, and enabling requires it. Calls never change it. _Avoid_: sample payload, example payload, test payload, captured event, schema.
+**Expected payload** — What a Webhook trigger's calling system sends to the Secret URL, set by an editor: typed, pasted, or a received call they chose to use. Its fields become the Variables the @ picker offers, a Test run sends it, and enabling requires it. Calls never change it. The editor asks for an _example payload_: one real call (or a pasted body) that becomes the expected payload once confirmed. _Avoid_: sample payload, test payload, captured event, schema.
 
 **Last call** — The payload the most recent call to a Webhook Secret URL sent, with its time and IP. Shown in the editor so it can be reviewed and used as the expected payload; it never becomes one on its own. _Avoid_: sample.
+
+**Schedule trigger** — The trigger that starts a run at the times its schedule sets, in the time zone chosen on it: **Every few minutes** (10, 15, 20 or 30), **Every hour** at a chosen minute, or **On days of the week at a time** (all seven days is daily). Its runs are scheduled runs. _Avoid_: cron, timer, recurring trigger, scheduled workflow, a bare "schedule" (a creative has a schedule, and a survey can be scheduled to publish).
+
+**Firing** — One due time of a Schedule trigger. A firing starts one run or is skipped. _Avoid_: tick (the job that finds due firings, code only), occurrence, execution.
+
+**Scheduled time** — The time a scheduled run was due, which a late run keeps. Its steps read it as a Variable, with that day's date. _Avoid_: run time, start time (when the run began), trigger time.
+
+**Skipped firing** — A firing that started no run: the workflow's previous scheduled run had not finished, or Formbricks was not running at the time. It is listed with the workflow's runs, with the status Skipped, and is never billed. _Avoid_: missed run, canceled (a run that was stopped), dropped; a bare "skipped" outside the Runs view (a respondent skips a question).
 
 **Step** — Anything after the trigger. Steps are grouped as Logic or Actions. _Avoid_: node (code and API only), block (a survey card), task.
 
@@ -183,13 +329,19 @@ programming or UI concepts, and no implementation details.
 
 **HTTP request** — The action that calls an outside URL with a method, headers and body, and passes the response to later steps. _Avoid_: API call, web service task, webhook action, outgoing webhook.
 
+**Create survey invite** — The action that makes a survey invite and gives later steps its link, its ID, its contact's ID and whether this run made it, as Variables (Survey invite link, Survey invite ID, Formbricks contact ID, Contact email, Is contact found, Is new invite). It is the only step that makes a survey link, and it sends nothing: a later step delivers the link. A run never keeps the link, and a Test run makes no invite. _Avoid_: Create invite (reads like a member invite on the canvas), Create invite link, Create survey link, Generate link, Send invite, Send survey; Survey link chip (removed from Send email).
+
 **Secret header** — A header of an HTTP request whose value is stored encrypted and never shown again; it can only be replaced. The value is bound to the host (origin) of the step's URL when it was set and is only ever sent there; a step moved to another host needs it entered again (ADR 0051). A duplicate keeps the header but not its value. _Avoid_: credential, token (as the general word).
 
-**Variable** — A named value a run can use in later steps: part of the payload, a step's output or a response answer, inserted with @. _Avoid_: field (a chart-query term), data reference.
+**Variable** — A named value a run can use in later steps: part of the payload, a step's output, a response's answers, Embedded Data and Survey info, or a scheduled run's scheduled time, inserted with @. _Avoid_: field (a chart-query term), data reference.
 
-**Run** — One execution of a workflow from its trigger to its last step, tied to the version that was enabled when it started. _Avoid_: execution, job.
+**Survey info** — The built-in values of a response that are neither answers nor Embedded Data, such as its ID, language, source, country, device and timings, and the ID of the survey invite it came from. In Workflows the group also holds the ID of the response's contact and a link that opens the response in Formbricks. The @ picker lists them as one group, and a survey's own field with the same name takes the built-in value's place. _Avoid_: response metadata, meta, reserved fields (code only), system fields.
 
-**Test run** — A run started from the editor with the expected payload, or, for a Response completed workflow, against an existing response of its survey. It sends no email, calls nothing outside, appears under Runs with a Test label and is never billed. _Avoid_: dry run, simulation, preview.
+**Run** — One execution of a workflow from its trigger to its last step, tied to the version that was enabled when it started. The Runs view lists them as Runs, and Test runs separately. _Avoid_: execution, job, live run.
+
+**Run time limit** — The longest one run may take, counted from when it first started: retries and a move to another server don't restart it, and time spent queued before the start doesn't count. A run over it fails. Outside Workflows, say "workflow run time limit". _Avoid_: workflow time limit (a workflow has none), timeout (an HTTP request has its own), deadline, max duration.
+
+**Test run** — A run started from the editor with the expected payload, for a Response completed workflow against an existing response of its survey, or for a Schedule workflow with its next scheduled time. It sends no email, calls nothing outside, makes no survey invite, is listed under Test runs (apart from the workflow's other runs, marked with a flask) and is never billed. _Avoid_: dry run, simulation, preview.
 
 **Test request** — One real call made by an HTTP request's "Send test request" button, so the author sees the real response. It is not a run. _Avoid_: ping, test call.
 

@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
 import type { TWorkspaceConfigChannel } from "@formbricks/types/workspace";
+import { initialFilters } from "@/modules/survey/list/lib/constants";
+import { normalizeSurveyFilters } from "@/modules/survey/list/lib/utils";
 import type {
   TSurveyOverviewFilters,
   TSurveyOverviewOwner,
@@ -15,6 +17,11 @@ import type {
   TSortOption,
   TTableFilter,
 } from "@/modules/ui/components/table-toolbar/lib/types";
+import {
+  type TTableUrlSearchParams,
+  type TTableUrlState,
+  parseTableUrlState,
+} from "@/modules/ui/components/table-toolbar/lib/url-codec";
 
 const SURVEY_STATUSES = ["draft", "inProgress", "paused", "completed"] as const;
 const SURVEY_TYPES: TSurveyOverviewType[] = ["link", "app"];
@@ -151,3 +158,37 @@ export const toSurveyListFilters = (
       : DEFAULT_SURVEY_SORT,
   };
 };
+
+/** How the Survey list reads its URL: the filters it offers, its sort options and default sort. */
+export const getSurveyTableUrlOptions = (properties: readonly TFilterProperty[]) => ({
+  properties,
+  sortOptions: SURVEY_SORT_VALUES,
+  defaultSortBy: DEFAULT_SURVEY_SORT,
+});
+
+/**
+ * The table state as the list query: `listFilters` is null when nothing can match (see
+ * `toSurveyListFilters`), and `queryFilters` is what goes into the query key and the request.
+ *
+ * The client (`useSurveyListFilters`) and the server prefetch (`prefetchSurveyList`) both derive the key
+ * through here, so a hydrated first page lands under the key the client then reads (ENG-1559).
+ */
+export const toSurveyListQuery = (
+  { filters, search, sortBy }: TTableUrlState,
+  channel: TWorkspaceConfigChannel
+): { listFilters: TSurveyOverviewFilters | null; queryFilters: TSurveyOverviewFilters } => {
+  const listFilters = toSurveyListFilters(filters, search, sortBy);
+  return { listFilters, queryFilters: normalizeSurveyFilters(listFilters ?? initialFilters, channel) };
+};
+
+/** What the Survey list needs besides the URL to read it: the filters it offers and the workspace channel. */
+export type TSurveyListUrlContext = {
+  properties: readonly TFilterProperty[];
+  channel: TWorkspaceConfigChannel;
+};
+
+/** The Survey list's query as a URL describes it, for a server component that has no hooks. */
+export const getSurveyListQueryFromUrl = (
+  searchParams: TTableUrlSearchParams,
+  { properties, channel }: TSurveyListUrlContext
+) => toSurveyListQuery(parseTableUrlState(searchParams, getSurveyTableUrlOptions(properties)), channel);

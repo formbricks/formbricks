@@ -108,7 +108,8 @@ export const getSectionDestination = (
   if (section.kind === "organization-billing") return getBillingDestination(isFormbricksCloud);
 
   const subPages = new Map(Object.entries(section.subPages ?? {}));
-  const page = (segments?.length === 1 && subPages.get(normalizeSegment(segments[0]))) || section.page;
+  const subPage = segments?.length === 1 ? subPages.get(normalizeSegment(segments[0])) : undefined;
+  const page = subPage ?? section.page;
   switch (section.kind) {
     case "workspace":
       return { scope: "workspace", buildPath: (workspaceId) => `/workspaces/${workspaceId}/${page}` };
@@ -124,7 +125,16 @@ export const getSectionDestination = (
 // unknown slug (a typo, a renamed page) opens organization General instead of a 404, and no URL segment
 // is ever echoed into the path. "general" and "teams" exist in the workspace area too; /settings is
 // organization settings first, so the organization pages win.
-const ORGANIZATION_SETTINGS_SLUGS = new Set(["general", "teams", "api-keys", "feedback-directories"]);
+const ORGANIZATION_SETTINGS_SLUGS = new Set([
+  "general",
+  "teams",
+  "api-keys",
+  "brand-kits",
+  "feedback-datasets",
+  "contact-directories",
+]);
+// Renamed organization pages: an old slug from existing marketing links opens the page under its new name.
+const RENAMED_ORGANIZATION_SETTINGS_SLUGS = new Map([["feedback-directories", "feedback-datasets"]]);
 // Organization pages that 404 on Cloud; there they open General instead.
 const SELF_HOSTED_ORGANIZATION_SETTINGS_SLUGS = new Set(["usage", "domain"]);
 const ACCOUNT_SETTINGS_SLUGS = new Set(["profile", "notifications", "authorized-apps"]);
@@ -145,7 +155,8 @@ export const getSettingsDestination = (
   segments: readonly string[] | undefined,
   isFormbricksCloud: boolean
 ): TMarketingDestination => {
-  const [first = "", ...rest] = (segments ?? []).map(normalizeSegment);
+  const [requested = "", ...rest] = (segments ?? []).map(normalizeSegment);
+  const first = RENAMED_ORGANIZATION_SETTINGS_SLUGS.get(requested) ?? requested;
 
   // /settings/billing and /settings/enterprise land where /billing does.
   if (first === "billing" || first === "enterprise") return getBillingDestination(isFormbricksCloud);

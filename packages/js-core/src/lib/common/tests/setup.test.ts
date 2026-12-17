@@ -9,12 +9,14 @@ import { setIsSetup } from "@/lib/common/status";
 import { filterSurveys, getIsDebug, isNowExpired } from "@/lib/common/utils";
 import type * as Utils from "@/lib/common/utils";
 import { removeCreatives, showCachedCreatives } from "@/lib/creatives/creatives";
-import { addLiveRegionContainer, prefetchSurveysScript } from "@/lib/survey/widget";
+import { resetPageUrlCheck } from "@/lib/survey/no-code-action";
+import { prefetchSurveysScriptIfEligible, setSurveysScriptPrefetchAllowed } from "@/lib/survey/prefetch";
+import { addLiveRegionContainer } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { sendUpdatesToBackend } from "@/lib/user/update";
 import { startVisitTracking } from "@/lib/visit/visit-tracking";
 import { fetchWorkspaceState } from "@/lib/workspace/state";
-import type { TConfig, TConfigUpdateInput } from "@/types/config";
+import type { TConfig, TConfigUpdateInput, TWorkspaceStateSettings } from "@/types/config";
 
 const setItemMock = localStorage.setItem as unknown as Mock;
 
@@ -81,6 +83,7 @@ vi.mock("@/lib/user/update", () => ({
 // 8) Mock checkPageUrl
 vi.mock("@/lib/survey/no-code-action", () => ({
   checkPageUrl: vi.fn(),
+  resetPageUrlCheck: vi.fn(),
 }));
 
 // Creatives draw into the page; here only when setup asks for it matters.
@@ -92,8 +95,12 @@ vi.mock("@/lib/creatives/creatives", () => ({
 // 9) Mock survey widget
 vi.mock("@/lib/survey/widget", () => ({
   closeSurvey: vi.fn(),
-  prefetchSurveysScript: vi.fn(),
   addLiveRegionContainer: vi.fn(),
+}));
+
+vi.mock("@/lib/survey/prefetch", () => ({
+  prefetchSurveysScriptIfEligible: vi.fn(),
+  setSurveysScriptPrefetchAllowed: vi.fn(),
 }));
 
 interface StatefulConfigMock {
@@ -103,11 +110,12 @@ interface StatefulConfigMock {
   read: () => TConfig | undefined;
 }
 
-// Stateful stand-in for Config: `get()` throws until something is written and then returns the last
-// value written, like the real one. A mock whose `get()` always throws cannot observe whether state
-// survived the migration at all, which is the whole question these tests ask.
-const createStatefulConfigMock = (): StatefulConfigMock => {
-  let stored: TConfig | undefined;
+// Stateful stand-in for Config: `get()` returns what `Config` loaded from storage (`saved`), throws once
+// that is reset, and then returns the last value written, like the real one. A mock whose `get()` always
+// throws cannot observe whether state survived the migration at all, which is the whole question these
+// tests ask.
+const createStatefulConfigMock = (saved?: unknown): StatefulConfigMock => {
+  let stored = saved as TConfig | undefined;
 
   return {
     get: vi.fn(() => {
@@ -123,6 +131,16 @@ const createStatefulConfigMock = (): StatefulConfigMock => {
     read: () => stored,
   };
 };
+
+// `Config` parses storage once, and the migration reads that parse through `get()` (ENG-3777). These
+// mocks drop what they are given, so `get()` throws for every later call, as after `resetConfig()`.
+const savedOnce = (saved: unknown): Mock =>
+  vi
+    .fn()
+    .mockReturnValueOnce(saved)
+    .mockImplementation(() => {
+      throw new Error("no config found");
+    });
 
 describe("setup.ts", () => {
   let getInstanceConfigMock: MockInstance<() => Config>;
@@ -181,27 +199,17 @@ describe("setup.ts", () => {
 
     test("fails if no environmentId or workspaceId is provided", async () => {
       const result = await setup({ appUrl: "https://my.url" });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("missing_field");
-        expect(result.error).toHaveProperty("field", "workspaceId");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "missing_field", field: "workspaceId" } });
     });
 
     test("fails if empty environmentId is provided without workspaceId", async () => {
       const result = await setup({ environmentId: "", appUrl: "https://my.url" });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("missing_field");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "missing_field" } });
     });
 
     test("fails if no appUrl is provided", async () => {
       const result = await setup({ workspaceId: "ws_123", appUrl: "" });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("missing_field");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "missing_field" } });
     });
 
     test("succeeds with workspaceId instead of environmentId", async () => {
@@ -256,10 +264,10 @@ describe("setup.ts", () => {
     });
 
     test.each([
-      { label: "omitted", options: {}, calls: 1 },
-      { label: "enabled", options: { prefetch: true }, calls: 1 },
-      { label: "disabled", options: { prefetch: false }, calls: 0 },
-    ])("prefetch is $label on fresh and cached setup", async ({ options, calls }) => {
+      { label: "omitted", options: {}, allowed: true },
+      { label: "enabled", options: { prefetch: true }, allowed: true },
+      { label: "disabled", options: { prefetch: false }, allowed: false },
+    ])("prefetch is $label on fresh and cached setup", async ({ options, allowed }) => {
       const cachedConfig: TConfig = {
         workspaceId: "ws_123",
         appUrl: "https://my.url",
@@ -290,14 +298,16 @@ describe("setup.ts", () => {
 
       for (const existing of [undefined, cachedConfig]) {
         setIsSetup(false);
-        vi.mocked(prefetchSurveysScript).mockClear();
+        vi.mocked(setSurveysScriptPrefetchAllowed).mockClear();
+        vi.mocked(prefetchSurveysScriptIfEligible).mockClear();
         mockConfig.get.mockReturnValue(existing);
 
         const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url", ...options });
 
         expect(result.ok).toBe(true);
-        expect(prefetchSurveysScript).toHaveBeenCalledTimes(calls);
-        if (calls) expect(prefetchSurveysScript).toHaveBeenCalledWith("https://my.url");
+        // ENG-3776: setup records the host's option, then prefetches only if a survey can show.
+        expect(setSurveysScriptPrefetchAllowed).toHaveBeenCalledExactlyOnceWith(allowed);
+        expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
       }
     });
 
@@ -545,6 +555,63 @@ describe("setup.ts", () => {
       );
     });
 
+    test.each([
+      ["refetched after expiry", true, false, undefined],
+      ["refetched in debug mode", false, true, undefined],
+      ["still valid", false, false, { userId: "user_abc", attributes: { plan: "pro" } }],
+    ])(
+      "keeps the record of sent attributes only while the user state is not refetched (%s)",
+      async (_case, userExpired, debug, expectedRecord) => {
+        const sentAttributes = { userId: "user_abc", attributes: { plan: "pro" } };
+        const mockConfig = {
+          get: vi.fn().mockReturnValue({
+            workspaceId: "ws_123",
+            appUrl: "https://my.url",
+            workspace: { expiresAt: new Date(Date.now() + 60_000), data: { actionClasses: [] } },
+            user: {
+              data: { userId: "user_abc" },
+              expiresAt: new Date(Date.now() + (userExpired ? -5000 : 60_000)),
+            },
+            status: { value: "success", expiresAt: null },
+            sentAttributes,
+          }),
+          update: vi.fn(),
+        };
+        getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+        // The workspace expiry check, then the user one; `Once` so nothing leaks into later tests.
+        const expired = (date: Date): boolean => date.getTime() < Date.now();
+        vi.mocked(isNowExpired).mockImplementationOnce(expired).mockImplementationOnce(expired);
+        // Debug mode refetches both states on every load; `beforeEach` turns it off again.
+        vi.mocked(getIsDebug).mockReturnValue(debug);
+        vi.mocked(fetchWorkspaceState).mockResolvedValueOnce({
+          ok: true,
+          data: {
+            expiresAt: new Date(Date.now() + 60_000),
+            data: { surveys: [], actionClasses: [], settings: {} as TWorkspaceStateSettings },
+          },
+        });
+        vi.mocked(sendUpdatesToBackend).mockResolvedValueOnce({
+          ok: true,
+          data: {
+            state: {
+              ...DEFAULT_USER_STATE_NO_USER_ID,
+              data: { ...DEFAULT_USER_STATE_NO_USER_ID.data, userId: "user_abc" },
+            },
+          },
+        });
+        vi.mocked(filterSurveys).mockReturnValueOnce([]);
+
+        const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+        expect(result.ok).toBe(true);
+        const written = mockConfig.update.mock.calls.at(-1)?.[0] as TConfigUpdateInput;
+        expect(written.sentAttributes).toEqual(expectedRecord);
+        // A case that skips a refetch leaves its queued response, which must not reach the next test.
+        vi.mocked(sendUpdatesToBackend).mockReset();
+        vi.mocked(fetchWorkspaceState).mockReset();
+      }
+    );
+
     test("shows the cached state's creatives before it waits for the refresh, even when that state expired", async () => {
       const mockConfig = {
         get: vi.fn().mockReturnValue({
@@ -655,17 +722,13 @@ describe("setup.ts", () => {
 
     test("migrates a user-less legacy config and still resets + resyncs instead of throwing", async () => {
       // Old first-migration configs could be persisted without a `user` state.
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+      };
 
       const mockConfig = {
-        get: () => {
-          throw new Error("no config found");
-        },
+        get: savedOnce(legacyConfig),
         resetConfig: vi.fn(),
         update: vi.fn(),
       };
@@ -695,22 +758,20 @@ describe("setup.ts", () => {
       // and the fresh-sync path still ran
       expect(mockConfig.resetConfig).toHaveBeenCalled();
       expect(fetchWorkspaceState).toHaveBeenCalled();
+      // the migration reused Config's parse instead of reading storage a second time
+      expect(localStorage.getItem).not.toHaveBeenCalled();
     });
 
     test("migrates a legacy config whose user has no data instead of throwing", async () => {
       // A legacy blob can carry a shapeless `user` (present but without `data`).
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: {},
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: {},
+      };
 
       const mockConfig = {
-        get: () => {
-          throw new Error("no config found");
-        },
+        get: savedOnce(legacyConfig),
         resetConfig: vi.fn(),
         update: vi.fn(),
       };
@@ -750,18 +811,14 @@ describe("setup.ts", () => {
         responses: [],
         lastDisplayAt: null,
       };
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: { data: legacyUserData },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: { data: legacyUserData },
+      };
 
       const mockConfig = {
-        get: () => {
-          throw new Error("no config found");
-        },
+        get: savedOnce(legacyConfig),
         resetConfig: vi.fn(),
         update: vi.fn(),
       };
@@ -799,15 +856,13 @@ describe("setup.ts", () => {
         responses: [],
         lastDisplayAt: null,
       };
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: { expiresAt: null, data: legacyUserData },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: { expiresAt: null, data: legacyUserData },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
 
@@ -842,25 +897,23 @@ describe("setup.ts", () => {
       { label: "workspace", input: { workspaceId: "ws_999", appUrl: "https://urlX" } },
       { label: "app URL", input: { workspaceId: "ws_123", appUrl: "https://other.url" } },
     ])("does not carry a migrated user into a different $label", async ({ input }) => {
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: {
-            expiresAt: null,
-            data: {
-              userId: "user_1",
-              contactId: "contact_1",
-              segments: [],
-              displays: [],
-              responses: [],
-              lastDisplayAt: null,
-            },
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: {
+          expiresAt: null,
+          data: {
+            userId: "user_1",
+            contactId: "contact_1",
+            segments: [],
+            displays: [],
+            responses: [],
+            lastDisplayAt: null,
           },
-        })
-      );
+        },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
 
@@ -886,15 +939,13 @@ describe("setup.ts", () => {
         responses: [],
         lastDisplayAt: null,
       };
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: { expiresAt: null, data: legacyUserData },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: { expiresAt: null, data: legacyUserData },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
 
@@ -918,16 +969,14 @@ describe("setup.ts", () => {
     });
 
     test("repairs a legacy user whose data holds the wrong types", async () => {
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          // a spread over the default keeps this null, and `filterSurveys` calls `.filter` on it
-          user: { data: { userId: "user_1", displays: null, responses: [], segments: [] } },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        // a spread over the default keeps this null, and `filterSurveys` calls `.filter` on it
+        user: { data: { userId: "user_1", displays: null, responses: [], segments: [] } },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
 
@@ -951,23 +1000,21 @@ describe("setup.ts", () => {
     test("re-syncs a migrated user whose data had to be completed", async () => {
       // `segments` is missing. Completing it to [] and trusting it would send an identified user
       // through `filterSurveys`'s `if (!segments.length) return []` — no surveys at all.
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          environment: {
-            expiresAt: new Date(Date.now() + 60000).toISOString(),
-            data: { surveys: [], settings: {} },
-          },
-          user: {
-            // not expired on its own — only the repair marks it for a re-sync
-            expiresAt: new Date(Date.now() + 60000).toISOString(),
-            data: { userId: "user_1", contactId: "contact_1", displays: [], responses: [] },
-          },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        environment: {
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+          data: { surveys: [], settings: {} },
+        },
+        user: {
+          // not expired on its own — only the repair marks it for a re-sync
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+          data: { userId: "user_1", contactId: "contact_1", displays: [], responses: [] },
+        },
+      };
 
-      const mockConfig = createStatefulConfigMock();
+      const mockConfig = createStatefulConfigMock(legacyConfig);
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
       (isNowExpired as unknown as Mock).mockImplementation(
@@ -996,18 +1043,14 @@ describe("setup.ts", () => {
     test("completes a legacy user whose data is present but empty", async () => {
       // `Partial<TUserState>` types a present `data` as complete, so an empty one reaches
       // `filterSurveys`, which destructures `displays` and calls `.filter` on it.
-      (localStorage.getItem as unknown as Mock).mockReturnValueOnce(
-        JSON.stringify({
-          appUrl: "https://urlX",
-          environmentId: "ws_123",
-          user: { data: {} },
-        })
-      );
+      const legacyConfig = {
+        appUrl: "https://urlX",
+        environmentId: "ws_123",
+        user: { data: {} },
+      };
 
       const mockConfig = {
-        get: () => {
-          throw new Error("no config found");
-        },
+        get: savedOnce(legacyConfig),
         resetConfig: vi.fn(),
         update: vi.fn(),
       };
@@ -1088,6 +1131,221 @@ describe("setup.ts", () => {
     });
   });
 
+  describe("setup() starts the workspace and user requests together", () => {
+    type TDeferred<T> = { promise: Promise<T>; resolve: (value: T) => void };
+    const deferred = <T>(): TDeferred<T> => {
+      let resolve: (value: T) => void = () => {};
+      const promise = new Promise<T>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    };
+    // Lets every promise chain that can run without the deferred requests settle.
+    const settle = (): Promise<void> =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
+    beforeEach(() => {
+      // A once-value a test did not use must not leak into the next one.
+      (fetchWorkspaceState as unknown as Mock).mockReset();
+      (sendUpdatesToBackend as unknown as Mock).mockReset();
+    });
+
+    const workspaceOk = {
+      ok: true,
+      data: { data: { surveys: [] }, expiresAt: new Date(Date.now() + 60_000) },
+    };
+    const userOk = {
+      ok: true,
+      data: {
+        state: { expiresAt: new Date(Date.now() + 60_000), data: { userId: "user_abc", segments: [] } },
+      },
+    };
+
+    const expiredConfig = (): { get: Mock; update: Mock } => ({
+      get: vi.fn().mockReturnValue({
+        workspaceId: "ws_123",
+        appUrl: "https://my.url",
+        workspace: { expiresAt: new Date(Date.now() - 5000), data: { surveys: [] } },
+        user: { data: { userId: "user_abc" }, expiresAt: new Date(Date.now() - 5000) },
+        status: { value: "success", expiresAt: null },
+      }),
+      update: vi.fn(),
+    });
+
+    test("expired state: sends the user update before the workspace state arrives", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      const workspace = deferred<typeof workspaceOk>();
+      const user = deferred<typeof userOk>();
+      (fetchWorkspaceState as unknown as Mock).mockReturnValueOnce(workspace.promise);
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(user.promise);
+      (filterSurveys as unknown as Mock).mockReturnValueOnce([]);
+
+      const result = setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+      await settle();
+
+      expect(fetchWorkspaceState).toHaveBeenCalledTimes(1);
+      expect(sendUpdatesToBackend).toHaveBeenCalledTimes(1);
+
+      user.resolve(userOk);
+      workspace.resolve(workspaceOk);
+      expect((await result).ok).toBe(true);
+    });
+
+    test("expired state: a failed workspace fetch returns the workspace error and removes creatives", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", message: "down", responseMessage: "down" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce(userOk);
+
+      const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+      expect(result.ok).toBe(false);
+      expect(result.ok ? null : result.error).toMatchObject({
+        code: "network_error",
+        message: "Error fetching workspace state",
+      });
+      expect(removeCreatives).toHaveBeenCalledTimes(1);
+    });
+
+    test("expired state: a failed user update returns the user error and removes creatives", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce(workspaceOk);
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", responseMessage: "boom" },
+      });
+
+      const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+      expect(result.ok).toBe(false);
+      expect(result.ok ? null : result.error).toMatchObject({
+        code: "network_error",
+        message: "Error updating user state",
+      });
+      expect(removeCreatives).toHaveBeenCalledTimes(1);
+    });
+
+    test("expired state: when both fail, returns the workspace error as before", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", message: "down", responseMessage: "down" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", responseMessage: "boom" },
+      });
+
+      const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+      expect(result.ok).toBe(false);
+      expect(result.ok ? null : result.error).toMatchObject({ message: "Error fetching workspace state" });
+      expect(removeCreatives).toHaveBeenCalledTimes(1);
+    });
+
+    test("first visit with a user id: sends the user update before the workspace state arrives", async () => {
+      const mockConfig = createStatefulConfigMock();
+      getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+      const workspace = deferred<typeof workspaceOk>();
+      const user = deferred<typeof userOk>();
+      (fetchWorkspaceState as unknown as Mock).mockReturnValueOnce(workspace.promise);
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(user.promise);
+      (filterSurveys as unknown as Mock).mockReturnValueOnce([]);
+
+      const result = setup({
+        workspaceId: "ws_123",
+        appUrl: "https://my.url",
+        userId: "user_abc",
+        attributes: { plan: "free" },
+      });
+      await settle();
+
+      expect(fetchWorkspaceState).toHaveBeenCalledTimes(1);
+      expect(sendUpdatesToBackend).toHaveBeenCalledWith({
+        appUrl: "https://my.url",
+        workspaceId: "ws_123",
+        updates: { userId: "user_abc", attributes: { plan: "free" } },
+      });
+
+      workspace.resolve(workspaceOk);
+      user.resolve(userOk);
+      expect((await result).ok).toBe(true);
+      expect(mockConfig.read()?.user).toEqual(userOk.data.state);
+    });
+
+    test("expired state: a failed workspace fetch is handled without waiting for a stalled user update", async () => {
+      getInstanceConfigMock.mockReturnValue(expiredConfig() as unknown as Config);
+      (isNowExpired as unknown as Mock).mockReturnValue(true);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", message: "down", responseMessage: "down" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(deferred<typeof userOk>().promise);
+
+      const result = await setup({ workspaceId: "ws_123", appUrl: "https://my.url" });
+
+      expect(result.ok).toBe(false);
+      expect(removeCreatives).toHaveBeenCalledTimes(1);
+    });
+
+    test("first visit with a user id: a failed workspace fetch fails setup without waiting for a stalled user update", async () => {
+      const mockConfig = createStatefulConfigMock();
+      getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "forbidden", responseMessage: "No access" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockReturnValueOnce(deferred<typeof userOk>().promise);
+
+      await expect(
+        setup({ workspaceId: "ws_123", appUrl: "https://my.url", userId: "user_abc", attributes: {} })
+      ).rejects.toThrow("Could not set up formbricks");
+    });
+
+    test("first visit with a user id: a failed workspace fetch still puts Formbricks in the error state", async () => {
+      const mockConfig = createStatefulConfigMock();
+      getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "forbidden", responseMessage: "No access" },
+      });
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce(userOk);
+
+      await expect(
+        setup({ workspaceId: "ws_123", appUrl: "https://my.url", userId: "user_abc", attributes: {} })
+      ).rejects.toThrow("Could not set up formbricks");
+    });
+
+    test("first visit with a user id: a failed user update keeps the anonymous default", async () => {
+      const mockConfig = createStatefulConfigMock();
+      getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
+      (fetchWorkspaceState as unknown as Mock).mockResolvedValueOnce(workspaceOk);
+      (sendUpdatesToBackend as unknown as Mock).mockResolvedValueOnce({
+        ok: false,
+        error: { code: "network_error", responseMessage: "boom" },
+      });
+      (filterSurveys as unknown as Mock).mockReturnValueOnce([]);
+
+      const result = await setup({
+        workspaceId: "ws_123",
+        appUrl: "https://my.url",
+        userId: "user_abc",
+        attributes: {},
+      });
+
+      expect(result.ok).toBe(true);
+      expect(mockConfig.read()?.user).toEqual(DEFAULT_USER_STATE_NO_USER_ID);
+    });
+  });
+
   describe("tearDown()", () => {
     test("resets user state to default", () => {
       const mockConfig = {
@@ -1096,6 +1354,7 @@ describe("setup.ts", () => {
           user: { data: { userId: "XYZ" } },
         }),
         update: vi.fn(),
+        save: vi.fn(),
       };
 
       getInstanceConfigMock.mockReturnValue(mockConfig as unknown as Config);
@@ -1105,9 +1364,20 @@ describe("setup.ts", () => {
       expect(mockConfig.update).toHaveBeenCalledWith(
         expect.objectContaining({
           user: DEFAULT_USER_STATE_NO_USER_ID,
-        })
+        }),
+        false
       );
+      // Forced: another tab may have identified a user since this tab last saved (ENG-3777).
+      expect(mockConfig.save).toHaveBeenCalledWith(true);
       expect(filterSurveys).toHaveBeenCalled();
+      // The next visitor's page-view actions evaluate again on the same URL (ENG-3780).
+      expect(resetPageUrlCheck).toHaveBeenCalled();
+      // ENG-3776: the anonymous visitor can be eligible for surveys the identified user was not, so
+      // logout re-checks the prefetch against the config it just wrote.
+      expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
+      expect(mockConfig.update.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(prefetchSurveysScriptIfEligible).mock.invocationCallOrder[0]
+      );
     });
   });
 

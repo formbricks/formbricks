@@ -50,6 +50,8 @@ const listAndCount = async (): Promise<Readonly<{ checksIssued: number; workspac
         expires: "2027-01-01T00:00:00.000Z",
         user: { id: scenario.userId },
       },
+      // One page holds every workspace, so the count is the whole list's.
+      query: { limit: 250 },
       instance: "/api/mcp",
       requestId: "workspace-discovery-check-count",
     });

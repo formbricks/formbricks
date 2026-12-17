@@ -22,13 +22,16 @@ import { deleteOrganizationRelationships } from "@/lib/authzed/organization-memb
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { cache } from "@/lib/cache";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
+import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { getWorkspaces } from "@/lib/workspace/service";
+import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
+import { CLOUD_FREE_PLAN_LIMITS } from "@/modules/ee/billing/lib/cloud-plan";
 import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { deleteHubTenantData } from "@/modules/hub/service";
 import { countOrganizationResponses } from "@/modules/organization/usage/lib/response-count";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import { validateInputs } from "../utils/validate";
@@ -55,10 +58,9 @@ type TOrganizationWithBilling = Prisma.OrganizationGetPayload<{ select: typeof s
 
 const getDefaultOrganizationBilling = (): TOrganizationBilling => ({
   limits: {
-    workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
+    workspaces: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.workspaces : 3,
     monthly: {
-      responses: IS_FORMBRICKS_CLOUD ? 250 : 1500,
-      // No included workflow runs by default (ENG-1936); the Scale entitlement grants the volume.
+      responses: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.monthlyResponses : 1500,
       workflowRuns: null,
     },
   },
@@ -317,23 +319,21 @@ export const updateOrganization = async (
 
     return organization;
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === PrismaErrorType.RecordNotFound
-    ) {
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
       throw new ResourceNotFoundError("Organization", organizationId);
     }
     throw error; // Re-throw any other errors
   }
 };
 
+/** Its Hub tenants are purged through the deletion cleanup queue, queued in the transaction (ENG-7614). */
 export const deleteOrganization = async (organizationId: string) => {
   validateInputs([organizationId, ZId]);
   try {
-    const deletedOrganization = await prisma.$transaction(
+    const { deletedOrganization, drainNowIds } = await prisma.$transaction(
       async (tx) => {
         await requestEmailAuditErasureRequired({ organizationId }, tx);
-        return tx.organization.delete({
+        const deleted = await tx.organization.delete({
           where: {
             id: organizationId,
           },
@@ -350,10 +350,8 @@ export const deleteOrganization = async (organizationId: string) => {
                 userId: true,
               },
             },
-            // legacyEnvironmentId is selected off the *deleted* rows so both storage prefixes are
-            // captured atomically, before the cascade takes the workspace rows with it. Reading them
-            // back afterwards is not possible, which is why getWorkspaceLegacyStoragePrefixes cannot
-            // be used here.
+            // legacyEnvironmentId is read off the *deleted* rows so both storage prefixes are captured
+            // before the cascade takes the workspace rows; getWorkspaceLegacyStoragePrefixes can't be used.
             workspaces: {
               select: {
                 id: true,
@@ -378,6 +376,12 @@ export const deleteOrganization = async (organizationId: string) => {
             },
           },
         });
+        const tenantIds = deleted.feedbackDirectories.map(({ id }) => id);
+        const { drainNowIds: enqueuedDrainNowIds } = await enqueueOrganizationDeletionCleanups(tx, {
+          organizationId,
+          tenantIds,
+        });
+        return { deletedOrganization: deleted, drainNowIds: enqueuedDrainNowIds };
       },
       { timeout: 60_000 }
     );
@@ -408,16 +412,24 @@ export const deleteOrganization = async (organizationId: string) => {
       })
     );
 
+    // ENG-3703: the client routes serve these states without looking the workspace up.
+    await invalidateWorkspaceStates(
+      deletedOrganization.workspaces.map(({ id }) => id),
+      "organization deletion",
+      { organizationId }
+    );
+
     const stripeCustomerId = deletedOrganization.billing?.stripeCustomerId;
     if (IS_FORMBRICKS_CLOUD && stripeCustomerId) {
       await cleanupStripeCustomer(stripeCustomerId);
     }
 
-    // Best-effort: purge Hub-owned data (feedback records, embeddings, webhooks) for each
-    // directory tenant. Failures are logged inside the gateway and do not roll back the
-    // local delete.
-    for (const directory of deletedOrganization.feedbackDirectories) {
-      await deleteHubTenantData(directory.id);
+    // Never thrown: what isn't done stays queued. Lazy: the drain imports this module via the response service.
+    try {
+      const { drainDeletionCleanups } = await import("@/modules/deletion-cleanup/lib/drain");
+      await drainDeletionCleanups({ ids: drainNowIds });
+    } catch (error) {
+      logger.error({ err: error, organizationId }, "Deferred a deleted organization's Hub purge");
     }
 
     // Best-effort: remove each workspace's uploaded files (survey media, logos, response
@@ -498,6 +510,8 @@ export const getMonthlyOrganizationWorkflowRunCount = reactCache(
           AND: [
             { workspaceId: { in: workspaceIds } },
             { isDryRun: false },
+            // A skipped Schedule firing started no run and is never billed (ADR 0084).
+            { status: { not: "skipped" } },
             { createdAt: { gte: usageCycleWindow.start, lt: usageCycleWindow.end } },
           ],
         },
@@ -529,16 +543,18 @@ export const subscribeOrganizationMembersToSurveyResponses = async (
     throw new ResourceNotFoundError("User", createdBy);
   }
 
-  if (surveyCreator.notificationSettings?.unsubscribedOrganizationIds?.includes(organizationId)) {
+  // A Prisma JSON column, so `any` until the PrismaJson declarations reach apps/web (ENG-7897).
+  const creatorNotificationSettings: TUserNotificationSettings | null = surveyCreator.notificationSettings;
+  if (creatorNotificationSettings?.unsubscribedOrganizationIds?.includes(organizationId)) {
     return;
   }
 
   const defaultSettings = { alert: {} as NonNullable<TUserNotificationSettings["alert"]> };
   const updatedNotificationSettings: TUserNotificationSettings = {
     ...defaultSettings,
-    ...surveyCreator.notificationSettings,
-    alert: surveyCreator.notificationSettings?.alert
-      ? { ...surveyCreator.notificationSettings.alert }
+    ...creatorNotificationSettings,
+    alert: creatorNotificationSettings?.alert
+      ? { ...creatorNotificationSettings.alert }
       : defaultSettings.alert,
   };
 

@@ -33,15 +33,30 @@ export const AUTHZED_RECONCILIATION_QUEUE_NAME = "authzed-reconciliation";
  */
 export const ATTACHMENT_EXPORT_QUEUE_NAME = "attachment-export";
 
+/** Complete context delivery must not wait behind exports or consume authorization delivery slots. */
+export const TAXONOMY_CONTEXT_QUEUE_NAME = "taxonomy-context";
+/**
+ * Workflow runs and their "Don't wait" HTTP requests get a queue of their own (ADR 0087): a run walks all
+ * its steps in one job (ADR 0047) and mostly waits on the network, so on the default queue one slow
+ * target held the slot every response pipeline run and webhook delivery waited for. Unlike the queues
+ * below, its worker's concurrency is a setting (`workflowRunsConcurrency`), since its jobs mostly wait.
+ */
+export const WORKFLOW_RUNS_QUEUE_NAME = "workflow-runs";
+
 /** Queues that each get exactly one worker of their own, outside `workerCount`/`concurrency`. */
 export const DEDICATED_JOBS_QUEUE_NAMES = [
   AUTHZED_PROJECTION_QUEUE_NAME,
   AUTHZED_RECONCILIATION_QUEUE_NAME,
   DATA_RETENTION_QUEUE_NAME,
   ATTACHMENT_EXPORT_QUEUE_NAME,
+  TAXONOMY_CONTEXT_QUEUE_NAME,
 ] as const;
 
-export const JOBS_QUEUE_NAMES = [JOBS_QUEUE_NAME, ...DEDICATED_JOBS_QUEUE_NAMES] as const;
+export const JOBS_QUEUE_NAMES = [
+  JOBS_QUEUE_NAME,
+  ...DEDICATED_JOBS_QUEUE_NAMES,
+  WORKFLOW_RUNS_QUEUE_NAME,
+] as const;
 
 export type TJobsQueueName = (typeof JOBS_QUEUE_NAMES)[number];
 
@@ -58,9 +73,11 @@ export const JOB_NAMES = {
   authzedSurveyAudit: "authzed-survey.audit",
   creativeStatsFlush: "creative-stats.flush",
   dataRetentionSweep: "data-retention.sweep",
+  twoFactorSessionRevocation: "two-factor-session-revocation.process",
   deletionCleanupDrain: "deletion-cleanup.drain",
   oauthClientCleanup: "oauth-client.cleanup",
   testLog: "system.test-log",
+  taxonomyContextDelivery: "taxonomy-context.deliver",
   responsePipeline: "response-pipeline.process",
   surveyScheduling: "survey-scheduling.reconcile",
   surveyArchivePurge: "survey-archive-purge.process",
@@ -70,6 +87,7 @@ export const JOB_NAMES = {
   workflowRun: "workflow-run.process",
   workflowRunReconcile: "workflow-run.reconcile",
   workflowRunRetention: "workflow-run.retention",
+  workflowScheduleTick: "workflow-schedule.tick",
   workflowHttpRequestDelivery: "workflow-http-request.deliver",
 } as const;
 
@@ -99,6 +117,20 @@ export const ATTACHMENT_EXPORT_JOB_OPTIONS = Object.freeze({
   backoff: Object.freeze({
     type: "fixed",
     delay: 30_000,
+  } as const),
+}) satisfies JobsOptions;
+
+/**
+ * Retry policy for signing a user's other sessions out after a two-factor change, once the synchronous
+ * sign-out has failed (ENG-1825). It only runs while the session store or the database is failing, so the
+ * budget rides out a restart or failover: eight attempts from a 10 s exponential base span about 20 min.
+ * Each attempt is idempotent, so running past a recovery costs one empty query.
+ */
+export const TWO_FACTOR_SESSION_REVOCATION_JOB_OPTIONS = Object.freeze({
+  attempts: 8,
+  backoff: Object.freeze({
+    type: "exponential",
+    delay: 10_000,
   } as const),
 }) satisfies JobsOptions;
 

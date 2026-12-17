@@ -29,9 +29,11 @@ export const ZAuditTarget = z.enum([
   "chart",
   "dashboard",
   "dashboardWidget",
+  "dashboardPage",
   "cubeQuery",
   "feedbackDirectory",
   "feedbackRecord",
+  "taxonomyTopic",
   "feedbackSource",
   "embeddedData",
   "creative",
@@ -41,6 +43,18 @@ export const ZAuditTarget = z.enum([
   "retentionRun",
   // A user's grant to an MCP client (ENG-7149): created on Allow, deleted on Revoke.
   "mcpGrant",
+  // An organization's contact directory (ENG-7497): created and updated in organization settings.
+  "contactDirectory",
+  "knowledgeGraph",
+  // Dashboard Access Control (ENG-7473): an organization's Member attribute keys, and members' and
+  // invites' values for them (one bulk write is one event).
+  "memberAttributeKey",
+  "memberAttributes",
+  // A survey invite (ENG-7789): one entry to a link survey, made through the Invites API or its MCP
+  // tools. Not the same as the invite target above, which is an invitation to join an organization.
+  "surveyInvite",
+  // An organization's brand kit (ENG-7662): created, edited and deleted in organization settings.
+  "brandKit",
 ]);
 export const ZAuditAction = z.enum([
   "created",
@@ -97,6 +111,8 @@ export const ZAuditAction = z.enum([
   "testRunStarted",
   // ENG-7177: a workflow's Webhook Secret URL was replaced; the old URL stopped working.
   "webhookUrlRegenerated",
+  // ENG-7484: an Owner or Manager opened a dashboard as a chosen member sees it (View as). Read-only.
+  "viewedAs",
 ]);
 export const ZActor = z.enum(["user", "api", "system"]);
 export const ZAuditStatus = z.enum(["success", "failure"]);

@@ -6,6 +6,7 @@
   "exports": {
     "./base": "./base.mjs",
     "./csp-safe": "./csp-safe.mjs",
+    "./fixture-dirs": "./fixture-dirs.mjs",
     "./library": "./library.mjs",
     "./next": "./next.mjs",
     "./react": "./react.mjs",

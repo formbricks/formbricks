@@ -1,5 +1,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { TSurveyStatus, TSurveyType, TSurveyVisibility } from "@formbricks/types/surveys/types";
+import { getApiData } from "@/modules/api/lib/internal-api-client";
+import type { TBrandKitLook } from "@/modules/brand-kits/lib/kit-look";
 import { readCreativesApiData, requestCreativesApi } from "./creatives-api-client";
 import type { TDestinationSurveyOption } from "./destination-options";
 import type { TLanguageCheckSurvey } from "./languages-form";
@@ -7,7 +9,9 @@ import type { TLanguageCheckSurvey } from "./languages-form";
 /**
  * The editor's reads of the surveys a creative can open, through the surveys' own v3 endpoints: the On
  * click picker searches `GET /api/v3/surveys` by name, and the chosen survey's languages come from
- * `GET /api/v3/surveys/{id}`. Both answer only with surveys the editor can read (ENG-3868).
+ * `GET /api/v3/surveys/{id}`. Both answer only with surveys the editor can read (ENG-3868). The chosen
+ * survey's brand kit, which gives the creative its style defaults (ENG-7665), comes from
+ * `GET /api/internal/surveys/{id}/brand-kit`.
  */
 
 /** One page of results: enough to scan, and the search finds the rest. */
@@ -18,6 +22,7 @@ export const destinationSurveyKeys = {
   search: (workspaceId: string, search: string) =>
     [...destinationSurveyKeys.all, workspaceId, "search", search] as const,
   languages: (surveyId: string) => [...destinationSurveyKeys.all, "languages", surveyId] as const,
+  brandKit: (surveyId: string) => [...destinationSurveyKeys.all, "brandKit", surveyId] as const,
 };
 
 /**
@@ -112,5 +117,16 @@ export const destinationSurveyLanguagesQuery = (surveyId: string) =>
       // `null`, not `undefined`: a query can't resolve to `undefined`.
       return toLanguageCheckLanguages(survey.languages) ?? null;
     },
+    staleTime: 30_000,
+  });
+
+/** The look of the brand kit a Destination survey uses, read live: nothing about it is stored on the creative. */
+export const destinationSurveyBrandKitQuery = (surveyId: string) =>
+  queryOptions({
+    queryKey: destinationSurveyKeys.brandKit(surveyId),
+    queryFn: ({ signal }) =>
+      getApiData<TBrandKitLook>(`/api/internal/surveys/${encodeURIComponent(surveyId)}/brand-kit`, {
+        signal,
+      }),
     staleTime: 30_000,
   });

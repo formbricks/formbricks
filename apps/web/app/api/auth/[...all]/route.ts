@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { settleAccountDeletionWithoutHook } from "@/modules/account/lib/better-auth-account-deletion";
 import { auth, getDeclaredAuthPaths } from "@/modules/auth/lib/auth";
 import { withAuthRequestBodyLimit } from "@/modules/auth/lib/auth-request-body-limit";
 import {
@@ -11,6 +12,11 @@ import {
   type BetterAuthRequestContext,
   runWithBetterAuthRequestContext,
 } from "@/modules/auth/lib/better-auth-request-context";
+import {
+  deletedAccountResponse,
+  isCommittedChangeOn,
+  resetPasswordResponse,
+} from "@/modules/auth/lib/committed-change-response";
 import { runWithEmailVerificationRequestContext } from "@/modules/auth/lib/email-verification-request-context";
 import { mapLegacySsoCallbackRequest } from "@/modules/auth/lib/legacy-sso-callback";
 import { prepareDcrRequest } from "@/modules/auth/lib/mcp-dcr-application-type";
@@ -18,6 +24,12 @@ import {
   type TOAuthStateCookieDiagnosis,
   diagnoseOAuthStateCookie,
 } from "@/modules/auth/lib/oauth-state-cookie-diagnosis";
+import {
+  ACCOUNT_DELETION_PATHS,
+  type TCommittedAuthChange,
+  trackPostCommit,
+} from "@/modules/auth/lib/post-commit-outcome";
+import { retrySessionCacheCleanup } from "@/modules/auth/lib/session-revocation";
 import { runWithSsoRequestContext } from "@/modules/ee/sso/lib/sso-request-context";
 
 // Force-no-store so Better Auth's outbound SSO fetches (token exchange, userinfo, JWKS) are never
@@ -69,6 +81,62 @@ const diagnoseCallbackStateCookie = async (
     return undefined;
   }
 };
+
+/**
+ * The answer for a reset or a deletion whose write ran but that Better Auth then failed: its session-cache
+ * cleanup threw afterwards (1.7.28+), or, for a deletion, a Redis read failed before the after-delete hook
+ * was queued (`settleAccountDeletionWithoutHook`). The change happened, so say so instead of a 500: retry
+ * the cleanup once, then answer as a clean reset or deletion would (see committed-change-response.ts).
+ * Better Auth's own `onError` has already logged the failure itself.
+ */
+const committedChangeResponse = async (
+  request: Request,
+  path: string,
+  committed: TCommittedAuthChange,
+  failure: { status: number } | { error: unknown }
+): Promise<Response> => {
+  logger.error(
+    {
+      userId: committed.userId,
+      path,
+      ...("status" in failure ? { status: failure.status } : { err: loggableError(failure.error) }),
+    },
+    "Auth change was written but Better Auth failed the request afterwards"
+  );
+  const cleaned = await retrySessionCacheCleanup(committed.userId);
+  if (committed.kind === "password-reset") return resetPasswordResponse(cleaned);
+  const { authCookies } = await auth.$context;
+  return deletedAccountResponse(request, path, {
+    sessionToken: authCookies.sessionToken,
+    sessionData: authCookies.sessionData,
+    dontRememberToken: authCookies.dontRememberToken,
+  });
+};
+
+/**
+ * The change a failed request committed: the one its after-commit hook recorded or, for a deletion whose hook
+ * never ran, the one {@link settleAccountDeletionWithoutHook} finds and finishes.
+ */
+const committedChangeOf = async (
+  outcome: Awaited<ReturnType<typeof trackPostCommit>>,
+  path: string
+): Promise<TCommittedAuthChange | undefined> => {
+  if (outcome.committed) return outcome.committed;
+  if (!outcome.deletionCandidate || !ACCOUNT_DELETION_PATHS.has(path)) return undefined;
+  return settleAccountDeletionWithoutHook(outcome.deletionCandidate);
+};
+
+/** `auth.handler` inside the request contexts its hooks read (see the handler's note for each). */
+const runAuthHandler = (request: Request, requestContext: BetterAuthRequestContext): Promise<Response> =>
+  runWithBetterAuthRequestContext(requestContext, () =>
+    runWithSsoRequestContext(() =>
+      // ENG-2562: carries "this request just verified an email" from Better Auth's
+      // `afterEmailVerification` hook to the `hooks.after` chain, which is where the session can
+      // actually be minted. Innermost because it is the narrowest scope of the three — one endpoint,
+      // not the whole handler.
+      runWithEmailVerificationRequestContext(() => auth.handler(request))
+    )
+  );
 
 /**
  * Better Auth HTTP handler (ENG-1054 cutover) — replaces the NextAuth `[...nextauth]` catch-all (the
@@ -126,15 +194,20 @@ const handler = async (request: Request): Promise<Response> => {
     ...(oauthStateCookie && { oauthStateCookie }),
   };
   try {
-    const response = await runWithBetterAuthRequestContext(requestContext, () =>
-      runWithSsoRequestContext(() =>
-        // ENG-2562: carries "this request just verified an email" from Better Auth's
-        // `afterEmailVerification` hook to the `hooks.after` chain, which is where the session can
-        // actually be minted. Innermost because it is the narrowest scope of the three — one endpoint,
-        // not the whole handler.
-        runWithEmailVerificationRequestContext(() => auth.handler(mappedRequest))
-      )
-    );
+    // Reports a reset or deletion that committed even when Better Auth then fails the request.
+    const outcome = await trackPostCommit(() => runAuthHandler(mappedRequest, requestContext));
+    const failed = !outcome.ok || outcome.value.status >= 500;
+    const committed = failed ? await committedChangeOf(outcome, path) : undefined;
+    if (isCommittedChangeOn(committed, path)) {
+      return await committedChangeResponse(
+        mappedRequest,
+        path,
+        committed,
+        outcome.ok ? { status: outcome.value.status } : { error: outcome.error }
+      );
+    }
+    if (!outcome.ok) throw outcome.error;
+    const response = outcome.value;
     // ENG-2551: the one place that sees the outcome of every SSO callback, whatever went wrong and
     // whichever provider it was — a failed callback is a redirect carrying `?error=`, or a 4xx/5xx.
     // Emitted here rather than from a hook because the failures that matter most are the ones Better

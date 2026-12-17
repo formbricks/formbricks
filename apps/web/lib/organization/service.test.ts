@@ -9,14 +9,18 @@ import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-
 import { deleteOrganizationRelationships } from "@/lib/authzed/organization-membership";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { cache } from "@/lib/cache";
+import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getWorkspaces } from "@/lib/workspace/service";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   cleanupStripeCustomer,
   ensureCloudStripeSetupForOrganization,
 } from "@/modules/ee/billing/lib/organization-billing";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
+import { deleteHubTenantData } from "@/modules/hub/service";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import {
   createOrganization,
@@ -64,6 +68,8 @@ vi.mock("@/lib/cache", () => ({
   cache: { withCache: vi.fn((fn: () => Promise<unknown>) => fn()) },
 }));
 
+vi.mock("@/lib/cache/invalidate-workspace-states", () => ({ invalidateWorkspaceStates: vi.fn() }));
+
 vi.mock("@/lib/user/service", () => ({
   updateUser: vi.fn(),
 }));
@@ -96,6 +102,13 @@ vi.mock("@/modules/hub/service", () => ({
     data: { deletedFeedbackRecords: 0, deletedEmbeddings: 0, deletedWebhooks: 0 },
     error: null,
   }),
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
+  enqueueOrganizationDeletionCleanups: vi.fn().mockResolvedValue({ drainNowIds: [] }),
+}));
+vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
+  drainDeletionCleanups: vi.fn().mockResolvedValue({ done: 0, again: 0, failed: 0 }),
 }));
 
 vi.mock("@/modules/storage/service", () => ({
@@ -139,7 +152,7 @@ describe("Organization Service", () => {
         whitelabel: false,
       };
 
-      vi.mocked(prisma.organization.findUnique).mockResolvedValue(mockOrganization);
+      vi.mocked(prisma.organization.findUnique).mockResolvedValue(mockOrganization as never);
 
       const result = await getOrganization("org1");
 
@@ -193,7 +206,7 @@ describe("Organization Service", () => {
         },
       ];
 
-      vi.mocked(prisma.organization.findMany).mockResolvedValue(mockOrganizations);
+      vi.mocked(prisma.organization.findMany).mockResolvedValue(mockOrganizations as never);
 
       const result = await getOrganizationsByUserId("user1");
 
@@ -276,7 +289,7 @@ describe("Organization Service", () => {
         limits: {
           workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
           monthly: {
-            responses: IS_FORMBRICKS_CLOUD ? 250 : 1500,
+            responses: IS_FORMBRICKS_CLOUD ? 100 : 1500,
           },
         },
         stripeCustomerId: null,
@@ -294,7 +307,7 @@ describe("Organization Service", () => {
         whitelabel: false,
       };
 
-      vi.mocked(prisma.organization.create).mockResolvedValue(mockOrganization);
+      vi.mocked(prisma.organization.create).mockResolvedValue(mockOrganization as never);
 
       const result = await createOrganization({ name: "Test Org" });
 
@@ -307,7 +320,7 @@ describe("Organization Service", () => {
               limits: {
                 workspaces: IS_FORMBRICKS_CLOUD ? 1 : 3,
                 monthly: {
-                  responses: IS_FORMBRICKS_CLOUD ? 250 : 1500,
+                  responses: IS_FORMBRICKS_CLOUD ? 100 : 1500,
                   workflowRuns: null,
                 },
               },
@@ -369,7 +382,7 @@ describe("Organization Service", () => {
         ],
       };
 
-      vi.mocked(prisma.organization.update).mockResolvedValue(mockOrganization);
+      vi.mocked(prisma.organization.update).mockResolvedValue(mockOrganization as never);
       vi.mocked(prisma.$transaction).mockImplementation(
         async (fn) =>
           await fn({
@@ -491,6 +504,11 @@ describe("Organization Service", () => {
   });
 
   describe("deleteOrganization", () => {
+    beforeEach(() => {
+      vi.mocked(enqueueOrganizationDeletionCleanups).mockResolvedValue({ drainNowIds: [] });
+      vi.mocked(drainDeletionCleanups).mockResolvedValue({ done: 0, again: 0, failed: 0 });
+    });
+
     test("does not delete the organization when the audit erasure request fails", async () => {
       vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit store unavailable"));
 
@@ -517,13 +535,27 @@ describe("Organization Service", () => {
       expect(reconcileApiKeyRelationships).toHaveBeenCalledWith({
         apiKeyIds: ["api-key-1"],
       });
-      if (IS_FORMBRICKS_CLOUD) {
-        expect(cleanupStripeCustomer).toHaveBeenCalledWith("cus_123");
-      }
+      // The Stripe customer is cleaned up on Formbricks Cloud only.
+      expect(vi.mocked(cleanupStripeCustomer).mock.calls).toEqual(IS_FORMBRICKS_CLOUD ? [["cus_123"]] : []);
     });
 
-    test("should purge Hub-owned data for each feedback directory", async () => {
-      const { deleteHubTenantData } = await import("@/modules/hub/service");
+    // ENG-7614: a failed purge used to be logged and forgotten, leaving the tenant's records in the Hub for good.
+    test("queues a Hub purge per feedback directory inside the delete's transaction, and drains it after commit", async () => {
+      const tx = { organization: { delete: prisma.organization.delete } };
+      const order: string[] = [];
+      vi.mocked(prisma.$transaction).mockImplementation(async (callback) => {
+        const result = await callback(tx as never);
+        order.push("commit");
+        return result;
+      });
+      vi.mocked(enqueueOrganizationDeletionCleanups).mockImplementation(async () => {
+        order.push("enqueue");
+        return { drainNowIds: ["dc_1", "dc_2"] };
+      });
+      vi.mocked(drainDeletionCleanups).mockImplementation(async () => {
+        order.push("drain");
+        return { done: 2, again: 0, failed: 0 };
+      });
       vi.mocked(prisma.organization.delete).mockResolvedValue({
         id: "org1",
         name: "Test Org",
@@ -540,9 +572,18 @@ describe("Organization Service", () => {
 
       await deleteOrganization("org1");
 
-      expect(deleteHubTenantData).toHaveBeenCalledTimes(2);
-      expect(deleteHubTenantData).toHaveBeenCalledWith("frd_1");
-      expect(deleteHubTenantData).toHaveBeenCalledWith("frd_2");
+      expect(enqueueOrganizationDeletionCleanups).toHaveBeenCalledWith(tx, {
+        organizationId: "org1",
+        tenantIds: ["frd_1", "frd_2"],
+      });
+      expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["dc_1", "dc_2"] });
+      expect(order).toEqual(["enqueue", "commit", "drain"]);
+      // ENG-3703: the client routes serve a cached state without the workspace lookup, so the deletion clears it.
+      expect(invalidateWorkspaceStates).toHaveBeenCalledWith(["workspace-1"], "organization deletion", {
+        organizationId: "org1",
+      });
+      // The queue owns the purge now: no best-effort call that a failure would silently drop.
+      expect(deleteHubTenantData).not.toHaveBeenCalled();
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
         teamIds: ["team-1"],
         workspaceIds: ["workspace-1"],
@@ -554,6 +595,46 @@ describe("Organization Service", () => {
         assignments: [{ feedbackDirectoryId: "frd_1", workspaceId: "workspace-1" }],
         feedbackDirectoryIds: ["frd_1", "frd_2"],
       });
+    });
+
+    test("fails the delete when its Hub purge can't be queued, so the transaction rolls back", async () => {
+      vi.mocked(enqueueOrganizationDeletionCleanups).mockRejectedValueOnce(new Error("insert failed"));
+      vi.mocked(prisma.organization.delete).mockResolvedValue({
+        id: "org1",
+        billing: null,
+        memberships: [],
+        workspaces: [],
+        teams: [],
+        apiKeys: [],
+        feedbackDirectories: [{ id: "frd_1", workspaces: [] }],
+      } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+
+      await expect(deleteOrganization("org1")).rejects.toThrow("insert failed");
+      expect(drainDeletionCleanups).not.toHaveBeenCalled();
+      expect(deleteOrganizationRelationships).not.toHaveBeenCalled();
+    });
+
+    test("leaves a purge the drain couldn't finish to the drain job, and still completes the delete", async () => {
+      vi.mocked(enqueueOrganizationDeletionCleanups).mockResolvedValueOnce({ drainNowIds: ["dc_1"] });
+      vi.mocked(drainDeletionCleanups).mockRejectedValueOnce(new Error("db hiccup"));
+      vi.mocked(prisma.organization.delete).mockResolvedValue({
+        id: "org1",
+        billing: null,
+        memberships: [],
+        workspaces: [{ id: "workspace-1", legacyEnvironmentId: null }],
+        teams: [],
+        apiKeys: [],
+        feedbackDirectories: [{ id: "frd_1", workspaces: [] }],
+      } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+
+      await expect(deleteOrganization("org1")).resolves.toBeUndefined();
+
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: "org1" }),
+        "Deferred a deleted organization's Hub purge"
+      );
+      // The storage cleanup after it still runs.
+      expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledTimes(1);
     });
 
     // ENG-3197: the cascade wipes the workspace rows, so anything left in the bucket afterwards is

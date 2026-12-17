@@ -6,10 +6,12 @@
     "close_enlarged_image": "Închide imaginea mărită",
     "close_survey": "Închide sondajul",
     "company_logo": "Sigla companiei",
+    "day": "Zi",
     "enlarge_image_of": "Mărește imaginea pentru {option}",
     "finish": "Finalizează",
     "language_switch": "Schimbare limbă",
     "language_switch_current": "Limba: {language}",
+    "month": "Lună",
     "next": "Următorul",
     "no_results_found": "Nu s-au găsit rezultate",
     "open_in_new_tab": "Deschide într-o filă nouă",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Vor fi redirecționați imediat",
     "time_remaining_before_the_survey_closes": "Timpul rămas până la închiderea sondajului",
     "welcome_video": "Videoclip Card de bun venit",
+    "year": "An",
     "your_feedback_is_stuck": "Feedback-ul tău este blocat :("
   },
   "errors": {
@@ -79,6 +82,7 @@
     "max_length": "Vă rugăm să nu introduceți mai mult de {max} caractere",
     "max_selections": "Vă rugăm să selectați cel mult {max} opțiuni",
     "max_value": "Vă rugăm să introduceți o valoare care să nu depășească {max}",
+    "maximum_options_ranked": "Te rugăm să ierarhizezi cel mult {max} opțiuni",
     "min_length": "Vă rugăm să introduceți cel puțin {min} caractere",
     "min_selections": "Vă rugăm să selectați cel puțin {min} opțiuni",
     "min_value": "Vă rugăm să introduceți o valoare de cel puțin {min}",

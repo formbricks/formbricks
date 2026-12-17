@@ -123,21 +123,22 @@ const DRAFT_COLUMNS: ReadonlySet<string> = new Set([
  * {@link describeRowIssues} — the same delegation the survey editor's Embedded Data card makes, so
  * the two forms that author a field cannot drift into disagreeing about what a valid one is.
  */
-const ZLibraryFieldDraft = z
-  .object({
-    name: z.string(),
-    key: z.string(),
-    description: z.string(),
-    source: ZEmbeddedDataSource,
-    dataType: ZEmbeddedDataType,
-    defaultValue: z.string(),
-    locked: z.boolean(),
-  })
-  .superRefine((draft, ctx) => {
-    for (const issue of describeRowIssues(toCandidateRow(draft), DRAFT_COLUMNS)) {
-      ctx.addIssue({ code: "custom", message: issue.message, path: issue.path });
-    }
-  });
+const getLibraryFieldDraftSchema = (storedKey: string | null) =>
+  z
+    .object({
+      name: z.string(),
+      key: z.string(),
+      description: z.string(),
+      source: ZEmbeddedDataSource,
+      dataType: ZEmbeddedDataType,
+      defaultValue: z.string(),
+      locked: z.boolean(),
+    })
+    .superRefine((draft, ctx) => {
+      for (const issue of describeRowIssues(toCandidateRow(draft), DRAFT_COLUMNS, storedKey)) {
+        ctx.addIssue({ code: "custom", message: issue.message, path: issue.path });
+      }
+    });
 
 const toDraft = (field: TEmbeddedDataResource | null): TLibraryFieldDraft => ({
   name: field?.name ?? "",
@@ -180,7 +181,8 @@ export const LibraryFieldModal = ({
 
   const form = useForm<TLibraryFieldDraft>({
     defaultValues: toDraft(field),
-    resolver: zodResolver(ZLibraryFieldDraft),
+    // Editing keeps the field's own key valid even if that name has since become reserved.
+    resolver: zodResolver(getLibraryFieldDraftSchema(field?.key ?? null)),
     mode: "onChange",
   });
 
@@ -385,10 +387,10 @@ export const LibraryFieldModal = ({
                   {isEdit ? (
                     <div className="flex flex-col gap-2">
                       <Label>{t("common.key")}</Label>
-                      <code className="text-sm font-medium text-slate-800">{field.key}</code>
                       <p className="text-xs text-slate-500">
                         {t("workspace.embedded_data.key_cannot_be_changed")}
                       </p>
+                      <code className="text-sm font-medium text-slate-800">{field.key}</code>
                     </div>
                   ) : (
                     <FormField
@@ -397,10 +399,10 @@ export const LibraryFieldModal = ({
                       render={({ field: keyField }) => (
                         <FormItem>
                           <FormLabel>{t("common.key")}</FormLabel>
+                          <FormDescription>{t("workspace.embedded_data.key_hint")}</FormDescription>
                           <FormControl>
                             <Input {...keyField} isInvalid={Boolean(form.formState.errors.key)} />
                           </FormControl>
-                          <FormDescription>{t("workspace.embedded_data.key_hint")}</FormDescription>
                           <FormError />
                         </FormItem>
                       )}
@@ -424,10 +426,10 @@ export const LibraryFieldModal = ({
                   {isEdit ? (
                     <div className="flex flex-col gap-2">
                       <Label>{t("workspace.embedded_data.value_source")}</Label>
-                      <FieldSourceIndicator source={field.source} />
                       <p className="text-xs text-slate-500">
                         {t("workspace.embedded_data.source_cannot_be_changed")}
                       </p>
+                      <FieldSourceIndicator source={field.source} />
                     </div>
                   ) : (
                     <FormField

@@ -1,16 +1,13 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
-import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
-import { assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
+import { requireV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { problemBadRequest, successListResponse } from "@/app/api/v3/lib/response";
 import { type TSortCursor, buildSortCursorPage } from "@/app/api/v3/lib/sort-cursor";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { resolveV3VisibleSurveyWhere } from "@/app/api/v3/surveys/visibility-context";
-import { selectSegment, transformPrismaSegment } from "@/modules/ee/contacts/segments/lib/segments";
-import { collectSegmentFilterSurveyIds, serializeV3Segment } from "../serializers";
+import { selectSegmentForWorkspaces } from "@/modules/ee/contacts/segments/lib/segments";
 import { SEGMENTS_CURSOR_KIND, parseV3SegmentsListQuery } from "./parse-v3-segments-list-query";
 import {
   buildV3SegmentsCursorWhere,
@@ -18,26 +15,10 @@ import {
   buildV3SegmentsWhere,
   segmentSortValue,
 } from "./segments-where";
-
-/**
- * Which of the surveys the page's survey-interaction filters name the caller may see — one query for
- * the whole page, bounded by the filter tree's survey-id cap times the page size.
- */
-const resolveVisibleFilterSurveyIds = async (
-  surveyIds: readonly string[],
-  workspaceId: string,
-  visibleSurveyWhere: Prisma.SurveyWhereInput
-): Promise<Set<string>> => {
-  const ids = [...new Set(surveyIds)];
-  if (ids.length === 0) return new Set();
-  const surveys = await prisma.survey.findMany({
-    where: { AND: [{ workspaceId, id: { in: ids } }, visibleSurveyWhere] },
-    select: { id: true },
-  });
-  return new Set(surveys.map((survey) => survey.id));
-};
+import { serializeV3SegmentsForReader } from "./visible-segments";
 
 type TListV3SegmentsParams = {
+  contactDirectoryId: string;
   searchParams: URLSearchParams;
   authentication: TV3Authentication;
   requestId: string;
@@ -46,30 +27,35 @@ type TListV3SegmentsParams = {
 
 /**
  * The cursor's position. A title too long to carry in the token is re-read from the segment it names,
- * scoped to the workspace; `null` when that segment is gone, which the list answers with a 400 cursor.
+ * scoped to the directory; `null` when that segment is gone, which the list answers with a 400 cursor.
  */
 const resolveSegmentsCursor = async (
   cursor: TSortCursor,
-  workspaceId: string
+  directoryId: string
 ): Promise<{ value: string; id: string } | null> => {
   if (cursor.value !== null) return { value: cursor.value, id: cursor.id };
   const anchor = await prisma.segment.findFirst({
-    where: { id: cursor.id, workspaceId },
+    where: { id: cursor.id, directoryId },
     select: { title: true },
   });
   return anchor ? { value: anchor.title, id: cursor.id } : null;
 };
 
+/**
+ * `GET /api/v3/contact-directories/{contactDirectoryId}/segments`: the directory's saved segments,
+ * searched, sorted and counted on the server. Read on any workspace linked to the directory.
+ */
 export async function listV3Segments({
+  contactDirectoryId,
   searchParams,
   authentication,
   requestId,
   instance,
 }: TListV3SegmentsParams): Promise<Response> {
-  const log = logger.withContext({ requestId });
+  const log = logger.withContext({ requestId, contactDirectoryId });
 
   try {
-    const query = parseV3SegmentsListQuery(searchParams);
+    const query = parseV3SegmentsListQuery(searchParams, contactDirectoryId);
     if (!query.ok) {
       log.warn({ statusCode: 400, invalidParams: query.invalid_params }, "Validation failed");
       return problemBadRequest(requestId, "Invalid query parameters", {
@@ -78,27 +64,23 @@ export async function listV3Segments({
       });
     }
 
-    const authResult = await requireV3WorkspaceAccess(
+    const access = await requireV3ContactDirectoryContents(
       authentication,
-      query.workspaceId,
+      contactDirectoryId,
       "read",
       requestId,
       instance
     );
-    if (authResult instanceof Response) return authResult;
-
-    const denied = await assertV3ContactsEnabled(authResult.organizationId, requestId, instance);
-    if (denied) return denied;
+    if (access instanceof Response) return access;
+    const directoryId = access.contactDirectoryId;
 
     // ENG-3282: a segment's survey references are read through the caller's survey-visibility clause,
     // exactly as `getSegments` does for the page — otherwise the list would ship restricted survey
     // names and ids. Fails closed (no survey visible) when the caller cannot be resolved.
-    const visibleSurveyWhere = await resolveV3VisibleSurveyWhere(authentication, authResult.organizationId);
+    const visibleSurveyWhere = await resolveV3VisibleSurveyWhere(authentication, access.organizationId);
 
-    const where = buildV3SegmentsWhere(authResult.workspaceId, query.search);
-    const cursor = query.cursor
-      ? await resolveSegmentsCursor(query.cursor, authResult.workspaceId)
-      : undefined;
+    const where = buildV3SegmentsWhere(directoryId, query.search);
+    const cursor = query.cursor ? await resolveSegmentsCursor(query.cursor, directoryId) : undefined;
     if (cursor === null) {
       return problemBadRequest(requestId, "Invalid query parameters", {
         invalid_params: [{ name: "cursor", reason: "The cursor is invalid." }],
@@ -112,7 +94,7 @@ export async function listV3Segments({
         where: pageWhere,
         orderBy: buildV3SegmentsOrderBy(query.sortBy),
         take: query.limit + 1,
-        select: { ...selectSegment, surveys: { ...selectSegment.surveys, where: visibleSurveyWhere } },
+        select: selectSegmentForWorkspaces(access.workspaceIds, visibleSurveyWhere),
       }),
       query.includeTotalCount ? prisma.segment.count({ where }) : Promise.resolve(null),
     ]);
@@ -126,15 +108,14 @@ export async function listV3Segments({
       sortValue: (row) => segmentSortValue(row, query.sortBy),
     });
 
-    const segments = page.map(transformPrismaSegment);
-    const visibleSurveyIds = await resolveVisibleFilterSurveyIds(
-      segments.flatMap((segment) => collectSegmentFilterSurveyIds(segment.filters)),
-      authResult.workspaceId,
-      visibleSurveyWhere
-    );
+    const segments = await serializeV3SegmentsForReader(page, {
+      readableWorkspaceIds: access.workspaceIds,
+      directoryId,
+      visibleSurveyWhere,
+    });
 
     return successListResponse(
-      segments.map((segment) => serializeV3Segment(segment, visibleSurveyIds)),
+      segments,
       { limit: query.limit, nextCursor, totalCount },
       { requestId, cache: "private, no-store" }
     );

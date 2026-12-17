@@ -421,7 +421,7 @@ describe("generateAIChartQuery", () => {
     ).rejects.toBe(providerError);
   });
 
-  // ENG-3720: a rejection from here reaches the server action client, which writes a thrown error whole
+  // ENG-3720: a rejection from here reaches the route wrapper, which writes a thrown error whole
   // to the logs and to Sentry — and an AI SDK error carries the user's question and the model's answer.
   test.each(LEAKY_AI_ERRORS)("rethrows a failure with %s without what the call carried", async (_, build) => {
     mocks.generateOrganizationAIObject.mockRejectedValueOnce(build());
@@ -455,7 +455,7 @@ describe("generateAIChartQuery", () => {
     expect(rejection).not.toBeInstanceOf(InvalidInputError);
     expect(rejection).toMatchObject({ name: "RedactedAIError", originalName: "object" });
     expect(JSON.stringify(rejection)).not.toContain("string failure");
-    expect(String((rejection as Error).message)).not.toContain("string failure");
+    expect((rejection as Error).message).not.toContain("string failure");
   });
 
   test("puts the directory's real sources and questions in the system prompt", async () => {

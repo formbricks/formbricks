@@ -241,6 +241,12 @@ describe("writeFormbricksFile", () => {
     expect(survey).not.toHaveProperty("customCss");
   });
 
+  test("leaves out the survey's brand kit: a file carries no styling, and an import takes the target's default kit", () => {
+    const { survey } = write(buildSurvey({ brandKitId: "clkit00000000000000000001" }));
+
+    expect(survey).not.toHaveProperty("brandKitId");
+  });
+
   test("writes /storage media paths as absolute URLs, private ones against the app URL", () => {
     const { survey } = write(buildSurvey());
 

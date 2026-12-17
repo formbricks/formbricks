@@ -17,6 +17,8 @@ interface ColorPickerProps {
    * "Primary color".
    */
   id?: string;
+  /** An amber border: a contrast warning names this color. The color itself is never changed. */
+  hasWarning?: boolean;
 }
 export const ColorPicker = ({
   color,
@@ -26,10 +28,15 @@ export const ColorPicker = ({
   placeholder,
   placeholderColor,
   id,
+  hasWarning = false,
 }: Readonly<ColorPickerProps>) => {
   return (
     <div className={cn(containerClass)}>
-      <div className="flex h-10 w-full items-center gap-2 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-400">
+      <div
+        className={cn(
+          "flex h-10 w-full items-center gap-2 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-400",
+          hasWarning && "border-amber-500"
+        )}>
         #
         <HexColorInput
           className="min-w-0 flex-1 border-0 bg-transparent text-slate-500 outline-hidden focus:border-none"
@@ -40,6 +47,7 @@ export const ColorPicker = ({
           disabled={disabled}
           placeholder={placeholder ?? placeholderColor?.replace(/^#/, "")}
         />
+        {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty color falls back to the placeholder */}
         <PopoverPicker color={color || placeholderColor || ""} onChange={onChange} disabled={disabled} />
       </div>
     </div>

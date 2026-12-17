@@ -6,6 +6,9 @@ export { PasswordResetNotifyEmail } from "../emails/auth/password-reset-notify-e
 export { AccountDeletedEmail } from "../emails/auth/account-deleted-email";
 export { SsoRecoveryFactorsRemovedEmail } from "../emails/auth/sso-recovery-factors-removed-email";
 export { SsoSignInHintEmail } from "../emails/auth/sso-sign-in-hint-email";
+export { SsoRecoveryEmail } from "../emails/auth/sso-recovery-email";
+export { SsoIdentityLinkedEmail } from "../emails/auth/sso-identity-linked-email";
+export { TwoFactorChangedEmail, type TTwoFactorChange } from "../emails/auth/two-factor-changed-email";
 export { MemberRetentionNoticeEmail } from "../emails/retention/member-retention-notice-email";
 export {
   AttachmentExportFailedEmail,
@@ -22,7 +25,6 @@ export { InviteAcceptedEmail } from "../emails/invite/invite-accepted-email";
 export { LinkSurveyEmail } from "../emails/survey/link-survey-email";
 export { EmbedSurveyPreviewEmail } from "../emails/survey/embed-survey-preview-email";
 export { ResponseFinishedEmail } from "../emails/survey/response-finished-email";
-export { EmailCustomizationPreviewEmail } from "../emails/general/email-customization-preview-email";
 export { FollowUpEmail } from "../emails/survey/follow-up-email";
 
 export { EmailButton } from "./components/email-button";
@@ -39,6 +41,9 @@ export {
   renderAccountDeletedEmail,
   renderSsoRecoveryFactorsRemovedEmail,
   renderSsoSignInHintEmail,
+  renderSsoRecoveryEmail,
+  renderSsoIdentityLinkedEmail,
+  renderTwoFactorChangedEmail,
   renderSurveyRetentionNoticeEmail,
   renderMemberRetentionNoticeEmail,
   renderAttachmentExportReadyEmail,
@@ -48,7 +53,6 @@ export {
   renderLinkSurveyEmail,
   renderEmbedSurveyPreviewEmail,
   renderResponseFinishedEmail,
-  renderEmailCustomizationPreviewEmail,
   renderFollowUpEmail,
 } from "./lib/render";
 
@@ -72,3 +76,4 @@ export {
 } from "react-email";
 
 export type { ProcessedHiddenField, ProcessedResponseElement, ProcessedVariable } from "./types/follow-up";
+export type { TResolvedEmailStyle } from "./types/email-style";

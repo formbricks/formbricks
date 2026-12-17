@@ -1,81 +1,134 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type {
+  TTwoFactorConfirmation,
+  TTwoFactorEnrollment,
+} from "@/app/api/internal/users/me/two-factor/serializers";
+import { ConfirmAuthenticatorCodeForm } from "@/modules/ee/two-factor-auth/components/confirm-authenticator-code-form";
 import { ConfirmPasswordForm } from "@/modules/ee/two-factor-auth/components/confirm-password-form";
 import { DisplayBackupCodes } from "@/modules/ee/two-factor-auth/components/display-backup-codes";
-import { EnterCode } from "@/modules/ee/two-factor-auth/components/enter-code";
-import { ScanQRCode } from "@/modules/ee/two-factor-auth/components/scan-qr-code";
+import { TwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
+import { useIsTwoFactorChangePending } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
+import type {
+  TTwoFactorBanner,
+  TTwoFactorBannerAction,
+} from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 import {
   Dialog,
-  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
 
-export type EnableTwoFactorModalStep = "confirmPassword" | "scanQRCode" | "enterCode" | "backupCodes";
+type TEnableStep =
+  | { name: "password" }
+  | { name: "code"; enrollment: TTwoFactorEnrollment }
+  | ({ name: "backupCodes" } & TTwoFactorConfirmation);
+
+const STEP_ORDER: TEnableStep["name"][] = ["password", "code", "backupCodes"];
 
 interface EnableTwoFactorModalProps {
-  readonly open: boolean;
-  readonly setOpen: (open: boolean) => void;
+  readonly email: string;
+  /** A setup was started earlier and never confirmed. */
+  readonly hasPendingSetup: boolean;
+  readonly onClose: () => void;
 }
 
-export const EnableTwoFactorModal = ({ open, setOpen }: EnableTwoFactorModalProps) => {
-  const router = useRouter();
-  const [currentStep, setCurrentStep] = useState<EnableTwoFactorModalStep>("confirmPassword");
-  const [backupCodes, setBackupCodes] = useState<string[]>([]);
-  const [dataUri, setDataUri] = useState<string>("");
-  const [secret, setSecret] = useState<string>("");
-
-  const refreshData = () => {
-    router.refresh();
-  };
-
+/**
+ * Turning 2FA on, in three steps: the password starts a setup; the QR code and the code field confirm it;
+ * the backup codes are shown once. Mounted only while open, so reopening starts again from the password,
+ * which gives a new QR code. The 2FA mutations keep the setting's status up to date, not the dialog.
+ */
+export const EnableTwoFactorModal = ({ email, hasPendingSetup, onClose }: EnableTwoFactorModalProps) => {
   const { t } = useTranslation();
+  const [step, setStep] = useState<TEnableStep>({ name: "password" });
+  const [banner, setBanner] = useState<TTwoFactorBanner | null>(null);
+  const isPending = useIsTwoFactorChangePending();
 
-  const resetState = () => {
-    setCurrentStep("confirmPassword");
-    setBackupCodes([]);
-    setDataUri("");
-    setSecret("");
-    setOpen(false);
+  // From the backup codes on, 2FA is on: only "Done" closes the dialog. While a request runs it can't
+  // close either, or a confirmation could turn 2FA on with nobody left to show the codes to.
+  const isLocked = step.name === "backupCodes" || isPending;
+
+  const onBannerAction = (action: TTwoFactorBannerAction) => {
+    if (action === "start_over") {
+      setBanner(null);
+      setStep({ name: "password" });
+      return;
+    }
+    onClose();
   };
+
+  const bannerNode = banner ? <TwoFactorBanner banner={banner} onAction={onBannerAction} /> : null;
+
+  const descriptions: Record<TEnableStep["name"], string> = {
+    password: t("workspace.settings.profile.two_factor.turn_on_password_description"),
+    code: t("workspace.settings.profile.two_factor.turn_on_code_description"),
+    backupCodes: t("workspace.settings.profile.two_factor.turn_on_backup_codes_description"),
+  };
+  const stepIndex = STEP_ORDER.indexOf(step.name);
 
   return (
-    <Dialog open={open} onOpenChange={() => resetState()}>
-      <DialogContent>
+    <Dialog open onOpenChange={(open) => !open && !isLocked && onClose()}>
+      <DialogContent hideCloseButton={isLocked} disableCloseOnOutsideClick={isLocked}>
         <DialogHeader>
-          <DialogTitle>{t("workspace.settings.profile.two_factor_authentication")}</DialogTitle>
-          <DialogDescription>
-            {t("workspace.settings.profile.confirm_your_current_password_to_get_started")}
-          </DialogDescription>
+          <DialogTitle>{t("workspace.settings.profile.two_factor.turn_on_title")}</DialogTitle>
+          <DialogDescription>{descriptions[step.name]}</DialogDescription>
+          <div className="flex gap-1.5 pt-2" aria-hidden>
+            {STEP_ORDER.map((name, index) => (
+              <span
+                key={name}
+                className={
+                  index <= stepIndex
+                    ? "h-1 flex-1 rounded-full bg-brand-dark"
+                    : "h-1 flex-1 rounded-full bg-slate-200"
+                }
+              />
+            ))}
+          </div>
+          <p className="sr-only">
+            {t("workspace.settings.profile.two_factor.step_of", {
+              step: stepIndex + 1,
+              total: STEP_ORDER.length,
+            })}
+          </p>
         </DialogHeader>
-        <DialogBody>
-          {currentStep === "confirmPassword" && (
-            <ConfirmPasswordForm
-              setBackupCodes={setBackupCodes}
-              setCurrentStep={setCurrentStep}
-              setDataUri={setDataUri}
-              setSecret={setSecret}
-              setOpen={setOpen}
-            />
-          )}
 
-          {currentStep === "scanQRCode" && (
-            <ScanQRCode setCurrentStep={setCurrentStep} dataUri={dataUri} secret={secret} setOpen={setOpen} />
-          )}
-
-          {currentStep === "enterCode" && (
-            <EnterCode setCurrentStep={setCurrentStep} setOpen={setOpen} refreshData={refreshData} />
-          )}
-
-          {currentStep === "backupCodes" && (
-            <DisplayBackupCodes backupCodes={backupCodes} setOpen={resetState} />
-          )}
-        </DialogBody>
+        {step.name === "password" && (
+          <ConfirmPasswordForm
+            showRestartHint={hasPendingSetup}
+            banner={bannerNode}
+            onBanner={setBanner}
+            onCancel={onClose}
+            onStarted={(enrollment) => {
+              setBanner(null);
+              setStep({ name: "code", enrollment });
+            }}
+          />
+        )}
+        {step.name === "code" && (
+          <ConfirmAuthenticatorCodeForm
+            enrollment={step.enrollment}
+            banner={bannerNode}
+            onBanner={setBanner}
+            onCancel={onClose}
+            onConfirmed={(confirmation) => {
+              setBanner(null);
+              setStep({ name: "backupCodes", ...confirmation });
+            }}
+          />
+        )}
+        {step.name === "backupCodes" && (
+          <DisplayBackupCodes
+            backupCodes={step.backupCodes}
+            email={email}
+            signInAgain={step.signInAgain}
+            // The change ended this session too: once the codes are saved, the next stop is signing in.
+            onDone={step.signInAgain ? () => window.location.assign("/auth/login") : onClose}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

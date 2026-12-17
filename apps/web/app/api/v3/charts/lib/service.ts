@@ -1,9 +1,11 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
+import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import { getFeedbackDirectoryAssignmentAuthorizationScope } from "@/lib/authorization/resolvers";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
 import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
+import { uniqueDashboards } from "./dashboard-refs";
 
 /**
  * Persistence for the v3 chart operations. Every read is scoped by the caller's authorized workspace or
@@ -91,8 +93,8 @@ export const listChartResourceRows = ({
 export type TChartWrite = {
   name: string;
   type: TChartResourceRow["type"];
-  query: Prisma.InputJsonValue;
-  config: Prisma.InputJsonValue;
+  query: TChartQuery;
+  config: TChartConfig;
 };
 
 /** Create a chart; a name already used in the workspace surfaces as Prisma's unique-constraint error. */
@@ -143,7 +145,7 @@ export const deleteChartRow = (chartId: string): Promise<TChartDeleteResult> =>
         select: { dashboard: { select: { id: true, name: true } } },
       });
       if (widgets.length > 0) {
-        return { kind: "inUse", dashboards: widgets.map((widget) => widget.dashboard) };
+        return { kind: "inUse", dashboards: uniqueDashboards(widgets.map((widget) => widget.dashboard)) };
       }
 
       await tx.chart.delete({ where: { id: chartId } });

@@ -19,6 +19,7 @@ vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("
 const WORKSPACE = "clws1234567890123456789012";
 const SURVEY = "clsv1234567890123456789012";
 const RESPONSE = "clrs1234567890123456789012";
+const INVITE = "clin1234567890123456789012";
 
 const listQuery = (query: string) => parseV3ResponsesListQuery(new URLSearchParams(query));
 const countQuery = (query: string) => parseV3ResponsesCountQuery(new URLSearchParams(query));
@@ -225,12 +226,13 @@ describe("every filter survives into the parsed filter", () => {
    * fall out of it while the suite stays green — the parse still succeeds, the filter is simply
    * absent and the endpoint quietly returns more rows than asked for.
    */
-  test("all nine filters round-trip", () => {
+  test("all ten filters round-trip", () => {
     const result = okList(
       [
         `workspaceId=${WORKSPACE}`,
         `surveyId=${SURVEY}`,
         `contactId=${RESPONSE}`,
+        `inviteId=${INVITE}`,
         "filter[createdAt][gte]=2026-01-01T00:00:00Z",
         "filter[createdAt][lte]=2026-12-01T00:00:00Z",
         "filter[finished][eq]=false",
@@ -243,6 +245,7 @@ describe("every filter survives into the parsed filter", () => {
       workspaceId: WORKSPACE,
       surveyId: SURVEY,
       contactId: RESPONSE,
+      inviteId: INVITE,
       createdAtGte: new Date("2026-01-01T00:00:00Z"),
       createdAtGt: undefined,
       createdAtLte: new Date("2026-12-01T00:00:00Z"),
@@ -348,6 +351,7 @@ describe("the cursor's binding", () => {
   test.each([
     ["surveyId", "", `surveyId=${SURVEY}`],
     ["contactId", "", `contactId=${RESPONSE}`],
+    ["inviteId", "", `inviteId=${INVITE}`],
     ["createdAt gte", "", "filter[createdAt][gte]=2026-01-01T00:00:00Z"],
     ["createdAt gt", "", "filter[createdAt][gt]=2026-01-01T00:00:00Z"],
     ["createdAt lte", "", "filter[createdAt][lte]=2026-12-01T00:00:00Z"],

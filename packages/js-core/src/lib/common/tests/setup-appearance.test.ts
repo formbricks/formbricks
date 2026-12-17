@@ -5,7 +5,11 @@ vi.mock("@/lib/common/command-queue", () => ({
   CommandType: { Setup: "setup", UserAction: "userAction", GeneralAction: "generalAction" },
   CommandQueue: { getInstance: () => ({ add, wait: vi.fn().mockResolvedValue(undefined) }) },
 }));
-vi.mock("@/lib/survey/no-code-action", () => ({ checkPageUrl: vi.fn() }));
+vi.mock("@/lib/survey/no-code-action", () => ({
+  checkPageUrlOnRouteChange: vi.fn(),
+  resetPageUrlCheck: vi.fn(),
+  schedulePageUrlCheck: vi.fn(),
+}));
 
 describe("setup({ appearance })", () => {
   beforeEach(() => {

@@ -14,6 +14,9 @@ import { compose, jsPlugins } from "./compose.mjs";
  * sets OXLINT_SONAR_PARITY=warn and fails the commit on a rule in `STAGED_LINES_RULE_IDS` only inside
  * the staged lines, as Sonar judges a PR's new code: a NEW violation fails the commit while old ones
  * stay untouched, even in the same file. Once its backlog is fixed, move it into `sonarRules`.
+ *
+ * A staged-lines rule that applies to one workspace's folders only is listed in
+ * `WORKSPACE_STAGED_LINES_RULE_IDS` instead, and that workspace's config turns it on at `stagedSeverity()`.
  */
 const DEFAULT_SEVERITY = "off";
 const SEVERITIES = new Set(["off", "warn", "error"]);
@@ -37,6 +40,8 @@ const sonarRules = {
   "sonarjs/no-nested-functions": ["error", { threshold: 4 }],
   // S3358.
   "sonarjs/no-nested-conditional": "error",
+  // S1479. Sonar's default threshold: a switch with more than 30 cases.
+  "sonarjs/max-switch-cases": ["error", 30],
   // S4624.
   "sonarjs/no-nested-template-literals": "error",
   // S7780. eslint-plugin-unicorn's own rule: oxlint's native one skips template literals that hold
@@ -44,9 +49,12 @@ const sonarRules = {
   "unicorn-js/prefer-string-raw": "error",
 };
 
-// Rules that still have a backlog, held only to the staged lines (see above). None today.
-// eslint-disable-next-line no-unused-vars -- the severity each rule here takes, once there is one
-const stagedLinesRules = (severity) => ({});
+// Rules that still have a backlog, held only to the staged lines (see above).
+const stagedLinesRules = (severity) => ({
+  // CODING_STANDARDS.md, Errors (ENG-7688). Repo-specific, not a Sonar rule: it rides this mechanism for
+  // its backlog of raw `{ error }` logs.
+  "formbricks/loggable-error": severity,
+});
 
 const testRules = { "vitest/prefer-to-have-length": "error" };
 
@@ -59,7 +67,7 @@ export const sonarParity = (stagedLinesSeverity = stagedSeverity()) => {
   const staged = stagedLinesSeverity === "off" ? {} : stagedLinesRules(stagedLinesSeverity);
   return compose({
     plugins: ["vitest"],
-    jsPlugins: [jsPlugins.sonarjs, jsPlugins.unicornJs],
+    jsPlugins: [jsPlugins.sonarjs, jsPlugins.unicornJs, jsPlugins.formbricks],
     // In the staged-file run only: sonarjs then encodes each finding's secondary locations (for
     // S3776, every line that adds to the complexity) into its message, so the pre-commit runner can
     // fail a function made too complex by a staged line other than its header.
@@ -83,9 +91,24 @@ const typedRules = {
 };
 
 /*
+ * Files the typed rules skip: tests, and files outside the TypeScript program (config, declaration
+ * and tsconfig-excluded folders), which have no type information to check. Exported so a consumer
+ * that turns one of these rules on for a subtree skips the same files.
+ */
+export const SONAR_PARITY_TYPED_EXCLUDES = [
+  ...TEST_FILES,
+  "**/*.config.*",
+  "**/vitest*.ts",
+  "**/.*/**", // TypeScript's include globs skip dot-directories
+  "**/*.d.ts",
+  "**/integration/**",
+  "**/playwright/**",
+  "**/.storybook/**",
+];
+
+/*
  * These need type information, so they only join tiers that lint with it (library, react,
- * react-hooks). apps/web lints without type information today; turning it on there is part of
- * ENG-7329.
+ * react-hooks, next). apps/web turns off the ones that still have a backlog, with their counts.
  */
 export const sonarParityTyped = () => {
   return {
@@ -96,16 +119,7 @@ export const sonarParityTyped = () => {
         // Only `.ts`/`.tsx` outside config, declaration and tsconfig-excluded folders: a file the
         // TypeScript program does not include has no type information to check.
         files: ["**/*.{ts,tsx}"],
-        excludeFiles: [
-          ...TEST_FILES,
-          "**/*.config.*",
-          "**/vitest*.ts",
-          "**/.*/**", // TypeScript's include globs skip dot-directories
-          "**/*.d.ts",
-          "**/integration/**",
-          "**/playwright/**",
-          "**/.storybook/**",
-        ],
+        excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
         rules: typedRules,
       },
     ],
@@ -122,5 +136,17 @@ export const a11yParity = () => ({
   overrides: [{ files: TEST_FILES, rules: { "jsx-a11y/no-aria-hidden-on-focusable": "off" } }],
 });
 
+/*
+ * Staged-lines rules that one workspace turns on in its own config, at `stagedSeverity()`, because they
+ * apply to its folders only.
+ */
+const WORKSPACE_STAGED_LINES_RULE_IDS = [
+  // apps/web feature code composes the shared UI components (docs/agents/ui-components.md).
+  "formbricks/shared-ui-control",
+];
+
 /** The rules the pre-commit runner holds only the staged lines to, by id. */
-export const STAGED_LINES_RULE_IDS = Object.keys(stagedLinesRules("off"));
+export const STAGED_LINES_RULE_IDS = [
+  ...Object.keys(stagedLinesRules("off")),
+  ...WORKSPACE_STAGED_LINES_RULE_IDS,
+];

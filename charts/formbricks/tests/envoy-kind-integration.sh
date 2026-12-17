@@ -313,7 +313,7 @@ spec:
     spec:
       containers:
         - name: redis
-          image: valkey/valkey@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+          image: valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
           ports:
             - containerPort: 6379
           readinessProbe:

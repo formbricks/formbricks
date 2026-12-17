@@ -2,10 +2,18 @@ import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError } from "@formbricks/types/errors";
 import { TIntegration, TIntegrationItem } from "@formbricks/types/integration";
 import { TIntegrationSlackCredential } from "@formbricks/types/integration/slack";
+import { isRecord } from "@formbricks/types/surveys/earlier-labels";
 import { SLACK_MESSAGE_LIMIT } from "../constants";
 import { deleteIntegration, getIntegrationByType } from "../integration/service";
 import { truncateText } from "../utils/strings";
 import { SlackApiError } from "./errors";
+
+/** How long one Slack Web API request (headers and body) may take before it is abandoned. */
+export const SLACK_REQUEST_TIMEOUT_MS = 10_000;
+/** How long listing every channel may take, across all of its pages. */
+export const SLACK_CHANNEL_LIST_TIMEOUT_MS = 30_000;
+
+const isTimeout = (error: unknown): boolean => error instanceof Error && error.name === "TimeoutError";
 
 /** A Slack Web API answer's JSON body; a request or answer that never got that far is a `SlackApiError`. */
 const readSlackResponse = async (request: Promise<Response>): Promise<Record<string, unknown>> => {
@@ -13,16 +21,22 @@ const readSlackResponse = async (request: Promise<Response>): Promise<Record<str
   try {
     response = await request;
   } catch (error) {
-    throw new SlackApiError("network_error", { cause: error });
+    throw new SlackApiError(isTimeout(error) ? "timeout" : "network_error", { cause: error });
   }
   if (!response.ok) {
     throw new SlackApiError(`http_${response.status}`);
   }
+  let body: unknown;
   try {
-    return await response.json();
+    body = await response.json();
   } catch (error) {
-    throw new SlackApiError("invalid_response", { cause: error });
+    // The deadline also covers reading the body, so a stalled body is a timeout, not a bad answer.
+    throw new SlackApiError(isTimeout(error) ? "timeout" : "invalid_response", { cause: error });
   }
+  if (!isRecord(body)) {
+    throw new SlackApiError("invalid_response");
+  }
+  return body;
 };
 
 export const fetchChannels = async (slackIntegration: TIntegration): Promise<TIntegrationItem[]> => {
@@ -30,6 +44,9 @@ export const fetchChannels = async (slackIntegration: TIntegration): Promise<TIn
   // `nextCursor` is a pagination token returned by the Slack API. It indicates the presence of additional pages of data.
   // When `nextCursor` is not empty, it should be included in subsequent requests to fetch the next page of data.
   let nextCursor: string | undefined = undefined;
+  // One deadline for the whole listing, so a workspace with many pages cannot keep the caller waiting
+  // page after page; each page also gets its own.
+  const listDeadline = AbortSignal.timeout(SLACK_CHANNEL_LIST_TIMEOUT_MS);
 
   do {
     const url = new URL("https://slack.com/api/users.conversations");
@@ -46,6 +63,7 @@ export const fetchChannels = async (slackIntegration: TIntegration): Promise<TIn
           Authorization: `Bearer ${slackIntegration.config.key.access_token}`,
           "Content-Type": "application/x-www-form-urlencoded",
         },
+        signal: AbortSignal.any([listDeadline, AbortSignal.timeout(SLACK_REQUEST_TIMEOUT_MS)]),
       })
     )) as {
       ok?: boolean;

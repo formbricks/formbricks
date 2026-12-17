@@ -30,6 +30,32 @@ describe("createEmptyWorkflowDefinition", () => {
   });
 });
 
+describe("createWorkflowDefinitionWithTrigger for a schedule", () => {
+  test("fills in the organization's display time zone, and is a valid create input", () => {
+    const definition = createWorkflowDefinitionWithTrigger(WORKFLOW_TRIGGERS.SCHEDULE, "Europe/Berlin");
+
+    expect(definition.trigger).toMatchObject({
+      triggerType: "schedule",
+      config: { timeZone: "Europe/Berlin", schedule: { type: "days_of_week", days: ["mon"], time: "09:00" } },
+    });
+    expect(
+      ZCreateWorkflowInput.safeParse({
+        workspaceId: "cpaqkpwhrrj4desofbrjgqud",
+        name: "My workflow",
+        description: null,
+        status: "draft",
+        definition,
+      }).success
+    ).toBe(true);
+  });
+
+  test("uses UTC when the organization has no display time zone", () => {
+    expect(createWorkflowDefinitionWithTrigger(WORKFLOW_TRIGGERS.SCHEDULE).trigger).toMatchObject({
+      config: { timeZone: "UTC" },
+    });
+  });
+});
+
 describe("createWorkflowDefinitionWithTrigger", () => {
   test.each([WORKFLOW_TRIGGERS.WEBHOOK, WORKFLOW_TRIGGERS.RESPONSE_COMPLETED])(
     "starts a %s workflow at its trigger, as a valid create input",

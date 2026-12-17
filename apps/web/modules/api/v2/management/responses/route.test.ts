@@ -97,7 +97,7 @@ describe("GET /management/responses", () => {
       ok: true,
       data: {
         data: [{ id: "res1", data: { q1: "a", upload: "storage://private/file.png" } }],
-        meta: { total: 137, limit: 2, offset: 10 },
+        meta: { total: 10_000, totalRelation: "gte", limit: 2, offset: 10 },
       },
     });
 
@@ -107,14 +107,12 @@ describe("GET /management/responses", () => {
     expect(mockGetAuthorizedApiKeyWorkspaceIds).toHaveBeenCalledWith(
       expect.objectContaining({ apiKeyId: "apiKey123" })
     );
-    expect(mockGetResponses).toHaveBeenCalledWith(["ws123"], query, {
-      visibility: "workspace",
-      OR: [{ visibilityPending: false }, { visibilityProjectedVersion: { lt: 0 }, visibilityVersion: 0 }],
-    });
+    // The API key's actor context, from which the service builds the visibility rule for both queries.
+    expect(mockGetResponses).toHaveBeenCalledWith(["ws123"], query, { enforced: true, kind: "apiKey" });
     expect(response.status).toBe(200);
     expect(body).toEqual({
       data: [{ id: "res1", data: { q1: "a", upload: "https://cdn.example.com/file.png" } }],
-      meta: { total: 137, limit: 2, offset: 10 },
+      meta: { total: 10_000, totalRelation: "gte", limit: 2, offset: 10 },
     });
   });
 

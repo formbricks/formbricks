@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { CLEANUP_SETTLE_MS, STORAGE_CLEANUP_CHUNK_SIZE } from "./constants";
 import {
+  enqueueOrganizationDeletionCleanups,
   enqueueResponseFilesDeletionCleanup,
   enqueueResponseOutcomeCleanups,
   enqueueResponsesDeletionCleanups,
@@ -369,5 +370,51 @@ describe("enqueueResponseFilesDeletionCleanup", () => {
     } finally {
       storage.configured = true;
     }
+  });
+});
+
+describe("enqueueOrganizationDeletionCleanups", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("purges each tenant now, and sweeps it once more after anything on its way to the Hub has landed", async () => {
+    const tx = makeTx([]);
+
+    const result = await enqueueOrganizationDeletionCleanups(tx as never, {
+      organizationId: "clorg",
+      tenantIds: ["dir-a", "dir-b"],
+    });
+
+    expect(tx.deletionCleanup.createManyAndReturn).toHaveBeenCalledWith({
+      data: [
+        { organizationId: "clorg", kind: "hubTenant", tenantIds: ["dir-a"] },
+        { organizationId: "clorg", kind: "hubTenant", tenantIds: ["dir-b"] },
+      ],
+      select: { id: true },
+    });
+    const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
+    expect(tx.deletionCleanup.createMany).toHaveBeenCalledWith({
+      data: [
+        { organizationId: "clorg", kind: "hubTenant", tenantIds: ["dir-a"], nextAttemptAt: settledAt },
+        { organizationId: "clorg", kind: "hubTenant", tenantIds: ["dir-b"], nextAttemptAt: settledAt },
+      ],
+    });
+    expect(result).toEqual({ drainNowIds: ["cln-1", "cln-2"] });
+  });
+
+  test("queues nothing for an organisation without a feedback directory", async () => {
+    const tx = makeTx([]);
+
+    await expect(
+      enqueueOrganizationDeletionCleanups(tx as never, { organizationId: "clorg", tenantIds: [] })
+    ).resolves.toEqual({ drainNowIds: [] });
+
+    expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
+    expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
   });
 });

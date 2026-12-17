@@ -6,11 +6,13 @@ import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
-import { BlockCard } from "@/modules/survey/editor/components/block-card";
+import { BlockCard, type TRevealRequest } from "@/modules/survey/editor/components/block-card";
 
 interface BlocksDroppableProps {
   localSurvey: TSurvey;
   persistedSurvey: TSurvey;
+  /** Responses the survey already has: a saved date question's order locks once there are any. */
+  responseCount: number;
   setLocalSurvey: Dispatch<SetStateAction<TSurvey>>;
   workspace: TWorkspaceWithoutCustomCss;
   moveElement: (elementIdx: number, up: boolean) => void;
@@ -26,6 +28,7 @@ interface BlocksDroppableProps {
   activeElementId: string | null;
   setActiveElementId: (elementId: string | null) => void;
   invalidElements: string[] | null;
+  revealRequest?: TRevealRequest | null;
   addElement: (element: TSurveyElement, index?: number) => void;
   isFormbricksCloud: boolean;
   isCxMode: boolean;
@@ -47,8 +50,10 @@ export const BlocksDroppable = ({
   deleteElement,
   duplicateElement,
   invalidElements,
+  revealRequest,
   localSurvey,
   persistedSurvey,
+  responseCount,
   setLocalSurvey,
   moveElement,
   workspace,
@@ -60,7 +65,7 @@ export const BlocksDroppable = ({
   isFormbricksCloud,
   isCxMode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   duplicateBlock,
   deleteBlock,
@@ -91,6 +96,7 @@ export const BlocksDroppable = ({
               key={block.id}
               localSurvey={localSurvey}
               persistedSurvey={persistedSurvey}
+              responseCount={responseCount}
               setLocalSurvey={setLocalSurvey}
               workspace={workspace}
               block={block}
@@ -106,6 +112,7 @@ export const BlocksDroppable = ({
               lastElement={isLastBlock}
               lastElementIndex={lastElementIndex}
               invalidElements={invalidElements ?? undefined}
+              revealRequest={revealRequest}
               addElement={addElement}
               isFormbricksCloud={isFormbricksCloud}
               isCxMode={isCxMode}

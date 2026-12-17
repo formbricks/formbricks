@@ -15,7 +15,7 @@ import {
   typescriptRecommended,
   typescriptRecommendedTypeChecked,
 } from "./presets.mjs";
-import { a11yParity } from "./sonar-parity.mjs";
+import { a11yParity, sonarParityTyped } from "./sonar-parity.mjs";
 
 /*
  * Config for the Next.js app: eslint-config-next's rules + turbo + the vitest convention, with the
@@ -81,7 +81,9 @@ export const next = compose(
       { files: PLAIN_JS_FILES, rules: typeAwareOff },
     ],
   },
-  a11yParity()
+  a11yParity(),
+  // apps/web turns off the ones that still have a backlog, with their counts.
+  sonarParityTyped()
 );
 
 export default next;

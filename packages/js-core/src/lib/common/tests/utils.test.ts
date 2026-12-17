@@ -65,10 +65,7 @@ describe("utils.ts", () => {
       const fn = vi.fn(() => "success");
       const wrapped = wrapThrows(fn);
       const result = wrapped();
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe("success");
-      }
+      expect(result).toEqual({ ok: true, data: "success" });
     });
 
     test("returns err on error", () => {
@@ -77,20 +74,14 @@ describe("utils.ts", () => {
       });
       const wrapped = wrapThrows(fn);
       const result = wrapped();
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.message).toBe("Something broke");
-      }
+      expect(result).toMatchObject({ ok: false, error: { message: "Something broke" } });
     });
 
     test("passes arguments to wrapped function", () => {
       const fn = vi.fn((a: number, b: number) => a + b);
       const wrapped = wrapThrows(fn);
       const result = wrapped(2, 3);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(5);
-      }
+      expect(result).toEqual({ ok: true, data: 5 });
       expect(fn).toHaveBeenCalledWith(2, 3);
     });
 
@@ -103,10 +94,7 @@ describe("utils.ts", () => {
       });
       const wrapped = wrapThrows(fn);
       const result = wrapped();
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeInstanceOf(Promise);
-      }
+      expect(result).toEqual({ ok: true, data: expect.any(Promise) as Promise<unknown> });
     });
   });
 
@@ -125,10 +113,7 @@ describe("utils.ts", () => {
       const wrapped = wrapThrowsAsync(fn);
 
       const result = await wrapped(5);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(10);
-      }
+      expect(result).toEqual({ ok: true, data: 10 });
     });
 
     test("returns err on error", async () => {
@@ -141,10 +126,7 @@ describe("utils.ts", () => {
       const wrapped = wrapThrowsAsync(fn);
 
       const result = await wrapped();
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.message).toBe("Something broke");
-      }
+      expect(result).toMatchObject({ ok: false, error: { message: "Something broke" } });
     });
   });
 
@@ -376,6 +358,21 @@ describe("utils.ts", () => {
 
       expect(getCustomCss(settings, survey)).toEqual({ workspace: undefined, survey: surveyCss });
     });
+
+    test("renders the CSS of the survey's own brand kit instead of the workspace CSS", () => {
+      const kitCss = { light: "@layer fb-workspace {/* other kit */}", dark: "@layer fb-workspace-dark {}" };
+      const settings = { customCss: workspaceCss } as unknown as TWorkspaceStateSettings;
+      const survey = { brandKitCustomCss: kitCss, customCss: surveyCss } as unknown as TWorkspaceStateSurvey;
+
+      expect(getCustomCss(settings, survey)).toEqual({ workspace: kitCss, survey: surveyCss });
+    });
+
+    test("renders no kit CSS when the survey's brand kit has none, even if the workspace CSS exists", () => {
+      const settings = { customCss: workspaceCss } as unknown as TWorkspaceStateSettings;
+      const survey = { brandKitCustomCss: null } as unknown as TWorkspaceStateSurvey;
+
+      expect(getCustomCss(settings, survey)).toEqual({ workspace: null, survey: undefined });
+    });
   });
 
   // ---------------------------------------------------------------------------------
@@ -428,6 +425,20 @@ describe("utils.ts", () => {
       const result = getStyling(settings, survey);
       expect(result).toEqual(survey.styling);
     });
+
+    // ENG-7659: a current server resolves the styling; the choice above is only for older servers.
+    test("renders the server's resolved styling, whatever the flags say", () => {
+      const settings = {
+        styling: { allowStyleOverwrite: false, brandColor: { light: "#fff" } },
+      } as TWorkspaceStateSettings;
+      const resolvedStyling = { brandColor: { light: "#123456" } };
+      const survey = {
+        styling: { overwriteThemeStyling: true, brandColor: { light: "#000" } },
+        resolvedStyling,
+      } as TWorkspaceStateSurvey;
+
+      expect(getStyling(settings, survey)).toBe(resolvedStyling);
+    });
   });
 
   // ENG-3864: Page font is a workspace setting a survey's own styling can override.
@@ -459,6 +470,18 @@ describe("utils.ts", () => {
       expect(
         getPageFont(settings(true, false), survey({ overwriteThemeStyling: true, pageFont: false }))
       ).toBe(true);
+    });
+
+    test("follows the server's resolved styling when there is one (ENG-7659)", () => {
+      const resolved = (resolvedStyling: Record<string, unknown>) =>
+        ({
+          styling: { overwriteThemeStyling: true, pageFont: true },
+          resolvedStyling,
+        }) as unknown as TWorkspaceStateSurvey;
+
+      expect(getPageFont(settings(true, false), resolved({ pageFont: false }))).toBe(false);
+      expect(getPageFont(settings(false, false), resolved({ pageFont: true }))).toBe(true);
+      expect(getPageFont(settings(true, false), resolved({}))).toBe(true);
     });
   });
 

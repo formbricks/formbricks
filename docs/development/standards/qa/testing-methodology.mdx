@@ -37,9 +37,15 @@ We use Vitest as our primary testing framework. All unit tests follow these conv
 3. **Coverage**
    - Coverage is measured, not targeted: confidence over coverage, and no test exists to move the
      number (see `CODING_STANDARDS.md`, "Testing Guidelines")
-   - The repo enforces exactly one Vitest threshold: `modules/auth/lib/**` at 80%
+   - The repo enforces two Vitest thresholds: `modules/auth/lib/**` and `lib/authzed/**` at 80%
      (`apps/web/vite.config.mts`). Everything else is reported — `pnpm test:coverage` emits lcov and
-     the SonarQube workflow uploads it, with the quality gate configured in SonarQube, not here
+     the SonarQube scan uploads it, with the quality gate configured in SonarQube, not here
+   - In CI the unit-test jobs collect coverage while they run the suite, once. The web app's shards
+     (`vitest --shard`, blob reporter) go to the `Unit Tests (web coverage)` job, which merges them
+     with `vitest run --merge-reports --coverage`. The thresholds are checked there, against the whole
+     suite, wherever coverage is collected: pull requests into `main`, the merge queue and pushes to
+     `main`. A single shard skips them. The `SonarQube` job reads the merged lcov report and the
+     packages' lcov reports
    - Coverage is tracked using the V8 provider
    - Coverage reports include:
      - Text summaries
@@ -73,6 +79,15 @@ AuthZed and RustFS start on the runner, and Playwright drives a locally installe
 remote browser service. The runner is an 8 vCPU Blacksmith runner (`blacksmith-8vcpu-ubuntu-2404`). Fork
 PRs run on GitHub's free `ubuntu-24.04` instead and ignore `E2E_RUNNER`. Failure artifacts
 (`playwright-report/`, with traces, screenshots and videos, plus `app.log`) are uploaded from the same job.
+
+The app runs with Cloud's auth settings, so the signed-out journeys (`first-run`, `email-verification`,
+`password-reset` and `invite` specs) can run on every PR: email verification and password reset are on, and a
+MailHog container catches the mail on the SMTP port `.env.example` points at. Specs read the reset and
+verification links from its API (`playwright/utils/mailbox.ts`), because the tokens are stored hashed. Locally,
+`docker-compose.dev.yml` already runs MailHog; set `EMAIL_VERIFICATION_DISABLED=0` and
+`PASSWORD_RESET_DISABLED=0` in `.env` to run those specs. The breached-password check is off
+(`PASSWORD_HIBP_CHECK_DISABLED=1`) so no test calls the external service, and `POSTHOG_KEY` is empty, so every
+A/B flag evaluates to false and onboarding takes the same path on every run.
 
 Two optional repository variables (Settings → Secrets and variables → Actions → Variables) override the
 defaults without a code change:

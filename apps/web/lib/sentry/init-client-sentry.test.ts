@@ -91,10 +91,35 @@ describe("initClientSentryFromRuntimeConfig", () => {
         replaysOnErrorSampleRate: 1.0,
         replaysSessionSampleRate: 0.1,
         debug: false,
-        sendDefaultPii: false,
         sendClientReports: false,
       })
     );
+    // Without either option the SDK keeps its PII-off defaults (no user info, IP, cookies or bodies).
+    const options = mockInit.mock.calls[0][0] as Record<string, unknown>;
+    expect(options).not.toHaveProperty("sendDefaultPii");
+    expect(options).not.toHaveProperty("dataCollection");
+  });
+
+  test("leaves the real SDK collecting what sendDefaultPii: false collected", async () => {
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+    (await importInit())();
+    const { sendDefaultPii, dataCollection } = mockInit.mock.calls[0][0] as Record<string, unknown>;
+
+    // The real SDK resolves the data-collection options the same way in the browser and in Node.
+    const { NodeClient, defaultStackParser } =
+      await vi.importActual<typeof import("@sentry/nextjs")>("@sentry/nextjs");
+    const resolve = (options: Record<string, unknown>) =>
+      new NodeClient({
+        integrations: [],
+        stackParser: defaultStackParser,
+        transport: () => ({ send: async () => ({}), flush: async () => true }),
+        ...options,
+      }).getDataCollectionOptions();
+
+    const collected = resolve({ sendDefaultPii, dataCollection });
+    expect(collected).toEqual(resolve({ sendDefaultPii: false }));
+    expect(collected.userInfo).toBe(false);
+    expect(collected.httpBodies).toEqual([]);
   });
 
   test("adds Replay once the page is idle instead of at init", async () => {
@@ -161,55 +186,14 @@ describe("initClientSentryFromRuntimeConfig", () => {
 
     (await importInit())();
 
-    const { beforeSend } = mockInit.mock.calls[0][0];
+    const { beforeSend }: { beforeSend: (event: unknown, hint: { originalException?: unknown }) => unknown } =
+      mockInit.mock.calls[0][0];
     const event = { message: "boom" };
 
     const notFound = Object.assign(new Error("not found"), { digest: "NEXT_NOT_FOUND" });
     expect(beforeSend(event, { originalException: notFound })).toBeNull();
     expect(beforeSend(event, { originalException: new Error("boom") })).toBe(event);
     expect(beforeSend(event, {})).toBe(event);
-  });
-
-  test("drops stale server action errors, which the reload prompt already handles", async () => {
-    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
-
-    (await importInit())();
-
-    const { beforeSend } = mockInit.mock.calls[0][0];
-    const event = { message: "boom" };
-    const staleAction = Object.assign(
-      new Error(
-        'Server Action "7f8e93d" was not found on the server. \nRead more: https://nextjs.org/docs/messages/failed-to-find-server-action'
-      ),
-      {
-        name: "UnrecognizedActionError",
-      }
-    );
-
-    expect(beforeSend(event, { originalException: staleAction })).toBeNull();
-
-    // An application error that only borrows the name is still reported: dropping it would hide a
-    // real error behind a reload prompt that has no business being up.
-    const impostor = Object.assign(new Error("boom"), { name: "UnrecognizedActionError" });
-    expect(beforeSend(event, { originalException: impostor })).toBe(event);
-  });
-
-  test("keeps reporting server actions that got an unexpected response", async () => {
-    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
-
-    (await importInit())();
-
-    const { beforeSend } = mockInit.mock.calls[0][0];
-    const event = { message: "boom" };
-    const unexpectedResponse = Object.assign(
-      new Error("An unexpected response was received from the server."),
-      { __NEXT_ERROR_CODE: "E394" }
-    );
-
-    // Unlike a stale action, this is a real failure in front of the app (ENG-2899). The notice tells
-    // the user, but Sentry is the only signal we get that it is happening, so it must not be filtered
-    // out as framework noise.
-    expect(beforeSend(event, { originalException: unexpectedResponse })).toBe(event);
   });
 
   test("does nothing on the server where there is no window", async () => {

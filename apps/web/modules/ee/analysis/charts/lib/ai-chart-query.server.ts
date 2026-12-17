@@ -229,7 +229,7 @@ export const generateAIChartQuery = async ({
       throw promptError;
     }
 
-    // Logged by the AI service already. From here it reaches the server action client, which logs and
+    // Logged by the AI service already. From here it reaches the route wrapper, which logs and
     // reports a thrown error whole — and an AI SDK error carries the user's question and the directory's
     // profile.
     throw redactAIError(error);

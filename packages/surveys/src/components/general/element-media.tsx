@@ -1,38 +1,9 @@
 import { useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
-import {
-  checkForLoomUrl,
-  checkForVimeoUrl,
-  checkForYoutubeUrl,
-  convertToEmbedUrl,
-  isSafeMediaUrl,
-} from "@formbricks/survey-ui/video";
+import { asSafeMediaUrl, convertToEmbedUrl, getVideoUrlWithParams } from "@formbricks/survey-ui/video";
 import { ExpandIcon } from "@/components/icons/expand-icon";
 import { ImageDownIcon } from "@/components/icons/image-down-icon";
 import { cn } from "@/lib/utils";
-
-//Function to add extra params to videoUrls in order to reduce video controls
-const getVideoUrlWithParams = (videoUrl: string): string | undefined => {
-  // Only the three supported platforms may reach the iframe, and only as the normalized embed URL that
-  // convertToEmbedUrl builds from a hardcoded origin plus an extracted id. Returning `videoUrl`
-  // unchanged for anything else put an arbitrary attacker-chosen URL into `<iframe src>` — a
-  // `javascript:`/`data:` payload, or a phishing page framed inside a survey on the customer's site.
-  const embedUrl = convertToEmbedUrl(videoUrl);
-  if (!embedUrl) return undefined;
-
-  if (checkForYoutubeUrl(videoUrl)) return embedUrl.concat("?controls=0");
-  if (checkForVimeoUrl(videoUrl))
-    return embedUrl.concat(
-      "?title=false&transcript=false&speed=false&quality_selector=false&progress_bar=false&pip=false&fullscreen=false&cc=false&chromecast=false"
-    );
-  if (checkForLoomUrl(videoUrl))
-    return embedUrl.concat("?hide_share=true&hideEmbedTopBar=true&hide_title=true");
-  return undefined;
-};
-
-/** Validated media URL, or `undefined` when it must not reach a `src`/`href`. */
-const asSafeMediaUrl = (url: string | undefined): string | undefined =>
-  url && isSafeMediaUrl(url) ? url : undefined;
 
 interface ElementMediaProps {
   imgUrl?: string;
@@ -81,8 +52,14 @@ export function ElementMedia({ imgUrl, videoUrl, altText, className }: Readonly<
       {safeVideoUrl ? (
         <div className="relative">
           <div className="rounded-custom bg-black">
+            {/* Only YouTube, Vimeo and Loom embed URLs reach this src (getVideoUrlWithParams). The players
+                load blank without scripts and their own origin, so they get both: the pair lets a frame
+                lift its sandbox only when it shares the host page's origin, and these never do. The
+                popup tokens keep "Watch on YouTube" and similar links opening, as normal tabs. */}
             <iframe
               src={safeVideoUrl}
+              // eslint-disable-next-line react/iframe-missing-sandbox -- third-party player origin, see above
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
               title={t("common.question_video")}
               // eslint-disable-next-line typescript/no-deprecated -- removes the iframe border on host pages whose CSS does not
               frameBorder="0"

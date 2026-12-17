@@ -19,8 +19,25 @@ import { build } from "vite";
  * (~0.5 KB). The canonical language table stays in the surveys bundle. Raised from 19 500 when surveys'
  * show conditions landed (ENG-3926/3927; ~20.6 KB): their newer evaluator and visit store replaced the
  * copy above (~0.5 KB), plus the SDK debug reporting (~0.4 KB) and the per-survey check (~0.3 KB).
+ * Raised from 21 000 for landing-page attribution (ENG-7430; ~21.1 KB): the visit keeps the UTM
+ * parameters it arrived with so a survey on a later page records them (~0.2 KB). The UTM parameter
+ * table is the one the renderer reads, shared from `@formbricks/types/visit` rather than copied.
+ * Raised from 21 200 for brand kits (ENG-7663; ~21.2 KB): a survey renders its own kit's CSS rather
+ * than the Workspace default kit's (~20 B).
+ * Raised from 21 300 for ENG-7951 (~21.35 KB): the update queue clears only the attributes a send carried
+ * and sends the ones set while it was in flight in a follow-up request, instead of dropping them, and a
+ * user switch drops the previous user's queued attributes (~105 B).
+ * Raised from 21 400 for ENG-7956 (~21.42 KB): setup starts the workspace-state fetch and the user update
+ * together, and identify flushes when the command queue drains instead of after a fixed 500 ms, which
+ * needs an early start for callers that cannot wait for the drain (~66 B).
+ * Raised from 21 450 for ENG-7954 (~21.64 KB): the SDK keeps the attribute values it last sent
+ * successfully and skips unchanged ones, so a host that sets the same attributes on every page load
+ * sends one request instead of one per page (~205 B).
+ * Raised from 21 700 for ENG-3777 (~21.72 KB): the stored config is parsed once and written only when it
+ * changed, the user state's 60 s expiry tick is kept in memory and written on `pagehide`, and logout
+ * forces its write (~81 B).
  */
-const JS_CORE_MAX_GZIP_BYTES = 21_000;
+const JS_CORE_MAX_GZIP_BYTES = 21_750;
 
 /**
  * The creatives renderer on its own: `resolve`, `render` and their helpers (about 6 KB gz).

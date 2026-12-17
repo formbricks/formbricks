@@ -22,6 +22,7 @@ required:
   - updatedAt
   - lastRun
   - runCount
+  - nextRunAt
 properties:
   id:
     type: string
@@ -44,6 +45,7 @@ properties:
     enum:
       - response.completed
       - webhook
+      - schedule
       - null
     description: >-
       Derived from `definition.trigger.triggerType`. `null` while the draft has no trigger.
@@ -91,3 +93,12 @@ properties:
     type: integer
     minimum: 0
     description: Number of real runs for this workflow; Test runs (dry runs) are not counted.
+  nextRunAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    readOnly: true
+    description: >-
+      When an enabled workflow with a Schedule trigger fires next. `null` for a draft, disabled or
+      archived workflow and for every other trigger.

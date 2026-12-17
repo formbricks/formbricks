@@ -10,6 +10,7 @@ import {
   ZOverlay,
   ZPlacement,
   ZStorageUrl,
+  ZSurveyStructureId,
   getZSafeUrl,
 } from "../common";
 import { ZContactAttributes } from "../contact-attribute";
@@ -26,9 +27,11 @@ import { ZAllowedFileExtension } from "../storage";
 import { ZBaseStyling } from "../styling";
 import { ZLanguage } from "../workspace";
 import {
+  type TActionPreselectAnswer,
   type TSurveyBlock,
   type TSurveyBlockLogicAction,
   ZActionMarkLowQuality,
+  ZActionPreselectAnswer,
   ZSurveyBlockLogic,
   ZSurveyBlocks,
 } from "./blocks";
@@ -79,6 +82,7 @@ import {
 } from "./logic";
 import { type TFindMatrix, findUnknownMatrixIds, isMatrixRowCondition } from "./matrix-conditions";
 import { OPTION_LIST_NAMES } from "./not-shown";
+import { getPreselectAnswerValueIssue } from "./preselect-answer";
 import { getOptionLists } from "./show-if";
 import { validateStartLogic } from "./start-logic-validation";
 import {
@@ -89,9 +93,10 @@ import {
   validateCardFieldsForAllLanguages,
   validateQuestionLabels,
 } from "./validation";
+import { MAX_RANKED_ISSUE_MESSAGES, getMaxRankedIssues } from "./validation-rules";
 
 const ZSurveyEndingBase = z.object({
-  id: z.cuid2(),
+  id: ZSurveyStructureId,
 });
 
 export const ZSurveyEndScreenCard = ZSurveyEndingBase.extend({
@@ -240,13 +245,13 @@ export type TSurveyHiddenFields = z.infer<typeof ZSurveyHiddenFields>;
 export const ZSurveyVariable = z
   .discriminatedUnion("type", [
     z.object({
-      id: z.cuid2(),
+      id: ZSurveyStructureId,
       name: z.string(),
       type: z.literal("number"),
       value: z.number().prefault(0),
     }),
     z.object({
-      id: z.cuid2(),
+      id: ZSurveyStructureId,
       name: z.string(),
       type: z.literal("text"),
       value: z.string().prefault(""),
@@ -300,9 +305,16 @@ export const ZSurveySlug = z
 
 export type TSurveySlug = z.infer<typeof ZSurveySlug>;
 
+/** Read nowhere since per-survey styling replaced them (ENG-7488); a later release removes them. */
+const deprecatedWorkspaceOverwrite = {
+  deprecated: true,
+  description:
+    "Deprecated: no survey reads it; use the survey's styling or its brand kit. Still accepted and stored; a later release removes it.",
+};
+
 export const ZSurveyWorkspaceOverwrites = z.object({
-  brandColor: ZColor.nullish(),
-  highlightBorderColor: ZColor.nullish(),
+  brandColor: ZColor.nullish().meta(deprecatedWorkspaceOverwrite),
+  highlightBorderColor: ZColor.nullish().meta(deprecatedWorkspaceOverwrite),
   placement: ZPlacement.nullish(),
   clickOutsideClose: z.boolean().nullish(),
   overlay: ZOverlay.nullish(),
@@ -354,6 +366,7 @@ export const ZSurveyRecaptcha = z
 
 export type TSurveyRecaptcha = z.infer<typeof ZSurveyRecaptcha>;
 
+// oxlint-disable-next-line formbricks/no-loose-schema -- extra keys stay inside the `metadata` JSON value, never write data.
 export const ZSurveyMetadata = z
   .object({
     title: ZI18nString.optional(),
@@ -461,12 +474,14 @@ const ZActionJumpToQuestion = ZActionBase.extend({
  */
 export type TActionJumpToQuestion = z.infer<typeof ZActionJumpToQuestion>;
 
-// `markLowQuality` (ENG-6933) is carried as it is, so the v1 questions view round-trips a block rule using it.
+// `markLowQuality` (ENG-6933) and `preselectAnswer` (ENG-7437) are carried as they are, so the v1
+// questions view round-trips a block rule using them.
 export const ZSurveyLogicAction = z.union([
   ZActionCalculate,
   ZActionRequireAnswer,
   ZActionJumpToQuestion,
   ZActionMarkLowQuality,
+  ZActionPreselectAnswer,
 ]);
 
 export type TSurveyLogicAction = z.infer<typeof ZSurveyLogicAction>;
@@ -1002,6 +1017,10 @@ export const ZSurveyBase = z.object({
   visibilityProjectedVersion: z.number().int(),
   visibilityChangedAt: z.date().nullable(),
   visibilityChangedById: z.string().nullable(),
+  // ADR-0067: the survey's brand kit. Optional because surveys built in memory (templates, previews) have
+  // none yet; the database gives every stored survey one. A save that changes it checks the kit can be
+  // used in the survey's workspace (ADR-0068); a create never sets it (the workspace default applies).
+  brandKitId: z.cuid2().optional(),
   status: ZSurveyStatus,
   displayOption: ZSurveyDisplayOption,
   autoClose: z.number().nullable(),
@@ -1487,6 +1506,21 @@ const validateCtaElement = (
   );
 };
 
+/** A Maximum ranked rule has to fit the question's other rules and its options (ENG-7428). */
+const validateRankingRules = (
+  element: TElementOfType<TSurveyElementTypeEnum.Ranking>,
+  loc: TElementLocation
+): void => {
+  const rules = element.validation?.rules ?? [];
+  getMaxRankedIssues(rules, element.choices.length).forEach(({ ruleIndex, issue }) => {
+    loc.ctx.addIssue({
+      code: "custom",
+      message: `${MAX_RANKED_ISSUE_MESSAGES[issue]} in question ${String(loc.elementIndex + 1)} of block ${String(loc.blockIndex + 1)}`,
+      path: elementPath(loc, "validation", "rules", ruleIndex, "params", "max"),
+    });
+  });
+};
+
 const validateMatrixElement = (
   element: TElementOfType<TSurveyElementTypeEnum.Matrix>,
   loc: TElementLocation
@@ -1565,8 +1599,11 @@ const validateElementByType = (element: TSurveyElement, loc: TElementLocation): 
       break;
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
     case TSurveyElementTypeEnum.MultipleChoiceMulti:
+      validateElementChoices(element, loc);
+      break;
     case TSurveyElementTypeEnum.Ranking:
       validateElementChoices(element, loc);
+      validateRankingRules(element, loc);
       break;
     case TSurveyElementTypeEnum.Consent:
       addElementLabelIssueAt(
@@ -3218,7 +3255,7 @@ const validateActions = (
 const validateLogicFallback = (survey: TSurvey, questionIdx: number): z.core.$ZodIssue[] | undefined => {
   const question = survey.questions[questionIdx];
 
-  if (!question.logicFallback) return;
+  if (!question.logicFallback) return undefined;
 
   if (!question.logic?.length && question.logicFallback) {
     return [
@@ -3259,6 +3296,8 @@ const validateLogicFallback = (survey: TSurvey, questionIdx: number): z.core.$Zo
       },
     ];
   }
+
+  return undefined;
 };
 
 const validateLogic = (
@@ -4200,6 +4239,44 @@ const validateBlockRequireAnswerAction = (
   return undefined;
 };
 
+/**
+ * Pre-select answer (ENG-7437) must target a question in a later block, as Require answer does: the
+ * rule runs when its block is submitted, so a question on this page or an earlier one has had its
+ * chance. The value must fit the question (`getPreselectAnswerValueIssue`).
+ */
+const validateBlockPreselectAnswerAction = (
+  ctx: TBlockActionContext,
+  action: TActionPreselectAnswer,
+  actionIndex: number
+): z.core.$ZodIssue | undefined => {
+  const { blockIndex, logicIndex, allElements } = ctx;
+  const path = ["blocks", blockIndex, "logic", logicIndex, "actions", actionIndex];
+  const rule = `rule ${String(logicIndex + 1)} of block ${String(blockIndex + 1)}`;
+  const targetElementInfo = allElements.get(action.target);
+
+  if (!targetElementInfo) {
+    return {
+      code: "custom",
+      message: `Conditional Logic: Element ID ${action.target} does not exist for the pre-select answer action in ${rule}`,
+      path: [...path, "target"],
+    };
+  }
+
+  if (targetElementInfo.block <= blockIndex) {
+    return {
+      code: "custom",
+      message: `Conditional Logic: Pre-select answer in ${rule} must target a question in a later block; ${action.target} is in block ${String(targetElementInfo.block + 1)}.`,
+      path: [...path, "target"],
+    };
+  }
+
+  const valueIssue = getPreselectAnswerValueIssue(targetElementInfo.data, action.value);
+  if (valueIssue) {
+    return { code: "custom", message: `Conditional Logic: ${valueIssue}`, path: [...path, "value"] };
+  }
+  return undefined;
+};
+
 /** A jump must go to a block or an ending that exists, and not to its own block. */
 const validateBlockJumpAction = (
   ctx: TBlockActionContext,
@@ -4249,6 +4326,8 @@ const validateBlockActions = (
         return validateBlockRequireAnswerAction(ctx, action.target);
       case "jumpToBlock":
         return validateBlockJumpAction(ctx, action.target);
+      case "preselectAnswer":
+        return validateBlockPreselectAnswerAction(ctx, action, actionIndex);
       default:
         // `markLowQuality` (ENG-6933) has nothing to check: it takes no target.
         return undefined;
@@ -4316,7 +4395,7 @@ const validateBlockLogicFallback = (
   blockIndex: number,
   block: TSurveyBlock
 ): z.core.$ZodIssue[] | undefined => {
-  if (!block.logicFallback) return;
+  if (!block.logicFallback) return undefined;
 
   if (!block.logic?.length && block.logicFallback) {
     return [
@@ -4358,6 +4437,8 @@ const validateBlockLogicFallback = (
       },
     ];
   }
+
+  return undefined;
 };
 
 const validateBlockLogic = (
@@ -4453,6 +4534,8 @@ export const ZSurveyCreateInput = makeSchemaOptional(ZSurveyBase)
     // ENG-2949: custom CSS is stripped from generic create payloads. Only callers that ran the shared
     // custom CSS save service may set it, through `createSurvey`'s options.
     customCss: true,
+    // ADR-0068: a new survey takes its workspace's default kit; choosing another is a checked save.
+    brandKitId: true,
   })
   .extend({
     name: z.string(), // Keep name required
@@ -4514,6 +4597,8 @@ export const ZSurveyCreateInputWithWorkspaceId = makeSchemaOptional(ZSurveyBase)
     // ENG-2949: custom CSS is stripped from generic create payloads. Only callers that ran the shared
     // custom CSS save service may set it, through `createSurvey`'s options.
     customCss: true,
+    // ADR-0068: a new survey takes its workspace's default kit; choosing another is a checked save.
+    brandKitId: true,
   })
   .extend({
     name: z.string(), // Keep name required
@@ -4563,6 +4648,18 @@ export type TSurveyCreateInput = z.input<typeof ZSurveyCreateInput>;
 
 export type TSurveyEditorTabs = "elements" | "flow" | "styling" | "language" | "settings" | "followUps";
 
+/**
+ * The respondent a summary sample links to. `unavailable`: the workspace no longer reaches the contact
+ * (another contact directory, or none), so the sample shows the identifier saved on the response, unlinked.
+ */
+const ZSurveySummaryContact = z
+  .object({
+    id: ZId,
+    userId: z.string().optional(),
+    unavailable: z.boolean().optional(),
+  })
+  .nullable();
+
 export const ZSurveyElementSummaryOpenText = z.object({
   type: z.literal(TSurveyElementTypeEnum.OpenText),
   element: ZSurveyOpenTextElement,
@@ -4572,18 +4669,20 @@ export const ZSurveyElementSummaryOpenText = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
 });
 
 export type TSurveyElementSummaryOpenText = z.infer<typeof ZSurveyElementSummaryOpenText>;
+
+/**
+ * ADR 0069: how many answers (values, ranked entries or matrix cells) match no option of a question
+ * that has no Other option, so the summary can say they exist and point to the export. Left out when
+ * there are none. They still count towards the totals and percentages.
+ */
+const ZSummaryUnmappedCount = z.number().int().positive().optional();
 
 /**
  * Option bases (ENG-6937). `shownCount`: how many of the respondents in the element's base were shown
@@ -4603,6 +4702,7 @@ export const ZSurveyElementSummaryMultipleChoice = z.object({
   element: ZSurveyMultipleChoiceElement,
   responseCount: z.number(),
   selectionCount: z.number(),
+  unmappedCount: ZSummaryUnmappedCount,
   choices: z.array(
     z.object({
       value: z.string(),
@@ -4613,12 +4713,7 @@ export const ZSurveyElementSummaryMultipleChoice = z.object({
         .array(
           z.object({
             value: z.string(),
-            contact: z
-              .object({
-                id: ZId,
-                userId: z.string().optional(),
-              })
-              .nullable(),
+            contact: ZSurveySummaryContact,
             contactAttributes: ZContactAttributes.nullable(),
           })
         )
@@ -4781,12 +4876,7 @@ export const ZSurveyElementSummaryDate = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4803,12 +4893,7 @@ export const ZSurveyElementSummaryFileUpload = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.array(z.string()),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4827,12 +4912,7 @@ export const ZSurveyElementSummarySignature = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4860,6 +4940,7 @@ export const ZSurveyElementSummaryMatrix = z.object({
   type: z.literal(TSurveyElementTypeEnum.Matrix),
   element: ZSurveyMatrixElement,
   responseCount: z.number(),
+  unmappedCount: ZSummaryUnmappedCount,
   data: z.array(
     z.object({
       rowLabel: z.string(),
@@ -4888,12 +4969,7 @@ export const ZSurveyElementSummaryHiddenFields = z.object({
     z.object({
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4910,12 +4986,7 @@ export const ZSurveyElementSummaryAddress = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.array(z.string()),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4932,12 +5003,7 @@ export const ZSurveyElementSummaryContactInfo = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.array(z.string()),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4949,6 +5015,7 @@ export const ZSurveyElementSummaryRanking = z.object({
   type: z.literal(TSurveyElementTypeEnum.Ranking),
   element: ZSurveyRankingElement,
   responseCount: z.number(),
+  unmappedCount: ZSummaryUnmappedCount,
   choices: z.array(
     z.object({
       value: z.string(),
@@ -4959,12 +5026,7 @@ export const ZSurveyElementSummaryRanking = z.object({
         .array(
           z.object({
             value: z.string(),
-            contact: z
-              .object({
-                id: ZId,
-                userId: z.string().optional(),
-              })
-              .nullable(),
+            contact: ZSurveySummaryContact,
             contactAttributes: ZContactAttributes.nullable(),
           })
         )

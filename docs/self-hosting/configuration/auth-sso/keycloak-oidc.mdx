@@ -4,14 +4,14 @@ description: "Configure Keycloak as an OpenID Connect (OIDC) provider for secure
 icon: "key-skeleton-left-right"
 ---
 
-<Note>Keycloak OIDC is part of the Formbricks [Enterprise Edition](/self-hosting/advanced/license)</Note>
+<Note>Keycloak OIDC needs a [license](/self-hosting/advanced/license) that includes SSO, such as the Pro license.</Note>
 
 Integrating Keycloak with your Formbricks instance allows users to log in using their existing Keycloak credentials via OpenID Connect. This guide walks you through setting up a Keycloak OIDC client and configuring Formbricks to use it, including automatic user provisioning into a default team.
 
 ### Requirements
 
 - A running Keycloak instance with a configured realm and users.
-- A self-hosted Formbricks instance with a valid [Enterprise license](/self-hosting/advanced/license).
+- A self-hosted Formbricks instance with a valid [license](/self-hosting/advanced/license) that includes SSO.
 - The Formbricks callback URI: `{WEBAPP_URL}/api/auth/oauth2/callback/openid`
 
 <Warning>
@@ -133,7 +133,7 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 4. The Team ID is displayed in the modal.
 
 <Note>
-  The Teams feature requires the **Role-Based Access Control (RBAC)** add-on on your Enterprise license. If you don't see the Teams section under **Settings → Organization**, contact [Formbricks support](mailto:support@formbricks.com) to enable it.
+  The Teams feature requires **roles and teams** on your license, part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). If you don't see the Teams section under **Settings → Organization**, contact [Formbricks support](mailto:support@formbricks.com) to enable it.
 </Note>
 
 ### How It Works
@@ -181,13 +181,13 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
   <Accordion title="Users see 'No membership found' after login">
     Formbricks determines the organization automatically from the `AUTH_SSO_DEFAULT_TEAM_ID` — you do not need to set a separate organization ID. If this error appears:
     - Verify the team specified in `AUTH_SSO_DEFAULT_TEAM_ID` exists and belongs to the correct organization.
-    - Confirm your Enterprise license includes the RBAC feature (required for Teams).
+    - Confirm your license includes roles and teams (required for Teams).
     - Ensure the organization has an active billing plan that supports access control.
   </Accordion>
 
   <Accordion title="OIDC login button does not appear">
     - Confirm that `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_ISSUER` are all set.
-    - Ensure your Formbricks instance has a valid Enterprise license.
+    - Ensure your Formbricks instance has a valid license that includes SSO.
     - Restart the Formbricks container after adding the environment variables.
   </Accordion>
 

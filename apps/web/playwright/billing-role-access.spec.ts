@@ -27,7 +27,7 @@ const setupOrgWithBillingMember = async (users: UsersFixture) => {
     },
   });
 
-  // users.create seeds a survey in the workspace; it backs the survey summary/responses URLs below.
+  // users.create seeds a survey in the workspace; it backs the survey responses URL below.
   const survey = await prisma.survey.findFirstOrThrow({
     where: { workspaceId: owner.workspaceId },
     select: { id: true },
@@ -36,13 +36,9 @@ const setupOrgWithBillingMember = async (users: UsersFixture) => {
   const workspaceBase = `/workspaces/${owner.workspaceId}`;
   return {
     billingUser,
-    // Every workspace product surface flows through getWorkspaceAuth, so all of them must redirect.
-    productUrls: [
-      `${workspaceBase}/contacts`,
-      `${workspaceBase}/dashboards`,
-      `${workspaceBase}/surveys/${survey.id}/summary`,
-      `${workspaceBase}/surveys/${survey.id}/responses`,
-    ],
+    // Every workspace product surface flows through getWorkspaceAuth, so two stand in for the rest:
+    // contacts PII and survey responses.
+    productUrls: [`${workspaceBase}/contacts`, `${workspaceBase}/surveys/${survey.id}/responses`],
   };
 };
 

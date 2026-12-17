@@ -60,7 +60,7 @@ export async function verifyLinkSurveyPinOperation({
   // The survey goes to the respondent's browser: without its stored custom CSS (editable source),
   // with the compiled CSS the link page would otherwise have rendered (ENG-3552). Resolved only after
   // the PIN matched, so a PIN-protected survey's CSS is not readable before it is unlocked.
-  const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId);
+  const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
   const customCss = await getLinkSurveyCustomCss({
     workspaceCustomCss: workspaceContext.customCss,
     allowStyleOverwrite: workspaceContext.workspace.styling?.allowStyleOverwrite,

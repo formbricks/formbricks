@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
+import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import {
   type TMcpToolCallOutcome,
   callMcpTool,
@@ -14,6 +15,12 @@ import { MCP_OAUTH_SCOPES, getMcpResourceUrl } from "@/modules/auth/lib/oauth-ur
 // The data migrations the reconnect path depends on (auto-discovered by the migration runner at deploy).
 import { grantAudienceScope } from "../../../../packages/database/migration/20261112130000_grant_audience_scope/migration";
 import { grantAudienceScopeToClients } from "../../../../packages/database/migration/20261112130001_grant_audience_scope_to_clients/migration";
+import { grantOrganizationScope } from "../../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
+import { grantOrganizationScopeToClients } from "../../../../packages/database/migration/20261123130001_grant_organization_scope_to_clients/migration";
+import { grantAudienceWriteScope } from "../../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
+import { grantAudienceWriteScopeToClients } from "../../../../packages/database/migration/20261209130001_grant_audience_write_scope_to_clients/migration";
+import { grantOrganizationWriteScope } from "../../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
+import { grantOrganizationWriteScopeToClients } from "../../../../packages/database/migration/20261209140001_grant_organization_write_scope_to_clients/migration";
 import type { TMcpGrantPermissions } from "./grant";
 import { getMcpGrant, lockMcpGrant, writeMcpGrant } from "./grant-store";
 
@@ -42,13 +49,18 @@ const EMAIL = "mcp-audience@example.com";
 const EVERYTHING = MCP_OAUTH_SCOPES.join(" ");
 
 /** What a client registered, and its user consented to, before ENG-7151: every scope but `audience:read`. */
-const PRE_AUDIENCE_SCOPES = MCP_OAUTH_SCOPES.filter((scope) => scope !== "audience:read");
+// Neither audience scope existed then (`audience:write` and `organization:write` came later still, ENG-7746).
+const PRE_AUDIENCE_SCOPES = MCP_OAUTH_SCOPES.filter(
+  (scope) => !scope.startsWith("audience:") && scope !== "organization:write"
+);
 
 type TSetup = {
   cookie: string;
   userId: string;
   workspaceId: string;
+  directoryId: string;
   foreignWorkspaceId: string;
+  foreignDirectoryId: string;
   clientId: string;
   contactId: string;
   segmentId: string;
@@ -73,18 +85,16 @@ const setUp = async (): Promise<TSetup> => {
   await prisma.membership.create({
     data: { userId, organizationId: organization.id, role: "owner", accepted: true },
   });
-  const workspace = await prisma.workspace.create({
-    data: { name: "Audience", organizationId: organization.id },
-  });
+  const { workspaceId, directoryId } = await createWorkspaceWithContactDirectory(organization.id, "Audience");
   const emailKey = await prisma.contactAttributeKey.create({
-    data: { key: "email", name: "Email", type: "default", workspaceId: workspace.id },
+    data: { key: "email", name: "Email", type: "default", workspaceId },
   });
   const planKey = await prisma.contactAttributeKey.create({
-    data: { key: "plan", name: "Plan", workspaceId: workspace.id },
+    data: { key: "plan", name: "Plan", workspaceId },
   });
   const contact = await prisma.contact.create({
     data: {
-      workspaceId: workspace.id,
+      workspaceId,
       attributes: {
         create: [
           { attributeKeyId: emailKey.id, value: "ada@example.com" },
@@ -94,25 +104,26 @@ const setUp = async (): Promise<TSetup> => {
     },
   });
   const segment = await prisma.segment.create({
-    data: { title: "Pro users", isPrivate: false, filters: [], workspaceId: workspace.id },
+    data: { title: "Pro users", isPrivate: false, filters: [], workspaceId },
   });
   const actionClass = await prisma.actionClass.create({
-    data: { name: "Checkout", type: "code", key: "checkout", workspaceId: workspace.id },
+    data: { name: "Checkout", type: "code", key: "checkout", workspaceId },
   });
 
   const foreignOrganization = await prisma.organization.create({ data: { name: "Someone else's" } });
-  const foreignWorkspace = await prisma.workspace.create({
-    data: { name: "Foreign", organizationId: foreignOrganization.id },
-  });
-  await prisma.contact.create({ data: { workspaceId: foreignWorkspace.id } });
+  const { workspaceId: foreignWorkspaceId, directoryId: foreignDirectoryId } =
+    await createWorkspaceWithContactDirectory(foreignOrganization.id, "Foreign");
+  await prisma.contact.create({ data: { workspaceId: foreignWorkspaceId } });
 
   await synchronizeAuthzedIntegrationFixture();
   const clientId = await registerClient("audience client");
   return {
     cookie,
     userId,
-    workspaceId: workspace.id,
-    foreignWorkspaceId: foreignWorkspace.id,
+    workspaceId,
+    directoryId,
+    foreignWorkspaceId,
+    foreignDirectoryId,
     clientId,
     contactId: contact.id,
     segmentId: segment.id,
@@ -126,7 +137,10 @@ const setGrant = (setup: TSetup, permissions: TMcpGrantPermissions) =>
     return writeMcpGrant(tx, { ...ids, before: await lockMcpGrant(tx, ids), permissions });
   });
 
-/** Every Audience tool, the arguments it is called with, and the permission the grant must give. */
+/**
+ * Every Audience tool, the arguments it is called with, and the permission the grant must give. Action
+ * classes are per workspace; the rest are the contact directory's contents (ADR 0096).
+ */
 const TOOLS = [
   { tool: "list_contacts", args: {}, permission: "contacts", needs: "Contacts: Read" },
   {
@@ -145,8 +159,11 @@ const TOOLS = [
   { tool: "list_action_classes", args: {}, permission: "actionClasses", needs: "Action classes: Read" },
 ] as const;
 
+const scopeOf = (tool: string, ids: { workspaceId: string; directoryId: string }) =>
+  tool === "list_action_classes" ? { workspaceId: ids.workspaceId } : { contactDirectoryId: ids.directoryId };
+
 const callTool = (accessToken: string, setup: TSetup, tool: string, args: Record<string, unknown> = {}) =>
-  callMcpTool({ accessToken }, tool, { workspaceId: setup.workspaceId, ...args });
+  callMcpTool({ accessToken }, tool, { ...scopeOf(tool, setup), ...args });
 
 const dataOf = (outcome: TMcpToolCallOutcome) => (JSON.parse(toolText(outcome)) as { data: unknown }).data;
 
@@ -182,7 +199,7 @@ describe("the Audience tools", () => {
     });
   });
 
-  test("read the workspace's audience with the permissions", async () => {
+  test("read the directory's contents and the workspace's action classes with the permissions", async () => {
     const { access_token } = await grant(setup.cookie, setup.clientId, EVERYTHING);
 
     const contacts = await callTool(access_token, setup, "list_contacts");
@@ -244,12 +261,12 @@ describe("the Audience tools", () => {
     );
   });
 
-  test("a workspace in another organization is refused like any other v3 read", async () => {
+  test("a workspace or directory in another organization is refused like any other v3 read", async () => {
     const { access_token } = await grant(setup.cookie, setup.clientId, EVERYTHING);
 
     for (const { tool, args } of TOOLS) {
       const outcome = await callMcpTool({ accessToken: access_token }, tool, {
-        workspaceId: setup.foreignWorkspaceId,
+        ...scopeOf(tool, { workspaceId: setup.foreignWorkspaceId, directoryId: setup.foreignDirectoryId }),
         ...args,
       });
       expect(outcome.result?.isError, `${tool}: ${toolText(outcome)}`).toBe(true);
@@ -313,10 +330,18 @@ describe("a client connected before audience:read existed", () => {
     // The release's migrations, then the client reconnects asking for what the metadata advertises.
     await grantAudienceScope.run!({ prisma: prisma as never, tx: prisma as never });
     await grantAudienceScopeToClients.run!({ prisma: prisma as never, tx: prisma as never });
+    // The later organization family's repairs too, since the client reconnects asking for everything advertised.
+    await grantOrganizationScope.run!({ prisma: prisma as never, tx: prisma as never });
+    await grantOrganizationScopeToClients.run!({ prisma: prisma as never, tx: prisma as never });
+    await grantAudienceWriteScope.run!({ prisma: prisma as never, tx: prisma as never });
+    await grantAudienceWriteScopeToClients.run!({ prisma: prisma as never, tx: prisma as never });
+    await grantOrganizationWriteScope.run!({ prisma: prisma as never, tx: prisma as never });
+    await grantOrganizationWriteScopeToClients.run!({ prisma: prisma as never, tx: prisma as never });
     const after = await grant(setup.cookie, setup.clientId, EVERYTHING);
 
     expect(after.scope.split(" ")).toContain("audience:read");
-    expect((await getMcpGrant(setup.userId, setup.clientId))?.permissions.contacts).toBe("read");
+    // The reconnect asks for every advertised scope, audience:write included (ENG-7746).
+    expect((await getMcpGrant(setup.userId, setup.clientId))?.permissions.contacts).toBe("write");
     const contacts = await callTool(after.access_token, setup, "list_contacts");
     expect(succeeded(contacts), toolText(contacts)).toBe(true);
   }, 120_000);

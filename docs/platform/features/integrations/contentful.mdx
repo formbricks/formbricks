@@ -1,0 +1,178 @@
+---
+title: "Contentful"
+description: "Embed Formbricks forms in pages you manage in Contentful. Editors place a form on a page, form owners change it in Formbricks, and every page shows the change at once."
+icon: "newspaper"
+---
+
+<Note>
+  There is no Formbricks app in the Contentful Marketplace yet. This guide shows how to connect the two yourself: a
+  content type for forms, an optional form picker for editors, and an embed on your website.
+</Note>
+
+The screenshots follow a made-up example: the Ministry of Social Services of the Republic of Valmora, whose website runs on Contentful and whose contact form is built in Formbricks.
+
+![A Ministry of Social Services contact page whose form is embedded from Formbricks](/images/platform/features/integrations/contentful/website-embedded-form.webp)
+
+## How it works
+
+- **Pages live in Contentful.** Editors write the page and choose which form goes on it.
+- **Forms live in Formbricks.** Questions, logic, styling and responses stay there.
+- **Contentful stores only the survey ID.** A `Formbricks form` entry holds it, and any page can link to that entry.
+- **Your website shows the form in an iframe.** It loads the form live from Formbricks, so a change to the form shows on every page without republishing anything in Contentful.
+
+## Prerequisites
+
+- A published [link survey](/surveys/link-surveys/quickstart) in Formbricks.
+- A Contentful role that can edit the content model. To add the form picker, you also need permission to create and install apps in your Contentful organization.
+- For the form picker: a Formbricks [API key](/api-reference/generate-key) with read access to the workspace. Keep it on your server, never in the browser.
+
+## Step 1: Create a "Formbricks form" content type
+
+In Contentful, go to **Content model** and create a content type named **Formbricks form** with two fields:
+
+| Field | Type | Holds |
+|---|---|---|
+| **Internal name** | Short text, entry title | A name editors recognize, such as `MSS – Contact us form` |
+| **Form** | JSON object | `{ "surveyId": "…", "surveyName": "…" }` |
+
+![The Formbricks form content type with its two fields](/images/platform/features/integrations/contentful/contentful-content-type.webp)
+
+<Tip>
+  If you skip the form picker in Step 3, make **Form** a Short text field instead and paste the survey ID into it. You
+  find the ID at the end of the survey's link, after `/s/`.
+</Tip>
+
+## Step 2: Link forms from your pages
+
+Add a **Reference** field named **Form** to your page content type, and under **Validation** accept only the **Formbricks form** content type. Editors now pick a form for a page the same way they pick any other linked entry.
+
+![A page entry whose Form field links to a Formbricks form entry](/images/platform/features/integrations/contentful/contentful-page-form-field.webp)
+
+Because the form is its own entry, one form can appear on many pages, and changing it in Formbricks updates all of them.
+
+## Step 3 (optional): Give editors a form picker
+
+Without help, editors would have to copy survey IDs. A small app built with the [Contentful App Framework](https://www.contentful.com/developers/docs/extensibility/app-framework/) replaces the JSON field with a list of your forms and a live preview.
+
+![The form picker inside a Contentful entry, with a live preview of the form](/images/platform/features/integrations/contentful/contentful-form-picker.webp)
+
+<Steps>
+  <Step title="Add an endpoint that lists your forms">
+    Your backend calls the Formbricks [Management API](/api-reference/management-api--survey/get-all-surveys) with the API key and returns the survey list to the app. Protect this endpoint with Contentful's [request verification](https://www.contentful.com/developers/docs/extensibility/app-framework/request-verification/): give the app a signing secret, and have the endpoint reject requests whose signature doesn't match. The field editor below signs its request.
+
+    ```js Example endpoint (Node.js)
+    const FORMBRICKS_URL = "https://app.formbricks.com"; // or your self-hosted URL
+
+    app.get("/api/formbricks/surveys", async (req, res) => {
+      // Verify the request signature here before going on (see request verification above).
+      const surveys = [];
+      for (let offset = 0; ; offset += 250) {
+        const response = await fetch(`${FORMBRICKS_URL}/api/v1/management/surveys?limit=250&offset=${offset}`, {
+          headers: { "x-api-key": process.env.FORMBRICKS_API_KEY },
+        });
+        const { data } = await response.json();
+        surveys.push(...data);
+        if (data.length < 250) break;
+      }
+      const forms = surveys
+        .filter((survey) => survey.type === "link" && survey.status === "inProgress")
+        .map(({ id, name }) => ({ id, name }));
+      res.json(forms);
+    });
+    ```
+  </Step>
+  <Step title="Build the field editor">
+    The app runs inside the entry editor. It lists the forms, saves the picked one into the **Form** field, and previews it.
+
+    ```html Example field editor
+    <script src="https://cdn.jsdelivr.net/npm/@contentful/app-sdk@4/dist/cf-extension-api.bundled.js"></script>
+    <select id="form"></select>
+    <iframe id="preview" title="Form preview" style="width: 100%; height: 480px; border: 0"></iframe>
+    <script>
+      const FORMBRICKS_URL = "https://app.formbricks.com"; // or your self-hosted URL
+
+      contentfulExtension.init(async (sdk) => {
+        sdk.window.startAutoResizer();
+        const url = "https://your-backend.example/api/formbricks/surveys";
+        const { additionalHeaders } = await sdk.cma.appSignedRequest.create(
+          { appDefinitionId: sdk.ids.app },
+          { method: "GET", path: new URL(url).pathname, headers: {} }
+        );
+        const forms = await fetch(url, { headers: additionalHeaders }).then((r) => r.json());
+        const select = document.getElementById("form");
+        const preview = document.getElementById("preview");
+        const show = (id) => { preview.src = id ? `${FORMBRICKS_URL}/s/${id}?embed=true&preview=true` : ""; };
+
+        select.innerHTML = '<option value="">Select a form…</option>';
+        forms.forEach((form) => select.add(new Option(form.name, form.id)));
+        select.value = sdk.field.getValue()?.surveyId ?? "";
+        show(select.value);
+
+        select.addEventListener("change", async () => {
+          const form = forms.find((f) => f.id === select.value);
+          if (form) await sdk.field.setValue({ surveyId: form.id, surveyName: form.name });
+          else await sdk.field.removeValue();
+          show(select.value);
+        });
+      });
+    </script>
+    ```
+
+    `preview=true` keeps the preview from creating displays or responses in your survey's results.
+  </Step>
+  <Step title="Register and install the app">
+    In Contentful, go to **Organization settings** → **Apps** and create an app. Set its frontend URL to where you host the field editor, and add the **Entry field** location for **JSON object** fields. Install the app in your space.
+  </Step>
+  <Step title="Use it for the Form field">
+    Open the **Formbricks form** content type, edit the **Form** field, and under **Appearance** choose your app.
+  </Step>
+</Steps>
+
+## Step 4: Show the form on your website
+
+When your website renders a page, read the linked form's survey ID and embed the survey with `?embed=true`. [Embed mode](/surveys/link-surveys/embed-surveys#embed-mode) drops the page background and padding around the form.
+
+```js Example with the Contentful Delivery API
+import { createClient } from "contentful";
+
+const FORMBRICKS_URL = "https://app.formbricks.com"; // or your self-hosted URL
+const client = createClient({ space: "<space-id>", accessToken: "<delivery-token>" });
+
+const { items } = await client.getEntries({ content_type: "page", "fields.slug": "contact", include: 1 });
+const form = items[0]?.fields.form?.fields.form; // the page's Form reference → the entry's Form field
+const surveyId = typeof form === "string" ? form : form?.surveyId; // Short text variant, or the picker's JSON
+
+const formHtml = surveyId
+  ? `<iframe src="${FORMBRICKS_URL}/s/${encodeURIComponent(surveyId)}?embed=true" title="Contact form"
+       style="width: 100%; height: 1000px; border: 0"></iframe>`
+  : "";
+```
+
+<Tip>
+  For a form that looks like part of the page, set the brand kit's **Card Styling** → **Card Arrangement for Link
+  Surveys** to **Cardless**. The form then has no card, card background or inner scrolling.
+</Tip>
+
+Give the iframe a height that fits the form, and allow your Formbricks URL in your site's `frame-src` [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/frame-src) if you use one. To react when someone finishes the form, listen for the [completion event](/surveys/link-surveys/embed-surveys#iframe-events).
+
+## Change a form without a developer
+
+Form owners edit the form in Formbricks. Here, the Ministry adds an optional **Phone number** question:
+
+![The Formbricks survey editor with a new Phone number question](/images/platform/features/integrations/contentful/formbricks-add-field.webp)
+
+After saving, the next visitor sees the new question. Nothing changes in Contentful:
+
+![The contact page now shows the Phone number question](/images/platform/features/integrations/contentful/website-new-field.webp)
+
+## Keep every form on brand
+
+Each survey uses one [brand kit](/platform/features/styling-theme): its colors, fonts, buttons and card style. Pick the kit in the survey editor's **Styling** tab:
+
+![The Styling tab of the survey editor with two brand kits to choose from](/images/platform/features/integrations/contentful/formbricks-brand-kit.webp)
+
+Switching the kit restyles the form wherever it is embedded. Here, the same form in the kit of the Valmora Transport Agency:
+
+![The same contact form in a red brand kit](/images/platform/features/integrations/contentful/website-other-brand-kit.webp)
+
+With one brand kit per agency or per website, every team's forms match their pages, and each kit is changed in one place.

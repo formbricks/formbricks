@@ -24,8 +24,11 @@ const allCookies = (res: Response): string =>
 
 const secretFromUri = (uri: string): string => /[?&]secret=([^&]+)/.exec(uri)?.[1] ?? "";
 
-// digits 6 / period 30 are otplib's defaults and match auth.ts totpOptions.
-const totp = (secret: string): string => generateSync({ secret });
+// digits 6 / period 30 are otplib's defaults and match auth.ts totpOptions. A code is accepted once
+// (ENG-7599), so a second use in the same test takes the next step's code (`stepsAhead: 1`), which Better
+// Auth's ±1 window still accepts.
+const totp = (secret: string, stepsAhead = 0): string =>
+  generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + 30 * stepsAhead });
 
 const createVerifiedUser = async (email: string, password: string): Promise<string> => {
   await auth.api.signUpEmail({ body: { email, password, name: "Tfa" }, asResponse: true });
@@ -106,7 +109,10 @@ describe("Better Auth two-factor (real Postgres)", () => {
     expect(await lastActiveAt()).toBeNull();
 
     // completing the TOTP challenge issues the session, and records the activity
-    await auth.api.verifyTOTP({ body: { code: totp(secret) }, headers: { cookie: allCookies(challenge) } });
+    await auth.api.verifyTOTP({
+      body: { code: totp(secret, 1) },
+      headers: { cookie: allCookies(challenge) },
+    });
     expect(await prisma.session.count()).toBe(1);
     expect(Date.now() - (await lastActiveAt())!.getTime()).toBeLessThan(60_000);
   });
@@ -145,7 +151,10 @@ describe("Better Auth two-factor (real Postgres)", () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).lastLoginAt).toBeNull();
 
     // The second factor completes it: one signedIn event, and the sign-in time.
-    await auth.api.verifyTOTP({ body: { code: totp(secret) }, headers: { cookie: allCookies(challenge) } });
+    await auth.api.verifyTOTP({
+      body: { code: totp(secret, 1) },
+      headers: { cookie: allCookies(challenge) },
+    });
     expect(signedInAudits()).toEqual([
       [
         expect.objectContaining({

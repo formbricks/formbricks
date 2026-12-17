@@ -7,6 +7,9 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  // Lets a browser reuse a preflight result instead of repeating it after ~5 s (ENG-3775). 2 h is
+  // Chromium's cap; longer would only extend how long Firefox keeps a stale policy after a change.
+  "Access-Control-Max-Age": "7200",
 };
 
 const badRequestResponse = ({
@@ -67,9 +70,11 @@ const unauthorizedResponse = ({
 const forbiddenResponse = ({
   cors = false,
   cache = "private, no-store",
+  message = "Forbidden",
 }: {
   cors?: boolean;
   cache?: string;
+  message?: string;
 } = {}) => {
   const headers = {
     ...(cors && corsHeaders),
@@ -80,7 +85,7 @@ const forbiddenResponse = ({
     {
       error: {
         code: 403,
-        message: "Forbidden",
+        message,
       },
     },
     {
@@ -178,7 +183,7 @@ const payloadTooLargeResponse = ({
 };
 
 const unprocessableEntityResponse = ({
-  details = [],
+  details,
   cors = false,
   cache = "private, no-store",
 }: {

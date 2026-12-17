@@ -130,6 +130,11 @@ export const emailRateLimits: Record<TEmailType, TEmailRateLimit> = {
   account_deletion_notification: {},
   sso_recovery_notification: {},
   sso_sign_in_hint: { recipient: { total: limit(3) } },
+  // One per committed change, and the changes are already limited: 2FA by `twoFactorManage` (10 an hour per
+  // user), a link by the SSO recovery it completes.
+  sso_identity_linked: {},
+  two_factor_enabled: {},
+  two_factor_disabled: {},
   data_retention_notice: {},
   // One per export the user started, and starting one is already rate-limited per user.
   attachment_export: {},

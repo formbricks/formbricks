@@ -60,7 +60,6 @@ export function LogicEditorConditions({
 
   return (
     <ConditionsEditor
-      variant="sentence"
       conditions={conditions}
       config={sentenceConfig}
       callbacks={callbacks as TConditionsEditorCallbacks}

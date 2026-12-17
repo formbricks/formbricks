@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import type { TFunction } from "i18next";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -31,14 +30,23 @@ import {
   useSurveyStatusChangeWithCreatives,
 } from "@/modules/ee/creatives/hooks/use-survey-linked-creatives";
 import { getLinkedCreativesBlockers, joinCreativeNames } from "@/modules/ee/creatives/lib/survey-side";
+import { ArchiveSurveyRetentionWarning } from "@/modules/ee/data-retention/components/survey/archive-survey-retention-warning";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { useExportSurvey } from "@/modules/survey/export/hooks/use-export-survey";
 import type { TSurveyExportFormat } from "@/modules/survey/export/lib/formats";
+import {
+  SURVEY_STATUS_ACTION_ICONS,
+  getSurveyStatusActionLabel,
+  getSurveyStatusActions,
+  getSurveyStatusToast,
+} from "@/modules/survey/lib/status-change";
 import { CopySurveyModal } from "@/modules/survey/list/components/copy-survey-modal";
 import { RenameSurveyModal } from "@/modules/survey/list/components/rename-survey-modal";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
+import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
+import { shouldWarnBeforeEditing } from "@/modules/survey/list/lib/utils";
 import { TSurveyListItem } from "@/modules/survey/list/types/survey-overview";
 import { CollaborateModal } from "@/modules/survey/visibility/components/collaborate-modal";
 import { type TSurveyVisibilityUiGate, showVisibilityControls } from "@/modules/survey/visibility/lib/state";
@@ -51,14 +59,11 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { SurveyStatusIndicator } from "@/modules/ui/components/survey-status-indicator";
 
 interface SurveyDropDownMenuProps {
   survey: TSurveyListItem;
@@ -83,8 +88,6 @@ interface SurveyDropDownMenuProps {
 }
 
 // Non-draft statuses that can be targeted by a status change from the list.
-const CHANGEABLE_STATUSES: TSurveyStatus[] = ["inProgress", "paused", "completed"];
-
 export const SurveyDropDownMenu = ({
   survey,
   publicDomain,
@@ -124,33 +127,22 @@ export const SurveyDropDownMenu = ({
   const isArchived = survey.archivedAt !== null;
   const canManageSurvey = !isSurveyCreationDeletionDisabled;
   const canPreviewOrCopyLink = !isArchived && survey.type === "link" && survey.status !== "draft";
-  // Show the status submenu for non-draft surveys when the user has write access.
-  const canChangeStatus = !isArchived && !isReadOnly && survey.status !== "draft";
+  // The status changes the summary's status button offers, for writers on a survey that isn't archived.
+  const statusActions = isArchived || isReadOnly ? [] : getSurveyStatusActions(survey.status);
   const isInProgress = survey.status === "inProgress";
   const canCollaborate = showVisibilityControls(surveyVisibilityGate, survey.access);
   // Anyone who sees the survey may export it, read-only members and drafts included: no gate below.
   const exportSurvey = useExportSurvey();
 
-  const getStatusLabel = (t: TFunction, status: TSurveyStatus): string => {
-    switch (status) {
-      case "inProgress":
-        return t("common.in_progress");
-      case "paused":
-        return t("common.paused");
-      case "completed":
-        return t("common.closed");
-      case "draft":
-        return t("common.draft");
-      default:
-        return "";
-    }
-  };
-
   const handleStatusChange = async (status: TSurveyStatus) => {
     const toastId = toast.loading(t("workspace.surveys.status_updating"));
     try {
+      const from = survey.status;
       await updateSurveyStatus(survey.id, status);
-      toast.success(t("workspace.surveys.status_updated_successfully"), { id: toastId });
+      // The list's update answers with nothing, so the publish date is the one the row had.
+      const publishOn = status === "paused" ? survey.publishOn : null;
+      const message = getSurveyStatusToast(from, { status, publishOn }, t);
+      toast.success(message ?? t("workspace.surveys.status_updated_successfully"), { id: toastId });
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("workspace.surveys.error_updating_status")), {
         id: toastId,
@@ -259,6 +251,8 @@ export const SurveyDropDownMenu = ({
       toast.success(t("workspace.surveys.survey_duplicated_successfully"));
       const customCssNotice = getCustomCssCopyNotice(copy, t);
       if (customCssNotice) toast.error(customCssNotice, { duration: 8000 });
+      const brandKitNotice = getBrandKitCopyNotice(copy, t);
+      if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
       await queryClient.invalidateQueries({ queryKey: surveyKeys.lists() });
     } catch (error) {
       logger.error(error);
@@ -338,7 +332,7 @@ export const SurveyDropDownMenu = ({
                 <Link
                   className="flex w-full items-center"
                   href={editHref}
-                  onClick={survey.responseCount > 0 ? handleEditforActiveSurvey : undefined}>
+                  onClick={shouldWarnBeforeEditing(survey) ? handleEditforActiveSurvey : undefined}>
                   <SquarePenIcon className="mr-2 size-4" />
                   {t("common.edit")}
                 </Link>
@@ -405,38 +399,23 @@ export const SurveyDropDownMenu = ({
                 </button>
               </DropdownMenuItem>
             )}
-            {canChangeStatus && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger data-testid="survey-status-submenu" chevronSide="left">
-                  {t("workspace.surveys.change_status")}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent sideOffset={8}>
-                  <DropdownMenuRadioGroup
-                    value={survey.status}
-                    onValueChange={(value) => {
-                      setIsDropDownOpen(false);
-                      void statusChange.requestStatusChange(value as TSurveyStatus);
-                    }}>
-                    {CHANGEABLE_STATUSES.map((status) => (
-                      <DropdownMenuRadioItem
-                        key={status}
-                        value={status}
-                        data-testid={`survey-status-option-${status}`}
-                        onSelect={(e) => {
-                          // Prevent Radix from closing the menu before we do — we close it manually
-                          // in handleStatusChange so the loading toast plays in the page chrome.
-                          e.preventDefault();
-                        }}>
-                        <span className="flex items-center gap-2">
-                          <SurveyStatusIndicator status={status} />
-                          {getStatusLabel(t, status)}
-                        </span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
+            {statusActions.map(({ action, to }) => {
+              const Icon = SURVEY_STATUS_ACTION_ICONS[action];
+              return (
+                <DropdownMenuItem
+                  key={action}
+                  data-testid={`survey-status-action-${action}`}
+                  onSelect={(e) => {
+                    // Closed by hand, so the loading toast plays in the page chrome.
+                    e.preventDefault();
+                    setIsDropDownOpen(false);
+                    void statusChange.requestStatusChange(to);
+                  }}>
+                  <Icon className="size-4" />
+                  {getSurveyStatusActionLabel(action, t)}
+                </DropdownMenuItem>
+              );
+            })}
             {!isArchived && canManageSurvey && workspace?.organizationId && (
               <DropdownMenuItem
                 data-testid="copy-to-workspace"
@@ -500,7 +479,7 @@ export const SurveyDropDownMenu = ({
 
       {canManageSurvey && (
         <DeleteDialog
-          deleteWhat={t("common.survey")}
+          deleteWhat={t("common.mid_sentence.survey")}
           open={isDeleteDialogOpen}
           setOpen={setDeleteDialogOpen}
           onDelete={() => handleDeleteSurvey(survey.id)}
@@ -521,7 +500,8 @@ export const SurveyDropDownMenu = ({
           }
           body={
             <div className="space-y-3 whitespace-normal">
-              <p>{t("workspace.surveys.archive_survey_warning")}</p>
+              {/* Dialog content mounts only while open, so the retention request waits for the dialog. */}
+              <ArchiveSurveyRetentionWarning surveyId={survey.id} />
               {archiveLinkedCreatives.length > 0 && (
                 <Alert variant="warning" alertRole="status">
                   <AlertTitle>{t("workspace.creatives.survey_side.archive_note_title")}</AlertTitle>
@@ -535,7 +515,6 @@ export const SurveyDropDownMenu = ({
             </div>
           }
           buttonText={isInProgress ? t("workspace.surveys.stop_and_archive") : t("common.archive")}
-          buttonVariant={isInProgress ? "destructive" : "default"}
           buttonLoading={isArchiving}
           onConfirm={handleArchiveSurvey}
           hideCloseButton={isInProgress}
@@ -543,7 +522,7 @@ export const SurveyDropDownMenu = ({
         />
       )}
 
-      {canChangeStatus && <SurveyStatusChangeDialog {...statusChange.dialog} />}
+      {statusActions.length > 0 && <SurveyStatusChangeDialog {...statusChange.dialog} />}
 
       {!isArchived && canManageSurvey && (
         <RenameSurveyModal
@@ -576,7 +555,7 @@ export const SurveyDropDownMenu = ({
         />
       )}
 
-      {canManageSurvey && survey.responseCount > 0 && (
+      {canManageSurvey && shouldWarnBeforeEditing(survey) && (
         <EditPublicSurveyAlertDialog
           open={isCautionDialogOpen}
           setOpen={setIsCautionDialogOpen}

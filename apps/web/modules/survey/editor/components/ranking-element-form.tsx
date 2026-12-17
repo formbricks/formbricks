@@ -5,7 +5,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { createId } from "@paralleldrive/cuid2";
 import { PlusIcon } from "lucide-react";
-import { type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   TSurveyElement,
@@ -16,14 +16,17 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { createI18nString, extractLanguageCodes } from "@/lib/i18n/utils";
 import { ElementFormInput } from "@/modules/survey/components/element-form-input";
+import { CarryForwardSelect } from "@/modules/survey/editor/components/carry-forward-select";
 import { ElementOptionChoice } from "@/modules/survey/editor/components/element-option-choice";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
+import { getCarriedOptionIds, getCarryForwardSource } from "@/modules/survey/editor/lib/carry-forward";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import {
   ensureSpecialChoicesOrder,
   getShuffleOptionAfterAddingSpecialChoice,
   getShuffleOptionAfterRemovingSpecialChoice,
 } from "@/modules/survey/editor/lib/special-choices";
+import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import { Button } from "@/modules/ui/components/button";
 import { Label } from "@/modules/ui/components/label";
 
@@ -50,13 +53,12 @@ export const RankingElementForm = ({
   localSurvey,
   selectedLanguageCode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   lock = NO_ELEMENT_LOCK,
   onSetOptionHidden,
 }: RankingElementFormProps): JSX.Element => {
   const { t } = useTranslation();
-  const lastChoiceRef = useRef<HTMLInputElement>(null);
   const [isInvalidValue, setIsInvalidValue] = useState<string | null>(null);
 
   const surveyLanguageCodes = extractLanguageCodes(localSurvey.languages);
@@ -145,13 +147,12 @@ export const RankingElementForm = ({
     });
   };
 
-  useEffect(() => {
-    if (lastChoiceRef.current) {
-      lastChoiceRef.current?.focus();
-    }
-  }, [element.choices?.length]);
-
   const [parent] = useAutoAnimate();
+
+  // Carry forward (ENG-7427): the options carried from an earlier question are read-only here.
+  const carriedIds = getCarriedOptionIds(localSurvey, element);
+  const carrySource = getCarryForwardSource(localSurvey, element);
+  const carriedFrom = carrySource ? getElementBadgeText(carrySource) : undefined;
 
   return (
     <form>
@@ -214,7 +215,14 @@ export const RankingElementForm = ({
             onDragEnd={(event) => {
               const { active, over } = event;
 
-              if (!active || !over || active.id === "other" || over.id === "other") {
+              if (
+                !active ||
+                !over ||
+                active.id === "other" ||
+                over.id === "other" ||
+                carriedIds.has(String(active.id)) ||
+                carriedIds.has(String(over.id))
+              ) {
                 return;
               }
 
@@ -249,6 +257,7 @@ export const RankingElementForm = ({
                     isStorageConfigured={isStorageConfigured}
                     lock={lock}
                     onSetOptionHidden={onSetOptionHidden}
+                    carriedFrom={carriedIds.has(choice.id) ? carriedFrom : undefined}
                   />
                 ))}
               </div>
@@ -276,6 +285,12 @@ export const RankingElementForm = ({
                   {t("workspace.surveys.edit.add_other")}
                 </Button>
               )}
+              <CarryForwardSelect
+                localSurvey={localSurvey}
+                element={element}
+                elementIdx={elementIdx}
+                updateElement={updateElement}
+              />
             </div>
           </div>
         </div>

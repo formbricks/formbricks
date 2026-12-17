@@ -56,10 +56,12 @@ head -c $((AUTH_BODY_LIMIT + 1)) /dev/zero >"${SMOKE_TEMP_DIR}/over-limit.bin"
 head -c $((2 * AUTH_BODY_LIMIT)) /dev/zero >"${SMOKE_TEMP_DIR}/two-limits.bin"
 
 # Prints "<status> <Location>" for a request; extra arguments go to curl. A hung request fails rather than
-# holding the job until its timeout.
+# holding the job until its timeout. `--insecure` is deliberate: the smoke stack serves Traefik's self-generated
+# default certificate on ${DOMAIN} (a .localhost name resolved to 127.0.0.1), and nothing leaves this machine.
 request() {
   local url=$1
   shift
+  # nosemgrep: shell.tls.curl.no-cert-verification
   curl --silent --insecure --max-time 20 --output "${SMOKE_TEMP_DIR}/body" \
     --write-out '%{http_code} %{redirect_url}' --dump-header "${SMOKE_TEMP_DIR}/headers" \
     --resolve "${DOMAIN}:${web_port}:127.0.0.1" --resolve "${DOMAIN}:${websecure_port}:127.0.0.1" "$@" "${url}" ||

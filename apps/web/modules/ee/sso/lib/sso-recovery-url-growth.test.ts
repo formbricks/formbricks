@@ -56,8 +56,9 @@ vi.mock("@/lib/jwt", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/jwt")>()),
   createEmailToken: mocks.createEmailToken,
 }));
-vi.mock("@/modules/email", () => ({
-  sendVerificationEmail: vi.fn(async () => true),
+vi.mock("@/modules/email", () => ({ sendVerificationEmail: vi.fn(async () => true) }));
+vi.mock("@/modules/email/lib/account-security-emails", () => ({
+  sendSsoIdentityLinkedEmail: vi.fn(async () => true),
   sendSsoRecoveryFactorsRemovedEmail: vi.fn(async () => true),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEventBackground: vi.fn() }));

@@ -476,10 +476,14 @@ async function seedApiKey(organizationId: string, workspaceId: string, secret: s
 
   // Keyed on the fixed seed id, not on `lookupHash`: re-seeding with a different `SEED_API_KEY`
   // produces a different lookup hash, which would miss the row and then collide on the id.
-  // Workspace-scoped access only. The organization-level grants exist for the RBAC endpoints, which
-  // nothing driving the seeded data needs — no reason for this key to carry them. Shared by both
-  // branches below so they cannot drift.
-  const seedApiKeyOrgAccess = { accessControl: { read: false, write: false } };
+  // Workspace-scoped access, plus Contact directories read and write so the contract tests check the
+  // contact directory operations against seeded directories rather than only their 403. No Access
+  // Control: the RBAC endpoints are nothing the seeded data needs. Shared by both branches below so they
+  // cannot drift.
+  const seedApiKeyOrgAccess = {
+    accessControl: { read: false, write: false },
+    contactDirectories: { read: true, write: true },
+  };
 
   const apiKey = await prisma.apiKey.upsert({
     where: { id: SEED_IDS.API_KEY },
@@ -896,22 +900,32 @@ async function main(): Promise<void> {
     await seedApiKey(organization.id, workspace.id, seedApiKeySecret);
   }
 
-  // Keep seed defaults aligned with production v5 camelCase keys.
-  // Safe-identifier migration is deferred to v5.1.
-  // Contact attribute keys for the workspace
+  // A new workspace has no contact directory (ENG-7498), so the seed gives it one, with the default keys
+  // a directory starts with (`getDefaultAttributeKeys` in apps/web). A database seeded before the
+  // directories migration already has one, made by that migration.
+  let contactDirectoryId = workspace.contactDirectoryId;
+  if (!contactDirectoryId) {
+    const contactDirectory = await prisma.contactDirectory.create({
+      data: { organizationId: organization.id, name: workspace.name, matchingKey: "email" },
+      select: { id: true },
+    });
+    contactDirectoryId = contactDirectory.id;
+    await prisma.workspace.update({ where: { id: workspace.id }, data: { contactDirectoryId } });
+  }
+
   const defaultAttributeKeys = [
+    { name: "User Id", key: "userId", isUnique: true, type: "default" as const },
     { name: "Email", key: "email", isUnique: true, type: "default" as const },
     { name: "First Name", key: "firstName", isUnique: false, type: "default" as const },
     { name: "Last Name", key: "lastName", isUnique: false, type: "default" as const },
-    { name: "userId", key: "userId", isUnique: true, type: "default" as const },
     { name: "Language", key: "language", isUnique: false, type: "default" as const },
   ];
 
   for (const attr of defaultAttributeKeys) {
     await prisma.contactAttributeKey.upsert({
-      where: { key_workspaceId: { key: attr.key, workspaceId: workspace.id } },
+      where: { directoryId_key: { directoryId: contactDirectoryId, key: attr.key } },
       update: {},
-      create: { ...attr, workspaceId: workspace.id },
+      create: { ...attr, directoryId: contactDirectoryId },
     });
   }
 

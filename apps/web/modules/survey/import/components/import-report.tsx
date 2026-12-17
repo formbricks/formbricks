@@ -35,7 +35,8 @@ const downloadText = (text: string, fileName: string) => {
 
 /**
  * Everything the import left out or changed, one line each. Opens by itself when there is a warning
- * (ENG-3411); Download keeps it once the draft opens in the editor (ENG-3605). Every line is rendered
+ * (ENG-3411); Download keeps it once the draft opens in the editor (ENG-3605), where the skipped questions
+ * stay listed too (ENG-7429, `skipped-questions-notice.tsx`). Every line is rendered
  * as text: file names and `params` come from the user's file or the AI.
  */
 export const ImportReport = ({ report, className }: Readonly<ImportReportProps>) => {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import { TooManyRequestsError } from "@formbricks/types/errors";
+import { AuthorizationError, ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TV3SurveyWriteReport,
@@ -15,6 +15,7 @@ import { createSurvey, getSurveyWithCustomCss } from "@/lib/survey/service";
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { SurveyWriteAfterCommitError } from "@/lib/survey/write-transaction";
+import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
@@ -23,7 +24,7 @@ import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import { V3SurveyCreatePermissionError, V3SurveyInputValidationError, createV3Survey } from "./create";
 import { prepareV3SurveyCreateInput } from "./prepare";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
-import { ZV3CreateSurveyBody } from "./schemas";
+import { ZV3CreateSurveyBody, ZV3CreateSurveyDocumentInput } from "./schemas";
 import { resolveV3ContactsEntitlement } from "./targeting";
 
 vi.mock("server-only", () => ({}));
@@ -43,6 +44,7 @@ vi.mock("@/modules/custom-css/lib/access", () => ({
   getCustomCssPlanAllowed: vi.fn(),
 }));
 vi.mock("@/lib/cache", () => ({ cache: { del: vi.fn() } }));
+vi.mock("@/modules/brand-kits/lib/authorization", () => ({ assertCanUseBrandKit: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
 
 vi.mock("@formbricks/database", () => ({
@@ -203,6 +205,58 @@ describe("createV3Survey", () => {
     });
     vi.mocked(getSurveyWithCustomCss).mockResolvedValue(createdSurvey);
     vi.mocked(resolveSurveyCreationFacts).mockResolvedValue(WORKSPACE_FACTS);
+  });
+
+  describe("brand kit (ENG-7670)", () => {
+    const session = {
+      user: { id: "user_1", email: "user@example.com", name: "User" },
+      expires: "2026-05-01",
+    };
+    const brandKitId = "clkit00000000000000000002";
+
+    test("starts the survey with a kit usable in the workspace", async () => {
+      await createV3Survey({ ...createBody, brandKitId }, session, "req_1", "org_1");
+
+      expect(assertCanUseBrandKit).toHaveBeenCalledWith({
+        actor: { type: "user", id: "user_1" },
+        brandKitId,
+        workspaceId,
+      });
+      expect(createSurvey).toHaveBeenCalledWith(
+        workspaceId,
+        expect.anything(),
+        expect.objectContaining({ brandKitId })
+      );
+    });
+
+    // ENG-7661: a kit answers 403/404 as other resources do, not 422.
+    test.each([
+      ["not available in the workspace", new AuthorizationError("not available"), "not_available"],
+      ["unknown or of another organization", new ResourceNotFoundError("BrandKit", brandKitId), "not_found"],
+    ])("a kit %s is refused as not usable, and nothing is created", async (_case, error, reason) => {
+      vi.mocked(assertCanUseBrandKit).mockRejectedValue(error);
+
+      await expect(
+        createV3Survey({ ...createBody, brandKitId }, session, "req_1", "org_1")
+      ).rejects.toMatchObject({ name: "BrandKitNotUsableError", reason, brandKitId });
+      expect(createSurvey).not.toHaveBeenCalled();
+    });
+
+    test("without a kit the survey takes the Workspace default kit", async () => {
+      await createV3Survey(createBody, session, "req_1", "org_1");
+
+      expect(assertCanUseBrandKit).not.toHaveBeenCalled();
+      expect(vi.mocked(createSurvey).mock.calls[0]?.[2]).not.toHaveProperty("brandKitId");
+    });
+
+    test("a Formbricks file's survey document refuses brandKitId", () => {
+      const { workspaceId: _workspaceId, metadata: _metadata, ...document } = rawCreateBody;
+      expect(ZV3CreateSurveyDocumentInput.safeParse(document).success).toBe(true);
+
+      const parsed = ZV3CreateSurveyDocumentInput.safeParse({ ...document, brandKitId });
+
+      expect(parsed.success).toBe(false);
+    });
   });
 
   test("maps the public v3 body to the internal create payload", async () => {
@@ -1141,7 +1195,9 @@ describe("createV3Survey", () => {
       vi.mocked(createSurvey).mockRejectedValueOnce(new Error("segment write failed"));
       const body = buildAppBody({ targeting: { filters: attributeFilters } });
 
-      await expect(createV3Survey(body, null, "req_app_targeting_fail", "org_1")).rejects.toThrow();
+      await expect(createV3Survey(body, null, "req_app_targeting_fail", "org_1")).rejects.toThrow(
+        "segment write failed"
+      );
       expect(getSurveyWithCustomCss).not.toHaveBeenCalled();
     });
 
@@ -1194,6 +1250,7 @@ describe("createV3Survey", () => {
       expect(resolveSurveyCreationFacts).toHaveBeenCalledWith({
         actor: { type: "user", id: "user_1" },
         organizationId: "org_1",
+        requestedVisibility: undefined,
       });
       expect(createSurvey).toHaveBeenCalledWith(workspaceId, expect.anything(), {
         creationFacts: { ownerId: "user_1", visibility: "restricted" },
@@ -1201,6 +1258,58 @@ describe("createV3Survey", () => {
         targetingActor: expect.anything(),
         customCss: null,
       });
+    });
+
+    // ENG-7508: `visibility` is accepted on create alone and reaches the creation facts as sent.
+    test.each(["workspace", "restricted"] as const)(
+      "passes a requested %s visibility to the creation facts",
+      async (requestedVisibility) => {
+        vi.mocked(resolveSurveyCreationFacts).mockResolvedValueOnce({
+          ownerId: "user_1",
+          visibility: requestedVisibility,
+        });
+
+        await createV3Survey(
+          { ...createBody, visibility: requestedVisibility },
+          { user: { id: "user_1", email: "user@example.com", name: "User" }, expires: "2026-05-01" },
+          "req_visibility",
+          "org_1"
+        );
+
+        expect(resolveSurveyCreationFacts).toHaveBeenCalledWith({
+          actor: { type: "user", id: "user_1" },
+          organizationId: "org_1",
+          requestedVisibility,
+        });
+        expect(createSurvey).toHaveBeenCalledWith(
+          workspaceId,
+          expect.anything(),
+          expect.objectContaining({ creationFacts: { ownerId: "user_1", visibility: requestedVisibility } })
+        );
+      }
+    );
+
+    // A refused visibility must land before the language upserts; otherwise a 403/422 would still have
+    // written language rows, and the caller would retry against a half-applied create.
+    test.each([
+      "SurveyCreationVisibilityNotEnabledError",
+      "SurveyCreationVisibilityNotAllowedError",
+    ] as const)("writes nothing when the creation facts refuse with %s", async (name) => {
+      const refusal = new Error(name);
+      refusal.name = name;
+      vi.mocked(resolveSurveyCreationFacts).mockRejectedValueOnce(refusal);
+
+      await expect(
+        createV3Survey(
+          { ...createBody, visibility: "restricted" },
+          { user: { id: "user_1", email: "user@example.com", name: "User" }, expires: "2026-05-01" },
+          "req_visibility_refused",
+          "org_1"
+        )
+      ).rejects.toBe(refusal);
+
+      expect(prisma.language.upsert).not.toHaveBeenCalled();
+      expect(createSurvey).not.toHaveBeenCalled();
     });
 
     test("checks the workspace cap before writing anything", async () => {

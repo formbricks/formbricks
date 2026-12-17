@@ -26,6 +26,7 @@ properties:
       - minSelections
       - maxSelections
       - minRanked
+      - maxRanked
       - rankAll
       - minRowsAnswered
       - answerAllRows

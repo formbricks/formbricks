@@ -7,9 +7,13 @@ import {
   SurveysRendererNotInstalledError,
   isSurveysRendererReady,
   loadSurveysScript,
+  loadSurveysScriptOnce,
 } from "./load-surveys-script";
 
 const SCRIPT_URL = "https://app.example.com/js/surveys.umd.cjs?v=6.2.0";
+// The retry URL: the same release version, plus a query no cache has stored (ENG-7387).
+const RETRY_URL_PATTERN = /^https:\/\/app\.example\.com\/js\/surveys\.umd\.cjs\?v=6\.2\.0&retry=\d+$/;
+const RETRY_URL = expect.stringMatching(RETRY_URL_PATTERN);
 
 // Stand-ins for the UMD bundle. Like the real wrapper (`(function (global, factory) {...})(this, ...)`)
 // the whole one receives its global and installs the renderer on it; the truncated one is the same
@@ -87,8 +91,31 @@ describe("loadSurveysScript", () => {
 
     expect(isSurveysRendererReady()).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock).toHaveBeenLastCalledWith(SCRIPT_URL, { cache: "reload" });
+    expect(fetchMock).toHaveBeenLastCalledWith(RETRY_URL, { cache: "reload" });
     expect(injectedScripts()).toBe(1);
+    expect(scriptErrors).toEqual([PARSE_ERROR]);
+  });
+
+  test("re-fetches under a new URL, so a cut-off copy cached at a CDN or proxy is missed too", async () => {
+    const fetchMock = respondWith(TRUNCATED_BUNDLE, WHOLE_BUNDLE);
+
+    await loadSurveysScript(SCRIPT_URL);
+
+    const [firstUrl, retryUrl] = fetchMock.mock.calls.map(([url]) => url as string);
+    // The first attempt keeps the cacheable URL, so a normal load still hits the CDN.
+    expect(firstUrl).toBe(SCRIPT_URL);
+    // The retry keeps the release version and adds a query no cache has stored.
+    expect(retryUrl).toMatch(RETRY_URL_PATTERN);
+    expect(retryUrl).not.toBe(firstUrl);
+    expect(scriptErrors).toEqual([PARSE_ERROR]);
+  });
+
+  test("adds the retry query to a URL without a version", async () => {
+    const fetchMock = respondWith(TRUNCATED_BUNDLE, WHOLE_BUNDLE);
+
+    await loadSurveysScript("/js/surveys.umd.cjs");
+
+    expect(fetchMock.mock.calls[1][0]).toMatch(/^\/js\/surveys\.umd\.cjs\?retry=\d+$/);
     expect(scriptErrors).toEqual([PARSE_ERROR]);
   });
 
@@ -108,7 +135,7 @@ describe("loadSurveysScript", () => {
 
     await loadSurveysScript(SCRIPT_URL, { cache: "no-store" });
 
-    expect(fetchMock).toHaveBeenLastCalledWith(SCRIPT_URL, { cache: "no-store" });
+    expect(fetchMock).toHaveBeenLastCalledWith(RETRY_URL, { cache: "no-store" });
     expect(scriptErrors).toEqual([PARSE_ERROR]);
   });
 
@@ -127,5 +154,48 @@ describe("isSurveysRendererReady", () => {
     (window as unknown as { formbricksSurveys: object }).formbricksSurveys = {};
 
     expect(isSurveysRendererReady()).toBe(false);
+  });
+});
+
+describe("loadSurveysScriptOnce", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // ENG-7829: the brand kit editor's Light / Dark switch remounts its preview, so a second survey asks
+  // for the renderer while the first one's download is still running.
+  test("hands a caller that arrives mid-download the same download, and resolves it with the renderer", async () => {
+    const fetchMock = respondWith(WHOLE_BUNDLE);
+
+    const first = loadSurveysScriptOnce(SCRIPT_URL);
+    const second = loadSurveysScriptOnce(SCRIPT_URL);
+
+    expect(second).toBe(first);
+    await second;
+    expect(isSurveysRendererReady()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("resolves without a download once the renderer is installed", async () => {
+    const fetchMock = respondWith(WHOLE_BUNDLE);
+    await loadSurveysScriptOnce(SCRIPT_URL);
+
+    await loadSurveysScriptOnce(SCRIPT_URL);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("lets the next caller try again after a failed download", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(new Response(WHOLE_BUNDLE, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(loadSurveysScriptOnce(SCRIPT_URL)).rejects.toThrow("Failed to load the surveys package");
+    await loadSurveysScriptOnce(SCRIPT_URL);
+
+    expect(isSurveysRendererReady()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

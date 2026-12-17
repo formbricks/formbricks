@@ -174,10 +174,11 @@ describe("Quota Evaluation Service", () => {
     surveyId: mockSurveyId,
     finished: false,
     data: mockResponseData,
-    ttc: null,
+    ttc: {},
     contactAttributes: {},
     ingestFlags: null,
     calBookings: null,
+    inviteId: null,
     notShown: null,
     outcome: null,
     variables: mockVariablesData,
@@ -198,7 +199,8 @@ describe("Quota Evaluation Service", () => {
         findUnique: vi.fn(),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
   });
 
   afterEach(() => {
@@ -247,6 +249,28 @@ describe("Quota Evaluation Service", () => {
         { error: expect.any(Error), surveyId: mockSurveyId },
         "Error loading quota evaluation context"
       );
+    });
+
+    test("reuses a survey the caller already loaded instead of reading it again", async () => {
+      vi.mocked(getQuotas).mockResolvedValue([mockQuota]);
+
+      await expect(loadQuotaEvaluationContext(mockSurveyId, mockSurvey)).resolves.toEqual({
+        quotas: [mockQuota],
+        survey: mockSurvey,
+      });
+      expect(getSurvey).not.toHaveBeenCalled();
+    });
+
+    test("reads the survey when the one passed in belongs to another survey", async () => {
+      const otherSurvey: TSurvey = { ...mockSurvey, id: "otherSurvey" };
+      vi.mocked(getQuotas).mockResolvedValue([mockQuota]);
+      vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
+
+      await expect(loadQuotaEvaluationContext(mockSurveyId, otherSurvey)).resolves.toEqual({
+        quotas: [mockQuota],
+        survey: mockSurvey,
+      });
+      expect(getSurvey).toHaveBeenCalledWith(mockSurveyId);
     });
   });
 

@@ -732,7 +732,7 @@ function SingleSelect({
   });
 
   React.useEffect(() => {
-    if (!isOtherSelected || disabled) return;
+    if (!isOtherSelected || disabled) return undefined;
 
     // Delay focus to win against focus restoration when dropdown closes / radio receives focus.
     const timeoutId = globalThis.setTimeout(() => {
@@ -744,6 +744,7 @@ function SingleSelect({
     return () => {
       globalThis.clearTimeout(timeoutId);
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each variant renders its own Other input, which needs the focus again
   }, [isOtherSelected, disabled, variant]);
 
   const handleOtherInputChange = (e: React.ChangeEvent<HTMLInputElement>): void => {

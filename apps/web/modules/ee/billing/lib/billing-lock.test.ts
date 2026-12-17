@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { ErrorCode } from "@formbricks/cache";
 import { acquireOrganizationBillingLock, withOrganizationBillingLock } from "./billing-lock";
 
 const mocks = vi.hoisted(() => ({
@@ -90,6 +91,17 @@ describe("acquireOrganizationBillingLock", () => {
     expect(await acquireOrganizationBillingLock("org_1", { ttlMs: 30_000, waitMs: 10_000 })).toEqual({
       status: "unavailable",
     });
+  });
+
+  test("keeps a SET Redis may have applied after the deadline, since its holders sync unlocked", async () => {
+    mocks.tryLock.mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisOperationError } });
+
+    expect(await withOrganizationBillingLock("org_1", async () => 1, { ttlMs: 30_000 })).toEqual({
+      ran: true,
+      value: 1,
+    });
+    // Freeing it would let the next sync take the lock and run beside this one.
+    expect(mocks.redisEval).not.toHaveBeenCalled();
   });
 
   test("leaves a lock it can't give back to its TTL", async () => {

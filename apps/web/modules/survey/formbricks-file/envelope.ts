@@ -10,6 +10,7 @@ import {
   V3_SURVEY_MAX_LANGUAGES,
   ZV3CreateSurveyDocument,
   ZV3CreateSurveyDocumentInput,
+  ZV3SurveyFileUpdateDocumentInput,
 } from "@/app/api/v3/surveys/schemas";
 import { SURVEY_EXPORT_FILE_EXTENSIONS } from "@/modules/survey/export/lib/formats";
 import {
@@ -229,6 +230,10 @@ export const ZFormbricksFileContentV1 = ZFormbricksFileV1.pick({ survey: true, r
 export const ZFormbricksFileV1Input = ZFormbricksFileV1.extend({ survey: ZV3CreateSurveyDocumentInput });
 export const ZFormbricksFileContentV1Input = ZFormbricksFileContentV1.extend({
   survey: ZV3CreateSurveyDocumentInput,
+});
+/** The reviewed content of a file that replaces a stored survey: ids are kept as sent (ENG-7264). */
+export const ZFormbricksFileContentV1UpdateInput = ZFormbricksFileContentV1.extend({
+  survey: ZV3SurveyFileUpdateDocumentInput,
 });
 
 export type TFormbricksFileSurveyInput = z.output<typeof ZV3CreateSurveyDocument>;

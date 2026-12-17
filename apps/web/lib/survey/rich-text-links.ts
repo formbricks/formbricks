@@ -48,6 +48,8 @@ const collectLinksFromRendered = (html: string, links: Set<string>): void => {
 
 // `replaceRecallInfo` in `@formbricks/surveys` resolves these before the text is parsed: a variable's
 // value, else the respondent's answer or hidden field, else the fallback (`nbsp` read as a space).
+// The id class is that function's exactly — a survey headline never resolves a workflow Variable path
+// (`payload.…`), so a token the renderer leaves as literal text must not be scanned here as resolved.
 const RECALL_TOKEN = /#recall:([A-Za-z0-9_-]+)\/fallback:([^#]*)#/;
 const RECALL_TOKENS = new RegExp(RECALL_TOKEN.source, "g");
 // Elements whose text the parser never turns into markup and the browser does not show as survey text
@@ -124,6 +126,7 @@ const collectRecallLinks = (
   for (const resolved of new Set([
     resolveRecall(html, () => ""),
     resolveRecall(html, (_id, fallback) => fallback),
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty recalled value shows its fallback
     resolveRecall(html, (id, fallback) => recallValues.get(id) || fallback),
   ])) {
     collectLinksFromRendered(resolved, links);

@@ -1,3 +1,4 @@
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { findByLocalizedLabel } from "@formbricks/types/surveys/localized-label";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import type { WorkflowRunSurveyResponse } from "../run-environment";
@@ -30,7 +31,11 @@ export const createChoiceAnswerReader = (
     if (!path.startsWith(RESPONSE_PREFIX)) return undefined;
     const id = path.slice(RESPONSE_PREFIX.length);
     const element = elements.find((candidate) => candidate.id === id);
-    if (element?.type !== "multipleChoiceSingle" && element?.type !== "multipleChoiceMulti") return undefined;
+    if (
+      element?.type !== TSurveyElementTypeEnum.MultipleChoiceSingle &&
+      element?.type !== TSurveyElementTypeEnum.MultipleChoiceMulti
+    )
+      return undefined;
 
     const hasOther = element.choices.some((choice) => choice.id === "other");
     const toChoiceId = (label: unknown): string | undefined => {

@@ -1,19 +1,10 @@
 import { APIError } from "better-auth/api";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
+import { withoutCookies } from "./cookie-name";
 
 const TRUST_DEVICE_COOKIE = "trust_device";
 const VERIFY_PREFIX = "/two-factor/verify-";
 const SIGN_IN_PREFIX = "/sign-in/";
-
-const hasCookieNamed = (cookieHeader: string, name: string): boolean =>
-  cookieHeader.split(";").some((pair) => pair.trim().split("=")[0] === name);
-
-const withoutCookieNamed = (cookieHeader: string, name: string): string =>
-  cookieHeader
-    .split(";")
-    .filter((pair) => pair.trim().split("=")[0] !== name)
-    .join(";")
-    .trim();
 
 /**
  * Better Auth `before` hook: Formbricks does not offer "trust this device", so the server must not honour
@@ -46,10 +37,12 @@ export const trustDeviceBeforeHandler = (
   if (!source || !cookieHeader) return undefined;
 
   // The cookie's real name carries Better Auth's configured prefix (`__Secure-` over https).
+  // Matched the way Better Auth's parsers read names, so `trust_device =v` is stripped too (ENG-7559).
   const name = ctx.context.createAuthCookie(TRUST_DEVICE_COOKIE).name;
-  if (!hasCookieNamed(cookieHeader, name)) return undefined;
+  const stripped = withoutCookies(cookieHeader, (cookieName) => cookieName === name);
+  if (stripped === cookieHeader.trim()) return undefined;
 
   const headers = new Headers(source);
-  headers.set("cookie", withoutCookieNamed(cookieHeader, name));
+  headers.set("cookie", stripped);
   return { context: { headers } };
 };

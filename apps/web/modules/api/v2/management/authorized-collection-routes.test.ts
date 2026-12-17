@@ -60,7 +60,7 @@ vi.mock("./responses/lib/response", () => ({
 }));
 vi.mock("./webhooks/lib/webhook", () => ({ createWebhook: vi.fn(), getWebhooks: vi.fn() }));
 vi.mock("@/modules/storage/utils", () => ({
-  resolveStorageUrlsInObject: vi.fn((value) => value),
+  resolveStorageUrlsInObject: vi.fn(<T>(value: T) => value),
   validateClientFileUploads: vi.fn(),
 }));
 

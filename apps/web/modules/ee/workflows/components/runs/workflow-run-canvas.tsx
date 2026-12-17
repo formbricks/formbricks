@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  Background,
-  BackgroundVariant,
   type EdgeTypes,
   type NodeTypes,
   ReactFlow,
@@ -83,15 +81,19 @@ const RunFlow = ({
   selectedStepId,
   onSelectStep,
 }: Readonly<WorkflowRunCanvasProps>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const { fitView } = useReactFlow();
   const toRunBadge = useRunBadgeLabel();
   const direction = getCanvasDirection(definition);
   const highlight = useMemo(() => getRunCanvasHighlight(run), [run]);
-  const badges = useMemo(() => (rows ? getRunCanvasBadges(definition, rows) : null), [definition, rows]);
+  const badges = useMemo(
+    () => (rows && run ? getRunCanvasBadges(definition, rows, run.status) : null),
+    [definition, rows, run]
+  );
 
   const derivedNodes = useMemo(() => {
-    const flowNodes = workflowDefinitionToFlowNodes(definition, t, { isDraft: false, direction });
+    const flowNodes = workflowDefinitionToFlowNodes(definition, t, { isDraft: false, direction, locale });
     const edges = workflowDefinitionToFlowEdges(definition);
     return withBranchLegOffsets(flowNodes, edges, direction).map((node) => {
       const badge = badges?.get(node.id);
@@ -110,7 +112,7 @@ const RunFlow = ({
         },
       };
     });
-  }, [definition, t, direction, badges, selectedStepId, toRunBadge]);
+  }, [definition, t, direction, locale, badges, selectedStepId, toRunBadge]);
 
   // Kept in React Flow's own state, like the editor's canvas, so each card keeps the size React Flow
   // measured: rebuilt nodes without it read as unmeasured, and fitting would skip them.
@@ -143,6 +145,7 @@ const RunFlow = ({
       void fitView({ padding: WORKFLOW_CANVAS_FIT_PADDING, maxZoom: WORKFLOW_CANVAS_MAX_ZOOM, minZoom: 0.4 });
     }, 50);
     return () => clearTimeout(handle);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each of these is a trigger to refit the view (see above)
   }, [areNodesMeasured, runId, definition, paneWidth, paneHeight, fitView]);
 
   return (
@@ -166,7 +169,6 @@ const RunFlow = ({
       minZoom={0.4}
       maxZoom={WORKFLOW_CANVAS_MAX_ZOOM}
       proOptions={{ hideAttribution: true }}>
-      <Background variant={BackgroundVariant.Dots} gap={18} size={1.5} color="#cbd5e1" />
       <CanvasControlsBar>
         <CanvasZoomControls
           onFitView={() =>

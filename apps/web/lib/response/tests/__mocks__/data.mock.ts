@@ -34,6 +34,7 @@ export const mockMeta = {
 export const mockContact = {
   id: mockContactId,
   workspaceId: mockWorkspaceId,
+  directoryId: null,
   userId: mockUserId,
   createdAt: new Date(2000, 1, 1, 19),
   updatedAt: new Date(2000, 1, 1, 19),
@@ -80,6 +81,7 @@ export const mockResponse: ResponseMock = {
   displayId: null,
   ingestFlags: null,
   calBookings: null,
+  inviteId: null,
   notShown: null,
   outcome: null,
 };
@@ -156,6 +158,7 @@ export const mockResponses: ResponseMock[] = [
     displayId: null,
     ingestFlags: null,
     calBookings: null,
+    inviteId: null,
     notShown: null,
     outcome: null,
   },
@@ -186,6 +189,7 @@ export const mockResponses: ResponseMock[] = [
     displayId: null,
     ingestFlags: null,
     calBookings: null,
+    inviteId: null,
     notShown: null,
     outcome: null,
   },
@@ -215,6 +219,7 @@ export const mockResponses: ResponseMock[] = [
     displayId: null,
     ingestFlags: null,
     calBookings: null,
+    inviteId: null,
     notShown: null,
     outcome: null,
   },
@@ -244,6 +249,7 @@ export const mockResponses: ResponseMock[] = [
     displayId: null,
     ingestFlags: null,
     calBookings: null,
+    inviteId: null,
     notShown: null,
     outcome: null,
   },
@@ -273,6 +279,7 @@ export const mockResponses: ResponseMock[] = [
     displayId: null,
     ingestFlags: null,
     calBookings: null,
+    inviteId: null,
     notShown: null,
     outcome: null,
   },
@@ -373,6 +380,7 @@ export const getFilteredMockResponses = (
             return response.data?.[key] !== "skipped";
         }
       }
+      return false;
     });
   }
 

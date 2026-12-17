@@ -31,6 +31,7 @@ import {
   deleteResponse,
   getResponse,
   getResponseBySingleUseId,
+  getResponseCountByContactId,
   getResponseCountBySurveyId,
   getResponseDownloadFile,
   getResponseWithQuotas,
@@ -471,7 +472,9 @@ describe("Tests for deleteResponse service", () => {
         delete: vi.fn(),
       },
     };
-    (prisma.$transaction as unknown as ReturnType<typeof vi.fn>) = vi.fn(async (cb) => cb(mockTx));
+    (prisma.$transaction as unknown as ReturnType<typeof vi.fn>) = vi.fn(
+      async (cb: (tx: MockTx) => Promise<unknown>) => cb(mockTx)
+    );
   });
 
   describe("Happy Path", () => {
@@ -559,19 +562,27 @@ describe("Tests for getResponseCountBySurveyId service", () => {
 // a workspace id in the URL, so the responses it loads must be filtered through the workspace of the
 // contact they belong to — otherwise an authorized workspace id paired with a foreign contact id
 // reads that contact's answers.
+const firstPage = { take: 26, order: "desc" as const, after: null };
+
 describe("getResponsesByContactId", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  test("scopes the query to the workspace of the contact", async () => {
+  // A shared directory shares its contacts, not their responses: workspace B's reader must not see the
+  // contact's responses to workspace A's surveys.
+  test("scopes the query to the workspace's directory and to the workspace's surveys", async () => {
     prisma.response.findMany.mockResolvedValue([]);
 
-    await getResponsesByContactId(mockContactId, mockWorkspaceId, {});
+    await getResponsesByContactId(mockContactId, mockWorkspaceId, {}, firstPage);
 
     expect(prisma.response.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { contactId: mockContactId, contact: { workspaceId: mockWorkspaceId } },
+        where: {
+          contactId: mockContactId,
+          contact: { directory: { workspaces: { some: { id: mockWorkspaceId } } } },
+          survey: { workspaceId: mockWorkspaceId },
+        },
       })
     );
   });
@@ -579,12 +590,88 @@ describe("getResponsesByContactId", () => {
   test("reads the not-shown record, so the contact page's cards don't show not-shown questions as skipped", async () => {
     prisma.response.findMany.mockResolvedValue([]);
 
-    await getResponsesByContactId(mockContactId, mockWorkspaceId, {});
+    await getResponsesByContactId(mockContactId, mockWorkspaceId, {}, firstPage);
 
     expect(prisma.response.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ select: expect.objectContaining({ notShown: true }) })
     );
   });
 
-  testInputValidation(getResponsesByContactId, "123#", mockWorkspaceId);
+  // ENG-7962: the contact page reads one page of responses, never all of them.
+  test("reads one page after the cursor, inside the contact's workspace scope", async () => {
+    prisma.response.findMany.mockResolvedValue([]);
+    const visibleSurveyWhere = { createdBy: "user-1" };
+    const after = { createdAt: new Date("2026-12-01T10:00:00.000Z"), id: mockResponse.id };
+
+    await getResponsesByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere, {
+      take: 26,
+      order: "desc",
+      after,
+    });
+
+    expect(prisma.response.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            {
+              contactId: mockContactId,
+              contact: { directory: { workspaces: { some: { id: mockWorkspaceId } } } },
+              survey: { AND: [{ workspaceId: mockWorkspaceId }, visibleSurveyWhere] },
+            },
+            {
+              createdAt: { lte: after.createdAt },
+              OR: [{ createdAt: { lt: after.createdAt } }, { id: { lt: after.id } }],
+            },
+          ],
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 26,
+      })
+    );
+  });
+
+  testInputValidation(getResponsesByContactId, "123#", mockWorkspaceId, {}, firstPage);
+});
+
+// ENG-7963: the contact page's attributes section shows how many responses the contact has. It counts
+// them instead of loading them, through the same filter as the list, so the two numbers can't drift.
+describe("getResponseCountByContactId", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("counts with the list's workspace, directory and survey-visibility filter", async () => {
+    prisma.response.count.mockResolvedValue(3);
+    prisma.response.findMany.mockResolvedValue([]);
+    const visibleSurveyWhere = { createdBy: "user-1" };
+
+    await expect(
+      getResponseCountByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere)
+    ).resolves.toBe(3);
+    await getResponsesByContactId(mockContactId, mockWorkspaceId, visibleSurveyWhere, firstPage);
+
+    // A response on a survey the viewer can't see fails `visibleSurveyWhere`, so it is not counted.
+    const expectedWhere = {
+      contactId: mockContactId,
+      contact: { directory: { workspaces: { some: { id: mockWorkspaceId } } } },
+      survey: { AND: [{ workspaceId: mockWorkspaceId }, visibleSurveyWhere] },
+    };
+    expect(prisma.response.count).toHaveBeenCalledWith({ where: expectedWhere });
+    expect(prisma.response.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expectedWhere }));
+  });
+
+  test("throws DatabaseError on PrismaClientKnownRequestError", async () => {
+    prisma.response.count.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Mock error", {
+        code: PrismaErrorType.UniqueConstraintViolation,
+        clientVersion: "0.0.1",
+      })
+    );
+
+    await expect(getResponseCountByContactId(mockContactId, mockWorkspaceId, {})).rejects.toThrow(
+      DatabaseError
+    );
+  });
+
+  testInputValidation(getResponseCountByContactId, "123#", mockWorkspaceId, {});
 });

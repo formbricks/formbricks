@@ -1,7 +1,6 @@
 "use client";
 
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import * as Collapsible from "@radix-ui/react-collapsible";
 import { DatabaseIcon, PlusIcon } from "lucide-react";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import toast from "react-hot-toast";
@@ -10,7 +9,6 @@ import { type TLinkedEmbeddedField, getSurveyEmbeddedFields } from "@formbricks/
 import { type TSurveyQuota } from "@formbricks/types/quota";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import type { TEmbeddedDataResource } from "@/app/api/internal/embedded-data/serializers";
-import { cn } from "@/lib/cn";
 import { AddEmbeddedFieldModal } from "@/modules/survey/editor/components/add-embedded-field-modal";
 import { EmbeddedDataCardRow } from "@/modules/survey/editor/components/embedded-data-card-row";
 import { EmbeddedFieldModal } from "@/modules/survey/editor/components/embedded-field-modal";
@@ -32,9 +30,11 @@ import {
   upsertEmbeddedField,
 } from "@/modules/survey/editor/lib/embedded-fields";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { findBrowserFieldUse } from "@/modules/survey/lib/field-use";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
+import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { EmptyState } from "@/modules/ui/components/empty-state";
 
 interface EmbeddedDataCardProps {
@@ -279,55 +279,44 @@ export const EmbeddedDataCard = ({
   );
 
   return (
-    <div
-      id={EMBEDDED_DATA_CARD_ID}
-      className={cn(open ? "shadow-lg" : "shadow-md", "group z-10 flex flex-row rounded-lg bg-white")}>
-      <div
-        className={cn(
-          open ? "bg-slate-50" : "bg-white group-hover:bg-slate-50",
-          "flex w-10 items-center justify-center rounded-l-lg border-t border-b border-l group-aria-expanded:rounded-bl-none"
-        )}>
-        <DatabaseIcon className="size-4" />
-      </div>
-      <Collapsible.Root
+    <>
+      <EditorPanel
+        id={EMBEDDED_DATA_CARD_ID}
+        title={t("common.embedded_data")}
+        icon={DatabaseIcon}
         open={open}
         onOpenChange={setOpenState}
-        className="flex-1 rounded-r-lg border border-slate-200 transition-all duration-300 ease-in-out">
-        <Collapsible.CollapsibleTrigger
-          asChild
-          className="flex cursor-pointer justify-between rounded-r-lg p-4 hover:bg-slate-50">
-          <div data-testid="embedded-data-card-trigger">
-            <div className="inline-flex flex-col">
-              <p className="text-sm font-semibold">{t("common.embedded_data")}</p>
-              <p className="mt-1 text-xs text-slate-500">{t("workspace.embedded_data.card_description")}</p>
-            </div>
+        summary={
+          embeddedFields.length > 0
+            ? t("workspace.surveys.edit.card_summary.embedded_fields", { count: embeddedFields.length })
+            : t("workspace.surveys.edit.card_summary.no_embedded_fields")
+        }
+        // A field's warnings (a clashing, reserved or unsafe address; locked with no default) sit on its row.
+        attention={warnings.size > 0 ? "warning" : undefined}
+        description={t("workspace.embedded_data.card_description")}>
+        <div className="flex flex-col gap-3" data-testid="embedded-data-card-content">
+          <div className="flex flex-col gap-2" ref={parent}>
+            {embeddedFields.length > 0 ? (
+              embeddedFields.map((entry) => (
+                <EmbeddedDataCardRow
+                  key={embeddedFieldKey(entry)}
+                  entry={entry}
+                  libraryHref={libraryHref}
+                  warnings={warnings.get(embeddedFieldKey(entry)) ?? []}
+                  browserUse={findBrowserFieldUse(localSurvey, entry)}
+                  onEdit={() => setEditing(entry)}
+                  onPromote={() => requestPromote(entry)}
+                  onCloneToLocal={() => setCloning(entry)}
+                  onRemove={() => requestRemove(entry)}
+                />
+              ))
+            ) : (
+              <EmptyState variant="simple" text={t("workspace.embedded_data.card_empty_state")} />
+            )}
           </div>
-        </Collapsible.CollapsibleTrigger>
-        <Collapsible.CollapsibleContent
-          className={`flex flex-col px-4 ${open && "pb-6"} overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down`}>
-          <div className="flex flex-col gap-3 pt-1" data-testid="embedded-data-card-content">
-            <div className="flex flex-col gap-2" ref={parent}>
-              {embeddedFields.length > 0 ? (
-                embeddedFields.map((entry) => (
-                  <EmbeddedDataCardRow
-                    key={embeddedFieldKey(entry)}
-                    entry={entry}
-                    libraryHref={libraryHref}
-                    warnings={warnings.get(embeddedFieldKey(entry)) ?? []}
-                    onEdit={() => setEditing(entry)}
-                    onPromote={() => requestPromote(entry)}
-                    onCloneToLocal={() => setCloning(entry)}
-                    onRemove={() => requestRemove(entry)}
-                  />
-                ))
-              ) : (
-                <EmptyState variant="simple" text={t("workspace.embedded_data.card_empty_state")} />
-              )}
-            </div>
-            {cardActions}
-          </div>
-        </Collapsible.CollapsibleContent>
-      </Collapsible.Root>
+          {cardActions}
+        </div>
+      </EditorPanel>
 
       {editing && (
         <EmbeddedFieldModal
@@ -436,6 +425,6 @@ export const EmbeddedDataCard = ({
             onDelete={confirmRemove}
           />
         ))}
-    </div>
+    </>
   );
 };

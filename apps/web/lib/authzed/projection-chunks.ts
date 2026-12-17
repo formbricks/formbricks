@@ -5,12 +5,11 @@ import type { TAuthzedProjectionResult } from "./projection";
 /**
  * Run one reconciler over chunked targets, stopping at the first chunk that does not project.
  *
- * A reconciler accepts several target lists at once and reads one PostgreSQL snapshot covering all of
- * them, so every list it understands is passed in a single call. Splitting them would multiply the
- * snapshot reads and the verification passes for no benefit.
+ * A reconciler can accept several target lists at once. Pass them together so it can coordinate
+ * their work; each reconciler chooses its own source snapshots and transaction boundaries.
  *
- * Chunking bounds each list independently, because each becomes its own `OR` clause in the snapshot
- * query. Call *i* takes chunk *i* of every list, so the number of calls is set by the longest list
+ * Chunking bounds each input list independently. Call *i* takes chunk *i* of every list,
+ * so the number of calls is set by the longest list
  * rather than by their total.
  *
  * Returns `null` when every list was empty, so nothing reaches a reconciler — the write facade rejects

@@ -11,6 +11,7 @@ import { MAX_CONTACT_ATTRIBUTES_PER_REQUEST } from "@/lib/constants";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { NULL_BYTE_REASON, hasNullByte } from "@/lib/utils/postgres-text";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
+import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { updateUser } from "./lib/update-user";
 
@@ -21,6 +22,10 @@ const handleError = (err: unknown, url: string): { response: Response; error?: u
 
   if (err instanceof ValidationError) {
     return { response: responses.badRequestResponse(err.message, undefined, true) };
+  }
+
+  if (err instanceof ContactDirectoryMissingError) {
+    return { response: responses.forbiddenResponse(err.message, true) };
   }
 
   logger.error({ error: err, url }, "Error in POST /api/v1/client/[workspaceId]/user");
@@ -122,8 +127,8 @@ export const OPTIONS = async (): Promise<Response> => {
   return responses.successResponse(
     {},
     true,
-    // Cache CORS preflight responses for 1 hour (conservative approach)
-    // Balances performance gains with flexibility for CORS policy changes
+    // HTTP caching of this OPTIONS response (1 h in the browser and at Cloudflare). Browsers cache
+    // the preflight result itself through Access-Control-Max-Age, which the CORS headers set.
     "public, s-maxage=3600, max-age=3600"
   );
 };

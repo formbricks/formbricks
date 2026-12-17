@@ -62,6 +62,47 @@ describe("useTaxonomyFields", () => {
     );
   });
 
+  test("does not poll for stored embeddings after eligible originals are ready", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const fetchMock = vi.mocked(global.fetch);
+      fetchMock
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              data: {
+                fields: [
+                  {
+                    tenant_id: "d",
+                    source_type: "survey",
+                    source_id: "",
+                    field_id: "q1",
+                    record_count: 800,
+                    embedding_count: 200,
+                  },
+                ],
+                unavailable: false,
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        )
+        .mockImplementation(async () => {
+          throw new Error("Embedding readiness must not trigger a poll");
+        });
+
+      const { result } = renderHook(() => useTaxonomyFields({ workspaceId: "w", directoryId: "d" }), {
+        wrapper: createWrapper(createQueryClient()),
+      });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("stays idle (no fetch) when directoryId is empty", () => {
     const fetchMock = vi.mocked(global.fetch);
 

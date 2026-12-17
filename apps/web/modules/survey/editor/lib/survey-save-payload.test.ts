@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import {
+  buildDraftSurveyToPersist,
   buildSurveySavePayload,
   parseSurveyEndings,
   removeDraftFlagsFromBlocks,
@@ -70,5 +71,35 @@ describe("buildSurveySavePayload", () => {
     buildSurveySavePayload(survey);
 
     expect(survey).toEqual(before);
+  });
+});
+
+describe("buildDraftSurveyToPersist", () => {
+  const publishOn = new Date("2026-12-02T00:00:00.000Z");
+  const closeOn = new Date("2026-12-03T00:00:00.000Z");
+  const surveyWith = (overrides: Partial<TSurvey>) =>
+    ({ id: "survey_1", status: "draft", publishOn: null, closeOn: null, ...overrides }) as unknown as TSurvey;
+
+  // "Save without scheduling": a draft with publish dates is saved with no pending schedule left.
+  test("clears a pending publish date, and the close date set with it", () => {
+    const draft = buildDraftSurveyToPersist(surveyWith({ publishOn, closeOn }), null);
+
+    expect(draft).toMatchObject({ id: "survey_1", status: "draft", publishOn: null, closeOn: null });
+  });
+
+  test("keeps a close date set without a publish date", () => {
+    const draft = buildDraftSurveyToPersist(surveyWith({ closeOn }), null);
+
+    expect(draft.publishOn).toBeNull();
+    expect(draft.closeOn).toEqual(closeOn);
+  });
+
+  test("saves a scheduled survey as a draft, with the segment it was given", () => {
+    const segment = { id: "segment_1" } as unknown as Parameters<typeof buildDraftSurveyToPersist>[1];
+
+    const draft = buildDraftSurveyToPersist(surveyWith({ status: "paused", publishOn }), segment);
+
+    expect(draft.status).toBe("draft");
+    expect(draft.segment).toBe(segment);
   });
 });

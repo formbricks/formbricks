@@ -20,12 +20,11 @@ import { TUserLocale } from "@formbricks/types/user";
 import { createI18nString, extractLanguageCodes } from "@/lib/i18n/utils";
 import { ElementFormInput } from "@/modules/survey/components/element-form-input";
 import { BulkEditOptionsModal } from "@/modules/survey/editor/components/bulk-edit-options-modal";
+import { CarryForwardSelect } from "@/modules/survey/editor/components/carry-forward-select";
 import { ElementOptionChoice } from "@/modules/survey/editor/components/element-option-choice";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
-import {
-  LOCK_TOOLTIP_DELAY_MS,
-  PublishedLockNotice,
-} from "@/modules/survey/editor/components/published-lock-notice";
+import { PublishedLockNotice } from "@/modules/survey/editor/components/published-lock-notice";
+import { getCarriedOptionIds, getCarryForwardSource } from "@/modules/survey/editor/lib/carry-forward";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import {
   ensureSpecialChoicesOrder,
@@ -33,6 +32,7 @@ import {
   getShuffleOptionAfterRemovingSpecialChoice,
 } from "@/modules/survey/editor/lib/special-choices";
 import { findOptionUse } from "@/modules/survey/editor/lib/utils";
+import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import { Button } from "@/modules/ui/components/button";
 import { Label } from "@/modules/ui/components/label";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -60,13 +60,12 @@ export const MultipleChoiceElementForm = ({
   localSurvey,
   selectedLanguageCode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   lock = NO_ELEMENT_LOCK,
   onSetOptionHidden,
 }: MultipleChoiceElementFormProps): JSX.Element => {
   const { t } = useTranslation();
-  const lastChoiceRef = useRef<HTMLInputElement>(null);
   const [isNew, setIsNew] = useState(true);
   const [isInvalidValue, setisInvalidValue] = useState<string | null>(null);
   const [isBulkEditOpen, setIsBulkEditOpen] = useState(false);
@@ -93,6 +92,13 @@ export const MultipleChoiceElementForm = ({
     () => element.choices?.filter((c) => c.id !== "other" && c.id !== "none"),
     [element.choices]
   );
+
+  // Carry forward (ENG-7427): the options carried from an earlier question are read-only here.
+  const carriedIds = getCarriedOptionIds(localSurvey, element);
+  const carrySource = getCarryForwardSource(localSurvey, element);
+  const carriedFrom = carrySource ? getElementBadgeText(carrySource) : undefined;
+  const carriedChoices = regularChoices.filter((choice) => carriedIds.has(choice.id));
+  const ownChoices = regularChoices.filter((choice) => !carriedIds.has(choice.id));
 
   // Get the display name for the selected language (for multi-language surveys)
   const bulkEditButtonLabel = useMemo(() => {
@@ -186,12 +192,6 @@ export const MultipleChoiceElementForm = ({
     });
   };
 
-  useEffect(() => {
-    if (lastChoiceRef.current) {
-      lastChoiceRef.current?.focus();
-    }
-  }, [element.choices?.length]);
-
   // This effect will run once on initial render, setting focus to the element input.
   useEffect(() => {
     if (isNew && elementRef.current) {
@@ -282,7 +282,9 @@ export const MultipleChoiceElementForm = ({
                 active.id === "other" ||
                 over?.id === "other" ||
                 active.id === "none" ||
-                over?.id === "none"
+                over?.id === "none" ||
+                carriedIds.has(String(active.id)) ||
+                carriedIds.has(String(over?.id))
               ) {
                 return;
               }
@@ -322,6 +324,7 @@ export const MultipleChoiceElementForm = ({
                     isStorageConfigured={isStorageConfigured}
                     lock={lock}
                     onSetOptionHidden={onSetOptionHidden}
+                    carriedFrom={carriedIds.has(choice.id) ? carriedFrom : undefined}
                   />
                 ))}
               </div>
@@ -351,9 +354,7 @@ export const MultipleChoiceElementForm = ({
               })}
               <TooltipRenderer
                 shouldRender={lock.isTypeLocked}
-                delayDuration={LOCK_TOOLTIP_DELAY_MS}
-                tooltipContent={t("workspace.surveys.edit.lock_explanation_option_text")}
-                className="max-w-xs text-xs">
+                tooltipContent={t("workspace.surveys.edit.bulk_edit_locked")}>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -363,6 +364,12 @@ export const MultipleChoiceElementForm = ({
                   {bulkEditButtonLabel}
                 </Button>
               </TooltipRenderer>
+              <CarryForwardSelect
+                localSurvey={localSurvey}
+                element={element}
+                elementIdx={elementIdx}
+                updateElement={updateElement}
+              />
             </div>
             <div className="flex items-center gap-1">
               {lock.isTypeLocked && <PublishedLockNotice kind="type" />}
@@ -391,9 +398,10 @@ export const MultipleChoiceElementForm = ({
       <BulkEditOptionsModal
         isOpen={isBulkEditOpen}
         onClose={() => setIsBulkEditOpen(false)}
-        regularChoices={regularChoices}
+        regularChoices={ownChoices}
         onSave={(updatedChoices) => {
           const newChoices = ensureSpecialChoicesOrder([
+            ...carriedChoices,
             ...updatedChoices,
             ...element.choices.filter((c) => c.id === "other" || c.id === "none"),
           ]);

@@ -12,6 +12,7 @@ import {
   getTestResponseMismatch,
   resolveSelectedTestResponseId,
 } from "@/modules/ee/workflows/lib/test-run-responses";
+import { getElementIconMap } from "@/modules/survey/lib/elements";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
@@ -34,15 +35,12 @@ interface TestRunResponsePickerProps {
   isLoading: boolean;
   error: unknown;
   onRetry: () => void;
-  hasMore: boolean;
-  isLoadingMore: boolean;
-  onLoadMore: () => void;
 }
 
 /**
- * The Test run drawer's Response completed trigger (ADR 0049): the bound survey's responses, newest
+ * The Test popover's Response completed trigger (ADR 0049): the bound survey's responses, newest
  * first, to run the draft against, in place of the Webhook trigger's test payload. Picking one the
- * trigger would skip is allowed; the drawer says why a real run would not fire on it.
+ * trigger would skip is allowed; the picker says why a real run would not fire on it.
  */
 export const TestRunResponsePicker = ({
   responses,
@@ -53,11 +51,15 @@ export const TestRunResponsePicker = ({
   isLoading,
   error,
   onRetry,
-  hasMore,
-  isLoadingMore,
-  onLoadMore,
 }: Readonly<TestRunResponsePickerProps>) => {
   const { t } = useTranslation();
+  const elementIconMap: Partial<Record<string, ReactNode>> = getElementIconMap(t);
+  const renderElementIcon = (type: string | null) =>
+    type && elementIconMap[type] ? (
+      <span className="flex shrink-0 [&>svg]:size-3.5" aria-hidden>
+        {elementIconMap[type]}
+      </span>
+    ) : null;
 
   if (isLoading) {
     return (
@@ -109,6 +111,13 @@ export const TestRunResponsePicker = ({
                   }
                 />
               </span>
+              {/* The question the value answers, with its type's icon, so the row reads as a response. */}
+              {response.firstAnswerQuestion ? (
+                <span className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
+                  {renderElementIcon(response.firstAnswerQuestionType)}
+                  <span className="truncate">{response.firstAnswerQuestion}</span>
+                </span>
+              ) : null}
               <span className="truncate text-sm text-slate-800">
                 {response.firstAnswer ?? (
                   <span className="text-slate-500">{t("workspace.workflows.test_response_no_answer")}</span>
@@ -118,17 +127,6 @@ export const TestRunResponsePicker = ({
           </label>
         ))}
       </RadioGroup>
-      {hasMore ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="w-fit"
-          loading={isLoadingMore}
-          onClick={onLoadMore}>
-          {t("common.load_more")}
-        </Button>
-      ) : null}
       {mismatch === "partial" ? (
         <p className="text-xs text-amber-700">{t("workspace.workflows.test_response_mismatch_partial")}</p>
       ) : null}
@@ -155,14 +153,20 @@ export const useTestRunResponsePicker = ({
   workflowId: string | null;
   trigger: TWorkflowResponseCompletedTriggerNode | null;
   locale: string;
-}): { picker: ReactNode; selectedResponseId: string | null } => {
+}): {
+  picker: ReactNode;
+  selectedResponseId: string | null;
+  loadMore: ReactNode;
+  surveyName: string | null;
+} => {
+  const { t } = useTranslation();
   const testResponses = useWorkflowTestResponses({
     workflowId: workflowId ?? "",
     surveyId: trigger?.config.surveyId ?? null,
     enabled: open && trigger !== null && workflowId !== null,
   });
   const [pickedResponseId, setPickedResponseId] = useState<string | null>(null);
-  if (!trigger) return { picker: null, selectedResponseId: null };
+  if (!trigger) return { picker: null, selectedResponseId: null, loadMore: null, surveyName: null };
 
   const selectedResponseId = resolveSelectedTestResponseId(testResponses.responses, pickedResponseId);
   const selectedResponse = testResponses.responses.find((response) => response.id === selectedResponseId);
@@ -172,6 +176,7 @@ export const useTestRunResponsePicker = ({
 
   return {
     selectedResponseId,
+    surveyName: testResponses.surveyName,
     picker: (
       <TestRunResponsePicker
         responses={testResponses.responses}
@@ -182,10 +187,18 @@ export const useTestRunResponsePicker = ({
         isLoading={testResponses.isLoading}
         error={testResponses.error}
         onRetry={() => void testResponses.refetch()}
-        hasMore={testResponses.hasNextPage}
-        isLoadingMore={testResponses.isFetchingNextPage}
-        onLoadMore={() => void testResponses.fetchNextPage()}
       />
     ),
+    // Beside "Run test", on one row, rather than under the list.
+    loadMore: testResponses.hasNextPage ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        loading={testResponses.isFetchingNextPage}
+        onClick={() => void testResponses.fetchNextPage()}>
+        {t("common.load_more")}
+      </Button>
+    ) : null,
   };
 };

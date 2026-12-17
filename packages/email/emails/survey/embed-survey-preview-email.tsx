@@ -9,6 +9,7 @@ interface EmbedSurveyPreviewEmailProps extends TEmailTemplateLegalProps {
   readonly html: string;
   readonly workspaceId: string;
   readonly logoUrl?: string;
+  readonly hideLogo?: boolean;
   readonly t?: TFunction;
 }
 
@@ -16,11 +17,12 @@ export function EmbedSurveyPreviewEmail({
   html,
   workspaceId,
   logoUrl,
+  hideLogo,
   t = mockT,
   ...legalProps
 }: EmbedSurveyPreviewEmailProps): React.JSX.Element {
   return (
-    <EmailTemplate forceLightMode logoUrl={logoUrl} t={t} {...legalProps}>
+    <EmailTemplate forceLightMode logoUrl={logoUrl} hideLogo={hideLogo} t={t} {...legalProps}>
       <Container>
         <Heading>{t("emails.embed_survey_preview_email_heading")}</Heading>
         <Text className="text-sm">{t("emails.embed_survey_preview_email_text")}</Text>
@@ -28,6 +30,8 @@ export function EmbedSurveyPreviewEmail({
           <b>{t("emails.embed_survey_preview_email_didnt_request")}</b>{" "}
           {t("emails.embed_survey_preview_email_fight_spam")}
         </Text>
+        {/* Our own preview template's output (survey text goes through prepareEmailRichText), mailed to the requester. */}
+        {/* nosemgrep: javascript.react.dangerouslysetinnerhtml */}
         <div className="text-sm" dangerouslySetInnerHTML={{ __html: html }} />
         <Text className="text-center text-sm text-slate-700">
           {t("emails.embed_survey_preview_email_workspace_id")}: {workspaceId}

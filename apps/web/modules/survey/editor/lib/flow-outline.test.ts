@@ -90,7 +90,16 @@ describe("buildFlowOutline: every construct in the fixture survey", () => {
       type: "markLowQuality",
       editable: true,
     });
-    expect(row?.rule.actions).toEqual([{ id: ids.lowQuality.action, objective: "markLowQuality" }]);
+    expect(row?.rule.actions).toEqual([
+      { id: ids.lowQuality.action, objective: "markLowQuality" },
+      // ENG-7437: the same rule pre-selects a bundle; the row still reads as its first action.
+      {
+        id: ids.lowQuality.preselectAction,
+        objective: "preselectAnswer",
+        target: "bundle",
+        value: { type: "choices", choiceIds: ["netflix_prime"] },
+      },
+    ]);
   });
 
   test("everything the survey holds is editable, and nothing is read-only", () => {
@@ -147,7 +156,10 @@ describe("buildFlowOutline: how rules read", () => {
 
   test("an action the editor doesn't know is passed over for the type of the next one", () => {
     const survey = withUnknown((draft) => {
-      draft.blocks[2].logic[1].actions.unshift({ id: "unknownaction00000000002", objective: "setOutcome" });
+      (draft.blocks[2].logic[1].actions as unknown[]).unshift({
+        id: "unknownaction00000000002",
+        objective: "setOutcome",
+      });
     });
 
     expect(buildFlowOutline(survey).blocks[2].rules[1].type).toBe("markLowQuality");
@@ -195,7 +207,10 @@ describe("buildFlowOutline: constructs the Flow tab cannot edit yet come out rea
 
   test("a rule action the editor doesn't know", () => {
     const survey = withUnknown((draft) => {
-      draft.blocks[2].logic[0].actions.push({ id: "unknownaction00000000001", objective: "setOutcome" });
+      (draft.blocks[2].logic[0].actions as unknown[]).push({
+        id: "unknownaction00000000001",
+        objective: "setOutcome",
+      });
     });
     const row = buildFlowOutline(survey).blocks[2].rules[0];
 
@@ -226,7 +241,7 @@ describe("buildFlowOutline: constructs the Flow tab cannot edit yet come out rea
 
   test("a condition on an operand type the editor doesn't know", () => {
     const survey = withUnknown((draft) => {
-      draft.blocks[0].logic[1].conditions.conditions.push({
+      (draft.blocks[0].logic[1].conditions.conditions as unknown[]).push({
         id: "unknownoperand0000000001",
         leftOperand: { type: "contactAttribute", value: "plan" },
         operator: "isSet",

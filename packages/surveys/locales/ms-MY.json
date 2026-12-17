@@ -6,10 +6,12 @@
     "close_enlarged_image": "Tutup imej yang diperbesarkan",
     "close_survey": "Tutup tinjauan",
     "company_logo": "Logo Syarikat",
+    "day": "Hari",
     "enlarge_image_of": "Besarkan imej {option}",
     "finish": "Selesai",
     "language_switch": "Tukar bahasa",
     "language_switch_current": "Bahasa: {language}",
+    "month": "Bulan",
     "next": "Seterusnya",
     "no_results_found": "Tiada hasil ditemui",
     "open_in_new_tab": "Buka dalam tab baharu",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "Mereka akan dialihkan serta-merta",
     "time_remaining_before_the_survey_closes": "Masa yang tinggal sebelum tinjauan ditutup",
     "welcome_video": "Video Kad Selamat Datang",
+    "year": "Tahun",
     "your_feedback_is_stuck": "Maklum balas anda tersekat :("
   },
   "errors": {
@@ -79,6 +82,7 @@
     "max_length": "Sila masukkan tidak lebih daripada {max} aksara",
     "max_selections": "Sila pilih tidak lebih daripada {max} pilihan",
     "max_value": "Sila masukkan nilai yang tidak melebihi {max}",
+    "maximum_options_ranked": "Sila susun kedudukan tidak lebih daripada {max} pilihan",
     "min_length": "Sila masukkan sekurang-kurangnya {min} aksara",
     "min_selections": "Sila pilih sekurang-kurangnya {min} pilihan",
     "min_value": "Sila masukkan nilai sekurang-kurangnya {min}",

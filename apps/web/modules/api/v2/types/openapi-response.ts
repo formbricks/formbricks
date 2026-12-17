@@ -1,15 +1,16 @@
 import { z } from "zod";
 
-export function responseWithMetaSchema<T extends z.ZodType>(contentSchema: T) {
+const ZListMeta = z.object({
+  total: z.number().optional(),
+  limit: z.number().optional(),
+  offset: z.number().optional(),
+});
+
+/** A list response. `meta` documents the shared paging fields, overridden or extended by `metaShape`. */
+export function responseWithMetaSchema<T extends z.ZodType>(contentSchema: T, metaShape: z.ZodRawShape = {}) {
   return z.object({
     data: z.array(contentSchema).optional(),
-    meta: z
-      .object({
-        total: z.number().optional(),
-        limit: z.number().optional(),
-        offset: z.number().optional(),
-      })
-      .optional(),
+    meta: ZListMeta.extend(metaShape).optional(),
   });
 }
 

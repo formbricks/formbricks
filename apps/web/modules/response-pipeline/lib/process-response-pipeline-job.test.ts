@@ -6,6 +6,25 @@ import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
 import { processResponsePipelineJob } from "./process-response-pipeline-job";
 
 const online = vi.hoisted(() => ({ enabled: true, deliver: vi.fn(async () => {}) }));
+const emailLogo = vi.hoisted(() => ({ get: vi.fn() }));
+const smtpPool = vi.hoisted(() => {
+  const transport = { pool: "smtp-pool" };
+  const close = vi.fn();
+  return {
+    transport,
+    close,
+    withPooledSmtpTransport: vi.fn(async (fn: (pool: typeof transport) => Promise<unknown>) => {
+      try {
+        return await fn(transport);
+      } finally {
+        close();
+      }
+    }),
+  };
+});
+const posthog = vi.hoisted(() => ({ key: undefined as string | undefined, count: vi.fn() }));
+vi.mock("./posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
+vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
 vi.mock("@/lib/upgrade/compatibility", () => ({ isNewReleaseWorkEnabled: async () => online.enabled }));
 vi.mock("./process-webhook-delivery-job", () => ({ processWebhookDeliveryJob: online.deliver }));
 
@@ -27,6 +46,7 @@ const {
   mockLoggerWarn,
   mockHandleFeedbackSourcePipeline,
   mockPrismaOrganizationFindFirst,
+  mockPrismaResponseFindFirst,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaSurveyUpdate,
@@ -54,6 +74,7 @@ const {
     mockLoggerWarn: vi.fn(),
     mockHandleFeedbackSourcePipeline: vi.fn(),
     mockPrismaOrganizationFindFirst: vi.fn(),
+    mockPrismaResponseFindFirst: vi.fn(),
     mockPrismaResponseFindUnique: vi.fn(),
     mockPrismaSurveyFindUnique: vi.fn(),
     mockPrismaSurveyUpdate: vi.fn(),
@@ -73,6 +94,7 @@ vi.mock("@formbricks/database", () => ({
       findFirst: mockPrismaOrganizationFindFirst,
     },
     response: {
+      findFirst: mockPrismaResponseFindFirst,
       findUnique: mockPrismaResponseFindUnique,
     },
     survey: {
@@ -103,7 +125,9 @@ vi.mock(import("@/lib/constants"), async (importOriginal) => {
 
   return {
     ...actual,
-    POSTHOG_KEY: undefined,
+    get POSTHOG_KEY() {
+      return posthog.key;
+    },
   };
 });
 
@@ -145,6 +169,7 @@ vi.mock("@/modules/ee/billing/lib/metering", () => ({
 
 vi.mock("@/modules/email", () => ({
   sendResponseFinishedEmail: mockSendResponseFinishedEmail,
+  withPooledSmtpTransport: smtpPool.withPooledSmtpTransport,
 }));
 
 vi.mock("@/modules/survey/follow-ups/lib/follow-ups", () => ({
@@ -215,6 +240,8 @@ const organization = {
   id: "org_123",
 };
 
+const teamEmailLogo = { logoUrl: "https://cdn.example.com/kit-logo.png", hideLogo: false };
+
 const survey = {
   visibility: "workspace",
   visibilityVersion: 0,
@@ -245,8 +272,10 @@ describe("processResponsePipelineJob", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     online.enabled = true;
+    posthog.key = undefined;
     mockFilterAuthorizedUserIds.mockImplementation(async (ids: string[]) => new Set(ids));
     mockPrismaOrganizationFindFirst.mockResolvedValue(organization);
+    emailLogo.get.mockResolvedValue(teamEmailLogo);
     mockPrismaSurveyFindUnique.mockResolvedValue(survey);
     mockGetIntegrations.mockResolvedValue([]);
     mockPrismaWebhookFindMany.mockResolvedValue([]);
@@ -264,6 +293,7 @@ describe("processResponsePipelineJob", () => {
     mockSendTelemetryEvents.mockResolvedValue(undefined);
     mockPrismaSurveyUpdate.mockResolvedValue(undefined);
     mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
+    mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
     mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
   });
 
@@ -406,6 +436,7 @@ describe("processResponsePipelineJob", () => {
           updatedAt: survey.updatedAt,
           questionCodes: {},
         },
+        inviteId: null,
       },
       { jobId: "whd-job_123-webhook_123" }
     );
@@ -416,6 +447,19 @@ describe("processResponsePipelineJob", () => {
     });
     expect(mockSendTelemetryEvents).toHaveBeenCalledTimes(1);
     expect(mockHandleIntegrations).not.toHaveBeenCalled();
+  });
+
+  test("reads a responseCreated job's PostHog milestone count from the counter, not a response COUNT (ENG-7959)", async () => {
+    posthog.key = "phc_test";
+    posthog.count.mockResolvedValue(10);
+
+    await expect(processResponsePipelineJob(baseData, baseContext)).resolves.toBeUndefined();
+
+    expect(posthog.count).toHaveBeenCalledWith("survey_123");
+    expect(mockGetResponseCountBySurveyId).not.toHaveBeenCalled();
+    expect(mockCaptureSurveyResponsePostHogEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ surveyId: "survey_123", responseCount: 10 })
+    );
   });
 
   test("hands the delivery job the Question ID to question code map of the survey's coded questions", async () => {
@@ -453,7 +497,7 @@ describe("processResponsePipelineJob", () => {
       ],
     };
     const booking = { status: "booked", startTime: "2026-11-05T10:00:00.000Z" };
-    const bookingsSelect = { where: { id: "response_123" }, select: { calBookings: true } };
+    const bookingsSelect = { where: { id: "response_123" }, select: { inviteId: true, calBookings: true } };
 
     test("reads the stored bookings of a survey with a Cal element and hands them to the delivery job", async () => {
       mockPrismaSurveyFindUnique.mockResolvedValue(calSurvey);
@@ -476,7 +520,7 @@ describe("processResponsePipelineJob", () => {
       expect(mockEnqueueWebhookDeliveryJob.mock.calls[0][0]).not.toHaveProperty("calBookings");
     });
 
-    test("does not query for a survey without a Cal element", async () => {
+    test("does not read bookings for a survey without a Cal element", async () => {
       mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
 
       await processResponsePipelineJob(baseData, baseContext);
@@ -486,14 +530,48 @@ describe("processResponsePipelineJob", () => {
     });
   });
 
+  // ADR 0079: the column is omitted from every read by default, so it is read here, from the row.
+  describe("the survey invite for the delivery job", () => {
+    const inviteSelect = { where: { id: "response_123" }, select: { inviteId: true } };
+
+    test("reads the response's invite and hands it to the delivery job", async () => {
+      mockPrismaResponseFindUnique.mockResolvedValue({ inviteId: "invite_123" });
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+
+      await processResponsePipelineJob(baseData, baseContext);
+
+      expect(mockPrismaResponseFindUnique).toHaveBeenCalledWith(inviteSelect);
+      expect(mockEnqueueWebhookDeliveryJob.mock.calls[0][0].inviteId).toBe("invite_123");
+    });
+
+    test("hands over null for a response without an invite", async () => {
+      mockPrismaResponseFindUnique.mockResolvedValue({ inviteId: null });
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+
+      await processResponsePipelineJob(baseData, baseContext);
+
+      expect(mockEnqueueWebhookDeliveryJob.mock.calls[0][0].inviteId).toBeNull();
+    });
+
+    test("does not read the row when no webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([]);
+
+      await processResponsePipelineJob(baseData, baseContext);
+
+      expect(mockPrismaResponseFindUnique).not.toHaveBeenCalledWith(inviteSelect);
+    });
+  });
+
   test("derives a stable webhook id from the pipeline job across retry attempts", async () => {
     mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
 
     await expect(processResponsePipelineJob(baseData, baseContext)).resolves.toBeUndefined();
     await expect(processResponsePipelineJob(baseData, finalAttemptContext)).resolves.toBeUndefined();
 
-    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([payload]) => payload.webhookMessageId);
-    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]) => options.jobId);
+    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(
+      ([payload]): unknown => payload.webhookMessageId
+    );
+    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]): unknown => options.jobId);
 
     // The exact pre-fan-out derivation, pinned: receivers dedupe on it.
     expect(messageIds).toEqual([
@@ -514,8 +592,10 @@ describe("processResponsePipelineJob", () => {
     await expect(processResponsePipelineJob(baseData, baseContext)).resolves.toBeUndefined();
 
     expect(mockEnqueueWebhookDeliveryJob).toHaveBeenCalledTimes(3);
-    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]) => options.jobId);
-    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([payload]) => payload.webhookMessageId);
+    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]): unknown => options.jobId);
+    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(
+      ([payload]): unknown => payload.webhookMessageId
+    );
     expect(jobIds).toEqual(["whd-job_123-webhook_a", "whd-job_123-webhook_b", "whd-job_123-webhook_c"]);
     expect(new Set(messageIds).size).toBe(3);
   });
@@ -569,7 +649,9 @@ describe("processResponsePipelineJob", () => {
       }
     );
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
-    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toBe("owner@example.com");
+    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ email: "owner@example.com" })
+    );
   });
 
   test("processes responseFinished jobs and preserves legacy side effects", async () => {
@@ -669,16 +751,23 @@ describe("processResponsePipelineJob", () => {
         ],
       },
     });
-    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith("response_123", "de-DE");
+    // ENG-7960: the job's own response, survey and organization, so follow-ups read none of them again.
+    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith({
+      response: baseData.response,
+      survey: expect.objectContaining({ id: "survey_123", followUps: [{ id: "followup_123" }] }),
+      organizationId: "org_123",
+      locale: "de-DE",
+    });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledWith(
-      "owner@example.com",
-      "en-US",
+      expect.objectContaining({ email: "owner@example.com", locale: "en-US" }),
       "workspace_123",
+      { id: "org_123", logo: teamEmailLogo },
       expect.objectContaining({ id: "survey_123" }),
       baseData.response,
       // The notification email deliberately reports the *total* response count, not the
       // completed-only count the response limit uses.
-      7
+      7,
+      smtpPool.transport
     );
     expect(mockPrismaSurveyUpdate).toHaveBeenCalledWith({
       data: {
@@ -870,7 +959,8 @@ describe("processResponsePipelineJob", () => {
     ).resolves.toBeUndefined();
 
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: expect.any(Error) }),
+      // Name and frames only: a send failure's message can carry the recipient's address.
+      expect.objectContaining({ err: expect.objectContaining({ errName: "Error" }) }),
       "Response pipeline notification email failed"
     );
     expect(JSON.stringify(mockLoggerError.mock.calls)).not.toContain("owner@example.com");
@@ -901,6 +991,93 @@ describe("processResponsePipelineJob", () => {
     );
   });
 
+  // ENG-7964: N alert recipients share the organization and email logo the job resolved once.
+  test("resolves the organization and email logo once for every alert email", async () => {
+    mockPrismaUserFindMany.mockResolvedValue([
+      { id: "a", email: "a@example.com", locale: "en-US" },
+      { id: "b", email: "b@example.com", locale: "en-US" },
+      { id: "c", email: "c@example.com", locale: "en-US" },
+    ]);
+
+    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+
+    expect(mockPrismaOrganizationFindFirst).toHaveBeenCalledOnce();
+    expect(emailLogo.get).toHaveBeenCalledExactlyOnceWith("org_123");
+    expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3);
+    for (const call of mockSendResponseFinishedEmail.mock.calls) {
+      expect(call.slice(1, 3)).toEqual(["workspace_123", { id: "org_123", logo: teamEmailLogo }]);
+    }
+  });
+
+  // ENG-7965: one pooled SMTP transport per job, not one connection per alert email.
+  test("sends every alert email through one pooled SMTP transport and closes it after the step", async () => {
+    mockPrismaUserFindMany.mockResolvedValue([
+      { id: "a", email: "a@example.com", locale: "en-US" },
+      { id: "b", email: "b@example.com", locale: "en-US" },
+      { id: "c", email: "c@example.com", locale: "en-US" },
+    ]);
+    // Holds the last send open, so the test can see the pool is still open while a send is pending.
+    let finishLastSend: () => void = () => {};
+    const lastSend = new Promise<void>((resolve) => {
+      finishLastSend = resolve;
+    });
+    mockSendResponseFinishedEmail
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(lastSend);
+
+    const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+    await vi.waitFor(() => expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3));
+    expect(smtpPool.close).not.toHaveBeenCalled();
+    finishLastSend();
+    await job;
+
+    expect(smtpPool.withPooledSmtpTransport).toHaveBeenCalledOnce();
+    expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3);
+    for (const call of mockSendResponseFinishedEmail.mock.calls) {
+      expect(call.at(-1)).toBe(smtpPool.transport);
+    }
+    expect(smtpPool.close).toHaveBeenCalledOnce();
+  });
+
+  test("does not load the email logo when nobody subscribes to alerts", async () => {
+    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+
+    expect(emailLogo.get).not.toHaveBeenCalled();
+    expect(smtpPool.withPooledSmtpTransport).not.toHaveBeenCalled();
+    expect(mockSendResponseFinishedEmail).not.toHaveBeenCalled();
+  });
+
+  test("skips the alert emails without failing the job when the email logo cannot be loaded", async () => {
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    emailLogo.get.mockRejectedValue(new Error("db down"));
+
+    await expect(
+      processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext)
+    ).resolves.toBeUndefined();
+
+    expect(mockSendResponseFinishedEmail).not.toHaveBeenCalled();
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ notificationRecipientCount: 1 }),
+      "Response pipeline notification emails skipped because the email logo could not be loaded"
+    );
+    // The rest of the responseFinished side effects still run after the skipped alerts.
+    expect(mockEnqueueResponseCompletedWorkflowRuns).toHaveBeenCalledOnce();
+  });
+
+  test("retries the job when the email logo lookup hits database pool exhaustion", async () => {
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    emailLogo.get.mockRejectedValue(
+      new Error("Timed out fetching a new connection from the connection pool")
+    );
+
+    await expect(
+      processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext)
+    ).rejects.toThrow("Timed out fetching a new connection from the connection pool");
+
+    expect(mockSendResponseFinishedEmail).not.toHaveBeenCalled();
+  });
+
   test("excludes unauthorized billing subscribers even from workspace-visible response alerts", async () => {
     mockPrismaUserFindMany.mockResolvedValue([
       { id: "member", email: "member@example.com", locale: "en-US" },
@@ -913,7 +1090,9 @@ describe("processResponsePipelineJob", () => {
       type: "survey",
     });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledOnce();
-    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toBe("member@example.com");
+    expect(mockSendResponseFinishedEmail.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ email: "member@example.com" })
+    );
   });
 
   test("continues side effects after a permanently rejected inline webhook", async () => {
@@ -1009,6 +1188,22 @@ describe("processResponsePipelineJob", () => {
     );
   });
 
+  test("sends no follow-ups for a response deleted after the job was queued", async () => {
+    mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+    mockPrismaResponseFindFirst.mockResolvedValue(null);
+
+    await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+
+    // Scoped to the job's survey, so a response id from another survey or workspace never matches.
+    expect(mockPrismaResponseFindFirst).toHaveBeenCalledWith({
+      where: { id: "response_123", surveyId: "survey_123" },
+      select: { id: true },
+    });
+    expect(mockSendFollowUpsForResponse).not.toHaveBeenCalled();
+    // Only follow-ups read the row again; the other finished-response work still runs.
+    expect(mockEnqueueResponseCompletedWorkflowRuns).toHaveBeenCalledTimes(1);
+  });
+
   test("continues responseFinished side effects when the fan-out fails on the final attempt", async () => {
     const enqueueError = new Error("redis unavailable");
     mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "slack" }]);
@@ -1037,7 +1232,13 @@ describe("processResponsePipelineJob", () => {
     ).resolves.toBeUndefined();
 
     expect(mockHandleIntegrations).toHaveBeenCalledTimes(1);
-    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith("response_123", undefined);
+    // ENG-7960: the job's own response, survey and organization, so follow-ups read none of them again.
+    expect(mockSendFollowUpsForResponse).toHaveBeenCalledWith({
+      response: baseData.response,
+      survey: expect.objectContaining({ id: "survey_123", followUps: [{ id: "followup_123" }] }),
+      organizationId: "org_123",
+      locale: undefined,
+    });
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
     expect(mockPrismaSurveyUpdate).toHaveBeenCalledTimes(1);
     expect(mockLoggerError).toHaveBeenCalledWith(
@@ -1227,6 +1428,103 @@ describe("processResponsePipelineJob", () => {
 
     expect(mockSendTelemetryEvents).toHaveBeenCalledTimes(1);
   });
+
+  // ENG-7958: every partial save sends a responseUpdated job, and webhook delivery is its only side effect.
+  describe("responseUpdated jobs", () => {
+    const updated = { ...baseData, event: "responseUpdated" as const };
+
+    test("make one webhook query and read no survey or organization when no webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([]);
+
+      await expect(processResponsePipelineJob(updated, baseContext)).resolves.toBeUndefined();
+
+      expect(mockPrismaWebhookFindMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaWebhookFindMany).toHaveBeenCalledWith({
+        where: {
+          OR: [{ surveyIds: { has: "survey_123" } }, { surveyIds: { isEmpty: true } }],
+          workspaceId: "workspace_123",
+          triggers: { has: "responseUpdated" },
+        },
+        select: { id: true },
+      });
+      expect(mockPrismaSurveyFindUnique).not.toHaveBeenCalled();
+      expect(mockPrismaOrganizationFindFirst).not.toHaveBeenCalled();
+      expect(mockEnqueueWebhookDeliveryJob).not.toHaveBeenCalled();
+      expect(mockLoggerError).not.toHaveBeenCalled();
+    });
+
+    test("deliver to a listening webhook and run no created or finished side effects", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+
+      await expect(processResponsePipelineJob(updated, baseContext)).resolves.toBeUndefined();
+
+      expect(mockPrismaSurveyFindUnique).toHaveBeenCalledTimes(1);
+      expect(mockPrismaOrganizationFindFirst).toHaveBeenCalledTimes(1);
+      expect(mockEnqueueWebhookDeliveryJob).toHaveBeenCalledTimes(1);
+      expect(mockEnqueueWebhookDeliveryJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: "responseUpdated",
+          webhookId: "webhook_123",
+          webhookMessageId: expectedWebhookMessageId("job_123", "webhook_123", "responseUpdated"),
+        }),
+        { jobId: "whd-job_123-webhook_123" }
+      );
+      expect(mockRecordResponseCreatedMeterEvent).not.toHaveBeenCalled();
+      expect(mockSendTelemetryEvents).not.toHaveBeenCalled();
+      expect(mockEnqueueResponseCompletedWorkflowRuns).not.toHaveBeenCalled();
+      expect(mockHandleFeedbackSourcePipeline).not.toHaveBeenCalled();
+    });
+
+    test("send nothing from a restricted survey to a listening webhook", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+      mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, visibility: "restricted" });
+
+      await expect(processResponsePipelineJob(updated, baseContext)).resolves.toBeUndefined();
+
+      expect(mockEnqueueWebhookDeliveryJob).not.toHaveBeenCalled();
+    });
+
+    test("still fail fast on a missing survey when a webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+      mockPrismaSurveyFindUnique.mockResolvedValue(null);
+
+      await expect(processResponsePipelineJob(updated, baseContext)).rejects.toThrow(
+        "Survey survey_123 not found"
+      );
+    });
+
+    test("still fail fast on a missing organization when a webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+      mockPrismaOrganizationFindFirst.mockResolvedValue(null);
+
+      await expect(processResponsePipelineJob(updated, baseContext)).rejects.toThrow(
+        "Organization not found for workspace workspace_123"
+      );
+      expect(mockEnqueueWebhookDeliveryJob).not.toHaveBeenCalled();
+    });
+
+    test("still fail fast on a survey from another workspace when a webhook listens", async () => {
+      mockPrismaWebhookFindMany.mockResolvedValue([webhookRow]);
+      mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, workspaceId: "workspace_other" });
+
+      await expect(processResponsePipelineJob(updated, baseContext)).rejects.toThrow(
+        "Survey survey_123 does not belong to workspace workspace_123"
+      );
+      expect(mockEnqueueWebhookDeliveryJob).not.toHaveBeenCalled();
+    });
+  });
+
+  test.each(["responseCreated", "responseFinished"] as const)(
+    "%s jobs still read the survey and organization when no webhook listens",
+    async (event) => {
+      mockPrismaWebhookFindMany.mockResolvedValue([]);
+
+      await expect(processResponsePipelineJob({ ...baseData, event }, baseContext)).resolves.toBeUndefined();
+
+      expect(mockPrismaSurveyFindUnique).toHaveBeenCalledTimes(1);
+      expect(mockPrismaOrganizationFindFirst).toHaveBeenCalledTimes(1);
+    }
+  );
 
   test("fails fast when the workspace organization cannot be found", async () => {
     mockPrismaOrganizationFindFirst.mockResolvedValue(null);

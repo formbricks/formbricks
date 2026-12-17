@@ -18,6 +18,7 @@ import type {
   TWorkflowTriggerType,
   TWorkflowWebhookResource,
 } from "@formbricks/workflows";
+import { buildApiUrl, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { parseV3ApiError } from "@/modules/api/lib/v3-client";
 import type { TWorkflowTestResponsePage } from "./test-run-responses";
 
@@ -185,9 +186,15 @@ export async function getWorkflowWebhook(
   return body.data;
 }
 
+/**
+ * A PATCH body: the fields to write, and optionally the `updatedAt` last read, which makes the write
+ * conditional on the workflow not having changed since (409 otherwise, ENG-3080).
+ */
+export type TWorkflowSavePatch = TPatchWorkflowInput & { updatedAt?: string };
+
 export async function updateWorkflow(
   workflowId: string,
-  payload: TPatchWorkflowInput
+  payload: TWorkflowSavePatch
 ): Promise<TWorkflowResource> {
   const response = await fetch(`/api/v3/workflows/${workflowId}`, {
     method: "PATCH",
@@ -411,6 +418,26 @@ export async function listWorkflowTestResponses({
   return (await response.json()) as TWorkflowTestResponsePage;
 }
 
+/** What a Send email step's Preview renders (ENG-7915): its unsaved subject, body and kit, and its Variables' names. */
+export interface TWorkflowEmailPreviewRequest {
+  subject: string;
+  body: string;
+  brandKitId?: string;
+  labels: { id: string; label: string }[];
+}
+
+/** A Send email step's email rendered on the server in its kit, with placeholders for its Variables. */
+export const fetchWorkflowEmailPreview = (
+  workflowId: string,
+  input: TWorkflowEmailPreviewRequest,
+  signal?: AbortSignal
+): Promise<{ subject: string; html: string }> =>
+  sendApiRequest(buildApiUrl(`/api/internal/workflows/${workflowId}/email-previews`), {
+    method: "POST",
+    body: input,
+    signal,
+  });
+
 /** The definition of the workflow's latest enabled version, or null if it was never enabled. */
 export async function getPublishedWorkflowVersion(
   workflowId: string,
@@ -461,6 +488,18 @@ export async function setWorkflowSample(
     signal: AbortSignal.timeout(MUTATION_TIMEOUT_MS),
   });
   return readDataResponse<TWorkflowSampleResource>(response);
+}
+
+/** Reset payload: removes the Webhook trigger's expected payload and last call, so it waits for a new call. */
+export async function resetWorkflowSample(workflowId: string): Promise<void> {
+  const response = await fetch(`/api/internal/workflows/${workflowId}/webhook-sample`, {
+    method: "DELETE",
+    cache: "no-store",
+    signal: AbortSignal.timeout(MUTATION_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw await parseV3ApiError(response);
+  }
 }
 
 /** Sets an HTTP request step's expected response body (ADR 0054): the body its API answers with. */

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { prisma } from "@formbricks/database";
 import type { IdentityProvider } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
@@ -10,7 +11,10 @@ import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import { finalizeSuccessfulSignIn } from "@/modules/auth/lib/sign-in-tracking";
 import { buildVerificationRequestedPath } from "@/modules/auth/lib/verification-links";
 import { sendVerificationEmail } from "@/modules/email";
+import { sendSsoIdentityLinkedEmail } from "@/modules/email/lib/account-security-emails";
 import { TSsoAccountLinkInput, TSsoLookupUser, syncSsoIdentityForUser } from "./account-linking";
+import { getSsoProviderDisplayName, getSsoProviderDisplayNameFromId } from "./provider-display-name";
+import type { TSsoIdentityProvider } from "./provider-normalization";
 import { getSsoRecoveryLogger, queueSsoRecoveryAuditEvent } from "./recovery-audit";
 import {
   type TSsoRecoveryAccess,
@@ -30,6 +34,36 @@ import {
   settleReclaimedCredentials,
 } from "./recovery-reclaim";
 
+/**
+ * Tell the account holder that a recovery linked a provider to their account (ENG-7420). After commit and
+ * best-effort, like `notifyRemovedFactors`: the link has landed, and a mailer failure must not turn a
+ * completed recovery into a failed sign-in. Logged by user id only.
+ */
+const notifyIdentityLinked = async (
+  user: Pick<TSsoLookupUser, "id" | "email" | "locale">,
+  provider: TSsoIdentityProvider
+): Promise<void> => {
+  try {
+    const sent = await sendSsoIdentityLinkedEmail({
+      email: user.email,
+      locale: user.locale,
+      providerName: getSsoProviderDisplayName(provider),
+    });
+    // `sendEmail` reports an unconfigured mailer by returning false, not by throwing.
+    if (!sent) {
+      logger.error(
+        { userId: user.id, provider },
+        "SSO recovery linked a sign-in but the notice was not sent"
+      );
+    }
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId: user.id, provider },
+      "Failed to notify the user that SSO recovery linked a sign-in"
+    );
+  }
+};
+
 export const startSsoRecovery = async ({
   existingUser,
   provider,
@@ -42,6 +76,13 @@ export const startSsoRecovery = async ({
   callbackUrl: string;
 }): Promise<string> => {
   const originalCallbackUrl = resolveRecoveryCallbackUrl(callbackUrl);
+  // The step a failed start stopped at, which is what the audit records: never the error's message, since
+  // a mailer error's can carry the recipient address or the SMTP response. The caller still gets the error.
+  // `intent_creation_failed` covers storing the intent and building its completion link;
+  // `verification_email_failed` the mail; `verification_link_failed` the "check your inbox" page link the
+  // sign-in is sent to, after the mail went out.
+  let failureReason: "intent_creation_failed" | "verification_email_failed" | "verification_link_failed" =
+    "intent_creation_failed";
 
   try {
     const stateId = await createSsoRecoveryIntent({
@@ -53,14 +94,20 @@ export const startSsoRecovery = async ({
     });
     const completionUrl = createSsoRecoveryCompletionUrl(stateId);
 
-    await sendVerificationEmail({
+    failureReason = "verification_email_failed";
+    const sent = await sendVerificationEmail({
       id: existingUser.id,
       email: existingUser.email,
       locale: existingUser.locale,
       callbackUrl: completionUrl,
       purpose: "sso_recovery",
       ssoRecoveryStateId: stateId,
+      ssoRecoveryProviderName: getSsoProviderDisplayNameFromId(provider),
     });
+    // `sendEmail` reports an unconfigured mailer by returning false: no link went out, so the user must not
+    // be sent to wait for one.
+    if (!sent) throw new Error("The SSO recovery email was not sent");
+    failureReason = "verification_link_failed";
 
     getSsoRecoveryLogger("sso_recovery_started").info(
       {
@@ -101,7 +148,7 @@ export const startSsoRecovery = async ({
       email: existingUser.email,
       provider,
       callbackUrl: originalCallbackUrl,
-      failureReason: error instanceof Error ? error.message : "unknown_error",
+      failureReason,
     });
     throw error;
   }
@@ -134,12 +181,16 @@ export const completeSsoRecovery = async ({
     throw new SsoRecoveryError("intent_unusable");
   }
 
-  // Kept when the link committed but the intent could not be spent: released, it would let a later
-  // Cancel claim the still-live intent and record a cancellation for an identity that is linked.
+  // Kept when the link committed but the intent could not be spent, so no Cancel claims the still-live
+  // intent straight away. It lapses at its TTL while the intent may not; from then on `cancelSsoRecovery`
+  // finds the identity linked and records no cancellation.
   let keepClaim = false;
   let reclaimed: Awaited<ReturnType<typeof reclaimUnverifiedLocalAuthIfNeeded>>;
+  // Whether this completion linked the identity. A replay of a recovery whose intent could not be spent
+  // finds it linked already, and must not tell the account holder about it a second time.
+  let identityAdded: boolean;
   try {
-    reclaimed = await prisma.$transaction(
+    ({ reclaimed, identityAdded } = await prisma.$transaction(
       async (tx) => {
         // The address was checked against the intent before the claim; check it again here, holding the
         // user row, so an email change cannot commit between that check and the link. FOR UPDATE makes a
@@ -167,18 +218,18 @@ export const completeSsoRecovery = async ({
           providerAccountId: intent.providerAccountId,
         };
 
-        await syncSsoIdentityForUser({
+        const added = await syncSsoIdentityForUser({
           userId: user.id,
           provider,
           account: recoveryAccount,
           tx,
         });
 
-        return outcome;
+        return { reclaimed: outcome, identityAdded: added };
       },
       // It may end the user's MCP grants, whose rows a reconciling pass can hold: the Revoke timeout.
       { timeout: MCP_GRANT_REVOKE_TRANSACTION_TIMEOUT_MS }
-    );
+    ));
 
     // Single use, applied at the only point where it is safe to: the link has committed, so the intent
     // has done its job and a replay would only redo work. Not on read — see the note above the read.
@@ -186,7 +237,8 @@ export const completeSsoRecovery = async ({
     // a completed recovery into a failure. The record expires on its own.
     keepClaim = !(await consumeSsoRecoveryIntent(stateId));
   } finally {
-    // After a rollback this frees the recovery for a retry; after a link the intent is already gone.
+    // After a rollback this frees the recovery for a retry. After a link it runs only once the intent was
+    // spent; one that could not be spent stays live until it expires, behind the kept claim.
     if (!keepClaim) await claim.release();
   }
 
@@ -201,7 +253,12 @@ export const completeSsoRecovery = async ({
   // reason the strip must not be undone by a revocation failure — it has already committed.
   const sessionsRevoked = reclaimed ? await settleReclaimedCredentials(reclaimed, user.id, sessionToken) : 0;
 
-  await notifyRemovedFactors(user, reclaimed);
+  // One mail per recovery: the factors-removed mail when the recovery stripped credentials (it already
+  // says a single sign-on sign-in happened), otherwise a notice that a sign-in method was added (ENG-7420),
+  // only when this completion added it.
+  const factorsRemovedMailDue = await notifyRemovedFactors(user, reclaimed);
+  // After the response: the link has committed, and a slow mail server must not hold the redirect.
+  if (!factorsRemovedMailDue && identityAdded) after(() => notifyIdentityLinked(user, provider));
 
   try {
     await finalizeSuccessfulSignIn({

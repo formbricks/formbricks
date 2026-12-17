@@ -17,6 +17,8 @@ export type TMatchableOption = {
   id: string;
   code?: string;
   label: Readonly<Record<string, string>>;
+  /** ADR 0069: texts the option had before an editor changed them on the published survey. */
+  earlierLabels?: Readonly<Record<string, readonly string[]>>;
 };
 
 export type TOptionResolution<TOption extends TMatchableOption> =
@@ -51,14 +53,17 @@ export const resolveAnswerOption = <TOption extends TMatchableOption>({
   const other = choices.find((choice) => choice.id === OTHER_OPTION_ID);
   const candidates = choices.filter((choice) => choice.id !== OTHER_OPTION_ID);
 
-  const inLanguage = candidates.filter((choice) => {
-    const label = choice.label[language];
-    return label !== undefined && normalize(label) === target && target !== "";
-  });
-  const matches =
-    inLanguage.length > 0
-      ? inLanguage
-      : candidates.filter((choice) => target !== "" && labelsOf(choice).includes(target));
+  // ADR 0069: current text in the response language, then an earlier text in it, then a current text in
+  // any language, then an earlier text in any language. The first step that matches anything decides.
+  const textsIn = (texts: readonly string[] | undefined) =>
+    target !== "" && (texts ?? []).some((label) => normalize(label) === target);
+  const steps: ((choice: TOption) => boolean)[] = [
+    (choice) => textsIn(choice.label[language] === undefined ? [] : [choice.label[language]]),
+    (choice) => textsIn(choice.earlierLabels?.[language]),
+    (choice) => target !== "" && labelsOf(choice).includes(target),
+    (choice) => textsIn(Object.values(choice.earlierLabels ?? {}).flat()),
+  ];
+  const matches = steps.map((step) => candidates.filter(step)).find((found) => found.length > 0) ?? [];
 
   if (matches.length === 1) return { status: "matched", choice: matches[0] };
   if (matches.length > 1) return { status: "unmapped", reason: "ambiguous" };

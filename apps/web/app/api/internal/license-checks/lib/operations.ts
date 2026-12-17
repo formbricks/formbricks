@@ -9,14 +9,15 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { cache } from "@/lib/cache";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { checkDevelopmentLicense } from "@/modules/ee/license-check/lib/development-license";
 import {
   FAILED_FETCH_TTL_MS,
   FETCH_LICENSE_TTL_MS,
-  LicenseApiError,
   clearLicenseCache,
   computeFreshLicenseState,
   fetchLicenseFresh,
   getCacheKeys,
+  handleLicenseRejection,
 } from "@/modules/ee/license-check/lib/license";
 import { assertCanRecheckLicense } from "@/modules/ee/license-check/lib/recheck-authorization";
 import type { TLicenseCheckResource } from "../schemas";
@@ -60,6 +61,12 @@ export async function recheckLicenseOperation({
     throw error;
   }
 
+  const development = checkDevelopmentLicense({ fresh: true });
+  if (development) {
+    const { active, status } = await development;
+    return successResponse<TLicenseCheckResource>({ active, status }, { requestId });
+  }
+
   // Clears the main license cache but keeps the previous result for the grace period, so a license
   // server that is briefly unreachable doesn't downgrade the instance on the spot.
   await clearLicenseCache();
@@ -68,12 +75,11 @@ export async function recheckLicenseOperation({
   try {
     freshLicense = await fetchLicenseFresh();
   } catch (error) {
-    // 400 = invalid license key, 403 = license bound to another instance: answers, not failures.
-    if (error instanceof LicenseApiError && (error.status === 400 || error.status === 403)) {
-      return successResponse<TLicenseCheckResource>(
-        { active: false, status: error.status === 400 ? "invalid_license" : "instance_mismatch" },
-        { requestId }
-      );
+    // 400 = invalid license key, 403 = license bound to another instance: answers, not failures. Recorded
+    // like the regular check's, so a later unreachable check still reports the refusal.
+    const refusal = await handleLicenseRejection(error);
+    if (refusal) {
+      return successResponse<TLicenseCheckResource>({ active: false, status: refusal }, { requestId });
     }
     throw error;
   }

@@ -1,0 +1,24 @@
+description: >-
+  Forbidden — the caller may not manage this organization's brand kits (`code: forbidden`): not an
+  organization owner or manager, or an API key without Access Control read (reads) or write (writes).
+  Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new
+  favicon or link preview image without a plan that can remove branding answers
+  `brand_kit_images_plan_required`; adding or editing custom CSS without the Scale plan on Formbricks
+  Cloud answers `custom_css_plan_required`.
+headers:
+  X-Request-Id:
+    required: true
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    required: true
+    schema:
+      type: string
+      enum:
+        - private, no-store
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml

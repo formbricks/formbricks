@@ -14,7 +14,7 @@ import type { TWorkflowRunListFilters } from "./api-client";
 
 /**
  * The Runs tables on the shared toolbar, as the Workflows list has it: Status (and, across workflows,
- * Trigger) as filters, and "Hide test runs" in the gear like "Show archived". Pure, so it is tested here.
+ * Trigger) as filters, and which list shows: Runs or Test runs. Pure, so it is tested here.
  */
 
 export const SHOW_TEST_RUNS_PROPERTY = "testRuns";
@@ -56,20 +56,20 @@ export const getRunFilterProperties = (t: TFunction, { withTrigger }: { withTrig
   }
   properties.push({
     id: SHOW_TEST_RUNS_PROPERTY,
-    label: t("workspace.workflows.show_test_runs"),
+    label: t("workspace.workflows.runs_filter_test_runs"),
     valueType: "enum",
     hidden: true,
-    options: [{ value: "true", label: t("workspace.workflows.show_test_runs") }],
+    options: [{ value: "true", label: t("workspace.workflows.runs_filter_test_runs") }],
   });
   return properties;
 };
 
+/** Which list the table shows: Runs (the default) or Test runs, as on a workflow's Runs view. */
 export const isShowingTestRuns = (filters: readonly TTableFilter[]) =>
   isHiddenToggleOn(filters, SHOW_TEST_RUNS_PROPERTY);
 
-/** Test runs are hidden by default: the gear's "Hide test runs" is on until switched off. */
-export const setHideTestRuns = (filters: readonly TTableFilter[], hide: boolean): TTableFilter[] =>
-  setHiddenToggle(filters, SHOW_TEST_RUNS_PROPERTY, !hide);
+export const setShowTestRuns = (filters: readonly TTableFilter[], showTestRuns: boolean): TTableFilter[] =>
+  setHiddenToggle(filters, SHOW_TEST_RUNS_PROPERTY, showTestRuns);
 
 /**
  * The API filters for the toolbar's filters, or null when they exclude every status or trigger and
@@ -86,6 +86,6 @@ export const toRunListFilters = (
     ...base,
     ...(statusIn ? { statusIn } : {}),
     ...(triggerTypeIn ? { triggerTypeIn } : {}),
-    ...(isShowingTestRuns(filters) ? {} : { isDryRun: false }),
+    isDryRun: isShowingTestRuns(filters),
   };
 };

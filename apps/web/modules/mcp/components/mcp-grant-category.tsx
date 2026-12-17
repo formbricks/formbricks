@@ -17,6 +17,7 @@ import {
   getMcpCategoryLabel,
   getMcpDependencyHint,
   getMcpPermissionLabel,
+  getMcpPermissionNote,
 } from "@/modules/mcp/grant-editor-labels";
 import { McpGrantLevelToggle } from "./mcp-grant-level-toggle";
 
@@ -85,6 +86,7 @@ export const McpGrantCategory = ({
         {category.permissions.map((permission) => {
           const permissionLabel = getMcpPermissionLabel(permission, t);
           const hints = getMcpDependencyHints(permission, permissions, { isDashboardViewer });
+          const note = getMcpPermissionNote(permission, t);
           return (
             <li
               key={permission}
@@ -98,6 +100,7 @@ export const McpGrantCategory = ({
                     {getMcpDependencyHint(requirement, t)}
                   </p>
                 ))}
+                {note && <p className="mt-0.5 text-xs text-slate-500">{note}</p>}
               </div>
               <McpGrantLevelToggle
                 id={`${categoryId}-${permission}`}

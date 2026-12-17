@@ -12,7 +12,7 @@ const t = ((key: string) => {
 describe("describeDeletionWarning", () => {
   test("a question a rule uses keeps the logic title and text", () => {
     expect(describeDeletionWarning("logic", t)).toEqual({
-      title: "Logic Inconsistency",
+      title: "Logic inconsistency",
       body: "Elements from this block are used in a logic rule, are you sure you want to delete it?",
     });
   });
@@ -24,14 +24,14 @@ describe("describeDeletionWarning", () => {
     });
   });
 
-  test("a question whose options another question copies says so in the title", () => {
+  test("a question another question carries options forward from says so in the title", () => {
     expect(describeDeletionWarning("copiedOptions", t)).toEqual({
-      title: "Options copied by another question",
-      body: "Another question copies its options from this one. Are you sure you want to delete it?",
+      title: "Options carried forward by another question",
+      body: "Another question carries forward options from this one. Are you sure you want to delete it?",
     });
   });
 
   test("without a known use it falls back to the logic warning", () => {
-    expect(describeDeletionWarning(undefined, t).title).toBe("Logic Inconsistency");
+    expect(describeDeletionWarning(undefined, t).title).toBe("Logic inconsistency");
   });
 });

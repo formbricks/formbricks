@@ -10,10 +10,10 @@ import {
   listMidSurveyReservedEntries,
   listShadowingNames,
 } from "@formbricks/types/embedded-data-resolver";
-import { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurveyBlockLogic, TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
-import { getOptionsCopiedFrom } from "@formbricks/types/surveys/copied-options";
+import { NONE_OPTION_ID, OTHER_OPTION_ID } from "@formbricks/types/surveys/codes";
+import { getOptionsCopiedFrom, isPickedInSourceShowIf } from "@formbricks/types/surveys/copied-options";
 import {
   TSurveyElement,
   TSurveyElementTypeEnum,
@@ -22,8 +22,6 @@ import {
 import { expressionReferences } from "@formbricks/types/surveys/expressions";
 import {
   TConditionGroup,
-  TLeftOperand,
-  TRightOperand,
   TSingleCondition,
   TSurveyLogicConditionsOperator,
 } from "@formbricks/types/surveys/logic";
@@ -32,13 +30,8 @@ import {
   resolveMatrixColumnValue,
   resolveMatrixRowIndex,
 } from "@formbricks/types/surveys/matrix-conditions";
-import { getOptionLists } from "@formbricks/types/surveys/show-if";
-import {
-  TSurvey,
-  TSurveyEndings,
-  TSurveyVariable,
-  TSurveyWelcomeCard,
-} from "@formbricks/types/surveys/types";
+import { isPreselectableElement } from "@formbricks/types/surveys/preselect-answer";
+import { TSurvey, TSurveyVariable } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { isConditionGroup } from "@/lib/surveyLogic/utils";
@@ -63,6 +56,21 @@ import {
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { formatCodedLabel } from "@/modules/survey/lib/element-code-label";
 import { type TElement, getElementTypes, getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
+import {
+  START_LOGIC_USE_INDEX,
+  type TUse,
+  findElementIndexByBlockLogic,
+  findElementIndexByShowIf,
+  findHiddenFieldUse,
+  findVariableUse,
+  firstUse,
+  indexOfUse,
+  isUsedInLeftOperand,
+  isUsedInRightOperand,
+  isUsedInStartLogic,
+  startLogicUse,
+  usageAt,
+} from "@/modules/survey/lib/field-use";
 import { TConditionValueProps } from "@/modules/ui/components/conditions-editor/types";
 import { TComboboxGroupedOption, TComboboxOption } from "@/modules/ui/components/input-combo-box";
 import { TLogicRuleOption, getLogicRules } from "./logic-rule-engine";
@@ -489,7 +497,7 @@ export const getElementOperatorOptions = (
 ): TComboboxOption[] => {
   let options: TLogicRuleOption;
 
-  if (element.type === "openText") {
+  if (element.type === TSurveyElementTypeEnum.OpenText) {
     const inputType = element.inputType === "number" ? "number" : "text";
     options = getLogicRules(t).element[`openText.${inputType}`].options;
   } else if (element.type === TSurveyElementTypeEnum.Matrix && condition) {
@@ -620,12 +628,12 @@ export const getConditionOperatorOptions = (
   } else if (condition.leftOperand.type === "element") {
     // Derive elements from blocks
     const elements = getElementsFromBlocks(localSurvey.blocks);
-    const element = elements.find((element) => {
+    const element = elements.find((candidateElement) => {
       let leftOperandElementId = condition.leftOperand.value;
-      if (element.type === TSurveyElementTypeEnum.Matrix) {
+      if (candidateElement.type === TSurveyElementTypeEnum.Matrix) {
         leftOperandElementId = condition.leftOperand.value.split(".")[0];
       }
-      return element.id === leftOperandElementId;
+      return candidateElement.id === leftOperandElementId;
     });
 
     if (!element) return [];
@@ -682,6 +690,31 @@ const getBooleanValueProps = (
 });
 
 /**
+ * The three branches below that offer only a fixed list of choices, and nothing else.
+ *
+ * They differ solely in how the list is built, so the shared shape lives here rather than being
+ * written out three times: no free-text input, no Embedded Data, every option static.
+ *
+ * A Hidden option (ENG-7035) stays in the list, at its place and under its own label, so a condition
+ * saved before it was hidden still shows its value; a "Hidden" badge says no respondent can pick it.
+ * Only `meta.type` is copied onto the stored operand, so the badge never reaches the condition.
+ */
+const toStaticChoiceProps = (
+  t: TFunction,
+  choices: { label: string; value: string | number; imgSrc?: string; hidden?: boolean }[]
+): TConditionValueProps => ({
+  show: true,
+  showInput: false,
+  options: toOperandGroups(t, {
+    choices: choices.map(({ hidden, ...choice }): TComboboxOption => {
+      const meta: Record<string, string> = { type: "static" };
+      if (hidden) meta.badge = t("common.hidden");
+      return { ...choice, meta };
+    }),
+  }),
+});
+
+/**
  * The right-hand side for a condition whose left operand is a survey element.
  *
  * Its own function because it is a six-way dispatch on the element's type, and leaving it inline
@@ -689,23 +722,6 @@ const getBooleanValueProps = (
  * from the caller arrives in `ctx` — the element list is already narrowed to the blocks in scope
  * and to elements other than the one being compared.
  */
-/**
- * The three branches below that offer only a fixed list of choices, and nothing else.
- *
- * They differ solely in how the list is built, so the shared shape lives here rather than being
- * written out three times: no free-text input, no Embedded Data, every option static.
- */
-const toStaticChoiceProps = (
-  t: TFunction,
-  choices: { label: string; value: string | number; imgSrc?: string }[]
-): TConditionValueProps => ({
-  show: true,
-  showInput: false,
-  options: toOperandGroups(t, {
-    choices: choices.map((choice) => ({ ...choice, meta: { type: "static" } })),
-  }),
-});
-
 const getElementMatchValueProps = (
   condition: TSingleCondition,
   localSurvey: TSurvey,
@@ -779,6 +795,7 @@ const getElementMatchValueProps = (
           .map((choice) => ({
             label: getLocalizedValue(choice.label, "default"),
             value: choice.id,
+            hidden: choice.hidden,
           }))
       );
     }
@@ -790,6 +807,7 @@ const getElementMatchValueProps = (
           imgSrc: choice.imageUrl,
           label: `${t("common.picture")} ${idx + 1}`,
           value: choice.id,
+          hidden: choice.hidden,
         }))
       );
 
@@ -842,6 +860,7 @@ const getElementMatchValueProps = (
         selectedElement.columns.map((column, colIdx) => ({
           label: getLocalizedValue(column.label, "default"),
           value: colIdx.toString(),
+          hidden: column.hidden,
         }))
       );
 
@@ -969,6 +988,55 @@ export const getMatchValueProps = (
           : [],
     }),
   };
+};
+
+/**
+ * The questions a Pre-select answer action (ENG-7437) may target: single select, multi select and
+ * free text questions in the blocks after the rule's own. Before the first question (`scopeBlockIdx`
+ * -1) that is every block.
+ */
+export const getPreselectTargetOptions = (
+  localSurvey: TSurvey,
+  scopeBlockIdx: number,
+  t: TFunction
+): TComboboxOption[] =>
+  localSurvey.blocks
+    .slice(scopeBlockIdx + 1)
+    .flatMap((block) => block.elements)
+    .filter((element) => isPreselectableElement(element))
+    .map((element) => ({
+      icon: getElementIconMapping(t)[element.type],
+      label: getElementPickerLabel(localSurvey, element, t),
+      value: element.id,
+    }));
+
+/**
+ * The options a select question can open with, labelled in the survey's default language. "Other"
+ * takes the respondent's own text, so it is not offered.
+ */
+export const getPreselectChoiceOptions = (element: TSurveyElement | undefined): TComboboxOption[] => {
+  if (!element || !("choices" in element)) return [];
+  // "Other" takes the respondent's own text, and a hidden (retired) option is never shown.
+  return element.choices
+    .filter((choice) => choice.id !== OTHER_OPTION_ID && !choice.hidden && "label" in choice)
+    .map((choice) => ({
+      label: getTextContent(getLocalizedValue("label" in choice ? choice.label : undefined, "default")),
+      value: choice.id,
+    }));
+};
+
+/**
+ * A multi select's next pre-selected options after a pick in the editor (ENG-7437). "None of these" is
+ * picked alone (`getPreselectAnswerValueIssue` refuses it with others), so picking it clears the
+ * others, and picking another option clears it.
+ */
+export const getNextPreselectChoiceIds = (
+  previous: readonly string[],
+  picked: readonly string[]
+): string[] => {
+  const added = picked.filter((choiceId) => !previous.includes(choiceId));
+  if (added.includes(NONE_OPTION_ID)) return [NONE_OPTION_ID];
+  return added.length > 0 ? picked.filter((choiceId) => choiceId !== NONE_OPTION_ID) : [...picked];
 };
 
 export const getActionTargetOptions = (
@@ -1152,12 +1220,6 @@ export const getActionOperatorOptions = (
   return [];
 };
 
-/**
- * The right-hand side of a `calculate` action. Same grouping as the condition pickers (ENG-1853):
- * Questions, then one Embedded Data group. No auto-captured group — `evaluateLogic` computes these
- * assignments from `responseData` and variables alone, so a reserved value offered here would read
- * as unset every time.
- */
 /** The question types whose answer a Set value step can copy into a field of this type. */
 const getSetValueSourceTypes = (fieldType: "number" | "text" | "date"): TSurveyElementTypeEnum[] => {
   switch (fieldType) {
@@ -1183,6 +1245,12 @@ const getSetValueSourceTypes = (fieldType: "number" | "text" | "date"): TSurveyE
   }
 };
 
+/**
+ * The right-hand side of a `calculate` action. Same grouping as the condition pickers (ENG-1853):
+ * Questions, then one Embedded Data group. The picker offers no auto-captured group yet, although both
+ * logic engines read a one-step reserved operand (ENG-7431): API and MCP clients can send one, and the
+ * editor offers reserved values through the formula form.
+ */
 export const getActionValueOptions = (
   variableId: string,
   localSurvey: TSurvey,
@@ -1244,80 +1312,6 @@ export const getActionValueOptions = (
   });
 };
 
-const isUsedInLeftOperand = (
-  leftOperand: TLeftOperand,
-  type: "element" | "hiddenField" | "variable" | "reserved",
-  id: string
-): boolean => leftOperand.type === type && leftOperand.value === id;
-
-const isUsedInRightOperand = (
-  rightOperand: TRightOperand,
-  type: "element" | "hiddenField" | "variable" | "reserved",
-  id: string
-): boolean => rightOperand.type === type && rightOperand.value === id;
-
-/**
- * The first element whose show-if, or whose block's show-if, matches `isUsedInGroup`, or -1
- * (ENG-6931). The removal guards below fall back to it, so removing a question, an option or a field a
- * show-if depends on is stopped like removing one a rule depends on. `skipElementId` leaves out the
- * element being removed: its own show-if goes with it.
- */
-const findElementIndexByShowIf = (
-  survey: TSurvey,
-  isUsedInGroup: (group: TConditionGroup) => boolean,
-  skipElementId?: string
-): number =>
-  getElementsFromBlocks(survey.blocks).findIndex((element) => {
-    if (element.id === skipElementId) return false;
-    if (element.showIf && isUsedInGroup(element.showIf)) return true;
-    // ENG-6937: an option, matrix row or matrix column show-if depends on things the same way.
-    const usedByOption = getOptionLists(element).some(({ items }) =>
-      items.some((item) => item.showIf && isUsedInGroup(item.showIf))
-    );
-    if (usedByOption) return true;
-    const { block } = findElementLocation(survey, element.id);
-    return Boolean(block?.showIf && isUsedInGroup(block.showIf));
-  });
-
-/**
- * Where something a removal would break is used: in a rule (`logic`), in a show-if (`showIf`), or as
- * the source of another question's copied options (`copiedOptions`), with the first element that uses
- * it. The guards name the right place in their message (show-if uses read "shown only if", not logic).
- */
-export type TUseKind = "logic" | "startLogic" | "showIf" | "copiedOptions";
-export interface TUse {
-  kind: TUseKind;
-  /**
-   * The first element (in survey order) whose rule, show-if or copy link uses it; for a rule before
-   * the first question, which belongs to no element, {@link START_LOGIC_USE_INDEX}.
-   */
-  elementIndex: number;
-}
-
-/**
- * The index a finder returns when only a rule before the first question (ENG-6932) uses what it
- * looks for: not -1 ("unused"), and no element's position.
- */
-export const START_LOGIC_USE_INDEX = -2;
-
-/** Whether a rule before the first question matches. */
-const isUsedInStartLogic = (survey: TSurvey, isUsedInRule: (rule: TSurveyBlockLogic) => boolean): boolean =>
-  (survey.startLogic ?? []).some(isUsedInRule);
-
-const startLogicUse = (survey: TSurvey, isUsedInRule: (rule: TSurveyBlockLogic) => boolean): TUse | null =>
-  isUsedInStartLogic(survey, isUsedInRule)
-    ? { kind: "startLogic", elementIndex: START_LOGIC_USE_INDEX }
-    : null;
-
-/** The logic hit first, else the next kind's hit: each stops a removal, and logic is what it always named. */
-const firstUse = (first: TUse | null, next: () => TUse | null): TUse | null => first ?? next();
-
-const usageAt = (kind: TUseKind, elementIndex: number): TUse | null =>
-  elementIndex === -1 ? null : { kind, elementIndex };
-
-/** The index-only form the older callers read: -1 when unused. */
-const indexOfUse = (use: TUse | null): number => use?.elementIndex ?? -1;
-
 export const findElementUsedInLogic = (survey: TSurvey, elementId: string): number =>
   indexOfUse(findElementUse(survey, elementId));
 
@@ -1343,7 +1337,10 @@ export const findElementUse = (survey: TSurvey, elementId: string): TUse | null 
   };
 
   const isUsedInAction = (action: TSurveyBlockLogicAction): boolean => {
-    if (action.objective === "requireAnswer" && action.target === elementId) {
+    if (
+      (action.objective === "requireAnswer" || action.objective === "preselectAnswer") &&
+      action.target === elementId
+    ) {
       return true;
     }
 
@@ -1374,28 +1371,35 @@ export const findElementUse = (survey: TSurvey, elementId: string): TUse | null 
   const elements = getElementsFromBlocks(survey.blocks);
 
   const logicIndex = elements.findIndex((element) => {
-    const { block } = findElementLocation(survey, element.id);
+    const { block: elementBlock } = findElementLocation(survey, element.id);
 
-    if (!block) {
+    if (!elementBlock) {
       return false;
     }
 
     return (
-      block.logicFallback === elementId || (element.id !== elementId && block.logic?.some(isUsedInLogicRule))
+      elementBlock.logicFallback === elementId ||
+      (element.id !== elementId && elementBlock.logic?.some(isUsedInLogicRule))
     );
   });
 
+  // ENG-7437: a rule before the first question that pre-selects an answer in this question.
+  const preselectsInStartLogic = (rule: TSurveyBlockLogic): boolean =>
+    rule.actions.some((action) => action.objective === "preselectAnswer" && action.target === elementId);
+
   return firstUse(
-    firstUse(usageAt("logic", logicIndex), () =>
-      // ENG-6938: a question another question copies its options from. Checked before show-if: a copy
-      // writes "picked in the source" show-ifs on every option it copies, so the show-if check would
-      // otherwise always find the copy first and name it as a show-if.
-      usageAt(
-        "copiedOptions",
-        elements.findIndex(
-          (element) => element.id !== elementId && getOptionsCopiedFrom(element) === elementId
+    firstUse(
+      firstUse(usageAt("logic", logicIndex), () => startLogicUse(survey, preselectsInStartLogic)),
+      () =>
+        // ENG-6938: a question another question copies its options from. Checked before show-if: a copy
+        // writes "picked in the source" show-ifs on every option it copies, so the show-if check would
+        // otherwise always find the copy first and name it as a show-if.
+        usageAt(
+          "copiedOptions",
+          elements.findIndex(
+            (element) => element.id !== elementId && getOptionsCopiedFrom(element) === elementId
+          )
         )
-      )
     ),
     () =>
       usageAt(
@@ -1492,97 +1496,6 @@ export const isUsedInQuota = (
   return false;
 };
 
-const checkTextForRecallPattern = (textObject: TI18nString | undefined, recallPattern: string): boolean => {
-  return textObject ? Object.values(textObject).some((text: string) => text.includes(recallPattern)) : false;
-};
-
-const checkWelcomeCardForRecall = (welcomeCard: TSurveyWelcomeCard, recallPattern: string): boolean => {
-  if (!welcomeCard.enabled) return false;
-
-  return (
-    checkTextForRecallPattern(welcomeCard.headline, recallPattern) ||
-    checkTextForRecallPattern(welcomeCard.subheader, recallPattern)
-  );
-};
-
-const checkElementForRecall = (element: TSurveyElement, recallPattern: string): boolean => {
-  // Check headline
-  if (Object.values(element.headline).some((text) => text.includes(recallPattern))) {
-    return true;
-  }
-
-  // Check subheader
-  if (checkTextForRecallPattern(element.subheader, recallPattern)) {
-    return true;
-  }
-
-  return false;
-};
-
-/**
- * Recall anywhere on an ending card, including the two plain-string fields.
- *
- * `headline` and `subheader` are `TI18nString`s, so they go through `checkTextForRecallPattern`. The
- * other two are bare strings and need their own check: an end screen's button link
- * (`end-screen-form.tsx`) and a redirect ending's URL (`redirect-url-form.tsx`) are both authored
- * through a `RecallWrapper`, so a token can be sitting in either. Missing them let a field be
- * removed out from under a redirect, leaving a dangling `#recall:…/fallback:…#` in the URL a
- * respondent is then sent to.
- */
-const checkEndingCardsForRecall = (endings: TSurveyEndings | undefined, recallPattern: string): boolean => {
-  if (!endings) return false;
-
-  return endings.some((ending) => {
-    if (ending.type === "endScreen") {
-      return (
-        checkTextForRecallPattern(ending.headline, recallPattern) ||
-        checkTextForRecallPattern(ending.subheader, recallPattern) ||
-        (ending.buttonLink?.includes(recallPattern) ?? false)
-      );
-    }
-    return ending.url?.includes(recallPattern) ?? false;
-  });
-};
-
-export const isUsedInRecall = (survey: TSurvey, id: string): number => {
-  const recallPattern = `#recall:${id}/fallback:`;
-
-  // Check welcome card
-  if (checkWelcomeCardForRecall(survey.welcomeCard, recallPattern)) {
-    return -2; // Special index for welcome card
-  }
-
-  const elements = getElementsFromBlocks(survey.blocks);
-
-  const elementIndex = elements.findIndex((element) => checkElementForRecall(element, recallPattern));
-  if (elementIndex !== -1) {
-    return elementIndex;
-  }
-
-  // Check ending cards
-  if (checkEndingCardsForRecall(survey.endings, recallPattern)) {
-    return elements.length; // Special index for ending cards
-  }
-
-  return -1; // Not found
-};
-
-/**
- * The index of the first element whose block carries a logic rule the predicate matches, or -1.
- *
- * The "find the element, then look at its block's logic" walk was written out identically in every
- * `find*UsedInLogic` below; only the predicate differs.
- */
-const findElementIndexByBlockLogic = (
-  survey: TSurvey,
-  isUsedInLogicRule: (logicRule: TSurveyBlockLogic) => boolean
-): number =>
-  getElementsFromBlocks(survey.blocks).findIndex((element) => {
-    const { block } = findElementLocation(survey, element.id);
-    if (!block) return false;
-    return block.logic?.some(isUsedInLogicRule);
-  });
-
 export const findOptionUsedInLogic = (
   survey: TSurvey,
   elementId: string,
@@ -1616,7 +1529,7 @@ export const findOptionUse = (
           return optionIdInMeta;
         }
       }
-      if (!checkInLeftOperand && condition.rightOperand && condition.rightOperand.type === "static") {
+      if (!checkInLeftOperand && condition.rightOperand?.type === "static") {
         if (Array.isArray(condition.rightOperand.value)) {
           return condition.rightOperand.value.includes(optionId);
         } else {
@@ -1627,85 +1540,38 @@ export const findOptionUse = (
     return false;
   };
 
+  // ENG-7437: a Pre-select answer action that opens the question with this option.
+  const preselectsOption = (logicRule: TSurveyBlockLogic): boolean =>
+    logicRule.actions.some(
+      (action) =>
+        action.objective === "preselectAnswer" &&
+        action.target === elementId &&
+        action.value.type === "choices" &&
+        action.value.choiceIds.includes(optionId)
+    );
+
   const isUsedInLogicRule = (logicRule: TSurveyBlockLogic): boolean => {
-    return isUsedInCondition(logicRule.conditions);
+    return isUsedInCondition(logicRule.conditions) || preselectsOption(logicRule);
   };
 
+  // ENG-7427: the copy of this option in a question that carries options forward from this one goes
+  // with it (the editor keeps carried options in sync), so it does not stop the removal.
+  const source = getElementsFromBlocks(survey.blocks).find((element) => element.id === elementId);
+  const isCarriedCopy = (element: TSurveyElement, item: { id: string; showIf?: TConditionGroup }) =>
+    source !== undefined &&
+    getOptionsCopiedFrom(element) === elementId &&
+    item.id === optionId &&
+    isPickedInSourceShowIf(item.showIf, source, optionId);
+
   return firstUse(usageAt("logic", findElementIndexByBlockLogic(survey, isUsedInLogicRule)), () =>
-    usageAt(
-      "showIf",
-      findElementIndexByShowIf(survey, (group) => isUsedInCondition(group))
+    firstUse(startLogicUse(survey, preselectsOption), () =>
+      usageAt(
+        "showIf",
+        findElementIndexByShowIf(survey, (group) => isUsedInCondition(group), undefined, isCarriedCopy)
+      )
     )
   );
 };
-
-/**
- * The first element whose block logic still names this variable or hidden field, or -1.
- *
- * A calculate action **reads** an operand as well as writing one: `variableId` is where the result
- * is stored, `value` is what the calculation consumes, and either side can name a field the author
- * is about to remove. Searching only the conditions — or, for a hidden field, only the conditions of
- * a rule whose action reads it — reports the field as unused and leaves the action pointing at
- * nothing. The element finder already searches both sides; this is the same search, for the two
- * operand types the Embedded Data card removes.
- */
-const findFieldUse = (
-  survey: TSurvey,
-  type: "hiddenField" | "variable" | "reserved",
-  id: string
-): TUse | null => {
-  const isUsedInCondition = (condition: TSingleCondition | TConditionGroup): boolean => {
-    if (isConditionGroup(condition)) {
-      return condition.conditions.some(isUsedInCondition);
-    }
-
-    return (
-      (condition.rightOperand && isUsedInRightOperand(condition.rightOperand, type, id)) ||
-      isUsedInLeftOperand(condition.leftOperand, type, id)
-    );
-  };
-
-  const isUsedInAction = (action: TSurveyBlockLogicAction): boolean => {
-    if (action.objective !== "calculate") return false;
-
-    // Only a variable can be a calculation's target; both types can be its input, also inside a
-    // Set value formula (ENG-6935).
-    return (
-      (type === "variable" && action.variableId === id) ||
-      (action.value.type === "expression"
-        ? expressionReferences(action.value.value, type, id)
-        : action.value.type === type && action.value.value === id)
-    );
-  };
-
-  const isUsedInLogicRule = (logicRule: TSurveyBlockLogic): boolean => {
-    return isUsedInCondition(logicRule.conditions) || logicRule.actions.some(isUsedInAction);
-  };
-
-  return firstUse(
-    firstUse(usageAt("logic", findElementIndexByBlockLogic(survey, isUsedInLogicRule)), () =>
-      startLogicUse(survey, isUsedInLogicRule)
-    ),
-    () =>
-      usageAt(
-        "showIf",
-        findElementIndexByShowIf(survey, (group) => isUsedInCondition(group))
-      )
-  );
-};
-
-export const findVariableUse = (survey: TSurvey, variableId: string): TUse | null =>
-  findFieldUse(survey, "variable", variableId);
-
-export const findHiddenFieldUse = (survey: TSurvey, hiddenFieldId: string): TUse | null =>
-  findFieldUse(survey, "hiddenField", hiddenFieldId);
-
-/**
- * Where a rule, a rule before the first question or a show-if reads a reserved field (`url`, …), by
- * its catalog name. The editor preview offers the page address as a test value only when one does.
- */
-export const findReservedFieldUse = (survey: TSurvey, name: string): TUse | null =>
-  findFieldUse(survey, "reserved", name);
 
 export const findVariableUsedInLogic = (survey: TSurvey, variableId: string): number =>
   indexOfUse(findVariableUse(survey, variableId));

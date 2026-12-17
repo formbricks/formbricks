@@ -1,7 +1,7 @@
 "use client";
 
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { CheckIcon, SparklesIcon } from "lucide-react";
+import { SparklesIcon } from "lucide-react";
 import React, { useState } from "react";
 import { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import {
   StylingSection,
   TextField,
 } from "@/modules/ui/components/styling-fields";
+import { useColorFieldFocusKey } from "@/modules/ui/components/styling-fields/color-field-attention";
 
 type FormStylingSettingsProps = {
   open: boolean;
@@ -33,7 +34,29 @@ type FormStylingSettingsProps = {
    * value is what the survey renders in while its own styling has no Page font yet: the workspace's.
    */
   pageFontFallback?: boolean;
+  /** Only the settings, open and without this card's header: a folding panel of its own holds them. */
+  embedded?: boolean;
 };
+
+// The folding section each color field a contrast warning can name sits in.
+const SECTION_OF: Partial<Record<string, "headlines" | "inputs" | "buttons" | "options">> = {
+  elementHeadlineColor: "headlines",
+  elementDescriptionColor: "headlines",
+  elementUpperLabelColor: "headlines",
+  inputTextColor: "inputs",
+  buttonBgColor: "buttons",
+  buttonTextColor: "buttons",
+  optionLabelColor: "options",
+};
+
+const getSectionOf = (key: string | null) => (key ? SECTION_OF[key] : undefined);
+
+/**
+ * A styling panel's field grid. Each field fills its cell as a column and its description takes the spare
+ * height, so a row's titles line up at the top and its inputs at the bottom when a description wraps.
+ */
+// `:not(.hidden)` keeps a hidden placeholder hidden instead of turning it into an empty cell.
+const STYLING_FIELD_GRID = "grid gap-4 [&>*:not(.hidden)]:flex [&>*]:flex-col [&>*>p:nth-child(2)]:flex-1";
 
 export const FormStylingSettings = ({
   open,
@@ -44,8 +67,10 @@ export const FormStylingSettings = ({
   onSuggestColorsClick,
   brandColorNotice,
   pageFontFallback,
+  embedded = false,
 }: Readonly<FormStylingSettingsProps>) => {
   const { t } = useTranslation();
+  const fieldGridCols = embedded ? "grid-cols-3" : "grid-cols-2";
   // In Dark the brand color field shows an "Automatic" hint under the input; the button keeps the
   // same bottom offset so it stays level with the input instead of the hint.
   const appearance = useStylingAppearance();
@@ -55,31 +80,44 @@ export const FormStylingSettings = ({
   const [buttonsOpen, setButtonsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
 
+  // A contrast warning entry asking for a field in a folded section opens that section; the field then
+  // takes focus as it renders. Adjusted while rendering when the request changes, not in an effect.
+  const focusKey = useColorFieldFocusKey();
+  const [seenFocusKey, setSeenFocusKey] = useState(focusKey);
+  if (focusKey !== seenFocusKey) {
+    setSeenFocusKey(focusKey);
+    const section = getSectionOf(focusKey);
+    if (section) {
+      const openSection = {
+        headlines: setHeadlinesOpen,
+        inputs: setInputsOpen,
+        buttons: setButtonsOpen,
+        options: setOptionsOpen,
+      };
+      openSection[section](true);
+    }
+  }
+
   return (
     <Collapsible.Root
-      open={open}
+      open={embedded || open}
       onOpenChange={(openState) => {
         if (disabled) return;
         setOpen(openState);
       }}
-      className="w-full rounded-lg border border-slate-300 bg-white">
+      className={cn(
+        "w-full rounded-lg border border-slate-300 bg-white",
+        embedded && "border-none bg-transparent [&>div>div]:px-0"
+      )}>
       <Collapsible.CollapsibleTrigger
         asChild
+        hidden={embedded}
         disabled={disabled}
         className={cn(
           "w-full cursor-pointer rounded-lg hover:bg-slate-50",
           disabled && "cursor-not-allowed opacity-60 hover:bg-white"
         )}>
         <div className="inline-flex px-4 py-4">
-          {!isSettingsPage && (
-            <div className="flex items-center pr-5 pl-2">
-              <CheckIcon
-                strokeWidth={3}
-                className="size-7 rounded-full border border-green-300 bg-green-100 p-1.5 text-green-600"
-              />
-            </div>
-          )}
-
           <div>
             <p className={cn("font-semibold text-slate-800", isSettingsPage ? "text-sm" : "text-base")}>
               {t("workspace.surveys.edit.survey_styling")}
@@ -92,7 +130,7 @@ export const FormStylingSettings = ({
       </Collapsible.CollapsibleTrigger>
 
       <Collapsible.CollapsibleContent className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-        <hr className="py-1 text-slate-600" />
+        <hr className={cn("py-1 text-slate-600", embedded && "hidden")} />
 
         <div className="flex flex-col gap-6 p-6">
           {!isSettingsPage && (
@@ -130,7 +168,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_headlines")}
             open={headlinesOpen}
             setOpen={setHeadlinesOpen}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className={cn(STYLING_FIELD_GRID, fieldGridCols)}>
               <ColorField
                 form={form}
                 name="elementHeadlineColor.light"
@@ -173,27 +211,33 @@ export const FormStylingSettings = ({
                 min={100}
                 max={900}
               />
-              <ColorField
-                form={form}
-                name="elementUpperLabelColor.light"
-                label={t("workspace.look.advanced_styling_field_upper_label_color")}
-                description={t("workspace.look.advanced_styling_field_upper_label_color_description")}
-              />
-              <DimensionInput
-                form={form}
-                name="elementUpperLabelFontSize"
-                label={t("workspace.look.advanced_styling_field_upper_label_size")}
-                description={t("workspace.look.advanced_styling_field_upper_label_size_description")}
-              />
-              <NumberField
-                form={form}
-                name="elementUpperLabelFontWeight"
-                label={t("workspace.look.advanced_styling_field_upper_label_weight")}
-                description={t("workspace.look.advanced_styling_field_upper_label_weight_description")}
-                step={100}
-                min={100}
-                max={900}
-              />
+              <div className={cn(embedded && "col-start-3 row-start-1")}>
+                <ColorField
+                  form={form}
+                  name="elementUpperLabelColor.light"
+                  label={t("workspace.look.advanced_styling_field_upper_label_color")}
+                  description={t("workspace.look.advanced_styling_field_upper_label_color_description")}
+                />
+              </div>
+              <div className={cn(embedded && "col-start-3 row-start-2")}>
+                <DimensionInput
+                  form={form}
+                  name="elementUpperLabelFontSize"
+                  label={t("workspace.look.advanced_styling_field_upper_label_size")}
+                  description={t("workspace.look.advanced_styling_field_upper_label_size_description")}
+                />
+              </div>
+              <div className={cn(embedded && "col-start-3 row-start-3")}>
+                <NumberField
+                  form={form}
+                  name="elementUpperLabelFontWeight"
+                  label={t("workspace.look.advanced_styling_field_upper_label_weight")}
+                  description={t("workspace.look.advanced_styling_field_upper_label_weight_description")}
+                  step={100}
+                  min={100}
+                  max={900}
+                />
+              </div>
             </div>
           </StylingSection>
 
@@ -202,7 +246,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_inputs")}
             open={inputsOpen}
             setOpen={setInputsOpen}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className={cn(STYLING_FIELD_GRID, fieldGridCols)}>
               <ColorField
                 form={form}
                 name="inputBgColor.light"
@@ -265,6 +309,8 @@ export const FormStylingSettings = ({
                 name="inputShadow"
                 label={t("workspace.look.advanced_styling_field_shadow")}
                 description={t("workspace.look.advanced_styling_field_input_shadow_description")}
+                // A shadow value (`0 1px 2px 0 rgb(0 0 0 / 0.05)`) doesn't fit one column.
+                className="col-span-2"
               />
             </div>
           </StylingSection>
@@ -274,7 +320,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_buttons")}
             open={buttonsOpen}
             setOpen={setButtonsOpen}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className={cn(STYLING_FIELD_GRID, fieldGridCols)}>
               <ColorField
                 form={form}
                 name="buttonBgColor.light"
@@ -334,7 +380,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_options")}
             open={optionsOpen}
             setOpen={setOptionsOpen}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className={cn(STYLING_FIELD_GRID, fieldGridCols)}>
               <ColorField
                 form={form}
                 name="optionBgColor.light"

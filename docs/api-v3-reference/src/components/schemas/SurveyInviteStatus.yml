@@ -1,0 +1,13 @@
+type: string
+enum:
+  - created
+  - opened
+  - started
+  - completed
+  - expired
+  - revoked
+description: >
+  Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`,
+  `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final.
+  `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on
+  the current time, so an invite can change status between two reads without anyone touching it.

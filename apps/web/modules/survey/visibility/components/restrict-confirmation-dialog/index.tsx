@@ -4,7 +4,7 @@ import { ArrowUpRightIcon, ShieldIcon } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreativesAccess } from "@/modules/ee/creatives/components/creatives-access-provider";
-import { isCreativesVisible } from "@/modules/ee/creatives/lib/access-rules";
+import { hasCreatives } from "@/modules/ee/creatives/lib/access-rules";
 import { VisibilityBlockersAlert } from "@/modules/survey/visibility/components/visibility-blockers-alert";
 import { useVisibilityCopy } from "@/modules/survey/visibility/hooks/use-visibility-copy";
 import { type TRestrictedAuthor, groupBlockersByType } from "@/modules/survey/visibility/lib/collaborate";
@@ -43,7 +43,7 @@ export const RestrictConfirmationDialog = ({
   const blockerGroups = groupBlockersByType(blockers);
   const yes = t("common.yes");
   const no = t("common.no");
-  const showsCreatives = isCreativesVisible(useCreativesAccess());
+  const showsCreatives = hasCreatives(useCreativesAccess());
 
   const rows = [
     {
@@ -118,7 +118,6 @@ export const RestrictConfirmationDialog = ({
         </div>
       }
       buttonText={t("workspace.surveys.visibility.change_to_restricted")}
-      buttonVariant="destructive"
       isButtonDisabled={blockerGroups.length > 0 || impact === null}
       buttonLoading={isSubmitting}
       cancelButtonText={t("workspace.surveys.visibility.keep_visible_to_workspace", {

@@ -21,6 +21,8 @@ describe("API Responses", () => {
     test("include CORS headers when cors is true", () => {
       const res = responses.badRequestResponse({ cors: true });
       expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+      // Without Max-Age a browser keeps a preflight result for ~5 s (ENG-3775).
+      expect(res.headers.get("Access-Control-Max-Age")).toBe("7200");
     });
   });
 

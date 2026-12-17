@@ -1,0 +1,21 @@
+description: >-
+  Conflict — `expectedUpdatedAt` did not match: the resource changed since your read, and nothing was
+  written. `code` is `conflict`; `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`,
+  so a client can re-read and retry without guessing.
+headers:
+  X-Request-Id:
+    required: true
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    required: true
+    schema:
+      type: string
+      enum:
+        - private, no-store
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml

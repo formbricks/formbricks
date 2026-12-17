@@ -10,6 +10,7 @@ import {
 } from "@formbricks/types/errors";
 import { EMAILED_TOKEN_MAX, PRE_LOGIN_BODY_LIMIT_BYTES } from "@/app/api/internal/lib/limits";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { POST } from "./route";
 
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   applyIPRateLimit: vi.fn(),
   applyRateLimit: vi.fn(),
   isPasswordCompromisedError: vi.fn(),
+  retrySessionCacheCleanup: vi.fn(),
   constants: { PASSWORD_RESET_DISABLED: false },
 }));
 
@@ -30,6 +32,9 @@ vi.mock("@/modules/core/rate-limit/helpers", () => ({
   applyRateLimit: mocks.applyRateLimit,
 }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
+vi.mock("@/modules/auth/lib/session-revocation", () => ({
+  retrySessionCacheCleanup: mocks.retrySessionCacheCleanup,
+}));
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
   get PASSWORD_RESET_DISABLED() {
@@ -128,6 +133,33 @@ describe("POST /api/internal/password-resets", () => {
 
     expect(response.status).toBe(422);
     expect(await reasonOf(response)).toBe(INVALID_PASSWORD_RESET_TOKEN_ERROR_CODE);
+  });
+
+  describe("when the reset committed but Better Auth's session-cache cleanup then failed", () => {
+    beforeEach(() => {
+      mocks.resetPassword.mockImplementation(async () => {
+        recordPostCommit({ kind: "password-reset", userId: "user_1" });
+        throw new Error("Socket closed unexpectedly");
+      });
+    });
+
+    test("answers 204 when a retry of the cleanup works", async () => {
+      mocks.retrySessionCacheCleanup.mockResolvedValue(true);
+
+      const response = await reset();
+
+      expect(response.status).toBe(204);
+      expect(mocks.retrySessionCacheCleanup).toHaveBeenCalledWith("user_1");
+    });
+
+    test("says the password changed but other devices may still be signed in, instead of a 500", async () => {
+      mocks.retrySessionCacheCleanup.mockResolvedValue(false);
+
+      const response = await reset();
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ data: { otherSessionsSignedOut: false } });
+    });
   });
 
   test("lets an unexpected failure through as a 500", async () => {

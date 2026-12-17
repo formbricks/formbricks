@@ -7,7 +7,6 @@ import { getWorkspaceById } from "@/modules/survey/link/lib/workspace";
 import {
   getBasicSurveyMetadata,
   getBrandColorForURL,
-  getMetadataBrandColor,
   getNameForURL,
   getSurveyOpenGraphMetadata,
 } from "./metadata-utils";
@@ -35,12 +34,12 @@ vi.mock("@/lib/styling/constants", () => ({
 
 // Mock recall utility
 vi.mock("@/lib/utils/recall", () => ({
-  recallToHeadline: vi.fn((headline) => headline),
+  recallToHeadline: vi.fn(<T>(headline: T) => headline),
 }));
 
 // Mock text content extraction
 vi.mock("@formbricks/types/surveys/validation", () => ({
-  getTextContent: vi.fn((text) => text),
+  getTextContent: vi.fn(<T>(text: T) => text),
 }));
 
 describe("Metadata Utils", () => {
@@ -375,35 +374,6 @@ describe("Metadata Utils", () => {
         "default"
       );
       expect(result.title).toBe("Welcome @User");
-    });
-  });
-
-  describe("getMetadataBrandColor", () => {
-    test("returns survey brand color when workspace allows override and survey overrides theme", () => {
-      const workspaceStyling = { allowStyleOverwrite: true, brandColor: { light: "#ff0000" } };
-      const surveyStyling = { overwriteThemeStyling: true, brandColor: { light: "#0000ff" } };
-
-      expect(getMetadataBrandColor(workspaceStyling, surveyStyling)).toBe("#0000ff");
-    });
-
-    test("returns workspace brand color when survey does not override theme", () => {
-      const workspaceStyling = { allowStyleOverwrite: true, brandColor: { light: "#ff0000" } };
-      const surveyStyling = { overwriteThemeStyling: false, brandColor: { light: "#0000ff" } };
-
-      expect(getMetadataBrandColor(workspaceStyling, surveyStyling)).toBe("#ff0000");
-    });
-
-    test("returns workspace brand color when workspace disallows style overwrite", () => {
-      const workspaceStyling = { allowStyleOverwrite: false, brandColor: { light: "#ff0000" } };
-      const surveyStyling = { overwriteThemeStyling: true, brandColor: { light: "#0000ff" } };
-
-      expect(getMetadataBrandColor(workspaceStyling, surveyStyling)).toBe("#ff0000");
-    });
-
-    test("returns workspace brand color when survey styling is null", () => {
-      const workspaceStyling = { allowStyleOverwrite: true, brandColor: { light: "#ff0000" } };
-
-      expect(getMetadataBrandColor(workspaceStyling, null)).toBe("#ff0000");
     });
   });
 

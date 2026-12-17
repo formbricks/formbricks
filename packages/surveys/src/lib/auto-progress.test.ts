@@ -72,6 +72,25 @@ describe("auto-progress helpers", () => {
     ).toBe(false);
   });
 
+  test("shows Next on a required question that already has an answer, so a pre-selection can be accepted", () => {
+    const requiredSingleSelect = createSingleSelectElement(true);
+    const requiredRating = createElement("rating_required", TSurveyElementTypeEnum.Rating, true);
+    const preselected = { [requiredSingleSelect.id]: "Choice 2" };
+
+    // Pre-selected (ENG-7437) or answered before Back: re-picking it fires no change, so Next shows.
+    expect(shouldHideSubmitButtonForAutoProgress([requiredSingleSelect], true, preselected)).toBe(false);
+    expect(shouldHideSubmitButtonForAutoProgress([requiredRating], true, { [requiredRating.id]: 4 })).toBe(
+      false
+    );
+    // While a pick is submitting, Next stays hidden rather than flashing for the submit delay.
+    expect(shouldHideSubmitButtonForAutoProgress([requiredSingleSelect], true, preselected, true)).toBe(true);
+    // No answer yet: picking one submits the page, so Next stays hidden.
+    expect(shouldHideSubmitButtonForAutoProgress([requiredSingleSelect], true, {})).toBe(true);
+    expect(shouldHideSubmitButtonForAutoProgress([requiredRating], true, { [requiredRating.id]: [] })).toBe(
+      true
+    );
+  });
+
   test("triggers auto-progress only when an eligible response was changed", () => {
     const autoProgressElement = createElement("rating_1", TSurveyElementTypeEnum.Rating, true);
 

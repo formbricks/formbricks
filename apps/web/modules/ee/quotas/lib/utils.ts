@@ -160,7 +160,9 @@ export const handleQuotas = async (
           })
         : [];
 
-    const quotaCountsMap = new Map(quotaCounts.map((result) => [result.quotaId, result._count.responseId]));
+    const quotaCountsMap = new Map(
+      quotaCounts.map((quotaCount) => [quotaCount.quotaId, quotaCount._count.responseId])
+    );
 
     for (const quota of result.passedQuotas) {
       const screenedInCount = quotaCountsMap.get(quota.id) ?? 0;

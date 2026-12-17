@@ -35,6 +35,7 @@ interface EditContactAttributesModalProps {
   readonly open: boolean;
   readonly setOpen: (open: boolean) => void;
   readonly contactId: string;
+  readonly workspaceId: string;
   readonly currentAttributes: TContactAttributeWithKeyInfo[];
   readonly attributeKeys: TContactAttributeKey[];
 }
@@ -43,6 +44,7 @@ export const EditContactAttributesModal = ({
   open,
   setOpen,
   contactId,
+  workspaceId,
   currentAttributes,
   attributeKeys,
 }: EditContactAttributesModalProps) => {
@@ -102,7 +104,7 @@ export const EditContactAttributesModal = ({
   const getAvailableOptions = (currentIndex: number) => {
     const selectedKeys = new Set(
       watchedAttributes
-        .map((attr, index) => (index !== currentIndex && attr.key ? String(attr.key) : null))
+        .map((attr, index) => (index !== currentIndex && attr.key ? attr.key : null))
         .filter((key): key is string => key !== null && key !== "")
     );
 
@@ -127,7 +129,7 @@ export const EditContactAttributesModal = ({
       formRef.current
     ) {
       // Find the first error field
-      const firstErrorIndex = errors.attributes.findIndex((error) => error?.key || error?.value);
+      const firstErrorIndex = errors.attributes.findIndex((error) => error?.key ?? error?.value);
 
       if (firstErrorIndex !== -1) {
         const errorFieldId = `attribute-key-${firstErrorIndex}`;
@@ -156,7 +158,7 @@ export const EditContactAttributesModal = ({
       const attributes = data.attributes.reduce(
         (acc, { key, value }) => {
           const attrKey = attributeKeys.find((ak) => ak.key === key);
-          const dataType = attrKey?.dataType || "string";
+          const dataType = attrKey?.dataType ?? "string";
 
           if (dataType === "number" && value !== "") {
             // Convert string to number for number attributes
@@ -171,7 +173,7 @@ export const EditContactAttributesModal = ({
 
       let result: Awaited<ReturnType<typeof updateContactAttributes>>;
       try {
-        result = await updateContactAttributes(contactId, attributes);
+        result = await updateContactAttributes(contactId, workspaceId, attributes);
       } catch (error) {
         toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
         return;
@@ -274,7 +276,7 @@ export const EditContactAttributesModal = ({
                   {t("common.cancel")}
                 </Button>
                 <Button type="submit" loading={form.formState.isSubmitting}>
-                  {t("common.save_changes")}
+                  {t("common.save")}
                 </Button>
               </DialogFooter>
             </form>

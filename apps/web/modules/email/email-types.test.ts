@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { TResolvedEmailStyle } from "@formbricks/email";
 import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { applyEmailRateLimits } from "@/modules/email/lib/email-rate-limits";
@@ -8,7 +9,6 @@ import {
   sendAttachmentExportFailedEmail,
   sendAttachmentExportReadyEmail,
   sendDeleteAccountConfirmationEmail,
-  sendEmailCustomizationPreviewEmail,
   sendEmbedSurveyPreviewEmail,
   sendInviteAcceptedEmail,
   sendInviteMemberEmail,
@@ -17,21 +17,44 @@ import {
   sendPasswordResetLinkEmail,
   sendPasswordResetNotifyEmail,
   sendResponseFinishedEmail,
-  sendSsoRecoveryFactorsRemovedEmail,
   sendSsoSignInHintEmail,
   sendSurveyRetentionNoticeEmail,
   sendVerificationEmail,
   sendVerificationLinkEmail,
   sendVerificationNewEmail,
 } from "./index";
+import {
+  sendSsoIdentityLinkedEmail,
+  sendSsoRecoveryFactorsRemovedEmail,
+  sendTwoFactorChangedEmail,
+} from "./lib/account-security-emails";
 
-const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }));
+const emailStyle: TResolvedEmailStyle = {
+  brandColor: "#cc0000",
+  brandTextColor: "#ffffff",
+  cardBackgroundColor: "#ffffff",
+  cardTextColor: "#111111",
+  canvasBackgroundColor: "#e2e8f0",
+  canvasTextColor: "#333333",
+  logoUrl: null,
+  footerHtml: null,
+  fontFamily: "Arial, Helvetica, sans-serif",
+  showFormbricksBranding: true,
+};
+
+const { sendEmail, constants } = vi.hoisted(() => ({
+  sendEmail: vi.fn(),
+  constants: { passwordResetDisabled: false },
+}));
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail }));
 // The real limits module, with the limiter off: it still checks each sender passed the context its type
 // needs, without touching Redis.
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
   RATE_LIMITING_DISABLED: true,
+  get PASSWORD_RESET_DISABLED() {
+    return constants.passwordResetDisabled;
+  },
 }));
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
 vi.mock("@/lib/jwt", () => ({
@@ -41,8 +64,10 @@ vi.mock("@/lib/jwt", () => ({
   createInviteToken: () => "token",
   createTokenForLinkSurvey: () => "token",
 }));
-vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: async () => ({ id: "org" }) }));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
+vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({
+  getTeamEmailLogo: async () => ({ logoUrl: undefined, hideLogo: false }),
+}));
 vi.mock("@/modules/email/lib/survey-response-email", () => ({
   buildSurveyResponseEmailHtml: async () => "<p>Body</p>",
 }));
@@ -51,7 +76,6 @@ vi.mock("@formbricks/email", () => ({
   renderAccountDeletionEmail: async () => "html",
   renderAttachmentExportFailedEmail: async () => "html",
   renderAttachmentExportReadyEmail: async () => "html",
-  renderEmailCustomizationPreviewEmail: async () => "html",
   renderEmbedSurveyPreviewEmail: async () => "html",
   renderForgotPasswordEmail: async () => "html",
   renderInviteAcceptedEmail: vi.fn(async () => "html"),
@@ -60,8 +84,11 @@ vi.mock("@formbricks/email", () => ({
   renderNewEmailVerification: async () => "html",
   renderPasswordResetNotifyEmail: async () => "html",
   renderResponseFinishedEmail: async () => "html",
-  renderSsoRecoveryFactorsRemovedEmail: async () => "html",
+  renderSsoRecoveryFactorsRemovedEmail: vi.fn(async () => "html"),
   renderSsoSignInHintEmail: async () => "html",
+  renderSsoIdentityLinkedEmail: async () => "html",
+  renderSsoRecoveryEmail: async () => "html",
+  renderTwoFactorChangedEmail: vi.fn(async () => "html"),
   renderSurveyRetentionNoticeEmail: async () => "html",
   renderMemberRetentionNoticeEmail: async () => "html",
   renderVerificationEmail: async () => "html",
@@ -81,7 +108,10 @@ const response = { id: "response", data: {} } as unknown as TResponse;
 
 const senders: [string, () => Promise<unknown>][] = [
   ["invite", () => sendInviteMemberEmail("invite", email, "Inviter", "Invitee", "organization")],
-  ["invite_accepted", () => sendInviteAcceptedEmail("Inviter", "Invitee", email, locale)],
+  [
+    "invite_accepted",
+    () => sendInviteAcceptedEmail("Inviter", "Invitee", email, locale, undefined, "organization"),
+  ],
   ["email_change_verification", () => sendVerificationNewEmail("user", email, locale)],
   ["email_verification", () => sendVerificationLinkEmail({ email, locale, verifyLink: link })],
   [
@@ -106,6 +136,29 @@ const senders: [string, () => Promise<unknown>][] = [
       }),
   ],
   ["sso_sign_in_hint", () => sendSsoSignInHintEmail({ email, locale, providerNames: ["Microsoft"] })],
+  ["sso_identity_linked", () => sendSsoIdentityLinkedEmail({ email, locale, providerName: "Microsoft" })],
+  [
+    "two_factor_enabled",
+    () =>
+      sendTwoFactorChangedEmail({
+        userId: "user",
+        email,
+        locale,
+        change: "enabled",
+        otherSessionsSignedOut: true,
+      }),
+  ],
+  [
+    "two_factor_disabled",
+    () =>
+      sendTwoFactorChangedEmail({
+        userId: "user",
+        email,
+        locale,
+        change: "disabled",
+        otherSessionsSignedOut: true,
+      }),
+  ],
   [
     "data_retention_notice",
     () =>
@@ -124,6 +177,7 @@ const senders: [string, () => Promise<unknown>][] = [
       sendMemberRetentionNoticeEmail({
         email,
         locale,
+        organizationId: "organization",
         organizationName: "Acme",
         deactivateDate: "Dec 7, 2026",
       }),
@@ -163,7 +217,18 @@ const senders: [string, () => Promise<unknown>][] = [
         maxFiles: "5,000",
       }),
   ],
-  ["response_notification", () => sendResponseFinishedEmail(email, locale, "workspace", survey, response, 1)],
+  [
+    "response_notification",
+    () =>
+      sendResponseFinishedEmail(
+        { email, locale },
+        "workspace",
+        { id: "org", logo: { logoUrl: undefined, hideLogo: false } },
+        survey,
+        response,
+        1
+      ),
+  ],
   [
     "survey_preview",
     () =>
@@ -173,14 +238,14 @@ const senders: [string, () => Promise<unknown>][] = [
         workspaceId: "workspace",
         locale,
         actorUserId: "user",
+        organizationId: "organization",
       }),
   ],
-  ["customization_preview", () => sendEmailCustomizationPreviewEmail(email, "User", locale, "user")],
   [
     "verified_survey_link",
     () =>
       sendLinkSurveyToVerifiedEmail(
-        { email, locale, surveyId: "survey", surveyName: "Survey" },
+        { email, locale, surveyId: "survey", surveyName: "Survey", emailStyle },
         { organizationId: "organization", actorUserId: "creator", externalRecipient: true }
       ),
   ],
@@ -198,8 +263,9 @@ describe("email source attribution", () => {
     const trigger = [
       "email_change_verification",
       "survey_preview",
-      "customization_preview",
       "attachment_export",
+      "two_factor_enabled",
+      "two_factor_disabled",
     ].includes(emailType)
       ? "user"
       : emailType === "response_notification"
@@ -215,7 +281,6 @@ describe("email source attribution", () => {
     ["email_change_verification", { actorUserId: "user" }],
     ["data_retention_notice", { organizationId: "organization" }],
     ["response_notification", { organizationId: "org", surveyId: "survey", responseId: "response" }],
-    ["customization_preview", { actorUserId: "user" }],
     ["verified_survey_link", { surveyId: "survey", organizationId: "organization" }],
     ["attachment_export", { actorUserId: "user", organizationId: "organization", surveyId: "survey" }],
   ] as const)("preserves %s source identifiers", async (emailType, expectedContext) => {
@@ -261,7 +326,6 @@ describe("email source attribution", () => {
     ["invite", { organizationId: "organization" }],
     ["response_notification", { organizationId: "org" }],
     ["survey_preview", { actorUserId: "user" }],
-    ["customization_preview", { actorUserId: "user" }],
     [
       "verified_survey_link",
       { organizationId: "organization", actorUserId: "creator", externalRecipient: true },
@@ -274,17 +338,71 @@ describe("email source attribution", () => {
 
   test("shows only bounded, link-free names in the invite-accepted email", async () => {
     const { renderInviteAcceptedEmail } = await import("@formbricks/email");
-    await sendInviteAcceptedEmail("Inviter https://spam.example", "Win at spam.example", email, locale);
+    await sendInviteAcceptedEmail(
+      "Inviter https://spam.example",
+      "Win at spam.example",
+      email,
+      locale,
+      undefined,
+      "organization"
+    );
     expect(renderInviteAcceptedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ inviterName: "Inviter", inviteeName: "Win at" })
     );
   });
 
+  test("links the factors-removed email to the profile page, where both factors are re-enrolled", async () => {
+    const { renderSsoRecoveryFactorsRemovedEmail } = await import("@formbricks/email");
+    const { WEBAPP_URL } = await import("@/lib/constants");
+    await sendSsoRecoveryFactorsRemovedEmail({
+      email,
+      locale,
+      passwordRemoved: true,
+      twoFactorRemoved: true,
+      apiKeysRemoved: false,
+    });
+    expect(renderSsoRecoveryFactorsRemovedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ securitySettingsLink: `${WEBAPP_URL}/account/settings/profile` })
+    );
+  });
+
+  test.each([
+    [false, `/auth/forgot-password`],
+    [true, undefined],
+  ])(
+    "with PASSWORD_RESET_DISABLED %s, links the 2FA-changed email's reset to %s",
+    async (passwordResetDisabled, resetPath) => {
+      const { renderTwoFactorChangedEmail } = await import("@formbricks/email");
+      const { WEBAPP_URL } = await import("@/lib/constants");
+      constants.passwordResetDisabled = passwordResetDisabled;
+      try {
+        await sendTwoFactorChangedEmail({
+          userId: "user",
+          email,
+          locale,
+          change: "disabled",
+          otherSessionsSignedOut: true,
+        });
+      } finally {
+        constants.passwordResetDisabled = false;
+      }
+      expect(renderTwoFactorChangedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          passwordResetLink: resetPath === undefined ? undefined : `${WEBAPP_URL}${resetPath}`,
+        })
+      );
+    }
+  );
+
   test.each([
     ["email_verification", "email_verification"],
     ["sso_recovery", "sso_recovery_verification"],
   ] as const)("distinguishes the %s verification purpose", async (purpose, emailType) => {
-    await sendVerificationEmail({ id: "user", email, locale, purpose });
+    await sendVerificationEmail(
+      purpose === "sso_recovery"
+        ? { id: "user", email, locale, purpose, ssoRecoveryProviderName: "Google" }
+        : { id: "user", email, locale, purpose }
+    );
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ emailType }));
   });
 
@@ -298,6 +416,7 @@ describe("email source attribution", () => {
       survey,
       response,
       attachResponseData: false,
+      emailStyle,
       rateLimit: { organizationId: "organization", actorUserId: "owner", externalRecipient: true },
     });
     expect(sendEmail).toHaveBeenCalledWith(

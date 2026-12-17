@@ -17,12 +17,18 @@ import { filterReadableSurveyIds } from "@/lib/authorization/resource-list";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getSurveysWithCustomCssAndOwnerName } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import {
+  SurveyCreationVisibilityNotAllowedError,
+  SurveyCreationVisibilityNotEnabledError,
+} from "@/lib/survey/visibility/creation";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { SurveyWriteAfterCommitError } from "@/lib/survey/write-transaction";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { previewCustomCss } from "@/modules/custom-css/lib/service";
 import { SurveyLinkedCreativesError } from "@/modules/ee/creatives/lib/linked-creatives";
+import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "@/modules/survey/lib/surveys";
 import { getSurveyCount, getWorkspaceSurveyCount } from "@/modules/survey/list/lib/survey";
 import { getSurveyListPage } from "@/modules/survey/list/lib/survey-page";
@@ -31,7 +37,12 @@ import { V3SurveyCreatePermissionError, V3SurveyInputValidationError, createV3Su
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
 import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
-import { V3SurveyStaleError, V3SurveyStoredDocumentError, patchV3Survey } from "../patch";
+import { patchV3Survey } from "../patch-entry";
+import {
+  V3SurveyBrandKitChangedError,
+  V3SurveyStaleError,
+  V3SurveyStoredDocumentError,
+} from "../patch-write-outcomes";
 import { prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "../prepare";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
 import { ZV3CreateSurveyBody } from "../schemas";
@@ -42,6 +53,7 @@ import {
   serializeV3SurveyListItem,
   serializeV3SurveyResource,
 } from "../serializers";
+import { V3SurveyTargetingChangedError, V3SurveyTargetingRateLimitedError } from "../targeting";
 import { V3SurveyWritePermissionError } from "../write-permissions";
 import {
   archiveV3Survey,
@@ -51,6 +63,8 @@ import {
   editV3SurveyBlocksResponse,
   getV3Survey,
   listV3Surveys,
+  mapV3SurveyCreateError,
+  mapV3SurveyPatchError,
   patchV3SurveyResponse,
   restoreV3Survey,
   setV3SurveyBlockOrderResponse,
@@ -137,46 +151,9 @@ vi.mock("../parse-v3-surveys-list-query", () => ({
   parseV3SurveysListQuery: vi.fn(),
 }));
 
-vi.mock("../patch", () => {
-  // Real class, not a vi.fn: operations.ts branches on `instanceof` to map the 409.
-  class V3SurveyStaleError extends Error {
-    constructor(
-      readonly expectedUpdatedAt: Date,
-      readonly currentUpdatedAt: Date,
-      readonly detectedAt: "read" | "write"
-    ) {
-      super("Survey was modified since it was last read");
-      this.name = "V3SurveyStaleError";
-    }
-  }
-
-  return {
-    patchV3Survey: vi.fn(),
-    V3SurveyStoredDocumentError: class V3SurveyStoredDocumentError extends Error {
-      constructor(readonly invalidParams: unknown[]) {
-        super("Stored survey does not satisfy the v3 survey document contract");
-        this.name = "V3SurveyStoredDocumentError";
-      }
-    },
-    V3SurveyArchivedError: class V3SurveyArchivedError extends Error {
-      constructor() {
-        super("Survey is archived");
-        this.name = "V3SurveyArchivedError";
-      }
-    },
-    V3SurveyStaleError,
-    // Real behaviour, not a stub: the no-write path depends on this to reject a stale caller, so a
-    // no-op mock here would let that regression back in without failing a test.
-    assertV3SurveyPrecondition: (
-      currentSurvey: { updatedAt: Date },
-      precondition?: { expectedUpdatedAt: Date }
-    ): void => {
-      if (precondition && currentSurvey.updatedAt.getTime() !== precondition.expectedUpdatedAt.getTime()) {
-        throw new V3SurveyStaleError(precondition.expectedUpdatedAt, currentSurvey.updatedAt, "read");
-      }
-    },
-  };
-});
+// The precondition and the errors it maps are the real ones (`patch-write-outcomes.ts`): operations.ts
+// branches on `instanceof`, and a no-op precondition would let a stale no-write call through unnoticed.
+vi.mock("../patch-entry", () => ({ patchV3Survey: vi.fn() }));
 
 // ENG-6930: library linking by key reads the database; its own suite covers it.
 // A pass-through by default: `vi.resetAllMocks()` restores this implementation rather than clearing it.
@@ -232,7 +209,7 @@ const authentication: TV3Authentication = {
   apiKeyId: "api_key_1",
   organizationId: "org_1",
   workspacePermissions: [],
-  organizationAccess: { accessControl: {} },
+  organizationAccess: { accessControl: { read: false, write: false } },
 };
 const sessionAuthentication = {
   user: { id: "user_1", email: "user@example.com", name: "User" },
@@ -718,6 +695,25 @@ describe("createV3SurveyResponse", () => {
     expect(await readJson(response)).toEqual({ data: serializedSurvey });
   });
 
+  // ENG-7508: the create-only visibility reaches the operation through the raw HTTP body path, where
+  // the v3 request schema is what admits it and nothing else strips it.
+  test("forwards a create body's visibility from the raw-input path", async () => {
+    await createV3SurveyResponseFromRawInput({
+      body: { ...createBody, visibility: "workspace" },
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(vi.mocked(createV3Survey)).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId, visibility: "workspace" }),
+      authentication,
+      requestId,
+      "org_1",
+      { report: {} }
+    );
+  });
+
   test("answers 201 for a survey that committed when only the work after its commit failed", async () => {
     vi.mocked(createV3Survey).mockRejectedValue(
       new SurveyWriteAfterCommitError(survey, new Error("response alert subscription failed"))
@@ -749,6 +745,45 @@ describe("createV3SurveyResponse", () => {
     });
 
     expect(response.status).toBe(422);
+  });
+
+  // ENG-7508: a create-only visibility that cannot be honoured. Both refusals happen before any write,
+  // and each keeps the code the visibility endpoints use so one client branch covers both paths.
+  test("answers a create asking for restricted where the feature is off with 403 visibility_not_enabled", async () => {
+    vi.mocked(createV3Survey).mockRejectedValueOnce(new SurveyCreationVisibilityNotEnabledError());
+
+    const response = await createV3SurveyResponse({
+      body: parsedCreateBody,
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(response.status).toBe(403);
+    expect(await readJson(response)).toMatchObject({
+      status: 403,
+      code: "visibility_not_enabled",
+      detail: "Survey visibility is not enabled for this organization",
+    });
+  });
+
+  test("answers an ownerless create asking for restricted with 422 visibility_change_not_allowed", async () => {
+    vi.mocked(createV3Survey).mockRejectedValueOnce(new SurveyCreationVisibilityNotAllowedError());
+
+    const response = await createV3SurveyResponse({
+      body: parsedCreateBody,
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(response.status).toBe(422);
+    const body = await readJson(response);
+    expect(body).toMatchObject({ status: 422, code: "visibility_change_not_allowed" });
+    expect(body.detail).toContain('visibility "workspace"');
+    // The change endpoint's detail tells the caller to duplicate the survey; a create has none to
+    // duplicate, so that wording must not leak here.
+    expect(body.detail).not.toContain("Duplicate it");
   });
 
   test.each(["template", "import"] as const)(
@@ -1380,10 +1415,12 @@ describe("patchV3SurveyResponse", () => {
       reportedVisibility: serializedSurvey,
       // ENG-3282: the caller's visible-survey clause, for targeting references.
       visibleSurveyWhere: expect.any(Object),
+      targetingActor: expect.any(Object),
       // ENG-3641: the write report the custom CSS warnings come back through.
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
       customCssPrincipal: "api_key_1",
+      actor: { type: "apiKey", id: "api_key_1" },
     });
     expect(auditLog).toMatchObject({
       organizationId: "org_1",
@@ -1440,10 +1477,12 @@ describe("patchV3SurveyResponse", () => {
       reportedVisibility: expect.anything(),
       // ENG-3282: the caller's visible-survey clause, for targeting references.
       visibleSurveyWhere: expect.any(Object),
+      targetingActor: expect.any(Object),
       // ENG-3641: the write report the custom CSS warnings come back through.
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
       customCssPrincipal: "api_key_1",
+      actor: { type: "apiKey", id: "api_key_1" },
     });
   });
 
@@ -1850,6 +1889,25 @@ describe("restoreV3Survey", () => {
     expect((await response.json()).data).toEqual({ id: "survey_1", status: "paused", archivedAt: null });
   });
 
+  test("refuses a survey that is being purged with a 403 that says why", async () => {
+    vi.mocked(restoreSurvey).mockRejectedValueOnce(new SurveyPurgingError());
+    const auditLog = {} as TV3AuditLog;
+
+    const response = await restoreV3Survey({
+      surveyId: "survey_1",
+      authentication,
+      requestId,
+      instance,
+      auditLog,
+    });
+
+    expect(response.status).toBe(403);
+    const body = await response.json();
+    expect(body.code).toBe("forbidden");
+    expect(body.detail).toBe("This survey is being permanently deleted and can't be restored.");
+    expect(auditLog.newObject).toBeUndefined();
+  });
+
   test("maps missing resource and database failures", async () => {
     vi.mocked(restoreSurvey).mockRejectedValueOnce(new ResourceNotFoundError("Survey", "survey_1"));
     expect(
@@ -1875,6 +1933,7 @@ describe("validateV3Survey", () => {
     });
     vi.mocked(prepareV3SurveyCreateInput, { partial: true, deep: true }).mockReturnValue({
       ok: true,
+      document: parsedCreateBody,
       languageRequests: [{ code: "en-US", default: true, enabled: true }],
     });
     vi.mocked(prepareV3SurveyPatchInput, { partial: true, deep: true }).mockReturnValue({
@@ -1962,6 +2021,90 @@ describe("validateV3Survey", () => {
     expect(vi.mocked(prepareV3SurveyCreateInput)).not.toHaveBeenCalled();
   });
 
+  // ENG-7508: the dry run stopped at the v3 document checks while the create also runs the survey
+  // service's write schema, so these documents came back valid here and then 422 from the create.
+  test("fails a create document the create's write schema refuses, naming what create names", async () => {
+    const actualPrepare = await vi.importActual<typeof import("../prepare")>("../prepare");
+    vi.mocked(prepareV3SurveyCreateInput).mockImplementation(actualPrepare.prepareV3SurveyCreateInput);
+
+    const cases = [
+      {
+        elements: [
+          {
+            id: "duplicate_choices",
+            type: "multipleChoiceSingle",
+            headline: { "en-US": "Pick one" },
+            required: false,
+            choices: [
+              { id: "c1", label: { "en-US": "Same" } },
+              { id: "c2", label: { "en-US": "Same" } },
+            ],
+          },
+        ],
+        expected: {
+          name: "blocks.0.elements.0.choices",
+          reason: "Element 1 in block 1 has duplicate choice labels for the following languages:",
+        },
+      },
+      {
+        elements: [
+          {
+            id: "tel_cta",
+            type: "cta",
+            headline: { "en-US": "Call us" },
+            required: false,
+            buttonExternal: true,
+            buttonUrl: "tel:+123456789",
+            ctaButtonLabel: { "en-US": "Call" },
+          },
+        ],
+        expected: {
+          name: "blocks.0.elements.0.buttonUrl",
+          reason: "Element 1 in block 1: URL must start with https:// or mailto:",
+        },
+      },
+    ];
+
+    for (const { elements, expected } of cases) {
+      const response = await validateV3Survey({
+        body: {
+          operation: "create",
+          data: { ...createBody, blocks: [{ ...createBody.blocks[0], elements }] },
+        },
+        authentication,
+        requestId,
+        instance,
+      });
+
+      expect(response.status).toBe(200);
+      expect((await readJson(response)).data).toEqual({
+        valid: false,
+        operation: "create",
+        // No `code`: the write schema reports both through the refinement, as create's 422 does.
+        invalid_params: [expected],
+      });
+    }
+  });
+
+  test("still reports a create document the create accepts as valid", async () => {
+    const actualPrepare = await vi.importActual<typeof import("../prepare")>("../prepare");
+    vi.mocked(prepareV3SurveyCreateInput).mockImplementation(actualPrepare.prepareV3SurveyCreateInput);
+
+    const response = await validateV3Survey({
+      body: { operation: "create", data: createBody },
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await readJson(response)).data).toMatchObject({
+      valid: true,
+      operation: "create",
+      invalid_params: [],
+    });
+  });
+
   test("validates patch input against the authorized survey", async () => {
     const response = await validateV3Survey({
       body: { operation: "patch", surveyId: validSurveyId, data: { name: "" } },
@@ -1984,6 +2127,8 @@ describe("validateV3Survey", () => {
       { name: "" },
       {
         reportedVisibility: expect.objectContaining({ visibility: "workspace" }),
+        // A body without blocks cannot change a date question's order, so responses are not read.
+        hasResponses: false,
       }
     );
     expect(await readJson(response)).toEqual({
@@ -2105,10 +2250,12 @@ describe("editV3SurveyBlocksResponse", () => {
         reportedVisibility: expect.anything(),
         // ENG-3282: the caller's visible-survey clause, for targeting references.
         visibleSurveyWhere: expect.any(Object),
+        targetingActor: expect.any(Object),
         // ENG-3641: the write report the custom CSS warnings come back through.
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
         customCssPrincipal: "api_key_1",
+        actor: { type: "apiKey", id: "api_key_1" },
       }
     );
     expect(auditLog).toMatchObject({
@@ -2117,6 +2264,15 @@ describe("editV3SurveyBlocksResponse", () => {
       oldObject: serializedWithBlocks,
       newObject: serializedUpdatedSurvey,
     });
+  });
+
+  test("hands the option texts it unlocked to the patch (ADR 0069)", async () => {
+    const unlockedOptionTexts = [{ elementId: "q1", list: "choices", optionId: "c1", language: "en" }];
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }], unlockedOptionTexts });
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(patchV3Survey).mock.calls[0][1]).toMatchObject({ unlockedOptionTexts });
   });
 
   test("generates an id for an inserted block that omits one, like create does", async () => {
@@ -2131,6 +2287,47 @@ describe("editV3SurveyBlocksResponse", () => {
     expect(inserted.name).toBe("No id");
     expect(inserted.id).toMatch(/^[0-9a-z]+$/);
     expect(inserted.id.length).toBeGreaterThan(8);
+  });
+
+  test("generates every id an inserted block leaves out, down to its conditions (ENG-7264)", async () => {
+    await call({
+      ops: [
+        {
+          op: "insert",
+          position: { type: "end" },
+          block: {
+            name: "No ids",
+            elements: [
+              {
+                type: "multipleChoiceSingle",
+                headline: { "en-US": "Pick" },
+                required: true,
+                choices: [{ label: { "en-US": "Yes" } }],
+              },
+            ],
+            logic: [
+              {
+                conditions: { connector: "and", conditions: [] },
+                actions: [{ objective: "markLowQuality" }],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const [, input] = vi.mocked(patchV3Survey).mock.calls[0];
+    const inserted = (input as { blocks: unknown[] }).blocks.at(-1);
+    expect(inserted).toMatchObject({
+      elements: [{ id: expect.stringMatching(/^[0-9a-z]+$/), choices: [{ id: expect.any(String) }] }],
+      logic: [
+        {
+          id: expect.any(String),
+          conditions: { id: expect.any(String) },
+          actions: [{ id: expect.any(String) }],
+        },
+      ],
+    });
   });
 
   test("keeps an explicit id so a later op can anchor after the new block", async () => {
@@ -2165,10 +2362,12 @@ describe("editV3SurveyBlocksResponse", () => {
         reportedVisibility: expect.anything(),
         // ENG-3282: the caller's visible-survey clause, for targeting references.
         visibleSurveyWhere: expect.any(Object),
+        targetingActor: expect.any(Object),
         // ENG-3641: the write report the custom CSS warnings come back through.
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
         customCssPrincipal: "api_key_1",
+        actor: { type: "apiKey", id: "api_key_1" },
       }
     );
   });
@@ -2341,6 +2540,44 @@ describe("editV3SurveyBlocksResponse", () => {
       currentUpdatedAt: "2026-04-21T11:30:00.000Z",
     });
   });
+
+  test("maps a targeting change made since the read to 409 (ENG-7269)", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(new V3SurveyTargetingChangedError());
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }] });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).detail).toBe(
+      "The survey's targeting changed since it was read. Re-read the survey and retry."
+    );
+  });
+
+  test("maps a spent segment budget to 429 with the limiter's message and Retry-After (ENG-7746)", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(
+      new V3SurveyTargetingRateLimitedError(
+        new TooManyRequestsError("Maximum number of requests reached. Please try again in 30 seconds.", 30)
+      )
+    );
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }] });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    expect((await response.json()).detail).toBe(
+      "Maximum number of requests reached. Please try again in 30 seconds."
+    );
+  });
+
+  test("maps a brand kit change made since the read to 409 (ENG-7670)", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(new V3SurveyBrandKitChangedError());
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }] });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).detail).toBe(
+      "The survey's brand kit changed since it was read. Re-read the survey and retry."
+    );
+  });
 });
 
 describe("setV3SurveyBlockOrderResponse", () => {
@@ -2394,10 +2631,12 @@ describe("setV3SurveyBlockOrderResponse", () => {
         reportedVisibility: expect.anything(),
         // ENG-3282: the caller's visible-survey clause, for targeting references.
         visibleSurveyWhere: expect.any(Object),
+        targetingActor: expect.any(Object),
         // ENG-3641: the write report the custom CSS warnings come back through.
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
         customCssPrincipal: "api_key_1",
+        actor: { type: "apiKey", id: "api_key_1" },
       }
     );
   });
@@ -2687,6 +2926,7 @@ describe("custom CSS (ENG-3641)", () => {
     });
     vi.mocked(prepareV3SurveyCreateInput).mockReturnValue({
       ok: true,
+      document: parsedCreateBody,
       languageRequests: [{ code: "en-US", default: true, enabled: true }],
     } as never);
     vi.mocked(prepareV3SurveyPatchInput).mockReturnValue({ ok: true, languageRequests: [] } as never);
@@ -3018,5 +3258,28 @@ describe("custom CSS (ENG-3641)", () => {
       expect(refused.status).toBe(403);
       expect(await readJson(refused)).toMatchObject({ code: "custom_css_plan_required" });
     });
+  });
+});
+
+// ENG-7661: a survey's kit answers 403/404 as the kit itself does, not 422.
+describe("a survey's brand kit the caller can't use", () => {
+  const log = { warn: vi.fn(), error: vi.fn(), info: vi.fn() } as never;
+  const kitId = "clkit00000000000000000002";
+
+  test.each([
+    ["not_found", 404],
+    ["not_available", 403],
+  ] as const)("%s answers %i on create and patch", async (reason, status) => {
+    const error = new BrandKitNotUsableError(reason, kitId);
+    const created = mapV3SurveyCreateError(error, { log, requestId: "req_1", instance: "/api/v3/surveys" });
+    const patched = mapV3SurveyPatchError(error, {
+      log,
+      requestId: "req_1",
+      instance: "/api/v3/surveys/s1",
+      workspaceId: "ws_1",
+    });
+
+    expect(created.status).toBe(status);
+    expect(patched.status).toBe(status);
   });
 });

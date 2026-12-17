@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { hashString } from "@/lib/hash-string";
 import { getInstanceInfo } from "@/lib/instance";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
+import { getDevelopmentKey } from "@/modules/ee/license-check/lib/development-key";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import packageJson from "@/package.json";
 
@@ -106,7 +107,7 @@ export const sendTelemetryEvents = async () => {
     // ============================================================
     // Purpose: Unconditionally skip telemetry in dev and test/CI environments.
     // No EE bypass — these are internal flags, not customer-facing.
-    if (E2E_TESTING || IS_DEVELOPMENT) {
+    if (E2E_TESTING || IS_DEVELOPMENT || getDevelopmentKey()) {
       return;
     }
 
@@ -288,7 +289,7 @@ const sendTelemetry = async (lastSent: number): Promise<boolean> => {
         (SELECT MAX("created_at") FROM "Response") as "newestResponseAt",
         (SELECT COUNT(*) FROM "Workflow" WHERE status <> 'archived') as "workflowCount",
         (SELECT COUNT(*) FROM "Workflow" WHERE status = 'enabled') as "enabledWorkflowCount",
-        (SELECT COUNT(*) FROM "WorkflowRun" WHERE "isDryRun" = false AND "created_at" > ${new Date(lastSent || 0)}) as "workflowRunCountSinceLastUpdate",
+        (SELECT COUNT(*) FROM "WorkflowRun" WHERE "isDryRun" = false AND status <> 'skipped' AND "created_at" > ${new Date(lastSent || 0)}) as "workflowRunCountSinceLastUpdate",
         -- Failures are windowed on "finishedAt", not "created_at": status is mutable, so a run
         -- created inside this window that only fails after this read would count in the volume and
         -- never in the failures — one-way loss. Every terminal write sets "finishedAt", so each
@@ -375,7 +376,7 @@ const sendTelemetry = async (lastSent: number): Promise<boolean> => {
     },
     temporal: {
       instanceCreatedAt: instanceCreatedAt.toISOString(), // When instance was first created
-      newestResponseAt: newestResponse?.createdAt.toISOString() || null, // Most recent activity
+      newestResponseAt: newestResponse?.createdAt.toISOString() ?? null, // Most recent activity
     },
   };
 

@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
+  asSafeMediaUrl,
   checkForLoomUrl,
   checkForVimeoUrl,
   checkForYoutubeUrl,
   convertToEmbedUrl,
+  getVideoUrlWithParams,
   isSafeMediaUrl,
 } from "./video";
 
@@ -209,6 +211,57 @@ describe("isSafeMediaUrl", () => {
       expect(isSafeMediaUrl(url)).toBe(true);
     }
   );
+});
+
+describe("getVideoUrlWithParams", () => {
+  test("returns the YouTube embed URL with controls hidden", () => {
+    expect(getVideoUrlWithParams("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe(
+      "https://www.youtube.com/embed/dQw4w9WgXcQ?controls=0"
+    );
+  });
+
+  test("returns the Vimeo player URL with its chrome turned off", () => {
+    expect(getVideoUrlWithParams("https://vimeo.com/123456789")).toBe(
+      "https://player.vimeo.com/video/123456789?title=false&transcript=false&speed=false&quality_selector=false&progress_bar=false&pip=false&fullscreen=false&cc=false&chromecast=false"
+    );
+  });
+
+  test("returns the Loom embed URL with sharing and title hidden", () => {
+    expect(getVideoUrlWithParams("https://www.loom.com/share/abc123")).toBe(
+      "https://www.loom.com/embed/abc123?hide_share=true&hideEmbedTopBar=true&hide_title=true"
+    );
+  });
+
+  test.each([
+    "https://example.com/video.mp4",
+    "javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "http://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://www.youtube.com/",
+    "",
+  ])("returns undefined for %s, so it never reaches an iframe src", (url) => {
+    expect(getVideoUrlWithParams(url)).toBeUndefined();
+  });
+});
+
+describe("asSafeMediaUrl", () => {
+  test.each(["https://example.com/image.png", "http://example.com/image.png", "/storage/abc/image.png"])(
+    "passes %s through",
+    (url) => {
+      expect(asSafeMediaUrl(url)).toBe(url);
+    }
+  );
+
+  test.each([
+    undefined,
+    "",
+    "javascript:alert(1)",
+    "data:image/png;base64,AAAA",
+    "//evil.example/image.png",
+    "/\\evil.example/image.png",
+  ])("returns undefined for %s", (url) => {
+    expect(asSafeMediaUrl(url)).toBeUndefined();
+  });
 });
 
 describe("extractYoutubeId — stored-value denial of service (ENG-2789)", () => {

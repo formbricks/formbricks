@@ -2,12 +2,16 @@
 
 set -e
 legacy_valkey_image="valkey/valkey@sha256:12ba4f45a7c3e1d0f076acd616cb230834e75a77e8516dde382720af32832d6d"
-multi_arch_valkey_image="valkey/valkey@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd"
+multi_arch_valkey_image="valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91"
 # v3.6.15 or later: before it, the buffering middleware on the auth routers turned an empty chunked response,
 # such as the redirect every OAuth/SSO callback answers with, into a 500 (traefik#11568, ENG-3977).
 # docker/traefik-auth-smoke.sh runs this image with the installer's static config and labels.
 traefik_image="traefik:v3.6.25"
 stable_docker_files_url="https://raw.githubusercontent.com/formbricks/formbricks/stable/docker"
+# Where an operator prepares a minor or major upgrade of a Docker or one-click installation.
+upgrade_preparation_url="https://formbricks.com/docs/self-hosting/upgrade/prepare#docker-and-one-click"
+# Says how to prepare an upgrade from a Compose file whose authzed-ops service lacks the app's environment.
+authzed_ops_upgrade_note_url="https://formbricks.com/docs/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade"
 # Cube reads its model from these files, bind-mounted out of the installation directory.
 bundled_cube_files=("cube/cube.js" "cube/schema/FeedbackRecords.js")
 # Resolved here, before install and update change into formbricks/: started as ./formbricks.sh, BASH_SOURCE holds a
@@ -416,13 +420,29 @@ start_formbricks_stack() {
   run_formbricks_startup_step "starting Formbricks" up -d || return
 }
 
-read_rendered_compose_password() {
+# Explains, on stderr, why `upgrade check` stopped the update and what to do next. The check's own JSON stays the
+# only thing it printed on stdout. Exit 2 means blocked, which has several causes (a changed permission schema is the
+# usual one on a minor upgrade), so this names none of them: the guide and the check's output tell them apart.
+report_stopped_upgrade_check() {
+  local check_status="$1"
+  if [[ $check_status -eq 2 ]]; then
+    echo "❌ The upgrade check blocked this update. The running containers were not changed." >&2
+    echo "   Read the check's output above for the cause: SpiceDB that is not healthy must be fixed first, while a" >&2
+    echo "   changed permission schema or pending permission data needs upgrade preparation before the new version" >&2
+    echo "   can start. Resolve the cause, back up, stop the app and run the preparation if it needs one, then run" >&2
+    echo "   the update again:" >&2
+  else
+    echo "❌ The upgrade check could not finish (exit code $check_status), so the update stopped. The running containers were not changed." >&2
+    echo "   Fix the cause shown above and run the update again. If preparation is needed, follow:" >&2
+  fi
+  echo "   $upgrade_preparation_url" >&2
+}
+
+# Prints the rendered Compose model of an installation as JSON. The keys an installation keeps in its own files are
+# unset first, because Compose prefers a shell value over .env and the installer's shell must not stand in for them.
+render_existing_compose() {
   local compose_file="$1"
   local env_file="${2:-}"
-  local encoded_password
-  local rendered_config
-  local rendered_password
-  local without_escaped_dollars
   local compose_args=(-f "$compose_file")
 
   if [ -n "$env_file" ]; then
@@ -433,25 +453,45 @@ read_rendered_compose_password() {
     return 1
   fi
 
-  rendered_config=$(
-    unset POSTGRES_PASSWORD POSTGRES_PASSWORD_URL_ENCODED
+  (
+    unset POSTGRES_PASSWORD POSTGRES_PASSWORD_URL_ENCODED BETTER_AUTH_SECRET NEXTAUTH_SECRET ENCRYPTION_KEY CRON_SECRET
     run_formbricks_docker_compose "${compose_args[@]}" config --format json 2>/dev/null
-  ) || return 1
-  encoded_password=$(printf '%s' "$rendered_config" | jq -er '
-      .services.postgres.environment.POSTGRES_PASSWORD
+  )
+}
+
+# Reads one service's environment value from a rendered Compose model on stdin. Fails when the value is unset, empty,
+# spans lines, or still holds an unresolved dollar sign.
+rendered_compose_env_value() {
+  local service="$1"
+  local key="$2"
+  local encoded_value
+  local rendered_value
+  local without_escaped_dollars
+
+  encoded_value=$(jq -er --arg service "$service" --arg key "$key" '
+      .services[$service].environment[$key]
       | select(type == "string" and length > 0)
       | select((contains("\n") or contains("\r")) | not)
       | @base64
     ') || return 1
 
-  rendered_password=$(printf '%s' "$encoded_password" | base64 --decode) || return 1
+  rendered_value=$(printf '%s' "$encoded_value" | base64 --decode) || return 1
   # Compose doubles literal dollar signs in its rendered model so that the model can be parsed again.
-  without_escaped_dollars=${rendered_password//\$\$/}
+  without_escaped_dollars=${rendered_value//\$\$/}
   if [[ "$without_escaped_dollars" == *\$* ]]; then
     return 1
   fi
 
-  printf '%s' "${rendered_password//\$\$/\$}"
+  printf '%s' "${rendered_value//\$\$/\$}"
+}
+
+read_rendered_compose_password() {
+  local compose_file="$1"
+  local env_file="${2:-}"
+  local rendered_config
+
+  rendered_config=$(render_existing_compose "$compose_file" "$env_file") || return 1
+  printf '%s' "$rendered_config" | rendered_compose_env_value postgres POSTGRES_PASSWORD
 }
 
 read_existing_postgres_password() {
@@ -485,6 +525,200 @@ read_existing_postgres_password() {
   fi
 
   return 0
+}
+
+# Reads the secrets an earlier install wrote into docker-compose.yml, before the installer downloads a fresh one over
+# it, so a rerun writes them back instead of new ones (ENG-7615). New ones would sign every user out, lock out every
+# 2FA user and make single-use links and encrypted integration tokens unreadable. Sets existing_auth_secret,
+# existing_encryption_key and existing_cron_secret, each left empty when the earlier install has no value for it.
+read_existing_install_secrets() {
+  local compose_file="${1:-docker-compose.yml}"
+  local env_file="${2:-.env}"
+  local rendered_config
+
+  existing_auth_secret=""
+  existing_encryption_key=""
+  existing_cron_secret=""
+
+  if [ ! -f "$compose_file" ]; then
+    return 0
+  fi
+  if [ ! -f "$env_file" ]; then
+    env_file=""
+  fi
+
+  if ! rendered_config=$(render_existing_compose "$compose_file" "$env_file"); then
+    echo "❌ Could not read the existing secrets from $compose_file. Refusing to replace them." >&2
+    return 1
+  fi
+
+  existing_encryption_key=$(read_existing_app_secret "$rendered_config" ENCRYPTION_KEY) || return 1
+  existing_cron_secret=$(read_existing_app_secret "$rendered_config" CRON_SECRET) || return 1
+  existing_auth_secret=$(read_existing_app_secret "$rendered_config" BETTER_AUTH_SECRET) || return 1
+  # An install from before the rename keeps its auth secret under the legacy key only.
+  if [ -z "$existing_auth_secret" ]; then
+    existing_auth_secret=$(read_existing_app_secret "$rendered_config" NEXTAUTH_SECRET) || return 1
+  fi
+}
+
+# Prints the formbricks service's value for a key from a rendered Compose model, or nothing when the key is unset or
+# empty. Fails when a value is there but cannot be read back exactly: generating a new one would lose it.
+read_existing_app_secret() {
+  local rendered_config="$1"
+  local key="$2"
+
+  if ! printf '%s' "$rendered_config" | jq -e --arg key "$key" '
+      .services.formbricks.environment[$key] | type == "string" and length > 0
+    ' >/dev/null; then
+    return 0
+  fi
+
+  if ! printf '%s' "$rendered_config" | rendered_compose_env_value formbricks "$key"; then
+    echo "❌ Could not read the existing $key exactly. Refusing to replace it." >&2
+    return 1
+  fi
+}
+
+# Sets the rustfs_* credential variables for the bundled RustFS. A rerun keeps the credentials an earlier install
+# wrote into .env, because the rustfs-data volume already holds those accounts (ENG-7615); only an install with none
+# of them gets new ones. An incomplete set stops the install: generating all four would overwrite the ones still there.
+prepare_rustfs_credentials() {
+  local env_file="${1:-.env}"
+  local admin_user="" admin_password="" service_user="" service_password=""
+  local present=0
+  local key
+
+  if [ -f "$env_file" ]; then
+    admin_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_USER)
+    admin_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_PASSWORD)
+    service_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_USER)
+    service_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_PASSWORD)
+  fi
+  for key in "$admin_user" "$admin_password" "$service_user" "$service_password"; do
+    if [ -n "$key" ]; then
+      present=$((present + 1))
+    fi
+  done
+
+  if [ "$present" -eq 4 ]; then
+    echo "🔑 Keeping the existing RustFS credentials from .env."
+    rustfs_admin_user="$admin_user"
+    rustfs_admin_password="$admin_password"
+    rustfs_service_user="$service_user"
+    rustfs_service_password="$service_password"
+    return 0
+  fi
+
+  if [ "$present" -gt 0 ]; then
+    echo "❌ $env_file holds only some of the RustFS credentials (FORMBRICKS_RUSTFS_ADMIN_USER, FORMBRICKS_RUSTFS_ADMIN_PASSWORD, FORMBRICKS_RUSTFS_SERVICE_USER, FORMBRICKS_RUSTFS_SERVICE_PASSWORD). Refusing to replace them." >&2
+    echo "Restore the missing values in $env_file, then rerun this script." >&2
+    return 1
+  fi
+
+  echo "🔑 Generating RustFS credentials..."
+  rustfs_admin_user="formbricks-$(openssl rand -hex 4)"
+  rustfs_admin_password=$(openssl rand -base64 20)
+  rustfs_service_user="formbricks-service-$(openssl rand -hex 4)"
+  rustfs_service_password=$(openssl rand -base64 20)
+  if [ -z "$rustfs_admin_password" ] || [ -z "$rustfs_service_password" ]; then
+    echo "❌ Could not generate the RustFS credentials with openssl." >&2
+    return 1
+  fi
+}
+
+# Prints the last `KEY=value` of a .env file as upsert_dotenv_var wrote it, unquoted and unescaped.
+read_dotenv_raw_value() {
+  awk -v key="$2" 'index($0, key "=") == 1 { value = substr($0, length(key) + 2) } END { printf "%s", value }' "$1"
+}
+
+# Writes the app's secrets into a freshly downloaded docker-compose.yml and into .env. A value read from the earlier
+# install by read_existing_install_secrets, or already in .env, is written back; only a missing one is generated
+# (ENG-7615).
+write_install_secrets() {
+  local compose_file="${1:-docker-compose.yml}"
+  local env_file="${2:-.env}"
+  local postgres_password="${3:-}"
+  local auth_secret
+  local encryption_key
+  local cron_secret
+  local env_file_existed="n"
+
+  # One value written under both keys. Two `openssl` calls would hand a fresh install the two-secrets-disagreeing
+  # configuration on day one. The legacy key is still written because this script seds a docker-compose.yml freshly
+  # downloaded from `stable`, so script and compose file are version-skewed by design: an older compose file has only
+  # the legacy key to match.
+  # This runs under `if !`, where `set -e` is off, so every generated value and every write is checked.
+  auth_secret=${existing_auth_secret:-$(openssl rand -hex 32)}
+  encryption_key=${existing_encryption_key:-$(openssl rand -hex 32)}
+  cron_secret=${existing_cron_secret:-$(openssl rand -hex 32)}
+  if [ -z "$auth_secret" ] || [ -z "$encryption_key" ] || [ -z "$cron_secret" ]; then
+    echo "❌ Could not generate the app's secrets with openssl."
+    return 1
+  fi
+
+  # Report what actually landed. An older docker-compose.yml from `stable` carries only the legacy key and the first
+  # write matches nothing, so claiming success either way would hide an install left with an empty secret.
+  if set_compose_secret "$compose_file" BETTER_AUTH_SECRET "$auth_secret"; then
+    set_compose_secret "$compose_file" NEXTAUTH_SECRET "$auth_secret" || true
+    report_install_secret "BETTER_AUTH_SECRET" "$existing_auth_secret"
+  elif set_compose_secret "$compose_file" NEXTAUTH_SECRET "$auth_secret"; then
+    report_install_secret "NEXTAUTH_SECRET" "$existing_auth_secret"
+  else
+    echo "❌ Could not set an auth secret in $compose_file - no BETTER_AUTH_SECRET or NEXTAUTH_SECRET line to update."
+    return 1
+  fi
+
+  if ! set_compose_secret "$compose_file" ENCRYPTION_KEY "$encryption_key"; then
+    echo "❌ Could not set ENCRYPTION_KEY in $compose_file - no empty ENCRYPTION_KEY line to update."
+    return 1
+  fi
+  report_install_secret "ENCRYPTION_KEY" "$existing_encryption_key"
+
+  if ! set_compose_secret "$compose_file" CRON_SECRET "$cron_secret"; then
+    echo "❌ Could not set CRON_SECRET in $compose_file - no empty CRON_SECRET line to update."
+    return 1
+  fi
+  report_install_secret "CRON_SECRET" "$existing_cron_secret"
+
+  if [ -f "$env_file" ]; then
+    env_file_existed="y"
+  fi
+  write_generated_env_file "$env_file" "$postgres_password" || return 1
+  if [ "$env_file_existed" = "y" ]; then
+    echo "🚗 Kept the existing PostgreSQL, Hub, Cube, and AuthZed secrets in .env and generated any that were missing."
+  elif [ -n "$postgres_password" ]; then
+    echo "🚗 Kept the existing PostgreSQL password and generated Hub, Cube, and AuthZed secrets in .env."
+  else
+    echo "🚗 Generated PostgreSQL, Hub, Cube, and AuthZed secrets in .env successfully!"
+  fi
+}
+
+# Fills the empty `KEY:` line of a freshly downloaded docker-compose.yml, and fails when no such line took the value. A
+# kept secret need not be hex, so the value is written as a double-quoted YAML string that Compose renders back
+# unchanged, then escaped for sed.
+set_compose_secret() {
+  local compose_file="$1"
+  local key="$2"
+  local scalar
+  local sed_scalar
+
+  scalar=$(serialize_dotenv_value "$3")
+  sed_scalar=${scalar//\\/\\\\}
+  sed_scalar=${sed_scalar//&/\\&}
+  sed_scalar=${sed_scalar//|/\\|}
+  sed -i "/${key}:$/s|${key}:.*|${key}: ${sed_scalar}|" "$compose_file" || return 1
+  grep -qF "${key}: ${scalar}" "$compose_file"
+}
+
+report_install_secret() {
+  local key="$1"
+  local existing_value="$2"
+
+  if [ -n "$existing_value" ]; then
+    echo "🚗 Kept the existing $key."
+  else
+    echo "🚗 $key updated successfully!"
+  fi
 }
 
 url_encode() {
@@ -533,60 +767,65 @@ write_generated_env_file() (
   append_if_missing() {
     local key="$1"
     local value="$2"
+    local status=0
 
-    if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=" "$tmp_file"; then
-      printf '%s=%s\n' "$key" "$value" >>"$tmp_file"
-    fi
+    grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=" "$tmp_file" || status=$?
+    case "$status" in
+      0) return 0 ;;
+      1) printf '%s=%s\n' "$key" "$value" >>"$tmp_file" ;;
+      *) return 1 ;;
+    esac
   }
 
+  # Callers run this under `if !` or `||`, where `set -e` is off, so every step that can fail is checked and the old
+  # .env is only replaced once the new one is complete.
   umask 077
-  if [ -z "$postgres_password" ]; then
-    postgres_password=$(openssl rand -hex 32)
+  postgres_password=${postgres_password:-$(openssl rand -hex 32)}
+  hub_api_key=${hub_api_key:-$(openssl rand -hex 32)}
+  cubejs_api_secret=${cubejs_api_secret:-$(openssl rand -hex 32)}
+  authzed_token=${authzed_token:-$(openssl rand -hex 32)}
+  authzed_database_password=${authzed_database_password:-$(openssl rand -hex 32)}
+  if [ -z "$postgres_password" ] || [ -z "$hub_api_key" ] || [ -z "$cubejs_api_secret" ] ||
+    [ -z "$authzed_token" ] || [ -z "$authzed_database_password" ]; then
+    echo "❌ Could not generate the .env secrets with openssl." >&2
+    exit 1
   fi
-  if [ -z "$hub_api_key" ]; then
-    hub_api_key=$(openssl rand -hex 32)
-  fi
-  if [ -z "$cubejs_api_secret" ]; then
-    cubejs_api_secret=$(openssl rand -hex 32)
-  fi
-  if [ -z "$authzed_token" ]; then
-    authzed_token=$(openssl rand -hex 32)
-  fi
-  if [ -z "$authzed_database_password" ]; then
-    authzed_database_password=$(openssl rand -hex 32)
-  fi
-  serialized_postgres_password=$(serialize_dotenv_value "$postgres_password")
-  postgres_password_url_encoded=$(url_encode "$postgres_password")
+  serialized_postgres_password=$(serialize_dotenv_value "$postgres_password") || exit 1
+  postgres_password_url_encoded=$(url_encode "$postgres_password") || exit 1
 
-  tmp_file=$(mktemp "${env_file}.tmp.XXXXXX")
+  tmp_file=$(mktemp "${env_file}.tmp.XXXXXX") || exit 1
   trap 'rm -f "$tmp_file"' EXIT
 
+  # A Hub key or Cube secret the file already holds stays, like the AuthZed ones below: the Hub's callers and Cube's
+  # tokens are bound to it (ENG-7615). Only an empty one is replaced.
   if [ -f "$env_file" ]; then
     awk '
-      !/^[[:space:]]*(export[[:space:]]+)?(POSTGRES_PASSWORD|POSTGRES_PASSWORD_URL_ENCODED|HUB_API_KEY|CUBEJS_API_SECRET|CUBEJS_JWT_ISSUER|CUBEJS_JWT_AUDIENCE)[[:space:]]*=/
-    ' "$env_file" >"$tmp_file"
+      /^[[:space:]]*(export[[:space:]]+)?(POSTGRES_PASSWORD|POSTGRES_PASSWORD_URL_ENCODED|CUBEJS_JWT_ISSUER|CUBEJS_JWT_AUDIENCE)[[:space:]]*=/ { next }
+      /^[[:space:]]*(export[[:space:]]+)?(HUB_API_KEY|CUBEJS_API_SECRET)[[:space:]]*=[[:space:]]*(""|\047\047)?[[:space:]]*(#.*)?$/ { next }
+      { print }
+    ' "$env_file" >"$tmp_file" || exit 1
   fi
 
-  cat <<EOF >>"$tmp_file"
+  cat <<EOF >>"$tmp_file" || exit 1
 POSTGRES_PASSWORD=$serialized_postgres_password
 POSTGRES_PASSWORD_URL_ENCODED=$postgres_password_url_encoded
-HUB_API_KEY=$hub_api_key
-CUBEJS_API_SECRET=$cubejs_api_secret
 CUBEJS_JWT_ISSUER=formbricks-web
 CUBEJS_JWT_AUDIENCE=formbricks-cube
 EOF
 
-  append_if_missing "AUTHZED_TOKEN" "$authzed_token"
-  append_if_missing "AUTHZED_DATABASE_PASSWORD" "$authzed_database_password"
-  append_if_missing "AUTHZED_ENABLED" "true"
+  append_if_missing "HUB_API_KEY" "$hub_api_key" || exit 1
+  append_if_missing "CUBEJS_API_SECRET" "$cubejs_api_secret" || exit 1
+  append_if_missing "AUTHZED_TOKEN" "$authzed_token" || exit 1
+  append_if_missing "AUTHZED_DATABASE_PASSWORD" "$authzed_database_password" || exit 1
+  append_if_missing "AUTHZED_ENABLED" "true" || exit 1
   # The migration container reads this file but does not inherit the app service's Compose defaults.
-  append_if_missing "AUTHZED_ENDPOINT" "spicedb:50051"
-  append_if_missing "AUTHZED_SYSTEM_KEY" "formbricks"
-  append_if_missing "AUTHZED_CONSISTENCY" "fully_consistent"
-  append_if_missing "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED" "true"
+  append_if_missing "AUTHZED_ENDPOINT" "spicedb:50051" || exit 1
+  append_if_missing "AUTHZED_SYSTEM_KEY" "formbricks" || exit 1
+  append_if_missing "AUTHZED_CONSISTENCY" "fully_consistent" || exit 1
+  append_if_missing "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED" "true" || exit 1
 
-  chmod 600 "$tmp_file"
-  mv "$tmp_file" "$env_file"
+  chmod 600 "$tmp_file" || exit 1
+  mv "$tmp_file" "$env_file" || exit 1
   trap - EXIT
 )
 
@@ -896,6 +1135,11 @@ install_formbricks() {
       exit 1
     fi
   fi
+  # Read before docker-compose.yml is downloaded again below, which drops the secrets this install wrote into it.
+  if ! read_existing_install_secrets "docker-compose.yml" ".env"; then
+    echo "Fix docker-compose.yml so that \`docker compose config\` renders it, then rerun this script."
+    exit 1
+  fi
 
   # Ask the user for their domain name (recommend surveys subdomain)
   echo "🔗 Please enter your app domain (e.g., surveys.example.com). 🚨 Do NOT enter the protocol (http/https):"
@@ -1076,11 +1320,9 @@ EOT
       read -p "🔗 Enter the files subdomain for object storage (e.g., $default_files_domain): " files_domain
       if [[ -z $files_domain ]]; then files_domain="$default_files_domain"; fi
 
-      echo "🔑 Generating RustFS credentials..."
-      rustfs_admin_user="formbricks-$(openssl rand -hex 4)"
-      rustfs_admin_password=$(openssl rand -base64 20)
-      rustfs_service_user="formbricks-service-$(openssl rand -hex 4)"
-      rustfs_service_password=$(openssl rand -base64 20)
+      if ! prepare_rustfs_credentials ".env"; then
+        exit 1
+      fi
       rustfs_bucket_name="formbricks-uploads"
       rustfs_policy_name="formbricks-policy"
       
@@ -1114,48 +1356,10 @@ EOT
   sed -i "/BETTER_AUTH_URL:/s|BETTER_AUTH_URL:.*|BETTER_AUTH_URL: \"https://$domain_name\"|" docker-compose.yml
   sed -i "/NEXTAUTH_URL:/s|NEXTAUTH_URL:.*|NEXTAUTH_URL: \"https://$domain_name\"|" docker-compose.yml
 
-  # One generated value written under both keys. Two `openssl` calls would hand a fresh install the
-  # two-secrets-disagreeing configuration on day one. The legacy key is still written because this
-  # script seds a docker-compose.yml freshly downloaded from `stable`, so script and compose file are
-  # version-skewed by design: an older compose file has only the legacy key to match.
-  auth_secret=$(openssl rand -hex 32)
-  sed -i "/BETTER_AUTH_SECRET:$/s/BETTER_AUTH_SECRET:.*/BETTER_AUTH_SECRET: $auth_secret/" docker-compose.yml
-  sed -i "/NEXTAUTH_SECRET:$/s/NEXTAUTH_SECRET:.*/NEXTAUTH_SECRET: $auth_secret/" docker-compose.yml
-  # Report what actually landed. This script patches a docker-compose.yml downloaded from `stable`, so an
-  # older one carries only the legacy key and the first sed matches nothing — claiming success either way
-  # would hide an install left with an empty secret.
-  if grep -q "BETTER_AUTH_SECRET: $auth_secret" docker-compose.yml; then
-    echo "🚗 BETTER_AUTH_SECRET updated successfully!"
-  elif grep -q "NEXTAUTH_SECRET: $auth_secret" docker-compose.yml; then
-    echo "🚗 NEXTAUTH_SECRET updated successfully!"
-  else
-    echo "❌ Could not set an auth secret in docker-compose.yml - no BETTER_AUTH_SECRET or NEXTAUTH_SECRET line to update."
+  if ! write_install_secrets "docker-compose.yml" ".env" "$existing_postgres_password"; then
     exit 1
   fi
 
-  encryption_key=$(openssl rand -hex 32) && sed -i "/ENCRYPTION_KEY:$/s/ENCRYPTION_KEY:.*/ENCRYPTION_KEY: $encryption_key/" docker-compose.yml
-  echo "🚗 ENCRYPTION_KEY updated successfully!"
-
-  cron_secret=$(openssl rand -hex 32) && sed -i "/CRON_SECRET:$/s/CRON_SECRET:.*/CRON_SECRET: $cron_secret/" docker-compose.yml	
-  echo "🚗 CRON_SECRET updated successfully!"
-
-  hub_api_key=$(openssl rand -hex 32)
-  cubejs_api_secret=$(openssl rand -hex 32)
-  authzed_token=$(openssl rand -hex 32)
-  authzed_database_password=$(openssl rand -hex 32)
-  write_generated_env_file \
-    ".env" \
-    "$existing_postgres_password" \
-    "$hub_api_key" \
-    "$cubejs_api_secret" \
-    "$authzed_token" \
-    "$authzed_database_password"
-  if [ -n "$existing_postgres_password" ]; then
-    echo "🚗 Preserved the existing PostgreSQL password and AuthZed credentials while refreshing .env."
-  else
-    echo "🚗 Generated PostgreSQL, Hub, Cube, and AuthZed secrets in .env successfully!"
-  fi
-  
   if [[ -n $mail_from ]]; then
     sed -i "s|# MAIL_FROM:|MAIL_FROM: \"$mail_from\"|" docker-compose.yml
     sed -i "s|# MAIL_FROM_NAME:|MAIL_FROM_NAME: \"$mail_from_name\"|" docker-compose.yml
@@ -1545,12 +1749,37 @@ stop_formbricks() {
   echo "🎉 Formbricks instance stopped successfully!"
 }
 
-# The override file `docker compose` loads next to a Compose file: the first of these names that exists, in the
-# order Compose looks for them. Prints nothing when there is none.
+# Whether the .env next to a Compose file sets COMPOSE_FILE, which changes which files `docker compose` loads, so
+# the file a step would change may not be in the project at all. Compose accepts both `=` and `:` there.
+env_sets_compose_file() {
+  local env_file
+  env_file="$(dirname "$1")/.env"
+  [[ -f "$env_file" ]] && grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:]' "$env_file"
+}
+
+# Whether `docker compose`, run in a Compose file's directory with no -f, loads that file: it takes the first of
+# these names that exists, so a compose.yaml beside docker-compose.yml is the project and docker-compose.yml is not.
+compose_loads_file() {
+  local dir name
+  dir="$(dirname "$1")"
+  for name in compose.yaml compose.yml docker-compose.yml docker-compose.yaml; do
+    if [[ -f "$dir/$name" ]]; then
+      [[ "$name" == "$(basename "$1")" ]]
+      return
+    fi
+  done
+  return 1
+}
+
+# The override files `docker compose` loads next to a Compose file, in the order it looks for them.
+COMPOSE_OVERRIDE_NAMES=(compose.override.yml compose.override.yaml docker-compose.override.yml docker-compose.override.yaml)
+
+# The override file `docker compose` loads next to a Compose file: the first of COMPOSE_OVERRIDE_NAMES that exists.
+# Prints nothing when there is none.
 compose_override_file() {
   local dir name
   dir="$(dirname "$1")"
-  for name in compose.override.yml compose.override.yaml docker-compose.override.yml docker-compose.override.yaml; do
+  for name in "${COMPOSE_OVERRIDE_NAMES[@]}"; do
     if [[ "$dir" != "." ]]; then
       name="$dir/$name"
     fi
@@ -1580,7 +1809,9 @@ replace_compose_files() {
 
   for ((i = 0; i < ${#triples[@]}; i += 3)); do
     failure=""
-    if ! cp -p "${triples[i]}" "${triples[i + 2]}"; then
+    # Copied beside the backup and renamed onto it, so a backup cut short is never taken for a whole one.
+    if ! { cp -p "${triples[i]}" "${triples[i + 2]}.tmp" && mv -f "${triples[i + 2]}.tmp" "${triples[i + 2]}"; }; then
+      rm -f "${triples[i + 2]}.tmp"
       failure="back up"
     elif ! mv "${triples[i + 1]}" "${triples[i]}"; then
       failure="write"
@@ -1596,38 +1827,184 @@ replace_compose_files() {
 }
 
 # Like replace_compose_files, and then restores every file if the project no longer renders or `check` (a function
-# given the compose file) rejects the result. Arguments: <compose file> <check> then the triples.
+# given the compose file) rejects the result. Arguments: <compose file> <check> then the triples. Returns 1 when it
+# restored them, 2 when a restore failed, and 4 when a file was saved while it was checked: that file stays as saved,
+# beside its backup.
 replace_compose_files_validated() {
   local compose_file="$1"
   local check="$2"
   shift 2
   local triples=("$@")
-  local i pairs=()
+  local i guarded=() rewrite_cksum
 
-  replace_compose_files "${triples[@]}" || return $?
+  # Taken from each rewrite before it goes in, so a restore can tell the file was not saved since.
   for ((i = 0; i < ${#triples[@]}; i += 3)); do
-    pairs+=("${triples[i]}" "${triples[i + 2]}")
+    rewrite_cksum="$(cksum <"${triples[i + 1]}")" || rewrite_cksum=""
+    guarded+=("${triples[i]}" "${triples[i + 2]}" "$rewrite_cksum")
   done
+  replace_compose_files "${triples[@]}" || return $?
 
   if ! render_compose_project "$compose_file" >/dev/null; then
     echo "❌ The updated Compose files are invalid."
-    restore_compose_files "${pairs[@]}" || return 2
-    return 1
+  elif "$check" "$compose_file"; then
+    return 0
   fi
-  if ! "$check" "$compose_file"; then
-    restore_compose_files "${pairs[@]}" || return 2
-    return 1
+  local restore_status=0
+  restore_unedited_compose_files "${guarded[@]}" || restore_status=$?
+  [[ $restore_status -ne 0 ]] && return "$restore_status"
+  return 1
+}
+
+# Restores each <target> <backup> <checksum> triple whose target is still the file with that checksum (the rewrite
+# this update put there). A target saved since is the operator's: it stays as saved, and its backup stays too.
+# Returns 2 when a restore failed, 4 when a target was left as saved, 0 otherwise.
+restore_unedited_compose_files() {
+  local triples=("$@")
+  local i edited=0 status
+  for ((i = 0; i < ${#triples[@]}; i += 3)); do
+    status=0
+    restore_compose_file_if_unedited "${triples[i]}" "${triples[i + 1]}" "${triples[i + 2]}" || status=$?
+    [[ $status -eq 2 ]] && return 2
+    [[ $status -eq 4 ]] && edited=1
+  done
+  [[ $edited -eq 0 ]] || return 4
+}
+
+# Restores <target> from <backup> when <target> is still the file with <checksum>, without overwriting a save made
+# while it does so. The target is renamed aside before its checksum is read, so a later save lands in a new file at
+# the target's path, and the restored file is linked into place only while that path is free. Returns 0 when it
+# restored the file, 2 when the restore failed, and 4 when the file was saved since and stays as saved.
+# On a filesystem without hard links, a plain rename onto a still-free path takes the link's place.
+restore_compose_file_if_unedited() {
+  local target="$1" backup="$2" expected="$3"
+  local aside="${target}.restore-check.$$" temp="${target}.restore.tmp"
+  local saved="❌ $target changed while the update checked it, so the update left it as you saved it. The file from before the update is $backup."
+  local failed="❌ Could not restore $target. Restore it from $backup by hand."
+  if [[ -z "$expected" ]]; then
+    echo "❌ The update could not tell whether $target changed while it checked it, so it left the file as it is. The file from before the update is $backup."
+    return 4
   fi
+  # Staged before the target is set aside, so the path is free only as long as a rename and a link take.
+  rm -f "$temp"
+  if ! cp -p "$backup" "$temp"; then
+    rm -f "$temp"
+    echo "$failed"
+    return 2
+  fi
+  # Interrupted while the target is set aside (a hang-up included): put it back, unless a save has taken its place.
+  local previous_traps args
+  previous_traps="$(trap -p INT TERM HUP)"
+  args="$(printf '%q ' "$target" "$aside" "$temp" "$backup")"
+  # shellcheck disable=SC2064 # the paths are fixed now, on purpose
+  trap "restore_interrupted_compose_file $args 130" INT
+  # shellcheck disable=SC2064
+  trap "restore_interrupted_compose_file $args 143" TERM
+  # shellcheck disable=SC2064
+  trap "restore_interrupted_compose_file $args 129" HUP
+  local status=0
+  restore_set_aside_compose_file "$target" "$backup" "$expected" "$aside" "$temp" "$saved" "$failed" || status=$?
+  trap - INT TERM HUP
+  [[ -n "$previous_traps" ]] && eval "$previous_traps"
+  return "$status"
+}
+
+# A restore stopped by a hard kill (one no trap sees) while a <target> was set aside leaves it at
+# <target>.restore-check.<pid> and nothing at <target>. Says so for each target given, and fails, rather than let
+# Compose run without the file: a missing override would drop the operator's changes from the stack unnoticed.
+report_compose_file_left_aside() {
+  local target aside left=0
+  for target in "$@"; do
+    [[ -e "$target" ]] && continue
+    for aside in "${target}".restore-check.*; do
+      [[ -e "$aside" ]] || continue
+      echo "❌ $target is missing: an earlier update was stopped while it had set the file aside as $aside."
+      echo "Rename it back to $target, check it is the version you want, and rerun the update."
+      left=1
+      break
+    done
+  done
+  return "$left"
+}
+
+# Puts <file> at <target> only while nothing else is there: a hard link, which fails on an existing target, or a
+# rename onto a still-free path where the filesystem refuses hard links.
+place_compose_file_if_free() {
+  ln "$1" "$2" 2>/dev/null || { [[ ! -e "$2" ]] && mv "$1" "$2"; }
+}
+
+# The trap of restore_compose_file_if_unedited: puts the set-aside file back while its path is still free, says what
+# it left when it could not, and exits with the signal's status. A stop that lands once a file is back in place (the
+# backup, or the operator's save linked back) only cleans up: nothing is left to do.
+restore_interrupted_compose_file() {
+  local target="$1" aside="$2" temp="$3" backup="$4" code="$5"
+  if [[ -e "$aside" && -e "$target" ]] &&
+    { [[ "$aside" -ef "$target" || "$temp" -ef "$target" ]] || cmp -s "$target" "$backup"; }; then
+    rm -f "$temp" "$aside"
+    exit "$code"
+  fi
+  rm -f "$temp"
+  if [[ -e "$aside" ]]; then
+    if place_compose_file_if_free "$aside" "$target"; then
+      rm -f "$aside"
+    else
+      echo "❌ The update stopped while it restored $target. The version it had set aside is $aside."
+    fi
+  fi
+  exit "$code"
+}
+
+# The part of restore_compose_file_if_unedited that runs with the target set aside, under its trap.
+restore_set_aside_compose_file() {
+  local target="$1" backup="$2" expected="$3" aside="$4" temp="$5" saved="$6" failed="$7"
+  if ! mv "$target" "$aside"; then
+    rm -f "$temp"
+    echo "$failed"
+    return 2
+  fi
+  if [[ "$(cksum <"$aside" 2>/dev/null)" != "$expected" ]]; then
+    rm -f "$temp"
+    # The operator's save: back into place, unless a newer one has taken the path meanwhile.
+    if place_compose_file_if_free "$aside" "$target"; then
+      rm -f "$aside"
+      echo "$saved"
+    else
+      echo "❌ $target was saved twice while the update checked it. It is your latest save; the one before it is $aside, and the file from before the update is $backup."
+    fi
+    return 4
+  fi
+  # Still the rewrite: the backup goes in, unless a save has taken the path since the rename.
+  if place_compose_file_if_free "$temp" "$target"; then
+    rm -f "$temp" "$aside"
+    echo "   Restored $target from $backup."
+    return 0
+  fi
+  rm -f "$temp"
+  if [[ -e "$target" ]]; then
+    rm -f "$aside"
+    echo "$saved"
+    return 4
+  fi
+  if place_compose_file_if_free "$aside" "$target"; then
+    rm -f "$aside"
+    echo "$failed"
+  else
+    echo "❌ Could not restore $target, or put back the version this update wrote, which is $aside. Restore $target from $backup by hand."
+  fi
+  return 2
 }
 
 # Restores each <target> <backup> pair, saying which it restored and which it could not. Fails if any could not be.
+# Each backup is copied beside its target and renamed onto it, so a restore cut short leaves the target as it was,
+# never half-written.
 restore_compose_files() {
   local pairs=("$@")
-  local i failed=0
+  local i failed=0 temp
   for ((i = 0; i < ${#pairs[@]}; i += 2)); do
-    if cp -p "${pairs[i + 1]}" "${pairs[i]}"; then
+    temp="${pairs[i]}.restore.tmp"
+    if cp -p "${pairs[i + 1]}" "$temp" && mv -f "$temp" "${pairs[i]}"; then
       echo "   Restored ${pairs[i]} from ${pairs[i + 1]}."
     else
+      rm -f "$temp"
       echo "❌ Could not restore ${pairs[i]}. Restore it from ${pairs[i + 1]} by hand."
       failed=1
     fi
@@ -1707,6 +2084,359 @@ migrate_legacy_valkey_image() {
   fi
 
   echo "✅ Updated bundled Valkey to the native amd64/arm64 image. Backup: $backup_file"
+}
+
+# Accepts the project only when the authzed-ops service renders with its profile on, and binds the database and the
+# keys the app's migrations read to the same values as the formbricks service. A plain `config` leaves a service of an
+# inactive profile half-loaded (it never reads its env_file, say), so it would not catch a broken one. An override file
+# can set a key on one service only, and preparation would then copy two-factor setups under another key than the app
+# reads them with. The rendered project holds the secrets, so it is compared here and never printed.
+authzed_ops_matches_app_bindings() {
+  local compose_dir rendered
+  compose_dir="$(dirname "$1")"
+  rendered="$(cd "$compose_dir" && sudo docker compose --profile authzed-ops config formbricks authzed-ops)" || return 1
+
+  # Compose renders each service's environment as a mapping at a fixed depth; a long or multi-line value continues on
+  # deeper lines, which are compared with it. A key both services leave out matches.
+  if ! printf '%s\n' "$rendered" | awk '
+    BEGIN { split("DATABASE_URL ENCRYPTION_KEY BETTER_AUTH_SECRET NEXTAUTH_SECRET", names, " ") }
+    /^services:[[:space:]]*$/ { in_services=1; next }
+    /^[^[:space:]]/ { in_services=0; service=""; next }
+    !in_services { next }
+    /^  [^ ]/ {
+      service=$0
+      sub(/^  /, "", service)
+      sub(/:.*/, "", service)
+      if (service != "formbricks" && service != "authzed-ops") service=""
+      if (service != "") seen[service]=1
+      in_env=0
+      key=""
+      next
+    }
+    service == "" { next }
+    /^    [^ ]/ { in_env=($0 ~ /^    environment:[[:space:]]*$/); key=""; next }
+    !in_env { next }
+    /^      [^ ]/ {
+      key=$0
+      sub(/^      /, "", key)
+      sub(/:.*/, "", key)
+      value[service, key]=$0
+      next
+    }
+    key != "" { value[service, key]=value[service, key] "\n" $0 }
+    END {
+      if (!seen["formbricks"] || !seen["authzed-ops"]) exit 1
+      for (i in names) if (value["formbricks", names[i]] != value["authzed-ops", names[i]]) exit 1
+    }
+  '; then
+    echo "❌ The authzed-ops service would not get the formbricks service's DATABASE_URL, ENCRYPTION_KEY, BETTER_AUTH_SECRET and NEXTAUTH_SECRET: a Compose override likely sets one on a single service."
+    return 1
+  fi
+}
+
+# Gives the authzed-ops service of a Compose file from before 6.3 the app's environment and .env, as the
+# docker-compose.yml of 6.3 does (ENG-1825). Upgrade preparation runs in that service, and from 6.3 it runs the
+# app's migrations, which read ENCRYPTION_KEY and the auth secret; before, the service merged only the database URL
+# and set a placeholder key. Only that exact shape is rewritten, and only in authzed-ops: authzed-initialize keeps
+# its own. A file already in the 6.3 shape is left alone, and so is a service changed beyond recognition (an anchor
+# on it included: another service could extend it), with a warning. Returns 0 then too, 1 when the rewrite failed
+# and the file is unchanged, 2 when a restore failed, 3 when the operator has to act before the update can go on
+# (an interrupted run left a file to reconcile, or the file was saved while this run rewrote it). Sets
+# authzed_ops_rewrite_backup when this call rewrote it, and authzed_ops_rewrite_cksum to the checksum of the rewrite
+# it staged, so a later restore can tell the file was not edited since. With COMPOSE_FILE set in .env, or a
+# compose.yaml that Compose prefers beside it, Compose may not load this file at all, so the step leaves it alone,
+# with a warning, as the port and IPv6 steps do.
+#
+# The backup keeps an `.unchecked` name until the rewritten file has passed its checks. A run stopped between
+# putting the rewrite in place and checking it leaves that name behind, and the next run restores it first, so a
+# file in the 6.3 shape is only ever accepted unchecked when this step did not write it. It restores it only over
+# the file that run wrote: a file changed since is left alone, and the update stops with it unchanged (3).
+migrate_authzed_ops_environment() {
+  local compose_file="${1:-docker-compose.yml}"
+  local backup_file="${compose_file}.before-authzed-ops-environment"
+  local unchecked_backup="${backup_file}.unchecked"
+  local temp_file="${compose_file}.tmp"
+  authzed_ops_rewrite_backup=""
+  authzed_ops_rewrite_cksum=""
+
+  if [[ ! -f "$compose_file" ]]; then
+    echo "❌ Cannot update the authzed-ops service because $compose_file does not exist."
+    return 1
+  fi
+
+  # Reads the file twice: the first pass decides, the second writes. Exits 0 when it rewrote the service, 3 when it
+  # is already in the 6.3 shape, 4 when it is in neither shape, and 1 when the rewrite did not come out whole.
+  local rewrite_program='
+    function indentation(line) {
+      match(line, /[^ ]/)
+      return RSTART - 1
+    }
+    function spaces(count,    padding) {
+      padding=""
+      while (count-- > 0) padding=padding " "
+      return padding
+    }
+    # Sets kind to what the line is: "service" (a service header), "ops-child" (a direct key of authzed-ops),
+    # "env-entry" (a direct entry of its environment mapping), "env-comment" (a comment in that mapping) or "".
+    function classify(line,    line_indent) {
+      kind=""
+      if (line ~ /^services:[[:space:]]*(#.*)?\r?$/) {
+        in_services=1
+        in_ops=0
+        in_env=0
+        service_indent=-1
+        return
+      }
+      if (!in_services) return
+      if (line ~ /^[^[:space:]#]/) {
+        in_services=0
+        in_ops=0
+        in_env=0
+        return
+      }
+      if (line ~ /^[ ]*#/) {
+        if (in_env) kind="env-comment"
+        return
+      }
+      if (line !~ /^[ ]*[^[:space:]]/) return
+      line_indent=indentation(line)
+      if (service_indent < 0) service_indent=line_indent
+      if (line_indent <= service_indent) {
+        in_ops=(line ~ /^[ ]+["\047]?authzed-ops["\047]?:[[:space:]]*(&[^[:space:]]+)?[[:space:]]*(#.*)?\r?$/)
+        in_env=0
+        child_indent=-1
+        env_indent=-1
+        kind="service"
+        return
+      }
+      if (!in_ops) return
+      if (child_indent < 0) child_indent=line_indent
+      if (line_indent <= child_indent) {
+        in_env=(line_indent == child_indent && line ~ /^[ ]+environment:[[:space:]]*(#.*)?\r?$/)
+        env_indent=-1
+        kind="ops-child"
+        return
+      }
+      if (!in_env) return
+      if (env_indent < 0) env_indent=line_indent
+      if (line_indent == env_indent) kind="env-entry"
+    }
+    function is_old_comment(line) {
+      sub(/^[ ]*/, "", line)
+      sub(/[[:space:]]*$/, "", line)
+      return line == "# Backfill is the only operation that reads Formbricks PostgreSQL. The other required values are" ||
+        line == "# inert placeholders for the shared server environment validator and are not application secrets."
+    }
+    function decide() {
+      if (ops_services != 1) return 4
+      if (new_merge == 1 && !old_merge && !placeholder) return 3
+      # The stock 6.2 service has no env_file: one the operator added may not be the app\047s .env.
+      if (old_merge == 1 && placeholder == 1 && !new_merge && !other_merge && !other_key && !list_entries &&
+        !ops_anchor && !has_env_file && env_blocks == 1 && anchor_line && anchor_line < ops_line) return 0
+      return 4
+    }
+    FNR == 1 {
+      pass++
+      in_services=0
+      in_ops=0
+      in_env=0
+      if (pass == 2) {
+        status=decide()
+        if (status) exit status
+      }
+    }
+    pass == 1 {
+      classify($0)
+      if (!anchor_line && $0 ~ /&app-environment([[:space:]]|\r?$)/) anchor_line=FNR
+      if (kind == "service" && in_ops) {
+        ops_services++
+        ops_line=FNR
+        if ($0 ~ /&[^[:space:]]+/) ops_anchor++
+      }
+      if (kind == "ops-child" && $0 ~ /^[ ]+env_file:/) has_env_file=1
+      if (kind == "ops-child" && in_env) env_blocks++
+      if (kind == "env-entry") {
+        if (!entry_step) entry_step=env_indent - child_indent
+        if ($0 ~ /^[ ]+<<:[[:space:]]*\*formbricks-database[[:space:]]*(#.*)?\r?$/) old_merge++
+        else if ($0 ~ /^[ ]+<<:[[:space:]]*\*app-environment[[:space:]]*(#.*)?\r?$/) new_merge++
+        else if ($0 ~ /^[ ]+<<:/) other_merge++
+        if ($0 ~ /^[ ]+ENCRYPTION_KEY:[[:space:]]*("authzed-ops-unused"|\047authzed-ops-unused\047|authzed-ops-unused)[[:space:]]*(#.*)?\r?$/) placeholder++
+        else if ($0 ~ /^[ ]+["\047]?ENCRYPTION_KEY["\047]?[[:space:]]*:/) other_key++
+        if ($0 ~ /^[ ]*-/) list_entries++
+      }
+      next
+    }
+    {
+      classify($0)
+      eol=($0 ~ /\r$/) ? "\r" : ""
+      if (kind == "ops-child" && in_env) {
+        print spaces(child_indent) "# Upgrade preparation (`--entrypoint formbricks-authzed-prepare`) runs the app\047s database migrations, and" eol
+        print spaces(child_indent) "# the 6.3 copy of legacy two-factor setups reads ENCRYPTION_KEY and the auth secret. This service therefore" eol
+        print spaces(child_indent) "# takes the app\047s own environment and .env; only the values below override it." eol
+        print spaces(child_indent) "env_file:" eol
+        print spaces(child_indent + entry_step) "- path: .env" eol
+        print spaces(child_indent + entry_step + 2) "required: false" eol
+        env_file_added++
+      }
+      if (kind == "env-comment" && is_old_comment($0)) {
+        dropped_comments++
+        next
+      }
+      if (kind == "env-entry" && $0 ~ /^[ ]+ENCRYPTION_KEY:/) {
+        removed_keys++
+        next
+      }
+      if (kind == "env-entry" && $0 ~ /^[ ]+<<:/) {
+        sub(/\*formbricks-database/, "*app-environment")
+        merges++
+        print
+        if (dropped_comments) {
+          print spaces(env_indent) "# Inert placeholders for the shared server environment validator: no operation here calls these." eol
+        }
+        next
+      }
+      print
+    }
+    END {
+      if (pass < 2) exit 4
+      if (status) exit status
+      exit (merges == 1 && removed_keys == 1 && env_file_added == 1) ? 0 : 1
+    }
+  '
+
+  # A run killed before it removed its snapshot leaves one behind, holding the app's secrets: nothing reads it.
+  rm -f "${unchecked_backup}.snapshot"
+  if [[ -e "$unchecked_backup" && ! -f "$unchecked_backup" ]]; then
+    echo "❌ Could not update the authzed-ops service: $unchecked_backup is in the way and isn't a file. $compose_file is unchanged."
+    return 1
+  fi
+  if [[ -f "$unchecked_backup" ]]; then
+    # Puts back only what that run wrote. A file changed since (by hand, say) is the operator's to reconcile.
+    local rewritten_status=0
+    if ! cp -p "$unchecked_backup" "$temp_file"; then
+      rm -f "$temp_file"
+      echo "❌ An earlier update stopped before it checked the authzed-ops service it rewrote, and this run could not compare $compose_file with $unchecked_backup. Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 3
+    fi
+    awk "$rewrite_program" "$unchecked_backup" "$unchecked_backup" >"$temp_file" || rewritten_status=$?
+    if cmp -s "$unchecked_backup" "$compose_file"; then
+      # Stopped before the rewrite was put in place: the file is still the one before it.
+      rm -f "$temp_file" "$unchecked_backup"
+    elif [[ $rewritten_status -eq 0 ]] && cmp -s "$temp_file" "$compose_file"; then
+      local interrupted_cksum interrupted_status=0
+      interrupted_cksum="$(cksum <"$temp_file")" || interrupted_cksum=""
+      rm -f "$temp_file"
+      echo "⚠️ An earlier update stopped before it checked the authzed-ops service it rewrote. Starting again from the file before it."
+      restore_compose_file_if_unedited "$compose_file" "$unchecked_backup" "$interrupted_cksum" || interrupted_status=$?
+      [[ $interrupted_status -eq 2 ]] && return 2
+      if [[ $interrupted_status -eq 4 ]]; then
+        echo "   Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+        return 3
+      fi
+      rm -f "$unchecked_backup"
+    else
+      rm -f "$temp_file"
+      echo "❌ An earlier update stopped before it checked the authzed-ops service it rewrote, and $compose_file has changed since. Compare it with $unchecked_backup, keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 3
+    fi
+  fi
+
+  # The project the checks render may not hold this file.
+  if env_sets_compose_file "$compose_file"; then
+    echo "⚠️ .env sets COMPOSE_FILE, so the update cannot tell which file holds the authzed-ops service and left $compose_file as it was. Upgrade preparation there needs the app's ENCRYPTION_KEY and auth secret: see the 6.3 upgrade notes, $authzed_ops_upgrade_note_url"
+    return 0
+  fi
+  if ! compose_loads_file "$compose_file"; then
+    echo "⚠️ Docker Compose loads another file in $(dirname "$compose_file") (a compose.yaml, say) instead of $compose_file, so the update left $compose_file as it was. Upgrade preparation there needs the app's ENCRYPTION_KEY and auth secret: see the 6.3 upgrade notes, $authzed_ops_upgrade_note_url"
+    return 0
+  fi
+
+  # Rewritten from a snapshot, so the file put in place is the rewrite of exactly what is backed up. Both are `cp -p`
+  # copies, so the result keeps the original's mode: a one-click file holds the app's secrets.
+  local snapshot="${unchecked_backup}.snapshot"
+  if ! cp -p "$compose_file" "$snapshot" || ! cp -p "$snapshot" "$temp_file"; then
+    rm -f "$snapshot" "$temp_file"
+    echo "❌ Could not update the authzed-ops service. $compose_file is unchanged."
+    return 1
+  fi
+  local status=0
+  awk "$rewrite_program" "$snapshot" "$snapshot" >"$temp_file" || status=$?
+  if [[ $status -ne 0 ]]; then
+    rm -f "$snapshot" "$temp_file"
+  fi
+  case "$status" in
+    0) ;;
+    3) return 0 ;;
+    4)
+      echo "⚠️ The authzed-ops service in $compose_file is customized, so the update left it as it was. Upgrade preparation there needs the app's ENCRYPTION_KEY and auth secret: see the 6.3 upgrade notes, $authzed_ops_upgrade_note_url"
+      return 0
+      ;;
+    *)
+      echo "❌ Could not update the authzed-ops service. $compose_file is unchanged."
+      return 1
+      ;;
+  esac
+
+  local edited_during_rewrite="❌ $compose_file changed while this update rewrote its authzed-ops service, so the update left the file as you saved it."
+  if ! cmp -s "$snapshot" "$compose_file"; then
+    rm -f "$snapshot" "$temp_file"
+    echo "$edited_during_rewrite"
+    return 3
+  fi
+  # The rewrite as staged, before it goes in: an edit saved during the checks below is then never taken for it.
+  local rewrite_cksum
+  if ! rewrite_cksum="$(cksum <"$temp_file")"; then
+    rm -f "$snapshot" "$temp_file"
+    echo "❌ Could not update the authzed-ops service. $compose_file is unchanged."
+    return 1
+  fi
+  local replace_status=0
+  replace_compose_files_validated "$compose_file" authzed_ops_matches_app_bindings \
+    "$compose_file" "$temp_file" "$unchecked_backup" || replace_status=$?
+  if [[ $replace_status -ne 0 ]]; then
+    rm -f "$snapshot"
+    # Restored already, unless the restore failed (2): then the backup is what the operator restores by hand. A file
+    # saved during the checks (4) stays as saved, and the `.unchecked` backup beside it is what the next run compares.
+    [[ $replace_status -eq 1 ]] && rm -f "$unchecked_backup"
+    if [[ $replace_status -eq 4 ]]; then
+      echo "   Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 3
+    fi
+    return "$replace_status"
+  fi
+  # The backup is the file as it was just before the rewrite went in: an edit saved since the snapshot is in it, and
+  # not in the rewrite, so it goes back, unless the file was saved again during the checks.
+  local restore_status=0
+  if ! cmp -s "$snapshot" "$unchecked_backup"; then
+    rm -f "$snapshot"
+    echo "$edited_during_rewrite"
+    restore_unedited_compose_files "$compose_file" "$unchecked_backup" "$rewrite_cksum" || restore_status=$?
+    [[ $restore_status -eq 2 ]] && return 2
+    if [[ $restore_status -eq 4 ]]; then
+      echo "   Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 3
+    fi
+    rm -f "$unchecked_backup"
+    return 3
+  fi
+  rm -f "$snapshot"
+  # A directory at the backup's path would take the file inside it, and the rollback would find no file there.
+  if [[ -d "$backup_file" ]] || ! mv -f "$unchecked_backup" "$backup_file"; then
+    echo "❌ Could not keep the backup of $compose_file as $backup_file (a directory there, or the move failed). Restoring it."
+    restore_unedited_compose_files "$compose_file" "$unchecked_backup" "$rewrite_cksum" || restore_status=$?
+    [[ $restore_status -eq 2 ]] && return 2
+    if [[ $restore_status -eq 4 ]]; then
+      echo "   Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 3
+    fi
+    rm -f "$unchecked_backup"
+    return 1
+  fi
+  authzed_ops_rewrite_backup="$backup_file"
+  authzed_ops_rewrite_cksum="$rewrite_cksum"
+
+  echo "✅ The authzed-ops service now takes the app's environment and .env, so upgrade preparation can run there."
+  echo "   Backup: $backup_file"
 }
 
 # Writes <file> to <output> with the formbricks service's bare published `3000:3000` bound to `127.0.0.1`.
@@ -1836,7 +2566,8 @@ formbricks_port_on_loopback_only() {
 # enforces (TLS, request limits, the forwarding headers the app trusts). Docker-published ports also skip UFW.
 # An override file beside it is narrowed too, so the merged project does not publish the port twice. With
 # "validate" (the update path) every changed file is backed up, and all are restored if the merged project does
-# not render or would not publish the port on 127.0.0.1 only. Returns 2 when a restore failed and the files are unsafe.
+# not render or would not publish the port on 127.0.0.1 only. Returns 2 when a restore failed and the files are unsafe,
+# and 4 when a file was saved during the checks and stays as saved.
 bind_formbricks_port_to_loopback() {
   local compose_file="${1:-docker-compose.yml}"
   local mode="${2:-}"
@@ -1846,12 +2577,8 @@ bind_formbricks_port_to_loopback() {
     return 1
   fi
 
-  # COMPOSE_FILE in .env changes which files `docker compose` loads, so the files to narrow are unknown. Compose
-  # accepts both `=` and `:` there.
-  local env_file
-  env_file="$(dirname "$compose_file")/.env"
-  if [[ "$mode" == "validate" && -f "$env_file" ]] &&
-    grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:]' "$env_file"; then
+  # The files to narrow are unknown when .env picks them.
+  if [[ "$mode" == "validate" ]] && env_sets_compose_file "$compose_file"; then
     echo "⚠️ .env sets COMPOSE_FILE, so the update cannot tell which files Docker Compose loads."
     return 1
   fi
@@ -2076,7 +2803,8 @@ compose_default_network_in_use() {
 # metadata. Once Traefik has an IPv6 address, Docker routes the connection with ip6tables and keeps the visitor's
 # address. A networks.default the operator set, in the file or an override, is left alone. With "validate" (the
 # update path) the file is backed up and restored if the project no longer renders or the network would not get
-# IPv6. Returns 3 when there was nothing to change, or 2 when a restore failed and the file must be restored by hand.
+# IPv6. Returns 3 when there was nothing to change, 2 when a restore failed and the file must be restored by hand, or 4
+# when the file was saved during the checks and stays as saved.
 enable_compose_ipv6() {
   local compose_file="${1:-docker-compose.yml}"
   local mode="${2:-}"
@@ -2086,11 +2814,8 @@ enable_compose_ipv6() {
     return 1
   fi
 
-  # COMPOSE_FILE in .env changes which files `docker compose` loads, so the file to change is unknown.
-  local env_file
-  env_file="$(dirname "$compose_file")/.env"
-  if [[ "$mode" == "validate" && -f "$env_file" ]] &&
-    grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:]' "$env_file"; then
+  # The file to change is unknown when .env picks the files.
+  if [[ "$mode" == "validate" ]] && env_sets_compose_file "$compose_file"; then
     echo "⚠️ .env sets COMPOSE_FILE, so the update cannot tell which file to turn on IPv6 in."
     return 1
   fi
@@ -2252,6 +2977,8 @@ update_formbricks() {
   echo "🔄 Updating Formbricks..."
   cd formbricks
 
+  report_compose_file_left_aside docker-compose.yml "${COMPOSE_OVERRIDE_NAMES[@]}" || exit 1
+
   local compose_services
   if ! compose_services=$(sudo docker compose config --services); then
     echo "❌ Could not render docker-compose.yml. No images were pulled and no services were stopped." >&2
@@ -2283,11 +3010,37 @@ update_formbricks() {
   # Rewrites the operator's Compose file, so it runs only once every check that can stop the update has
   # passed: a failed gate must not leave them a modified file to reason about.
   migrate_legacy_valkey_image docker-compose.yml
+  # After the same gates, and before the check below runs the new image in authzed-ops. A failure has already
+  # restored the file, so it never holds back the update, unless a restore failed too.
+  local ops_status=0
+  migrate_authzed_ops_environment docker-compose.yml || ops_status=$?
+  if [[ $ops_status -eq 2 ]]; then
+    echo "❌ Stopped the update before touching the running stack. Restore the file above, then rerun it."
+    exit 1
+  elif [[ $ops_status -eq 3 ]]; then
+    echo "❌ Stopped the update before touching the running stack. Once docker-compose.yml is the version you want, rerun it."
+    exit 1
+  elif [[ $ops_status -ne 0 ]]; then
+    echo "⚠️ Continuing the update with the authzed-ops service as it was. Before preparing an upgrade, see $authzed_ops_upgrade_note_url"
+  fi
 
   sudo docker compose pull
   # Preparation is an explicit maintenance operation. Never run target-version
   # database migrations or schema/relationship writes against the still-running app.
-  sudo docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check
+  local check_status=0
+  sudo docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check || check_status=$?
+  if [[ $check_status -ne 0 ]]; then
+    # The update stops here, before the running stack is touched: so a rewrite this run made goes back too, unless
+    # the file was saved again since the rewrite (during the pull or the check). That edit is the operator's, and stays.
+    if [[ -n "${authzed_ops_rewrite_backup:-}" ]]; then
+      local restore_status=0
+      restore_compose_file_if_unedited docker-compose.yml "$authzed_ops_rewrite_backup" "$authzed_ops_rewrite_cksum" ||
+        restore_status=$?
+      [[ $restore_status -eq 4 ]] && echo "   Reconcile the files above, then run the update again."
+    fi
+    report_stopped_upgrade_check "$check_status"
+    exit "$check_status"
+  fi
   # After the last gate that can stop the update, so the narrowing is never announced and then left unapplied:
   # the `up -d` below is what recreates the container with the new binding. A failure has already restored the
   # original files, so it never holds back the update itself, unless a restore failed too: then the files may not
@@ -2296,6 +3049,9 @@ update_formbricks() {
   bind_formbricks_port_to_loopback docker-compose.yml validate || port_status=$?
   if [[ $port_status -eq 2 ]]; then
     echo "❌ Stopped the update before touching the running stack. Restore the files above, then rerun it."
+    exit 1
+  elif [[ $port_status -eq 4 ]]; then
+    echo "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
     exit 1
   elif [[ $port_status -ne 0 ]]; then
     echo "⚠️ Continuing the update with port 3000 published as before."
@@ -2310,6 +3066,9 @@ update_formbricks() {
   fi
   if [[ $ipv6_status -eq 2 ]]; then
     echo "❌ Stopped the update before touching the running stack. Restore the files above, then rerun it."
+    exit 1
+  elif [[ $ipv6_status -eq 4 ]]; then
+    echo "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
     exit 1
   elif [[ $ipv6_status -ne 0 && $ipv6_status -ne 3 ]]; then
     echo "⚠️ Continuing the update with IPv6 left off on the Compose network."

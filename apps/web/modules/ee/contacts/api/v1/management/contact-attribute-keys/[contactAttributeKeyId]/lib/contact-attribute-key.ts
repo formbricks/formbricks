@@ -10,52 +10,49 @@ import {
   isReservedFutureDefaultAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import {
+  deleteContactAttributeKey as deleteKeyOfWorkspaceDirectory,
+  selectContactAttributeKey,
+  withCallerWorkspace,
+} from "@/modules/ee/contacts/lib/contact-attribute-keys";
+import {
   TContactAttributeKeyUpdateInput,
   ZContactAttributeKeyUpdateInput,
 } from "../types/contact-attribute-keys";
 
-export const getContactAttributeKey = reactCache(
-  async (contactAttributeKeyId: string): Promise<TContactAttributeKey | null> => {
-    try {
-      const contactAttributeKey = await prisma.contactAttributeKey.findUnique({
-        where: {
-          id: contactAttributeKeyId,
-        },
-      });
-
-      return contactAttributeKey;
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        throw new DatabaseError(error.message);
-      }
-      throw error;
-    }
-  }
-);
-
-export const deleteContactAttributeKey = async (
-  contactAttributeKeyId: string
-): Promise<TContactAttributeKey> => {
-  validateInputs([contactAttributeKeyId, ZId]);
-
+/** The key with its directory, which decides who may reach it; null when it does not exist. */
+export const getContactAttributeKey = reactCache(async (contactAttributeKeyId: string) => {
   try {
-    const deletedContactAttributeKey = await prisma.contactAttributeKey.delete({
+    return await prisma.contactAttributeKey.findUnique({
       where: {
         id: contactAttributeKeyId,
       },
+      select: { ...selectContactAttributeKey, directoryId: true },
     });
-
-    return deletedContactAttributeKey;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
     }
     throw error;
   }
+});
+
+/**
+ * `workspaceId` is the caller's workspace the route authorized, reported in the response. The shared
+ * delete holds the key's row and refuses while a segment of the directory names it (ENG-7746), so a v1
+ * delete can't leave a segment naming a gone key either.
+ */
+export const deleteContactAttributeKey = async (
+  contactAttributeKeyId: string,
+  workspaceId: string
+): Promise<TContactAttributeKey> => {
+  validateInputs([contactAttributeKeyId, ZId]);
+  return deleteKeyOfWorkspaceDirectory(contactAttributeKeyId, workspaceId);
 };
 
+/** `workspaceId` is the caller's workspace the route authorized, reported in the response. */
 export const updateContactAttributeKey = async (
   contactAttributeKeyId: string,
+  workspaceId: string,
   data: TContactAttributeKeyUpdateInput
 ): Promise<TContactAttributeKey | null> => {
   validateInputs([contactAttributeKeyId, ZId], [data, ZContactAttributeKeyUpdateInput]);
@@ -75,9 +72,10 @@ export const updateContactAttributeKey = async (
         key: data.key,
         ...(data.dataType && { dataType: data.dataType }),
       },
+      select: selectContactAttributeKey,
     });
 
-    return contactAttributeKey;
+    return withCallerWorkspace(contactAttributeKey, workspaceId);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);

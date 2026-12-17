@@ -19,6 +19,7 @@ import {
   createTranslationActionBatches,
   partitionTranslationFieldsByLength,
 } from "@/modules/ee/ai-translation/lib/translation-batches";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -34,8 +35,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
-import { isTranslationPathLocked } from "../lib/published-translation-lock";
+import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { getTranslationPathOption, isTranslationPathLocked } from "../lib/published-translation-lock";
 import { type TranslatableString } from "../lib/types";
 import {
   extractTranslatableStrings,
@@ -102,6 +104,7 @@ export const ManageTranslationsModal = ({
   aiUnavailableReason,
 }: ManageTranslationsModalProps) => {
   const { t } = useTranslation();
+  const { unlockedOptionTexts, unlockOptionText } = useOptionTextUnlocks();
 
   const strings = useMemo(() => extractTranslatableStrings(localSurvey, t), [localSurvey, t]);
 
@@ -319,12 +322,12 @@ export const ManageTranslationsModal = ({
                     </div>
                   </TooltipTrigger>
                   {!isAIAvailable && !isTranslating && (
-                    <TooltipContent>{getAIUnavailableMessage(aiUnavailableReason, t)}</TooltipContent>
+                    <InfoTooltipContent>{getAIUnavailableMessage(aiUnavailableReason, t)}</InfoTooltipContent>
                   )}
                   {isAIAvailable && emptyFields.length === 0 && !isTranslating && (
-                    <TooltipContent>
+                    <InfoTooltipContent>
                       {t("workspace.surveys.edit.ai_translation_all_fields_populated")}
-                    </TooltipContent>
+                    </InfoTooltipContent>
                   )}
                 </Tooltip>
               </TooltipProvider>
@@ -373,7 +376,17 @@ export const ManageTranslationsModal = ({
                   localSurvey={mergedSurvey}
                   languageCode={languageCode}
                   disabled={translatingPaths.has(s.path)}
-                  locked={isTranslationPathLocked(localSurvey, persistedSurvey, s.path, languageCode)}
+                  locked={isTranslationPathLocked(
+                    localSurvey,
+                    persistedSurvey,
+                    s.path,
+                    languageCode,
+                    unlockedOptionTexts
+                  )}
+                  onUnlock={() => {
+                    const option = getTranslationPathOption(localSurvey, s.path, languageCode);
+                    if (option) unlockOptionText(option);
+                  }}
                 />
               ))}
             </tbody>
@@ -381,10 +394,10 @@ export const ManageTranslationsModal = ({
         </DialogBody>
 
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={handleCancel}>
+          <Button variant="secondary" onClick={handleCancel}>
             {t("common.cancel")}
           </Button>
-          <Button size="sm" onClick={handleSave} disabled={isTranslating}>
+          <Button onClick={handleSave} disabled={isTranslating}>
             {t("common.save")}
           </Button>
         </DialogFooter>

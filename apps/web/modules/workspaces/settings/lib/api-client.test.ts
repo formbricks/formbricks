@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { deleteWorkspaceWithConfirmation, patchWorkspaceSettings } from "./api-client";
 
 const WORKSPACE_ID = "clws111111111111111111111";
 const URL = `/api/internal/workspaces/${WORKSPACE_ID}`;
 
-const sentBody = () => JSON.parse(String(vi.mocked(global.fetch).mock.calls[0][1]?.body));
+const sentBody = () => requestJsonBody(vi.mocked(global.fetch).mock.calls[0][1]);
 
 describe("workspace settings API client", () => {
   beforeEach(() => {
@@ -17,23 +17,17 @@ describe("workspace settings API client", () => {
     vi.unstubAllGlobals();
   });
 
-  test("PATCHes only the fields a form changes, sending a logo's baseline as an ISO timestamp", async () => {
+  test("PATCHes only the fields a form changes", async () => {
     routeFetch({ [`PATCH ${URL}`]: [json({ data: { id: WORKSPACE_ID, name: "Acme" } })] });
 
-    const updated = await patchWorkspaceSettings(WORKSPACE_ID, {
-      logo: { url: "https://example.com/logo.png" },
-      expectedUpdatedAt: new Date("2026-10-01T10:00:00.000Z"),
-    });
+    const updated = await patchWorkspaceSettings(WORKSPACE_ID, { placement: "center", overlay: "dark" });
 
     expect(updated).toEqual({ id: WORKSPACE_ID, name: "Acme" });
-    expect(sentBody()).toEqual({
-      logo: { url: "https://example.com/logo.png" },
-      expectedUpdatedAt: "2026-10-01T10:00:00.000Z",
-    });
+    expect(sentBody()).toEqual({ placement: "center", overlay: "dark" });
   });
 
-  test("surfaces a stale logo save as the server's message", async () => {
-    const detail = "This workspace was changed somewhere else. Reload the page and try again.";
+  test("surfaces a conflict as the server's message", async () => {
+    const detail = "A workspace with this name already exists in your organization";
     routeFetch({ [`PATCH ${URL}`]: [json({ status: 409, detail }, 409)] });
 
     const failure = patchWorkspaceSettings(WORKSPACE_ID, { name: "Acme" });

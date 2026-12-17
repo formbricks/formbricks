@@ -128,7 +128,7 @@ export const finishRevokedMcpGrants = async (
  * ENG-7364: a password reset is what a user does when they suspect the account was taken over, and
  * `revokeSessionsOnPasswordReset` ends sessions only. An OAuth client someone registered and authorized
  * while they had access would keep a 30-day refresh token and its MCP grant, so the reset ends every grant
- * too, as SSO recovery does, audited by the system. Best-effort like the rest of `onPasswordReset`: the
+ * too, as SSO recovery does, audited by the system. Best-effort like the rest of the reset follow-ups: the
  * password is already changed, so a failure is logged and never fails the reset. API keys are left alone on
  * purpose, since revoking them breaks the user's integrations.
  */

@@ -1,7 +1,7 @@
 "use client";
 
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { CheckIcon, ExternalLinkIcon, UploadIcon } from "lucide-react";
+import { ExternalLinkIcon, UploadIcon } from "lucide-react";
 import Link from "next/link";
 import { type ChangeEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,6 +46,8 @@ interface CustomCssCardProps {
   open: boolean;
   setOpen: (open: boolean) => void;
   isSettingsPage?: boolean;
+  /** Only the fields, open and without this card's header: a folding panel of its own holds them. */
+  embedded?: boolean;
 }
 
 /**
@@ -70,6 +72,7 @@ export const CustomCssCard = ({
   open,
   setOpen,
   isSettingsPage = false,
+  embedded = false,
 }: Readonly<CustomCssCardProps>) => {
   const { t } = useTranslation();
   const id = useId();
@@ -140,27 +143,22 @@ export const CustomCssCard = ({
 
   return (
     <Collapsible.Root
-      open={open && !disabled}
+      open={embedded || (open && !disabled)}
       onOpenChange={(next) => {
         if (!disabled) setOpen(next);
       }}
-      className="w-full rounded-lg border border-slate-300 bg-white">
+      className={cn(
+        "w-full rounded-lg border border-slate-300 bg-white",
+        embedded && "border-none bg-transparent [&>div>div]:px-0"
+      )}>
       {/* A real button, unlike the neighbouring styling cards' div triggers, so it is reachable by keyboard. */}
       <Collapsible.CollapsibleTrigger
+        hidden={embedded}
         disabled={disabled}
         className={cn(
           "flex w-full rounded-lg px-4 py-4 text-left focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none",
           disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-slate-50"
         )}>
-        {!isSettingsPage && (
-          <span className="flex items-center pr-5 pl-2">
-            <CheckIcon
-              strokeWidth={3}
-              className="size-7 rounded-full border border-green-300 bg-green-100 p-1.5 text-green-600"
-              aria-hidden
-            />
-          </span>
-        )}
         <span className="block">
           <span
             className={cn("block font-semibold text-slate-800", isSettingsPage ? "text-sm" : "text-base")}>
@@ -175,7 +173,7 @@ export const CustomCssCard = ({
       </Collapsible.CollapsibleTrigger>
 
       <Collapsible.CollapsibleContent className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-        <hr className="py-1 text-slate-600" />
+        <hr className={cn("py-1 text-slate-600", embedded && "hidden")} />
         {lockedContent ?? (
           <div className="flex flex-col gap-4 p-6 pt-2">
             {savedStatus === "withheld" && (

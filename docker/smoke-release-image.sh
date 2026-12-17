@@ -29,14 +29,18 @@ docker run -d --name "$prefix-pg" --network "$prefix" --network-alias postgres \
   -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=formbricks \
   pgvector/pgvector@sha256:9ae02a756ba16a2d69dd78058e25915e36e189bb36ddf01ceae86390d7ed786a >/dev/null
 docker run -d --name "$prefix-redis" --network "$prefix" --network-alias redis \
-  valkey/valkey@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd >/dev/null
+  valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91 >/dev/null
 for attempt in $(seq 1 60); do
   if docker exec "$prefix-pg" pg_isready -U test -d formbricks >/dev/null 2>&1; then break; fi
   if [ "$attempt" -eq 60 ]; then echo "Database did not start" >&2; exit 1; fi
   sleep 1
 done
 key=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-docker run -d --name "$prefix-web" --platform "$platform" --network "$prefix" -p 127.0.0.1::3000 \
+# Set the public origin before boot: root/auth redirects use it, not Docker's mapped port.
+port="$(node -e 'const server = require("node:net").createServer(); server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close(); });')"
+origin="http://127.0.0.1:$port"
+docker run -d --name "$prefix-web" --platform "$platform" --network "$prefix" -p "127.0.0.1:$port:3000" \
+  -e WEBAPP_URL="$origin" -e BETTER_AUTH_URL="$origin" \
   -e DATABASE_URL=postgresql://test:test@postgres:5432/formbricks \
   -e REDIS_URL=redis://redis:6379 -e ENCRYPTION_KEY="$key" -e BETTER_AUTH_SECRET="$key" \
   -e HUB_API_URL=http://127.0.0.1:4000 -e HUB_API_KEY=build-time-placeholder \
@@ -44,8 +48,6 @@ docker run -d --name "$prefix-web" --platform "$platform" --network "$prefix" -p
   -e AUTHZED_ENABLED=true -e AUTHZED_ENDPOINT=127.0.0.1:50051 \
   -e AUTHZED_TOKEN=startup-test-placeholder -e AUTHZED_SYSTEM_KEY=formbricks \
   -e AUTHZED_CONSISTENCY=fully_consistent "$image" >/dev/null
-port="$(docker port "$prefix-web" 3000/tcp | sed 's/.*://')"
-origin="http://127.0.0.1:$port"
 for attempt in $(seq 1 180); do
   if curl --fail --silent --max-time 5 "$origin/health" >/dev/null; then break; fi
   if [ "$(docker inspect --format '{{.State.Running}}' "$prefix-web")" != true ] || [ "$attempt" -eq 180 ]; then

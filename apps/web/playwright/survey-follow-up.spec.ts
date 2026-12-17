@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import { createSurveyFromScratch } from "./utils/helper";
 
 /**
@@ -42,8 +43,7 @@ test.describe("Survey Follow-Up deprecation", async () => {
     const email = `follow-up-${timestamp}@example.com`;
     const user = await users.create({ email, name: `follow-up-${timestamp}` });
     await user.login();
-
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     const surveyId = await createSurveyFromScratch(page);
 

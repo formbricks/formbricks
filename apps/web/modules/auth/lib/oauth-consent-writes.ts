@@ -69,10 +69,13 @@ export const recordOAuthConsentWrites =
     const adapter = createAdapter(options);
     return new Proxy(adapter, {
       get(target, property, receiver) {
-        const value = Reflect.get(target, property, receiver);
-        if (property !== "create" && property !== "update") return value;
+        const value: unknown = Reflect.get(target, property, receiver);
+        if ((property !== "create" && property !== "update") || typeof value !== "function") return value;
         return async (data: { model: string; where?: Parameters<typeof target.findOne>[0]["where"] }) => {
-          if (data.model !== CONSENT_MODEL) return value.call(target, data);
+          if (data.model !== CONSENT_MODEL) {
+            const result: unknown = await value.call(target, data);
+            return result;
+          }
           const before =
             property === "update" && data.where
               ? await target.findOne({ model: CONSENT_MODEL, where: data.where })

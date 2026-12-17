@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { TSurveyLanguage } from "@formbricks/types/surveys/types";
-import { getI18nLanguage } from "./i18n-utils";
+import { applySurveyLanguageToLabels, getI18nLanguage } from "./i18n-utils";
+import i18n from "./i18n.config";
 
 const lang = (code: string, isDefault = false, enabled = true): TSurveyLanguage =>
   ({ language: { code }, default: isDefault, enabled }) as unknown as TSurveyLanguage;
@@ -53,5 +54,23 @@ describe("getI18nLanguage", () => {
     expect(getI18nLanguage("de", legacyAugmented)).toBe("de-DE");
     expect(getI18nLanguage("de-DE", legacyAugmented)).toBe("de-DE");
     expect(getI18nLanguage("en", legacyAugmented)).toBe("en-US");
+  });
+});
+
+describe("applySurveyLanguageToLabels", () => {
+  test("switches the survey's labels to the language a continued response was started in", async () => {
+    await i18n.changeLanguage("en");
+
+    await applySurveyLanguageToLabels("de-DE", [lang("en-US", true), lang("de-DE")]);
+
+    expect(i18n.language).toMatch(/^de/);
+  });
+
+  test("maps the survey's default language to its own code", async () => {
+    await i18n.changeLanguage("de");
+
+    await applySurveyLanguageToLabels("default", [lang("en-US", true), lang("de-DE")]);
+
+    expect(i18n.language).toMatch(/^en/);
   });
 });

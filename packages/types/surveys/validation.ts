@@ -13,6 +13,26 @@ import type {
   TSurveyQuestionId,
 } from "./types";
 
+type THtmlRoot = ReturnType<typeof parse>;
+
+/**
+ * Parses a string as HTML, or returns null when it cannot hold markup. Markup needs a `<`, so plain text
+ * (most labels) skips the parser entirely (ENG-3893).
+ */
+const parseHtml = (str: string): THtmlRoot | null => {
+  if (!str.includes("<")) return null;
+
+  try {
+    return parse(str);
+  } catch {
+    return null;
+  }
+};
+
+// A parsed string holding only text nodes is not HTML.
+const hasElementNode = (root: THtmlRoot): boolean =>
+  root.childNodes.some((node) => node.nodeType === NodeType.ELEMENT_NODE);
+
 /**
  * Checks if a string contains valid HTML markup
  * @param str - The input string to test
@@ -21,14 +41,8 @@ import type {
 export const isValidHTML = (str: string): boolean => {
   if (!str) return false;
 
-  try {
-    const root = parse(str);
-    // Check if there are any element nodes (not just text nodes)
-    // nodeType 1 = ELEMENT_NODE
-    return root.childNodes.some((node) => Number(node.nodeType) === 1);
-  } catch {
-    return false;
-  }
+  const root = parseHtml(str);
+  return root !== null && hasElementNode(root);
 };
 
 /**
@@ -89,19 +103,19 @@ const collectText = (node: TParsedNode): string => {
   return BLOCK_TAGS.has(tagName.toLowerCase()) ? ` ${children} ` : children;
 };
 
-const extractText = (str: string, toText: (root: ReturnType<typeof parse>) => string): string => {
+const extractText = (str: string, toText: (root: THtmlRoot) => string): string => {
   if (!str || str.trim() === "") return "";
 
-  if (isValidHTML(str)) {
-    try {
-      return toText(parse(str)).trim();
-    } catch {
-      // If parsing fails, treat as plain text
-      return str.trim();
-    }
-  }
+  // Parses the string at most once: survey validation calls this for every label.
+  const root = parseHtml(str);
+  if (root === null || !hasElementNode(root)) return str.trim();
 
-  return str.trim();
+  try {
+    return toText(root).trim();
+  } catch {
+    // Deeply nested markup overflows the recursive text walk; treat it as plain text.
+    return str.trim();
+  }
 };
 
 /**
@@ -326,7 +340,7 @@ export const findLanguageCodesForDuplicateLabels = (
 // eslint-disable-next-line typescript/no-deprecated -- validates the legacy question shape the v1 API still accepts
 export const findQuestionsWithCyclicLogic = (questions: TSurveyQuestion[]): string[] => {
   const visited: Record<string, boolean> = {};
-  const recStack: Record<string, boolean> = {};
+  const recStack: Partial<Record<string, boolean>> = {};
   const cyclicQuestions = new Set<string>();
 
   // eslint-disable-next-line typescript/no-deprecated -- validates the legacy question shape the v1 API still accepts

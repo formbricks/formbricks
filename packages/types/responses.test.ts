@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { ISO_COUNTRY_CODES } from "./country-codes";
 import {
   MAX_RESPONSE_DATA_ENTRIES,
   MAX_RESPONSE_DATA_KEYS,
@@ -14,6 +15,8 @@ import {
   ZResponseUpdate,
   ZResponseUpdateInput,
   checkResponseDataSize,
+  normalizeCoordinates,
+  normalizeCountryCode,
   pickAutoCapturedResponseMeta,
 } from "./responses";
 
@@ -124,20 +127,27 @@ describe("ZResponseUpdate.meta", () => {
   });
 
   test("strips the server-derived keys a renderer has no business claiming", () => {
-    // `country`, `userAgent` and `ipAddress` are derived from the request by the ingest routes. A
-    // client asserting them would be asserting something it cannot know.
+    // `userAgent` and `ipAddress` are derived from the request by the ingest routes. A client
+    // asserting them would be asserting something it cannot know.
     const parsed = ZResponseUpdate.parse({
       finished: true,
       data: {},
       meta: {
         pagePath: "/checkout",
-        country: "XX",
         ipAddress: "203.0.113.7",
         userAgent: { browser: "Chrome" },
       },
     });
 
     expect(parsed.meta).toStrictEqual({ pagePath: "/checkout" });
+  });
+
+  test("keeps `country`: the host may set it, and the ingest routes check it", () => {
+    // `?country=` or `setEmbeddedData({ country })`, carried as `meta.country`. The routes keep only a
+    // two-letter code and otherwise fall back to the CDN header (`resolveResponseCountry`).
+    const parsed = ZResponseUpdate.parse({ finished: true, data: {}, meta: { country: "DE" } });
+
+    expect(parsed.meta).toStrictEqual({ country: "DE" });
   });
 });
 
@@ -436,5 +446,80 @@ describe("response input caps", () => {
 
     expect(issues).toHaveLength(1);
     expect(issues[0].path).toEqual(path);
+  });
+});
+
+describe("normalizeCountryCode", () => {
+  test("keeps an assigned code, trimmed and upper-cased", () => {
+    expect(normalizeCountryCode("DE")).toBe("DE");
+    expect(normalizeCountryCode(" us ")).toBe("US");
+    expect(normalizeCountryCode("gb")).toBe("GB");
+  });
+
+  test("keeps XK, the code Cloudflare reports for Kosovo", () => {
+    expect(normalizeCountryCode("xk")).toBe("XK");
+  });
+
+  test("holds exactly the 249 ISO 3166-1 codes plus XK", () => {
+    expect(ISO_COUNTRY_CODES.size).toBe(250);
+    for (const code of ISO_COUNTRY_CODES) expect(code).toMatch(/^[A-Z]{2}$/);
+  });
+
+  test("refuses anything else, so the ingest routes fall back to the CDN header", () => {
+    for (const value of ["Germany", "D", "DEU", "D1", "", 49, null, undefined, ["DE"]]) {
+      expect(normalizeCountryCode(value)).toBeUndefined();
+    }
+  });
+
+  test("refuses well-formed codes that name no country: unassigned, deprecated, groupings", () => {
+    for (const value of ["ZZ", "XX", "QQ", "UK", "SU", "EU", "UN", "T1"]) {
+      expect(normalizeCountryCode(value)).toBeUndefined();
+    }
+  });
+});
+
+describe("normalizeCoordinates", () => {
+  test("keeps a pair of numbers in range, unchanged", () => {
+    expect(normalizeCoordinates(38.9, -77.04)).toEqual({ latitude: 38.9, longitude: -77.04 });
+    expect(normalizeCoordinates(-90, 180)).toEqual({ latitude: -90, longitude: 180 });
+    expect(normalizeCoordinates(0, 0)).toEqual({ latitude: 0, longitude: 0 });
+  });
+
+  test("parses numeric strings, the shape a CDN header or a URL parameter arrives in", () => {
+    expect(normalizeCoordinates("52.52437", " 13.41053 ")).toEqual({
+      latitude: 52.52437,
+      longitude: 13.41053,
+    });
+  });
+
+  test("refuses a pair with either half missing, so no response mixes two sources", () => {
+    expect(normalizeCoordinates(38.9, undefined)).toBeUndefined();
+    expect(normalizeCoordinates(undefined, -77.04)).toBeUndefined();
+    expect(normalizeCoordinates(null, null)).toBeUndefined();
+  });
+
+  test("refuses values out of range or not a number", () => {
+    for (const [lat, lng] of [
+      [91, 0],
+      [0, -181],
+      ["", "1"],
+      ["north", "1"],
+      [Number.NaN, 1],
+      [Infinity, 1],
+      [true, 1],
+      [[1], 1],
+    ]) {
+      expect(normalizeCoordinates(lat, lng)).toBeUndefined();
+    }
+  });
+});
+
+describe("ZResponseMeta latitude/longitude", () => {
+  test("keeps numbers and drops anything else rather than refusing the response", () => {
+    expect(ZResponseMeta.parse({ latitude: 38.9, longitude: -77.04 })).toEqual({
+      latitude: 38.9,
+      longitude: -77.04,
+    });
+    expect(ZResponseMeta.parse({ latitude: "38.9", longitude: {} })).toEqual({});
   });
 });

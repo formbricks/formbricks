@@ -193,6 +193,77 @@ describe("workflow run retention (real Postgres)", () => {
     expect(await usage()).toEqual(before);
   });
 
+  /** A Schedule firing, `createdDaysAgo` days ago: a run that finished, or a skipped row (ADR 0084). */
+  const addScheduleRun = async ({ createdDaysAgo, skipped }: { createdDaysAgo: number; skipped: boolean }) =>
+    (
+      await prisma.workflowRun.create({
+        data: {
+          workflowId,
+          workspaceId,
+          status: skipped ? "skipped" : "completed",
+          triggerType: "schedule",
+          triggerPayload: {
+            type: "schedule",
+            workspaceId,
+            scheduledAt: "2026-08-03T09:00:00+02:00",
+            date: "2026-08-03",
+            timeZone: "Europe/Berlin",
+            triggeredAt: ago(createdDaysAgo).toISOString(),
+            ...(skipped
+              ? {
+                  skip: {
+                    reason: "previous_run_unfinished",
+                    count: 1,
+                    firstScheduledAt: "2026-08-03T09:00:00+02:00",
+                    lastScheduledAt: "2026-08-03T09:00:00+02:00",
+                  },
+                }
+              : {}),
+          } as never,
+          createdAt: ago(createdDaysAgo),
+          finishedAt: skipped ? null : ago(createdDaysAgo),
+        },
+      })
+    ).id;
+
+  test("deletes skipped rows whole after the retention period, and keeps newer ones", async () => {
+    const old = await addScheduleRun({ createdDaysAgo: 91, skipped: true });
+    const fresh = await addScheduleRun({ createdDaysAgo: 89, skipped: true });
+
+    const result = await runWorkflowRunRetention({ now: NOW, retentionDays: 90 });
+
+    expect(result.skippedRunsDeleted).toBe(1);
+    expect(await readRun(old)).toBeNull();
+    expect(await readRun(fresh)).not.toBeNull();
+  });
+
+  test("a cleared Schedule run keeps its scheduled time, so its payload still parses", async () => {
+    const runId = await addScheduleRun({ createdDaysAgo: 100, skipped: false });
+
+    await runWorkflowRunRetention({ now: NOW, retentionDays: 90 });
+
+    const run = await readRun(runId);
+    expect(run?.contentDeletedAt).not.toBeNull();
+    expect(ZWorkflowTriggerRunPayload.parse(run?.triggerPayload)).toMatchObject({
+      type: "schedule",
+      scheduledAt: "2026-08-03T09:00:00+02:00",
+    });
+  });
+
+  test("a skipped row is not counted as usage", async () => {
+    await addScheduleRun({ createdDaysAgo: 5, skipped: true });
+    await addScheduleRun({ createdDaysAgo: 5, skipped: false });
+
+    const usage = await getOrganizationUsage({
+      organizationId,
+      range: { from: ago(30), to: NOW },
+      timeZone: "UTC",
+      now: NOW,
+    });
+
+    expect(usage.totals.workflowRunCount).toBe(1);
+  });
+
   test("deletes Test runs older than 7 days and keeps newer ones", async () => {
     const old = await addRun({ finishedDaysAgo: 8, isDryRun: true });
     const fresh = await addRun({ finishedDaysAgo: 6, isDryRun: true });

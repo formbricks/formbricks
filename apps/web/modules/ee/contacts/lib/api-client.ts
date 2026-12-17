@@ -1,27 +1,42 @@
 import type { TContactAttributesInput } from "@formbricks/types/contact-attribute";
 import type { TContactImportBody } from "@/app/api/internal/contacts/schemas";
 import type {
+  TContactActivityPageResource,
   TContactAttributesResource,
   TContactImportResource,
   TContactPersonalLinkResource,
 } from "@/app/api/internal/contacts/serializers";
-import { buildApiUrl, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import type { TCreatedAtOrder } from "@/lib/utils/created-at-keyset";
+import { reviveResponse } from "@/modules/analysis/components/SingleResponseCard/lib/api-client";
+import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import type { TContactActivityPage } from "@/modules/ee/contacts/[contactId]/lib/activity-page";
+import { reviveSurveyDates } from "@/modules/survey/editor/lib/survey-json";
 
 const contactPath = (contactId: string) => `/api/internal/contacts/${encodeURIComponent(contactId)}`;
 
-/** Delete a contact. */
-export const deleteContact = (contactId: string) =>
-  sendApiRequest<void>(contactPath(contactId), { method: "DELETE" });
+/**
+ * Delete a contact of the workspace's contact directory. The workspace is the page's: a contact's own
+ * `workspaceId` only records where it was created.
+ */
+export const deleteContact = (contactId: string, workspaceId: string) =>
+  sendApiRequest<void>(buildApiUrl(contactPath(contactId), { workspaceId }), { method: "DELETE" });
 
 /**
  * Replace a contact's attributes with the ones sent; one left out is removed. Answers what the save could
  * not take as sent, as codes to translate.
  */
-export const updateContactAttributes = (contactId: string, attributes: TContactAttributesInput) =>
-  sendApiRequest<TContactAttributesResource>(`${contactPath(contactId)}/attributes`, {
-    method: "PUT",
-    body: { attributes },
-  });
+export const updateContactAttributes = (
+  contactId: string,
+  workspaceId: string,
+  attributes: TContactAttributesInput
+) =>
+  sendApiRequest<TContactAttributesResource>(
+    buildApiUrl(`${contactPath(contactId)}/attributes`, { workspaceId }),
+    {
+      method: "PUT",
+      body: { attributes },
+    }
+  );
 
 /** A personal link to a survey for the contact. */
 export const createContactPersonalLink = (contactId: string, surveyId: string) =>
@@ -41,3 +56,32 @@ export const importContacts = (workspaceId: string, body: TContactImportBody) =>
     body,
     timeoutMs: null,
   });
+
+/**
+ * A page of the contact page's activity timeline after `cursor`, in `order`, with its dates revived, so the
+ * cards get the types the page rendered its first page with.
+ */
+export const listContactActivity = async ({
+  contactId,
+  workspaceId,
+  order,
+  cursor,
+  signal,
+}: {
+  contactId: string;
+  workspaceId: string;
+  order: TCreatedAtOrder;
+  cursor: string | null;
+  signal?: AbortSignal;
+}): Promise<TContactActivityPage> => {
+  const page = await getApiData<TContactActivityPageResource>(
+    buildApiUrl(`${contactPath(contactId)}/activity`, { workspaceId, order, cursor }),
+    { signal }
+  );
+  return {
+    responses: page.responses.map(reviveResponse),
+    displays: page.displays.map((display) => ({ ...display, createdAt: new Date(display.createdAt) })),
+    surveys: page.surveys.map((survey) => reviveSurveyDates(survey)),
+    nextCursor: page.nextCursor,
+  };
+};

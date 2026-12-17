@@ -67,7 +67,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "autoprefixer": "10.4.27",
-    "concurrently": "9.2.4",
+    "concurrently": "9.2.5",
     "cross-env": "catalog:",
     "dotenv-cli": "catalog:",
     "fake-indexeddb": "6.2.5",

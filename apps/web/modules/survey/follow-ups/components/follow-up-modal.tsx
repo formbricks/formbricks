@@ -145,7 +145,7 @@ export const FollowUpModal = ({
     }
 
     if (data.triggerType === "endings") {
-      if (!data.endingIds || !data.endingIds?.length) {
+      if (!data.endingIds?.length) {
         form.setError("endingIds", {
           type: "manual",
           message: "Please select at least one ending",
@@ -307,11 +307,11 @@ export const FollowUpModal = ({
     wasOpen.current = open;
   }, [open, defaultValues, emailSendToOptions, form, userEmail, locale, t]);
 
-  const handleModalClose = (open: boolean) => {
-    if (!open) {
+  const handleModalClose = (isOpen: boolean) => {
+    if (!isOpen) {
       form.reset();
     }
-    setOpen(open);
+    setOpen(isOpen);
   };
 
   const emailSendToVerifiedEmailOptions = emailSendToOptions.filter(
@@ -704,7 +704,7 @@ export const FollowUpModal = ({
                               <FormLabel htmlFor="replyTo">
                                 {t("workspace.surveys.edit.follow_ups_modal_action_replyTo_label")}
                               </FormLabel>
-                              <FormDescription className="text-sm text-slate-500">
+                              <FormDescription>
                                 {t("workspace.surveys.edit.follow_ups_modal_action_replyTo_description")}
                               </FormDescription>
                               <FormControl>

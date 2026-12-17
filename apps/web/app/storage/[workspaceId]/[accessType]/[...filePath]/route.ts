@@ -6,6 +6,7 @@ import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { authorizePrivateDownload } from "@/app/storage/[workspaceId]/[accessType]/[...filePath]/lib/auth";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { getSession } from "@/modules/auth/lib/session";
+import { isBrandKitImageFile, isBrandKitStorageId } from "@/modules/brand-kits/lib/kit-storage";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { isAttachmentExportFilePath } from "@/modules/storage/attachment-export/storage-key";
@@ -53,6 +54,14 @@ export const GET = async (
   // Resolve: the URL param may be an environmentId (old uploads) or workspaceId (new uploads)
   const resolved = await resolveClientApiIds(idParam);
   if (!resolved) {
+    // A brand kit's images are filed under the kit (Decision 4), and only ever public. An upgraded kit's
+    // logo stays filed under its workspace, and is still served for the kit once that workspace is gone.
+    if (
+      accessType === "public" &&
+      ((await isBrandKitStorageId(idParam)) || (await isBrandKitImageFile(idParam, fileName)))
+    ) {
+      return streamFile(await getFileStreamForDownload(fileName, idParam, "public"), fileName, accessType);
+    }
     return responses.notFoundResponse("Workspace", idParam);
   }
 
@@ -67,11 +76,21 @@ export const GET = async (
   }
 
   // Stream the file — try workspaceId path first (new uploads), fall back to environmentId (legacy)
-  const streamResult = await getFileStreamForDownload(fileName, resolved.workspaceId, accessType, idParam);
+  return streamFile(
+    await getFileStreamForDownload(fileName, resolved.workspaceId, accessType, idParam),
+    fileName,
+    accessType
+  );
+};
 
+/** The file a download found, or the storage error's response. */
+const streamFile = (
+  streamResult: Awaited<ReturnType<typeof getFileStreamForDownload>>,
+  fileName: string,
+  accessType: "public" | "private"
+): Response => {
   if (!streamResult.ok) {
-    const errorResponse = getErrorResponseFromStorageError(streamResult.error, { fileName });
-    return errorResponse;
+    return getErrorResponseFromStorageError(streamResult.error, { fileName });
   }
 
   const { body, contentLength } = streamResult.data;

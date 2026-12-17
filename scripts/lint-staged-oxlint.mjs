@@ -32,6 +32,10 @@ const OXLINT_CLI = path.join(
  */
 const STAGED_LINES_RULES = new Set(STAGED_LINES_RULE_IDS);
 
+// A mirrored Sonar rule says so; a repo rule riding the same mechanism (formbricks/*) does not.
+const stagedLabel = (ruleId) =>
+  ruleId?.startsWith("formbricks/") ? "error (new code)" : "error (SonarCloud, new code)";
+
 /** `sonarjs(cognitive-complexity)` → `sonarjs/cognitive-complexity`; core rules drop the `eslint` scope. */
 export const ruleIdOf = (code) => {
   const match = /^([^()]+)\((.+)\)$/.exec(code ?? "");
@@ -90,9 +94,9 @@ function runOxlint(paths) {
       maxBuffer: 64 * 1024 * 1024,
       env: {
         ...process.env,
-        // The staged-lines rules (none today) are off for the whole-repo lint until their backlog is
-        // fixed. Here they report as warnings, and the loop below fails the commit on one only inside
-        // the staged lines.
+        // The staged-lines rules (STAGED_LINES_RULE_IDS) are off for the whole-repo lint until their
+        // backlog is fixed. Here they report as warnings, and the loop below fails the commit on one
+        // only inside the staged lines.
         OXLINT_SONAR_PARITY: "warn",
         // oxlint.config.ts in a package without "type": "module" makes Node print a warning per run.
         NODE_OPTIONS: [process.env.NODE_OPTIONS, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"]
@@ -133,7 +137,7 @@ for (const diagnostic of runs.flatMap((run) => run.diagnostics)) {
       rangesByFile.set(diagnostic.filename, stagedLineRanges(diagnostic.filename));
     }
     if (touchesStagedCode(message, rangesByFile.get(diagnostic.filename))) {
-      console.log(format(diagnostic.filename, message, "error (SonarCloud, new code)"));
+      console.log(format(diagnostic.filename, message, stagedLabel(message.ruleId)));
       failed = true;
     }
   }

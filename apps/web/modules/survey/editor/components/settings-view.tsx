@@ -16,7 +16,8 @@ import { HowToSendCard } from "@/modules/survey/editor/components/how-to-send-ca
 import { RecontactOptionsCard } from "@/modules/survey/editor/components/recontact-options-card";
 import { ResponseOptionsCard } from "@/modules/survey/editor/components/response-options-card";
 import { SurveyPlacementCard } from "@/modules/survey/editor/components/survey-placement-card";
-import { TargetingLockedCard } from "@/modules/survey/editor/components/targeting-locked-card";
+import { TargetingNoDirectoryCard } from "@/modules/survey/editor/components/targeting-no-directory-card";
+import { TargetingUpsellCard } from "@/modules/survey/editor/components/targeting-upsell-card";
 import { WhenToSendCard } from "@/modules/survey/editor/components/when-to-send-card";
 import { type TSurveySchedulingConfig } from "@/modules/survey/scheduling/lib/config";
 import type { TSharedSegmentEdit } from "../lib/shared-segment-edit";
@@ -31,15 +32,20 @@ interface SettingsViewProps {
   finishedResponseCount: number;
   membershipRole?: OrganizationRole;
   isUserTargetingAllowed?: boolean;
+  /** False when the workspace has no contact directory, so it has no contacts to target (decision 13). */
+  hasContactDirectory: boolean;
+  /**
+   * The survey's segment when it is from another contact directory than the workspace's, or the workspace
+   * has none: its filters reach nobody until new targeting is chosen (decision 4).
+   */
+  otherDirectorySegmentId?: string | null;
   isSpamProtectionAllowed: boolean;
   workspacePermission: TTeamPermission | null;
-  isFormbricksCloud: boolean;
   isQuotasAllowed: boolean;
   quotas: TSurveyQuota[];
   surveySchedulingConfig: TSurveySchedulingConfig;
   locale: TUserLocale;
   appSetupCompleted: boolean;
-  enterpriseLicenseRequestFormUrl: string;
   /** A save or publish was blocked because the survey has no trigger (ENG-2581). */
   hasTriggerError?: boolean;
   /** Null when the organisation isn't entitled to data retention. */
@@ -61,15 +67,15 @@ export const SettingsView = ({
   finishedResponseCount,
   membershipRole,
   isUserTargetingAllowed = false,
+  hasContactDirectory,
+  otherDirectorySegmentId = null,
   isSpamProtectionAllowed,
   isQuotasAllowed,
   workspacePermission,
-  isFormbricksCloud,
   quotas,
   surveySchedulingConfig,
   locale,
   appSetupCompleted,
-  enterpriseLicenseRequestFormUrl,
   hasTriggerError = false,
   dataRetention = null,
   linkedCreatives,
@@ -88,7 +94,15 @@ export const SettingsView = ({
 
       {localSurvey.type === "app" ? (
         <div>
-          {isUserTargetingAllowed ? (
+          {isUserTargetingAllowed && !hasContactDirectory && (
+            <TargetingNoDirectoryCard
+              membershipRole={membershipRole}
+              targetsOtherDirectorySegment={
+                localSurvey.segment?.id === otherDirectorySegmentId && localSurvey.segment.filters.length > 0
+              }
+            />
+          )}
+          {isUserTargetingAllowed && hasContactDirectory && (
             <div className="relative">
               <div className="blur-none">
                 <TargetingCard
@@ -97,18 +111,15 @@ export const SettingsView = ({
                   setLocalSurvey={setLocalSurvey}
                   contactAttributeKeys={contactAttributeKeys}
                   segments={segments}
+                  otherDirectorySegmentId={otherDirectorySegmentId}
                   initialSegment={segments.find((segment) => segment.id === localSurvey.segment?.id)}
                   sharedSegmentEdit={sharedSegmentEdit}
                   setSharedSegmentEdit={setSharedSegmentEdit}
                 />
               </div>
             </div>
-          ) : (
-            <TargetingLockedCard
-              isFormbricksCloud={isFormbricksCloud}
-              enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
-            />
           )}
+          {!isUserTargetingAllowed && <TargetingUpsellCard />}
         </div>
       ) : null}
 
@@ -122,14 +133,10 @@ export const SettingsView = ({
         hasError={hasTriggerError}
         openedByCreatives={linkedCreatives}
       />
-      <QuotasCard
-        localSurvey={localSurvey}
-        isQuotasAllowed={isQuotasAllowed}
-        isFormbricksCloud={isFormbricksCloud}
-        quotas={quotas}
-        hasResponses={responseCount > 0}
-        enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
-      />
+      {/* Quotas are never for sale online: On shows the card, otherwise there is none. */}
+      {isQuotasAllowed && (
+        <QuotasCard localSurvey={localSurvey} quotas={quotas} hasResponses={responseCount > 0} />
+      )}
 
       <ResponseOptionsCard
         localSurvey={localSurvey}

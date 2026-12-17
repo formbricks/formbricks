@@ -16,7 +16,7 @@ import { assertUserManagementAllowed, canManageUsers } from "@/lib/membership/us
  * or from the schema.
  *
  * ENG-2409: this replaced a `SETUP_INVITE_ROLES = ["owner"]` list that the page tested by reading a
- * membership row and the action tested through the deprecated action-client adapter. The adapter
+ * membership row and the action tested through the action-client adapter (since removed). The adapter
  * already mapped the role set `["owner"]` onto `organization.write`, so the action's decision is
  * unchanged; what changed is that the page's decision now goes through the authoritative central
  * interface too.

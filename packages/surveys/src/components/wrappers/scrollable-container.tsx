@@ -16,7 +16,7 @@ export interface ScrollableContainerHandle {
 
 export const ScrollableContainer = forwardRef<ScrollableContainerHandle, ScrollableContainerProps>(
   (
-    { children, fullSizeCards = false, disableInternalScroll = false }: Readonly<ScrollableContainerProps>,
+    { children, fullSizeCards, disableInternalScroll = false }: Readonly<ScrollableContainerProps>,
     ref: Ref<ScrollableContainerHandle>
   ) => {
     const [isAtBottom, setIsAtBottom] = useState(false);
@@ -51,7 +51,7 @@ export const ScrollableContainer = forwardRef<ScrollableContainerHandle, Scrolla
 
     useEffect(() => {
       const element = containerRef.current;
-      if (!element) return;
+      if (!element) return undefined;
 
       const handleScroll = () => {
         checkScroll();

@@ -3,6 +3,7 @@ import { createCacheKey } from "@formbricks/cache";
 import * as hub from "@formbricks/hub";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
+import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { getHubClient } from "./hub-client";
 import { assertSerializableHubQuery } from "./hub-query-guard";
 import type {
@@ -152,12 +153,11 @@ export type HubTenantDataDeleteResult = {
  * Purge ALL Hub-owned data for a tenant: feedback records, derived embeddings, the tenant's entire
  * taxonomy, its webhooks, and its settings. This is the offboarding purge — call it when the owning
  * organization is deleted so Hub-side rows don't become orphaned, not to empty a dataset that stays
- * in use (see `purgeHubFeedbackRecords` for that). Idempotent on the Hub side; the caller treats
- * failures as best-effort.
+ * in use (see `purgeHubFeedbackRecords` for that). Idempotent on the Hub side, so the only caller, the
+ * deletion cleanup drain's `hubTenant` rows (ENG-7614), retries a failure with backoff until it succeeds.
  *
- * The Hub also returns per-table taxonomy counts. They are not surfaced because the only caller is
- * the org-delete cascade, which logs nothing and acts on nothing — add them here if a caller ever
- * needs to report what was removed.
+ * The Hub also returns per-table taxonomy counts. They are not surfaced because that caller acts only on
+ * success or failure — add them here if a caller ever needs to report what was removed.
  */
 export const deleteHubTenantData = async (tenantId: string): Promise<HubTenantDataDeleteResult> => {
   const client = getHubClient();
@@ -238,11 +238,28 @@ export type FeedbackRecordTenantResult = {
   error: { status: number; message: string; detail: string } | null;
 };
 
+/** How long a fail-fast Hub request may take, for a page that can render without the answer. */
+const HUB_FAIL_FAST_TIMEOUT_MS = 3_000;
+
+// One attempt with a short timeout, in place of the client's default of 2 retries of 60 s each. Built once:
+// a fetch carries no per-request state.
+const failFastHubFetch = hub.createHubFetch({ maxRetries: 0, timeout: HUB_FAIL_FAST_TIMEOUT_MS });
+
+export type HubRequestOptions = {
+  /**
+   * Make one attempt of at most {@link HUB_FAIL_FAST_TIMEOUT_MS} and no retries. For reads a page waits on
+   * but can do without, such as "does this directory have any records" (ENG-3794). A timeout comes back as
+   * an error result, like any other failure.
+   */
+  failFast?: boolean;
+};
+
 /**
  * List feedback records from the Hub with optional filters and pagination.
  */
 export const listFeedbackRecords = async (
-  params: FeedbackRecordListParams
+  params: FeedbackRecordListParams,
+  options: HubRequestOptions = {}
 ): Promise<ListFeedbackRecordsResult> => {
   const client = getHubClient();
   if (!client) {
@@ -252,7 +269,12 @@ export const listFeedbackRecords = async (
     // Before the SDK serializes the filters: it silently drops an empty array or a null, which would widen
     // the result instead of narrowing it. Inside the try, so a refusal is the same relayed error as any other.
     assertSerializableHubQuery(params);
-    const { data } = await hub.listFeedbackRecords({ client, query: params, throwOnError: true });
+    const { data } = await hub.listFeedbackRecords({
+      client,
+      query: params,
+      throwOnError: true,
+      ...(options.failFast ? { fetch: failFastHubFetch } : {}),
+    });
     return { data, error: null };
   } catch (err) {
     logger.warn({ err, hint: getHubErrorHint(err) }, "Hub: listFeedbackRecords failed");
@@ -400,8 +422,17 @@ export const getFeedbackRecordTenant = async (recordId: string): Promise<Feedbac
 };
 
 /**
- * Create multiple feedback records in the Hub in parallel.
- * Returns an array of results (data or error) per input; logs failures.
+ * How many Hub creates `createFeedbackRecordsBatch` keeps in flight at once.
+ *
+ * The Hub has no bulk-create endpoint yet (ENG-1672), so a batch is one request per record. Historical
+ * and CSV imports send hundreds at a time, and an unbounded fan-out would put all of them in flight and
+ * invite rate-limiting. Same limit as conflict reconciliation (`RECONCILE_CONCURRENCY` in reconcile.ts).
+ */
+const CREATE_BATCH_CONCURRENCY = 8;
+
+/**
+ * Create multiple feedback records in the Hub, at most CREATE_BATCH_CONCURRENCY requests at a time.
+ * Returns one result (data or error) per input, in input order; logs failures.
  */
 export const createFeedbackRecordsBatch = async (
   inputs: FeedbackRecordCreateParams[]
@@ -413,11 +444,13 @@ export const createFeedbackRecordsBatch = async (
     };
   }
 
-  const results = await Promise.all(
-    inputs.map(async (input) => {
+  const results = await mapWithConcurrency(
+    inputs,
+    CREATE_BATCH_CONCURRENCY,
+    async (input): Promise<HubFeedbackRecordResult> => {
       try {
         const { data } = await hub.createFeedbackRecord({ client, body: input, throwOnError: true });
-        return { data, error: null as HubFeedbackRecordResult["error"] };
+        return { data, error: null };
       } catch (err) {
         logger.warn(
           { err, fieldId: input.field_id, hint: getHubErrorHint(err) },
@@ -425,7 +458,7 @@ export const createFeedbackRecordsBatch = async (
         );
         return createHubResultFromError<FeedbackRecordData>(err);
       }
-    })
+    }
   );
   return { results };
 };

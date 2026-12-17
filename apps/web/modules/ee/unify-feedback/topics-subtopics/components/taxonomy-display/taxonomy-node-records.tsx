@@ -7,6 +7,7 @@ import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import type { FeedbackRecordData, TaxonomyNode } from "@/modules/hub/types";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { EmptyState } from "@/modules/ui/components/empty-state";
+import { LoadingSpinner } from "@/modules/ui/components/loading-spinner";
 import {
   Select,
   SelectContent,
@@ -14,15 +15,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { FeedbackRecordCard } from "../../../components/feedback-record-card";
 import { resolveFeedbackDisplayText } from "../../../lib/utils";
-import { FeedbackRecordCard } from "./feedback-record-card";
 import { RecordCountPlaceholder } from "./record-count-placeholder";
 
 const COMMENT_LANGUAGE_TRANSLATED = "translated";
 const COMMENT_LANGUAGE_ORIGINAL = "original";
 
 interface TaxonomyNodeRecordsProps {
-  node: TaxonomyNode | null;
+  node: Pick<TaxonomyNode, "id" | "label" | "description"> | null;
+  workspaceId: string;
+  datasetId: string;
   records: FeedbackRecordData[];
   limit: number;
   /** Subtree record total for the selected node; undefined while counts load. */
@@ -36,6 +39,8 @@ interface TaxonomyNodeRecordsProps {
 /** Right pane: a capped sample of the feedback records under the selected topic. */
 export const TaxonomyNodeRecords = ({
   node,
+  workspaceId,
+  datasetId,
   records,
   limit,
   recordCount,
@@ -99,8 +104,8 @@ export const TaxonomyNodeRecords = ({
           }
           if (isLoading) {
             return (
-              <div className="flex items-center justify-center py-10">
-                <Loader2Icon className="size-5 animate-spin text-slate-400" />
+              <div className="py-10">
+                <LoadingSpinner />
               </div>
             );
           }
@@ -124,7 +129,13 @@ export const TaxonomyNodeRecords = ({
                 </p>
               )}
               {records.map((record) => (
-                <FeedbackRecordCard key={record.id} record={record} showOriginal={showOriginal} />
+                <FeedbackRecordCard
+                  key={record.id}
+                  record={record}
+                  showOriginal={showOriginal}
+                  workspaceId={workspaceId}
+                  datasetId={datasetId}
+                />
               ))}
             </div>
           );

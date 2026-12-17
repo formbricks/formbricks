@@ -40,7 +40,7 @@ vi.mock("@formbricks/database", () => ({
 
 // Mock React cache
 vi.mock("react", () => ({
-  cache: vi.fn((fn) => fn),
+  cache: vi.fn(<T>(fn: T) => fn),
 }));
 
 describe("data", () => {
@@ -171,6 +171,32 @@ describe("data", () => {
       );
       // A paused survey with no publish date must reach the renderer as `null`, not `undefined`.
       expect(result.publishOn).toBeNull();
+    });
+
+    /**
+     * ENG-3774: the public page blanks follow-ups and never reads which other surveys share the segment,
+     * so loading them only costs a join (follow-ups through the unindexed `SurveyFollowUp.surveyId`).
+     */
+    test("doesn't load the follow-ups or the segment's other surveys, which the public page discards", async () => {
+      vi.mocked(prisma.survey.findUnique).mockResolvedValue({
+        ...mockSurveyData,
+        followUps: undefined,
+        segment: { id: "segment-1", title: "Segment", isPrivate: false, filters: [] },
+      } as unknown as Awaited<ReturnType<typeof prisma.survey.findUnique>>);
+      vi.mocked(transformPrismaSurvey).mockImplementation(
+        (row) => ({ ...(row as object), segment: { ...(row as { segment: object }).segment } }) as never
+      );
+
+      const result = await getSurveyWithMetadata("survey-1");
+
+      const select = vi.mocked(prisma.survey.findUnique).mock.calls[0][0].select!;
+      expect(select).not.toHaveProperty("followUps");
+      expect(select.segment).toEqual({ select: expect.not.objectContaining({ surveys: expect.anything() }) });
+      expect(transformPrismaSurvey).toHaveBeenCalledWith(
+        expect.objectContaining({ segment: expect.objectContaining({ surveys: [] }) })
+      );
+      expect(result.followUps).toEqual([]);
+      expect(result.segment).toEqual(expect.objectContaining({ id: "segment-1", surveys: [], filters: [] }));
     });
 
     test("should throw ResourceNotFoundError when survey not found", async () => {

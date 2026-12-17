@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_INGESTED_VALUE_BYTES } from "@formbricks/types/embedded-data-ingest";
+import { CONTACT_DIRECTORY_MISSING_MESSAGE } from "@/modules/ee/contacts/lib/contact-directory";
 import { POST } from "./route";
 
 /**
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   enforceVerifiedEmailGate: vi.fn(),
   findRecentDuplicateResponse: vi.fn(),
   getContactByUserId: vi.fn(),
+  getWorkspaceContactDirectory: vi.fn(),
   getOpenedByCreativeMeta: vi.fn(),
   formatValidationErrorsForV1Api: vi.fn((errors) => errors),
   getClientIpFromHeaders: vi.fn(),
@@ -98,6 +100,11 @@ vi.mock("@/modules/survey/link/lib/verify-email-gate", () => ({
 vi.mock("@/app/api/client/[workspaceId]/responses/lib/duplicate-response", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   findRecentDuplicateResponse: mocks.findRecentDuplicateResponse,
+}));
+
+vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
+  getWorkspaceContactDirectory: mocks.getWorkspaceContactDirectory,
 }));
 
 vi.mock("./lib/contact", () => ({
@@ -264,6 +271,7 @@ describe("POST /api/v1/client/[workspaceId]/responses — duplicate submissions 
     mocks.validateResponseData.mockReturnValue(null);
     mocks.createQuotaFullObject.mockReturnValue({ quotaFull: false });
     mocks.getContactByUserId.mockResolvedValue({ id: contactId, attributes: { userId: "customer-1" } });
+    mocks.getWorkspaceContactDirectory.mockResolvedValue({ id: "directory-1", matchingKey: "email" });
     mocks.createResponseWithQuotaEvaluation.mockResolvedValue({
       id: responseId,
       surveyId,
@@ -290,10 +298,46 @@ describe("POST /api/v1/client/[workspaceId]/responses — duplicate submissions 
     expect(mocks.sendToPipeline).not.toHaveBeenCalled();
   });
 
+  test("hands the survey it loaded to the write, so quota evaluation doesn't read it again (ENG-7972)", async () => {
+    const survey = getSurveyWithFields([]);
+    mocks.getSurvey.mockResolvedValue(survey);
+
+    await postRawBody({ q1: 5 });
+
+    expect(mocks.createResponseWithQuotaEvaluation).toHaveBeenCalledTimes(1);
+    expect(mocks.createResponseWithQuotaEvaluation.mock.calls[0][3]).toBe(survey);
+  });
+
   test("skips the contact lookup for a submission that cannot fold", async () => {
     await postRawBody({ q1: 5 }, { userId: "customer-1", finished: false });
 
     expect(mocks.getContactByUserId).not.toHaveBeenCalled();
+    expect(mocks.createResponseWithQuotaEvaluation).toHaveBeenCalledTimes(1);
+  });
+
+  // Decision 13: a userId names a contact, and a workspace with no contact directory has none.
+  test("refuses a userId for a workspace with no contact directory before reading or writing", async () => {
+    mocks.getWorkspaceContactDirectory.mockResolvedValue(null);
+
+    const result = await postRawBody({ q1: 5 }, { userId: "customer-1", finished: true });
+
+    expect(result.response.status).toBe(403);
+    expect(await result.response.json()).toMatchObject({
+      code: "forbidden",
+      message: CONTACT_DIRECTORY_MISSING_MESSAGE,
+    });
+    expect(mocks.getWorkspaceContactDirectory).toHaveBeenCalledWith(workspaceId);
+    expect(mocks.getContactByUserId).not.toHaveBeenCalled();
+    expect(mocks.createResponseWithQuotaEvaluation).not.toHaveBeenCalled();
+  });
+
+  test("does not need a contact directory for a submission without a userId", async () => {
+    mocks.getWorkspaceContactDirectory.mockResolvedValue(null);
+
+    const result = await postRawBody({ q1: 5 }, { finished: true });
+
+    expect(result.response.status).toBe(200);
+    expect(mocks.getWorkspaceContactDirectory).not.toHaveBeenCalled();
     expect(mocks.createResponseWithQuotaEvaluation).toHaveBeenCalledTimes(1);
   });
 
@@ -368,6 +412,75 @@ describe("POST /api/v1/client/[workspaceId]/responses — opened by creative (EN
 
     expect(mocks.getOpenedByCreativeMeta).not.toHaveBeenCalled();
     expect(persistedMeta()).not.toHaveProperty("openedByCreativeName");
+  });
+});
+
+describe("POST /api/v1/client/[workspaceId]/responses — country and location", () => {
+  const persistedMeta = () => mocks.createResponseWithQuotaEvaluation.mock.calls[0][0].meta;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
+    mocks.getSurvey.mockResolvedValue(getSurveyWithFields([]));
+    mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
+    mocks.enforceVerifiedEmailGate.mockReturnValue(null);
+    mocks.verifyResponseRecaptcha.mockResolvedValue(null);
+    mocks.validateSingleUseResponseInput.mockReturnValue(undefined);
+    mocks.validateClientFileUploads.mockReturnValue(true);
+    mocks.validateResponseData.mockReturnValue(null);
+    mocks.createQuotaFullObject.mockReturnValue({});
+    mocks.findRecentDuplicateResponse.mockResolvedValue(null);
+    mocks.createResponseWithQuotaEvaluation.mockResolvedValue({
+      id: responseId,
+      surveyId,
+      finished: false,
+      quotaFull: undefined,
+    });
+  });
+
+  test("stores a country the client set, upper-cased, with no CDN header in front", async () => {
+    const result = await postRawBody({ q1: "answer" }, { meta: { country: "de" } });
+
+    expect(result.response.status).toBe(200);
+    expect(persistedMeta()).toEqual(expect.objectContaining({ country: "DE" }));
+  });
+
+  test("drops a client country that is not a two-letter code", async () => {
+    await postRawBody({ q1: "answer" }, { meta: { country: "Germany" } });
+
+    expect(persistedMeta().country).toBeUndefined();
+  });
+
+  test("drops even an explicit country when the survey anonymizes responses", async () => {
+    mocks.getSurvey.mockResolvedValue({ ...getSurveyWithFields([]), isAnonymizeResponsesEnabled: true });
+
+    await postRawBody({ q1: "answer" }, { meta: { country: "DE" } });
+
+    expect(persistedMeta()).not.toHaveProperty("country");
+  });
+
+  test("stores a latitude/longitude pair the client set, with no CDN header in front", async () => {
+    const result = await postRawBody({ q1: "answer" }, { meta: { latitude: 38.9, longitude: -77.04 } });
+
+    expect(result.response.status).toBe(200);
+    expect(persistedMeta()).toEqual(expect.objectContaining({ latitude: 38.9, longitude: -77.04 }));
+  });
+
+  test("drops half a pair rather than storing a location from two sources", async () => {
+    await postRawBody({ q1: "answer" }, { meta: { latitude: 38.9 } });
+
+    expect(persistedMeta()).not.toHaveProperty("latitude");
+    expect(persistedMeta()).not.toHaveProperty("longitude");
+  });
+
+  test("drops even an explicit location when the survey anonymizes responses", async () => {
+    mocks.getSurvey.mockResolvedValue({ ...getSurveyWithFields([]), isAnonymizeResponsesEnabled: true });
+
+    await postRawBody({ q1: "answer" }, { meta: { latitude: 38.9, longitude: -77.04 } });
+
+    expect(persistedMeta()).not.toHaveProperty("latitude");
+    expect(persistedMeta()).not.toHaveProperty("longitude");
   });
 });
 

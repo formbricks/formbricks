@@ -453,6 +453,9 @@ const getFieldValue = (
   return "";
 };
 
+/** Rules that must pass even when the question's rules are combined with "any is true". */
+const ALWAYS_HELD_RULE_TYPES = new Set<TValidationRule["type"]>(["maxRanked"]);
+
 /**
  * Execute validation rules with OR logic
  */
@@ -673,7 +676,21 @@ export const validateElementResponse = (
   const validationLogic = validation?.logic ?? "and";
 
   if (validationLogic === "or") {
-    return executeOrLogic(rules, offeredElement, offeredValue, languageCode, errors, t, options);
+    // A cap holds whatever the logic: Minimum ranked passing must not let a ranking run past Maximum
+    // ranked (ENG-7428). The caps are checked on their own, the other rules keep "any is true".
+    const caps = rules.filter((rule) => ALWAYS_HELD_RULE_TYPES.has(rule.type));
+    const alternatives = rules.filter((rule) => !ALWAYS_HELD_RULE_TYPES.has(rule.type));
+    const capped = executeAndLogic(caps, offeredElement, offeredValue, languageCode, errors, t, options);
+    if (alternatives.length === 0) return capped;
+    return executeOrLogic(
+      alternatives,
+      offeredElement,
+      offeredValue,
+      languageCode,
+      capped.errors,
+      t,
+      options
+    );
   }
 
   return executeAndLogic(rules, offeredElement, offeredValue, languageCode, errors, t, options);

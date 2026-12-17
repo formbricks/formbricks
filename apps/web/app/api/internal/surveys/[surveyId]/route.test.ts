@@ -199,6 +199,7 @@ describe("PUT /api/internal/surveys/{surveyId}", () => {
     expect(checkedActions()[0]).toEqual(["survey.write", { type: "survey", id: SURVEY_ID }]);
     expect(operationLimits()).toEqual([[rateLimitConfigs.actions.stateMutation.namespace, WORKSPACE_ID]]);
     expect(mocks.updateSurvey).toHaveBeenCalledWith(expect.objectContaining({ id: SURVEY_ID }), {
+      actor: { type: "user", id: USER_ID },
       customCssPrincipal: USER_ID,
       targetingActor: ACTOR_CONTEXT,
     });
@@ -230,6 +231,27 @@ describe("PUT /api/internal/surveys/{surveyId}", () => {
     expect(written.triggers[0].actionClass.updatedAt).toBeInstanceOf(Date);
     expect(written.segment?.createdAt).toEqual(survey.segment?.createdAt);
     expect(written.followUps[0].createdAt).toEqual(survey.followUps[0].createdAt);
+  });
+
+  test("hands the option texts the editor unlocked to the write, apart from the survey (ADR 0069)", async () => {
+    const unlockedOptionTexts = [{ elementId: "q1", list: "choices", optionId: "c1", language: "de" }];
+
+    expect((await save({ ...buildSavedSurvey({ status: "inProgress" }), unlockedOptionTexts })).status).toBe(
+      200
+    );
+
+    const [written, options] = mocks.updateSurvey.mock.calls[0];
+    expect(written).not.toHaveProperty("unlockedOptionTexts");
+    expect(options).toMatchObject({ unlockedOptionTexts });
+  });
+
+  test("refuses an unlock that names a list options cannot be in", async () => {
+    const unlockedOptionTexts = [{ elementId: "q1", list: "headline", optionId: "c1", language: "de" }];
+
+    const response = await save({ ...buildSavedSurvey({ status: "inProgress" }), unlockedOptionTexts });
+
+    expect(response.status).toBe(400);
+    expect(mocks.updateSurvey).not.toHaveBeenCalled();
   });
 
   test("refuses a date that is not one, as the action's schema did", async () => {
@@ -362,6 +384,7 @@ describe("PUT /api/internal/surveys/{surveyId}/draft", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.updateSurveyDraft).toHaveBeenCalledWith(expect.objectContaining({ id: SURVEY_ID }), {
+      actor: { type: "user", id: USER_ID },
       customCssPrincipal: USER_ID,
       targetingActor: ACTOR_CONTEXT,
     });

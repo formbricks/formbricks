@@ -47,9 +47,12 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   // Partial (`WHERE "status" IN ('queued', 'running')`): the `active` suffix names the predicate.
   AttachmentExport_surveyId_requestedById_active_key: ["surveyId", "requestedById"],
   AuthzedProjectionScopeState_pkey: ["scope"],
+  BrandKitRetainedFile_pkey: ["storageKey", "brandKitId"],
+  BrandKitWorkspace_pkey: ["brandKitId", "workspaceId"],
   CreativeDailyPageStat_pkey: ["creativeId", "date", "page"],
   CreativeDailyStat_pkey: ["creativeId", "date", "deviceType"],
   CreativeLanguage_pkey: ["languageId", "creativeId"],
+  DashboardPageTeam_pkey: ["pageId", "teamId"],
   FeedbackDirectoryWorkspace_pkey: ["feedbackDirectoryId", "workspaceId"],
   FeedbackSourceFieldMapping_workspaceId_feedbackSourceId_sourceF: [
     "workspaceId",
@@ -63,12 +66,20 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     "surveyId",
     "elementId",
   ],
+  InviteAttributeValue_inviteId_attributeKeyId_normalizedValu_key: [
+    "inviteId",
+    "attributeKeyId",
+    "normalizedValue",
+  ],
+  KnowledgeGraph_one_default: ["organizationId"],
+  KnowledgeGraphRevision_pkey: ["graphId", "revision"],
   McpGrantOrganization_pkey: ["grantId", "organizationId"],
   McpGrantWorkspace_pkey: ["grantId", "workspaceId"],
   Membership_pkey: ["userId", "organizationId"],
   OnlineUpgradeState_pkey: ["release"],
   OrganizationBilling_pkey: ["organization_id"],
   OrganizationBilling_stripe_customer_id_key: ["stripe_customer_id"],
+  OrganizationSetupCheckout_pkey: ["checkout_session_id"],
   PasswordResetToken_token_hash_key: ["token_hash"],
   ResponseQuotaLink_pkey: ["responseId", "quotaId"],
   // Partial (`WHERE "revokedAt" IS NULL`): the `active` suffix names the predicate, not a column.
@@ -76,6 +87,8 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   RetentionSurveyRestore_pkey: ["surveyId"],
   SurveyLanguage_pkey: ["languageId", "surveyId"],
   TagsOnResponses_pkey: ["responseId", "tagId"],
+  TaxonomyContextDelivery_pkey: ["feedbackDirectoryId"],
+  TeamDashboard_pkey: ["teamId", "dashboardId"],
   TeamUser_pkey: ["teamId", "userId"],
   WorkspaceTeam_pkey: ["workspaceId", "teamId"],
 };

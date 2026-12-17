@@ -1,6 +1,7 @@
 import { TFunction } from "i18next";
 import { toast } from "react-hot-toast";
 import {
+  TFeedbackSourceElementScope,
   TFeedbackSourceType,
   TFeedbackSourceWithMappings,
   THubFieldType,
@@ -39,6 +40,21 @@ export const getSelectableQuestionIds = (survey: TUnifySurvey): string[] =>
       (element) => !(UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES as readonly string[]).includes(element.type)
     )
     .map((element) => element.id);
+
+/**
+ * The `elementScope` the server will derive from this selection, or null when there is nothing
+ * selectable to decide it from. Mirrors `resolveSurveyMappings` in `lib/feedback-source/mappings.ts`:
+ * `all` when every mappable question is ticked, so questions added later are tracked automatically;
+ * otherwise `specific`. Unsupported question types cannot be ticked and do not count against `all`.
+ */
+export const getSelectionElementScope = (
+  survey: TUnifySurvey,
+  selectedQuestionIds: string[]
+): TFeedbackSourceElementScope | null => {
+  const selectableQuestionIds = getSelectableQuestionIds(survey);
+  if (selectableQuestionIds.length === 0) return null;
+  return selectableQuestionIds.every((id) => selectedQuestionIds.includes(id)) ? "all" : "specific";
+};
 
 /**
  * Distinct surveys a Formbricks source replays responses from.
@@ -470,7 +486,7 @@ export const areAllRequiredCsvFieldsMapped = (
   const missing: string[] = [];
   for (const requiredId of CSV_REQUIRED_UI_FIELDS) {
     const mapping = mappings.find((m) => m.targetFieldId === requiredId);
-    const resolved = Boolean(mapping?.sourceFieldId || mapping?.staticValue?.trim());
+    const resolved = Boolean(mapping?.sourceFieldId) || Boolean(mapping?.staticValue?.trim());
     if (!resolved) {
       missing.push(requiredId);
       continue;

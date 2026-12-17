@@ -52,6 +52,7 @@ describe("authorization resource inventory", () => {
       "ApiKey",
       "ApiKeyWorkspace",
       "FeedbackDirectoryWorkspace",
+      "BrandKitWorkspace",
     ] as const) {
       expect(PRISMA_AUTHORIZATION_RESOURCE_INVENTORY[source]).toBe("relationship_or_grant_source");
     }

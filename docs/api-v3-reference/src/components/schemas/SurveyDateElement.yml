@@ -18,6 +18,8 @@ allOf:
           - M-d-y
           - d-M-y
           - y-M-d
+      displayType:
+        $ref: ./SurveyDateDisplayType.yml
       validation:
         $ref: ./SurveyValidation.yml
 unevaluatedProperties: false

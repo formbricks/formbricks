@@ -20,6 +20,7 @@
     "zod-openapi": "catalog:"
   },
   "devDependencies": {
+    "@formbricks/config-oxlint": "workspace:*",
     "@formbricks/config-typescript": "workspace:*",
     "@vitest/coverage-v8": "catalog:",
     "typescript": "catalog:",

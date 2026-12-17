@@ -1,12 +1,12 @@
 import {
   type TAttachmentExportFailureReason,
+  type TResolvedEmailStyle,
   type TRetentionNoticeArchivedSurvey,
   type TRetentionNoticeResponseDeletion,
   renderAccountDeletedEmail,
   renderAccountDeletionEmail,
   renderAttachmentExportFailedEmail,
   renderAttachmentExportReadyEmail,
-  renderEmailCustomizationPreviewEmail,
   renderEmbedSurveyPreviewEmail,
   renderForgotPasswordEmail,
   renderInviteAcceptedEmail,
@@ -16,20 +16,17 @@ import {
   renderNewEmailVerification,
   renderPasswordResetNotifyEmail,
   renderResponseFinishedEmail,
-  renderSsoRecoveryFactorsRemovedEmail,
   renderSsoSignInHintEmail,
   renderSurveyRetentionNoticeEmail,
   renderVerificationEmail,
 } from "@formbricks/email";
-import { TEmailTemplateLegalProps } from "@formbricks/email/src/types/email";
 import { logger } from "@formbricks/logger";
 import type { TLinkSurveyEmailData } from "@formbricks/types/email";
-import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserEmail, TUserLocale } from "@formbricks/types/user";
-import { IMPRINT_ADDRESS, IMPRINT_URL, MAIL_FROM, PRIVACY_URL, TERMS_URL, WEBAPP_URL } from "@/lib/constants";
+import { MAIL_FROM, WEBAPP_URL } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import {
   createEmailChangeToken,
@@ -38,30 +35,21 @@ import {
   createToken,
   createTokenForLinkSurvey,
 } from "@/lib/jwt";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
 import { getTranslate } from "@/lingodotdev/server";
-import {
-  TVerificationRequestPurpose,
-  VERIFICATION_LINK_TTL_SECONDS,
-  buildVerificationLinks,
-} from "@/modules/auth/lib/verification-links";
+import { VERIFICATION_LINK_TTL_SECONDS, buildVerificationLinks } from "@/modules/auth/lib/verification-links";
+import { type TTeamEmailLogo, getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
+import { sendSsoRecoveryEmail } from "@/modules/email/lib/account-security-emails";
 import { toEmailDisplayText } from "@/modules/email/lib/email-display-text";
 import type { TEmailRateLimitContext } from "@/modules/email/lib/email-rate-limits";
-import { sendEmail } from "@/modules/email/lib/send-email";
+import { legalProps } from "@/modules/email/lib/legal-props";
+import { type TPooledSmtpTransport, sendEmail } from "@/modules/email/lib/send-email";
 import { buildVerifiedLinkSurveyUrl } from "@/modules/email/lib/verified-link-survey-url";
 import { resolveStorageUrl } from "@/modules/storage/utils";
 
 export { IS_SMTP_CONFIGURED } from "@/lib/constants";
 export type { TAttachmentExportFailureReason };
-export { sendEmail } from "@/modules/email/lib/send-email";
-
-const legalProps: TEmailTemplateLegalProps = {
-  privacyUrl: PRIVACY_URL || undefined,
-  termsUrl: TERMS_URL || undefined,
-  imprintUrl: IMPRINT_URL || undefined,
-  imprintAddress: IMPRINT_ADDRESS || undefined,
-};
+export { sendEmail, withPooledSmtpTransport } from "@/modules/email/lib/send-email";
 
 export type TResponseFinishedEmailSurvey = TElementResponseMappingSurvey &
   // `variables` / `hiddenFields` are the resolver's fallback; `embeddedFields` carries the joined
@@ -93,34 +81,43 @@ export const sendVerificationNewEmail = async (
   }
 };
 
-export const sendVerificationEmail = async ({
-  id,
-  email,
-  locale,
-  callbackUrl,
-  purpose = "email_verification",
-  linkTtlSeconds = VERIFICATION_LINK_TTL_SECONDS,
-  ssoRecoveryStateId,
-}: {
-  id: string;
-  email: TUserEmail;
-  locale: TUserLocale;
-  callbackUrl?: string;
-  purpose?: TVerificationRequestPurpose;
-  /**
-   * Overridden only by an SSO-recovery resend, which has to mint a link no longer-lived than the intent
-   * it points at — see `getSsoRecoveryPairedTtlSeconds`. Everything else gets the full window.
-   */
-  linkTtlSeconds?: number;
-  /** The SSO recovery the link is for, signed into its token so it cannot be pointed at another (ENG-7310). */
-  ssoRecoveryStateId?: string;
-}): Promise<boolean> => {
+export const sendVerificationEmail = async (
+  params: {
+    id: string;
+    email: TUserEmail;
+    locale: TUserLocale;
+    callbackUrl?: string;
+    /**
+     * Overridden only by an SSO-recovery resend, which has to mint a link no longer-lived than the intent
+     * it points at — see `getSsoRecoveryPairedTtlSeconds`. Everything else gets the full window.
+     */
+    linkTtlSeconds?: number;
+  } & (
+    | { purpose?: "email_verification" }
+    | {
+        purpose: "sso_recovery";
+        /** The recovery the link is for, signed into its token so it can't point at another (ENG-7310). */
+        ssoRecoveryStateId?: string;
+        /** The provider the recovery would link, as the login page names it, named in the mail (ENG-7420). */
+        ssoRecoveryProviderName: string;
+      }
+  )
+): Promise<boolean> => {
+  const {
+    id,
+    email,
+    locale,
+    callbackUrl,
+    purpose = "email_verification",
+    linkTtlSeconds = VERIFICATION_LINK_TTL_SECONDS,
+  } = params;
+  // The narrowed params, so the type ties the recovery fields to the `sso_recovery` purpose.
+  const ssoRecovery = params.purpose === "sso_recovery" ? params : undefined;
   try {
-    const t = await getTranslate(locale);
     const token = createToken(id, {
       expiresIn: linkTtlSeconds,
       purpose,
-      ...(ssoRecoveryStateId ? { ssoRecoveryStateId } : {}),
+      ...(ssoRecovery?.ssoRecoveryStateId ? { ssoRecoveryStateId: ssoRecovery.ssoRecoveryStateId } : {}),
     });
     const { verifyLink, verificationRequestLink } = buildVerificationLinks({
       token,
@@ -130,6 +127,17 @@ export const sendVerificationEmail = async ({
       verificationRequestToken: createEmailToken(email),
     });
 
+    if (ssoRecovery) {
+      return await sendSsoRecoveryEmail({
+        email,
+        locale,
+        recoveryLink: verifyLink,
+        providerName: ssoRecovery.ssoRecoveryProviderName,
+        linkTtlSeconds,
+      });
+    }
+
+    const t = await getTranslate(locale);
     const html = await renderVerificationEmail({
       verificationRequestLink,
       verifyLink,
@@ -138,7 +146,7 @@ export const sendVerificationEmail = async ({
     });
 
     return await sendEmail({
-      emailType: purpose === "sso_recovery" ? "sso_recovery_verification" : "email_verification",
+      emailType: "email_verification",
       auditContext: { trigger: "system" },
       to: email,
       subject: t("emails.verification_email_subject"),
@@ -258,51 +266,8 @@ export const sendAccountDeletedEmail = async (user: {
 };
 
 /**
- * Tell a user that SSO recovery removed the local sign-in factors from their account (ENG-2633).
- *
- * Recovery strips the password and any second factor from an account whose address was never proven,
- * because marking it verified would otherwise leave an attacker who registered on someone else's
- * address holding a live credential. No signal separates that attacker from an owner who simply never
- * clicked a verification link, so the strip is unconditional and this mail is what keeps the
- * legitimate case from being a silent downgrade: it names what went and links to re-enrolment.
- */
-export const sendSsoRecoveryFactorsRemovedEmail = async ({
-  email,
-  locale,
-  passwordRemoved,
-  twoFactorRemoved,
-  apiKeysRemoved,
-}: {
-  email: string;
-  locale: TUserLocale;
-  passwordRemoved: boolean;
-  twoFactorRemoved: boolean;
-  /** Keys the account had created were deleted with the strip (ENG-2634). */
-  apiKeysRemoved: boolean;
-}): Promise<boolean> => {
-  const t = await getTranslate(locale);
-  const html = await renderSsoRecoveryFactorsRemovedEmail({
-    passwordRemoved,
-    twoFactorRemoved,
-    apiKeysRemoved,
-    // The account profile page is where both factors this mail can name are re-enrolled — the password
-    // form and the 2FA card both live there. There is no separate /settings/security route.
-    securitySettingsLink: `${WEBAPP_URL}/account/settings/profile`,
-    t,
-    ...legalProps,
-  });
-  return await sendEmail({
-    emailType: "sso_recovery_notification",
-    auditContext: { trigger: "system" },
-    to: email,
-    subject: t("emails.sso_recovery_factors_removed_email_subject"),
-    html,
-  });
-};
-
-/**
- * Tell a user who asked for a password reset that their account has no password and signs in with an
- * identity provider instead (ENG-3262). Goes only to the address on file, so naming the provider here
+ * Tell a user who asked for a password reset that their account signs in with an identity provider instead
+ * of a password (ENG-3262, ENG-2590). Goes only to the address on file, so naming the provider here
  * reveals nothing the forgot-password page does not — that page answers identically for every address.
  */
 export const sendSsoSignInHintEmail = async ({
@@ -350,13 +315,14 @@ export const sendSurveyRetentionNoticeEmail = async ({
   archivedSurveys: TRetentionNoticeArchivedSurvey[];
   responseDeletions: TRetentionNoticeResponseDeletion[];
 }): Promise<boolean> => {
-  const t = await getTranslate(locale);
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderSurveyRetentionNoticeEmail({
     organizationName,
     archivedSurveys,
     responseDeletions,
     settingsLink: `${WEBAPP_URL}/organizations/${organizationId}/settings/data-retention/exemptions`,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -404,7 +370,7 @@ export const sendAttachmentExportReadyEmail = async ({
   expiryDate: string;
   truncated: boolean;
 }): Promise<boolean> => {
-  const t = await getTranslate(locale);
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderAttachmentExportReadyEmail({
     surveyName,
     archiveSize,
@@ -416,6 +382,7 @@ export const sendAttachmentExportReadyEmail = async ({
     truncated,
     downloadLink: `${WEBAPP_URL}/attachment-exports/${attachmentExportId}`,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -452,13 +419,14 @@ export const sendAttachmentExportFailedEmail = async ({
   reason: TAttachmentExportFailureReason;
   maxFiles: string;
 }): Promise<boolean> => {
-  const t = await getTranslate(locale);
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderAttachmentExportFailedEmail({
     surveyName,
     reason,
     maxFiles,
     responsesLink: `${WEBAPP_URL}/workspaces/${workspaceId}/surveys/${surveyId}/responses`,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -477,20 +445,24 @@ export const sendAttachmentExportFailedEmail = async ({
 export const sendMemberRetentionNoticeEmail = async ({
   email,
   locale,
+  organizationId,
   organizationName,
   deactivateDate,
 }: {
   email: string;
   locale: TUserLocale;
+  /** The organization whose policy sends the notice; its default kit gives the logo. */
+  organizationId: string;
   organizationName: string;
   deactivateDate: string;
 }): Promise<boolean> => {
-  const t = await getTranslate(locale);
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderMemberRetentionNoticeEmail({
     organizationName,
     deactivateDate,
     loginLink: `${WEBAPP_URL}/auth/login`,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -513,7 +485,7 @@ export const sendInviteMemberEmail = async (
   const token = createInviteToken(inviteId, email, {
     expiresIn: "7d",
   });
-  const t = await getTranslate();
+  const [t, logo] = await Promise.all([getTranslate(), getTeamEmailLogo(organizationId)]);
 
   const verifyLink = `${WEBAPP_URL}/invite?token=${encodeURIComponent(token)}`;
 
@@ -522,6 +494,7 @@ export const sendInviteMemberEmail = async (
     inviterName: toEmailDisplayText(inviterName, t("common.anonymous")),
     verifyLink,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -538,16 +511,18 @@ export const sendInviteAcceptedEmail = async (
   inviterName: string,
   inviteeName: string,
   email: string,
-  inviterLocale?: TUserLocale,
-  actorUserId?: string,
-  organizationId?: string
+  inviterLocale: TUserLocale | undefined,
+  actorUserId: string | undefined,
+  /** The organization the invite was for; its default kit gives the logo. */
+  organizationId: string
 ): Promise<void> => {
-  const t = await getTranslate(inviterLocale);
+  const [t, logo] = await Promise.all([getTranslate(inviterLocale), getTeamEmailLogo(organizationId)]);
   // Both names are profile text the invitee or inviter chose, shown in a Formbricks-branded email.
   const html = await renderInviteAcceptedEmail({
     inviteeName: toEmailDisplayText(inviteeName, t("common.anonymous")),
     inviterName: toEmailDisplayText(inviterName, ""),
     t,
+    ...logo,
     ...legalProps,
   });
   await sendEmail({
@@ -559,21 +534,23 @@ export const sendInviteAcceptedEmail = async (
   });
 };
 
+/**
+ * What every response-finished alert of one response shares. The caller resolves it once and hands it
+ * to each recipient's email, so N recipients don't re-read the organization and its kit N times (ENG-7964).
+ */
+export type TResponseFinishedEmailOrganization = { id: string; logo: TTeamEmailLogo };
+
 export const sendResponseFinishedEmail = async (
-  email: string,
-  locale: TUserLocale,
+  { email, locale }: { email: string; locale: TUserLocale },
   workspaceId: string,
+  organization: TResponseFinishedEmailOrganization,
   survey: TResponseFinishedEmailSurvey,
   response: TResponse,
-  responseCount: number
+  responseCount: number,
+  transport?: TPooledSmtpTransport
 ): Promise<void> => {
   const t = await getTranslate(locale);
   const personEmail = response.contactAttributes?.email;
-  const organization = await getOrganizationByWorkspaceId(workspaceId);
-
-  if (!organization) {
-    throw new ResourceNotFoundError("Organization", null);
-  }
 
   // Pre-process the element response mapping before passing to email
   const elements = getElementResponseMapping(survey, response);
@@ -594,22 +571,15 @@ export const sendResponseFinishedEmail = async (
     return element;
   });
 
-  // The whitelabel logo is stored as a relative `/storage/...` path, which an email client cannot
-  // resolve — it has no origin to resolve against, so the `<img>` renders broken. Resolve it to an
-  // absolute URL here, exactly like every other email sender does.
-  const logoUrl = organization.whitelabel?.logoUrl
-    ? resolveStorageUrl(organization.whitelabel.logoUrl)
-    : undefined;
-
   const html = await renderResponseFinishedEmail({
     survey,
     responseCount,
     response,
     WEBAPP_URL,
     workspaceId,
-    organization,
+    organization: { id: organization.id },
     elements: elementsWithResolvedUrls,
-    logoUrl,
+    ...organization.logo,
     t,
     ...legalProps,
   });
@@ -631,6 +601,7 @@ export const sendResponseFinishedEmail = async (
     replyTo: personEmail?.toString() ?? MAIL_FROM,
     html,
     rateLimit: { organizationId: organization.id },
+    transport,
   });
 };
 
@@ -640,7 +611,6 @@ export const sendEmbedSurveyPreviewEmail = async ({
   workspaceId,
   locale,
   actorUserId,
-  logoUrl,
   surveyId,
   organizationId,
 }: Readonly<{
@@ -649,18 +619,19 @@ export const sendEmbedSurveyPreviewEmail = async ({
   workspaceId: string;
   locale: TUserLocale;
   actorUserId: string;
-  logoUrl?: string;
   surveyId?: string;
-  organizationId?: string;
+  /**
+   * The survey's organization. A team email (it goes to the requester, never to a respondent): its frame
+   * takes the organization default kit's email logo; the survey card inside keeps the survey's kit.
+   */
+  organizationId: string;
 }>): Promise<boolean> => {
-  const t = await getTranslate(locale);
-  // Resolve relative storage URLs to absolute URLs for email rendering
-  const resolvedLogoUrl = logoUrl ? resolveStorageUrl(logoUrl) : undefined;
+  const [t, logo] = await Promise.all([getTranslate(locale), getTeamEmailLogo(organizationId)]);
   const html = await renderEmbedSurveyPreviewEmail({
     html: innerHtml,
     workspaceId,
-    logoUrl: resolvedLogoUrl,
     t,
+    ...logo,
     ...legalProps,
   });
   return await sendEmail({
@@ -673,39 +644,12 @@ export const sendEmbedSurveyPreviewEmail = async ({
   });
 };
 
-export const sendEmailCustomizationPreviewEmail = async (
-  to: string,
-  userName: string,
-  locale: TUserLocale,
-  actorUserId: string,
-  logoUrl?: string,
-  organizationId?: string
-): Promise<boolean> => {
-  const t = await getTranslate(locale);
-  // Resolve relative storage URLs to absolute URLs for email rendering
-  const resolvedLogoUrl = logoUrl ? resolveStorageUrl(logoUrl) : undefined;
-  const emailHtmlBody = await renderEmailCustomizationPreviewEmail({
-    userName,
-    logoUrl: resolvedLogoUrl,
-    t,
-    ...legalProps,
-  });
-
-  return await sendEmail({
-    emailType: "customization_preview",
-    auditContext: { trigger: "user", actorUserId, organizationId },
-    to,
-    subject: t("emails.email_customization_preview_email_subject"),
-    html: emailHtmlBody,
-    rateLimit: { actorUserId },
-  });
-};
-
-// The respondent's request plus what the server reads from the survey and its organization. Never built from
-// client input: the action behind the public verify-email screen sets both (ENG-4043).
+// The respondent's request plus what the server reads from the survey and its kit. Never built from client
+// input: the endpoint behind the public verify-email screen sets both (ENG-4043).
 export type TVerifiedLinkSurveyEmailData = TLinkSurveyEmailData & {
   surveyName: string;
-  logoUrl?: string;
+  /** The survey's kit email style (`getSurveyEmailStyle`): the verification email is a respondent email. */
+  emailStyle: TResolvedEmailStyle;
 };
 
 export const sendLinkSurveyToVerifiedEmail = async (
@@ -720,8 +664,6 @@ export const sendLinkSurveyToVerifiedEmail = async (
   const surveyName = toEmailDisplayText(data.surveyName, "");
   const singleUseId = data.suId;
   const singleUseToken = data.suToken;
-  // Resolve relative storage URLs to absolute URLs for email rendering
-  const logoUrl = data.logoUrl ? resolveStorageUrl(data.logoUrl) : "";
   const token = createTokenForLinkSurvey(surveyId, email);
   const t = await getTranslate(data.locale);
   const surveyLink = buildVerifiedLinkSurveyUrl({
@@ -733,7 +675,15 @@ export const sendLinkSurveyToVerifiedEmail = async (
     surveyLanguageCode: data.surveyLanguageCode,
   });
 
-  const html = await renderLinkSurveyEmail({ surveyName, surveyLink, logoUrl, t, ...legalProps });
+  const html = await renderLinkSurveyEmail({
+    surveyName,
+    surveyLink,
+    // The style decides the logo (already an absolute URL) and leaves out the sign-off.
+    logoUrl: "",
+    emailStyle: data.emailStyle,
+    t,
+    ...legalProps,
+  });
   return await sendEmail({
     emailType: "verified_survey_link",
     auditContext: { trigger: "system", surveyId, organizationId: rateLimit.organizationId },

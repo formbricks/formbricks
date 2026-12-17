@@ -13,6 +13,7 @@ import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import { getElementTypes } from "@/modules/survey/lib/elements";
 import { Button } from "@/modules/ui/components/button";
 import { DropdownSelector } from "@/modules/ui/components/dropdown-selector";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 const filterByIdx = (targetIdx: number) => (_: unknown, i: number) => i !== targetIdx;
 
@@ -56,7 +57,11 @@ const MappingErrorMessage = ({
         );
       }
       case ERRORS.MAPPING: {
-        const element = getElementTypes(t).find((et) => et.id === elem.type);
+        // A mapping types its element as a plain string, so each member is matched by its value.
+        const element = getElementTypes(t).find((et) => {
+          const elementType: string = et.id;
+          return elementType === elem.type;
+        });
         if (!element) return null;
         return (
           <>
@@ -213,13 +218,29 @@ export const MappingRow = ({
         </div>
         <div className="flex gap-x-2">
           {mapping.length > 1 && (
-            <Button variant="secondary" size="icon" className="size-10" onClick={deleteRow} type="button">
-              <TrashIcon />
-            </Button>
+            <TooltipRenderer tooltipContent={t("workspace.integrations.notion.remove_mapping")}>
+              <Button
+                variant="secondary"
+                size="icon"
+                className="size-10"
+                onClick={deleteRow}
+                type="button"
+                aria-label={t("workspace.integrations.notion.remove_mapping")}>
+                <TrashIcon />
+              </Button>
+            </TooltipRenderer>
           )}
-          <Button variant="secondary" size="icon" className="size-10" onClick={addRow} type="button">
-            <PlusIcon />
-          </Button>
+          <TooltipRenderer tooltipContent={t("workspace.integrations.notion.add_mapping")}>
+            <Button
+              variant="secondary"
+              size="icon"
+              className="size-10"
+              onClick={addRow}
+              type="button"
+              aria-label={t("workspace.integrations.notion.add_mapping")}>
+              <PlusIcon />
+            </Button>
+          </TooltipRenderer>
         </div>
       </div>
     </div>

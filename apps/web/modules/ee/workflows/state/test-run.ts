@@ -31,29 +31,32 @@ export const EMPTY_TEST_RUN_STATE: TEditorTestRunState = {
 export const editorTestRunAtom = atom<TEditorTestRunState>(EMPTY_TEST_RUN_STATE);
 
 /**
+ * A Test run that came back and the Runs view has not shown yet. The Runs view selects it under Test
+ * runs and clears it, so a run that finished before the page mounted still shows, and one already
+ * shown is not selected again on a later visit.
+ */
+export const testRunToShowAtom = atom<string | null>(null);
+
+/**
  * The run a canvas marks. The editor's canvas never shows one (runs are read in the Runs view); the
  * Runs view's read-only canvas sets it in its own store.
  */
 export const canvasRunIdAtom = atom<string | null>(null);
 
 /**
- * The Runs view's test form ("New test run": the test input and "Run test"), open or folded. In the
- * editor store, so the header's Test button can open it from either tab.
+ * The test form in the popover under the header's Test (the test input and "Run test"), open or
+ * closed. In the editor store, so it can be opened from either tab, e.g. by "Use as test input".
  */
 export const isTestFormOpenAtom = atom(false);
 
-/** Bumped to ask the Runs view to focus "Run test" once the form shows. */
+/** Bumped to ask the test form to focus "Run test" once it shows. */
 export const testFormFocusRequestAtom = atom(0);
 
-/** The Runs view's left panel (the test form and the run list), collapsed to its pill or not. */
+/** The Runs view's left panel (the runs list), collapsed to its pill or not. */
 export const isRunsListCollapsedAtom = atom(false);
 
-/**
- * Opens the test form, with the panel holding it, and asks for "Run test" to be focused: what the
- * header's Test button does.
- */
+/** Opens the test form's popover and asks for "Run test" to be focused: what the header's Test does. */
 export const openTestFormAtom = atom(null, (_get, set) => {
-  set(isRunsListCollapsedAtom, false);
   set(isTestFormOpenAtom, true);
   set(testFormFocusRequestAtom, (request) => request + 1);
 });

@@ -1,0 +1,37 @@
+type: object
+description: >-
+  Trigger payload of a run a Schedule trigger started, or of a firing that started none (`skip`).
+  `scheduledAt` and `date` are what the run reads as `schedule.scheduledAt` and `schedule.date`: they
+  come from the firing, so a late or retried run sees the same values.
+required:
+  - type
+  - workspaceId
+  - scheduledAt
+  - date
+  - timeZone
+  - triggeredAt
+properties:
+  type:
+    type: string
+    enum:
+      - schedule
+  workspaceId:
+    type: string
+    format: cuid2
+  scheduledAt:
+    type: string
+    format: date-time
+    description: The scheduled time, with the offset of the trigger's time zone, such as `2026-12-07T09:00:00+01:00`.
+  date:
+    type: string
+    format: date
+    description: That day's date in the trigger's time zone, such as `2026-12-07`.
+  timeZone:
+    type: string
+    description: The trigger's time zone when it fired.
+  skip:
+    $ref: ./WorkflowScheduleSkip.yml
+  triggeredAt:
+    type: string
+    format: date-time
+additionalProperties: false

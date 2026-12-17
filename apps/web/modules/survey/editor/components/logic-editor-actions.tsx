@@ -17,6 +17,7 @@ import {
   getUpdatedActionBody,
 } from "@/lib/surveyLogic/utils";
 import { CalculatedFieldPicker } from "@/modules/survey/editor/components/calculated-field-picker";
+import { PreselectAnswerFields } from "@/modules/survey/editor/components/preselect-answer-fields";
 import { SetValueFormula } from "@/modules/survey/editor/components/set-value-formula";
 import { SetValueOneStepValue } from "@/modules/survey/editor/components/set-value-one-step-value";
 import { formulaToOneStep, oneStepToFormula } from "@/modules/survey/editor/lib/expression-formula";
@@ -49,6 +50,7 @@ import {
 import { InputCombobox } from "@/modules/ui/components/input-combo-box";
 import { Label } from "@/modules/ui/components/label";
 import { Switch } from "@/modules/ui/components/switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { cn } from "@/modules/ui/lib/utils";
 
 interface LogicEditorActionsProps {
@@ -259,27 +261,31 @@ export function LogicEditorActions({
   /** An action's controls at the end of its first line: a borderless delete and a ⋮ menu (ENG-6969 T6). */
   const renderActionControls = (idx: number) => (
     <div className={SENTENCE_ROW_ACTIONS_CLASS}>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className={SENTENCE_ICON_BUTTON_CLASS}
-        aria-label={t("common.remove")}
-        disabled={actions.length === 1}
-        onClick={() => handleActionsChange("remove", idx)}>
-        <TrashIcon />
-      </Button>
+      <TooltipRenderer tooltipContent={t("common.remove")} triggerClass="flex">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={SENTENCE_ICON_BUTTON_CLASS}
+          aria-label={t("common.remove")}
+          disabled={actions.length === 1}
+          onClick={() => handleActionsChange("remove", idx)}>
+          <TrashIcon />
+        </Button>
+      </TooltipRenderer>
       <DropdownMenu>
-        <DropdownMenuTrigger id={`actions-${idx}-dropdown`} asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={SENTENCE_ICON_BUTTON_CLASS}
-            aria-label={t("common.actions")}>
-            <EllipsisVerticalIcon />
-          </Button>
-        </DropdownMenuTrigger>
+        <TooltipRenderer tooltipContent={t("common.actions")} triggerClass="flex">
+          <DropdownMenuTrigger id={`actions-${idx}-dropdown`} asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={SENTENCE_ICON_BUTTON_CLASS}
+              aria-label={t("common.actions")}>
+              <EllipsisVerticalIcon />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipRenderer>
         <DropdownMenuContent>
           <DropdownMenuItem
             onClick={() => handleActionsChange("addBelow", idx)}
@@ -326,7 +332,7 @@ export function LogicEditorActions({
                   onChangeValue={(val: string | number | string[]) => {
                     handleObjectiveChange(idx, val as TSurveyBlockLogicActionObjective);
                   }}
-                  comboboxClasses="grow"
+                  comboboxClasses="grow max-w-none"
                 />
               </div>
 
@@ -348,7 +354,7 @@ export function LogicEditorActions({
                         target: String(val),
                       });
                     }}
-                    comboboxClasses="grow"
+                    comboboxClasses="grow max-w-none"
                   />
                 </div>
               )}
@@ -366,9 +372,20 @@ export function LogicEditorActions({
                         target: String(val),
                       });
                     }}
-                    comboboxClasses="grow"
+                    comboboxClasses="grow max-w-none"
                   />
                 </div>
+              )}
+
+              {action.objective === "preselectAnswer" && (
+                <PreselectAnswerFields
+                  id={`action-${idx}-preselect`}
+                  key={`preselect-${action.id}`}
+                  action={action}
+                  localSurvey={localSurvey}
+                  scopeBlockIdx={scopeBlockIdx}
+                  onChange={(values) => handleValuesChange(idx, values)}
+                />
               )}
 
               {action.objective === "calculate" && (
@@ -411,7 +428,7 @@ export function LogicEditorActions({
                                     | TActionNumberVariableCalculateOperator,
                                 });
                               }}
-                              comboboxClasses="grow"
+                              comboboxClasses="grow max-w-none"
                             />
                           </div>
 

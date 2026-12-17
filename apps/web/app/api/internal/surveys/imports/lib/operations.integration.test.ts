@@ -1,10 +1,15 @@
 import { createId } from "@paralleldrive/cuid2";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { TActionClassNoCodeConfig } from "@formbricks/types/action-classes";
+import type { TBaseFilter, TSegmentConnector, TSegmentFilter } from "@formbricks/types/segment";
+import type { TSurveyBlock, TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { exportSurveyOperation } from "@/app/api/internal/surveys/[surveyId]/export/lib/operations";
 import { streamSurveyImport } from "@/app/api/internal/surveys/import/lib/operations";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
+import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/integration/dashboards-fixture";
 import { cache } from "@/lib/cache";
 import { openSurveyImportUploadInProcess } from "@/modules/survey/import/core/__fixtures__/in-process-upload";
@@ -88,11 +93,16 @@ vi.mock("@/lingodotdev/server", async () => {
     key
       .split(".")
       .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], enUS);
+  /** The en-US message under `key`, or the key itself when there is none. */
+  const messageAt = (key: string): string => {
+    const message = lookup(key);
+    return typeof message === "string" ? message : key;
+  };
   return {
     getTranslate:
       async () =>
       (key: string, options: Record<string, unknown> = {}) =>
-        String(lookup(key) ?? key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
+        messageAt(key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
           name in options ? String(options[name]) : match
         ),
   };
@@ -105,16 +115,19 @@ let exportedFile: Record<string, unknown>;
 const ENDING_ID = createId();
 const BLOCK_ID = createId();
 const VARIABLE_ID = createId();
-const PRICING_CONFIG = { type: "pageView", urlFilters: [{ rule: "contains", value: "/pricing" }] };
+const PRICING_CONFIG: TActionClassNoCodeConfig = {
+  type: "pageView",
+  urlFilters: [{ rule: "contains", value: "/pricing" }],
+};
 
-const BLOCKS = [
+const BLOCKS: TSurveyBlock[] = [
   {
     id: BLOCK_ID,
     name: "Block 1",
     elements: [
       {
         id: "satisfaction",
-        type: "openText",
+        type: TSurveyElementTypeEnum.OpenText,
         headline: { default: "What should we improve?", "de-DE": "Was sollen wir verbessern?" },
         required: true,
         inputType: "text",
@@ -123,7 +136,7 @@ const BLOCKS = [
       },
       {
         id: "nps",
-        type: "nps",
+        type: TSurveyElementTypeEnum.NPS,
         headline: { default: "How likely are you to recommend us?", "de-DE": "Wie wahrscheinlich?" },
         required: true,
         lowerLabel: { default: "Not likely", "de-DE": "Unwahrscheinlich" },
@@ -152,15 +165,10 @@ const BLOCKS = [
   },
 ];
 
-const filterLeaf = (
-  root: Record<string, unknown>,
-  qualifier: string,
-  value: unknown,
-  connector: string | null
-) => ({
+const filterLeaf = (resource: TSegmentFilter, connector: TSegmentConnector): TBaseFilter => ({
   id: createId(),
   connector,
-  resource: { id: createId(), root, qualifier: { operator: qualifier }, value },
+  resource,
 });
 
 /** The users' session, with the owner made an owner of the foreign organization too. */
@@ -288,12 +296,31 @@ beforeAll(async () => {
       isPrivate: true,
       workspaceId,
       filters: [
-        filterLeaf({ type: "attribute", contactAttributeKey: "plan" }, "equals", "pro", null),
-        filterLeaf({ type: "segment", segmentId: otherSegment.id }, "userIsIn", otherSegment.id, "and"),
         filterLeaf(
-          { type: "surveyInteraction" },
-          "haveCompleted",
-          { surveyScope: "specific", surveyIds: [createId()], within: { amount: 30, unit: "days" } },
+          {
+            id: createId(),
+            root: { type: "attribute", contactAttributeKey: "plan" },
+            qualifier: { operator: "equals" },
+            value: "pro",
+          },
+          null
+        ),
+        filterLeaf(
+          {
+            id: createId(),
+            root: { type: "segment", segmentId: otherSegment.id },
+            qualifier: { operator: "userIsIn" },
+            value: otherSegment.id,
+          },
+          "and"
+        ),
+        filterLeaf(
+          {
+            id: createId(),
+            root: { type: "surveyInteraction" },
+            qualifier: { operator: "haveCompleted" },
+            value: { surveyScope: "specific", surveyIds: [createId()], within: { amount: 30, unit: "days" } },
+          },
           "and"
         ),
       ],
@@ -356,7 +383,7 @@ beforeAll(async () => {
     requestId: "req_export",
     instance: `/api/internal/surveys/${sourceSurveyId}/export`,
   });
-  expect(exported.status).toBe(200);
+  if (exported.status !== 200) throw new Error(`fixture export failed with status ${exported.status}`);
   exportedFile = (await exported.json()) as Record<string, unknown>;
 }, 120_000);
 
@@ -507,11 +534,10 @@ describe("a Formbricks file imported into another organization", () => {
       where: { id: fixture.foreignWorkspaceId },
       select: { organizationId: true },
     });
-    const target = (
-      await prisma.workspace.create({
-        data: { name: "Linked headlines", organizationId: organization.organizationId },
-      })
-    ).id;
+    const { workspaceId: target } = await createWorkspaceWithContactDirectory(
+      organization.organizationId,
+      "Linked headlines"
+    );
     await synchronizeAuthzedIntegrationFixture();
     const done = await previewDone(target, exportedFile);
     const payload = structuredClone(done.payload) as typeof done.payload & {
@@ -622,23 +648,24 @@ describe("a Formbricks file imported into another organization", () => {
       where: { id: fixture.foreignWorkspaceId },
       select: { organizationId: true },
     });
-    const empty = await prisma.workspace.create({
-      data: { name: "Empty", organizationId: organization.organizationId },
-    });
+    const { workspaceId: empty } = await createWorkspaceWithContactDirectory(
+      organization.organizationId,
+      "Empty"
+    );
     await synchronizeAuthzedIntegrationFixture();
-    const done = await previewDone(empty.id, exportedFile);
-    const before = await countReferences(empty.id);
+    const done = await previewDone(empty, exportedFile);
+    const before = await countReferences(empty);
     surveyLimit.fail = true;
 
     const response = await commit({
-      workspaceId: empty.id,
+      workspaceId: empty,
       payload: done.payload,
       references: done.references,
     });
 
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ code: "workspace_survey_limit_reached" });
-    expect(await countReferences(empty.id)).toEqual(before);
+    expect(await countReferences(empty)).toEqual(before);
     expect(before).toMatchObject({ surveys: 0, actionClasses: 0, attributeKeys: 0, languages: 0 });
   });
 });
@@ -646,21 +673,23 @@ describe("a Formbricks file imported into another organization", () => {
 describe("the action classes a Formbricks file brings", () => {
   /** A fresh workspace in the foreign organization, holding these action classes. */
   const workspaceWith = async (
-    actionClasses: { name: string; type: "code" | "noCode"; key?: string; noCodeConfig?: object }[]
+    actionClasses: {
+      name: string;
+      type: "code" | "noCode";
+      key?: string;
+      noCodeConfig?: TActionClassNoCodeConfig;
+    }[]
   ) => {
     const { organizationId } = await prisma.workspace.findUniqueOrThrow({
       where: { id: fixture.foreignWorkspaceId },
       select: { organizationId: true },
     });
-    const workspace = await prisma.workspace.create({
-      data: { name: createId(), organizationId },
-      select: { id: true },
-    });
+    const { workspaceId } = await createWorkspaceWithContactDirectory(organizationId, createId());
     await prisma.actionClass.createMany({
-      data: actionClasses.map((actionClass) => ({ ...actionClass, workspaceId: workspace.id })),
+      data: actionClasses.map((actionClass) => ({ ...actionClass, workspaceId })),
     });
     await synchronizeAuthzedIntegrationFixture();
-    return workspace.id;
+    return workspaceId;
   };
 
   /** The exported file with its triggers replaced by one on each of these actions. */
@@ -852,6 +881,27 @@ describe("a reviewed draft that carries no references (Qualtrics, Word, Excel, C
     );
     expect(await prisma.survey.count({ where: { workspaceId: target } })).toBe(before);
   });
+
+  // ENG-7508: the client sends the draft back, so it cannot choose the survey's visibility.
+  test.each(["workspace", "restricted"])(
+    "refuses a draft naming visibility %s, and creates nothing",
+    async (visibility) => {
+      const target = fixture.otherWorkspaceId;
+      const before = await prisma.survey.count({ where: { workspaceId: target } });
+
+      const response = await commit({
+        workspaceId: target,
+        payload: { ...documentDraft(target), visibility },
+      });
+
+      expect(response.status).toBe(422);
+      const problem = (await response.json()) as { invalid_params: { name: string; code?: string }[] };
+      expect(problem.invalid_params).toContainEqual(
+        expect.objectContaining({ name: "survey.visibility", code: "unsupported_field" })
+      );
+      expect(await prisma.survey.count({ where: { workspaceId: target } })).toBe(before);
+    }
+  );
 });
 
 describe("a reviewed draft past the caps every import holds a survey to", () => {
@@ -1123,7 +1173,7 @@ describe("a Formbricks file with the flow editor's typed Embedded Data and start
     const workspaceId = fixture.workspaceId;
     const sharedKey = `segment_code_${createId().slice(0, 8)}`;
     const dateStorageKey = createId();
-    const startRule = {
+    const startRule: TSurveyBlockLogic = {
       id: createId(),
       conditions: { id: createId(), connector: "and", conditions: [] },
       actions: [

@@ -71,7 +71,7 @@ export const CreateOrganizationModal = ({ open, setOpen }: CreateOrganizationMod
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(submitOrganization)} className="space-y-4">
+        <form onSubmit={handleSubmit(submitOrganization)} className="flex flex-col gap-4">
           <DialogBody>
             <div className="grid w-full gap-y-2">
               <Label>{t("workspace.settings.general.organization_name")}</Label>

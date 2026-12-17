@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { addV3DashboardWidget } from "@/app/api/v3/dashboards/lib/widget-operations";
+import { createTestDashboard } from "@/integration/dashboard-rows";
 import {
   type TDashboardsFixture,
   apiKeyOf,
@@ -42,7 +43,7 @@ const createChart = (name: string, feedbackDirectoryId = fixture.datasetId) =>
   });
 
 const createDashboard = (name: string, chartId?: string) =>
-  prisma.dashboard.create({
+  createTestDashboard({
     data: {
       name,
       workspaceId: fixture.workspaceId,
@@ -127,7 +128,9 @@ describe("DELETE /api/v3/charts/{chartId}", () => {
       const widgetExists = (await prisma.dashboardWidget.count({ where: { chartId: chart.id } })) > 0;
 
       // Exactly one of them won, and what it left behind is consistent.
-      expect([deleted.status, added.status].sort()).toEqual(chartExists ? [201, 409] : [204, 403]);
+      expect([deleted.status, added.status].sort((a, b) => a - b)).toEqual(
+        chartExists ? [201, 409] : [204, 403]
+      );
       expect(widgetExists).toBe(chartExists);
     }
   });

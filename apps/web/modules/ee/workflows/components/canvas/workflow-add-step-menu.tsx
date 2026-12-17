@@ -10,6 +10,7 @@ import {
   MailIcon,
   PlusIcon,
   SplitIcon,
+  TicketIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { WORKFLOW_LIMITS } from "@formbricks/workflows";
@@ -78,18 +79,18 @@ export const WorkflowStepPickerItems = ({
 
   const logic: TStepOption[] = [
     {
-      stepType: "if_else",
-      category: "flow",
-      icon: GitBranchIcon,
-      label: t("workspace.workflows.if_else"),
-      description: t("workspace.workflows.if_else_description"),
-    },
-    {
       stepType: "filter",
       category: "flow",
       icon: FilterIcon,
       label: t("workspace.workflows.filter"),
       description: t("workspace.workflows.filter_description"),
+    },
+    {
+      stepType: "if_else",
+      category: "flow",
+      icon: GitBranchIcon,
+      label: t("workspace.workflows.if_else"),
+      description: t("workspace.workflows.if_else_description"),
     },
     {
       stepType: "switch",
@@ -113,6 +114,13 @@ export const WorkflowStepPickerItems = ({
       icon: GlobeIcon,
       label: t("workspace.workflows.http_request"),
       description: t("workspace.workflows.http_request_description"),
+    },
+    {
+      stepType: "create_invite",
+      category: "action",
+      icon: TicketIcon,
+      label: t("workspace.workflows.create_invite"),
+      description: t("workspace.workflows.create_invite_description"),
     },
   ];
 

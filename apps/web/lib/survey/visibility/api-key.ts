@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
 import { type TAuthorizationAction, type TAuthorizationResourceForAction, can } from "@/lib/authorization";
+import type { TSurveyActorContext } from "./actor-context";
 import { buildVisibleSurveyWhere } from "./predicate";
 
 /**
@@ -8,9 +9,12 @@ import { buildVisibleSurveyWhere } from "./predicate";
  * a restricted survey or one with a change pending (K-1), so its predicate needs no per-caller check.
  */
 
+/** Who an API key is, for the visibility predicate in either form (Prisma `where` or raw SQL). */
+export const API_KEY_SURVEY_ACTOR: TSurveyActorContext = { enforced: true, kind: "apiKey" };
+
 /** The `Survey` clause every list an API key reads must carry. `{}` while the marker is off. */
 export const getApiKeyVisibleSurveyWhere = async (): Promise<Prisma.SurveyWhereInput> =>
-  buildVisibleSurveyWhere({ enforced: true, kind: "apiKey" });
+  buildVisibleSurveyWhere(API_KEY_SURVEY_ACTOR);
 
 /**
  * For a route that already passed its workspace check: whether the key may act on this survey or

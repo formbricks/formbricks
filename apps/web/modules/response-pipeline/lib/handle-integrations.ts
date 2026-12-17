@@ -144,7 +144,7 @@ const processDataForIntegration = async (
   }
   if (includeContactAttributes && data.response.contactAttributes) {
     Object.entries(data.response.contactAttributes).forEach(([key, value]) => {
-      responses.push(String(value));
+      responses.push(value);
       elements.push(`person.${key}`);
     });
   }
@@ -273,8 +273,8 @@ const handleGoogleSheetsIntegration = async (
             displayTimeZone
           );
           const integrationData = structuredClone(integration);
-          integrationData.config.data.forEach((data) => {
-            data.createdAt = new Date(data.createdAt);
+          integrationData.config.data.forEach((configItem) => {
+            configItem.createdAt = new Date(configItem.createdAt);
           });
 
           await writeData(
@@ -497,8 +497,10 @@ const buildNotionPayloadProperties = (
 
   const surveyElements = getElementsFromBlocks(surveyData.blocks);
   const surveyElementsById = new Map(surveyElements.map((element) => [element.id, element] as const));
+  // The saved mapping types its element as a plain string, so it is matched against the member's value.
+  const pictureSelectionType: string = TSurveyElementTypeEnum.PictureSelection;
   const pictureSelectionElementIds = new Set(
-    mapping.filter((m) => m.element.type === TSurveyElementTypeEnum.PictureSelection).map((m) => m.element.id)
+    mapping.filter((m) => m.element.type === pictureSelectionType).map((m) => m.element.id)
   );
 
   Object.keys(normalizedResponses).forEach((responseKey) => {
@@ -536,22 +538,22 @@ const buildNotionPayloadProperties = (
   mapping.forEach((map) => {
     if (map.element.id === "metadata") {
       properties[map.column.name] = {
-        [map.column.type]: getValue(map.column.type, convertMetaObjectToString(data.response.meta)) || null,
+        [map.column.type]: getNotionValue(map.column.type, convertMetaObjectToString(data.response.meta)),
       };
     } else if (map.element.id === "createdAt") {
       properties[map.column.name] = {
-        [map.column.type]: getValue(map.column.type, data.response.createdAt) || null,
+        [map.column.type]: getNotionValue(map.column.type, data.response.createdAt),
       };
     } else if (map.element.id.startsWith(NOTION_PERSON_ATTRIBUTE_PREFIX)) {
       const attributeKey = map.element.id.slice(NOTION_PERSON_ATTRIBUTE_PREFIX.length);
       const value = data.response.contactAttributes?.[attributeKey];
       properties[map.column.name] = {
-        [map.column.type]: getValue(map.column.type, value) || null,
+        [map.column.type]: getNotionValue(map.column.type, value),
       };
     } else {
       const value = normalizedResponses[map.element.id];
       properties[map.column.name] = {
-        [map.column.type]: getValue(map.column.type, value) || null,
+        [map.column.type]: getNotionValue(map.column.type, value),
       };
     }
   });
@@ -674,6 +676,10 @@ const getUrlValue = (value: TNotionValueInput) => {
   return content;
 };
 
+const getNotionValue = (colType: string, value: TNotionValueInput) =>
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- "", 0 and false go to Notion as null too
+  getValue(colType, value) || null;
+
 const getValue = (colType: string, value: TNotionValueInput) => {
   try {
     switch (colType) {
@@ -710,6 +716,6 @@ const getValue = (colType: string, value: TNotionValueInput) => {
     }
   } catch (error) {
     logger.error(error, "Payload build failed!");
-    throw new Error("Payload build failed!");
+    throw new Error("Payload build failed!", { cause: error });
   }
 };

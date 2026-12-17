@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
-import { CacheService } from "./service";
+import { CacheService, MAX_COALESCED_FILLS } from "./service";
 import type { RedisClient } from "./types/client";
 import { ErrorCode } from "./types/error";
 import type { CacheKey } from "./types/keys";
@@ -72,10 +72,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
       expect(mockRedis.get).toHaveBeenCalledWith(key);
     });
 
@@ -85,10 +82,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeNull();
-      }
+      expect(result).toEqual({ ok: true, data: null });
     });
 
     test("should return error when JSON parse fails (corrupted data)", async () => {
@@ -98,10 +92,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheCorruptionError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheCorruptionError } });
       expect(logger.warn).toHaveBeenCalledWith(
         expect.objectContaining({
           key,
@@ -119,10 +110,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return validation error for whitespace-only key", async () => {
@@ -130,10 +118,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return error when Redis operation fails", async () => {
@@ -142,10 +127,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisOperationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error), key }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
         "Cache get operation failed"
@@ -159,10 +141,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
     });
 
     test("should handle number values correctly", async () => {
@@ -172,10 +151,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
     });
 
     test("should handle boolean values correctly", async () => {
@@ -185,10 +161,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
     });
 
     test("should handle nested object values correctly", async () => {
@@ -198,10 +171,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
     });
   });
 
@@ -212,10 +182,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(true);
-      }
+      expect(result).toEqual({ ok: true, data: true });
       expect(mockRedis.exists).toHaveBeenCalledWith(key);
     });
 
@@ -225,10 +192,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(false);
-      }
+      expect(result).toEqual({ ok: true, data: false });
     });
 
     test("should return validation error for empty key", async () => {
@@ -236,10 +200,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return error when Redis operation fails", async () => {
@@ -248,10 +209,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisOperationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error), key }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
         "Cache exists operation failed"
@@ -264,10 +222,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(true);
-      }
+      expect(result).toEqual({ ok: true, data: true });
     });
   });
 
@@ -328,12 +283,10 @@ describe("CacheService", () => {
       const result2 = await cacheService.set(key, value, -1);
       const result3 = await cacheService.set(key, value, 500); // Below 1000ms minimum
 
-      expect(result1.ok).toBe(false);
-      expect(result2.ok).toBe(false);
-      expect(result3.ok).toBe(false);
-      if (!result1.ok) {
-        expect(result1.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      const validationError = { ok: false, error: { code: ErrorCode.CacheValidationError } };
+      expect(result1).toEqual(validationError);
+      expect(result2).toEqual(validationError);
+      expect(result3).toEqual(validationError);
     });
 
     test("should return validation error for empty key", async () => {
@@ -342,10 +295,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.set(key, value, 1000);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return error when Redis operation fails", async () => {
@@ -356,10 +306,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.set(key, value, ttlMs);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisOperationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error), key, ttlMs }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
         "Cache set operation failed"
@@ -392,16 +339,19 @@ describe("CacheService", () => {
       const result = await cacheService.del([key]);
 
       expect(result.ok).toBe(true);
-      expect(mockRedis.del).toHaveBeenCalledWith([key]);
+      expect(mockRedis.del).toHaveBeenCalledWith(key);
     });
 
-    test("should delete multiple keys", async () => {
+    // Redis Cluster rejects a multi-key DEL whose keys hash to different slots (CROSSSLOT).
+    test("deletes multiple keys one DEL each, so keys in different cluster slots can be cleared", async () => {
       const keys = ["test:key1", "test:key2"] as CacheKey[];
 
       const result = await cacheService.del(keys);
 
       expect(result.ok).toBe(true);
-      expect(mockRedis.del).toHaveBeenCalledWith(keys);
+      expect(mockRedis.del).toHaveBeenCalledTimes(2);
+      expect(mockRedis.del).toHaveBeenNthCalledWith(1, "test:key1");
+      expect(mockRedis.del).toHaveBeenNthCalledWith(2, "test:key2");
     });
 
     test("should be idempotent (not throw if key missing)", async () => {
@@ -425,10 +375,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.del(keys);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return error when Redis is not ready/open", async () => {
@@ -438,10 +385,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.del(keys);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisConnectionError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
     });
 
     test("should return error when Redis operation fails", async () => {
@@ -450,10 +394,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.del(keys);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisOperationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error), keys }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
         "Cache delete operation failed"
@@ -465,10 +406,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.del(keys);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
       expect(mockRedis.del).not.toHaveBeenCalled();
     });
   });
@@ -830,6 +768,222 @@ describe("CacheService", () => {
       // Should not attempt any cache operations when validation fails
       expect(mockRedis.get).not.toHaveBeenCalled();
       expect(mockRedis.setEx).not.toHaveBeenCalled();
+    });
+  });
+
+  // ENG-3762: concurrent misses for one key run the origin once per process. Every fill below is held
+  // open on a deferred promise, so the callers overlap deterministically.
+  describe("concurrent misses", () => {
+    const BURST = 50;
+
+    const deferred = <T>() => {
+      let resolve!: (value: T) => void;
+      let reject!: (reason: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+
+    /** Lets every pending GET resolve and every caller reach its fill or its join. */
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    test("runs the origin once for a burst of misses on one key and gives every caller the value", async () => {
+      const key = "test:burst" as CacheKey;
+      const origin = deferred<{ data: string }>();
+      const fn = vi.fn(() => origin.promise);
+      mockRedis.get.mockResolvedValue(null);
+
+      const calls = Array.from({ length: BURST }, () => cacheService.withCache(fn, key, 60000));
+      await settle();
+      expect(fn).toHaveBeenCalledOnce();
+
+      origin.resolve({ data: "fresh" });
+      const results = await Promise.all(calls);
+
+      expect(results).toHaveLength(BURST);
+      for (const result of results) expect(result).toEqual({ data: "fresh" });
+      expect(mockRedis.setEx).toHaveBeenCalledOnce();
+      expect(mockRedis.setEx).toHaveBeenCalledWith(key, 60, JSON.stringify({ data: "fresh" }));
+    });
+
+    test("gives each joining caller its own copy, as a cache hit would", async () => {
+      const key = "test:copies" as CacheKey;
+      const origin = deferred<{ list: string[] }>();
+      mockRedis.get.mockResolvedValue(null);
+
+      const first = cacheService.withCache(() => origin.promise, key, 60000);
+      const second = cacheService.withCache(() => origin.promise, key, 60000);
+      await settle();
+      origin.resolve({ list: ["a"] });
+      const [a, b] = await Promise.all([first, second]);
+
+      a.list.push("mutated by the first caller");
+      expect(b).toEqual({ list: ["a"] });
+      expect(a).not.toBe(b);
+    });
+
+    test("does not coalesce different keys", async () => {
+      mockRedis.get.mockResolvedValue(null);
+      const fn = vi.fn().mockResolvedValue({ data: "fresh" });
+
+      await Promise.all([
+        cacheService.withCache(fn, "test:tenant-a" as CacheKey, 60000),
+        cacheService.withCache(fn, "test:tenant-b" as CacheKey, 60000),
+      ]);
+
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("shares the fill's failure with joining callers instead of sending them to the origin", async () => {
+      const key = "test:failing" as CacheKey;
+      const leader = deferred<{ data: string }>();
+      const leaderFn = vi.fn(() => leader.promise);
+      const joinerFn = vi.fn().mockResolvedValue({ data: "joiner's own" });
+      mockRedis.get.mockResolvedValue(null);
+
+      const leaderCall = cacheService.withCache(leaderFn, key, 60000);
+      const joinerCalls = Array.from({ length: BURST - 1 }, () =>
+        cacheService.withCache(joinerFn, key, 60000)
+      );
+      await settle();
+
+      leader.reject(new Error("database unavailable"));
+
+      await expect(leaderCall).rejects.toThrow("database unavailable");
+      for (const joinerCall of joinerCalls) await expect(joinerCall).rejects.toThrow("database unavailable");
+      expect(joinerFn).not.toHaveBeenCalled();
+    });
+
+    test("lets a joining caller compute its own value when the fill's value cannot be copied", async () => {
+      const key = "test:uncopyable" as CacheKey;
+      const leader = deferred<{ count: bigint }>();
+      const joinerFn = vi.fn().mockResolvedValue({ count: 1 });
+      mockRedis.get.mockResolvedValue(null);
+
+      const leaderCall = cacheService.withCache(() => leader.promise, key, 60000);
+      const joinerCall = cacheService.withCache(joinerFn, key, 60000);
+      await settle();
+      leader.resolve({ count: 1n });
+
+      await expect(leaderCall).resolves.toEqual({ count: 1n });
+      await expect(joinerCall).resolves.toEqual({ count: 1 });
+      expect(joinerFn).toHaveBeenCalledOnce();
+    });
+
+    test("runs the origin once per replica: coalescing is process-local", async () => {
+      const otherReplica = new CacheService(mockRedis as unknown as RedisClient);
+      const key = "test:two-replicas" as CacheKey;
+      const origin = deferred<{ data: string }>();
+      const fn = vi.fn(() => origin.promise);
+      mockRedis.get.mockResolvedValue(null);
+
+      const calls = Array.from({ length: BURST }, (_, index) =>
+        (index % 2 === 0 ? cacheService : otherReplica).withCache(fn, key, 60000)
+      );
+      await settle();
+      origin.resolve({ data: "fresh" });
+      await Promise.all(calls);
+
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("forgets a finished fill, so a later miss runs the origin again", async () => {
+      const key = "test:sequential" as CacheKey;
+      const fn = vi.fn().mockResolvedValue({ data: "fresh" });
+      mockRedis.get.mockResolvedValue(null);
+
+      await cacheService.withCache(fn, key, 60000);
+      await cacheService.withCache(fn, key, 60000);
+
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("forgets a failed fill, so a later miss runs the origin again", async () => {
+      const key = "test:failed-then-retried" as CacheKey;
+      const fn = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({ data: "fresh" });
+      mockRedis.get.mockResolvedValue(null);
+
+      await expect(cacheService.withCache(fn, key, 60000)).rejects.toThrow("boom");
+      await expect(cacheService.withCache(fn, key, 60000)).resolves.toEqual({ data: "fresh" });
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    test("coalesces when the cache read fails, and still returns the fresh value", async () => {
+      const key = "test:redis-get-failing" as CacheKey;
+      const origin = deferred<{ data: string }>();
+      const fn = vi.fn(() => origin.promise);
+      mockRedis.get.mockRejectedValue(new Error("Redis connection failed"));
+
+      const calls = Array.from({ length: BURST }, () => cacheService.withCache(fn, key, 60000));
+      await settle();
+      origin.resolve({ data: "fresh" });
+
+      for (const result of await Promise.all(calls)) expect(result).toEqual({ data: "fresh" });
+      expect(fn).toHaveBeenCalledOnce();
+    });
+
+    test("runs the origin once for a burst of nullable misses and gives every caller the null", async () => {
+      const key = "test:nullable-burst" as CacheKey;
+      const origin = deferred<{ id: string } | null>();
+      const fn = vi.fn(() => origin.promise);
+      mockRedis.get.mockResolvedValue(null);
+
+      const calls = Array.from({ length: BURST }, () => cacheService.withCacheNullable(fn, key, 60000));
+      await settle();
+      origin.resolve(null);
+
+      for (const result of await Promise.all(calls)) expect(result).toBeNull();
+      expect(fn).toHaveBeenCalledOnce();
+      expect(mockRedis.setEx).toHaveBeenCalledOnce();
+    });
+
+    test("does not join a withCache fill to a withCacheNullable fill of the same key", async () => {
+      const key = "test:both-wire-formats" as CacheKey;
+      const plain = deferred<{ data: string }>();
+      const nullableFn = vi.fn().mockResolvedValue(null);
+      mockRedis.get.mockResolvedValue(null);
+
+      const plainCall = cacheService.withCache(() => plain.promise, key, 60000);
+      const nullableCall = cacheService.withCacheNullable(nullableFn, key, 60000);
+      await settle();
+      expect(nullableFn).toHaveBeenCalledOnce();
+
+      plain.resolve({ data: "plain" });
+      await expect(plainCall).resolves.toEqual({ data: "plain" });
+      await expect(nullableCall).resolves.toBeNull();
+    });
+
+    test("runs a miss directly once the process holds the most fills it coalesces", async () => {
+      const held = deferred<{ data: string }>();
+      mockRedis.get.mockResolvedValue(null);
+      const holding = Array.from({ length: MAX_COALESCED_FILLS }, (_, index) =>
+        cacheService.withCache(() => held.promise, `test:held-${index}` as CacheKey, 60000)
+      );
+      await settle();
+
+      const fn = vi.fn().mockResolvedValue({ data: "fresh" });
+      await Promise.all([
+        cacheService.withCache(fn, "test:over-the-cap" as CacheKey, 60000),
+        cacheService.withCache(fn, "test:over-the-cap" as CacheKey, 60000),
+      ]);
+      expect(fn).toHaveBeenCalledTimes(2);
+
+      held.resolve({ data: "held" });
+      await Promise.all(holding);
+    });
+
+    test("does not coalesce when the cache is bypassed", async () => {
+      mockRedis.isReady = false;
+      const fn = vi.fn().mockResolvedValue({ data: "fresh" });
+
+      await Promise.all([
+        cacheService.withCache(fn, "test:bypassed" as CacheKey, 60000),
+        cacheService.withCache(fn, "test:bypassed" as CacheKey, 60000),
+      ]);
+
+      expect(fn).toHaveBeenCalledTimes(2);
     });
   });
 });

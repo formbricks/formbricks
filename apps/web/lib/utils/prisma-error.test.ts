@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { Prisma, type PrismaClientKnownRequestError } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import {
+  hasPrismaErrorCode,
   isPrismaKnownRequestError,
   isTransactionConflictError,
   isUniqueConstraintError,
@@ -25,11 +26,45 @@ describe("isPrismaKnownRequestError", () => {
     expect(isPrismaKnownRequestError(recordNotFound, PrismaErrorType.UniqueConstraintViolation)).toBe(false);
   });
 
+  test("narrows to any of several codes", () => {
+    expect(
+      isPrismaKnownRequestError(
+        recordNotFound,
+        PrismaErrorType.RecordNotFound,
+        PrismaErrorType.RelatedRecordNotFound
+      )
+    ).toBe(true);
+    expect(
+      isPrismaKnownRequestError(
+        uniqueViolation,
+        PrismaErrorType.RecordNotFound,
+        PrismaErrorType.RelatedRecordNotFound
+      )
+    ).toBe(false);
+  });
+
   test("is false for non-Prisma errors and look-alikes", () => {
     expect(isPrismaKnownRequestError(new Error("plain"))).toBe(false);
     expect(isPrismaKnownRequestError({ code: "P2002" })).toBe(false);
     expect(isPrismaKnownRequestError(null)).toBe(false);
     expect(isPrismaKnownRequestError(undefined)).toBe(false);
+  });
+});
+
+describe("hasPrismaErrorCode", () => {
+  test("is true when the error carries one of the given codes", () => {
+    expect(hasPrismaErrorCode(uniqueViolation, PrismaErrorType.UniqueConstraintViolation)).toBe(true);
+    expect(
+      hasPrismaErrorCode(
+        recordNotFound,
+        PrismaErrorType.RecordNotFound,
+        PrismaErrorType.RelatedRecordNotFound
+      )
+    ).toBe(true);
+  });
+
+  test("is false when the error carries none of them", () => {
+    expect(hasPrismaErrorCode(recordNotFound, PrismaErrorType.UniqueConstraintViolation)).toBe(false);
   });
 });
 
@@ -49,14 +84,13 @@ describe("type narrowing", () => {
       meta: { target: ["email"] },
     });
 
-    if (isUniqueConstraintError(error)) {
-      // These accesses must compile (proves the guard yields PrismaClientKnownRequestError,
-      // not the namespaced type that resolves to `any`) and be correct at runtime.
-      expect(error.code).toBe("P2002");
-      expect(error.meta?.target).toEqual(["email"]);
-    } else {
+    if (!isUniqueConstraintError(error)) {
       throw new Error("expected isUniqueConstraintError to narrow");
     }
+    // These accesses must compile (proves the guard yields PrismaClientKnownRequestError,
+    // not the namespaced type that resolves to `any`) and be correct at runtime.
+    expect(error.code).toBe("P2002");
+    expect(error.meta?.target).toEqual(["email"]);
   });
 
   test("the negative branch stays usable (regression guard against never-collapse)", () => {

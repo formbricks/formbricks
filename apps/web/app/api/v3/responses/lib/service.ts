@@ -8,9 +8,12 @@ import { type TKeysetCursor, keysetOrderBy, keysetPagePredicate } from "@/app/ap
 import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { deleteDisplay } from "@/lib/display/service";
 import { inlineSurveyEmbeddedFields, selectSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
+import { type TResponseCountPrecision, countResponsesMatching } from "@/lib/response/capped-count";
+import { RESPONSE_COUNT_CAP, type TResponseCount } from "@/lib/response/count-cap";
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
+import { DELETION_CLEANUP_RUN_BUDGET_MS } from "@/modules/deletion-cleanup/lib/constants";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
@@ -88,7 +91,7 @@ export async function getResponseWorkspaceId(responseId: string): Promise<string
 
     return response?.survey.workspaceId ?? null;
   } catch (error) {
-    rethrowScopedPrismaError(error);
+    return rethrowScopedPrismaError(error);
   }
 }
 
@@ -261,8 +264,8 @@ export type TBatchDeleteResult = {
  * transaction (`enqueueResponsesDeletionCleanups`, per survey): a delete that commits always gets its
  * cleanup, retried until done, and one that rolls back queues nothing. The files are drained straight
  * after commit, as before; the Hub records a few minutes later, once any record still on its way has
- * landed. A drain that fails here leaves the rest to the drain job and never fails the request: the rows
- * are already gone.
+ * landed. A drain that fails here, or outlasts `BATCH_DELETE_DRAIN_WAIT_MS`, leaves the rest to the drain
+ * job and never fails the request: the rows are already gone.
  */
 export async function deleteScopedResponses(
   responseIds: string[],
@@ -296,17 +299,34 @@ export async function deleteScopedResponses(
 
   const { drainNowIds, ...result } = outcome;
 
-  try {
-    await drainDeletionCleanups({ ids: drainNowIds });
-  } catch (error) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const drain = drainDeletionCleanups({ ids: drainNowIds }).catch((error: unknown) => {
     logger.error(
       { err: error, workspaceId, responseCount: result.deleted },
       "Deferred deleted responses' file cleanup to the drain job"
     );
+  });
+  try {
+    await Promise.race([
+      drain,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, BATCH_DELETE_DRAIN_WAIT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 
   return result;
 }
+
+/**
+ * How long a batch delete waits for its files' cleanup after the commit. The drain's own run budget
+ * (`DELETION_CLEANUP_RUN_BUDGET_MS`) only stops it starting another row; it does not interrupt a storage call
+ * that hangs, so without this a stalled storage would hold a committed batch's answer open. The drain keeps
+ * running past it, and a row it never finishes stays leased in the queue for the drain job to retry.
+ */
+export const BATCH_DELETE_DRAIN_WAIT_MS = DELETION_CLEANUP_RUN_BUDGET_MS + 5000;
 
 /**
  * What a v3 read needs off a `Response` row.
@@ -344,6 +364,8 @@ export const v3ResponseReadSelect = {
   meta: true,
   displayId: true,
   singleUseId: true,
+  // Omitted from every read by default (`PRISMA_GLOBAL_OMIT`); the detailed view carries it (ADR 0079).
+  inviteId: true,
   contact: {
     select: {
       id: true,
@@ -461,15 +483,6 @@ export async function getV3ResponseSurveys(
 }
 
 /**
- * The most rows a capped count will walk before answering "at least this many".
- *
- * Shared by the list's `meta.totalCount` and by `/count`, so the two can never disagree about where
- * exactness stops. At the cap the value is exactly this number and means "at least" — a scope with
- * precisely this many matches reports `gte`, which is the contract's reading.
- */
-export const V3_RESPONSE_COUNT_CAP = 10_000;
-
-/**
  * Identifiers, built from literals only.
  *
  * `Prisma.raw` interpolates without escaping, so these must never be derived from caller input. Every
@@ -502,6 +515,8 @@ const scopeAndFilters = (filter: TV3ResponsesFilter, access: TSurveyActorContext
 
   if (filter.surveyId) clauses.push(Prisma.sql`r."surveyId" = ${filter.surveyId}`);
   if (filter.contactId) clauses.push(Prisma.sql`r."contactId" = ${filter.contactId}`);
+  // Served by the unique index on "inviteId".
+  if (filter.inviteId) clauses.push(Prisma.sql`r."inviteId" = ${filter.inviteId}`);
   if (filter.createdAtGte) clauses.push(Prisma.sql`r."created_at" >= ${filter.createdAtGte}`);
   if (filter.createdAtGt) clauses.push(Prisma.sql`r."created_at" > ${filter.createdAtGt}`);
   if (filter.createdAtLte) clauses.push(Prisma.sql`r."created_at" <= ${filter.createdAtLte}`);
@@ -600,7 +615,7 @@ export async function hydrateV3Responses(ids: readonly string[]): Promise<TV3Res
 /**
  * How many responses match, and whether that number is exact.
  *
- * The capped path stops counting at {@link V3_RESPONSE_COUNT_CAP} rows, so an unbounded scope costs a
+ * The capped path stops counting at {@link RESPONSE_COUNT_CAP} rows, so an unbounded scope costs a
  * bounded amount of work. `exact` is the documented slow path a caller opts into, and it always
  * reports `eq`.
  */
@@ -608,13 +623,13 @@ export async function countV3Responses({
   access,
   filter,
   precision,
-  cap = V3_RESPONSE_COUNT_CAP,
+  cap = RESPONSE_COUNT_CAP,
 }: {
   access: TSurveyActorContext;
   filter: TV3ResponsesFilter;
-  precision: "capped" | "exact";
+  precision: TResponseCountPrecision;
   /**
-   * The cap the capped path stops at. Defaults to {@link V3_RESPONSE_COUNT_CAP} and no caller passes
+   * The cap the capped path stops at. Defaults to {@link RESPONSE_COUNT_CAP} and no caller passes
    * anything else — it exists so the `gte` branch is reachable in a test. Pinning it otherwise needs a
    * fixture of 10 000 responses, which is why `relation: "eq"` could be hardcoded here without a
    * single test noticing.
@@ -624,28 +639,8 @@ export async function countV3Responses({
    * this ever be wired to a request, a hostile value buys nothing.
    */
   cap?: number;
-}): Promise<{ count: number; relation: "eq" | "gte" }> {
-  const where = Prisma.join(scopeAndFilters(filter, access), " AND ");
-  const effectiveCap = Math.min(cap, V3_RESPONSE_COUNT_CAP);
-
-  if (precision === "exact") {
-    const [row] = await prisma.$queryRaw<{ count: bigint }[]>`
-      SELECT count(*)::bigint AS count FROM "Response" r WHERE ${where}
-    `;
-
-    return { count: Number(row?.count ?? 0), relation: "eq" };
-  }
-
-  // Counted over a bounded subquery rather than with a plain `count(*)`: the LIMIT lets PostgreSQL
-  // stop walking the index once the cap is reached, which is the entire point of capping.
-  const [row] = await prisma.$queryRaw<{ count: bigint }[]>`
-    SELECT count(*)::bigint AS count
-    FROM (SELECT 1 FROM "Response" r WHERE ${where} LIMIT ${effectiveCap}) AS capped
-  `;
-
-  const count = Number(row?.count ?? 0);
-
-  return { count, relation: count >= effectiveCap ? "gte" : "eq" };
+}): Promise<TResponseCount> {
+  return countResponsesMatching(Prisma.join(scopeAndFilters(filter, access), " AND "), precision, cap);
 }
 
 /** One response, scoped. Returns `null` for both "does not exist" and "not in this workspace". */

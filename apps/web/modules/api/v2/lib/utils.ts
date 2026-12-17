@@ -20,7 +20,7 @@ export const handleApiError = (
     case "unauthorized":
       return responses.unauthorizedResponse();
     case "forbidden":
-      return responses.forbiddenResponse();
+      return responses.forbiddenResponse({ message: err.message });
     case "not_found":
       return responses.notFoundResponse({ details: err.details });
     case "conflict":
@@ -60,8 +60,8 @@ export const logApiRequest = (request: Request, responseStatus: number, auditLog
   const method = request.method;
   const url = new URL(request.url);
   const path = url.pathname;
-  const correlationId = request.headers.get("x-request-id") || "";
-  const startTime = request.headers.get("x-start-time") || "";
+  const correlationId = request.headers.get("x-request-id") ?? "";
+  const startTime = request.headers.get("x-start-time") ?? "";
   const queryParams = Object.fromEntries(url.searchParams.entries());
 
   const sensitiveParams = new Set(["apikey", "token", "secret"]);

@@ -1,4 +1,5 @@
 import type { ActionClass, Language } from "@formbricks/database/prisma-browser";
+import type { TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TActionClassCreateBody } from "@/app/api/internal/action-classes/schemas";
 import type { TLanguageResource } from "@/app/api/internal/languages/serializers";
@@ -59,14 +60,27 @@ export type TSavedSurvey = TSurvey & { isSecondPublish: boolean };
 const surveyPath = (surveyId: string) => `/api/internal/surveys/${encodeURIComponent(surveyId)}`;
 
 /**
+ * A save's body: the survey, with the option texts the editor unlocked on a published survey (ADR 0069),
+ * which the server needs to accept their new texts. Left out when there are none.
+ */
+const withUnlockedOptionTexts = <TBody extends object>(
+  survey: TBody,
+  unlockedOptionTexts: readonly TUnlockedOptionText[]
+): TBody | (TBody & { unlockedOptionTexts: readonly TUnlockedOptionText[] }) =>
+  unlockedOptionTexts.length > 0 ? { ...survey, unlockedOptionTexts } : survey;
+
+/**
  * Save the whole survey, validated in full: the editor's save, publish and schedule, and the summary page's
  * status change and share settings. Answers the survey as stored.
  */
-export const saveSurvey = async (survey: TSurvey): Promise<TSavedSurvey> =>
+export const saveSurvey = async (
+  survey: TSurvey,
+  unlockedOptionTexts: readonly TUnlockedOptionText[] = []
+): Promise<TSavedSurvey> =>
   reviveSurveyDates<TSavedSurvey>(
     await sendApiRequest<unknown>(surveyPath(survey.id), {
       method: "PUT",
-      body: survey,
+      body: withUnlockedOptionTexts(survey, unlockedOptionTexts),
       timeoutMs: SURVEY_SAVE_TIMEOUT_MS,
     })
   );
@@ -88,7 +102,12 @@ export const getEditorWorkspace = async (workspaceId: string): Promise<TEditorWo
   );
 
 /** The workspace's languages by code. The route leaves out the workspace, which the caller named. */
-export const getWorkspaceLanguages = async (workspaceId: string): Promise<Language[]> =>
-  (await getApiData<TLanguageResource[]>(buildApiUrl("/api/internal/languages", { workspaceId }))).map(
-    (language) => ({ ...reviveTimestamps(language), workspaceId })
-  );
+export const getWorkspaceLanguages = async (
+  workspaceId: string,
+  { signal }: { signal?: AbortSignal } = {}
+): Promise<Language[]> =>
+  (
+    await getApiData<TLanguageResource[]>(buildApiUrl("/api/internal/languages", { workspaceId }), {
+      signal,
+    })
+  ).map((language) => ({ ...reviveTimestamps(language), workspaceId }));

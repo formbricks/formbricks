@@ -16,8 +16,10 @@ import {
 import type { TResponseData, TResponseDataValue } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { EXPORT_COLUMN_NAMES } from "@formbricks/types/surveys/codes";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
+import { matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
 import {
   type TResponseNotShown,
   getNotShownElementIds,
@@ -70,6 +72,8 @@ export type TAnalysisResponse = {
    * holds; `null` or absent (unknown) keeps the current rule.
    */
   notShown?: TResponseNotShown | null;
+  /** The survey invite the response came from (ADR 0079), read with the metadata. */
+  inviteId?: string | null;
 };
 
 export type TUnmappedReport = {
@@ -147,12 +151,6 @@ const headlineOf = (element: TSurveyElement): string =>
   getTextContent(element.headline?.default ?? "") || element.id;
 
 const matchables = (options: readonly TMatchableOption[]): TMatchableOption[] => [...options];
-
-/** Every key under which a matrix row's answer may be stored: response language, default, then any. */
-const matrixRowKeys = (label: Readonly<Record<string, string>>, language: string): string[] => {
-  const keys = [label[language], label.default, ...Object.values(label)];
-  return keys.filter((key, i): key is string => !!key && keys.indexOf(key) === i);
-};
 
 const snakeCase = (name: string): string =>
   name
@@ -397,11 +395,11 @@ const planMultiChoice = (
   element: TElementOf<"multipleChoiceMulti" | "ranking">,
   env: TQuestionEnv
 ): TQuestionPlan => {
-  if (element.type === "multipleChoiceMulti" && env.multiSelect === "cell") {
+  if (element.type === TSurveyElementTypeEnum.MultipleChoiceMulti && env.multiSelect === "cell") {
     return planMultiChoiceCell(element, env);
   }
   const { code, question, baseColumn } = env;
-  const isRanking = element.type === "ranking";
+  const isRanking = element.type === TSurveyElementTypeEnum.Ranking;
   const choices = matchables(element.choices);
   const other = element.choices.find((choice) => choice.id === OTHER_OPTION_ID);
   const columns: TAnalysisColumn[] = [];
@@ -516,12 +514,7 @@ const planPictureSelection = (element: TElementOf<"pictureSelection">, env: TQue
 };
 
 /** The text a matrix row was answered with, or null when that row is blank. */
-const matrixRowAnswer = (
-  record: Record<string, string>,
-  row: { label: Readonly<Record<string, string>> },
-  language: string
-): string | null => {
-  const key = matrixRowKeys(row.label, language).find((k) => record[k] !== undefined);
+const matrixRowAnswer = (record: Record<string, string>, key: string | undefined): string | null => {
   const value = key === undefined ? "" : record[key];
   return isBlank(value) ? null : toText(value);
 };
@@ -544,10 +537,12 @@ const planMatrix = (
       if (!answer || typeof answer !== "object" || Array.isArray(answer)) return;
       const record = answer;
       const { rows: rowsNotShown, columns: columnsNotShown } = ctx.notShownOptions;
+      // Each key is the one row's it names, earlier texts included (ADR 0069).
+      const rowKeys = matrixRowKeysOf(element.rows, record, ctx.language);
       element.rows.forEach((row, index) => {
         // ENG-6937: a row the respondent was not shown is blank.
         if (rowsNotShown.includes(row.id)) return;
-        const text = matrixRowAnswer(record, row, ctx.language);
+        const text = matrixRowAnswer(record, rowKeys.get(row));
         if (text === null) return;
         const resolution = resolveAnswerOption({ text, choices: columnOptions, language: ctx.language });
         if (resolution.status === "matched") {
@@ -568,7 +563,7 @@ const planScale = (
   element: TElementOf<"nps" | "rating" | "csat" | "ces">,
   env: TQuestionEnv
 ): TQuestionPlan => {
-  const range = element.type === "nps" ? 10 : element.range;
+  const range = element.type === TSurveyElementTypeEnum.NPS ? 10 : element.range;
   return {
     columns: [env.baseColumn(env.code, "number", { scale: { range } })],
     fill: fillNumberAnswer(env),
@@ -590,21 +585,21 @@ const planText = (env: TQuestionEnv): TQuestionPlan => ({
 
 const planQuestion = (element: TSurveyElement, env: TQuestionEnv): TQuestionPlan => {
   switch (element.type) {
-    case "multipleChoiceSingle":
+    case TSurveyElementTypeEnum.MultipleChoiceSingle:
       return planSingleChoice(element, env);
-    case "multipleChoiceMulti":
-    case "ranking":
+    case TSurveyElementTypeEnum.MultipleChoiceMulti:
+    case TSurveyElementTypeEnum.Ranking:
       return planMultiChoice(element, env);
-    case "pictureSelection":
+    case TSurveyElementTypeEnum.PictureSelection:
       return planPictureSelection(element, env);
-    case "matrix":
+    case TSurveyElementTypeEnum.Matrix:
       return planMatrix(element, env);
-    case "nps":
-    case "rating":
-    case "csat":
-    case "ces":
+    case TSurveyElementTypeEnum.NPS:
+    case TSurveyElementTypeEnum.Rating:
+    case TSurveyElementTypeEnum.CSAT:
+    case TSurveyElementTypeEnum.CES:
       return planScale(element, env);
-    case "openText":
+    case TSurveyElementTypeEnum.OpenText:
       return planOpenText(element, env);
     default:
       return planText(env);
@@ -638,6 +633,7 @@ type TNameRegistry = ReturnType<typeof createNameRegistry>;
 
 type TResponseColumn = { column: TAnalysisColumn; read: (ctx: TRowContext) => TAnalysisCell };
 
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty list exports as null
 const joinOrNull = (items: string[] | undefined): string | null => items?.join(", ") || null;
 
 const readVerifiedEmail = ({ response }: TRowContext): TAnalysisCell => {
@@ -767,7 +763,7 @@ const buildQuestionPlans = (
   multiSelect: TMultiSelectLayout
 ): TQuestionPlan[] =>
   elements
-    .filter((element) => element.type !== "cta")
+    .filter((element) => element.type !== TSurveyElementTypeEnum.CTA)
     .map((element) => {
       const code = element.code ?? element.id;
       const question = { id: element.id, code, headline: headlineOf(element) };
@@ -836,7 +832,7 @@ export const createAnalysisRowBuilder = ({
   const { claim, claimEmbedded } = createNameRegistry();
   const responseColumns = buildResponseColumns({
     fields,
-    isVerifyEmailEnabled: !!inputSurvey.isVerifyEmailEnabled,
+    isVerifyEmailEnabled: inputSurvey.isVerifyEmailEnabled,
     isQuotasAllowed,
     timeZone,
     claim,
@@ -863,7 +859,9 @@ export const createAnalysisRowBuilder = ({
   });
   const embeddedStart = cursor;
   const widths = columns.length;
-  const questionIdOfPlan = elements.filter((element) => element.type !== "cta").map((element) => element.id);
+  const questionIdOfPlan = elements
+    .filter((element) => element.type !== TSurveyElementTypeEnum.CTA)
+    .map((element) => element.id);
   const reservedEntries = fields.metadata ? getReservedExportEntries(inputSurvey as TSurvey) : [];
 
   const buildRow = (

@@ -61,15 +61,21 @@ const pickAccessibleTextColor = (surface: string): string => {
  * (color and backdrop) at the call site.
  */
 export const getFooterLinkStyle = (styling: Styling): FooterLinkStyle => {
+  const textColor = pickAccessibleTextColor(getFooterLinkSurface(styling));
+  return isSolidBackground(styling) ? { textColor } : { textColor, backdropColor: FOOTER_MEDIA_BACKDROP };
+};
+
+const isSolidBackground = (styling: Styling): boolean =>
+  styling.background?.bgType === "color" && Boolean(styling.background.bg);
+
+/**
+ * The opaque color the footer links sit on: the brightness-adjusted solid background, or the near-white
+ * backdrop behind media backgrounds. The kit editor's contrast warning measures a typed link color on it.
+ */
+export const getFooterLinkSurface = (styling: Styling): string => {
   const background = styling.background;
-
-  if (background?.bgType === "color" && background.bg) {
-    const surface = applyBrightness(background.bg, background.brightness ?? 100);
-    return { textColor: pickAccessibleTextColor(surface) };
+  if (isSolidBackground(styling) && background?.bg) {
+    return applyBrightness(background.bg, background.brightness ?? 100);
   }
-
-  return {
-    textColor: pickAccessibleTextColor(FOOTER_MEDIA_SURFACE),
-    backdropColor: FOOTER_MEDIA_BACKDROP,
-  };
+  return FOOTER_MEDIA_SURFACE;
 };

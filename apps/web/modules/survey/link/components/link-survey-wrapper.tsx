@@ -1,11 +1,13 @@
 import { type JSX, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SurveyType, Workspace } from "@formbricks/database/prisma-browser";
+import { SurveyType } from "@formbricks/database/prisma-browser";
 import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { getFooterLinkStyle } from "@/lib/styling/footer-link-color";
+import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
+import { getLinkSurveyLogoLayout } from "@/modules/brand-kits/lib/logo-placement";
 import { LegalFooter } from "@/modules/survey/link/components/legal-footer";
 import { SurveyLoadingAnimation } from "@/modules/survey/link/components/survey-loading-animation";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
@@ -15,8 +17,7 @@ import { ResetProgressButton } from "@/modules/ui/components/reset-progress-butt
 
 interface LinkSurveyWrapperProps {
   children: JSX.Element;
-  workspace: Pick<Workspace, "styling" | "logo" | "linkSurveyBranding">;
-  workspaceId: string;
+  workspace: { linkSurveyBranding: boolean } & TKitLookFields;
   isWelcomeCardEnabled: boolean;
   surveyId: string;
   surveyType: SurveyType;
@@ -36,7 +37,6 @@ interface LinkSurveyWrapperProps {
 export const LinkSurveyWrapper = ({
   children,
   workspace,
-  workspaceId,
   isWelcomeCardEnabled,
   surveyType,
   surveyId,
@@ -74,6 +74,8 @@ export const LinkSurveyWrapper = ({
   const linkSurveyCardMaxWidth = getLinkSurveyCardMaxWidth(styling.linkSurveyCardWidth);
   const hasLogo = !styling.isLogoHidden && !!(workspace.logo?.url || styling.logo?.url);
   const showCardlessLogo = isCardless && hasLogo;
+  // The kit's logo placement (ENG-7668). On the card, the survey card shows the logo instead.
+  const logoLayout = getLinkSurveyLogoLayout(workspace.logoPlacement, { isCardless });
   // Cardless surveys span the full available width; card-based surveys are capped to the configured width.
   const cardMaxWidthStyle = isCardless ? undefined : { maxWidth: linkSurveyCardMaxWidth };
 
@@ -116,13 +118,13 @@ export const LinkSurveyWrapper = ({
               ? "h-full min-h-0 flex-1 flex-col items-stretch overflow-hidden"
               : "max-h-dvh min-h-dvh items-center overflow-clip"
           )}>
-          {!showCardlessLogo && hasLogo && (
+          {!showCardlessLogo && hasLogo && !logoLayout.onCard && (
             <header>
               <ClientLogo
                 workspaceLogo={workspace.logo}
-                workspaceId={workspaceId}
                 surveyLogo={styling.logo}
                 dir={dir}
+                align={logoLayout.align}
               />
             </header>
           )}
@@ -165,9 +167,9 @@ export const LinkSurveyWrapper = ({
       {showCardlessLogo && (
         <CardlessPreviewLogo
           workspaceLogo={workspace.logo}
-          workspaceId={workspaceId}
           surveyLogo={styling.logo}
           previewSurvey={false}
+          align={logoLayout.align}
         />
       )}
       {!isCardless && (

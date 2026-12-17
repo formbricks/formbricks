@@ -19,8 +19,8 @@ const releaseWorkflows = [
 ];
 
 const linearAction = "linear/linear-release-action";
-const linearActionSha = "dd4fc407f860b9460d2cf0b3fb1edd8985cf443f";
-const linearActionVersion = "v0.18.2";
+const linearActionSha = "7c338db3f9f3930c39ad7931e80ff25d4271ba92";
+const linearActionVersion = "v0.18.4";
 const releasedVersion = "${{ needs.docker-build-community.outputs.VERSION }}";
 
 type WorkflowStep = {
@@ -129,11 +129,8 @@ describe("release workflows", () => {
     // Exactly three, so a future non-publishing dependency cannot slip in and reintroduce the
     // bug from a direction the named exclusions below do not anticipate.
     expect(needs).toHaveLength(3);
-    // Neither of these publishes anything for the released tag, and a skipped or failed
-    // dependency skips this job, so either one gates Linear completion on unrelated work:
-    // update-helm-app-version opens a follow-up PR against main and fails without its
-    // credentials, and move-stable-tag is skipped by design for any stable release that is
-    // not the latest - i.e. every patch on an older line.
+    // The called job in move-stable-tag runs only for the latest stable release.
+    // Depending on it would skip Linear completion for patches on older lines.
     expect(needs).not.toContain("update-helm-app-version");
     expect(needs).not.toContain("move-stable-tag");
   });

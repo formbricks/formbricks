@@ -1,8 +1,9 @@
 "use client";
 
 import { arrayMove } from "@dnd-kit/sortable";
-import { VisibilityState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { useEffect, useMemo, useState } from "react";
+import { type Row, VisibilityState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponseTableData, TResponseWithQuotas } from "@formbricks/types/responses";
@@ -14,17 +15,21 @@ import {
   type TResponseToolbarState,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/ResponseToolbar";
 import { ExportModal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/export-modal";
-import { ResponseCardModal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseCardModal";
+import { useResponseFilter } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/response-filter-context";
+import {
+  ResponseCardModal,
+  type TResponseCardModalHandle,
+} from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseCardModal";
 import { generateResponseTableColumns } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseTableColumns";
 import { readLocalStorage, writeLocalStorage } from "@/lib/localStorage";
-import { deleteResponse as deleteResponseRequest } from "@/modules/analysis/components/SingleResponseCard/lib/api-client";
+import { deleteResponses } from "@/modules/analysis/components/SingleResponseCard/lib/delete-responses";
 import { BulkOutcomeActions } from "@/modules/analysis/response-outcome/components/bulk-outcome-actions";
 import type { TOutcomeActions } from "@/modules/analysis/response-outcome/lib/outcome";
-import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { SelectedRowSettings } from "@/modules/ui/components/data-table/components/selected-row-settings";
 import { ListTable } from "@/modules/ui/components/table-toolbar";
 import { useColumnSizing } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
+import { useViewerTimeZone } from "@/modules/ui/hooks/use-viewer-time-zone";
 import { reconcileColumnOrder, seedReservedColumnVisibility } from "../lib/column-state";
 
 /** Pinned to the left while the table scrolls sideways, in this order. */
@@ -45,13 +50,15 @@ interface ResponseTableProps {
   locale: TUserLocale;
   isQuotasAllowed: boolean;
   quotas: TSurveyQuota[];
-  selectedResponseId: string | null;
-  setSelectedResponseId: (id: string | null) => void;
   toolbar: TResponseToolbarState;
   /** Marking and restoring Low quality, wired to the page's list. */
   outcomeActions: TOutcomeActions;
   /** Creatives open this survey: its table then shows "Opened by creative" by default. */
   isOpenedByCreatives: boolean;
+  /** The response whose card is open on load: the one a response link opened (ADR 0089). */
+  initialResponseId?: string | null;
+  /** Called when the open card is closed or its response deleted. */
+  onResponseClosed?: () => void;
 }
 
 /** The gear's column names: each column's text label, which its rendered header does not give. */
@@ -77,27 +84,44 @@ export const ResponseTable = ({
   locale,
   isQuotasAllowed,
   quotas,
-  selectedResponseId,
-  setSelectedResponseId,
   toolbar,
   outcomeActions,
 
   isOpenedByCreatives,
+  initialResponseId,
+  onResponseClosed,
 }: Readonly<ResponseTableProps>) => {
   const { t } = useTranslation();
+  const router = useRouter();
+  const { refreshAnalysisData } = useResponseFilter();
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState({});
-  const selectedResponse = responses?.find((response) => response.id === selectedResponseId) ?? null;
+  // The modal owns which response is open: a row click re-renders the modal, not this table's cells.
+  const responseModalRef = useRef<TResponseCardModalHandle>(null);
+  const openResponse = useCallback(
+    (row: Row<TResponseTableData>) => responseModalRef.current?.open(row.id),
+    []
+  );
   const [isExpanded, setIsExpanded] = useState<boolean | null>(null);
   // Set while the Export modal is open for a selection of rows.
   const [exportResponseIds, setExportResponseIds] = useState<string[] | null>(null);
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
 
   const showQuotasColumn = isQuotasAllowed && quotas.length > 0;
+  const timeZone = useViewerTimeZone();
   // Generate columns
   const columns = useMemo(
-    () => generateResponseTableColumns(survey, isExpanded ?? false, isReadOnly, locale, t, showQuotasColumn),
-    [survey, isExpanded, isReadOnly, locale, t, showQuotasColumn]
+    () =>
+      generateResponseTableColumns(
+        survey,
+        isExpanded ?? false,
+        isReadOnly,
+        locale,
+        t,
+        showQuotasColumn,
+        timeZone
+      ),
+    [survey, isExpanded, isReadOnly, locale, t, showQuotasColumn, timeZone]
   );
 
   // Save settings to localStorage when they change
@@ -164,13 +188,25 @@ export const ResponseTable = ({
     }
   }, [survey.id, defaultColumnOrder, isOpenedByCreatives]);
 
-  const deleteResponse = async (responseId: string, params?: { decrementQuotas?: boolean }) => {
-    try {
-      await deleteResponseRequest(responseId, { decrementQuotas: params?.decrementQuotas ?? false });
-    } catch (error) {
-      // The bulk delete toasts the error's message, so it carries the server's reason or a fallback.
-      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
-    }
+  // One batch-delete per 100 rows. A batch that deleted fewer than it was sent can't say which rows went,
+  // so the list is reloaded from the server rather than guessed at.
+  const deleteSelectedResponses = async (
+    responseIds: string[],
+    { decrementQuotas }: { decrementQuotas: boolean }
+  ) => {
+    const result = await deleteResponses({
+      workspaceId: survey.workspaceId,
+      ids: responseIds,
+      decrementQuotas,
+    });
+    if (!result.isShort) return result;
+    // Awaited, so the dialog stays open until the list shows what the server holds. The reload replaces
+    // the rows and refetches the match count, so the bar gets no ids to pass to `updateResponseList`,
+    // which would count a second time. Only the server-rendered survey total (example responses, the
+    // edit warning) is left to refresh.
+    await refreshAnalysisData();
+    router.refresh();
+    return { ...result, deleted: [] };
   };
 
   // The selected-rows Download opens the Export modal scoped to the selection.
@@ -215,7 +251,7 @@ export const ResponseTable = ({
               table={table}
               updateRowList={updateResponseList}
               type="response"
-              deleteAction={deleteResponse}
+              deleteRowsAction={deleteSelectedResponses}
               downloadRowsAction={openExportForSelection}
               isQuotasAllowed={isQuotasAllowed}
               renderExtraActions={(selectionTable) =>
@@ -238,7 +274,7 @@ export const ResponseTable = ({
         hasFilters={toolbar.filterState.hasFilters}
         onClearFilters={toolbar.filterState.clearFilters}
         // A row opens that response's card; its checkbox and links keep their own clicks.
-        onRowClick={(row) => setSelectedResponseId(row.id)}
+        onRowClick={openResponse}
         isExpanded={isExpanded ?? false}
         hasNextPage={hasMore && data.length > 0}
         onLoadMore={fetchNextPage}
@@ -247,6 +283,9 @@ export const ResponseTable = ({
 
       {responses && (
         <ResponseCardModal
+          handleRef={responseModalRef}
+          initialResponseId={initialResponseId}
+          onResponseClosed={onResponseClosed}
           survey={survey}
           responses={responses}
           user={user}
@@ -255,15 +294,7 @@ export const ResponseTable = ({
           outcomeActions={outcomeActions}
           updateResponse={updateResponse}
           updateResponseList={updateResponseList}
-          setSelectedResponseId={setSelectedResponseId}
-          selectedResponseId={selectedResponseId}
-          open={selectedResponse !== null}
           locale={locale}
-          setOpen={(open) => {
-            if (!open) {
-              setSelectedResponseId(null);
-            }
-          }}
         />
       )}
       <ExportModal

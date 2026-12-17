@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { TResponseDataValue } from "@formbricks/types/responses";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TResponseNotShown } from "@formbricks/types/surveys/not-shown";
 import type {
@@ -18,6 +19,7 @@ import type {
   TValidationRuleParamsIsLessThan,
   TValidationRuleParamsIsNotBetweenFixed,
   TValidationRuleParamsMaxLength,
+  TValidationRuleParamsMaxRanked,
   TValidationRuleParamsMaxSelections,
   TValidationRuleParamsMaxValue,
   TValidationRuleParamsMinLength,
@@ -539,7 +541,7 @@ export const validators: Record<TValidationRuleType, TValidator> = {
       if (!value || !Array.isArray(value) || value.length === 0) {
         return { valid: true };
       }
-      if (element.type !== "ranking") {
+      if (element.type !== TSurveyElementTypeEnum.Ranking) {
         return { valid: true };
       }
       // Count how many options have been ranked (array length)
@@ -551,13 +553,34 @@ export const validators: Record<TValidationRuleType, TValidator> = {
       return t("errors.minimum_options_ranked", { min: typedParams.min });
     },
   },
+  maxRanked: {
+    check: (
+      value: TResponseDataValue,
+      params: TValidationRuleParams,
+      element: TSurveyElement
+    ): TValidatorCheckResult => {
+      if (element.type !== TSurveyElementTypeEnum.Ranking) {
+        return { valid: true };
+      }
+      // Nothing ranked is the required check's concern, as for minRanked
+      if (!value || !Array.isArray(value) || value.length === 0) {
+        return { valid: true };
+      }
+      const typedParams = params as TValidationRuleParamsMaxRanked;
+      return { valid: value.length <= typedParams.max };
+    },
+    getDefaultMessage: (params: TValidationRuleParams, _element: TSurveyElement, t: TFunction): string => {
+      const typedParams = params as TValidationRuleParamsMaxRanked;
+      return t("errors.maximum_options_ranked", { max: typedParams.max });
+    },
+  },
   rankAll: {
     check: (
       value: TResponseDataValue,
       _params: TValidationRuleParams,
       element: TSurveyElement
     ): TValidatorCheckResult => {
-      if (element.type !== "ranking") {
+      if (element.type !== TSurveyElementTypeEnum.Ranking) {
         return { valid: true };
       }
       // Skip validation if value is empty
@@ -583,7 +606,7 @@ export const validators: Record<TValidationRuleType, TValidator> = {
       if (!value || typeof value !== "object" || Array.isArray(value) || value === null) {
         return { valid: true };
       }
-      if (element.type !== "matrix") {
+      if (element.type !== TSurveyElementTypeEnum.Matrix) {
         return { valid: true };
       }
       // Matrix responses are Record<string, string> where keys are row labels and values are column labels
@@ -604,7 +627,7 @@ export const validators: Record<TValidationRuleType, TValidator> = {
       _params: TValidationRuleParams,
       element: TSurveyElement
     ): TValidatorCheckResult => {
-      if (element.type !== "matrix") {
+      if (element.type !== TSurveyElementTypeEnum.Matrix) {
         return { valid: true };
       }
       // Skip validation if value is empty (let required handle empty)
@@ -631,7 +654,7 @@ export const validators: Record<TValidationRuleType, TValidator> = {
       element: TSurveyElement
     ): TValidatorCheckResult => {
       const typedParams = params as TValidationRuleParamsFileExtensionIs;
-      if (element.type !== "fileUpload") {
+      if (element.type !== TSurveyElementTypeEnum.FileUpload) {
         return { valid: true };
       }
       // Skip validation if value is empty
@@ -677,7 +700,7 @@ export const validators: Record<TValidationRuleType, TValidator> = {
       element: TSurveyElement
     ): TValidatorCheckResult => {
       const typedParams = params as TValidationRuleParamsFileExtensionIsNot;
-      if (element.type !== "fileUpload") {
+      if (element.type !== TSurveyElementTypeEnum.FileUpload) {
         return { valid: true };
       }
       // Skip validation if value is empty

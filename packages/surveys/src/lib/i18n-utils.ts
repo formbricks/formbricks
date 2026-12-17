@@ -3,6 +3,7 @@ import {
   matchSurveyLanguage,
 } from "@formbricks/i18n-utils/survey-language-match";
 import { TSurveyLanguage } from "@formbricks/types/surveys/types";
+import i18n, { loadLanguage, toI18nLanguage } from "./i18n.config";
 
 /**
  * Resolve the language a survey should render in, for i18next.
@@ -24,4 +25,19 @@ export const getI18nLanguage = (languageCode: string, languages: TSurveyLanguage
   const matchedLanguage = matchSurveyLanguage(languages, languageCode);
   if (matchedLanguage === DEFAULT_SURVEY_LANGUAGE_KEY) return defaultLanguageCode;
   return matchedLanguage ?? languageCode;
+};
+
+/**
+ * Points the survey's own labels ("Required", "Page 1 of 3") at a survey language: loads its strings,
+ * then switches i18next, so the labels flip straight to it. For a language the survey settles on after
+ * it was rendered, such as the one a continued response was started in (ADR 0090).
+ */
+export const applySurveyLanguageToLabels = async (
+  languageCode: string,
+  languages: TSurveyLanguage[]
+): Promise<void> => {
+  const i18nLanguage = getI18nLanguage(languageCode, languages);
+  await loadLanguage(i18nLanguage);
+  const tag = toI18nLanguage(i18nLanguage);
+  if (i18n.language !== tag) await i18n.changeLanguage(tag);
 };

@@ -4,12 +4,12 @@ import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { filterSurveys } from "@/lib/common/utils";
+import { prefetchSurveysScriptIfEligible } from "@/lib/survey/prefetch";
 import {
   addWorkspaceStateExpiryCheckListener,
   clearWorkspaceStateExpiryCheckListener,
   fetchWorkspaceState,
 } from "@/lib/workspace/state";
-import type { TWorkspaceState } from "@/types/config";
 
 // Mock the ApiClient so we can control workspace.getWorkspaceState
 vi.mock("@/lib/common/api", () => ({
@@ -34,6 +34,10 @@ vi.mock("@/lib/common/logger", () => ({
 vi.mock("@/lib/common/utils", () => ({
   filterSurveys: vi.fn(),
   getIsDebug: vi.fn(),
+}));
+
+vi.mock("@/lib/survey/prefetch", () => ({
+  prefetchSurveysScriptIfEligible: vi.fn(),
 }));
 
 // Mock Config
@@ -76,13 +80,8 @@ describe("environment/state.ts", () => {
         workspaceId: "env_123",
       });
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        const val: TWorkspaceState = result.data;
-        expect(val.data).toEqual({ foo: "bar" });
-        expect(val.expiresAt).toBeInstanceOf(Date);
-      }
+      expect(result).toMatchObject({ ok: true, data: { expiresAt: expect.any(Date) as Date } });
+      expect(result.ok && result.data.data).toEqual({ foo: "bar" });
     });
 
     test("keeps how far the device clock is behind the server's with the state it fetched", async () => {
@@ -117,12 +116,10 @@ describe("environment/state.ts", () => {
         appUrl: "https://fake.host",
         workspaceId: "env_123",
       });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(mockError.code);
-        expect(result.error.status).toBe(mockError.status);
-        expect(result.error.responseMessage).toBe(mockError.message);
-      }
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: mockError.code, status: mockError.status, responseMessage: mockError.message },
+      });
     });
 
     test("returns err(...) on network error catch", async () => {
@@ -142,12 +139,14 @@ describe("environment/state.ts", () => {
         appUrl: "https://fake.host",
         workspaceId: "env_123",
       });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(mockNetworkError.code);
-        expect(result.error.message).toBe(mockNetworkError.message);
-        expect(result.error.responseMessage).toBe(mockNetworkError.responseMessage);
-      }
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: mockNetworkError.code,
+          message: mockNetworkError.message,
+          responseMessage: mockNetworkError.responseMessage,
+        },
+      });
     });
   });
 
@@ -234,6 +233,12 @@ describe("environment/state.ts", () => {
 
       // Verify the update was called
       expect(mockConfig.update).toHaveBeenCalled();
+      // ENG-3776: a survey published since the last sync gets its bundle prefetched, read from the
+      // config the refresh just wrote.
+      expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
+      expect(mockConfig.update.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(prefetchSurveysScriptIfEligible).mock.invocationCallOrder[0]
+      );
     });
 
     test("extends expiry on error", async () => {

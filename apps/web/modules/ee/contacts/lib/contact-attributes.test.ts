@@ -3,15 +3,18 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { TContactAttribute } from "@formbricks/types/contact-attribute";
 import { DatabaseError } from "@formbricks/types/errors";
+import { buildAttributeValuesQuery } from "./attribute-values-query";
 import {
   getContactAttributes,
   getContactAttributesWithKeyInfo,
+  getDistinctAttributeValues,
   hasEmailAttribute,
   hasUserIdAttribute,
 } from "./contact-attributes";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $queryRaw: vi.fn(),
     contactAttribute: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -23,6 +26,7 @@ vi.mock("@/lib/utils/validate", () => ({ validateInputs: vi.fn() }));
 
 const contactId = "contact-1";
 const workspaceId = "env-1";
+const directoryId = "directory-1";
 const email = "john@example.com";
 const userId = "user-123";
 
@@ -119,7 +123,7 @@ describe("getContactAttributesWithKeyInfo", () => {
     const result = await getContactAttributesWithKeyInfo(contactId, workspaceId);
 
     expect(prisma.contactAttribute.findMany).toHaveBeenCalledWith({
-      where: { contactId, contact: { workspaceId } },
+      where: { contactId, contact: { directory: { workspaces: { some: { id: workspaceId } } } } },
       select: {
         value: true,
         valueNumber: true,
@@ -204,14 +208,16 @@ describe("getContactAttributesWithKeyInfo", () => {
 
   // ENG-2290: a contact id alone is not a tenant boundary. The query must join through the contact's
   // workspace so a caller holding an authorized workspace id cannot read a foreign contact's PII.
-  test("scopes the query to the workspace of the contact", async () => {
+  test("scopes the query to the contacts of the workspace's directory", async () => {
     vi.mocked(prisma.contactAttribute.findMany).mockResolvedValue([]);
 
     await getContactAttributesWithKeyInfo(contactId, workspaceId);
 
     expect(prisma.contactAttribute.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ contact: { workspaceId } }),
+        where: expect.objectContaining({
+          contact: { directory: { workspaces: { some: { id: workspaceId } } } },
+        }),
       })
     );
   });
@@ -243,10 +249,10 @@ describe("hasEmailAttribute", () => {
     vi.mocked(prisma.contactAttribute.findFirst).mockResolvedValue({
       id: "attr-1",
     } as unknown as TContactAttribute);
-    const result = await hasEmailAttribute(email, workspaceId, contactId);
+    const result = await hasEmailAttribute(email, directoryId, contactId);
     expect(prisma.contactAttribute.findFirst).toHaveBeenCalledWith({
       where: {
-        AND: [{ attributeKey: { key: "email", workspaceId }, value: email }, { NOT: { contactId } }],
+        AND: [{ attributeKey: { key: "email", directoryId }, value: email }, { NOT: { contactId } }],
       },
       select: { id: true },
     });
@@ -255,7 +261,7 @@ describe("hasEmailAttribute", () => {
 
   test("returns false if email attribute does not exist", async () => {
     vi.mocked(prisma.contactAttribute.findFirst).mockResolvedValue(null);
-    const result = await hasEmailAttribute(email, workspaceId, contactId);
+    const result = await hasEmailAttribute(email, directoryId, contactId);
     expect(result).toBe(false);
   });
 });
@@ -269,10 +275,10 @@ describe("hasUserIdAttribute", () => {
     vi.mocked(prisma.contactAttribute.findFirst).mockResolvedValue({
       id: "attr-1",
     } as unknown as TContactAttribute);
-    const result = await hasUserIdAttribute(userId, workspaceId, contactId);
+    const result = await hasUserIdAttribute(userId, directoryId, contactId);
     expect(prisma.contactAttribute.findFirst).toHaveBeenCalledWith({
       where: {
-        AND: [{ attributeKey: { key: "userId", workspaceId }, value: userId }, { NOT: { contactId } }],
+        AND: [{ attributeKey: { key: "userId", directoryId }, value: userId }, { NOT: { contactId } }],
       },
       select: { id: true },
     });
@@ -281,7 +287,7 @@ describe("hasUserIdAttribute", () => {
 
   test("returns false if userId attribute does not exist on another contact", async () => {
     vi.mocked(prisma.contactAttribute.findFirst).mockResolvedValue(null);
-    const result = await hasUserIdAttribute(userId, workspaceId, contactId);
+    const result = await hasUserIdAttribute(userId, directoryId, contactId);
     expect(result).toBe(false);
   });
 });
@@ -295,7 +301,7 @@ describe("error handling edge cases", () => {
     vi.mocked(prisma.contactAttribute.findFirst).mockResolvedValue(null);
 
     // Test with various email formats
-    await hasEmailAttribute("user+tag@example.com", workspaceId, contactId);
+    await hasEmailAttribute("user+tag@example.com", directoryId, contactId);
     expect(prisma.contactAttribute.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -308,7 +314,7 @@ describe("error handling edge cases", () => {
   test("hasUserIdAttribute handles special characters in userId", async () => {
     vi.mocked(prisma.contactAttribute.findFirst).mockResolvedValue(null);
 
-    await hasUserIdAttribute("user-123_abc", workspaceId, contactId);
+    await hasUserIdAttribute("user-123_abc", directoryId, contactId);
     expect(prisma.contactAttribute.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -316,5 +322,36 @@ describe("error handling edge cases", () => {
         }),
       })
     );
+  });
+});
+
+describe("getDistinctAttributeValues", () => {
+  const attributeKeyId = "attribute-key-1";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // ENG-7983: Prisma's `distinct` without `nativeDistinct` reads every value of the key and
+  // de-duplicates in memory. Which rows the query returns is proven against Postgres in
+  // contact-attributes.integration.test.ts; this proves the read is one bounded, directory-scoped query.
+  test("reads with one directory-scoped query, bounded at 100 values when no limit is passed", async () => {
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
+
+    await getDistinctAttributeValues(attributeKeyId, directoryId);
+
+    expect(prisma.contactAttribute.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(prisma.$queryRaw).mock.calls[0][0]).toEqual(
+      buildAttributeValuesQuery({ attributeKeyId, directoryId, limit: 100 })
+    );
+  });
+
+  test("throws a DatabaseError when the query fails with a known Prisma error", async () => {
+    vi.mocked(prisma.$queryRaw).mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Raw query failed", { code: "P2010", clientVersion: "test" })
+    );
+
+    await expect(getDistinctAttributeValues(attributeKeyId, directoryId)).rejects.toThrow(DatabaseError);
   });
 });

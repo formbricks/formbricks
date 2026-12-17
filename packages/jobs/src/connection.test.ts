@@ -1,8 +1,9 @@
 import type IORedis from "ioredis";
 import { rootCertificates } from "node:tls";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createMockLogger, createMockRedisConnection } from "../test/boundary-mocks";
 import {
+  PRODUCER_HEARTBEAT_INTERVAL_MS,
   closeRedisConnection,
   createProducerConnection,
   createWorkerConnection,
@@ -82,6 +83,97 @@ describe("@formbricks/jobs connection helpers", () => {
       })
     );
     expect(mockRedisConnection.on).toHaveBeenCalledWith("error", expect.any(Function));
+  });
+
+  describe("producer idle heartbeat", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const getEndHandler = (): (() => void) => {
+      const registration = mockRedisConnection.once.mock.calls.find(([event]) => event === "end");
+      if (!registration) throw new Error("producer connection registered no end handler");
+      return registration[1];
+    };
+
+    test("pings an idle producer connection well inside a managed Redis idle timeout", async () => {
+      createProducerConnection({ redisUrl: "redis://localhost:6379" });
+
+      await vi.advanceTimersByTimeAsync(PRODUCER_HEARTBEAT_INTERVAL_MS - 1);
+      expect(mockRedisConnection.ping).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(mockRedisConnection.ping).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(PRODUCER_HEARTBEAT_INTERVAL_MS);
+      expect(mockRedisConnection.ping).toHaveBeenCalledTimes(2);
+
+      // Azure Cache for Redis reaps connections idle for 10 minutes; the heartbeat has to land before that.
+      expect(PRODUCER_HEARTBEAT_INTERVAL_MS).toBeLessThan(10 * 60 * 1000);
+    });
+
+    test("skips the ping while the producer connection is not ready", async () => {
+      createProducerConnection({ redisUrl: "redis://localhost:6379", heartbeatIntervalMs: 1000 });
+      mockRedisConnection.status = "reconnecting";
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(mockRedisConnection.ping).not.toHaveBeenCalled();
+
+      mockRedisConnection.status = "ready";
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(mockRedisConnection.ping).toHaveBeenCalledTimes(1);
+    });
+
+    test("stops the heartbeat once the producer connection has ended", async () => {
+      createProducerConnection({ redisUrl: "redis://localhost:6379", heartbeatIntervalMs: 1000 });
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(mockRedisConnection.ping).toHaveBeenCalledTimes(1);
+
+      getEndHandler()();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(mockRedisConnection.ping).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    test("stops the heartbeat when a reconnecting producer connection is closed", async () => {
+      // ioredis emits no "end" when disconnect() lands while it waits to reconnect, so the close helper
+      // has to stop the heartbeat itself.
+      const connection = createProducerConnection({
+        redisUrl: "redis://localhost:6379",
+        heartbeatIntervalMs: 1000,
+      });
+      mockRedisConnection.status = "reconnecting";
+
+      await closeRedisConnection(connection);
+
+      expect(mockRedisConnection.disconnect).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    test("logs a failed heartbeat instead of rejecting unhandled", async () => {
+      const pingError = new Error("Connection is closed.");
+      mockRedisConnection.ping.mockRejectedValueOnce(pingError);
+      createProducerConnection({ redisUrl: "redis://localhost:6379", heartbeatIntervalMs: 1000 });
+
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        { err: pingError, label: "producer" },
+        "BullMQ Redis heartbeat failed"
+      );
+    });
+
+    test("leaves the worker connection without a heartbeat", async () => {
+      createWorkerConnection({ redisUrl: "redis://localhost:6379" });
+
+      await vi.advanceTimersByTimeAsync(PRODUCER_HEARTBEAT_INTERVAL_MS * 2);
+      expect(mockRedisConnection.ping).not.toHaveBeenCalled();
+    });
   });
 
   test("creates worker connections with blocking-safe options", () => {

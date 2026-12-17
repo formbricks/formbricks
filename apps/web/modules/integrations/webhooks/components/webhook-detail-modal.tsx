@@ -43,7 +43,14 @@ export const WebhookModal = ({
   const tabs = [
     {
       title: t("common.overview"),
-      children: <WebhookOverviewTab webhook={webhook} surveys={surveys} locale={locale} />,
+      children: (
+        <WebhookOverviewTab
+          webhook={webhook}
+          surveys={surveys}
+          locale={locale}
+          surveyVisibilityEnabled={surveyVisibilityEnabled}
+        />
+      ),
     },
     {
       title: t("common.settings"),
@@ -61,7 +68,8 @@ export const WebhookModal = ({
     },
   ];
 
-  const webhookName = webhook.name || t("common.webhook"); // NOSONAR // We want to check for empty strings
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the generic label too
+  const webhookName = webhook.name || t("common.webhook");
 
   const handleTabClick = (index: number) => {
     setActiveTab(index);

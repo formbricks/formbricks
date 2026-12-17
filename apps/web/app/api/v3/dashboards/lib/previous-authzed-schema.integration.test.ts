@@ -10,6 +10,8 @@ import {
   ZV3DashboardListQuery,
 } from "@/app/api/v3/dashboards/lib/schemas";
 import { getV3DashboardWidget } from "@/app/api/v3/dashboards/lib/widget-operations";
+import { removeKnowledgeGraphRelationshipsForPreviousSchema } from "@/integration/authzed";
+import { createTestDashboard, createTestWidget } from "@/integration/dashboard-rows";
 import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/integration/dashboards-fixture";
 import { getAuthzedClient } from "@/lib/authzed/client";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
@@ -63,7 +65,7 @@ beforeAll(async () => {
     })
   ).id;
   ids.dashboard = (
-    await prisma.dashboard.create({
+    await createTestDashboard({
       data: {
         name: "Board",
         workspaceId: fixture.workspaceId,
@@ -81,10 +83,21 @@ beforeAll(async () => {
     })
   ).id;
   ids.widget = (
-    await prisma.dashboardWidget.create({
+    await createTestWidget({
       data: { dashboardId: ids.dashboard, chartId: ids.chart, layout: { x: 0, y: 0, w: 4, h: 3 }, order: 0 },
     })
   ).id;
+
+  await removeKnowledgeGraphRelationshipsForPreviousSchema();
+  // The 6.1 schema has no `brand_kit` definition, and SpiceDB refuses to drop a definition that still
+  // holds relationships. Every organization has a brand kit (ADR-0067), so its projection goes first;
+  // the next suite's reconciliation projects it again.
+  const kits = await prisma.brandKit.findMany({ select: { id: true } });
+  await Promise.all(
+    kits.map(({ id }) =>
+      getAuthzedClient().deleteRelationships({ resourceId: id, resourceType: "brand_kit" })
+    )
+  );
 
   await getAuthzedClient().writeSchema(await readFile(PREVIOUS_SCHEMA_URL, "utf8"));
 

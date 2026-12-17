@@ -288,7 +288,8 @@ describe("handleIntegrations", () => {
         return data; // Directly return string inputs
       }
       // Handle arrays and null/undefined as before
-      return String(Array.isArray(data) ? data.join(", ") : (data ?? ""));
+      if (Array.isArray(data)) return data.join(", ");
+      return typeof data === "number" ? data.toString() : "";
     });
     vi.mocked(getLocalizedValue).mockImplementation((value, _) => value?.default || "");
     vi.mocked(parseRecallInfo).mockImplementation((text, _, __) => text || "");
@@ -722,6 +723,31 @@ describe("handleIntegrations", () => {
         }),
         notionIntegration.config
       );
+    });
+
+    test("keeps the cause when a Notion value cannot be built", async () => {
+      const pipelineInput = structuredClone<TIntegrationPipelineInput>(mockPipelineInput);
+      const circular: Record<string, unknown> = {};
+      circular.self = circular;
+      (pipelineInput.response.data as Record<string, unknown>).circularField = circular;
+
+      const notionIntegration = structuredClone(mockNotionIntegration);
+      notionIntegration.config.data[0].mapping = [
+        {
+          element: { id: "circularField", name: "Circular", type: TSurveyQuestionTypeEnum.OpenText },
+          column: { id: "col_rich", name: "Rich", type: "rich_text" },
+        },
+      ] as TIntegrationNotionConfigData["mapping"];
+
+      await handleIntegrations([notionIntegration], pipelineInput, mockSurvey);
+
+      const logged = vi
+        .mocked(logger.error)
+        .mock.calls.find(([, message]) => message === "Error in notion integration")?.[0];
+      expect(logged).toBeInstanceOf(Error);
+      expect((logged as Error).message).toBe("Payload build failed!");
+      expect((logged as Error).cause).toBeInstanceOf(TypeError);
+      expect(writeNotionData).not.toHaveBeenCalled();
     });
 
     test("should return error result on failure", async () => {

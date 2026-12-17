@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { updateAttributes } from "@/modules/ee/contacts/lib/attributes";
+import {
+  ContactDirectoryMissingError,
+  requireWorkspaceContactDirectory,
+} from "@/modules/ee/contacts/lib/contact-directory";
 import { getPersonSegmentIds } from "./segments";
 import { updateUser } from "./update-user";
 
 // Mock the cache functions
 vi.mock("@/lib/cache", () => ({
   cache: {
-    withCache: vi.fn(async (fn) => await fn()), // Just execute the function without caching for tests
+    withCache: vi.fn(async (fn: () => Promise<unknown>) => await fn()), // Just execute the function without caching for tests
   },
 }));
 
@@ -17,6 +21,11 @@ vi.mock("@/modules/ee/contacts/lib/attributes", async (importOriginal) => {
     ...actual,
     updateAttributes: vi.fn(),
   };
+});
+
+vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>();
+  return { ...actual, requireWorkspaceContactDirectory: vi.fn() };
 });
 
 vi.mock("@formbricks/database", () => ({
@@ -36,22 +45,59 @@ vi.mock("./segments", () => ({
 }));
 
 const mockWorkspaceId = "workspace-id-mock";
+const mockDirectoryId = "directory-id-mock";
 const mockUserId = "test-user-id";
 const mockContactId = "test-contact-id";
 
 const mockContactData = {
   id: mockContactId,
   attributes: [
-    { attributeKey: { key: "userId" }, value: mockUserId },
-    { attributeKey: { key: "email" }, value: "test@example.com" },
+    {
+      attributeKeyId: "key-user-id",
+      attributeKey: { key: "userId", dataType: "string" as const },
+      value: mockUserId,
+      valueNumber: null,
+      valueDate: null,
+    },
+    {
+      attributeKeyId: "key-email",
+      attributeKey: { key: "email", dataType: "string" as const },
+      value: "test@example.com",
+      valueNumber: null,
+      valueDate: null,
+    },
   ],
   responses: [],
   displays: [],
 };
 
+// The loaded attributes identify hands to updateAttributes, so it neither re-reads nor rewrites them.
+const mockStoredAttributes = [
+  {
+    attributeKeyId: "key-user-id",
+    key: "userId",
+    dataType: "string",
+    value: mockUserId,
+    valueNumber: null,
+    valueDate: null,
+  },
+  {
+    attributeKeyId: "key-email",
+    key: "email",
+    dataType: "string",
+    value: "test@example.com",
+    valueNumber: null,
+    valueDate: null,
+  },
+];
+
 describe("updateUser", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(requireWorkspaceContactDirectory).mockResolvedValue({
+      id: mockDirectoryId,
+      matchingKey: "email",
+    });
     // Mock successful attribute updates
     vi.mocked(updateAttributes).mockResolvedValue({ success: true, messages: [] });
     // Mock segments
@@ -72,12 +118,13 @@ describe("updateUser", () => {
 
     expect(prisma.contact.create).toHaveBeenCalledWith({
       data: {
+        directory: { connect: { id: mockDirectoryId } },
         workspace: { connect: { id: mockWorkspaceId } },
         attributes: {
           create: [
             {
               attributeKey: {
-                connect: { key_workspaceId: { key: "userId", workspaceId: mockWorkspaceId } },
+                connect: { directoryId_key: { directoryId: mockDirectoryId, key: "userId" } },
               },
               value: mockUserId,
             },
@@ -88,17 +135,26 @@ describe("updateUser", () => {
         id: true,
         attributes: {
           select: {
-            attributeKey: { select: { key: true } },
+            attributeKeyId: true,
+            attributeKey: { select: { key: true, dataType: true } },
             value: true,
+            valueNumber: true,
+            valueDate: true,
           },
         },
         responses: {
-          select: { surveyId: true, createdAt: true, finished: true },
+          select: {
+            surveyId: true,
+            createdAt: true,
+            finished: true,
+            survey: { select: { workspaceId: true } },
+          },
         },
         displays: {
           select: {
             surveyId: true,
             createdAt: true,
+            survey: { select: { workspaceId: true } },
           },
           orderBy: { createdAt: "desc" },
         },
@@ -117,6 +173,39 @@ describe("updateUser", () => {
     expect(result.messages).toBeUndefined();
   });
 
+  // A shared directory has one contact per userId, whichever workspace created it, so the lookup is by
+  // directory only and never by the contact's or the key's origin workspace.
+  test("finds the contact by its userId in the workspace's directory", async () => {
+    vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue(mockContactData);
+
+    const result = await updateUser(mockWorkspaceId, mockUserId, "desktop");
+
+    expect(prisma.contact.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          directoryId: mockDirectoryId,
+          attributes: {
+            some: { attributeKey: { key: "userId", directoryId: mockDirectoryId }, value: mockUserId },
+          },
+        },
+      })
+    );
+    expect(prisma.contact.create).not.toHaveBeenCalled();
+    expect(result.state.data?.contactId).toBe(mockContactId);
+  });
+
+  test("refuses a workspace with no directory before reading or creating anything", async () => {
+    vi.mocked(requireWorkspaceContactDirectory).mockRejectedValue(new ContactDirectoryMissingError());
+
+    await expect(updateUser(mockWorkspaceId, mockUserId, "desktop", { plan: "pro" })).rejects.toThrow(
+      ContactDirectoryMissingError
+    );
+    expect(requireWorkspaceContactDirectory).toHaveBeenCalledWith(mockWorkspaceId);
+    expect(prisma.contact.findFirst).not.toHaveBeenCalled();
+    expect(prisma.contact.create).not.toHaveBeenCalled();
+    expect(updateAttributes).not.toHaveBeenCalled();
+  });
+
   test("should update existing contact attributes and canonicalize the language", async () => {
     vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue(mockContactData);
     const newAttributes = { email: "new@example.com", language: "en" };
@@ -125,10 +214,17 @@ describe("updateUser", () => {
 
     // `en` is stored as its canonical BCP-47 tag `en-US`, but echoed back to the SDK in its bare legacy
     // form `en` (transitional SDK back-compat — see toLegacyLanguageCodes).
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-      language: "en-US",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+        language: "en-US",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBe("en");
     expect(result.messages).toBeUndefined();
   });
@@ -139,10 +235,17 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-      language: "de-DE",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+        language: "de-DE",
+      },
+      false,
+      mockStoredAttributes
+    );
     // stored canonical `de-DE`, echoed back to the SDK as bare legacy `de`
     expect(result.state.data?.language).toBe("de");
   });
@@ -154,9 +257,16 @@ describe("updateUser", () => {
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
     // invalid language is removed from the write payload; the rest of the attributes still persist
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBeUndefined();
     // ...and the caller is told the language was ignored
     expect(result.messages).toContain(
@@ -175,10 +285,17 @@ describe("updateUser", () => {
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
     // The alias doesn't canonicalize, but it matches a configured language -> stored verbatim, not dropped.
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-      language: "deutsch",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+        language: "deutsch",
+      },
+      false,
+      mockStoredAttributes
+    );
     // ...and it is echoed back verbatim so the SDK still matches the survey's "deutsch" alias.
     expect(result.state.data?.language).toBe("deutsch");
     expect(result.messages).toBeUndefined();
@@ -197,10 +314,17 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-      language: "deutsch",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+        language: "deutsch",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBe("deutsch");
     expect(result.messages).toBeUndefined();
   });
@@ -211,9 +335,16 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBeUndefined();
     expect(result.messages).toContain("Ignored invalid language code '0'. The existing value was preserved.");
   });
@@ -224,9 +355,16 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, {
-      email: "new@example.com",
-    });
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      {
+        email: "new@example.com",
+      },
+      false,
+      mockStoredAttributes
+    );
     expect(result.state.data?.language).toBeUndefined();
     expect(result.messages).toBeUndefined();
   });
@@ -250,26 +388,47 @@ describe("updateUser", () => {
 
     const result = await updateUser(mockWorkspaceId, mockUserId, "desktop", newAttributes);
 
-    expect(updateAttributes).toHaveBeenCalledWith(mockContactId, mockUserId, mockWorkspaceId, newAttributes);
+    expect(updateAttributes).toHaveBeenCalledWith(
+      mockContactId,
+      mockUserId,
+      mockWorkspaceId,
+      newAttributes,
+      false,
+      mockStoredAttributes
+    );
     expect(result.messages).toEqual(["Created new attribute 'company' with type 'string'"]);
   });
 
   test("should use device type 'phone'", async () => {
     vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue(mockContactData);
     await updateUser(mockWorkspaceId, mockUserId, "phone");
-    expect(getPersonSegmentIds).toHaveBeenCalledWith(mockWorkspaceId, mockContactId, mockUserId, "phone", {
-      displays: [],
-      responses: [],
-    });
+    expect(getPersonSegmentIds).toHaveBeenCalledWith(
+      mockWorkspaceId,
+      mockDirectoryId,
+      mockContactId,
+      mockUserId,
+      "phone",
+      {
+        displays: [],
+        responses: [],
+      }
+    );
   });
 
   test("should use device type 'desktop'", async () => {
     vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue(mockContactData);
     await updateUser(mockWorkspaceId, mockUserId, "desktop");
-    expect(getPersonSegmentIds).toHaveBeenCalledWith(mockWorkspaceId, mockContactId, mockUserId, "desktop", {
-      displays: [],
-      responses: [],
-    });
+    expect(getPersonSegmentIds).toHaveBeenCalledWith(
+      mockWorkspaceId,
+      mockDirectoryId,
+      mockContactId,
+      mockUserId,
+      "desktop",
+      {
+        displays: [],
+        responses: [],
+      }
+    );
   });
 
   // ENG-3725: a failed segment check must fail the request, not report "no segments".

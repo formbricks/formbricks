@@ -1,3 +1,4 @@
+import { symmetricDecrypt as betterAuthDecrypt } from "better-auth/crypto";
 import { generateSync } from "otplib";
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
@@ -140,7 +141,7 @@ describe("2FA secret re-encode (real Postgres)", () => {
         emailVerified: true,
         twoFactorEnabled: true,
         twoFactorSecret: symmetricEncrypt(fbSecret, ENCRYPTION_KEY),
-        backupCodes: symmetricEncrypt(JSON.stringify(["zzzzzwwwww"]), ENCRYPTION_KEY),
+        backupCodes: symmetricEncrypt(JSON.stringify(["abcde01234"]), ENCRYPTION_KEY),
       },
     });
     const secretConfig = (await auth.$context).secretConfig;
@@ -157,11 +158,11 @@ describe("2FA secret re-encode (real Postgres)", () => {
   });
 
   // ENG-1824: a user enrolled on the legacy flow has 2FA + a legacy backup code but NO `TwoFactor`
-  // row. On their next password sign-in the self-heal must materialize the row from their EXISTING
-  // (older) secret + backup codes — no migration run, no re-enrollment — so one of the codes they
-  // saved back then still verifies. Drives the real `hooks.after` heal (not a hand-written row) and
-  // the real BA verify-backup-code, end to end.
-  test("a legacy 2FA user's OLD backup code verifies after the sign-in self-heal (no pre-existing row)", async () => {
+  // row. When they enter a code at the challenge, the verify hooks' fallback must materialize the row from
+  // their EXISTING (older) secret + backup codes — no migration run, no re-enrollment — so one of the codes
+  // they saved back then still verifies. Drives the real verify-hook copy (not a hand-written row) and the
+  // real BA verify-backup-code, end to end. (Before 6.3 a `/sign-in/email` after hook did this.)
+  test("a legacy 2FA user's OLD backup code verifies through the verify-hook copy (no pre-existing row)", async () => {
     const password = "Legacy-Heal1!";
     const fbSecret = generateTotpSecret();
     // Codes as the legacy setup stored them: bare 10-char hex, encrypted with ENCRYPTION_KEY.
@@ -190,25 +191,23 @@ describe("2FA secret re-encode (real Postgres)", () => {
     // No TwoFactor row yet — the heal is the only thing that can create it.
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
 
-    // Password step: BA returns the 2FA challenge (no session yet) and the after-hook heal runs.
+    // Password step: BA returns the 2FA challenge (no session yet); nothing is copied at this step.
     const challenge = await auth.api.signInEmail({
       body: { email: "legacy-heal-backup@example.com", password },
       asResponse: true,
     });
     expect(challenge.status).toBe(200);
     expect(await prisma.session.count()).toBe(0);
+    expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
 
-    // The heal materialized a verified row from the legacy columns.
-    const healed = await prisma.twoFactor.findUnique({ where: { userId: user.id } });
-    expect(healed?.verified).toBe(true);
-
-    // The user enters an OLD backup code in the displayed hyphenated form; BA exact-matches it and
-    // promotes the partial session to a full one.
+    // The user enters an OLD backup code in the displayed hyphenated form; the verify hook copies the
+    // setup first, then BA exact-matches the code and promotes the partial session to a full one.
     await auth.api.verifyBackupCode({
       body: { code: "a1b2c-3d4e5" },
       headers: { cookie: allCookies(challenge) },
     });
     expect(await prisma.session.count()).toBe(1);
+    expect((await prisma.twoFactor.findUnique({ where: { userId: user.id } }))?.verified).toBe(true);
   });
 
   // ENG-1824 regression: the legacy login consumed a used backup code by nulling its slot in place
@@ -244,20 +243,23 @@ describe("2FA secret re-encode (real Postgres)", () => {
 
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
 
-    // Sign-in heal must NOT throw on the null slot; it materializes a verified row from the survivors.
     const challenge = await auth.api.signInEmail({
       body: { email: "legacy-consumed-backup@example.com", password },
       asResponse: true,
     });
     expect(challenge.status).toBe(200);
-    const healed = await prisma.twoFactor.findUnique({ where: { userId: user.id } });
-    expect(healed?.verified).toBe(true);
 
-    // The still-valid code verifies; the consumed one was dropped (not carried over as a broken entry).
+    // The copy must NOT throw on the null slot: the verify hook materializes a verified row from the
+    // survivors, and the still-valid code verifies (the consumed one was dropped, not carried over).
     await auth.api.verifyBackupCode({
       body: { code: "0f1e2-d3c4b" },
       headers: { cookie: allCookies(challenge) },
     });
     expect(await prisma.session.count()).toBe(1);
+    const row = await prisma.twoFactor.findUniqueOrThrow({ where: { userId: user.id } });
+    expect(row.verified).toBe(true);
+    // Better Auth removes only the code it redeemed, so a copied null slot would still be here.
+    const { secretConfig } = await auth.$context;
+    expect(JSON.parse(await betterAuthDecrypt({ key: secretConfig, data: row.backupCodes }))).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { migrationContext } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { MCP_OAUTH_SCOPES } from "@/modules/auth/lib/oauth-urls";
 // The data migrations under test (auto-discovered by the migration runner at deploy).
@@ -7,17 +8,22 @@ import { grantDashboardsScopes } from "../../../packages/database/migration/2026
 import { grantDashboardsScopesToClients } from "../../../packages/database/migration/20261022120001_grant_dashboards_scopes_to_clients/migration";
 // Later scope families ship their own repair, so the chain runs as an upgraded instance runs it (ENG-7151).
 import { grantAudienceScope } from "../../../packages/database/migration/20261112130000_grant_audience_scope/migration";
+import { grantOrganizationScope } from "../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
+// And the audience write repair (ENG-7746).
+import { grantAudienceWriteScope } from "../../../packages/database/migration/20261209130000_grant_audience_write_scope/migration";
+import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261209140000_grant_organization_write_scope/migration";
+import { grantKnowledgeGraphScopes } from "../../../packages/database/migration/20261214110013_grant_knowledge_graph_scopes/migration";
 
 /**
  * ENG-6581 against real Postgres: the two repairs that let upgraded instances grant `dashboards:*`.
  * Both failures they prevent are silent — a resource row that intersects the scopes away, or a client
  * registration that makes `/authorize` answer `invalid_scope` — so only a real `UPDATE` can show them.
  *
- * The runner supplies `run` with its interactive transaction; here `prisma` stands in, the same shape the
+ * The runner supplies `run` with its interactive transaction; here the autocommit client stands in (`migrationContext`), the same shape the
  * ENG-2862 and ENG-3470 suites use.
  */
-const runResourceGrant = () => grantDashboardsScopes.run!({ prisma, tx: prisma as never });
-const runClientGrant = () => grantDashboardsScopesToClients.run!({ prisma, tx: prisma as never });
+const runResourceGrant = () => grantDashboardsScopes.run!(migrationContext);
+const runClientGrant = () => grantDashboardsScopesToClients.run!(migrationContext);
 
 /** What an upgraded instance holds after ENG-2862 and ENG-3470, before this change. */
 const PRE_ENG6581_SCOPES = [
@@ -78,7 +84,11 @@ describe("ENG-6581 dashboards scope grant on the MCP resource", () => {
     await seedResource(MCP_IDENTIFIER, PRE_ENG6581_SCOPES);
 
     await runResourceGrant();
-    await grantAudienceScope.run!({ prisma, tx: prisma as never });
+    await grantAudienceScope.run!(migrationContext);
+    await grantOrganizationScope.run!(migrationContext);
+    await grantAudienceWriteScope.run!(migrationContext);
+    await grantOrganizationWriteScope.run!(migrationContext);
+    await grantKnowledgeGraphScopes.run!(migrationContext);
 
     const allowed = new Set(await resourceScopesOf(MCP_IDENTIFIER));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);

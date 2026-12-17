@@ -317,14 +317,14 @@ export const toMatrixGrid = (pivot: TMatrixPivot, transpose: boolean): TMatrixGr
     return {
       rowHeaders: pivot.rows,
       columnHeaders: pivot.columns,
-      cells: pivot.rows.map((_, r) => pivot.columns.map((_, c) => cellAt(r, c))),
+      cells: pivot.rows.map((_, r) => pivot.columns.map((_column, c) => cellAt(r, c))),
       grandTotal: pivot.grandTotal,
     };
   }
   return {
     rowHeaders: pivot.columns,
     columnHeaders: pivot.rows,
-    cells: pivot.columns.map((_, c) => pivot.rows.map((_, r) => cellAt(r, c))),
+    cells: pivot.columns.map((_, c) => pivot.rows.map((_row, r) => cellAt(r, c))),
     grandTotal: pivot.grandTotal,
   };
 };

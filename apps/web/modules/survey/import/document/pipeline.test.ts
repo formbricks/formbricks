@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { getAITimeoutMs } from "@/lib/ai/timeout";
 import { AI_TRACING_FEATURE } from "@/lib/posthog/ai-tracing-feature";
+import { toError } from "@/lib/utils/to-error";
 import type { TImportPlanGenerate, TImportPlanRequest } from "../core/ai-plan";
 import type { TSurveyImportDraft } from "../core/draft";
 import { SurveyImportFailedError, SurveyImportTimeoutError } from "../core/errors";
@@ -18,6 +19,7 @@ import {
   planForLines,
   recordedDocumentGenerate,
 } from "./__fixtures__/recorded-plans";
+import { SKIPPED_QUESTIONS_PLAN, skippedQuestionsDocx } from "./__fixtures__/skipped-questions";
 import { chunkDocumentLines } from "./chunks";
 import { readDocumentPlace } from "./issue-subject";
 import { buildGridModel } from "./model";
@@ -26,7 +28,7 @@ import { type TPreparedDocumentImport, prepareDocumentImport } from "./prepare";
 
 const mocks = vi.hoisted(() => ({
   generateOrganizationAIObject: vi.fn(),
-  checkImportDraft: vi.fn(),
+  checkImportDraft: vi.fn<typeof import("../core/final-gate").checkImportDraft>(),
   realCheckImportDraft: undefined as unknown as typeof import("../core/final-gate").checkImportDraft,
 }));
 
@@ -195,7 +197,7 @@ describe("runDocumentImport, on files shaped like the ones it was built for", ()
   );
 
   test("reports its stages, the source, and the tokens its calls used", async () => {
-    const onProgress = vi.fn();
+    const onProgress = vi.fn<TRunDocumentImportParams["onProgress"]>();
     const result = await run(
       prepareFixture("library-short.xlsx"),
       recordedDocumentGenerate(loadRecordedDocumentPlan("library-short.xlsx")),
@@ -230,8 +232,9 @@ describe("runDocumentImport, on files shaped like the ones it was built for", ()
       ["15", "consent"],
     ]);
     const skipped = report.issues.filter((issue) => issue.code === "question_skipped");
-    // Named by where they are and what they say, never by the import's own key (ENG-7070).
-    expect(skipped.map((issue) => issue.questionTag)).toEqual([undefined, undefined, undefined, undefined]);
+    // Named by the ID the file gives them, where they are and what they say, never by the import's own
+    // key (ENG-7070, ENG-7429). A skipped question has no entry: its ID is read off its line.
+    expect(skipped.map((issue) => issue.questionTag)).toEqual(["05", "13", "16", "17"]);
     expect(skipped.map((issue) => issue.place)).toEqual([6, 14, 17, 18].map((row) => ({ kind: "row", row })));
     expect(skipped.every((issue) => (issue.questionText ?? "").length > 0)).toBe(true);
     expect(skipped[0].severity).toBe("warning");
@@ -250,6 +253,72 @@ describe("runDocumentImport, on files shaped like the ones it was built for", ()
 });
 
 describe("runDocumentImport: the AI's plan", () => {
+  test("a Word file with three questions the import cannot map names each by its number and text (ENG-7429)", async () => {
+    const { payload, report } = await run(
+      prepareFixture("store-visit.docx", skippedQuestionsDocx()),
+      recordedDocumentGenerate(SKIPPED_QUESTIONS_PLAN)
+    );
+
+    expect(elementsOf(payload)).toHaveLength(5);
+    const skipped = report.issues.filter((issue) => issue.code === "question_skipped");
+    expect(skipped).toEqual([
+      {
+        code: "question_skipped",
+        severity: "warning",
+        questionTag: "Q4",
+        place: { kind: "paragraph", paragraph: 5 },
+        questionText: "Please draw the route you took through the store on the flo…",
+        params: { cause: "ai_skipped" },
+      },
+      {
+        code: "question_skipped",
+        severity: "warning",
+        questionTag: "B4",
+        place: { kind: "paragraph", paragraph: 7 },
+        questionText: "Click on the shelf where you first looked for your product.",
+        params: { cause: "ai_skipped" },
+      },
+      {
+        code: "question_skipped",
+        severity: "warning",
+        questionTag: "Q7",
+        place: { kind: "paragraph", paragraph: 8 },
+        questionText: "Pick the picture that best matches your mood today.",
+        params: { cause: "plan_invalid" },
+      },
+    ]);
+    // Nothing internal reaches the report: no line key, no cuid, no element type, no reason of the AI's.
+    const sent = JSON.stringify(report.issues);
+    expect(sent).not.toMatch(/"P\d+"|pictureSelection|openText|Formbricks has no/);
+    for (const element of elementsOf(payload)) expect(sent).not.toContain(element.id);
+  });
+
+  test("the same file with every question mapped reports no skipped question", async () => {
+    const mapped = (ref: string, headline: string) => ({
+      ...SKIPPED_QUESTIONS_PLAN.questions[0],
+      ref,
+      headline: [{ language: "en-US", cell: ref, text: headline }],
+    });
+    const plan = {
+      ...SKIPPED_QUESTIONS_PLAN,
+      questions: [
+        ...SKIPPED_QUESTIONS_PLAN.questions.filter((entry) => entry.ref !== "P8"),
+        mapped("P5", "Please draw the route you took through the store on the floor plan below."),
+        mapped("P7", "Click on the shelf where you first looked for your product."),
+        mapped("P8", "Pick the picture that best matches your mood today."),
+      ],
+      skipped: [],
+    };
+
+    const { payload, report } = await run(
+      prepareFixture("store-visit.docx", skippedQuestionsDocx()),
+      recordedDocumentGenerate(plan)
+    );
+
+    expect(elementsOf(payload)).toHaveLength(8);
+    expect(report.issues.map((issue) => issue.code)).not.toContain("question_skipped");
+  });
+
   test("an entry still wrong on the retry is dropped with a report line, by the line it starts on", async () => {
     const plan = planOf([
       openTextEntry("R1", "B1"),
@@ -284,7 +353,9 @@ describe("runDocumentImport: the AI's plan", () => {
         params: { cause: "plan_invalid" },
       })
     );
-    expect(report.issues.every((issue) => issue.questionTag === undefined)).toBe(true);
+    // The file's own ID for the question, never the import's key for its line (`R2`).
+    expect(report.issues.find((issue) => issue.code === "question_skipped")?.questionTag).toBe("Q2");
+    expect(report.issues.map((issue) => issue.questionTag)).not.toContain("R2");
   });
 
   test("an entry whose cells an earlier entry read is dropped with a report line, not silently", async () => {
@@ -360,6 +431,24 @@ describe("runDocumentImport: the AI's plan", () => {
     mocks.generateOrganizationAIObject.mockClear();
     await run(prepareFixture("library-short.xlsx"), undefined, { userId: null });
     expect(mocks.generateOrganizationAIObject.mock.calls[0][0].aiTracing).toBeUndefined();
+  });
+
+  test("a caller's own tracing replaces the user default, so an API key's import is traced too (ENG-7264)", async () => {
+    mocks.generateOrganizationAIObject.mockImplementation(
+      recordedDocumentGenerate(loadRecordedDocumentPlan("library-short.xlsx"))
+    );
+    const aiTracing = {
+      distinctId: "organization:org_1",
+      feature: AI_TRACING_FEATURE.SurveyTextImport,
+      workspaceId: WORKSPACE_ID,
+    };
+
+    await run(prepareFixture("library-short.xlsx"), undefined, { userId: null, aiTracing });
+
+    expect(mocks.generateOrganizationAIObject.mock.calls[0][0]).toMatchObject({
+      organizationId: "org_1",
+      aiTracing,
+    });
   });
 });
 
@@ -670,7 +759,7 @@ describe("runDocumentImport: the final gate", () => {
   });
 
   test("a draft whose every element the create refuses leaves no question to import", async () => {
-    mocks.checkImportDraft.mockImplementation((document: TSurveyImportDraft) =>
+    mocks.checkImportDraft.mockImplementation((document) =>
       document.blocks.flatMap((block, blockIndex) =>
         block.elements.map((_element, index) => ({
           name: `blocks.${blockIndex}.elements.${index}`,
@@ -933,7 +1022,7 @@ describe("runDocumentImport: cancellation and time", () => {
 
   test("a Stop while the model plans ends the import before anything is assembled", async () => {
     const controller = new AbortController();
-    const onProgress = vi.fn();
+    const onProgress = vi.fn<TRunDocumentImportParams["onProgress"]>();
     const generate = recordedDocumentGenerate(plan(), () => {
       controller.abort(new Error("Stopped"));
       return undefined;
@@ -991,7 +1080,7 @@ describe("runDocumentImport: cancellation and time", () => {
         );
         request.abortSignal.addEventListener("abort", () => {
           clearTimeout(timer);
-          reject(request.abortSignal.reason);
+          reject(toError(request.abortSignal.reason));
         });
       });
 

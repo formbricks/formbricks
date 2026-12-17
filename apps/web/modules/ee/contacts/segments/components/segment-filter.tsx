@@ -4,6 +4,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   FingerprintIcon,
+  LockIcon,
   MonitorSmartphoneIcon,
   MoreVertical,
   Trash2,
@@ -65,6 +66,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { AddFilterModal } from "./add-filter-modal";
 import { AttributeValueInput } from "./attribute-value-input";
 import { DateFilterValue } from "./date-filter-value";
@@ -195,16 +197,28 @@ export function SegmentFilterItemContextMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Button
-        size="icon"
-        disabled={viewOnly}
-        onClick={() => {
-          if (viewOnly) return;
-          onDeleteFilter(filterId);
-        }}
-        variant="outline">
-        <Trash2 className={cn("h-4 w-4 cursor-pointer", viewOnly && "cursor-not-allowed")} />
-      </Button>
+      <TooltipRenderer
+        tooltipContent={
+          viewOnly ? t("workspace.segments.filters_view_only") : t("workspace.segments.delete_filter")
+        }>
+        <Button
+          size="icon"
+          // aria-disabled, not disabled: the button keeps its focus, so keyboard users reach the reason.
+          aria-disabled={viewOnly}
+          onClick={() => {
+            if (viewOnly) return;
+            onDeleteFilter(filterId);
+          }}
+          variant="outline"
+          aria-label={t("workspace.segments.delete_filter")}>
+          {/* A locked control shows a lock in place of its action; the reason is the tooltip. */}
+          {viewOnly ? (
+            <LockIcon className="h-4 w-4 cursor-not-allowed" />
+          ) : (
+            <Trash2 className="h-4 w-4 cursor-pointer" />
+          )}
+        </Button>
+      </TooltipRenderer>
     </div>
   );
 }
@@ -631,7 +645,7 @@ function SegmentSegmentFilter({
   const { t } = useTranslation();
   const operatorText = convertOperatorToText(resource.qualifier.operator, t);
 
-  const currentSegment = segments.find((segment) => segment.id === segmentId);
+  const currentSegment = segments.find((candidateSegment) => candidateSegment.id === segmentId);
 
   const updateSegmentIdInSegment = (filterId: string, newSegmentId: string) => {
     const updatedSegment = structuredClone(segment);
@@ -694,10 +708,10 @@ function SegmentSegmentFilter({
 
         <SelectContent>
           {segments
-            .filter((segment) => !segment.isPrivate)
-            .map((segment) => (
-              <SelectItem key={segment.id} value={segment.id}>
-                {segment.title}
+            .filter((availableSegment) => !availableSegment.isPrivate)
+            .map((availableSegment) => (
+              <SelectItem key={availableSegment.id} value={availableSegment.id}>
+                {availableSegment.title}
               </SelectItem>
             ))}
         </SelectContent>
@@ -788,8 +802,8 @@ function DeviceFilter({
 
       <Select
         disabled={viewOnly}
-        onValueChange={(value: "phone" | "desktop") => {
-          updateValueInSegment(resource.id, value);
+        onValueChange={(deviceType: "phone" | "desktop") => {
+          updateValueInSegment(resource.id, deviceType);
         }}
         value={value as "phone" | "desktop"}>
         <SelectTrigger className="flex w-auto items-center justify-center bg-white text-center" hideArrow>

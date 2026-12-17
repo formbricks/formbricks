@@ -11,7 +11,7 @@ import {
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { createId } from "@paralleldrive/cuid2";
-import React, { SetStateAction, useEffect, useMemo, useState } from "react";
+import React, { SetStateAction, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TI18nString } from "@formbricks/types/i18n";
@@ -23,10 +23,10 @@ import { TUserLocale } from "@formbricks/types/user";
 import { getDefaultEndingCard } from "@/app/lib/survey-builder";
 import { addMultiLanguageLabels, createI18nString, extractLanguageCodes } from "@/lib/i18n/utils";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
-import { checkForEmptyFallBackValue } from "@/lib/utils/recall";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { AddElementButton } from "@/modules/survey/editor/components/add-element-button";
 import { AddEndingCardButton } from "@/modules/survey/editor/components/add-ending-card-button";
+import type { TRevealRequest } from "@/modules/survey/editor/components/block-card";
 import { BlocksDroppable } from "@/modules/survey/editor/components/blocks-droppable";
 import { EditEndingCard } from "@/modules/survey/editor/components/edit-ending-card";
 import { EditWelcomeCard } from "@/modules/survey/editor/components/edit-welcome-card";
@@ -44,25 +44,21 @@ import {
   updateElementInBlock,
   withFilledCodes,
 } from "@/modules/survey/editor/lib/blocks";
+import { syncCarriedForwardOptions } from "@/modules/survey/editor/lib/carry-forward";
 import { describeDeletionWarning } from "@/modules/survey/editor/lib/deletion-warning";
+import { breaksShowIfOrder } from "@/modules/survey/editor/lib/show-if-order";
 import {
-  type TUseKind,
   findBlockUsedInLogic,
   findElementUse,
   isUsedInQuota,
-  isUsedInRecall,
   scrollElementCardIntoView,
 } from "@/modules/survey/editor/lib/utils";
+import { SkippedQuestionsNotice } from "@/modules/survey/import/components/skipped-questions-notice";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { type TUseKind, isUsedInRecall } from "@/modules/survey/lib/field-use";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { useStableCallback } from "@/modules/ui/hooks/use-stable-callback";
-import {
-  isBlockLogicItemValid,
-  isEndingCardValid,
-  isWelcomeCardValid,
-  validateElement,
-} from "../lib/validation";
 
 // Module-level so the sensor descriptor keeps its identity: a fresh options object per render gives
 // DndContext new activators, which re-renders every useSortable consumer (each BlockCard) on every edit.
@@ -71,14 +67,17 @@ const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 5 } };
 interface ElementsViewProps {
   localSurvey: TSurvey;
   setLocalSurvey: React.Dispatch<SetStateAction<TSurvey>>;
-  /** The survey as stored. The Embedded Data card reads it for promote and for the name guard. */
+  /**
+   * The survey as stored, including a manual save whose refresh has not landed yet (ENG-7503). The
+   * question cards read their locks from it, the Embedded Data card promote and the name guard.
+   */
   persistedSurvey: TSurvey;
   activeElementId: string | null;
   setActiveElementId: (elementId: string | null) => void;
   workspace: TWorkspaceWithoutCustomCss;
   invalidElements: string[] | null;
-  setInvalidElements: React.Dispatch<SetStateAction<string[] | null>>;
-  selectedLanguageCode: string;
+  /** A new request each time an issue's link is followed; the card holding that question opens. */
+  revealRequest?: TRevealRequest | null;
   isFormbricksCloud: boolean;
   isCxMode: boolean;
   locale: TUserLocale;
@@ -99,13 +98,12 @@ export const ElementsView = ({
   persistedSurvey,
   workspace,
   invalidElements,
-  setInvalidElements,
-  selectedLanguageCode,
+  revealRequest,
   isFormbricksCloud,
   isCxMode,
   locale,
   responseCount,
-  isStorageConfigured = true,
+  isStorageConfigured,
   quotas,
   isExternalUrlsAllowed,
   showLogicMovedNotice = false,
@@ -127,8 +125,6 @@ export const ElementsView = ({
   const deletionWarning = describeDeletionWarning(logicDeletionWarning.useKind, t);
 
   const elements = useMemo(() => getElementsFromBlocks(localSurvey.blocks), [localSurvey.blocks]);
-
-  const surveyLanguages = localSurvey.languages;
 
   const updateElement = (elementIdx: number, updatedAttributes: Record<string, unknown>) => {
     // Get element ID from current elements array (for validation)
@@ -206,7 +202,8 @@ export const ElementsView = ({
         updatedSurvey = result.data;
       }
 
-      return updatedSurvey;
+      // ENG-7427: questions that carry options forward follow the source's options as they change.
+      return syncCarriedForwardOptions(updatedSurvey, createId);
     });
   };
 
@@ -420,6 +417,19 @@ export const ElementsView = ({
     scrollElementCardIntoView(updatedElement.id);
   };
 
+  /**
+   * Applies a reordered survey unless it would leave a show-if using a question that is no longer
+   * above it, which save-time validation refuses (ENG-2439). Returns whether the move was applied.
+   */
+  const applyMove = (movedSurvey: TSurvey): boolean => {
+    if (breaksShowIfOrder(localSurvey, movedSurvey)) {
+      toast.error(t("workspace.surveys.edit.move_breaks_show_if_order"));
+      return false;
+    }
+    setLocalSurvey(movedSurvey);
+    return true;
+  };
+
   const moveElementToBlock = (elementId: string, targetBlockId: string) => {
     const updatedSurvey = structuredClone(localSurvey);
 
@@ -463,7 +473,7 @@ export const ElementsView = ({
 
     targetBlock.elements.push(elementToMove);
 
-    setLocalSurvey(updatedSurvey);
+    if (!applyMove(updatedSurvey)) return;
     setActiveElementId(elementId);
   };
 
@@ -499,7 +509,7 @@ export const ElementsView = ({
           return;
         }
 
-        setLocalSurvey(result.data);
+        applyMove(result.data);
         return;
       }
       // If we can't move within block, fall through to move the entire block
@@ -514,7 +524,7 @@ export const ElementsView = ({
       return;
     }
 
-    setLocalSurvey(result.data);
+    applyMove(result.data);
   };
 
   // Block-level operations
@@ -606,93 +616,8 @@ export const ElementsView = ({
       return;
     }
 
-    setLocalSurvey(result.data);
+    applyMove(result.data);
   };
-
-  // Validate survey when changes are made to languages or elements
-  // using set for O(1) lookup
-  useEffect(() => {
-    if (!invalidElements) return;
-
-    const currentInvalidSet = new Set(invalidElements);
-    let hasChanges = false;
-
-    // Live re-validation: clear errors as elements become valid (including
-    // drafts), but don't flag freshly added drafts — save/publish does that.
-    elements.forEach((element) => {
-      const isValid = validateElement(element, surveyLanguages);
-      if (isValid) {
-        if (currentInvalidSet.has(element.id)) {
-          currentInvalidSet.delete(element.id);
-          hasChanges = true;
-        }
-      } else if (!element.isDraft && !currentInvalidSet.has(element.id)) {
-        currentInvalidSet.add(element.id);
-        hasChanges = true;
-      }
-    });
-
-    // Check welcome card
-    if (localSurvey.welcomeCard.enabled && !isWelcomeCardValid(localSurvey.welcomeCard, surveyLanguages)) {
-      if (!currentInvalidSet.has("start")) {
-        currentInvalidSet.add("start");
-        hasChanges = true;
-      }
-    } else if (currentInvalidSet.has("start")) {
-      currentInvalidSet.delete("start");
-      hasChanges = true;
-    }
-
-    // Check thank you card
-    localSurvey.endings.forEach((ending) => {
-      if (!isEndingCardValid(ending, surveyLanguages)) {
-        if (!currentInvalidSet.has(ending.id)) {
-          currentInvalidSet.add(ending.id);
-          hasChanges = true;
-        }
-      } else if (currentInvalidSet.has(ending.id)) {
-        currentInvalidSet.delete(ending.id);
-        hasChanges = true;
-      }
-    });
-
-    // Live-clear conditional logic and block-name errors as they get fixed. We only clear
-    // here (never add) so freshly added, not-yet-filled-in rules aren't
-    // flagged prematurely — logic errors are added on save/publish instead.
-    localSurvey.blocks.forEach((block) => {
-      if (currentInvalidSet.has(block.id) && block.name.trim()) {
-        currentInvalidSet.delete(block.id);
-        hasChanges = true;
-      }
-
-      (block.logic ?? []).forEach((logicItem) => {
-        if (currentInvalidSet.has(logicItem.id) && isBlockLogicItemValid(logicItem)) {
-          currentInvalidSet.delete(logicItem.id);
-          hasChanges = true;
-        }
-      });
-    });
-
-    if (hasChanges) {
-      setInvalidElements(Array.from(currentInvalidSet));
-    }
-  }, [
-    elements,
-    surveyLanguages,
-    invalidElements,
-    setInvalidElements,
-    localSurvey.welcomeCard,
-    localSurvey.endings,
-    localSurvey.blocks,
-  ]);
-
-  useEffect(() => {
-    const elementWithEmptyFallback = checkForEmptyFallBackValue(localSurvey, selectedLanguageCode);
-    if (elementWithEmptyFallback && activeElementId !== elementWithEmptyFallback.id) {
-      setActiveElementId(elementWithEmptyFallback.id);
-      toast.error(t("workspace.surveys.edit.fallback_missing"));
-    }
-  }, [activeElementId, setActiveElementId, localSurvey, selectedLanguageCode, t]);
 
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
 
@@ -712,7 +637,7 @@ export const ElementsView = ({
       const [movedBlock] = blocks.splice(sourceBlockIndex, 1);
       blocks.splice(destBlockIndex, 0, movedBlock);
 
-      setLocalSurvey({ ...localSurvey, blocks: renumberAutoNamedBlocks(blocks) });
+      applyMove({ ...localSurvey, blocks: renumberAutoNamedBlocks(blocks) });
     }
   };
 
@@ -748,6 +673,7 @@ export const ElementsView = ({
 
   return (
     <div className="mt-12 w-full px-5 py-4">
+      <SkippedQuestionsNotice surveyId={localSurvey.id} className="mb-5" />
       {showLogicMovedNotice && onOpenFlow && (
         <Alert variant="info" className="mb-5" alertRole="note">
           <AlertTitle>{t("workspace.surveys.edit.flow.logic_moved_title")}</AlertTitle>
@@ -778,6 +704,7 @@ export const ElementsView = ({
         <BlocksDroppable
           localSurvey={localSurvey}
           persistedSurvey={persistedSurvey}
+          responseCount={responseCount}
           setLocalSurvey={setLocalSurvey}
           workspace={workspace}
           moveElement={stableMoveElement}
@@ -789,6 +716,7 @@ export const ElementsView = ({
           activeElementId={activeElementId}
           setActiveElementId={setActiveElementId}
           invalidElements={invalidElements}
+          revealRequest={revealRequest}
           addElement={stableAddElement}
           isFormbricksCloud={isFormbricksCloud}
           isCxMode={isCxMode}
@@ -861,6 +789,7 @@ export const ElementsView = ({
         title={deletionWarning.title}
         body={deletionWarning.body}
         buttonText={t("workspace.surveys.edit.delete_anyways")}
+        buttonVariant="destructive"
         onConfirm={() => {
           if (logicDeletionWarning.type === "element") {
             executeDeletion(logicDeletionWarning.elementIdx);

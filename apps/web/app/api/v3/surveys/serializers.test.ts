@@ -108,6 +108,52 @@ const createHindiSurvey = (overrides: Partial<TSurvey> = {}) =>
   }) as unknown as TSurvey;
 
 describe("serializeV3SurveyResource", () => {
+  test("reads the survey's brand kit (ENG-7670)", () => {
+    const resource = serializeV3SurveyResource(
+      { ...baseSurvey, brandKitId: "clkit00000000000000000001" },
+      TEST_VISIBILITY
+    );
+
+    expect(resource.brandKitId).toBe("clkit00000000000000000001");
+  });
+
+  test("returns an option's earlier texts keyed by language code, the default language's included (ADR 0069)", () => {
+    const withEarlier = {
+      ...baseSurvey,
+      status: "inProgress",
+      blocks: [
+        {
+          id: "block_1",
+          name: "Intro",
+          elements: [
+            {
+              id: "rating",
+              type: "multipleChoiceSingle",
+              headline: { default: "How was it?" },
+              required: true,
+              choices: [
+                {
+                  id: "c1",
+                  label: { default: "Great", "de-DE": "Super" },
+                  earlierLabels: { default: ["Good"], "de-DE": ["Gut"] },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as TSurvey;
+
+    const resource = serializeV3SurveyResource(withEarlier, TEST_VISIBILITY) as unknown as {
+      blocks: { elements: { choices: Record<string, unknown>[] }[] }[];
+    };
+
+    expect(resource.blocks[0].elements[0].choices[0].earlierLabels).toEqual({
+      "en-US": ["Good"],
+      "de-DE": ["Gut"],
+    });
+  });
+
   test("includes distribution and targeting for app surveys", () => {
     const appSurvey = {
       ...baseSurvey,
@@ -123,6 +169,9 @@ describe("serializeV3SurveyResource", () => {
       triggers: [{ actionClass: { id: "claa1234567890123456789012", name: "Checkout" } }],
       segment: {
         id: "seg_1",
+        // The survey's own private segment: its targeting is its filters.
+        isPrivate: true,
+        surveys: [baseSurvey.id],
         filters: [
           {
             id: "f1",
@@ -165,6 +214,19 @@ describe("serializeV3SurveyResource", () => {
           },
         },
       ],
+    });
+  });
+
+  test("names the saved segment of a survey targeted with one, not its filters (ENG-7746)", () => {
+    const appSurvey = {
+      ...baseSurvey,
+      type: "app",
+      triggers: [],
+      segment: { id: "clsgshared0000000000000001", isPrivate: false, surveys: [baseSurvey.id], filters: [] },
+    } as unknown as TSurvey;
+
+    expect(serializeV3SurveyResource(appSurvey, TEST_VISIBILITY).targeting).toEqual({
+      segmentId: "clsgshared0000000000000001",
     });
   });
 

@@ -3,6 +3,8 @@ export interface FixtureDiagnostic {
   severity: "error" | "warning" | "advice";
   message: string;
   line: number | undefined;
+  /** The span's last line: a multi-line finding covers `line` through `endLine`. */
+  endLine: number | undefined;
 }
 
 export declare const ruleIdOf: (code: string | undefined) => string | null;

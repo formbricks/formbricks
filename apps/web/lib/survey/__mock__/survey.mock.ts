@@ -141,6 +141,7 @@ export const mockPrismaPerson: Prisma.ContactGetPayload<{
     },
   ],
   ...commonMockProperties,
+  directoryId: null,
 };
 
 export const mockActionClass: TActionClass = {
@@ -153,7 +154,7 @@ export const mockActionClass: TActionClass = {
   ...commonMockProperties,
 };
 
-export const mockContactAttributeKey: TContactAttributeKey = {
+export const mockContactAttributeKey: TContactAttributeKey & { directoryId: string | null } = {
   id: mockId,
   name: "mock attribute class",
   key: "mock attribute class",
@@ -161,6 +162,7 @@ export const mockContactAttributeKey: TContactAttributeKey = {
   description: "mock action class",
   isUnique: false,
   dataType: "string",
+  directoryId: null,
   ...commonMockProperties,
 };
 
@@ -200,6 +202,7 @@ const baseSurveyProperties = {
   publishOn: null,
   closeOn: null,
   archivedAt: null,
+  purgingAt: null,
   redirectUrl: "https://github.com/formbricks/formbricks",
   recontactDays: 3,
   displayLimit: 3,
@@ -245,6 +248,7 @@ export const mockOrganizationOutput: TOrganization = {
 };
 
 export const mockSyncSurveyOutput: SurveyMock = {
+  brandKitId: "clbrandkit00000000000000001",
   type: "app",
   status: "inProgress",
   visibility: "workspace",
@@ -286,6 +290,7 @@ export const mockSyncSurveyOutput: SurveyMock = {
 };
 
 export const mockSurveyOutput: SurveyMock = {
+  brandKitId: "clbrandkit00000000000000001",
   type: "link",
   status: "inProgress",
   visibility: "workspace",

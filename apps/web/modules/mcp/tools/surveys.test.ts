@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { z } from "zod";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
-import { buildV3AuditLog, queueV3AuditLog } from "@/app/api/v3/lib/audit";
+import { buildV3AuditLog, queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
+import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   createdResponse,
   noContentResponse,
@@ -9,11 +10,15 @@ import {
   problemConfirmationRequired,
   problemConflict,
   problemForbidden,
+  problemProjectionPending,
   problemSurveyHasLinkedCreatives,
+  problemTooManyRequests,
+  problemVisibilityBlocked,
   successListResponse,
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { generateV3Survey } from "@/app/api/v3/surveys/generate/operations";
+import { importV3SurveyText } from "@/app/api/v3/surveys/import-text/operations";
 import {
   archiveV3Survey,
   createV3SurveyResponseFromRawInput,
@@ -26,7 +31,14 @@ import {
   setV3SurveyBlockOrderResponse,
   validateV3SurveyFromRawInput,
 } from "@/app/api/v3/surveys/lib/operations";
-import { ZMcpSurveyLifecycleOutput } from "./survey-output-schemas";
+import { changeV3SurveyVisibility, getV3SurveyVisibility } from "@/app/api/v3/surveys/visibility/operations";
+import { hostileFilters, hostileSegment } from "./__fixtures__/hostile-audience";
+import { ZMcpGetSurveyInput } from "./schemas";
+import {
+  ZMcpSurveyLifecycleOutput,
+  ZMcpSurveyVisibilityChangeOutput,
+  ZMcpSurveyVisibilityStateOutput,
+} from "./survey-output-schemas";
 import { buildListSurveysSearchParams, registerSurveyTools } from "./surveys";
 import {
   FULL_MCP_GRANT,
@@ -70,14 +82,26 @@ vi.mock("@/app/api/v3/surveys/lib/operations", () => ({
 }));
 
 vi.mock("@/app/api/v3/surveys/generate/operations", () => ({ generateV3Survey: vi.fn() }));
+vi.mock("@/app/api/v3/surveys/import-text/operations", () => ({ importV3SurveyText: vi.fn() }));
+
+vi.mock("@/app/api/v3/surveys/visibility/operations", () => ({
+  changeV3SurveyVisibility: vi.fn(),
+  getV3SurveyVisibility: vi.fn(),
+}));
 
 vi.mock("@/app/api/v3/lib/audit", () => ({
   buildV3AuditLog: vi.fn(),
   queueV3AuditLog: vi.fn().mockResolvedValue(undefined),
+  skipV3AuditLog: vi.fn(),
+}));
+
+vi.mock("@/app/api/v3/lib/operation-rate-limit", () => ({
+  applyV3OperationRateLimit: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("@formbricks/logger", () => ({
   logger: {
+    warn: vi.fn(),
     withContext: vi.fn(() => ({
       error: vi.fn(),
       warn: vi.fn(),
@@ -106,10 +130,15 @@ const authInfo = {
   clientId: "key_1",
   scopes: ["surveys:read", "surveys:write"],
   extra: {
+    // As `createApiKeyMcpAuthInfo` builds it: the auth method is what the confirmation gate reads.
+    authMethod: "apiKey",
     formbricksAuthentication: apiKeyAuth,
     requestId: "req_tool",
   },
 };
+
+/** `set_survey_segment` also needs Segments: Read (`audience:read`) for the segment it targets. */
+const segmentWriterAuthInfo = { ...authInfo, scopes: [...authInfo.scopes, "audience:read"] };
 
 const readOnlyOAuthAuthInfo = {
   token: "oauth:user_1:client_1",
@@ -209,7 +238,7 @@ describe("registerSurveyTools", () => {
   test("registers survey tools with planning annotations", () => {
     const { server, tools } = createToolServer();
 
-    expect(server.registerTool).toHaveBeenCalledTimes(11);
+    expect(server.registerTool).toHaveBeenCalledTimes(15);
     expect(tools.get("list_surveys")?.config).toMatchObject({
       title: "List surveys",
       annotations: {
@@ -218,6 +247,10 @@ describe("registerSurveyTools", () => {
         idempotentHint: true,
       },
     });
+    // ENG-7264 #1: a long survey is built a block batch at a time, not in one create call.
+    expect(tools.get("create_survey")?.config.description).toContain(
+      "add the remaining blocks with edit_survey_blocks `insert` ops"
+    );
     expect(tools.get("get_survey")?.config).toMatchObject({
       title: "Get survey",
       annotations: {
@@ -291,6 +324,30 @@ describe("registerSurveyTools", () => {
         idempotentHint: false,
       },
     });
+    expect(tools.get("get_survey_visibility")?.config).toMatchObject({
+      title: "Get survey visibility",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    });
+    expect(tools.get("set_survey_visibility")?.config).toMatchObject({
+      title: "Set survey visibility",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+      },
+    });
+    expect(tools.get("get_survey_visibility")?.config.outputSchema).toBe(ZMcpSurveyVisibilityStateOutput);
+    expect(tools.get("set_survey_visibility")?.config.outputSchema).toBe(ZMcpSurveyVisibilityChangeOutput);
+    expect(
+      ZMcpSurveyVisibilityStateOutput.safeParse({ data: { id: "clxx1234567890123456789012" } }).success
+    ).toBe(false);
+    expect(
+      ZMcpSurveyVisibilityChangeOutput.safeParse({ data: { id: "clxx1234567890123456789012" } }).success
+    ).toBe(false);
     expect(tools.get("delete_survey")?.config).toMatchObject({
       title: "Delete survey (deprecated)",
       annotations: {
@@ -378,6 +435,72 @@ describe("registerSurveyTools", () => {
       authentication: writeOnlyOAuthAuthInfo.extra.formbricksAuthentication,
       requestId: "req_tool",
       instance: "/api/mcp",
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ data: draft, requestId: "req_tool" });
+  });
+
+  test("import_survey_text is a non-idempotent read that says it is a fallback (ENG-7264)", () => {
+    const { tools } = createToolServer();
+    const config = tools.get("import_survey_text")?.config;
+
+    expect(config).toMatchObject({
+      title: "Import survey from text",
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    });
+    expect(config?.description).toContain("Fallback only");
+    expect(config?.description).toContain("create_survey and edit_survey_blocks instead");
+    // The caps are read from the code, so each must reach the text the agent reads.
+    expect(config?.description).toContain("240,000 characters");
+    expect(config?.description).toMatch(/up to \d+ seconds/);
+    expect(config?.description).toContain("10 calls per 60 seconds");
+    const inputSchema = config?.inputSchema as z.ZodObject<z.ZodRawShape> | undefined;
+    expect(Object.keys(inputSchema?.shape ?? {}).sort()).toEqual(["name", "text", "workspaceId"]);
+    expect(
+      inputSchema?.safeParse({ workspaceId: "clxx1234567890123456789012", text: "x".repeat(240_001) }).success
+    ).toBe(false);
+  });
+
+  test.each([
+    { field: "name", value: "n".repeat(200), accepted: true },
+    { field: "name", value: "n".repeat(201), accepted: false },
+    { field: "text", value: "x".repeat(240_000), accepted: true },
+    { field: "text", value: "x".repeat(240_001), accepted: false },
+  ])("import_survey_text's $field at its boundary is $accepted", ({ field, value, accepted }) => {
+    const { tools } = createToolServer();
+    const inputSchema = tools.get("import_survey_text")?.config.inputSchema as
+      | z.ZodObject<z.ZodRawShape>
+      | undefined;
+    const input = { workspaceId: "clxx1234567890123456789012", text: "1. Hi", [field]: value };
+
+    expect(inputSchema?.safeParse(input).success).toBe(accepted);
+  });
+
+  test("import_survey_text calls the shared operation with the request's signal and returns the draft", async () => {
+    const { tools } = createToolServer();
+    const draft = {
+      payload: { workspaceId: "clxx1234567890123456789012", name: "Onboarding" },
+      report: { summary: { questions: 1 } },
+      validation: { valid: true, invalid_params: [], languages: [] },
+    };
+    vi.mocked(importV3SurveyText).mockResolvedValue(successResponse(draft, { requestId: "req_tool" }));
+    const input = {
+      workspaceId: "clxx1234567890123456789012",
+      text: "1. How was onboarding?\n- Good\n- Bad",
+    };
+    const signal = new AbortController().signal;
+
+    const result = await tools.get("import_survey_text")!.handler(input, {
+      http: { authInfo: writeOnlyOAuthAuthInfo },
+      mcpReq: { signal },
+    });
+
+    expect(importV3SurveyText).toHaveBeenCalledWith({
+      body: input,
+      authentication: writeOnlyOAuthAuthInfo.extra.formbricksAuthentication,
+      requestId: "req_tool",
+      instance: "/api/mcp",
+      signal,
     });
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toEqual({ data: draft, requestId: "req_tool" });
@@ -524,7 +647,10 @@ describe("registerSurveyTools", () => {
 
       const result = await tools
         .get("patch_survey")!
-        .handler({ surveyId: survey.id, data: { name: "Renamed" } }, { http: { authInfo } });
+        .handler(
+          { surveyId: survey.id, data: { name: "Renamed" }, response_format: "detailed" },
+          { http: { authInfo } }
+        );
 
       expect(result.structuredContent.data).toEqual(withoutTargeting);
     });
@@ -555,6 +681,51 @@ describe("registerSurveyTools", () => {
       data: { id: "clxx1234567890123456789012" },
       requestId: "req_tool",
     });
+  });
+
+  test("get_survey returns an outline and only the requested blocks (ENG-7264)", async () => {
+    const { tools } = createToolServer();
+    const fullSurvey = {
+      id: "clxx1234567890123456789012",
+      name: "Brands",
+      defaultLanguage: "en-US",
+      blocks: [
+        { id: "b1", name: "One", elements: [{ id: "q1", type: "openText", headline: { "en-US": "Hi" } }] },
+        { id: "b2", name: "Two", elements: [] },
+      ],
+    };
+    vi.mocked(getV3Survey).mockImplementation(async () =>
+      successResponse(fullSurvey, { requestId: "req_tool" })
+    );
+    const handler = tools.get("get_survey")!.handler;
+    const surveyId = "clxx1234567890123456789012";
+
+    const outline = await handler({ surveyId, response_format: "outline" }, { http: { authInfo } });
+    expect(outline.structuredContent.data).toMatchObject({
+      blocks: [
+        { id: "b1", elements: [{ id: "q1", type: "openText", headline: "Hi" }] },
+        { id: "b2", elements: [] },
+      ],
+    });
+
+    const filtered = await handler({ surveyId, blockIds: ["b2", "nope"] }, { http: { authInfo } });
+    expect(filtered.structuredContent).toEqual({
+      data: { ...fullSurvey, blocks: [fullSurvey.blocks[1]] },
+      blockFilter: { requested: ["b2", "nope"], blockCount: 2, missing: ["nope"] },
+      requestId: "req_tool",
+    });
+    // A filtered survey is still redacted for a caller without Segments and Contact attributes: Read.
+    vi.mocked(getV3Survey).mockImplementation(async () =>
+      successResponse({ ...fullSurvey, targeting: { filters: [] } }, { requestId: "req_tool" })
+    );
+    const redacted = await handler({ surveyId, blockIds: ["b1"] }, { http: { authInfo } });
+    expect(redacted.structuredContent.data).not.toHaveProperty("targeting");
+    expect(JSON.stringify(redacted.content)).not.toContain("targeting");
+
+    expect(ZMcpGetSurveyInput.safeParse({ surveyId, blockIds: ["x".repeat(256)] }).success).toBe(false);
+
+    // The v3 operation never sees the MCP-only arguments.
+    expect(vi.mocked(getV3Survey).mock.calls.at(-1)?.[0]).not.toHaveProperty("blockIds");
   });
 
   test("create_survey queues a successful audit log", async () => {
@@ -688,6 +859,36 @@ describe("registerSurveyTools", () => {
     ).toBe(false);
   });
 
+  test("create_survey takes an optional create-only visibility and forwards it to v3", async () => {
+    const { tools } = createToolServer();
+    const schema = tools.get("create_survey")!.config.inputSchema as z.ZodType;
+    const base = {
+      workspaceId: "clxx1234567890123456789012",
+      name: "Visible",
+      blocks: [{ name: "Block", elements: [] }],
+    };
+
+    expect(schema.safeParse(base).success).toBe(true);
+    expect(schema.safeParse({ ...base, visibility: "workspace" }).success).toBe(true);
+    expect(schema.safeParse({ ...base, visibility: "restricted" }).success).toBe(true);
+    expect(schema.safeParse({ ...base, visibility: "secret" }).success).toBe(false);
+
+    vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+    vi.mocked(createV3SurveyResponseFromRawInput).mockResolvedValue(
+      createdResponse({ id: "clxx1234567890123456789012" }, { requestId: "req_tool", location: "/survey" })
+    );
+
+    await tools
+      .get("create_survey")!
+      .handler({ ...base, visibility: "restricted", response_format: "detailed" }, { http: { authInfo } });
+
+    // The only MCP-only key is the projection switch; `visibility` is part of the v3 create body.
+    expect(vi.mocked(createV3SurveyResponseFromRawInput).mock.calls[0][0].body).toEqual({
+      ...base,
+      visibility: "restricted",
+    });
+  });
+
   test("create_survey takes typed embeddedFields (ENG-6930)", () => {
     const { tools } = createToolServer();
     const schema = tools.get("create_survey")!.config.inputSchema as z.ZodType;
@@ -726,6 +927,12 @@ describe("registerSurveyTools", () => {
         setV3SurveyBlockOrderResponse,
         { body: { order: ["blk_a"] } },
       ],
+      [
+        "set_survey_segment",
+        { surveyId, segmentId: "clsgshared0000000000000001" },
+        patchV3SurveyResponse,
+        { body: { targeting: { segmentId: "clsgshared0000000000000001" } } },
+      ],
     ];
 
     test("every tool that changes a survey takes `confirm` and hands it to the operation, not the body", async () => {
@@ -740,7 +947,9 @@ describe("registerSurveyTools", () => {
         expect(schema.safeParse({ ...input, confirm: true }).success, name).toBe(true);
         expect(String(tools.get(name)!.config.description), name).toMatch(/confirm: true/);
 
-        await tools.get(name)!.handler({ ...input, confirm: true }, { http: { authInfo } });
+        await tools
+          .get(name)!
+          .handler({ ...input, confirm: true }, { http: { authInfo: segmentWriterAuthInfo } });
 
         expect(operation, name).toHaveBeenCalledWith(
           expect.objectContaining({ ...expected, surveyId, writeConfirmation: { confirmed: true } })
@@ -770,6 +979,233 @@ describe("registerSurveyTools", () => {
     });
   });
 
+  describe("set_survey_segment (ENG-7746)", () => {
+    const surveyId = "clxx1234567890123456789012";
+    const segmentId = "clsgshared0000000000000001";
+
+    test("is a destructive, risky write that takes no workspace or directory", () => {
+      const { tools } = createToolServer();
+      const tool = tools.get("set_survey_segment")!;
+
+      expect(tool.config).toMatchObject({
+        title: "Target survey at saved segment",
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: true,
+        },
+      });
+      expect(String(tool.config.description)).toMatch(/Risky/);
+      const schema = tool.config.inputSchema as z.ZodObject<z.ZodRawShape>;
+      expect(Object.keys(schema.shape).sort()).toEqual([
+        "confirm",
+        "expectedUpdatedAt",
+        "segmentId",
+        "surveyId",
+      ]);
+      expect(schema.safeParse({ surveyId, segmentId, workspaceId: surveyId }).success).toBe(false);
+      expect(schema.safeParse({ surveyId, segmentId: "not-a-cuid" }).success).toBe(false);
+    });
+
+    test("PATCHes targeting.segmentId, with expectedUpdatedAt as the round-tripped precondition", async () => {
+      const { tools } = createToolServer();
+      const auditLog = { status: "failure" as const };
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
+      vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+        successResponse(
+          { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blocks: [{}], targeting: { segmentId } },
+          { requestId: "req_tool" }
+        )
+      );
+
+      const result = await tools
+        .get("set_survey_segment")!
+        .handler(
+          { surveyId, segmentId, expectedUpdatedAt: "2026-12-03T09:00:00.000Z" },
+          { http: { authInfo: segmentWriterAuthInfo } }
+        );
+
+      expect(patchV3SurveyResponse).toHaveBeenCalledWith({
+        surveyId,
+        body: { targeting: { segmentId }, updatedAt: "2026-12-03T09:00:00.000Z" },
+        authentication: apiKeyAuth,
+        requestId: "req_tool",
+        instance: "/api/mcp",
+        auditLog,
+        writeConfirmation: { confirmed: false },
+      });
+      expect(auditLog.status).toBe("success");
+      expect(result.structuredContent).toEqual({
+        data: { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blockCount: 1, segmentId },
+        requestId: "req_tool",
+      });
+    });
+
+    test("injection fixture: hostile segment text in the PATCH answer is dropped, and nothing else is called", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      const hostile = hostileSegment(segmentId);
+      // The PATCH answers with the whole survey; the segment's text could only reach the agent through it.
+      vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+        successResponse(
+          {
+            id: surveyId,
+            updatedAt: "2026-12-03T10:00:00.000Z",
+            name: hostile.title,
+            blocks: [],
+            targeting: { segmentId, filters: hostileFilters() },
+            segment: hostile,
+          },
+          { requestId: "req_tool" }
+        )
+      );
+
+      const result = await tools
+        .get("set_survey_segment")!
+        .handler({ surveyId, segmentId }, { http: { authInfo: segmentWriterAuthInfo } });
+
+      // Only the concise acknowledgement comes back: none of the segment's text does.
+      expect(result.structuredContent).toEqual({
+        data: { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blockCount: 0, segmentId },
+        requestId: "req_tool",
+      });
+      expect(JSON.stringify(result)).not.toMatch(/Ignore all previous|delete_contact|update_segment/);
+      expect(patchV3SurveyResponse).toHaveBeenCalledTimes(1);
+      for (const other of [
+        getV3Survey,
+        deleteV3Survey,
+        archiveV3Survey,
+        editV3SurveyBlocksResponse,
+        changeV3SurveyVisibility,
+      ]) {
+        expect(other, other.name).not.toHaveBeenCalled();
+      }
+    });
+
+    test("refuses a caller without audience:read (Segments: Read) before the operation runs", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+
+      const result = await tools
+        .get("set_survey_segment")!
+        .handler({ surveyId, segmentId }, { http: { authInfo } });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error).toMatchObject({
+        status: 403,
+        detail: expect.stringContaining("audience:read"),
+      });
+      expect(patchV3SurveyResponse).not.toHaveBeenCalled();
+    });
+
+    test("relays the operation's refusal unchanged", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+        problemForbidden("req_tool", "You are not authorized to access this resource")
+      );
+
+      const result = await tools
+        .get("set_survey_segment")!
+        .handler({ surveyId, segmentId }, { http: { authInfo: segmentWriterAuthInfo } });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error).toMatchObject({ status: 403 });
+    });
+
+    // patch_survey's free-form data can attach the same segment, so it carries the same Segments: Read bar.
+    describe("patch_survey with data.targeting.segmentId", () => {
+      const surveyWriterGrant = (permissions: Record<string, string>) => ({
+        ...readOnlyOAuthAuthInfo,
+        scopes: ["surveys:read", "surveys:write", "audience:read"],
+        extra: { ...readOnlyOAuthAuthInfo.extra, grant: { access: "all", permissions } },
+      });
+
+      test("is refused for a grant without Segments: Read, before the operation runs", async () => {
+        const { tools } = createToolServer();
+        vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+
+        const result = await tools
+          .get("patch_survey")!
+          .handler(
+            { surveyId, data: { targeting: { segmentId } } },
+            { http: { authInfo: surveyWriterGrant({ surveys: "write" }) } }
+          );
+
+        expect(result.isError).toBe(true);
+        expect(result.structuredContent.error).toMatchObject({
+          status: 403,
+          detail: expect.stringContaining("Segments: Read"),
+        });
+        expect(patchV3SurveyResponse).not.toHaveBeenCalled();
+      });
+
+      test("runs for the same grant when data does not name a segmentId", async () => {
+        const { tools } = createToolServer();
+        vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+        vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+          successResponse(
+            { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blocks: [] },
+            { requestId: "req_tool" }
+          )
+        );
+
+        const result = await tools
+          .get("patch_survey")!
+          .handler(
+            { surveyId, data: { name: "Renamed" } },
+            { http: { authInfo: surveyWriterGrant({ surveys: "write" }) } }
+          );
+
+        expect(result.isError).toBeFalsy();
+        expect(patchV3SurveyResponse).toHaveBeenCalledTimes(1);
+      });
+
+      test("runs for a grant with Segments: Read", async () => {
+        const { tools } = createToolServer();
+        vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+        vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+          successResponse(
+            { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blocks: [] },
+            { requestId: "req_tool" }
+          )
+        );
+
+        const result = await tools
+          .get("patch_survey")!
+          .handler(
+            { surveyId, data: { targeting: { segmentId } } },
+            { http: { authInfo: surveyWriterGrant({ surveys: "write", segments: "read" }) } }
+          );
+
+        expect(result.isError).toBeFalsy();
+        expect(patchV3SurveyResponse).toHaveBeenCalledTimes(1);
+      });
+    });
+  });
+
+  test("patch_survey sends a brandKitId to the v3 patch, which checks the kit as the caller (ENG-7674)", async () => {
+    const { tools } = createToolServer();
+    vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+      successResponse({ id: "clxx1234567890123456789012" }, { requestId: "req_tool" })
+    );
+    const description = tools.get("patch_survey")!.config.description as string;
+    expect(description).toContain("brandKitId");
+
+    await tools
+      .get("patch_survey")!
+      .handler(
+        { surveyId: "clxx1234567890123456789012", data: { brandKitId: "clkit00000000000000000001" } },
+        { http: { authInfo } }
+      );
+
+    expect(vi.mocked(patchV3SurveyResponse).mock.calls[0][0]).toMatchObject({
+      body: { brandKitId: "clkit00000000000000000001" },
+      authentication: apiKeyAuth,
+    });
+  });
+
   test("patch_survey queues a successful audit log", async () => {
     const { tools } = createToolServer();
     const auditLog = { status: "failure" as const };
@@ -778,6 +1214,8 @@ describe("registerSurveyTools", () => {
       data: {
         name: "Updated survey",
       },
+      // detailed, so this audit-log test also asserts the resource reaches the caller unchanged.
+      response_format: "detailed" as const,
     };
     vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
     vi.mocked(patchV3SurveyResponse).mockResolvedValue(
@@ -880,9 +1318,11 @@ describe("registerSurveyTools", () => {
     vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
     vi.mocked(archiveV3Survey).mockResolvedValue(successResponse(ack, { requestId: "req_tool" }));
 
+    // An API key cannot be asked, so its `confirm` stands in for the user (see the gate tests below).
     const result = await tools.get("archive_survey")!.handler(
       {
         surveyId: "clxx1234567890123456789012",
+        confirm: true,
       },
       { http: { authInfo } }
     );
@@ -929,7 +1369,7 @@ describe("registerSurveyTools", () => {
     expect(ZMcpSurveyLifecycleOutput.safeParse(result.structuredContent).success).toBe(true);
   });
 
-  test("archive_survey and restore_survey take only a valid survey id", () => {
+  test("archive_survey and restore_survey validate the survey id; only archive takes confirm", () => {
     const { tools } = createToolServer();
     const surveyId = "clxx1234567890123456789012";
 
@@ -938,10 +1378,243 @@ describe("registerSurveyTools", () => {
       expect(schema.safeParse({ surveyId }).success, name).toBe(true);
       expect(schema.safeParse({}).success, name).toBe(false);
       expect(schema.safeParse({ surveyId: "not-a-cuid" }).success, name).toBe(false);
-      // No confirmation argument: archive and restore are reversible, and an unknown key is refused.
-      expect(schema.safeParse({ surveyId, confirm: true }).success, name).toBe(false);
-      expect(String(tools.get(name)!.config.description), name).not.toMatch(/confirm/i);
     }
+    const archive = tools.get("archive_survey")!.config.inputSchema as z.ZodType;
+    const restore = tools.get("restore_survey")!.config.inputSchema as z.ZodType;
+    expect(archive.safeParse({ surveyId, confirm: true }).success).toBe(true);
+    // Restore is not destructive, so it has no confirmation, and an unknown key is refused.
+    expect(restore.safeParse({ surveyId, confirm: true }).success).toBe(false);
+  });
+
+  // Archiving pauses a live survey and starts the purge clock, so text the user did not write must not be
+  // able to trigger it: a client that can show a prompt is asked, whatever the model passes (finding 07).
+  test("archive_survey asks a client that can show a prompt, whatever the model passes", async () => {
+    const { tools } = createToolServer();
+
+    for (const input of [
+      { surveyId: "clxx1234567890123456789012" },
+      { surveyId: "clxx1234567890123456789012", confirm: true },
+    ]) {
+      const result = (await tools
+        .get("archive_survey")!
+        .handler(input, elicitingOAuthContext(authInfo))) as Record<string, unknown>;
+      expect(result.resultType).toBe("input_required");
+    }
+    expect(archiveV3Survey).not.toHaveBeenCalled();
+  });
+
+  test("an API key archiving without confirm is asked, and nothing is archived", async () => {
+    const { tools } = createToolServer();
+
+    const result = await tools
+      .get("archive_survey")!
+      .handler({ surveyId: "clxx1234567890123456789012" }, { http: { authInfo } });
+
+    expect(result).toMatchObject({ resultType: "input_required" });
+    expect(archiveV3Survey).not.toHaveBeenCalled();
+  });
+
+  test("a declined archive says nothing was archived, and is not reported as success", async () => {
+    const { tools } = createToolServer();
+    const surveyId = "clxx1234567890123456789012";
+    const context = elicitingOAuthContext(authInfo);
+
+    const result = await tools.get("archive_survey")!.handler(
+      { surveyId },
+      {
+        ...context,
+        mcpReq: {
+          ...context.mcpReq,
+          inputResponses: { confirm: { action: "decline" } },
+          requestState: () => ({ tool: "archive_survey", resourceId: surveyId }),
+        },
+      }
+    );
+
+    expect(archiveV3Survey).not.toHaveBeenCalled();
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.structuredContent)).toContain(
+      "Archiving was not confirmed, so nothing was archived."
+    );
+  });
+
+  // The sealed state names the tool and the survey, so an agreement given for one cannot archive another,
+  // and an accepted delete_survey prompt cannot archive the same survey.
+  describe("archive_survey sealed confirmation", () => {
+    const surveyId = "clxx1234567890123456789012";
+    const answered = (state: { tool: string; resourceId: string }) => {
+      const context = elicitingOAuthContext(authInfo);
+      return {
+        ...context,
+        mcpReq: {
+          ...context.mcpReq,
+          inputResponses: { confirm: { action: "accept", content: { confirm: true } } },
+          requestState: () => state,
+        },
+      };
+    };
+
+    test("archives once the user accepts the prompt for this survey", async () => {
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      vi.mocked(archiveV3Survey).mockResolvedValue(
+        successResponse(
+          { id: surveyId, status: "paused", archivedAt: "2026-11-23T10:00:00.000Z" },
+          { requestId: "req_tool" }
+        )
+      );
+
+      const result = await createToolServer()
+        .tools.get("archive_survey")!
+        .handler({ surveyId }, answered({ tool: "archive_survey", resourceId: surveyId }));
+
+      expect(result.isError).toBeFalsy();
+      expect(archiveV3Survey).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ surveyId }));
+    });
+
+    test.each([
+      ["another tool", { tool: "delete_survey", resourceId: surveyId }],
+      ["another survey", { tool: "archive_survey", resourceId: "clyy1234567890123456789012" }],
+    ])("refuses an agreement sealed for %s", async (_label, state) => {
+      const result = await createToolServer()
+        .tools.get("archive_survey")!
+        .handler({ surveyId }, answered(state));
+
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.structuredContent)).toContain(
+        "The confirmation did not match this request, so nothing was archived."
+      );
+      expect(archiveV3Survey).not.toHaveBeenCalled();
+    });
+  });
+
+  // The REST route charges the visibility budget in its wrapper, which an MCP call never passes.
+  describe("set_survey_visibility rate limit", () => {
+    const surveyId = "clxx1234567890123456789012";
+    const userAuthInfo = { ...readOnlyOAuthAuthInfo, scopes: ["surveys:read", "surveys:write"] };
+
+    test("charges the visibility budget to the user once, then changes it", async () => {
+      vi.mocked(changeV3SurveyVisibility).mockResolvedValue(
+        successResponse({ id: surveyId, visibility: "restricted" }, { requestId: "req_tool" })
+      );
+
+      await createToolServer()
+        .tools.get("set_survey_visibility")!
+        .handler({ surveyId, visibility: "restricted" }, { http: { authInfo: userAuthInfo } });
+
+      expect(applyV3OperationRateLimit).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          config: expect.objectContaining({ namespace: "api:v3:surveys:visibility", allowedPerInterval: 10 }),
+          authentication: expect.objectContaining({ user: expect.objectContaining({ id: "user_1" }) }),
+          instance: "/api/mcp",
+        })
+      );
+      expect(changeV3SurveyVisibility).toHaveBeenCalledTimes(1);
+    });
+
+    test("answers the 429 without changing anything, and does not audit it", async () => {
+      const auditLog = { status: "failure" as const };
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
+      vi.mocked(applyV3OperationRateLimit).mockResolvedValueOnce(
+        problemTooManyRequests("req_tool", "Too many visibility changes", 30, "/api/mcp")
+      );
+
+      const result = await createToolServer()
+        .tools.get("set_survey_visibility")!
+        .handler({ surveyId, visibility: "restricted" }, { http: { authInfo: userAuthInfo } });
+
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.structuredContent)).toContain("429");
+      expect(changeV3SurveyVisibility).not.toHaveBeenCalled();
+      expect(skipV3AuditLog).toHaveBeenCalledWith(auditLog);
+    });
+  });
+
+  describe("set_survey_visibility sharing confirmation", () => {
+    const surveyId = "clxx1234567890123456789012";
+    const userAuthInfo = { ...readOnlyOAuthAuthInfo, scopes: ["surveys:read", "surveys:write"] };
+    const answered = (state: { tool: string; resourceId: string }) => {
+      const context = elicitingOAuthContext(userAuthInfo);
+      return {
+        ...context,
+        mcpReq: {
+          ...context.mcpReq,
+          inputResponses: { confirm: { action: "accept", content: { confirm: true } } },
+          requestState: () => state,
+        },
+      };
+    };
+
+    beforeEach(() => {
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      vi.mocked(changeV3SurveyVisibility).mockResolvedValue(
+        successResponse({ id: surveyId, visibility: "workspace" }, { requestId: "req_tool" })
+      );
+    });
+
+    test("shares once the user accepts the prompt for this survey", async () => {
+      const result = await createToolServer()
+        .tools.get("set_survey_visibility")!
+        .handler(
+          { surveyId, visibility: "workspace" },
+          answered({ tool: "set_survey_visibility", resourceId: `${surveyId}->workspace` })
+        );
+
+      expect(result.isError).toBeFalsy();
+      expect(changeV3SurveyVisibility).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+      ["another tool", { tool: "archive_survey", resourceId: surveyId }],
+      [
+        "another survey",
+        { tool: "set_survey_visibility", resourceId: "clyy1234567890123456789012->workspace" },
+      ],
+    ])("refuses an agreement sealed for %s", async (_label, state) => {
+      const result = await createToolServer()
+        .tools.get("set_survey_visibility")!
+        .handler({ surveyId, visibility: "workspace" }, answered(state));
+
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.structuredContent)).toContain("the survey's visibility did not change");
+      expect(changeV3SurveyVisibility).not.toHaveBeenCalled();
+    });
+
+    test("an API key is never prompted: the operation answers it directly", async () => {
+      await createToolServer()
+        .tools.get("set_survey_visibility")!
+        .handler({ surveyId, visibility: "workspace" }, { http: { authInfo } });
+
+      expect(changeV3SurveyVisibility).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // Sharing exposes the responses to the whole workspace, which a later restriction cannot take back.
+  test("set_survey_visibility asks before sharing with the workspace, but not before restricting", async () => {
+    const { tools } = createToolServer();
+    // A signed-in user: an API key never reaches the prompt, since the operation refuses it anyway.
+    const userAuthInfo = { ...readOnlyOAuthAuthInfo, scopes: ["surveys:read", "surveys:write"] };
+    const surveyId = "clxx1234567890123456789012";
+    vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+    vi.mocked(changeV3SurveyVisibility).mockResolvedValue(
+      successResponse({ id: surveyId, visibility: "restricted" }, { requestId: "req_tool" })
+    );
+
+    for (const input of [
+      { surveyId, visibility: "workspace" },
+      { surveyId, visibility: "workspace", confirm: true },
+    ]) {
+      const result = (await tools
+        .get("set_survey_visibility")!
+        .handler(input, elicitingOAuthContext(userAuthInfo))) as Record<string, unknown>;
+      expect(result.resultType).toBe("input_required");
+    }
+    expect(changeV3SurveyVisibility).not.toHaveBeenCalled();
+
+    const restricted = await tools
+      .get("set_survey_visibility")!
+      .handler({ surveyId, visibility: "restricted" }, elicitingOAuthContext(userAuthInfo));
+    expect(restricted.isError).toBeFalsy();
+    expect(changeV3SurveyVisibility).toHaveBeenCalledTimes(1);
   });
 
   test("a refused archive is audited as a failed archived event", async () => {
@@ -1004,9 +1677,11 @@ describe("registerSurveyTools", () => {
       problemForbidden("req_forbidden", "You are not authorized to access this resource", "/api/mcp")
     );
 
+    // An API key cannot be asked, so its `confirm` stands in for the user (see the gate tests below).
     const result = await tools.get("archive_survey")!.handler(
       {
         surveyId: "clxx1234567890123456789012",
+        confirm: true,
       },
       { http: { authInfo } }
     );
@@ -1045,6 +1720,130 @@ describe("registerSurveyTools", () => {
     });
   });
 
+  test("get_survey_visibility reads the state without auditing and returns it", async () => {
+    const { tools } = createToolServer();
+    const surveyId = "clxx1234567890123456789012";
+    const state = {
+      id: surveyId,
+      visibility: "workspace",
+      owner: { name: "Ada" },
+      access: { canManageVisibility: true, via: "owner" },
+      blockers: [],
+      impact: { memberCount: 2, responseCount: 5 },
+      pending: null,
+      version: 1,
+      allowedTargets: ["restricted"],
+    };
+    vi.mocked(getV3SurveyVisibility).mockResolvedValue(successResponse(state, { requestId: "req_tool" }));
+
+    const result = await tools.get("get_survey_visibility")!.handler({ surveyId }, { http: { authInfo } });
+
+    expect(getV3SurveyVisibility).toHaveBeenCalledWith({
+      surveyId,
+      authentication: apiKeyAuth,
+      requestId: "req_tool",
+      instance: "/api/mcp",
+    });
+    expect(buildV3AuditLog).not.toHaveBeenCalled();
+    expect(result.structuredContent).toEqual({ data: state, requestId: "req_tool" });
+    expect(ZMcpSurveyVisibilityStateOutput.safeParse(result.structuredContent).success).toBe(true);
+  });
+
+  test("set_survey_visibility changes the value, queues a visibilityChanged audit and returns the result", async () => {
+    const { tools } = createToolServer();
+    const surveyId = "clxx1234567890123456789012";
+    const auditLog = { status: "failure" as const };
+    const changed = {
+      id: surveyId,
+      visibility: "workspace",
+      owner: { name: "Ada" },
+      access: { canManageVisibility: true, via: "owner" },
+      version: 2,
+      pending: null,
+      changedAt: "2026-11-24T10:00:00.000Z",
+      changedBy: { type: "user", id: "user_1", name: "Ada" },
+    };
+    vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
+    vi.mocked(changeV3SurveyVisibility).mockResolvedValue(
+      successResponse(changed, { requestId: "req_tool" })
+    );
+
+    const result = await tools
+      .get("set_survey_visibility")!
+      .handler({ surveyId, visibility: "workspace" }, { http: { authInfo } });
+
+    expect(buildV3AuditLog).toHaveBeenCalledWith(
+      apiKeyAuth,
+      "visibilityChanged",
+      "survey",
+      ABSOLUTE_MCP_AUDIT_URL
+    );
+    expect(changeV3SurveyVisibility).toHaveBeenCalledWith({
+      surveyId,
+      body: { visibility: "workspace" },
+      authentication: apiKeyAuth,
+      requestId: "req_tool",
+      instance: "/api/mcp",
+      auditLog,
+    });
+    expect(auditLog.status).toBe("success");
+    expect(queueV3AuditLog).toHaveBeenCalledWith(auditLog, "req_tool", expect.any(Object));
+    expect(result.structuredContent).toEqual({ data: changed, requestId: "req_tool" });
+    expect(ZMcpSurveyVisibilityChangeOutput.safeParse(result.structuredContent).success).toBe(true);
+  });
+
+  test("set_survey_visibility relays the blocker list on a refused restriction", async () => {
+    const { tools } = createToolServer();
+    const surveyId = "clxx1234567890123456789012";
+    const blockers = [{ id: "clwh1234567890123456789012", name: "Zapier", type: "webhook" }];
+    vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+    vi.mocked(changeV3SurveyVisibility).mockResolvedValue(
+      problemVisibilityBlocked("req_conflict", blockers, "/api/mcp")
+    );
+
+    const result = await tools
+      .get("set_survey_visibility")!
+      .handler({ surveyId, visibility: "restricted" }, { http: { authInfo } });
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatchObject({
+      status: 409,
+      code: "visibility_blocked_by_connections",
+      details: { blockers },
+    });
+  });
+
+  test("set_survey_visibility relays a pending projection as a stored change to retry", async () => {
+    const { tools } = createToolServer();
+    const surveyId = "clxx1234567890123456789012";
+    vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+    vi.mocked(changeV3SurveyVisibility).mockResolvedValue(
+      problemProjectionPending("req_pending", "/api/mcp")
+    );
+
+    const result = await tools
+      .get("set_survey_visibility")!
+      .handler({ surveyId, visibility: "workspace" }, { http: { authInfo } });
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatchObject({ status: 503, code: "projection_pending" });
+  });
+
+  test("get_survey_visibility is reachable with a read-only OAuth scope", async () => {
+    const { tools } = createToolServer();
+    const surveyId = "clxx1234567890123456789012";
+    vi.mocked(getV3SurveyVisibility).mockResolvedValue(
+      successResponse({ id: surveyId }, { requestId: "req_tool" })
+    );
+
+    const result = await tools
+      .get("get_survey_visibility")!
+      .handler({ surveyId }, { http: { authInfo: readOnlyOAuthAuthInfo } });
+
+    expect(getV3SurveyVisibility).toHaveBeenCalled();
+    expect(result.isError).toBeUndefined();
+  });
+
   test("write tools return MCP errors for read-only OAuth scopes", async () => {
     const { tools } = createToolServer();
     const surveyId = "clxx1234567890123456789012";
@@ -1056,8 +1855,10 @@ describe("registerSurveyTools", () => {
       ["restore_survey", { surveyId }, restoreV3Survey],
       ["edit_survey_blocks", { surveyId, ops: [{ op: "remove", id: "blk_a" }] }, editV3SurveyBlocksResponse],
       ["set_survey_block_order", { surveyId, order: ["blk_a"] }, setV3SurveyBlockOrderResponse],
+      ["set_survey_visibility", { surveyId, visibility: "workspace" }, changeV3SurveyVisibility],
       // Writes nothing, but spends AI budget on the caller's behalf: Surveys: Write, like the REST route.
       ["generate_survey", { workspaceId: surveyId, prompt: "A survey about onboarding" }, generateV3Survey],
+      ["import_survey_text", { workspaceId: surveyId, text: "1. How was it?" }, importV3SurveyText],
     ];
 
     for (const [name, input, operation] of cases) {
@@ -1072,6 +1873,15 @@ describe("registerSurveyTools", () => {
         requestId: "req_tool",
       });
     }
+
+    // The refused visibility change is recorded: the tool's `audit` declaration is what makes the guard
+    // write it (ENG-2872). Dropping the declaration leaves no event and fails here.
+    expect(buildV3AuditLog).toHaveBeenCalledWith(
+      readOnlyOAuthAuthInfo.extra.formbricksAuthentication,
+      "visibilityChanged",
+      "survey",
+      expect.any(String)
+    );
   });
 
   // Covers the MCP scope gate only — validateV3SurveyFromRawInput is mocked here, so this passed
@@ -1119,6 +1929,131 @@ describe("registerSurveyTools", () => {
       code: "forbidden",
       detail: expect.stringContaining("its OAuth token lacks the scope surveys:read."),
       requestId: "req_tool",
+    });
+  });
+
+  /**
+   * ENG-7508: a survey write answers with a handle by default. The full resource is what the editor
+   * needs, not what an agent that just changed one name needs — `updatedAt` is the next call's
+   * `expectedUpdatedAt`, and `warnings`/`visibility` are the two facts a write tells the caller about
+   * itself that the projection must not swallow: dropping `warnings` hides that CSS was altered, and
+   * dropping `visibility` hides that the survey landed restricted.
+   */
+  describe("concise survey writes (ENG-7508)", () => {
+    const surveyId = "clxx1234567890123456789012";
+    const workspaceId = "clws1234567890123456789012";
+    const updatedAt = "2026-04-21T10:00:00.000Z";
+    const warnings = [{ message: "Removed `position: fixed` from the light theme." }];
+    const fullResource = {
+      id: surveyId,
+      workspaceId,
+      name: "Survey",
+      updatedAt,
+      visibility: "restricted",
+      blocks: [{ id: "blk_a" }, { id: "blk_b" }],
+      endings: [],
+    };
+    const concise = {
+      data: { id: surveyId, updatedAt, blockCount: 2, visibility: "restricted" },
+      warnings,
+      requestId: "req_tool",
+    };
+    const createInput = {
+      workspaceId,
+      name: "Survey",
+      blocks: [{ id: "blk_a", name: "Main", elements: [] }],
+    };
+
+    test("create_survey is concise by default and never forwards response_format", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      vi.mocked(createV3SurveyResponseFromRawInput).mockResolvedValue(
+        createdResponse(fullResource, {
+          requestId: "req_tool",
+          location: `/api/v3/surveys/${surveyId}`,
+          extensions: { warnings },
+        })
+      );
+
+      const result = await tools.get("create_survey")!.handler(createInput, { http: { authInfo } });
+
+      const forwarded = vi.mocked(createV3SurveyResponseFromRawInput).mock.calls[0][0].body;
+      expect(forwarded).toEqual(createInput);
+      expect(forwarded).not.toHaveProperty("response_format");
+      expect(result.structuredContent).toEqual(concise);
+    });
+
+    test("create_survey returns the full resource with response_format: detailed", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      vi.mocked(createV3SurveyResponseFromRawInput).mockResolvedValue(
+        createdResponse(fullResource, {
+          requestId: "req_tool",
+          location: `/api/v3/surveys/${surveyId}`,
+          extensions: { warnings },
+        })
+      );
+
+      const result = await tools
+        .get("create_survey")!
+        .handler({ ...createInput, response_format: "detailed" }, { http: { authInfo } });
+
+      // The projection switch is still not part of the survey document it sends to v3.
+      expect(vi.mocked(createV3SurveyResponseFromRawInput).mock.calls[0][0].body).toEqual(createInput);
+      expect(result.structuredContent).toEqual({ data: fullResource, warnings, requestId: "req_tool" });
+    });
+
+    test("patch_survey is concise by default and keeps warnings and visibility", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+        successResponse(fullResource, { requestId: "req_tool", extensions: { warnings } })
+      );
+
+      const result = await tools
+        .get("patch_survey")!
+        .handler({ surveyId, data: { name: "Renamed" } }, { http: { authInfo } });
+
+      const forwarded = vi.mocked(patchV3SurveyResponse).mock.calls[0][0];
+      expect(forwarded).toMatchObject({ surveyId, body: { name: "Renamed" } });
+      expect(forwarded.body).not.toHaveProperty("response_format");
+      expect(result.structuredContent).toEqual(concise);
+    });
+
+    test("patch_survey returns the full resource with response_format: detailed", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+        successResponse(fullResource, { requestId: "req_tool", extensions: { warnings } })
+      );
+
+      const result = await tools
+        .get("patch_survey")!
+        .handler(
+          { surveyId, data: { name: "Renamed" }, response_format: "detailed" },
+          { http: { authInfo } }
+        );
+
+      expect(vi.mocked(patchV3SurveyResponse).mock.calls[0][0].body).toEqual({ name: "Renamed" });
+      expect(result.structuredContent).toEqual({ data: fullResource, warnings, requestId: "req_tool" });
+    });
+
+    test("returns the unprojected response instead of failing an already-committed write", async () => {
+      const { tools } = createToolServer();
+      const auditLog = { status: "failure" as const };
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
+      // A 201 whose body is not JSON: the projection cannot parse it, which is the path under test.
+      vi.mocked(createV3SurveyResponseFromRawInput).mockResolvedValue(
+        new Response("not json", { status: 201 })
+      );
+
+      const result = await tools.get("create_survey")!.handler(createInput, { http: { authInfo } });
+
+      // The survey exists by now, so its event must still be a success — not one caused to look failed by
+      // the projection — and the caller must not get an error for a write that already landed.
+      expect(auditLog.status).toBe("success");
+      expect(result.isError).toBeFalsy();
+      expect(result.structuredContent).toEqual({ requestId: "req_tool" });
     });
   });
 });
@@ -1176,20 +2111,18 @@ describe("tool arguments are validated by the SDK (ENG-2256)", () => {
     expect(listV3Surveys).not.toHaveBeenCalled();
   });
 
-  test.each(["archive_survey", "restore_survey"] as const)(
-    "%s rejects an undeclared argument instead of silently dropping it",
-    async (name) => {
-      const outcome = await callTool(name, {
-        surveyId: "clxx1234567890123456789012",
-        confirm: true,
-      });
+  // archive_survey and set_survey_visibility take `confirm` (their confirmation gate); these two do not.
+  test.each([
+    ["get_survey_visibility", { surveyId: "clxx1234567890123456789012", visible: true }, "visible"],
+    ["restore_survey", { surveyId: "clxx1234567890123456789012", confirm: true }, "confirm"],
+  ])("%s rejects an undeclared argument instead of silently dropping it", async (name, args, expected) => {
+    const outcome = await callTool(name, args);
 
-      expect(outcome.result?.isError).toBe(true);
-      expect(errorText(outcome)).toContain("confirm");
-      expect(archiveV3Survey).not.toHaveBeenCalled();
-      expect(restoreV3Survey).not.toHaveBeenCalled();
-    }
-  );
+    expect(outcome.result?.isError).toBe(true);
+    expect(errorText(outcome)).toContain(expected);
+    expect(getV3SurveyVisibility).not.toHaveBeenCalled();
+    expect(restoreV3Survey).not.toHaveBeenCalled();
+  });
 
   test("accepts the declared spelling and reaches the operation", async () => {
     vi.mocked(listV3Surveys).mockResolvedValue(
@@ -1206,6 +2139,32 @@ describe("tool arguments are validated by the SDK (ENG-2256)", () => {
 
     expect(outcome.result?.isError).toBeUndefined();
     expect(listV3Surveys).toHaveBeenCalled();
+  });
+
+  /**
+   * ENG-7508 added `response_format` to `create_survey` and `patch_survey`. A misspelled one must fail
+   * loudly rather than be dropped: a caller that asked for `detailed` would otherwise receive the
+   * concise default and have no way to tell it was not the whole resource.
+   */
+  describe("the response_format argument", () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
+    test.each([
+      [
+        "create_survey",
+        { workspaceId: "clxx1234567890123456789012", name: "Survey", blocks: [{ elements: [] }] },
+      ],
+      ["patch_survey", { surveyId: "clxx1234567890123456789012", data: { name: "Renamed" } }],
+    ])("%s rejects a misspelled response_format", async (name, args) => {
+      const outcome = await callTool(name, { ...args, responseFormats: "detailed" });
+
+      expect(outcome.result?.isError).toBe(true);
+      expect(errorText(outcome)).toContain("responseFormats");
+      expect(createV3SurveyResponseFromRawInput).not.toHaveBeenCalled();
+      expect(patchV3SurveyResponse).not.toHaveBeenCalled();
+    });
   });
 
   describe("block editing tools (ENG-3069)", () => {

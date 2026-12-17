@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { toDesiredEmbeddedFields } from "@formbricks/types/embedded-data-mapping";
 import { type TSurvey } from "@formbricks/types/surveys/types";
-import { patchV3Survey } from "@/app/api/v3/surveys/patch";
+import { patchV3Survey } from "@/app/api/v3/surveys/patch-entry";
 import { resetDb } from "@/integration/reset-db";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { selectSurvey } from "@/lib/survey/service";

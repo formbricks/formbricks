@@ -19,10 +19,18 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/contact-attribute-keys` | POST | session | dashboard | `/api/internal` | `app/api/internal/contact-attribute-keys/route.ts` |
 | `/api/internal/contact-attribute-keys/{contactAttributeKeyId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/contact-attribute-keys/[contactAttributeKeyId]/route.ts` |
 | `/api/internal/contact-attribute-keys/{contactAttributeKeyId}/values` | GET | session | dashboard | `/api/internal` | `app/api/internal/contact-attribute-keys/[contactAttributeKeyId]/values/route.ts` |
+| `/api/internal/contact-directories` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/contact-directories/route.ts` |
+| `/api/internal/contact-directories/{directoryId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/contact-directories/[directoryId]/route.ts` |
+| `/api/internal/contact-directories/{directoryId}/targeted-surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/contact-directories/[directoryId]/targeted-surveys/route.ts` |
 | `/api/internal/contacts/{contactId}` | DELETE | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/route.ts` |
+| `/api/internal/contacts/{contactId}/activity` | GET | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/activity/route.ts` |
 | `/api/internal/contacts/{contactId}/attributes` | PUT | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/attributes/route.ts` |
 | `/api/internal/contacts/{contactId}/personal-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/personal-links/route.ts` |
 | `/api/internal/contacts/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/imports/route.ts` |
+| `/api/internal/dashboards/{dashboardId}/access` | GET | session | dashboard | `/api/internal` | `app/api/internal/dashboards/[dashboardId]/access/route.ts` |
+| `/api/internal/dashboards/{dashboardId}/image-uploads` | POST | session | dashboard | `/api/internal` | `app/api/internal/dashboards/[dashboardId]/image-uploads/route.ts` |
+| `/api/internal/dashboards/{dashboardId}/page-access` | GET | session | dashboard | `/api/internal` | `app/api/internal/dashboards/[dashboardId]/page-access/route.ts` |
+| `/api/internal/dashboards/{dashboardId}/viewer-access` | GET | session | dashboard | `/api/internal` | `app/api/internal/dashboards/[dashboardId]/viewer-access/route.ts` |
 | `/api/internal/email-change-verifications` | POST | none | dashboard | `/api/internal` | `app/api/internal/email-change-verifications/route.ts` |
 | `/api/internal/embedded-data` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/embedded-data/route.ts` |
 | `/api/internal/embedded-data/{embeddedDataId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/embedded-data/[embeddedDataId]/route.ts` |
@@ -34,6 +42,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/feedback-datasets/{datasetId}/purge` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-datasets/[datasetId]/purge/route.ts` |
 | `/api/internal/feedback-records/{recordId}` | GET, DELETE | session | dashboard | `/api/internal` | `app/api/internal/feedback-records/[recordId]/route.ts` |
 | `/api/internal/feedback-records/contact-lookups` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-records/contact-lookups/route.ts` |
+| `/api/internal/feedback-records/search` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-records/search/route.ts` |
 | `/api/internal/feedback-sources` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-sources/route.ts` |
 | `/api/internal/feedback-sources/{feedbackSourceId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/feedback-sources/[feedbackSourceId]/route.ts` |
 | `/api/internal/feedback-sources/{feedbackSourceId}/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/feedback-sources/[feedbackSourceId]/imports/route.ts` |
@@ -48,6 +57,8 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/invites/{inviteId}/share-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/[inviteId]/share-links/route.ts` |
 | `/api/internal/invites/acceptances` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/acceptances/route.ts` |
 | `/api/internal/invites/batches` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/batches/route.ts` |
+| `/api/internal/knowledge-graphs/{knowledgeGraphId}/default` | POST | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graphs/[knowledgeGraphId]/default/route.ts` |
+| `/api/internal/knowledge-graphs/workspaces` | GET | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graphs/workspaces/route.ts` |
 | `/api/internal/languages` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/languages/route.ts` |
 | `/api/internal/languages/{languageId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/route.ts` |
 | `/api/internal/languages/{languageId}/surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/surveys/route.ts` |
@@ -64,6 +75,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/organizations` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/route.ts` |
 | `/api/internal/organizations/{organizationId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/checkout-sessions` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/checkout-sessions/route.ts` |
+| `/api/internal/organizations/{organizationId}/billing/extra-workspaces` | PUT | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/extra-workspaces/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/hobby-subscriptions` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/hobby-subscriptions/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/payment-issues` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/payment-issues/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/payment-method-waits` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/payment-method-waits/route.ts` |
@@ -76,9 +88,15 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/organizations/{organizationId}/billing/setup-checkout-upgrades` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/setup-checkout-upgrades/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/stripe-setups` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/stripe-setups/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/upgrade-charge-preview` | GET | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/upgrade-charge-preview/route.ts` |
-| `/api/internal/organizations/{organizationId}/email-logo` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/email-logo/route.ts` |
-| `/api/internal/organizations/{organizationId}/favicon` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/favicon/route.ts` |
-| `/api/internal/organizations/{organizationId}/test-emails` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/test-emails/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}` | GET, PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/copies/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/email-previews` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/email-previews/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/image-uploads` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/image-uploads/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/test-emails` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/test-emails/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/workspaces` | GET | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/workspaces/route.ts` |
+| `/api/internal/organizations/{organizationId}/branding` | PATCH | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/branding/route.ts` |
+| `/api/internal/organizations/{organizationId}/default-brand-kit` | PUT | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/default-brand-kit/route.ts` |
 | `/api/internal/password-reset-requests` | POST | none | dashboard | `/api/internal` | `app/api/internal/password-reset-requests/route.ts` |
 | `/api/internal/password-resets` | POST | none | dashboard | `/api/internal` | `app/api/internal/password-resets/route.ts` |
 | `/api/internal/quotas` | POST | session | dashboard | `/api/internal` | `app/api/internal/quotas/route.ts` |
@@ -100,8 +118,10 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/segments/{segmentId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/segments/[segmentId]/route.ts` |
 | `/api/internal/segments/{segmentId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/segments/[segmentId]/copies/route.ts` |
 | `/api/internal/signups` | POST | none | dashboard | `/api/internal` | `app/api/internal/signups/route.ts` |
+| `/api/internal/survey-invite-opens` | POST | none | dashboard | `/api/internal` | `app/api/internal/survey-invite-opens/route.ts` |
 | `/api/internal/survey-retention/{surveyId}` | GET | session | dashboard | `/api/internal` | `app/api/internal/survey-retention/[surveyId]/route.ts` |
 | `/api/internal/surveys/{surveyId}` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/route.ts` |
+| `/api/internal/surveys/{surveyId}/brand-kit` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/brand-kit/route.ts` |
 | `/api/internal/surveys/{surveyId}/content` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/content/route.ts` |
 | `/api/internal/surveys/{surveyId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/copies/route.ts` |
 | `/api/internal/surveys/{surveyId}/displays` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/displays/route.ts` |
@@ -120,10 +140,17 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/surveys/{surveyId}/single-use-settings` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/single-use-settings/route.ts` |
 | `/api/internal/surveys/{surveyId}/slug` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/slug/route.ts` |
 | `/api/internal/surveys/{surveyId}/summary/queries` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/summary/queries/route.ts` |
+| `/api/internal/surveys/{surveyId}/translations/preview` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/translations/preview/route.ts` |
 | `/api/internal/surveys/generate/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/generate/stream/route.ts` |
 | `/api/internal/surveys/import/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/import/stream/route.ts` |
 | `/api/internal/surveys/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/imports/route.ts` |
-| `/api/internal/tags` | POST | session | dashboard | `/api/internal` | `app/api/internal/tags/route.ts` |
+| `/api/internal/tags` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/tags/route.ts` |
+| `/api/internal/tags/{tagId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/tags/[tagId]/route.ts` |
+| `/api/internal/tags/{tagId}/merge` | POST | session | dashboard | `/api/internal` | `app/api/internal/tags/[tagId]/merge/route.ts` |
+| `/api/internal/taxonomy/drafts` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/route.ts` |
+| `/api/internal/taxonomy/drafts/{draftId}/apply` | POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/[draftId]/apply/route.ts` |
+| `/api/internal/taxonomy/drafts/{draftId}/discard` | POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/[draftId]/discard/route.ts` |
+| `/api/internal/taxonomy/drafts/{draftId}/resume` | POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/[draftId]/resume/route.ts` |
 | `/api/internal/teams` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/teams/route.ts` |
 | `/api/internal/teams/{teamId}` | GET, PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/teams/[teamId]/route.ts` |
 | `/api/internal/unsplash-photos` | GET | session | dashboard | `/api/internal` | `app/api/internal/unsplash-photos/route.ts` |
@@ -132,19 +159,26 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/users/me/deletion-requests` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/deletion-requests/route.ts` |
 | `/api/internal/users/me/notification-settings` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/users/me/notification-settings/route.ts` |
 | `/api/internal/users/me/password-resets` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/password-resets/route.ts` |
+| `/api/internal/users/me/two-factor/enrollment` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/two-factor/enrollment/route.ts` |
+| `/api/internal/users/me/two-factor/enrollment/confirmation` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/two-factor/enrollment/confirmation/route.ts` |
+| `/api/internal/users/me/two-factor/removal` | POST | session | dashboard | `/api/internal` | `app/api/internal/users/me/two-factor/removal/route.ts` |
 | `/api/internal/verification-emails` | POST | none | dashboard | `/api/internal` | `app/api/internal/verification-emails/route.ts` |
 | `/api/internal/webhooks` | POST | session | dashboard | `/api/internal` | `app/api/internal/webhooks/route.ts` |
 | `/api/internal/webhooks/{webhookId}` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/webhooks/[webhookId]/route.ts` |
 | `/api/internal/webhooks/{webhookId}/secret` | GET | session | dashboard | `/api/internal` | `app/api/internal/webhooks/[webhookId]/secret/route.ts` |
 | `/api/internal/webhooks/test-deliveries` | POST | session | dashboard | `/api/internal` | `app/api/internal/webhooks/test-deliveries/route.ts` |
+| `/api/internal/workflows/{workflowId}/email-previews` | POST | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/email-previews/route.ts` |
 | `/api/internal/workflows/{workflowId}/published-version` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/published-version/route.ts` |
 | `/api/internal/workflows/{workflowId}/runs/{runId}/definition` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/runs/[runId]/definition/route.ts` |
 | `/api/internal/workflows/{workflowId}/samples` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/samples/route.ts` |
 | `/api/internal/workflows/{workflowId}/steps/{stepId}/secret-headers/{headerName}` | PUT | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/steps/[stepId]/secret-headers/[headerName]/route.ts` |
 | `/api/internal/workflows/{workflowId}/test-responses` | GET | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/test-responses/route.ts` |
+| `/api/internal/workflows/{workflowId}/webhook-sample` | DELETE | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/webhook-sample/route.ts` |
 | `/api/internal/workspaces` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/workspaces/route.ts` |
 | `/api/internal/workspaces/{workspaceId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/route.ts` |
-| `/api/internal/workspaces/{workspaceId}/branding` | PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/branding/route.ts` |
+| `/api/internal/workspaces/{workspaceId}/brand-kits` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/brand-kits/route.ts` |
+| `/api/internal/workspaces/{workspaceId}/brand-kits/{brandKitId}/css` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/brand-kits/[brandKitId]/css/route.ts` |
+| `/api/internal/workspaces/{workspaceId}/default-brand-kit` | PUT | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/default-brand-kit/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/deletions` | POST | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/deletions/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/file-upload-limit` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/file-upload-limit/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/segment-filter-surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/segment-filter-surveys/route.ts` |
@@ -155,6 +189,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/surveys/{surveyId}/export` | POST | session | dashboard | `(internal)` group | `app/api/(internal)/surveys/[surveyId]/export/route.ts` |
 | `/api/traefik-auth/{...path}` | GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | custom | gateway | `(internal)` group | `app/api/(internal)/traefik-auth/[...path]/route.ts` |
 | `/api/unify-feedback/sources/csv/import` | POST | custom | dashboard | `(internal)` group | `app/api/(internal)/unify-feedback/sources/csv/import/route.ts` |
+| `/api/v1/hub/taxonomy-policy` | GET | custom | service | `(internal)` group | `app/api/(internal)/v1/hub/taxonomy-policy/route.ts` |
 | `/api/v3/feedbackRecords/token` | POST | session | dashboard | `/api/v3`, not in the public spec | `app/api/v3/feedbackRecords/token/route.ts` |
 | `/api/v3/gateway/token` | POST | session | dashboard | `/api/v3`, not in the public spec | `app/api/v3/gateway/token/route.ts` |
 | `/api/v3/surveys/templates` | POST | session | dashboard | `/api/v3`, not in the public spec | `app/api/v3/surveys/templates/route.ts` |

@@ -1,5 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
+import {
+  RESERVED_FIELD_CATALOG,
+  buildEmbeddedLookup,
+  projectClientReservedValues,
+} from "@formbricks/types/embedded-data-resolver";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TResponseData, type TResponseVariables } from "@formbricks/types/responses";
 import { type TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
@@ -302,6 +307,42 @@ describe("Survey Logic", () => {
       expect(evaluateLogic(mockSurvey, mockData, mockVariablesData, conditions, "default")).toBe(true);
     });
 
+    // The false branch of the same shape: the outer condition holds, so only the nested group decides.
+    test("a nested OR group with no condition true makes its AND parent false", () => {
+      const conditions: TConditionGroup = {
+        id: "group1",
+        connector: "and",
+        conditions: [
+          {
+            id: "condition1",
+            operator: "equals",
+            leftOperand: { type: "element", value: "q1" },
+            rightOperand: { type: "static", value: "test answer" },
+          },
+          {
+            id: "group2",
+            connector: "or",
+            conditions: [
+              {
+                id: "condition2",
+                operator: "equals",
+                leftOperand: { type: "element", value: "q2" },
+                rightOperand: { type: "static", value: "wrong" },
+              },
+              {
+                id: "condition3",
+                operator: "equals",
+                leftOperand: { type: "variable", value: "var1" },
+                rightOperand: { type: "static", value: "other value" },
+              },
+            ],
+          },
+        ],
+      };
+
+      expect(evaluateLogic(mockSurvey, mockData, mockVariablesData, conditions, "default")).toBe(false);
+    });
+
     test("evaluates false when any condition fails in AND group", () => {
       const conditions: TConditionGroup = {
         id: "group1",
@@ -499,6 +540,21 @@ describe("Survey Logic", () => {
 
       const result = performActions(mockSurvey, actions, mockData, mockVariablesData);
       expect(result.calculations.var2).toBe(50); // Original value preserved
+    });
+
+    test("keeps the value for an operator the schema doesn't know", () => {
+      const actions = [
+        {
+          id: "var2",
+          objective: "calculate",
+          variableId: "var2",
+          operator: "modulo",
+          value: { type: "static", value: 3 },
+        },
+      ] as unknown as TSurveyBlockLogicAction[];
+
+      const result = performActions(mockSurvey, actions, mockData, mockVariablesData);
+      expect(result.calculations.var2).toBe(50);
     });
 
     test("performs calculate action - assign", () => {
@@ -2162,6 +2218,86 @@ describe("computed fields resolve through the inlined EmbeddedData rows", () => 
             {}
           )
         ).toEqual({ [STORAGE_KEY]: "42" });
+      });
+    });
+
+    // ENG-7431: the one-step shape the API accepts for "set to a metadata value". It used to write nothing,
+    // so pages viewed stored 0 however many pages the visit had.
+    describe("a reserved (metadata) operand", () => {
+      const fromReserved = (operator: "assign" | "add", name: string): TSurveyBlockLogicAction => ({
+        id: "a1",
+        objective: "calculate",
+        variableId: STORAGE_KEY,
+        operator,
+        value: { type: "reserved", value: name },
+      });
+      const run = (
+        survey: TJsWorkspaceStateSurvey,
+        action: TSurveyBlockLogicAction,
+        calculations: TResponseVariables,
+        embeddedValues: TResponseData
+      ) => performActions(survey, [action], {}, calculations, { embeddedValues }).calculations;
+      // The map the survey builds at runtime, from the catalog: a name the catalog does not use reads
+      // as unset here, as it does for a respondent.
+      const lookup = (survey: TJsWorkspaceStateSurvey, meta: Record<string, unknown>) =>
+        buildEmbeddedLookup(
+          survey,
+          projectClientReservedValues(RESERVED_FIELD_CATALOG, {
+            surveyId: "survey_1",
+            language: null,
+            data: {},
+            variables: {},
+            ttc: {},
+            meta,
+          }),
+          {}
+        );
+
+      test("assign stores the pages a visit viewed", () => {
+        const survey = buildSurvey([], computedRow("number", 0));
+        expect(
+          run(survey, fromReserved("assign", "visitPagesViewed"), {}, lookup(survey, { visitPagesViewed: 6 }))
+        ).toEqual({ [STORAGE_KEY]: 6 });
+      });
+
+      test("add sums a numeric reserved field into a number field", () => {
+        expect(
+          run(
+            buildSurvey([], computedRow("number", 0)),
+            fromReserved("add", "visitPagesViewed"),
+            { [STORAGE_KEY]: 1 },
+            { visitPagesViewed: "4" }
+          )
+        ).toEqual({ [STORAGE_KEY]: 5 });
+      });
+
+      test("a text field keeps the text", () => {
+        const survey = buildSurvey([], computedRow("string", ""));
+        expect(
+          run(survey, fromReserved("assign", "pagePath"), {}, lookup(survey, { pagePath: "/pricing" }))
+        ).toEqual({ [STORAGE_KEY]: "/pricing" });
+      });
+
+      // `"https://…" + 1` would be NaN, which a response cannot store.
+      test("a number field ignores a text reserved field", () => {
+        const survey = buildSurvey([], computedRow("number", 3));
+        expect(
+          run(
+            survey,
+            fromReserved("add", "url"),
+            { [STORAGE_KEY]: 3 },
+            lookup(survey, { url: "https://example.com" })
+          )
+        ).toEqual({ [STORAGE_KEY]: 3 });
+      });
+
+      // A server-derived name (country, …) and a name the catalog does not use (a lowercased one) are
+      // not in the map: the field keeps its value rather than gaining a manufactured 0 or "".
+      test.each(["country", "visitpagesviewed"])("%s writes nothing", (name) => {
+        const survey = buildSurvey([], computedRow("number", 3));
+        expect(
+          run(survey, fromReserved("assign", name), {}, lookup(survey, { visitPagesViewed: 6 }))
+        ).toEqual({});
       });
     });
 

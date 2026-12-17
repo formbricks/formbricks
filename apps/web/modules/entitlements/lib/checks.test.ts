@@ -31,6 +31,7 @@ const baseContext: TOrganizationEntitlementsContext = {
   licenseActive: false,
   licenseStatus: "no-license",
   licenseFeatures: null,
+  licensePlan: null,
   stripeCustomerId: "cus_1",
   subscriptionStatus: null,
   usageCycleAnchor: null,
@@ -108,11 +109,57 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "rbac")).toBe(false);
   });
 
+  // ENG-7563: a failed refresh leaves the license in grace (`licenseActive` with its last verified
+  // features, status "unreachable"). Cloud keeps honouring paid entitlements through it, but still
+  // refuses what the license server actually refused and a license nobody could ever verify. The full
+  // status table is in cloud-license.test.ts; these prove the guard applies it.
+  test.each([
+    {
+      case: "unreachable in grace",
+      licenseActive: true,
+      licenseStatus: "unreachable" as const,
+      allowed: true,
+    },
+    {
+      case: "unreachable past grace",
+      licenseActive: false,
+      licenseStatus: "unreachable" as const,
+      allowed: false,
+    },
+    {
+      case: "answered expired in grace",
+      licenseActive: true,
+      licenseStatus: "expired" as const,
+      allowed: false,
+    },
+  ])("cloud license $case → $allowed", async ({ licenseActive, licenseStatus, allowed }) => {
+    mockGetContext.mockResolvedValue({
+      ...baseContext,
+      licenseActive,
+      licenseStatus,
+      licenseFeatures: { accessControl: true } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
+    });
+    expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "rbac")).toBe(allowed);
+  });
+
+  test("still applies the last verified license features while the license server is unreachable", async () => {
+    mockGetContext.mockResolvedValue({
+      ...baseContext,
+      licenseActive: true,
+      licenseStatus: "unreachable",
+      licenseFeatures: { accessControl: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
+    });
+    expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "rbac")).toBe(false);
+  });
+
   test("returns true when license active and mapped feature enabled", async () => {
     mockGetContext.mockResolvedValue({
       ...baseContext,
       licenseStatus: "active",
       licenseFeatures: { accessControl: true } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "rbac")).toBe(true);
   });
@@ -122,6 +169,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       ...baseContext,
       licenseStatus: "active",
       licenseFeatures: { accessControl: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "rbac")).toBe(false);
   });
@@ -132,6 +180,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["ai-smart-tools"],
       licenseStatus: "active",
       licenseFeatures: { aiSmartTools: true } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "ai-smart-tools")).toBe(true);
   });
@@ -142,6 +191,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["ai-smart-tools"],
       licenseStatus: "active",
       licenseFeatures: { aiSmartTools: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "ai-smart-tools")).toBe(false);
   });
@@ -152,6 +202,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["workflows"],
       licenseStatus: "active",
       licenseFeatures: { workflows: true } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "workflows")).toBe(true);
   });
@@ -162,6 +213,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["workflows"],
       licenseStatus: "active",
       licenseFeatures: { workflows: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "workflows")).toBe(false);
   });
@@ -172,6 +224,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       features: ["data-retention"],
       licenseStatus: "active",
       licenseFeatures: { dataRetention: false } as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "data-retention")).toBe(false);
   });
@@ -183,6 +236,7 @@ describe("hasOrganizationEntitlementWithLicenseGuard", () => {
       licenseStatus: "active",
       subscriptionStatus: "active",
       licenseFeatures: {} as TOrganizationEntitlementsContext["licenseFeatures"],
+      licensePlan: null,
     });
     expect(await hasOrganizationEntitlementWithLicenseGuard("org1", "custom-redirect-url")).toBe(true);
   });

@@ -16,10 +16,11 @@ import { STYLE_DEFAULTS } from "@/lib/styling/constants";
  * A creative's look (ENG-3998, ENG-3580, ENG-3865): computed here, on the server for the environment
  * payload and in the editor for the live preview, and only applied by `@formbricks/creatives`' `render`.
  *
- * - Defaults come from the workspace Look & Feel, never from the linked survey's own styling: a feedback
- *   button looks like the survey's Next button, a banner like the survey card with the survey button
- *   inside. A token the workspace never set falls back to `STYLE_DEFAULTS`, which is also what the Look &
- *   Feel page shows for it and what the survey renderer's CSS defaults are.
+ * - Defaults come from a brand kit (ENG-7665): the kit of the survey the Destination opens, else (a link or
+ *   no Destination) the Workspace default kit. Never from the survey's own styling, and read live: no kit
+ *   is stored on the creative. A feedback button looks like the survey's Next button, a banner like the
+ *   survey card with the survey button inside. A token the kit never set falls back to `STYLE_DEFAULTS`,
+ *   which is also what the kit's theme editor shows for it and what the survey renderer's CSS defaults are.
  * - Dark follows the survey's dark palette (`resolveDarkColors`): explicit dark values, then the brand
  *   colours kept as typed, then values derived from the brand.
  * - "Add custom styles" (`theme.customStyles`) overrides the workspace value field by field. A colour is
@@ -35,7 +36,7 @@ import { STYLE_DEFAULTS } from "@/lib/styling/constants";
  */
 export const CREATIVE_CSS_SCOPE = "survey" as const satisfies TCustomCssScope;
 
-/** The workspace's Look & Feel as stored (`Workspace.styling`); only the survey theme tokens are read. */
+/** A brand kit's theme as stored (`BrandKit.styling`); only the survey theme tokens are read. */
 export type TWorkspaceStylingInput = TBaseStyling & { allowStyleOverwrite?: boolean | null };
 
 /** A creative's type and custom styles: a stored creative, or the editor's unsaved form. */
@@ -230,7 +231,7 @@ export const getAppliedCustomCssSource = (
 };
 
 /**
- * Everything `render` needs to draw a creative. `workspaceStyling` is the workspace's stored Look & Feel;
+ * Everything `render` needs to draw a creative. `workspaceStyling` is the theme of the kit it starts from;
  * `customCss` is the creative's CSS as the processor compiled it (server only; the editor preview
  * compiles it through the custom CSS validation endpoint).
  */

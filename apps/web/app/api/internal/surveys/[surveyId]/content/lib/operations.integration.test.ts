@@ -1,11 +1,16 @@
 import { createId } from "@paralleldrive/cuid2";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { TBaseFilters } from "@formbricks/types/segment";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { exportSurveyOperation } from "@/app/api/internal/surveys/[surveyId]/export/lib/operations";
 import { streamSurveyImport } from "@/app/api/internal/surveys/import/lib/operations";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
+import { editExcelExport, rowOf } from "@/modules/survey/excel-export/__fixtures__/edit-sheet";
 import { openSurveyImportUploadInProcess } from "@/modules/survey/import/core/__fixtures__/in-process-upload";
 import type { TSurveyImportMatch } from "@/modules/survey/import/types";
 import { updateSurveyContent } from "./operations";
@@ -67,11 +72,16 @@ vi.mock("@/lingodotdev/server", async () => {
     key
       .split(".")
       .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], enUS);
+  /** The en-US message under `key`, or the key itself when there is none. */
+  const messageAt = (key: string): string => {
+    const message = lookup(key);
+    return typeof message === "string" ? message : key;
+  };
   return {
     getTranslate:
       async () =>
       (key: string, options: Record<string, unknown> = {}) =>
-        String(lookup(key) ?? key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
+        messageAt(key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
           name in options ? String(options[name]) : match
         ),
   };
@@ -85,14 +95,14 @@ const owner = () => sessionOf(fixture.users.owner);
 
 const choice = (id: string, label: string) => ({ id, label: { default: label } });
 
-const BLOCKS = [
+const BLOCKS: TSurveyBlock[] = [
   {
     id: createId(),
     name: "Block 1",
     elements: [
       {
         id: "color",
-        type: "multipleChoiceSingle",
+        type: TSurveyElementTypeEnum.MultipleChoiceSingle,
         headline: { default: "Which color?" },
         required: true,
         shuffleOption: "none",
@@ -100,7 +110,7 @@ const BLOCKS = [
       },
       {
         id: "feedback",
-        type: "openText",
+        type: TSurveyElementTypeEnum.OpenText,
         headline: { default: "Anything else?" },
         required: false,
         inputType: "text",
@@ -134,7 +144,7 @@ const seedSurvey = async ({
       ownerId: fixture.users.owner,
       blocks: BLOCKS,
       endings: [{ id: createId(), type: "endScreen", headline: { default: "Thanks!" } }],
-      styling: { allowStyleOverwrite: true, brandColor: { light: "#ff0000" } },
+      styling: { overwriteThemeStyling: true, brandColor: { light: "#ff0000" } },
       metadata: { title: { default: "Share title" } },
       ...(triggerIds.length > 0
         ? { triggers: { create: triggerIds.map((actionClassId) => ({ actionClassId })) } }
@@ -241,7 +251,7 @@ const editSurvey = (surveyId: string, data: { name?: string; status?: "inProgres
   prisma.survey.update({ where: { id: surveyId }, data, select: { updatedAt: true } });
 
 const headlineOf = (survey: { blocks: unknown }) =>
-  ((survey.blocks as typeof BLOCKS)[0].elements[0].headline as Record<string, string>).default;
+  (survey.blocks as typeof BLOCKS)[0].elements[0].headline.default;
 
 /** The exported file with its first question reworded. */
 const reworded = (file: TFile, headline = "Which colour do you like?") =>
@@ -435,6 +445,57 @@ describe("an Excel export, matched with the survey it names (ENG-6809)", () => {
     const answer = await importSheet(await exportSheet(surveyId));
 
     expect(answer).toMatchObject({ status: 200, kind: "excel_export", match: { surveyId } });
+  });
+
+  // The journey New survey › Import exists for: a reviewer edits the downloaded sheet, adds a question,
+  // and the Update writes both into the survey it was exported from, without creating another.
+  test("an edited sheet updates the survey it came from with its edited text and an added question", async () => {
+    const surveyId = await seedSurvey({ status: "draft" });
+    const surveysBefore = await prisma.survey.count({ where: { workspaceId: fixture.workspaceId } });
+    // Key, question ID, type, then the text: the export's columns for a survey in one language.
+    const TEXT = 3;
+    const edited = editExcelExport(await exportSheet(surveyId), (rows) => {
+      const feedback = rowOf(rows, "element.feedback.headline");
+      rows[feedback][TEXT] = "Anything else to add?";
+      const added = rows[0].map(() => "");
+      added[1] = "anything_more";
+      added[2] = "Free text";
+      added[TEXT] = "Anything more?";
+      return [...rows.slice(0, feedback + 1), added, ...rows.slice(feedback + 1)];
+    });
+
+    const response = await streamSurveyImport({
+      req: new Request("http://localhost/api/internal/surveys/import/stream", { method: "POST" }),
+      authentication: owner(),
+      workspaceId: fixture.workspaceId,
+      file: new File([new Uint8Array(edited)], "Onboarding.xlsx"),
+      requestId: "req_preview",
+      instance: "/api/internal/surveys/import/stream",
+    });
+    expect(response.status).toBe(200);
+    const done = (await response.text())
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .find((event) => event.type === "done") as TPreviewDone | undefined;
+    expect(done?.match).toMatchObject({ surveyId });
+
+    const updated = await update(surveyId, done!, { updatedAt: done!.match!.exportedUpdatedAt });
+
+    expect(updated.status).toBe(200);
+    const after = await storedSurvey(surveyId);
+    const elements = (
+      after.blocks as { elements: { id: string; type: string; headline: unknown }[] }[]
+    ).flatMap((block) => block.elements);
+    expect(elements.map(({ id, type }) => ({ id, type }))).toEqual([
+      { id: "color", type: "multipleChoiceSingle" },
+      { id: "feedback", type: "openText" },
+      { id: "anything_more", type: "openText" },
+    ]);
+    expect(elements[1].headline).toEqual({ default: "Anything else to add?" });
+    expect(elements[2].headline).toEqual({ default: "Anything more?" });
+    expect(after.name).toBe("Onboarding");
+    expect(await prisma.survey.count({ where: { workspaceId: fixture.workspaceId } })).toBe(surveysBefore);
   });
 
   test("answers an export of a survey the user may not update as one of a survey that never existed", async () => {
@@ -927,6 +988,143 @@ describe("what an Update removes", () => {
       expect.objectContaining({ id: endingId, type: "endScreen" }),
     ]);
   });
+});
+
+describe("an app survey targeted with a saved segment (ENG-7746)", () => {
+  const TIER = "tier";
+  const tierIs = (value: string): TBaseFilters => [
+    {
+      id: createId(),
+      connector: null,
+      resource: {
+        id: createId(),
+        root: { type: "attribute", contactAttributeKey: TIER },
+        value,
+        qualifier: { operator: "equals" },
+      },
+    },
+  ];
+
+  /** A paused app survey on a shared segment of the workspace's directory. */
+  const seedOnSavedSegment = async () => {
+    const surveyId = await seedSurvey({ status: "paused", type: "app", triggerIds: [checkoutId] });
+    const { contactDirectoryId } = await prisma.workspace.findUniqueOrThrow({
+      where: { id: fixture.workspaceId },
+      select: { contactDirectoryId: true },
+    });
+    if (!contactDirectoryId) throw new Error("The fixture's workspace has no contact directory");
+    await prisma.contactAttributeKey.upsert({
+      where: { directoryId_key: { directoryId: contactDirectoryId, key: TIER } },
+      create: { key: TIER, name: "Tier", workspaceId: fixture.workspaceId, directoryId: contactDirectoryId },
+      update: {},
+    });
+    const segment = await prisma.segment.create({
+      data: {
+        title: `Customers ${createId()}`,
+        isPrivate: false,
+        filters: tierIs("vip@example.com"),
+        workspaceId: fixture.workspaceId,
+        directoryId: contactDirectoryId,
+      },
+      select: { id: true, title: true, filters: true },
+    });
+    await prisma.survey.update({ where: { id: surveyId }, data: { segmentId: segment.id } });
+    return { surveyId, segment };
+  };
+
+  const segmentOf = (surveyId: string) =>
+    prisma.survey.findUniqueOrThrow({
+      where: { id: surveyId },
+      select: { segment: { select: { id: true, isPrivate: true, filters: true } } },
+    });
+
+  test("its exported file updates the content and keeps the survey on the saved segment", async () => {
+    const { surveyId, segment } = await seedOnSavedSegment();
+    const done = await preview(reworded(await exportFile(surveyId)));
+
+    expect(done.match?.issues).toEqual([]);
+    expect(done.match?.updateRefusal).toEqual([]);
+    const response = await update(surveyId, done, { updatedAt: done.match!.exportedUpdatedAt });
+
+    expect(response.status).toBe(200);
+    expect(headlineOf(await storedSurvey(surveyId))).toBe("Which colour do you like?");
+    expect((await segmentOf(surveyId)).segment).toEqual({
+      id: segment.id,
+      isPrivate: false,
+      filters: segment.filters,
+    });
+  });
+
+  test("a file with other filters moves it to its own segment, which the preview warns about first", async () => {
+    const { surveyId, segment } = await seedOnSavedSegment();
+    const edited = editFile(await exportFile(surveyId), (survey) => {
+      survey.targeting = { filters: tierIs("someone-else@example.com") };
+    });
+    const done = await preview(edited);
+
+    expect(done.match?.issues).toEqual([
+      { code: "targeting_detached", severity: "warning", params: { segment: segment.title } },
+    ]);
+    expect((await update(surveyId, done, { updatedAt: done.match!.exportedUpdatedAt })).status).toBe(200);
+
+    const after = (await segmentOf(surveyId)).segment;
+    expect(after?.id).not.toBe(segment.id);
+    expect(after?.isPrivate).toBe(true);
+    expect(after?.filters).toMatchObject([{ resource: { value: "someone-else@example.com" } }]);
+    // The saved segment itself is never edited.
+    expect(
+      await prisma.segment.findUniqueOrThrow({ where: { id: segment.id }, select: { filters: true } })
+    ).toEqual({ filters: segment.filters });
+  });
+
+  test("an Update rewriting its own filters waits for a directory save without deadlocking it", async () => {
+    // The survey on a private segment of its own, so the file's other filters rewrite that segment.
+    const { surveyId, segment } = await seedOnSavedSegment();
+    const own = await prisma.segment.create({
+      data: {
+        title: surveyId,
+        isPrivate: true,
+        filters: segment.filters,
+        workspaceId: fixture.workspaceId,
+      },
+      select: { id: true },
+    });
+    await prisma.survey.update({ where: { id: surveyId }, data: { segmentId: own.id } });
+    const done = await preview(
+      editFile(await exportFile(surveyId), (survey) => {
+        survey.targeting = { filters: tierIs("someone-else@example.com") };
+      })
+    );
+    const { contactDirectoryId } = await prisma.workspace.findUniqueOrThrow({
+      where: { id: fixture.workspaceId },
+      select: { contactDirectoryId: true },
+    });
+
+    // A directory save (an unlink) locks the directory, then pauses its surveys. Taken while the Update
+    // waits for the directory, the survey's row is free: the Update locks the directory before the survey.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let pending: Promise<Response> | undefined;
+    const save = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "ContactDirectory" WHERE "id" = ${contactDirectoryId} FOR UPDATE`;
+        pending = update(surveyId, done, { updatedAt: done.match!.exportedUpdatedAt });
+        await waitForBlockOn(tx);
+        await tx.$queryRaw`SELECT 1 FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
+        release();
+      },
+      { timeout: 20_000, maxWait: 20_000 }
+    );
+
+    await expect(save).resolves.toBeUndefined();
+    await held;
+    expect((await pending!).status).toBe(200);
+    expect((await segmentOf(surveyId)).segment?.filters).toMatchObject([
+      { resource: { value: "someone-else@example.com" } },
+    ]);
+  }, 60_000);
 });
 
 describe("a failure in the work after an Update commits", () => {

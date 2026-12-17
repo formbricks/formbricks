@@ -11,6 +11,7 @@ import {
   hasWorkflowSaveFailedAtom,
   hydrateWorkflowEditorAtom,
   isWorkflowDirtyAtom,
+  setWorkflowAtom,
   setWorkflowNameAtom,
   workflowNameAtom,
   workflowSaveErrorAtom,
@@ -54,6 +55,15 @@ vi.mock("@/modules/ee/workflows/lib/api-client", () => ({
   archiveWorkflow: (...args: unknown[]) => archiveWorkflow(...args),
   unarchiveWorkflow: (...args: unknown[]) => unarchiveWorkflow(...args),
 }));
+
+// The real window is 2 s. The autosave tests wait it out many times, on real timers, so they run
+// with a shorter one: every wait below is derived from it, so the order of events is unchanged.
+const { AUTOSAVE_DELAY_MS } = vi.hoisted(() => ({ AUTOSAVE_DELAY_MS: 250 }));
+// Keystrokes spaced well inside one window, and a settle past two: long enough for a timer that
+// should have been cancelled to fire.
+const KEYSTROKE_GAP_MS = AUTOSAVE_DELAY_MS / 5;
+const SETTLE_PAST_WINDOW_MS = AUTOSAVE_DELAY_MS * 2;
+vi.mock("@/modules/ee/workflows/lib/constants", () => ({ WORKFLOW_AUTOSAVE_DELAY_MS: AUTOSAVE_DELAY_MS }));
 
 vi.mock("@/modules/ee/workflows/lib/definition-to-flow", () => ({
   workflowDefinitionToFlowNodes: () => [],
@@ -257,6 +267,126 @@ describe("save", () => {
     });
   });
 
+  test("sends the definition only over the version it read, and each save's own version to the next", async () => {
+    getWorkflow.mockResolvedValue({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:00.000Z" });
+    updateWorkflow
+      .mockResolvedValueOnce({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:01.000Z" })
+      .mockResolvedValueOnce({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:02.000Z" });
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+    await act(async () => {
+      store.set(setWorkflowNameAtom, "Renamed");
+    });
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    // The second save carries what the first one answered, so the editor never conflicts with itself.
+    expect(updateWorkflow.mock.calls.map(([, patch]) => (patch as { updatedAt?: string }).updatedAt)).toEqual(
+      ["2026-12-09T10:00:00.000Z", "2026-12-09T10:00:01.000Z"]
+    );
+    expect(store.get(workflowSaveErrorAtom)).toBeNull();
+  });
+
+  test("a refresh that brings another editor's definition leaves the precondition on the version this draft was read at", async () => {
+    getWorkflow.mockResolvedValue({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:00.000Z" });
+    updateWorkflow.mockResolvedValue(apiWorkflow);
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    // Another editor saved a different definition, then a webhook regeneration reread the workflow
+    // (use-workflow-webhook): the snapshot moves on, the draft here still holds the old definition.
+    await act(async () => {
+      store.set(setWorkflowAtom, {
+        ...apiWorkflow,
+        updatedAt: "2026-12-09T10:00:05.000Z",
+        definition: { ...apiWorkflow.definition, nodes: [{ id: "their-step" }] },
+      } as unknown as TWorkflowResource);
+    });
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    // The save is refused as changed elsewhere instead of writing over the other editor's steps.
+    expect(updateWorkflow).toHaveBeenCalledWith(
+      "wf-api",
+      expect.objectContaining({ updatedAt: "2026-12-09T10:00:00.000Z" })
+    );
+  });
+
+  test("a refresh that only moved the workflow's metadata takes its version, so the next save doesn't conflict", async () => {
+    getWorkflow.mockResolvedValue({ ...apiWorkflow, updatedAt: "2026-12-09T10:00:00.000Z" });
+    updateWorkflow.mockResolvedValue(apiWorkflow);
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    // A webhook regeneration moves `updatedAt` and leaves the definition as it was.
+    await act(async () => {
+      store.set(setWorkflowAtom, {
+        ...apiWorkflow,
+        updatedAt: "2026-12-09T10:00:05.000Z",
+        definition: structuredClone(apiWorkflow.definition),
+      });
+    });
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    expect(updateWorkflow).toHaveBeenCalledWith(
+      "wf-api",
+      expect.objectContaining({ updatedAt: "2026-12-09T10:00:05.000Z" })
+    );
+  });
+
+  test("sends a name change on an enabled workflow without a precondition", async () => {
+    getWorkflow.mockResolvedValue({
+      ...apiWorkflow,
+      status: "enabled",
+      updatedAt: "2026-12-09T10:00:00.000Z",
+    });
+    updateWorkflow.mockResolvedValue({ ...apiWorkflow, status: "enabled" });
+
+    const { result } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+
+    // A secret header Replace moves `updatedAt` without touching the definition; a rename must not 409.
+    expect(updateWorkflow).toHaveBeenCalledWith("wf-api", { name: "From API", description: "Desc" });
+  });
+
+  test("says the workflow changed elsewhere when the save is refused as stale", async () => {
+    getWorkflow.mockResolvedValue(apiWorkflow);
+    updateWorkflow.mockRejectedValue(
+      new V3ApiError({ status: 409, detail: "The workflow was modified since it was last read." })
+    );
+
+    const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
+    await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
+
+    await act(async () => {
+      await result.current.save({ silent: true });
+    });
+    // The header pill quotes this, and the stale draft is not re-sent by itself.
+    expect(store.get(workflowSaveErrorAtom)).toEqual(
+      expect.objectContaining({ kind: "rejected", detail: "workspace.workflows.changed_elsewhere" })
+    );
+
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(toastError).toHaveBeenCalledWith("workspace.workflows.changed_elsewhere");
+  });
+
   test("does not flag a failed state for a draft that never left the client", async () => {
     getWorkflow.mockResolvedValue({ ...apiWorkflow, name: "  " });
 
@@ -356,22 +486,29 @@ describe("autosave", () => {
     const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
     await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
 
-    // Keystrokes spaced under the debounce window: each one must restart the timer rather than
-    // queue its own PATCH.
-    for (const name of ["N", "Na", "Nam", "Name"]) {
-      act(() => {
-        store.set(setWorkflowNameAtom, name);
-      });
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    expect(updateWorkflow).not.toHaveBeenCalled();
+    // A fake clock from here on: a runner pausing between keystrokes must not let a window elapse.
+    vi.useFakeTimers();
+    try {
+      // Keystrokes spaced under the debounce window: each one must restart the timer rather than
+      // queue its own PATCH.
+      for (const name of ["N", "Na", "Nam", "Name"]) {
+        act(() => {
+          store.set(setWorkflowNameAtom, name);
+        });
+        await act(() => vi.advanceTimersByTimeAsync(KEYSTROKE_GAP_MS));
+      }
+      expect(updateWorkflow).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(updateWorkflow).toHaveBeenCalledTimes(1), { timeout: 4000 });
-    // The first PATCH carries "Name" either way — save() reads the store, not the timer's closure —
-    // so settle past a full debounce window: an uncancelled timer would land its own call here.
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-    expect(updateWorkflow).toHaveBeenCalledTimes(1);
-    expect(updateWorkflow).toHaveBeenCalledWith("wf-api", expect.objectContaining({ name: "Name" }));
+      await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS));
+      expect(updateWorkflow).toHaveBeenCalledTimes(1);
+      // The first PATCH carries "Name" either way — save() reads the store, not the timer's closure —
+      // so settle past a full debounce window: an uncancelled timer would land its own call here.
+      await act(() => vi.advanceTimersByTimeAsync(SETTLE_PAST_WINDOW_MS));
+      expect(updateWorkflow).toHaveBeenCalledTimes(1);
+      expect(updateWorkflow).toHaveBeenCalledWith("wf-api", expect.objectContaining({ name: "Name" }));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("does not autosave for read-only viewers", async () => {
@@ -384,7 +521,7 @@ describe("autosave", () => {
       store.set(setWorkflowNameAtom, "Renamed");
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_PAST_WINDOW_MS));
     expect(updateWorkflow).not.toHaveBeenCalled();
   });
 
@@ -406,7 +543,7 @@ describe("autosave", () => {
       // The parsed payload differs structurally from the editor state (schemaVersion default),
       // but the saved snapshot must be the editor state itself — clean, no repeat saves.
       await waitFor(() => expect(result.current.isDirty).toBe(false));
-      await new Promise((resolve) => setTimeout(resolve, 2600));
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_PAST_WINDOW_MS));
       expect(updateWorkflow).toHaveBeenCalledTimes(1);
     }
   );
@@ -424,7 +561,7 @@ describe("autosave", () => {
     await waitFor(() => expect(updateWorkflow).toHaveBeenCalledTimes(1), { timeout: 4000 });
 
     // The same draft is not retried on the next debounce window (no PATCH/toast loop)…
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_PAST_WINDOW_MS));
     expect(updateWorkflow).toHaveBeenCalledTimes(1);
 
     // …but a further edit produces a fresh attempt.
@@ -448,7 +585,7 @@ describe("autosave", () => {
     await waitFor(() => expect(store.get(workflowSaveErrorAtom)?.kind).toBe("unreachable"));
 
     // The guard holds the identical draft back while nothing has changed…
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_PAST_WINDOW_MS));
     expect(updateWorkflow).toHaveBeenCalledTimes(1);
 
     // …until the browser reports it is back online, which clears the guard and re-arms the debounce
@@ -480,7 +617,7 @@ describe("autosave", () => {
     act(() => {
       window.dispatchEvent(new Event("online"));
     });
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_PAST_WINDOW_MS));
     expect(updateWorkflow).toHaveBeenCalledTimes(1);
     expect(store.get(workflowSaveErrorAtom)?.detail).toBe("Definition is invalid.");
   });

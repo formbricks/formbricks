@@ -71,6 +71,18 @@ const cancelScheduledSurvey = (actionName: string): boolean => {
 // Page URL Event Handlers
 let arePageUrlEventListenersAdded = false;
 let isHistoryPatched = false;
+// The href the page-view actions were last evaluated for, so a repeat signal for the same navigation
+// (the `load` event, a `replaceState` that keeps the URL, `registerRouteChange()` after the history
+// patch already fired) does not evaluate them, roll display percentages or push to the dataLayer again.
+let lastCheckedHref: string | null = null;
+// The action classes that check used. A workspace refresh installs a new list, so a route change on the
+// same URL evaluates again with the refreshed actions.
+let lastCheckedActionClasses: TWorkspaceStateActionClass[] | null = null;
+
+/** Forgets the evaluated href, so the next page check evaluates: on setup and when the visitor changes. */
+export const resetPageUrlCheck = (): void => {
+  lastCheckedHref = null;
+};
 export const setIsHistoryPatched = (value: boolean): void => {
   isHistoryPatched = value;
 };
@@ -166,6 +178,9 @@ export const checkPageUrl = async (): Promise<Result<void, unknown>> => {
   const actionClasses = getActionClasses();
   if (!actionClasses) return { ok: true, data: undefined };
 
+  lastCheckedHref = window.location.href;
+  lastCheckedActionClasses = actionClasses;
+
   const noCodePageViewActionClasses = actionClasses.filter(
     (action) => action.type === "noCode" && action.noCodeConfig?.type === "pageView"
   );
@@ -188,8 +203,28 @@ export const checkPageUrl = async (): Promise<Result<void, unknown>> => {
   return { ok: true, data: undefined };
 };
 
-const checkPageUrlWrapper = (): void => {
-  void checkPageUrl();
+/**
+ * `checkPageUrl` for a route change: page-view and time-on-page actions are skipped when the href and the
+ * workspace's action classes are the ones they were last evaluated with. Creatives are still reconciled,
+ * as on every route change before.
+ */
+export const checkPageUrlOnRouteChange = async (): Promise<Result<void, unknown>> => {
+  if (window.location.href !== lastCheckedHref || getActionClasses() !== lastCheckedActionClasses) {
+    return checkPageUrl();
+  }
+  reconcileCreatives();
+  return { ok: true, data: undefined };
+};
+
+/**
+ * Runs `checkPageUrlOnRouteChange` after the current tick, so the history events of one navigation (a
+ * router's `pushState` then `replaceState`, `popstate` then `hashchange`) all see the URL they leave
+ * behind, and the href check lets only the first of them evaluate.
+ */
+export const schedulePageUrlCheck = (): void => {
+  setTimeout(() => {
+    void checkPageUrlOnRouteChange();
+  });
 };
 
 export const addPageUrlEventListeners = (): void => {
@@ -219,7 +254,7 @@ export const addPageUrlEventListeners = (): void => {
   }
 
   events.forEach((event) => {
-    window.addEventListener(event, checkPageUrlWrapper);
+    window.addEventListener(event, schedulePageUrlCheck);
   });
   arePageUrlEventListenersAdded = true;
 };
@@ -227,7 +262,7 @@ export const addPageUrlEventListeners = (): void => {
 export const removePageUrlEventListeners = (): void => {
   if (typeof window === "undefined" || !arePageUrlEventListenersAdded) return;
   events.forEach((event) => {
-    window.removeEventListener(event, checkPageUrlWrapper);
+    window.removeEventListener(event, schedulePageUrlCheck);
   });
   arePageUrlEventListenersAdded = false;
 };
@@ -319,9 +354,17 @@ export const removeExitIntentListener = (): void => {
 // Scroll Depth Handlers
 let scrollDepthListenerAdded = false;
 let scrollDepthTriggered = false;
+let isScrollDepthCheckScheduled = false;
 
 const checkScrollDepth = async (): Promise<void> => {
   const queue = CommandQueue.getInstance();
+
+  // Decide from the config before touching layout: reading `scrollHeight` forces a reflow when the host
+  // page has pending style changes, and a workspace without a scroll-depth action has no use for it.
+  const scrollActionClasses = getActionClasses()?.filter(
+    (action) => action.type === "noCode" && action.noCodeConfig?.type === "fiftyPercentScroll"
+  );
+  if (!scrollActionClasses?.length) return;
 
   const scrollPosition = window.scrollY;
   const windowSize = window.innerHeight;
@@ -334,14 +377,7 @@ const checkScrollDepth = async (): Promise<void> => {
   if (!scrollDepthTriggered && scrollPosition / (bodyHeight - windowSize) >= 0.5) {
     scrollDepthTriggered = true;
 
-    const actionClasses = getActionClasses();
-    if (!actionClasses) return;
-
-    const noCodefiftyPercentScrollActionClasses = actionClasses.filter(
-      (action) => action.type === "noCode" && action.noCodeConfig?.type === "fiftyPercentScroll"
-    );
-
-    for (const event of noCodefiftyPercentScrollActionClasses) {
+    for (const event of scrollActionClasses) {
       const urlFilters = event.noCodeConfig?.urlFilters ?? [];
       const connector = event.noCodeConfig?.urlFiltersConnector ?? "or";
       const isValidUrl = handleUrlFilters(urlFilters, connector);
@@ -353,18 +389,26 @@ const checkScrollDepth = async (): Promise<void> => {
   }
 };
 
+// Checks at most once per animation frame, however many scroll events the frame saw.
 const checkScrollDepthWrapper = (): void => {
-  void checkScrollDepth();
+  if (isScrollDepthCheckScheduled) return;
+  isScrollDepthCheckScheduled = true;
+  window.requestAnimationFrame(() => {
+    isScrollDepthCheckScheduled = false;
+    void checkScrollDepth();
+  });
+};
+
+const addScrollListener = (): void => {
+  window.addEventListener("scroll", checkScrollDepthWrapper, { passive: true });
 };
 
 export const addScrollDepthListener = (): void => {
   if (typeof window !== "undefined" && !scrollDepthListenerAdded) {
     if (document.readyState === "complete") {
-      window.addEventListener("scroll", checkScrollDepthWrapper as EventListener);
+      addScrollListener();
     } else {
-      window.addEventListener("load", () => {
-        window.addEventListener("scroll", checkScrollDepthWrapper as EventListener);
-      });
+      window.addEventListener("load", addScrollListener);
     }
     scrollDepthListenerAdded = true;
   }
@@ -372,7 +416,7 @@ export const addScrollDepthListener = (): void => {
 
 export const removeScrollDepthListener = (): void => {
   if (scrollDepthListenerAdded) {
-    window.removeEventListener("scroll", checkScrollDepthWrapper as EventListener);
+    window.removeEventListener("scroll", checkScrollDepthWrapper);
     scrollDepthListenerAdded = false;
   }
 };

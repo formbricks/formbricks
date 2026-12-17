@@ -10,13 +10,15 @@ import { TUser, TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { timeSince } from "@/lib/time";
 import { getContactIdentifier } from "@/lib/utils/contact";
+import { ContactNotAvailable } from "@/modules/analysis/components/contact-not-available";
 import { OutcomeBadge } from "@/modules/analysis/response-outcome/components/outcome-badge";
 import { ResponseOutcomeButton } from "@/modules/analysis/response-outcome/components/response-outcome-button";
 import type { TOutcomeActions } from "@/modules/analysis/response-outcome/lib/outcome";
+import { getSurveyBadgeStatus } from "@/modules/survey/lib/status-change";
 import { PersonAvatar } from "@/modules/ui/components/avatars";
 import { Button } from "@/modules/ui/components/button";
 import { IdBadge } from "@/modules/ui/components/id-badge";
-import { SurveyStatusIndicator } from "@/modules/ui/components/survey-status-indicator";
+import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { isSubmissionTimeMoreThan5Minutes } from "../util";
 
@@ -63,6 +65,14 @@ export const SingleResponseCardHeader = ({
         <h3 className="ml-4 pb-1 font-semibold text-slate-600">{t("common.anonymous")}</h3>
       </div>
     );
+  } else if (response.contact?.unavailable) {
+    contactHeader = (
+      <div className="flex items-center gap-x-2">
+        <PersonAvatar personId={contactId} />
+        <h3 className="ph-no-capture ml-4 pb-1 font-semibold text-slate-600">{displayIdentifier}</h3>
+        <ContactNotAvailable />
+      </div>
+    );
   } else if (user) {
     contactHeader = (
       <Link className="flex items-center gap-x-2" href={`${workspaceBasePath}/contacts/${contactId}`}>
@@ -88,20 +98,19 @@ export const SingleResponseCardHeader = ({
           {pageType === "response" && (
             <>
               {contactHeader}
-              {response.contact?.userId && <IdBadge id={response.contact.userId} />}
+              {response.contact?.userId && !response.contact.unavailable && (
+                <IdBadge id={response.contact.userId} />
+              )}
               <OutcomeBadge outcome={response.outcome} />
             </>
           )}
 
           {pageType === "people" && (
-            <div className="flex items-center justify-center gap-x-2 rounded-full bg-slate-100 p-1 px-2 text-sm text-slate-600">
-              <SurveyStatusIndicator
-                status={survey.status}
-                isScheduled={survey.status === "paused" && survey.publishOn !== null}
-              />
+            <div className="flex items-center gap-x-2 text-sm text-slate-600">
               <Link className="hover:underline" href={`${workspaceBasePath}/surveys/${survey.id}/summary`}>
                 {survey.name}
               </Link>
+              <StatusBadge status={getSurveyBadgeStatus(survey)} />
             </div>
           )}
         </div>
@@ -122,13 +131,22 @@ export const SingleResponseCardHeader = ({
           {user &&
             !isReadOnly &&
             (canResponseBeDeleted ? (
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setDeleteDialogOpen(true)}
-                aria-label="Delete response">
-                <TrashIcon className="size-4" />
-              </Button>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setDeleteDialogOpen(true)}
+                      aria-label={t("workspace.surveys.responses.delete_response")}>
+                      <TrashIcon className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="left">
+                    {t("workspace.surveys.responses.delete_response")}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             ) : (
               <TooltipProvider>
                 <Tooltip>
@@ -138,7 +156,7 @@ export const SingleResponseCardHeader = ({
                       size="icon"
                       disabled
                       className="text-slate-400"
-                      aria-label="Cannot delete response in progress">
+                      aria-label={t("workspace.surveys.responses.cannot_delete_response_in_progress")}>
                       <TrashIcon className="size-4" />
                     </Button>
                   </TooltipTrigger>

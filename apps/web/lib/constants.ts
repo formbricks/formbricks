@@ -14,6 +14,7 @@ export const IS_DEVELOPMENT = env.NODE_ENV === "development";
 export const E2E_TESTING = env.E2E_TESTING === "1";
 
 // URLs
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty or whitespace-only WEBAPP_URL falls back to localhost
 export const WEBAPP_URL = env.WEBAPP_URL?.trim() || "http://localhost:3000";
 
 // encryption keys
@@ -90,6 +91,8 @@ export const ALLOW_WORKFLOW_PLAIN_HTTP = isSelfHostedSwitchOn(env.DANGEROUSLY_AL
 export const WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT = env.WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT;
 export const WORKFLOW_WEBHOOK_ORG_CALLS_PER_MINUTE = env.WORKFLOW_WEBHOOK_ORG_CALLS_PER_MINUTE;
 export const EMAIL_RATE_LIMIT_MULTIPLIER = env.EMAIL_RATE_LIMIT_MULTIPLIER;
+// ENG-7865: live app surveys the client environment endpoint sends per workspace (older SDKs only).
+export const SDK_SURVEY_LIMIT = env.SDK_SURVEY_LIMIT;
 
 export const SLACK_CLIENT_SECRET = env.SLACK_CLIENT_SECRET;
 export const SLACK_CLIENT_ID = env.SLACK_CLIENT_ID;
@@ -209,9 +212,11 @@ export const MAX_OTHER_OPTION_LENGTH = 250;
 export const COMMUNITY_WORKSPACE_LIMIT = 1;
 
 /**
- * Workspaces a cloud organization falls back to when the license server cannot confirm the instance
- * license (expired, invalid_license, instance_mismatch, unreachable). Deliberately the Hobby (free
- * tier) allowance: an entitlement we cannot verify is treated as no entitlement. The create gate is
+ * Workspaces a cloud organization falls back to when the instance license is not usable: the license
+ * server answered expired, invalid_license or instance_mismatch, or it has been unreachable with no
+ * license verified within the grace period (`isCloudLicenseUsable`). Deliberately the Hobby (free
+ * tier) allowance: a license the server refused, or one not verified within the grace period, is
+ * treated as no entitlement. The create gate is
  * `count >= limit`, so an org already above it keeps every workspace it has and only pauses creating
  * new ones until the license resolves.
  */
@@ -245,6 +250,8 @@ export const MAX_FILE_UPLOAD_SIZES = {
   standard: 1024 * 1024 * 10, // 10MB
   big: 1024 * 1024 * 1024, // 1GB
 } as const;
+/** Bound the decoded bitmap before HEIC conversion allocates four bytes per pixel (ENG-7352). */
+export const HEIC_CONVERSION_MAX_PIXELS = 100_000_000;
 export const IS_STORAGE_CONFIGURED = Boolean(S3_BUCKET_NAME);
 
 // Colors for Survey Bg
@@ -280,8 +287,6 @@ export const DEBUG = env.DEBUG === "1";
 
 // Enterprise License constant
 export const ENTERPRISE_LICENSE_KEY = env.ENTERPRISE_LICENSE_KEY;
-
-export { ENTERPRISE_LICENSE_REQUEST_FORM_URL } from "@/modules/ee/license-check/lib/lite-license";
 
 export const REDIS_URL = env.REDIS_URL;
 export const RATE_LIMITING_DISABLED = env.RATE_LIMITING_DISABLED === "1";
@@ -348,6 +353,7 @@ export const IS_PLAIN_CHAT_CONFIGURED = isPlainChatConfigured({
 // Formbricks-in-Formbricks: in-app surveys served by a Formbricks instance
 // (defaults to Formbricks Cloud). The widget only mounts when a workspace id is set.
 export const FORMBRICKS_WORKSPACE_ID = env.FORMBRICKS_WORKSPACE_ID;
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty FORMBRICKS_APP_URL falls back to Formbricks Cloud
 export const FORMBRICKS_APP_URL = env.FORMBRICKS_APP_URL || "https://app.formbricks.com";
 export const IS_FORMBRICKS_SURVEYS_CONFIGURED = Boolean(env.FORMBRICKS_WORKSPACE_ID);
 

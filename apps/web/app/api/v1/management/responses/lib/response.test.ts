@@ -4,6 +4,7 @@ import { Prisma, Response as ResponsePrisma } from "@formbricks/database/prisma"
 import { logger } from "@formbricks/logger";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TResponse, TResponseInput } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getResponseContact } from "@/lib/response/service";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
@@ -25,7 +26,8 @@ import {
 const workspaceId = "test-workspace-id";
 const mockUserId = "test-user-id";
 const surveyId = "test-survey-id";
-const displayId = "test-display-id";
+// A real cuid2: the display lookup validates the id before it queries.
+const displayId = "cgt5e6dw1vsf1bv2ki5gj845";
 const responseId = "test-response-id";
 
 const mockOrganization = "test-organization-id";
@@ -123,6 +125,7 @@ vi.mock("@/lib/response/utils");
 vi.mock("@/lib/utils/validate");
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: vi.fn(),
     response: {
       create: vi.fn(),
       findMany: vi.fn(),
@@ -149,6 +152,15 @@ type MockTx = {
 };
 let mockTx: MockTx;
 
+// The row `getDisplayForResponseValidation` selects.
+const displayRow = (overrides: { surveyId?: string; response?: { id: string } | null } = {}) => ({
+  surveyId,
+  contactId: null,
+  response: null,
+  survey: { workspaceId },
+  ...overrides,
+});
+
 describe("Response Lib Tests", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -157,12 +169,13 @@ describe("Response Lib Tests", () => {
       response: {
         create: vi.fn(),
       },
-      // Default: the display named by the fixtures belongs to the survey under test.
+      // Default: the display named by the fixtures belongs to the survey under test and is unclaimed.
       display: {
-        findUnique: vi.fn().mockResolvedValue({ surveyId }),
+        findUnique: vi.fn().mockResolvedValue(displayRow()),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
   });
 
   describe("getQuestionCodesBySurveyId", () => {
@@ -198,7 +211,7 @@ describe("Response Lib Tests", () => {
 
       const response = await createResponseWithQuotaEvaluation(mockResponseInputWithUserId);
 
-      expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(surveyId);
+      expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(surveyId, undefined);
       // ENG-3285 / ENG-3722: every root-client read happens before the transaction opens, so none of
       // them checks out a second connection while it holds the first.
       const transactionOpenedAt = vi.mocked(prisma.$transaction).mock.invocationCallOrder[0];
@@ -216,6 +229,20 @@ describe("Response Lib Tests", () => {
       expect(evaluateResponseQuotas).toHaveBeenCalledWith(
         expect.objectContaining({ surveyId: mockResponsePrisma.surveyId, quotaContext, tx: mockTx })
       );
+    });
+
+    test("hands the survey the route loaded to the quota load, so it isn't read again (ENG-7972)", async () => {
+      const loadedSurvey = { id: surveyId } as TSurvey;
+      vi.mocked(loadQuotaEvaluationContext).mockResolvedValue(null);
+      vi.mocked(evaluateResponseQuotas).mockResolvedValue({ shouldEndSurvey: false });
+      vi.mocked(getOrganizationIdFromWorkspaceId).mockResolvedValue(mockOrganization);
+      vi.mocked(getContactByUserId).mockResolvedValue({ id: "contact1", attributes: { userId: mockUserId } });
+      vi.mocked(calculateTtcTotal).mockReturnValue({ total: 10 });
+      vi.mocked(mockTx.response.create).mockResolvedValue({ ...mockResponsePrisma });
+
+      await createResponseWithQuotaEvaluation(mockResponseInputWithUserId, loadedSurvey);
+
+      expect(loadQuotaEvaluationContext).toHaveBeenCalledWith(surveyId, loadedSurvey);
     });
   });
 
@@ -285,8 +312,11 @@ describe("Response Lib Tests", () => {
     // Regression (ENG-7146): displayId was connected with no ownership check, so a write key could bind
     // another workspace's display to its own response (Display<->Response is 1:1).
     test.each([
-      ["belongs to a different survey", { surveyId: "other-survey-id" }],
+      ["belongs to a different survey", displayRow({ surveyId: "other-survey-id" })],
       ["does not exist", null],
+      // ENG-2241: Display<->Response is 1:1, so connecting a display another response already claims
+      // silently moved it off that response instead of answering not-found.
+      ["is already linked to another response", displayRow({ response: { id: responseId } })],
     ])("rejects a displayId that %s, without writing", async (_label, display) => {
       vi.mocked(mockTx.display.findUnique).mockResolvedValue(display);
 
@@ -296,8 +326,8 @@ describe("Response Lib Tests", () => {
       expect(mockTx.response.create).not.toHaveBeenCalled();
     });
 
-    test("answers a foreign and a nonexistent displayId identically (no existence oracle)", async () => {
-      const outcome = async (display: { surveyId: string } | null) => {
+    test("answers a foreign, a linked and a nonexistent displayId identically (no existence oracle)", async () => {
+      const outcome = async (display: ReturnType<typeof displayRow> | null) => {
         vi.mocked(mockTx.display.findUnique).mockResolvedValue(display);
         return createResponse(
           mockResponseInput,
@@ -306,7 +336,9 @@ describe("Response Lib Tests", () => {
         ).catch((error: Error) => ({ name: error.constructor.name, message: error.message }));
       };
 
-      expect(await outcome({ surveyId: "other-survey-id" })).toEqual(await outcome(null));
+      const missing = await outcome(null);
+      expect(await outcome(displayRow({ surveyId: "other-survey-id" }))).toEqual(missing);
+      expect(await outcome(displayRow({ response: { id: responseId } }))).toEqual(missing);
     });
 
     test("does not look up a display when none is supplied", async () => {
@@ -326,10 +358,9 @@ describe("Response Lib Tests", () => {
 
       await createResponse(mockResponseInput, noContact, mockTx as unknown as Prisma.TransactionClient);
 
-      expect(mockTx.display.findUnique).toHaveBeenCalledWith({
-        where: { id: displayId },
-        select: { surveyId: true },
-      });
+      expect(mockTx.display.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: displayId } })
+      );
       expect(mockTx.response.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ display: { connect: { id: displayId } } }),

@@ -491,7 +491,13 @@ export async function countV3FeedbackRecords({
     return successResponse(
       {
         count: result.data.count,
-        // Named for the same reason as on list: a zero count must say which dataset produced it.
+        // Echoed for the same reason as on list: a zero count must say which dataset produced it. The keys
+        // are camelCase like list, search and findSimilar, because the dataset is an operation-level value,
+        // not a record field.
+        datasetId: resolution.tenantId,
+        datasetName: resolution.datasetName,
+        // @deprecated Shipped on 6.1 and 6.2 before the camelCase pair existed, so scripted MCP clients may
+        // read them. Deprecated in 6.3, removed in 7.0 (ENG-7612); read `datasetId` / `datasetName` instead.
         dataset_id: resolution.tenantId,
         dataset_name: resolution.datasetName,
       },
@@ -648,8 +654,8 @@ type TCreateV3FeedbackRecordsParams = {
 /**
  * Create several feedback records in one request.
  *
- * The Hub has no bulk-create endpoint, so this fans out to one create per record, in parallel. That makes
- * two things deliberate:
+ * The Hub has no bulk-create endpoint, so this fans out to one create per record, at most 8 at a time
+ * (`createFeedbackRecordsBatch`). That makes two things deliberate:
  *
  * - **Validation is all-or-nothing.** Every record is checked before any is written, so a malformed batch
  *   fails without leaving half of it stored. Only *upstream* failures can produce a partial result.

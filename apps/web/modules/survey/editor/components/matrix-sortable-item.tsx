@@ -16,10 +16,8 @@ import {
   OptionHideButton,
   type TSetOptionHidden,
 } from "@/modules/survey/editor/components/option-hide-button";
-import {
-  LOCK_TOOLTIP_DELAY_MS,
-  PublishedLockNotice,
-} from "@/modules/survey/editor/components/published-lock-notice";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
+import { PublishedLockNotice } from "@/modules/survey/editor/components/published-lock-notice";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import { Button } from "@/modules/ui/components/button";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -48,6 +46,7 @@ export const MatrixSortableItem = ({
   type,
   index,
   localSurvey,
+  element,
   elementIdx,
   updateMatrixLabel,
   onDelete,
@@ -60,6 +59,7 @@ export const MatrixSortableItem = ({
   onSetOptionHidden,
 }: MatrixSortableItemProps): JSX.Element => {
   const { t } = useTranslation();
+  const { unlockOptionText } = useOptionTextUnlocks();
 
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: choice.id,
@@ -100,29 +100,39 @@ export const MatrixSortableItem = ({
           />
         </div>
         {isHidden && <HiddenOptionBadge className="ml-2" />}
-        {isTextLocked && <PublishedLockNotice kind="optionText" className="ml-2" />}
-        {lock.isActive && !isTextLocked && <span aria-hidden="true" className="ml-2 size-6 shrink-0" />}
+        {isTextLocked && (
+          <PublishedLockNotice
+            kind="optionText"
+            className="ml-2"
+            onUnlock={() =>
+              unlockOptionText({
+                elementId: element.id,
+                list: listKey,
+                optionId: choice.id,
+                language: "default",
+              })
+            }
+          />
+        )}
+        {lock.isActive && !isTextLocked && <span aria-hidden="true" className="ml-2 size-9 shrink-0" />}
         {onSetOptionHidden && (
           <OptionHideButton
             item={choice}
             listKey={listKey}
             onSetHidden={onSetOptionHidden}
-            variant="ghost"
             className="ml-2"
           />
         )}
         {canDelete && (
           <TooltipRenderer
-            data-testid="tooltip-renderer"
             tooltipContent={
               isDeleteLocked ? t("workspace.surveys.edit.lock_explanation_option_delete") : t("common.delete")
-            }
-            delayDuration={isDeleteLocked ? LOCK_TOOLTIP_DELAY_MS : undefined}
-            className={isDeleteLocked ? "max-w-xs text-xs" : undefined}>
+            }>
             <Button
-              variant="ghost"
+              variant="secondary"
               size="icon"
               className="ml-2"
+              aria-label={t("common.delete")}
               disabled={isDeleteLocked}
               onClick={(e) => {
                 e.preventDefault();

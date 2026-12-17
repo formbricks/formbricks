@@ -43,7 +43,7 @@ export const enforceCredentialSignupBackstop = async (
   }
   // ENG-2293 BACKSTOP: closed-instance policy (SIGNUP_ENABLED / multi-org / fresh-instance), including
   // the optional setup token (ENG-7313): a caller that cannot present one is not admitted.
-  // The primary gate is `signupPolicyBeforeHandler` in auth.ts's `hooks.before`, which rejects
+  // The primary gate is `signupPolicyBeforeHandler` in the `hooks.before` chain (auth-request-hooks.ts), which rejects
   // `POST /sign-up/email` before Better Auth looks the address up — deliberately NOT here,
   // because this hook only ever runs for an address that does not yet exist (the duplicate
   // branch returns a synthetic 200 without creating anything), so rejecting here and nowhere

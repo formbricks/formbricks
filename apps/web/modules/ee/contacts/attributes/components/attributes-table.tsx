@@ -33,7 +33,11 @@ const ATTRIBUTES_PER_PAGE = 50;
 interface AttributesTableProps {
   isReadOnly: boolean;
   workspaceId: string;
+  /** The workspace's contact directory, whose attribute keys the table lists (ADR 0096). */
+  contactDirectoryId: string;
   locale: TUserLocale;
+  /** Set when other workspaces use this directory too: deleting a key reaches them as well. */
+  sharedDirectoryName?: string | null;
 }
 
 /** Only custom attributes can be deleted, so a default one shows no checkbox at all. */
@@ -61,7 +65,13 @@ const withCustomOnlySelection = (
   );
 
 /** Contact attributes on the shared table toolbar, filtered and sorted on the server. */
-export const AttributesTable = ({ isReadOnly, workspaceId, locale }: Readonly<AttributesTableProps>) => {
+export const AttributesTable = ({
+  isReadOnly,
+  workspaceId,
+  contactDirectoryId,
+  locale,
+  sharedDirectoryName,
+}: Readonly<AttributesTableProps>) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
@@ -84,12 +94,13 @@ export const AttributesTable = ({ isReadOnly, workspaceId, locale }: Readonly<At
   const hasFilters = tableState.filters.length > 0 || tableState.search.trim().length > 0;
 
   const query = useInfiniteQuery({
-    queryKey: contactQueryKeys.attributeKeyList(workspaceId, listParams),
+    queryKey: contactQueryKeys.attributeKeyList(workspaceId, contactDirectoryId, listParams),
     initialPageParam: null as string | null,
     enabled: listParams !== null,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
       listAttributeKeys({
+        contactDirectoryId,
         workspaceId,
         limit: ATTRIBUTES_PER_PAGE,
         cursor: pageParam,
@@ -147,10 +158,12 @@ export const AttributesTable = ({ isReadOnly, workspaceId, locale }: Readonly<At
 
   const deleteAttribute = async (attributeId: string) => {
     try {
-      await deleteAttributeKey(attributeId);
+      await deleteAttributeKey(attributeId, workspaceId);
     } catch (error) {
       // The bulk delete toasts the error's message, so it carries the server's reason or a fallback.
-      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
+      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")), {
+        cause: error,
+      });
     }
   };
 
@@ -207,6 +220,14 @@ export const AttributesTable = ({ isReadOnly, workspaceId, locale }: Readonly<At
               type="attribute"
               deleteAction={deleteAttribute}
               isQuotasAllowed={false}
+              deleteWarning={
+                sharedDirectoryName
+                  ? t("workspace.contacts.delete_attribute_shared_directory_warning", {
+                      directoryName: sharedDirectoryName,
+                      count: table.getFilteredSelectedRowModel().rows.length,
+                    })
+                  : undefined
+              }
             />
           ) : undefined
         }
@@ -237,6 +258,7 @@ export const AttributesTable = ({ isReadOnly, workspaceId, locale }: Readonly<At
       {editingAttribute && (
         <EditAttributeModal
           attribute={editingAttribute}
+          workspaceId={workspaceId}
           open={!!editingAttribute}
           setOpen={(open) => {
             if (!open) setEditingAttribute(null);

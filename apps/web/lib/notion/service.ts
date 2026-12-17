@@ -2,21 +2,44 @@ import { TIntegrationNotionConfig, TIntegrationNotionDatabase } from "@formbrick
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { symmetricDecrypt } from "@/lib/crypto";
 import { getIntegrationByType } from "../integration/service";
+import { NotionApiError } from "./errors";
 
-const fetchPages = async (config: TIntegrationNotionConfig) => {
-  const res = await fetch("https://api.notion.com/v1/search", {
-    headers: getHeaders(config),
-    method: "POST",
-    body: JSON.stringify({
-      page_size: 100,
-      filter: {
-        value: "database",
-        property: "object",
-      },
-    }),
-  });
-  return (await res.json()).results;
+/** How long one Notion API request (headers and body) may take before it is abandoned. */
+export const NOTION_REQUEST_TIMEOUT_MS = 15_000;
+
+/**
+ * Runs one Notion request under `NOTION_REQUEST_TIMEOUT_MS`, reading the body inside the same deadline.
+ * A request that runs past it rejects with a `NotionApiError` coded `timeout`; any other failure is
+ * passed through unchanged.
+ */
+const withNotionDeadline = async <T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+  try {
+    return await request(AbortSignal.timeout(NOTION_REQUEST_TIMEOUT_MS));
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new NotionApiError("timeout", { cause: error });
+    }
+    throw error;
+  }
 };
+
+const fetchPages = async (config: TIntegrationNotionConfig) =>
+  withNotionDeadline(async (signal) => {
+    const res = await fetch("https://api.notion.com/v1/search", {
+      headers: getHeaders(config),
+      method: "POST",
+      body: JSON.stringify({
+        page_size: 100,
+        filter: {
+          value: "database",
+          property: "object",
+        },
+      }),
+      signal,
+    });
+    const body: { results: TIntegrationNotionDatabase[] } = await res.json();
+    return body.results;
+  });
 
 export const getNotionDatabases = async (workspaceId: string): Promise<TIntegrationNotionDatabase[]> => {
   let results: TIntegrationNotionDatabase[] = [];
@@ -32,16 +55,19 @@ export const writeData = async (
   properties: Record<string, unknown>,
   config: TIntegrationNotionConfig
 ) => {
-  await fetch(`https://api.notion.com/v1/pages`, {
-    headers: getHeaders(config),
-    method: "POST",
-    body: JSON.stringify({
-      parent: {
-        database_id: databaseId,
-      },
-      properties: properties,
-    }),
-  });
+  await withNotionDeadline((signal) =>
+    fetch(`https://api.notion.com/v1/pages`, {
+      headers: getHeaders(config),
+      method: "POST",
+      body: JSON.stringify({
+        parent: {
+          database_id: databaseId,
+        },
+        properties: properties,
+      }),
+      signal,
+    })
+  );
 };
 
 const getHeaders = (config: TIntegrationNotionConfig) => {

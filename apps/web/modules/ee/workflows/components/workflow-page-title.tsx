@@ -6,12 +6,13 @@ import { usePathname, useRouter, useSearchParams, useSelectedLayoutSegment } fro
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
-import { WorkflowStatusPill } from "@/modules/ee/workflows/components/workflow-status-pill";
 import { useWorkflowBuilder } from "@/modules/ee/workflows/hooks/use-workflow-builder";
 import { getWorkflow } from "@/modules/ee/workflows/lib/api-client";
 import { workflowKeys } from "@/modules/ee/workflows/lib/query";
+import { isWorkflowNameMissing } from "@/modules/ee/workflows/lib/workflow-draft";
 import { setWorkflowNameAtom, workflowAtom, workflowNameAtom } from "@/modules/ee/workflows/state/editor";
 import { Skeleton } from "@/modules/ui/components/skeleton";
+import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 
 interface WorkflowPageTitleProps {
   workflowId: string;
@@ -126,7 +127,7 @@ export const WorkflowPageTitle = ({ workflowId, isReadOnly }: Readonly<WorkflowP
   // An empty name blocks every save (buildWorkflowPatch bails before any request). Surface that on
   // the field itself instead of only in the validation-problems dialog, so clearing the pre-selected
   // title isn't a silent dead end.
-  const showNameError = isEditable && workflowName.trim().length === 0;
+  const showNameError = isEditable && isWorkflowNameMissing(workflowName);
 
   return (
     // One line inside the editor's h-14 header bar (ED8): name, status pill, and the empty-name error.
@@ -173,7 +174,7 @@ export const WorkflowPageTitle = ({ workflowId, isReadOnly }: Readonly<WorkflowP
             {resolved.name}
           </span>
         )}
-        <WorkflowStatusPill status={resolved.status} size="normal" />
+        <StatusBadge status={resolved.status} size="normal" />
       </span>
       {showNameError ? (
         <span id={nameErrorId} role="alert" className="truncate text-xs font-medium text-red-600">

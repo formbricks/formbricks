@@ -142,6 +142,11 @@ describe("survey list authorization amplification (member, not owner), against a
   const scenario = { organizationId: "", userId: "", workspaceId: "" };
 
   beforeAll(async () => {
+    // The owner tests above leave 3,000 surveys and an outbox event for every survey they wrote and
+    // deleted. Without this reset the synchronization below projects all of them into SpiceDB, which
+    // took about 30 seconds, and the next file's synchronization prunes them again.
+    await resetDb();
+
     const organization = await prisma.organization.create({ data: { name: "Member Checks Org" } });
     const user = await prisma.user.create({ data: { name: "member", email: "member@checks.test" } });
     await prisma.membership.create({

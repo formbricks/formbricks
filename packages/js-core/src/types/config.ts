@@ -131,6 +131,17 @@ export interface TWorkspaceStateSurvey {
   // Compiled survey custom CSS (ENG-3552). Forwarded to the renderer untouched; absent when the
   // survey has none or the server withholds it.
   customCss?: TCustomCssCompiled;
+  /**
+   * Compiled CSS of the survey's brand kit (ADR-0067), rendered instead of the workspace CSS. Sent only
+   * when the kit is not the Workspace default kit; `null` when that kit has none. Absent from older
+   * servers and for surveys on the default kit: the workspace CSS (`settings.customCss`) applies.
+   */
+  brandKitCustomCss?: TCustomCssCompiled | null;
+  /**
+   * The styling to render, resolved by the server (ENG-7659). Absent from servers older than that; the
+   * SDK then chooses between `styling` and the workspace styling itself (`getStyling`).
+   */
+  resolvedStyling?: TWorkspaceStyling | TSurveyStyling;
 }
 
 export interface TWorkspaceStateSettings {
@@ -184,6 +195,13 @@ export interface TConfig {
   workspace: TWorkspaceState;
   user: TUserState;
   filteredSurveys: TWorkspaceStateSurvey[];
+  /**
+   * The attribute values last sent successfully for `userId` (ENG-7954), so a repeated
+   * `setAttributes` with the same values sends nothing. Absent means nothing sent yet: every value goes
+   * out. Cleared on logout, on a user switch and whenever setup refetches the user state (after expiry,
+   * or on every load in debug mode).
+   */
+  sentAttributes?: TSentAttributes;
   status: {
     value: "success" | "error";
     expiresAt: Date | null;
@@ -303,6 +321,9 @@ export interface TUpdates {
   userId: string;
   attributes?: TAttributes;
 }
+
+/** Attribute values the backend accepted for `userId` (ENG-7954). */
+export type TSentAttributes = Required<TUpdates>;
 
 export interface TLegacyConfigInput {
   apiHost: string;

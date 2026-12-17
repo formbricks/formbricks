@@ -17,10 +17,10 @@ on:
         required: false
         type: string
 
+# Read-only by default: every job below declares its own map, so the write scopes stay with the build
+# and promote jobs that use them.
 permissions:
   contents: read
-  packages: write
-  id-token: write
 
 jobs:
   blacksmith-trial:
@@ -37,7 +37,6 @@ jobs:
       contents: read
       packages: write
     with:
-      registry_type: ghcr
       ghcr_image_name: ${{ format('{0}-experimental', github.repository) }}
       experimental_mode: true
       version: ${{ inputs.version_override || '' }}
@@ -61,7 +60,7 @@ jobs:
       packages: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,7 +82,7 @@ jobs:
       id-token: write
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

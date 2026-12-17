@@ -6,14 +6,14 @@ import {
   ZDuplicateWorkflowInput,
   ZListWorkflowRunsInput,
   ZListWorkflowsInput,
-  ZPatchWorkflowInput,
+  ZPatchWorkflowBody,
 } from "./inputs";
 import type {
   TCreateWorkflowInput,
   TDuplicateWorkflowInput,
   TListWorkflowRunsInput,
   TListWorkflowsInput,
-  TPatchWorkflowInput,
+  TPatchWorkflowBody,
 } from "./inputs";
 import {
   ZWorkflowListItem,
@@ -70,7 +70,7 @@ export const WORKFLOW_API_OPERATIONS = {
   },
   patchWorkflowV3: {
     params: ZWorkflowIdInput,
-    input: ZPatchWorkflowInput,
+    input: ZPatchWorkflowBody,
     output: ZWorkflowResource,
   },
   deleteWorkflowV3: {
@@ -170,7 +170,7 @@ export interface TWorkflowsApiContract {
   listWorkflows: (input: TListWorkflowsInput) => Promise<TWorkflowListPage<TWorkflowListItem>>;
   createWorkflow: (input: TCreateWorkflowInput) => Promise<TWorkflowResource>;
   getWorkflow: (params: TWorkflowIdInput) => Promise<TWorkflowResource>;
-  patchWorkflow: (params: TWorkflowIdInput, input: TPatchWorkflowInput) => Promise<TWorkflowResource>;
+  patchWorkflow: (params: TWorkflowIdInput, input: TPatchWorkflowBody) => Promise<TWorkflowResource>;
   deleteWorkflow: (params: TWorkflowIdInput) => Promise<void>;
   duplicateWorkflow: (params: TWorkflowIdInput, input: TDuplicateWorkflowInput) => Promise<TWorkflowResource>;
   enableWorkflow: (params: TWorkflowIdInput) => Promise<TWorkflowResource>;

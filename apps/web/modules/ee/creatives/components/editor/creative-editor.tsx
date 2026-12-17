@@ -18,17 +18,23 @@ import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import type { TBrandKitLook } from "@/modules/brand-kits/lib/kit-look";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import { toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
 import { workspaceSettingsPath } from "@/modules/settings/lib/routes";
+import { actionToast } from "@/modules/ui/components/action-toast";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useBeforeUnloadPrompt } from "@/modules/ui/hooks/use-before-unload-prompt";
 import { useCreativeResource, useUpdateCreative } from "../../hooks/use-creative-editor";
 import { useCreativeStatusChange } from "../../hooks/use-creative-status-change";
 import { useCreativeWarningText } from "../../hooks/use-creative-warning-text";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
-import { destinationSurveyLanguagesQuery } from "../../lib/destination-survey-api";
+import {
+  destinationSurveyBrandKitQuery,
+  destinationSurveyLanguagesQuery,
+} from "../../lib/destination-survey-api";
 import {
   type TCreativeEditorForm,
   type TCreativeResource,
@@ -58,11 +64,11 @@ import {
 import { keepSaveFromGoingLive, toSurveyStates } from "../../lib/save-status";
 import { CREATIVE_CSS_SCOPE, getCreativeStyle } from "../../lib/style";
 import { type TCreativeDevice, toStyleSource, withTheme } from "../../lib/styling-form";
-import { getSummaryStatusControl, isWaitingForStart } from "../../lib/summary";
+import { canChangeCreativeStatus } from "../../lib/summary";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
 import { LastOpenerConfirmationModal } from "../last-opener-confirmation-modal";
-import { CreativeStatusDropdown } from "../summary/creative-status-dropdown";
+import { CreativeStatusAction } from "../summary/creative-status-action";
 import { ContentTab } from "./content-tab";
 import { CreativePreview } from "./creative-preview";
 import type { TCreativeCustomCssConfig } from "./custom-css-panel";
@@ -90,7 +96,8 @@ export const CreativeEditor = ({
   initialCreative,
   linkedSurvey,
   actionOptions,
-  workspaceStyling,
+  defaultKitStyling,
+  linkedSurveyBrandKit,
   customCss,
   workspaceLanguageCodes,
   isReadOnly,
@@ -102,8 +109,13 @@ export const CreativeEditor = ({
   linkedSurvey: TDestinationSurveyOption | null;
   /** The workspace's actions, for Show on: When an action fires. */
   actionOptions: TCreativeActionOption[];
-  /** The workspace Look & Feel a creative starts from (never the linked survey's own styling). */
-  workspaceStyling: TWorkspaceStyling;
+  /**
+   * The Workspace default kit's styling: what a creative that opens no survey starts from. One that opens a
+   * survey starts from that survey's kit, never from the survey's own styling (ENG-7665).
+   */
+  defaultKitStyling: TWorkspaceStyling;
+  /** The kit of the survey the creative opens on load, read with it, so the preview starts in its look. */
+  linkedSurveyBrandKit: TBrandKitLook | null;
   customCss: TCreativeCustomCssConfig;
   /** The workspace's languages the Language tab offers (ENG-4003). */
   workspaceLanguageCodes: string[];
@@ -168,6 +180,17 @@ export const CreativeEditor = ({
     ...destinationSurveyLanguagesQuery(pickedSurveyId ?? ""),
     enabled: pickedSurveyId !== null,
   });
+  // The Destination survey's kit gives the defaults, read live, so picking another survey changes them;
+  // until it loads, and with a link or no Destination, the Workspace default kit does (ENG-7665).
+  const { data: pickedSurveyBrandKit } = useQuery({
+    ...destinationSurveyBrandKitQuery(pickedSurveyId ?? ""),
+    enabled: pickedSurveyId !== null,
+    initialData:
+      pickedSurveyId !== null && pickedSurveyId === linkedSurvey?.id
+        ? (linkedSurveyBrandKit ?? undefined)
+        : undefined,
+  });
+  const kitStyling = (pickedSurveyId ? pickedSurveyBrandKit?.styling : undefined) ?? defaultKitStyling;
   const knownPickedSurvey = pickedSurveyId ? (knownSurveys.get(pickedSurveyId) ?? null) : null;
   const pickedSurvey =
     knownPickedSurvey && pickedSurveyLanguages
@@ -219,20 +242,11 @@ export const CreativeEditor = ({
   // Someone else saved it (or its status changed) since this editor loaded it: the save would overwrite
   // what they did, so the server refused it. Reloading shows theirs; the edits here are lost.
   const toastChangedSinceOpened = () =>
-    toast.error(
-      () => (
-        <span className="flex items-center gap-3">
-          <span>{t("workspace.creatives.editor.changed_since_opened")}</span>
-          <button
-            type="button"
-            className="shrink-0 text-sm font-medium text-slate-900 underline hover:text-slate-700"
-            onClick={() => globalThis.location.reload()}>
-            {t("common.reload_page")}
-          </button>
-        </span>
-      ),
-      { id: "creative-changed-since-opened", duration: Infinity }
-    );
+    actionToast.error(t("workspace.creatives.editor.changed_since_opened"), {
+      id: "creative-changed-since-opened",
+      duration: Infinity,
+      action: { label: t("common.reload_page"), onClick: () => globalThis.location.reload() },
+    });
 
   const onSaveError = (error: Error) => {
     if (error instanceof V3ApiError && error.status === 409 && error.code === "conflict") {
@@ -254,23 +268,13 @@ export const CreativeEditor = ({
 
   // The save paused it rather than take it live; going live is the author's own step.
   const toastKeptPaused = () =>
-    toast.success(
-      (item) => (
-        <span className="flex items-center gap-3">
-          <span>{t("workspace.creatives.editor.toast_saved_kept_paused")}</span>
-          <button
-            type="button"
-            className="shrink-0 text-sm font-medium text-slate-900 underline hover:text-slate-700"
-            onClick={() => {
-              toast.dismiss(item.id);
-              statusChange.changeStatus("inProgress");
-            }}>
-            {t("workspace.creatives.status_action_resume")}
-          </button>
-        </span>
-      ),
-      { duration: 10000 }
-    );
+    actionToast.success(t("workspace.creatives.editor.toast_saved_kept_paused"), {
+      duration: 10000,
+      action: {
+        label: t("workspace.creatives.status_action_resume"),
+        onClick: () => statusChange.changeStatus("inProgress"),
+      },
+    });
 
   const onSaved = (intent: TCreativeSaveIntent, saved: TCreativeResource, keptPaused: boolean) => {
     if (keptPaused) {
@@ -325,10 +329,10 @@ export const CreativeEditor = ({
   };
 
   // The look the visitor gets, computed as the server computes it for the environment payload.
-  const style = getCreativeStyle(toStyleSource(form.styling), workspaceStyling, cssValidation.previewCss);
+  const style = getCreativeStyle(toStyleSource(form.styling), kitStyling, cssValidation.previewCss);
   const workspaceStyle = getCreativeStyle(
     toStyleSource(withTheme(form.styling, { customStyles: false })),
-    workspaceStyling
+    kitStyling
   );
 
   // On a site a press opens the Destination; here it says what it would open.
@@ -347,19 +351,20 @@ export const CreativeEditor = ({
   const isSaving = updateCreative.isPending;
   // One write at a time: a save decides on the status the menu may be changing.
   const isBusy = isSaving || statusChange.isPending;
-  // Like the summary: a published creative's menu (Active · Paused · Closed); a Draft goes live with Publish.
-  // The editor only opens with full access: its page sends wind-down to the summary.
-  const statusControl = getSummaryStatusControl(creative, isReadOnly, "full");
+  // Like the summary: a published creative gets a status button; a Draft goes live with Publish.
+  const canChangeStatus = canChangeCreativeStatus(creative, isReadOnly);
   const displayState = { status: creative.displayStatus, reason: creative.displayStatusReason };
 
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4">
-        <Button variant="ghost" size="icon" className="size-8 shrink-0 text-slate-600" asChild>
-          <Link href={getCreativesPath(workspaceId)} aria-label={t("common.back")}>
-            <ArrowLeftIcon />
-          </Link>
-        </Button>
+        <TooltipRenderer tooltipContent={t("common.back")}>
+          <Button variant="ghost" size="icon" className="size-8 shrink-0 text-slate-600" asChild>
+            <Link href={getCreativesPath(workspaceId)} aria-label={t("common.back")}>
+              <ArrowLeftIcon />
+            </Link>
+          </Button>
+        </TooltipRenderer>
         <div className="flex min-w-0 items-center gap-1">
           <CreativeTypeIcon type={creative.type} />
           <input
@@ -374,30 +379,28 @@ export const CreativeEditor = ({
           />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {statusControl.kind === "select" ? (
-            <CreativeStatusDropdown
-              value={statusControl.value}
-              options={statusControl.options}
-              state={displayState}
-              // oxlint-disable-next-line react/purity -- the label reflects the clock as of this render, on purpose
-              isWaitingForStart={isWaitingForStart(creative.schedule, new Date())}
+          <CreativeStatusPill state={displayState} size="normal" />
+          {canChangeStatus && (
+            <CreativeStatusAction
+              creative={creative}
               disabled={isBusy}
+              loading={statusChange.isPending}
+              size="sm"
               onChange={statusChange.changeStatus}
-              className="w-36"
             />
-          ) : (
-            <CreativeStatusPill state={displayState} />
           )}
           {isDraft ? (
             <>
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => void submit("save")}
                 disabled={!canSave || isBusy}
                 loading={pendingIntent === "save"}>
                 {t("common.save")}
               </Button>
               <Button
+                size="sm"
                 onClick={() => void submit("publish")}
                 disabled={!canSave || isBusy}
                 loading={pendingIntent === "publish"}>
@@ -406,7 +409,11 @@ export const CreativeEditor = ({
               </Button>
             </>
           ) : (
-            <Button onClick={() => void submit("save")} disabled={!canSave || isBusy} loading={isSaving}>
+            <Button
+              size="sm"
+              onClick={() => void submit("save")}
+              disabled={!canSave || isBusy}
+              loading={isSaving}>
               {t("common.save")}
             </Button>
           )}

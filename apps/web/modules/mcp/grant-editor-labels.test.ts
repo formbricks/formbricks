@@ -5,6 +5,7 @@ import {
   getMcpDependencyHint,
   getMcpGrantSummaryChips,
   getMcpPermissionLabel,
+  getMcpPermissionNote,
 } from "./grant-editor-labels";
 import { MCP_PERMISSIONS, MCP_PERMISSION_CATEGORIES, type TMcpPermission } from "./permissions";
 
@@ -28,6 +29,11 @@ describe("grant editor labels", () => {
     );
   });
 
+  test("Invites carries the note that its links need Write; a permission without a note has none", () => {
+    expect(getMcpPermissionNote("invites", t)).toBe("auth.oauth.grant.permission_notes.invites");
+    expect(getMcpPermissionNote("surveys", t)).toBeNull();
+  });
+
   test("a category whose permissions differ reads as a custom level, the others as their level", () => {
     expect(getMcpCategoryLevelLabel("mixed", t)).toBe("auth.oauth.grant.levels.custom");
     expect(getMcpCategoryLevelLabel("none", t)).toBe("auth.oauth.grant.levels.no_access");
@@ -45,6 +51,8 @@ describe("getMcpGrantSummaryChips", () => {
       "auth.oauth.grant.categories.dashboards": "Dashboards",
       "auth.oauth.grant.categories.feedback": "Feedback",
       "auth.oauth.grant.categories.audience": "Audience",
+      "auth.oauth.grant.categories.organization": "Organization",
+      "auth.oauth.grant.categories.knowledge_graphs": "Knowledge Graphs",
       "auth.oauth.grant.levels.no_access": "No access",
       "auth.oauth.grant.levels.read": "Read",
       "auth.oauth.grant.levels.write": "Write",
@@ -54,7 +62,7 @@ describe("getMcpGrantSummaryChips", () => {
   test("one chip per category: Custom where its permissions differ, No access where it gives nothing", () => {
     const chips = getMcpGrantSummaryChips(
       { surveys: "write", creatives: "write", surveyStyling: "read", charts: "read", dashboards: "read" },
-      { isDashboardViewer: false },
+      { isDashboardViewer: false, access: "all" },
       english
     );
 
@@ -65,6 +73,8 @@ describe("getMcpGrantSummaryChips", () => {
       "Dashboards · Read",
       "Feedback · No access",
       "Audience · No access",
+      "Organization · No access",
+      "Knowledge Graphs · No access",
     ]);
     expect(chips[0].level).toBe("mixed");
   });
@@ -73,7 +83,7 @@ describe("getMcpGrantSummaryChips", () => {
   test("a migrated Write grant's Workflows and Feedback chips say Write, not Custom", () => {
     const labels = getMcpGrantSummaryChips(
       { workflows: "write", workflowRuns: "read", feedbackRecords: "write", feedbackDatasets: "read" },
-      { isDashboardViewer: false },
+      { isDashboardViewer: false, access: "all" },
       english
     ).map(({ label }) => label);
 
@@ -85,7 +95,7 @@ describe("getMcpGrantSummaryChips", () => {
     expect(
       getMcpGrantSummaryChips(
         { surveys: "write", charts: "read", dashboards: "read" },
-        { isDashboardViewer: true },
+        { isDashboardViewer: true, access: "all" },
         english
       )
     ).toEqual([{ category: "dashboards", level: "read", label: "Dashboards · Read" }]);

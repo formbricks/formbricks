@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { FIXTURE_DIR_PREFIX } from "./fixture-dirs.mjs";
 
 /*
  * Test helper for config regression tests: lints source snippets as if they sat at given paths inside
@@ -28,9 +29,18 @@ export const ruleIdOf = (code) => {
   return scope === "eslint" ? name : `${scope}/${name}`;
 };
 
+/* oxlint reports a span as a start line plus a UTF-8 byte offset and length; the end line counts the
+ * newlines inside the span, sliced as bytes so non-ASCII text before it cannot shift it. */
+const endLineOf = (source, span) =>
+  span.line +
+  (Buffer.from(source, "utf8")
+    .subarray(span.offset, span.offset + span.length)
+    .toString("utf8")
+    .match(/\n/g)?.length ?? 0);
+
 /**
  * Lints `files` (a map of workspace-relative path → source) against the config in `workspaceDir`.
- * Returns each file's diagnostics as `{ ruleId, severity, message, line }`, keyed by the same path.
+ * Returns each file's diagnostics as `{ ruleId, severity, message, line, endLine }`, keyed by the same path.
  * `typeAware` runs the type-aware rules too (as `pnpm lint:code` does); the fixtures then need to sit
  * where the workspace's tsconfig includes them.
  */
@@ -47,7 +57,7 @@ export function fixFixtures(workspaceDir, files, options = {}) {
 }
 
 function runFixtures(workspaceDir, files, { env = {}, typeAware = false, fix = false } = {}) {
-  const fixtureDir = mkdtempSync(path.join(workspaceDir, "oxlint-fixtures-"));
+  const fixtureDir = mkdtempSync(path.join(workspaceDir, FIXTURE_DIR_PREFIX));
   try {
     writeFileSync(
       path.join(fixtureDir, "oxlint.config.ts"),
@@ -91,11 +101,13 @@ function runFixtures(workspaceDir, files, { env = {}, typeAware = false, fix = f
         .relative(fixtureDir, path.resolve(workspaceDir, diagnostic.filename))
         .split(path.sep)
         .join("/");
+      const span = diagnostic.labels?.[0]?.span;
       results[file]?.push({
         ruleId: ruleIdOf(diagnostic.code),
         severity: diagnostic.severity,
         message: diagnostic.message,
-        line: diagnostic.labels?.[0]?.span.line,
+        line: span?.line,
+        endLine: span && file in files ? endLineOf(files[file], span) : undefined,
       });
     }
     const sources = Object.fromEntries(

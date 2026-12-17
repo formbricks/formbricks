@@ -3,6 +3,7 @@ import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import {
   getLinkSurveyCustomCss,
+  getLinkSurveyPageCustomCss,
   omitCustomCssSource,
   resolveRespondentCustomCss,
 } from "./respondent-custom-css";
@@ -161,6 +162,37 @@ describe("getLinkSurveyCustomCss", () => {
         survey: { id: "s1", customCss: stored(".s{}"), styling: overriding },
       })
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("getLinkSurveyPageCustomCss", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(toDeliveredCustomCss).mockImplementation(deliverCompiled);
+  });
+
+  test("gives the link page both scopes for a survey without a PIN", async () => {
+    await expect(
+      getLinkSurveyPageCustomCss({
+        workspaceCustomCss: stored(".w{}"),
+        allowStyleOverwrite: true,
+        survey: { id: "s1", pin: null, customCss: stored(".s{}"), styling: overriding },
+      })
+    ).resolves.toEqual({
+      workspace: { light: "@layer fb-x { .w{} }" },
+      survey: { light: "@layer fb-x { .s{} }" },
+    });
+  });
+
+  test("gives a PIN-protected survey no CSS: the PIN check hands it out once the PIN is right", async () => {
+    await expect(
+      getLinkSurveyPageCustomCss({
+        workspaceCustomCss: stored(".w{}"),
+        allowStyleOverwrite: true,
+        survey: { id: "s1", pin: "1234", customCss: stored(".s{}"), styling: overriding },
+      })
+    ).resolves.toBeUndefined();
+    expect(toDeliveredCustomCss).not.toHaveBeenCalled();
   });
 });
 

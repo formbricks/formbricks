@@ -3,10 +3,10 @@ import { problemContactsNotEntitled } from "@/app/api/v3/lib/response";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 
 /**
- * The enterprise Contacts gate shared by the v3 contact, contact-attribute and segment reads — the same
- * flag the Contacts, Attributes and Segments pages check. Returns a 403 problem to short-circuit with,
- * or null when the organization is entitled. Run it after the workspace check, never before: an
- * unauthorized caller must get the auth answer, not learn the organization's licence state.
+ * The enterprise Contacts gate shared by the v3 contact directory reads and contents — the same flag the
+ * Contacts, Attributes and Segments pages check. Returns a 403 problem to short-circuit with, or null
+ * when the organization is entitled. Run it after the access check, never before: an unauthorized caller
+ * must get the auth answer, not learn the organization's licence state.
  */
 export async function assertV3ContactsEnabled(
   organizationId: string,

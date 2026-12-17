@@ -17,6 +17,12 @@ describe("describeSdkBundleProblem", () => {
     expect(describeSdkBundleProblem(reply(200, BUNDLE))).toBeUndefined();
   });
 
+  test("accepts the web shell bundle, /js/sdk/web.umd.cjs, whose wrapper skips the AMD branch", () => {
+    const webShell =
+      '(function(z,W){typeof exports=="object"&&typeof module<"u"?module.exports=W():typeof __formbricksUmdNoAmd=="function"&&__formbricksUmdNoAmd.amd?__formbricksUmdNoAmd(W):(z=typeof globalThis<"u"?globalThis:z||self,z.formbricks=W())})(this,(function(){}));';
+    expect(describeSdkBundleProblem(reply(200, webShell))).toBeUndefined();
+  });
+
   test("rejects an HTML fallback page served with HTTP 200", () => {
     const html = `<!DOCTYPE html><html><body>${"x".repeat(2_000)}</body></html>`;
     expect(describeSdkBundleProblem(reply(200, html))).toBe("returned an HTML page instead of JavaScript");

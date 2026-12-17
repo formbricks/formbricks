@@ -195,7 +195,7 @@ export const BulkEditOptionsModal = ({
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             {t("common.cancel")}
           </Button>
           <Button onClick={handleSave}>{t("workspace.surveys.edit.update_options")}</Button>

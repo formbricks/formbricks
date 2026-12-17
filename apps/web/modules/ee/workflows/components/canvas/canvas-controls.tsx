@@ -48,7 +48,8 @@ interface ControlDescriptor {
   variant: ButtonProps["variant"];
   ariaPressed?: boolean;
   disabled?: boolean;
-  onClick: () => void;
+  // Lands on the button's `onClick`, so it may be async like any JSX handler.
+  onClick: () => void | Promise<unknown>;
 }
 
 /** One control: an icon button with its label as tooltip and accessible name. */

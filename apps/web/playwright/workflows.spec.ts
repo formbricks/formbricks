@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
 import { hasWorkflowsLicense } from "./utils/license";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * The Workflows journey (ENG-7183): the one place the editor, a Test run's fake effects, the Webhook
@@ -10,8 +11,9 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
  * enabled, a real call to the Secret URL starts a run that takes the Else branch and shows in the Runs
  * view beside the Test run, where the Live filter keeps it alone.
  *
- * The real call takes the Else branch, which is empty, so the run sends no email: the journey needs no
- * mail server, and the Then branch's email is proven by the Test run.
+ * The real call takes the Else branch, where a Create invite step makes a survey invite (ENG-7792): run
+ * detail shows its link with the token masked, since a run never keeps an invite's link. The run sends no
+ * email: the journey needs no mail server, and the Then branch's email is proven by the Test run.
  *
  * The instance's Enterprise license must include Workflows; the journey checks that first and skips
  * without it.
@@ -20,8 +22,9 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 const WORKFLOW_NAME = "Enterprise sign-ups";
 const IF_ELSE_LABEL = "Enterprise customer?";
 const EMAIL_LABEL = "Notify the account team";
+const INVITE_LABEL = "Invite to the onboarding survey";
 
-const buildDefinition = (teamMemberEmail: string) => ({
+const buildDefinition = (teamMemberEmail: string, surveyId: string) => ({
   schemaVersion: 1,
   trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
   nodes: [
@@ -59,10 +62,22 @@ const buildDefinition = (teamMemberEmail: string) => ({
         attachResponseData: false,
       },
     },
+    {
+      id: "invite-starter",
+      type: "action",
+      actionType: "create_invite",
+      label: INVITE_LABEL,
+      config: {
+        surveyId,
+        externalReference: "#recall:payload.customer.plan/fallback:#",
+        linkParameters: [{ key: "lang", value: "de" }],
+      },
+    },
   ],
   edges: [
     { id: "trigger-to-check", source: "trigger", target: "enterprise-check" },
     { id: "check-then-notify", source: "enterprise-check", target: "notify-team", sourceHandle: "then" },
+    { id: "check-else-invite", source: "enterprise-check", target: "invite-starter", sourceHandle: "else" },
   ],
   entryNodeId: "trigger",
 });
@@ -90,9 +105,10 @@ test.describe("Workflows", () => {
     ).toBe(true);
 
     const workflowId = await test.step("seed a Webhook workflow through API v3", async () => {
+      const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: "Onboarding" });
       const response = await page.request.post("/api/v3/workflows", {
         headers: SAME_ORIGIN_HEADERS,
-        data: { workspaceId, name: WORKFLOW_NAME, definition: buildDefinition(email) },
+        data: { workspaceId, name: WORKFLOW_NAME, definition: buildDefinition(email, survey.id) },
       });
       expect(response.status(), await response.text()).toBe(201);
       const { data } = (await response.json()) as { data: { id: string } };
@@ -105,26 +121,29 @@ test.describe("Workflows", () => {
       // The trigger card on the canvas opens the Webhook trigger panel; its expected payload is what a
       // Test run sends (ADR 0052), and enabling needs one.
       await page.getByText("Starts when its Webhook Secret URL is called").click();
-      await page.getByRole("button", { name: "Write or paste the expected payload" }).click();
+      await page.getByRole("button", { name: "Paste example payload" }).click();
       const expectedPayload = page.getByRole("textbox", { name: "Expected payload, JSON editor" });
       await expectedPayload.fill(JSON.stringify({ customer: { plan: "enterprise" } }));
-      await expect(page.getByText(/^Saved: .*New calls don’t change these fields\.$/)).toBeVisible({
-        timeout: 15_000,
-      });
+      // Saved: the icon row's save icon says when, for screen readers as text (the tooltip is hover-only).
+      await expect(page.getByText(/^Last saved /)).toBeAttached({ timeout: 15_000 });
 
-      // Test opens the Runs view's test form, ready to run; "Run test" starts it (review point 1).
+      // Test opens the test form in a popover under it, ready to run; "Run test" starts it and the
+      // result opens in the Runs view (review point 3).
       await page.getByRole("button", { name: "Test", exact: true }).click();
-      await page.waitForURL(`**/workflows/${workflowId}/runs**`);
       const runTest = page.getByRole("button", { name: "Run test" });
       await expect(runTest).toBeFocused();
       await runTest.click();
+      await page.waitForURL(`**/workflows/${workflowId}/runs**`);
 
-      // The result shows in the Runs view, on the step whose panel was open (the trigger); "All steps"
-      // goes back to the run's summary and its steps.
+      // The result shows in the Runs view, on the step whose panel was open (the trigger).
       const runPanel = page.getByTestId("workflow-run-panel");
       await expect(runPanel.getByRole("heading", { name: "Webhook trigger" })).toBeVisible();
-      await runPanel.getByRole("button", { name: "All steps" }).click();
-      await expect(runPanel.getByText("Test run · listed under Runs", { exact: false })).toBeVisible();
+      // A click on the empty canvas goes back to the run's summary and its steps.
+      await page
+        .locator(".react-flow__pane")
+        .first()
+        .click({ position: { x: 8, y: 8 } });
+      await expect(runPanel.getByText("Test runs send no emails", { exact: false })).toBeVisible();
       await expect(runPanel.getByRole("listitem").filter({ hasText: IF_ELSE_LABEL })).toContainText(
         /customer\.plan is .enterprise. \(matched\) → Then/
       );
@@ -163,13 +182,18 @@ test.describe("Workflows", () => {
         .toBe("completed");
     });
 
-    await test.step("Runs lists the real run beside the Test run, and Live filters it", async () => {
+    await test.step("Runs lists the real run, and Test runs the Test run", async () => {
       await page.getByRole("link", { name: "Runs" }).click();
       await page.waitForURL(`**/workflows/${workflowId}/runs`);
 
       const runs = page.getByTestId("workflow-run-list").getByRole("listitem");
-      await expect(runs).toHaveCount(2);
-      await page.getByRole("group", { name: "Show runs" }).getByRole("button", { name: "Live" }).click();
+      const lists = page.getByRole("radiogroup", { name: "Show runs" });
+      // The radios are visually hidden; their labels are what people click.
+      await lists.getByText("Test runs", { exact: true }).click();
+      await expect(runs).toHaveCount(1);
+      // The flask's screen-reader text: the row is the Test run, not the real run left in view.
+      await expect(runs).toContainText("Test");
+      await lists.getByText("Runs", { exact: true }).click();
       await expect(runs).toHaveCount(1);
       await expect(runs).toContainText("Completed");
       await expect(runs).not.toContainText("Test");
@@ -182,6 +206,11 @@ test.describe("Workflows", () => {
       await expect(runPanel.getByRole("listitem").filter({ hasText: EMAIL_LABEL })).toContainText(
         "Not taken"
       );
+      // The Else branch's Create invite step made the invite; run detail shows its link masked.
+      const invite = runPanel.getByRole("listitem").filter({ hasText: INVITE_LABEL });
+      await expect(invite).toContainText("Succeeded");
+      await expect(invite).toContainText(/\/i\/••••••\?lang=de/);
+      await expect(invite).toContainText("A run never keeps an invite's link.");
     });
   });
 });

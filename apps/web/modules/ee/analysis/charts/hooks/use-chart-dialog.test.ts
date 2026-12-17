@@ -44,10 +44,6 @@ vi.mock("@/modules/ee/analysis/charts/lib/chart-utils", () => ({
   resolveChartType: (type: string) => type,
 }));
 
-vi.mock("@/lib/utils/error-message", () => ({
-  getFormattedErrorMessage: (result?: { serverError?: string }) => result?.serverError ?? "formatted-error",
-}));
-
 vi.mock("react-hot-toast", () => ({
   default: {
     success: (...args: unknown[]) => mockToastSuccess(...args),

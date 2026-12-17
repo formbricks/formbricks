@@ -137,7 +137,9 @@ describe("Better Auth email verification (real Postgres)", () => {
     ).resolves.toMatchObject({ status: true });
 
     vi.mocked(sendVerificationLinkEmail).mockRejectedValueOnce(new Error("smtp connection refused"));
-    await expect(auth.api.sendVerificationEmail({ body: { email: "capped@example.com" } })).rejects.toThrow();
+    await expect(auth.api.sendVerificationEmail({ body: { email: "capped@example.com" } })).rejects.toThrow(
+      "smtp connection refused"
+    );
   });
 });
 
@@ -189,7 +191,7 @@ describe("Better Auth password reset (real Postgres)", () => {
 
     await auth.api.resetPassword({ body: { token, newPassword: "NewPassw0rd!" } });
 
-    // onPasswordReset side effect (ENG-1054): the user gets the "password changed" security
+    // Reset follow-up (ENG-1054): the user gets the "password changed" security
     // notification. (The audit event from the same hook is unit-tested in better-auth-observability.)
     expect(sendPasswordResetNotifyEmail).toHaveBeenCalledTimes(1);
     // ...sent to the user who reset (not some other recipient) — count alone wouldn't catch that.

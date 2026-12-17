@@ -31,7 +31,8 @@ export type { TWorkflowCanvasDirection };
  * labelled legs), and branches one `rowHeight` apart.
  */
 export const WORKFLOW_CANVAS_HORIZONTAL = {
-  cardHeight: 88,
+  /** A step card's own height (as top to bottom): icon plus padding, no extra room. Taller cards grow. */
+  cardHeight: 56,
   stepWidth: 360,
   branchStepWidth: 480,
   rowHeight: 120,

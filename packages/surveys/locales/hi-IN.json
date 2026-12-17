@@ -6,10 +6,12 @@
     "close_enlarged_image": "बड़ी की गई इमेज बंद करें",
     "close_survey": "सर्वेक्षण बंद करें",
     "company_logo": "कंपनी लोगो",
+    "day": "दिन",
     "enlarge_image_of": "{option} की इमेज बड़ी करें",
     "finish": "समाप्त करें",
     "language_switch": "भाषा बदलें",
     "language_switch_current": "भाषा: {language}",
+    "month": "महीना",
     "next": "अगला",
     "no_results_found": "कोई परिणाम नहीं मिला",
     "open_in_new_tab": "नए टैब में खोलें",
@@ -45,6 +47,7 @@
     "they_will_be_redirected_immediately": "उन्हें तुरंत रीडायरेक्ट किया जाएगा",
     "time_remaining_before_the_survey_closes": "सर्वे बंद होने से पहले बचा हुआ समय",
     "welcome_video": "स्वागत कार्ड वीडियो",
+    "year": "वर्ष",
     "your_feedback_is_stuck": "आपकी प्रतिक्रिया अटक गई है :("
   },
   "errors": {
@@ -79,6 +82,7 @@
     "max_length": "कृपया {max} वर्णों से अधिक दर्ज न करें",
     "max_selections": "कृपया {max} विकल्पों से अधिक का चयन न करें",
     "max_value": "कृपया {max} से अधिक मान दर्ज न करें",
+    "maximum_options_ranked": "कृपया {max} से ज़्यादा विकल्पों को रैंक न करें",
     "min_length": "कृपया कम से कम {min} वर्ण दर्ज करें",
     "min_selections": "कृपया कम से कम {min} विकल्पों का चयन करें",
     "min_value": "कृपया कम से कम {min} का मान दर्ज करें",

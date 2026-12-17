@@ -1,0 +1,36 @@
+type: object
+description: A workspace, with its Workspace default kit.
+additionalProperties: false
+required:
+  - id
+  - name
+  - organizationId
+  - defaultBrandKitId
+  - updatedAt
+properties:
+  id:
+    type: string
+    format: cuid2
+  name:
+    type: string
+  organizationId:
+    type: string
+    format: cuid2
+  defaultBrandKitId:
+    type: string
+    format: cuid2
+    description: >-
+      The Workspace default kit: the kit the workspace's new surveys start with. Its existing surveys keep
+      their own kit.
+  updatedAt:
+    type: string
+    format: date-time
+    description: >-
+      When the workspace last changed. Send it back as `expectedUpdatedAt` on PATCH to set the kit only if
+      nothing changed since.
+example:
+  id: clwsp000000000000000000001
+  name: Germany
+  organizationId: clorg000000000000000000001
+  defaultBrandKitId: clkit000000000000000000001
+  updatedAt: "2026-12-01T10:00:00.000Z"

@@ -149,7 +149,7 @@ export function CreateAttributeModal({ workspaceId }: Readonly<CreateAttributeMo
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     await handleCreate();
   };
@@ -163,8 +163,8 @@ export function CreateAttributeModal({ workspaceId }: Readonly<CreateAttributeMo
 
       <Dialog
         open={open}
-        onOpenChange={(open) => {
-          if (!open) {
+        onOpenChange={(isOpen) => {
+          if (!isOpen) {
             handleResetState();
           }
         }}>
@@ -192,6 +192,7 @@ export function CreateAttributeModal({ workspaceId }: Readonly<CreateAttributeMo
                   <label className="text-sm font-medium text-slate-900">
                     {t("workspace.contacts.attribute_key")}
                   </label>
+                  <p className="text-xs text-slate-500">{t("workspace.contacts.attribute_key_hint")}</p>
                   <Input
                     value={formData.key}
                     onChange={(e) => handleKeyChange(e.target.value)}
@@ -199,13 +200,13 @@ export function CreateAttributeModal({ workspaceId }: Readonly<CreateAttributeMo
                     className={keyError ? "border-red-500" : ""}
                   />
                   {keyError && <p className="text-sm text-red-500">{keyError}</p>}
-                  <p className="text-xs text-slate-500">{t("workspace.contacts.attribute_key_hint")}</p>
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <label className="text-sm font-medium text-slate-900">
                     {t("workspace.contacts.data_type")}
                   </label>
+                  <p className="text-xs text-slate-500">{t("workspace.contacts.data_type_description")}</p>
                   <Select
                     value={formData.dataType}
                     onValueChange={(value: TContactAttributeDataType) =>
@@ -235,7 +236,6 @@ export function CreateAttributeModal({ workspaceId }: Readonly<CreateAttributeMo
                       </SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-slate-500">{t("workspace.contacts.data_type_description")}</p>
                 </div>
 
                 <div className="flex flex-col gap-2">

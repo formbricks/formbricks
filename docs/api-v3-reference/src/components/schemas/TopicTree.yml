@@ -1,0 +1,20 @@
+type: object
+additionalProperties: false
+required: [tree_id, run_id, revision, nodes]
+description: The complete live curated tree as a flat node roster. Parent IDs reconstruct paths; an empty tree still includes its root. No draft tree or answer text is returned.
+properties:
+  tree_id:
+    type: string
+    format: uuid
+    description: Stable root identity. The root is not editable.
+  run_id: { type: string, format: uuid }
+  revision:
+    type: integer
+    minimum: 1
+    description: Current curation token for compare-and-set edits.
+  nodes:
+    type: array
+    minItems: 1
+    description: Every current visible node, including the hidden root; no business-level read cap.
+    items:
+      $ref: TopicTreeNode.yml

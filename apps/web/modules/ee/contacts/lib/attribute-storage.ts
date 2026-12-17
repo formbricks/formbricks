@@ -169,6 +169,19 @@ export const prepareAttributeColumnsForStorage = (
 };
 
 /**
+ * A value's columns in lenient mode (the single contact writes and the bulk upsert): converted to its
+ * key's type where it can be. A blank value stays blank text, whatever the type: converting it would store
+ * "" on a number key as 0.
+ */
+export const prepareLenientAttributeColumns = (
+  value: TRawValue,
+  dataType: TContactAttributeDataType
+): TAttributeStorageColumns =>
+  typeof value === "string" && value.trim() === ""
+    ? { value, valueNumber: null, valueDate: null }
+    : prepareAttributeColumnsForStorage(value, dataType);
+
+/**
  * Reads an attribute value from the appropriate column based on data type.
  *
  * @param attribute - The attribute with all column values

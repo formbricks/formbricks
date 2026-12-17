@@ -17,8 +17,6 @@ interface OptionHideButtonProps {
   readonly item: { id: string; hidden?: boolean };
   readonly listKey: TOptionListKey;
   readonly onSetHidden: TSetOptionHidden;
-  /** The row's other icon buttons: secondary next to an option's, ghost next to a matrix row's. */
-  readonly variant?: "secondary" | "ghost";
   readonly className?: string;
   /** Places the button, through the tooltip's wrapper (a picture's tile pins it to a corner). */
   readonly triggerClassName?: string;
@@ -32,7 +30,6 @@ export const OptionHideButton = ({
   item,
   listKey,
   onSetHidden,
-  variant = "secondary",
   className,
   triggerClassName,
 }: OptionHideButtonProps) => {
@@ -40,13 +37,10 @@ export const OptionHideButton = ({
   const toggle = getHideToggle(item, listKey, t);
 
   return (
-    <TooltipRenderer
-      tooltipContent={toggle.tooltip}
-      className="max-w-xs text-xs"
-      triggerClass={triggerClassName}>
+    <TooltipRenderer tooltipContent={toggle.tooltip} triggerClass={triggerClassName}>
       <Button
         type="button"
-        variant={variant}
+        variant="secondary"
         size="icon"
         aria-label={toggle.tooltip}
         aria-pressed={toggle.isHidden}

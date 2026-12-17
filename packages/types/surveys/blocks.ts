@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ZId } from "../common";
+import { ZSurveyStructureId } from "../common";
 import { ZI18nString } from "../i18n";
 import { ZSurveyElementId, ZSurveyElements } from "./elements";
 import { ZExpressionValue } from "./expressions";
@@ -9,12 +9,13 @@ import {
   ZConditionGroup,
   ZDynamicLogicFieldValue,
 } from "./logic";
+import { PRESELECT_ANSWER_MAX_CHOICE_ID_LENGTH, PRESELECT_ANSWER_MAX_TEXT_LENGTH } from "./preselect-answer";
 
-export const ZSurveyBlockId = ZId;
+export const ZSurveyBlockId = ZSurveyStructureId;
 
 // Block Logic - Actions
 const ZActionCalculateBase = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   objective: z.literal("calculate"),
   variableId: z.string(),
 });
@@ -94,12 +95,13 @@ export type TSurveyBlockLogicActionObjective =
   | "calculate"
   | "requireAnswer"
   | "jumpToBlock"
-  | "markLowQuality";
+  | "markLowQuality"
+  | "preselectAnswer";
 
 // RequireAnswer action - targets element IDs
 
 export const ZActionRequireAnswer = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   objective: z.literal("requireAnswer"),
   target: z
     .string()
@@ -122,7 +124,7 @@ export type TActionRequireAnswer = z.infer<typeof ZActionRequireAnswer>;
 // JumpToBlock action - targets block IDs (CUIDs)
 
 export const ZActionJumpToBlock = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   objective: z.literal("jumpToBlock"),
   target: z
     .string()
@@ -145,11 +147,67 @@ export type TActionJumpToBlock = z.infer<typeof ZActionJumpToBlock>;
 // sees nothing. It takes no target, and is refused in the rules before the first question.
 
 export const ZActionMarkLowQuality = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   objective: z.literal("markLowQuality"),
 });
 
 export type TActionMarkLowQuality = z.infer<typeof ZActionMarkLowQuality>;
+
+// PreselectAnswer action (ENG-7437): when the rule fires, a later question opens with this answer
+// already given (options by id, or a free text value); the respondent can change it. See
+// `preselect-answer.ts` for what fits which question.
+
+const ZPreselectTarget = z
+  .string()
+  .min(1, "Conditional Logic: Choose the question to pre-select an answer in")
+  .superRefine((id, ctx) => {
+    if (!ZSurveyElementId.safeParse(id).success) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Conditional Logic: Target element id is not a valid element id",
+        path: ["target"],
+      });
+    }
+  });
+
+export const ZActionPreselectAnswer = z.object({
+  id: ZSurveyStructureId,
+  objective: z.literal("preselectAnswer"),
+  target: ZPreselectTarget,
+  value: z.discriminatedUnion("type", [
+    z.strictObject({
+      type: z.literal("choices"),
+      choiceIds: z
+        .array(
+          z
+            .string()
+            .min(1)
+            .max(
+              PRESELECT_ANSWER_MAX_CHOICE_ID_LENGTH,
+              `Conditional Logic: An option id has at most ${String(PRESELECT_ANSWER_MAX_CHOICE_ID_LENGTH)} characters`
+            )
+        )
+        // The count cap is in `getPreselectAnswerValueIssue`, which names it.
+        .min(1, "Conditional Logic: Choose at least one option to pre-select"),
+    }),
+    z.strictObject({
+      type: z.literal("static"),
+      value: z
+        .string()
+        .min(1, "Conditional Logic: Enter the answer to pre-select")
+        .max(
+          PRESELECT_ANSWER_MAX_TEXT_LENGTH,
+          `Conditional Logic: A pre-selected answer has at most ${String(PRESELECT_ANSWER_MAX_TEXT_LENGTH)} characters`
+        )
+        .refine(
+          (value) => !value.includes("\u0000"),
+          "Conditional Logic: A pre-selected answer can't contain a null character"
+        ),
+    }),
+  ]),
+});
+
+export type TActionPreselectAnswer = z.infer<typeof ZActionPreselectAnswer>;
 
 // Block logic actions
 
@@ -158,6 +216,7 @@ export const ZSurveyBlockLogicAction = z.union([
   ZActionRequireAnswer,
   ZActionJumpToBlock,
   ZActionMarkLowQuality,
+  ZActionPreselectAnswer,
 ]);
 
 export type TSurveyBlockLogicAction = z.infer<typeof ZSurveyBlockLogicAction>;
@@ -165,7 +224,7 @@ export type TSurveyBlockLogicAction = z.infer<typeof ZSurveyBlockLogicAction>;
 // Block Logic
 
 export const ZSurveyBlockLogic = z.object({
-  id: ZId,
+  id: ZSurveyStructureId,
   conditions: ZConditionGroup,
   actions: z.array(ZSurveyBlockLogicAction),
 });

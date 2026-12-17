@@ -48,7 +48,8 @@ export const migrateQuestionsToBlocks: MigrationScript = {
         } catch (error) {
           logger.error(error, `Failed to migrate survey ${survey.id}`);
           throw new Error(
-            `Migration failed for survey ${survey.id}: ${error instanceof Error ? error.message : String(error)}`
+            `Migration failed for survey ${survey.id}: ${error instanceof Error ? error.message : String(error)}`,
+            { cause: error }
           );
         }
       }
@@ -94,7 +95,8 @@ export const migrateQuestionsToBlocks: MigrationScript = {
         } catch (error) {
           logger.error(error, `Failed to update survey batch starting at index ${i.toString()}`);
           throw new Error(
-            `Database batch update failed at index ${i.toString()}: ${error instanceof Error ? error.message : String(error)}`
+            `Database batch update failed at index ${i.toString()}: ${error instanceof Error ? error.message : String(error)}`,
+            { cause: error }
           );
         }
       }
@@ -163,7 +165,8 @@ export const migrateQuestionsToBlocks: MigrationScript = {
           integrationStats.errors++;
           logger.error(error, `Failed to migrate integration ${integration.id} (type: ${integration.type})`);
           throw new Error(
-            `Migration failed for integration ${integration.id}: ${error instanceof Error ? error.message : String(error)}`
+            `Migration failed for integration ${integration.id}: ${error instanceof Error ? error.message : String(error)}`,
+            { cause: error }
           );
         }
       }
@@ -204,7 +207,8 @@ export const migrateQuestionsToBlocks: MigrationScript = {
           } catch (error) {
             logger.error(error, `Failed to update integration batch starting at index ${i.toString()}`);
             throw new Error(
-              `Database update failed for integration batch at index ${i.toString()}: ${error instanceof Error ? error.message : String(error)}`
+              `Database update failed for integration batch at index ${i.toString()}: ${error instanceof Error ? error.message : String(error)}`,
+              { cause: error }
             );
           }
         }

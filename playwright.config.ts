@@ -1,10 +1,21 @@
 import { defineConfig, devices } from "@playwright/test";
+import { withPlaywrightWorkerPool } from "./scripts/e2e-database-pool";
 
 /**
  * Read environment variables from file.
  * https://github.com/motdotla/dotenv
  */
 require("dotenv").config({ path: ".env" });
+
+/**
+ * Each Playwright worker seeds fixtures through its own Prisma client. Uncapped, its pool grows to
+ * 2 × CPUs + 1 connections like the app's, and eight of them plus the two servers and the outbox worker
+ * pass Postgres' 100 connections (ENG-8036, ENG-8037). The runner and every worker load this file before a spec
+ * imports @formbricks/database, and the workers inherit the runner's environment. The budget is in
+ * scripts/e2e-database-pool.ts.
+ */
+const workerDatabaseUrl = withPlaywrightWorkerPool(process.env.DATABASE_URL);
+if (workerDatabaseUrl) process.env.DATABASE_URL = workerDatabaseUrl;
 
 /**
  * PW_WORKERS (the E2E_WORKERS repository variable in e2e.yml) overrides the worker count. Playwright
@@ -18,6 +29,9 @@ const parseWorkers = (raw: string | undefined): number | string | undefined => {
   }
   return raw.endsWith("%") ? raw : Number(raw);
 };
+
+/** Specs that need a Formbricks Cloud server; only the `chromium-cloud` project runs them. */
+const CLOUD_SPECS = "**/billing.spec.ts";
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -64,7 +78,21 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
       testMatch: "**/*.spec.ts",
+      testIgnore: CLOUD_SPECS,
       grepInvert: /@timing/,
+    },
+
+    /* Billing exists only on Formbricks Cloud, and Cloud mode changes signup, workspace limits and
+       banners for every other spec, so these specs run against a second server started with
+       IS_FORMBRICKS_CLOUD=1 (e2e.yml "Run Cloud App"). PLAYWRIGHT_CLOUD_BASE_URL points at it; a local
+       run whose only dev server is already in Cloud mode points it at that one. */
+    {
+      name: "chromium-cloud",
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: process.env.PLAYWRIGHT_CLOUD_BASE_URL ?? "http://localhost:3001",
+      },
+      testMatch: CLOUD_SPECS,
     },
 
     /* Latency-comparison tests (@timing) measure sub-100ms differences, so they must not share the

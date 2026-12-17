@@ -8,6 +8,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { prepareV3SurveyCreate, prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "./prepare";
 import { type TV3SurveyDocument, ZV3CreateSurveyBody } from "./schemas";
 import { serializeV3SurveyResource } from "./serializers";
+import { V3_SURVEY_DOCUMENT_MAX_BYTES } from "./stored-size";
 import { getV3SurveyIntroducedMediaInvalidParams } from "./validation";
 
 // ENG-3282: marker off, a session user — every survey reads as workspace-visible, no controls.
@@ -152,6 +153,26 @@ describe("v3 survey preparation", () => {
     expect(preparation.languageRequests).toEqual([
       { code: "en-US", default: true, enabled: true },
       { code: "de-DE", default: false, enabled: true },
+    ]);
+  });
+
+  test("refuses a create whose stored survey would pass the editor-saveable size (ENG-7264)", () => {
+    const [block] = createBody.blocks;
+    const [element] = block.elements;
+    const oversized = {
+      ...createBody,
+      blocks: [
+        {
+          ...block,
+          elements: [{ ...element, headline: { "en-US": "x".repeat(V3_SURVEY_DOCUMENT_MAX_BYTES) } }],
+        },
+      ],
+    } as typeof createBody;
+
+    const preparation = prepareV3SurveyCreate(oversized);
+
+    expect(!preparation.ok && preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({ name: "blocks", code: "limit_exceeded" }),
     ]);
   });
 
@@ -737,7 +758,9 @@ describe("v3 survey preparation", () => {
 
     expect(prepareV3SurveyPatchInput(withAlias, resource, { reportedVisibility: resource }).ok).toBe(true);
 
-    const german = resource.languages.findIndex((language: { code: string }) => language.code === "de-DE");
+    const german = (resource.languages as { code: string }[]).findIndex(
+      (language) => language.code === "de-DE"
+    );
     resource.languages[german].alias = "Deutsch";
     const changed = prepareV3SurveyPatchInput(withAlias, resource);
 
@@ -1441,6 +1464,106 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
     expect(params).toEqual([expect.objectContaining({ code, name, referenceType: "element" })]);
   });
 
+  describe("unlocked option texts (ADR 0069)", () => {
+    const renamed = [{ ...apple, label: { "en-US": "Apples", "de-DE": "Äpfel" } }, pear, plum];
+    const unlock = (language: string) => ({
+      elementId: "fruit",
+      list: "choices",
+      optionId: "apple",
+      language,
+    });
+
+    test("lets exactly the unlocked texts change, the default language named by its code", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock({ choices: renamed })],
+        unlockedOptionTexts: [unlock("en-US"), unlock("de-DE")],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    test("resolves an unlock's language the way a label key resolves, whatever its letter case", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock({ choices: renamed })],
+        unlockedOptionTexts: [unlock("EN-us"), unlock("de-de")],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    // `default` is the document's internal key, not a language code: it unlocks nothing on the wire.
+    test("unlocks nothing for a language the survey cannot resolve, the internal default key included", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [
+          lockedBlock({
+            choices: [{ ...apple, label: { "en-US": "Apples", "de-DE": "Apfel" } }, pear, plum],
+          }),
+        ],
+        unlockedOptionTexts: [unlock("default")],
+      });
+
+      expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({
+          code: "immutable_option_text",
+          name: "blocks.0.elements.0.choices.0.label.en-US",
+        }),
+      ]);
+    });
+
+    test("still refuses a changed text that was not unlocked, naming it on the wire", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock({ choices: renamed })],
+        unlockedOptionTexts: [unlock("de-DE")],
+      });
+
+      expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({
+          code: "immutable_option_text",
+          name: "blocks.0.elements.0.choices.0.label.en-US",
+          // The entry to add, in the wire's language code, so an agent can ask the person and retry.
+          reason: expect.stringContaining(
+            'add {"elementId":"fruit","list":"choices","optionId":"apple","language":"en-US"} to unlockedOptionTexts'
+          ),
+        }),
+      ]);
+    });
+
+    test("refuses a text another option has or had", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [
+          lockedBlock({ choices: [{ ...apple, label: { "en-US": "Pear", "de-DE": "Apfel" } }, pear, plum] }),
+        ],
+        unlockedOptionTexts: [unlock("en-US")],
+      });
+
+      expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({
+          code: "reused_option_text",
+          name: "blocks.0.elements.0.choices.0.label.en-US",
+        }),
+      ]);
+    });
+
+    test("accepts the earlier texts GET returned and ignores them", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [
+          lockedBlock({ choices: [{ ...apple, earlierLabels: { "en-US": ["Invented"] } }, pear, plum] }),
+        ],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    test("refuses an unlock with a list options cannot be in", () => {
+      const preparation = prepareV3SurveyPatchInput(storedWith("inProgress"), {
+        blocks: [lockedBlock()],
+        unlockedOptionTexts: [{ ...unlock("en-US"), list: "headline" }],
+      });
+
+      expect(preparation.ok).toBe(false);
+    });
+  });
+
   test.each(["paused", "completed"] as const)("also refuses on a %s survey", (status) => {
     expect(invalidParamsOf(storedWith(status), [lockedBlock({ code: "renamed" })])).toEqual([
       expect.objectContaining({ code: "immutable_question_code" }),
@@ -1485,6 +1608,49 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
     });
 
     expect(preparation.ok).toBe(true);
+  });
+});
+
+describe("prepareV3SurveyPatchInput date order lock (ENG-3944)", () => {
+  const dateBlock = (format: string) => ({
+    id: "clbk1234567890123456789012",
+    name: "Main Block",
+    elements: [
+      {
+        id: "birthday",
+        type: "date",
+        headline: { "en-US": "Birthday", "de-DE": "Geburtstag" },
+        required: true,
+        code: "birthday",
+        format,
+      },
+    ],
+  });
+
+  const stored: TSurvey = {
+    ...survey,
+    status: "draft",
+    blocks: ZV3CreateSurveyBody.parse({ ...rawCreateBody, blocks: [dateBlock("M-d-y")] }).blocks,
+  };
+
+  test("refuses a new order once the survey has responses, even as a draft", () => {
+    const preparation = prepareV3SurveyPatchInput(
+      stored,
+      { blocks: [dateBlock("d-M-y")] },
+      { hasResponses: true }
+    );
+
+    expect(preparation.ok ? null : preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({
+        code: "immutable_date_format",
+        name: "blocks.0.elements.0.format",
+        identifier: "birthday",
+      }),
+    ]);
+  });
+
+  test("lets a survey without responses change the order", () => {
+    expect(prepareV3SurveyPatchInput(stored, { blocks: [dateBlock("d-M-y")] }).ok).toBe(true);
   });
 });
 
@@ -1737,6 +1903,23 @@ describe("typed Embedded Data on the v3 document (ENG-6930)", () => {
 
   test("refuses a computed field the legacy variables leave out, at its embeddedFields entry", () => {
     const preparation = prepareV3SurveyPatchInput(survey, { embeddedFields: [scoreField], variables: [] });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams.map((param) => param.name)).toEqual(["embeddedFields.0"]);
+  });
+
+  test("refuses a computed number field whose storage key is not a legacy variable id", () => {
+    // A computed number or string field's storageKey is also its legacy variable id, which must be
+    // lowercase a–z and 0–9: the schema admits `sales_score`, preparation refuses it (ENG-7264 docs).
+    const preparation = prepareV3SurveyCreate(
+      ZV3CreateSurveyBody.parse({
+        ...rawCreateBody,
+        embeddedFields: [
+          { name: "sales", source: "computed", dataType: "number", storageKey: "sales_score" },
+        ],
+      })
+    );
 
     expect(preparation.ok).toBe(false);
     if (preparation.ok) return;
@@ -2354,6 +2537,13 @@ describe("Mark as low quality on the v3 survey document (ENG-6933)", () => {
     expect(rule.id).toBe(SURVEY_FLOW_FIXTURE_IDS.lowQuality.rule);
     expect(rule.actions).toEqual([
       { id: SURVEY_FLOW_FIXTURE_IDS.lowQuality.action, objective: "markLowQuality" },
+      // ENG-7437: the fixture's rule also pre-selects a bundle, which round-trips the same way.
+      {
+        id: SURVEY_FLOW_FIXTURE_IDS.lowQuality.preselectAction,
+        objective: "preselectAnswer",
+        target: "bundle",
+        value: { type: "choices", choiceIds: ["netflix_prime"] },
+      },
     ]);
 
     const preparation = prepareV3SurveyPatchInput(surveyFlowFixture, resource);
@@ -2394,5 +2584,201 @@ describe("Mark as low quality on the v3 survey document (ENG-6933)", () => {
     expect(preparation.ok ? [] : preparation.validation.invalidParams.map((param) => param.name)).toEqual([
       "startLogic.0.actions.0.target",
     ]);
+  });
+});
+
+describe("Pre-select answer on the v3 survey document (ENG-7437)", () => {
+  const {
+    visibility: _visibility,
+    owner: _owner,
+    access: _access,
+    ...resource
+  } = serializeV3SurveyResource(surveyFlowFixture, TEST_VISIBILITY);
+  // The Heavy users block (index 2) comes before "fav", which is in the Overall block (index 4).
+  const rule = { blockIdx: 2, ruleIdx: 1 };
+
+  const withAction = (action: Record<string, unknown>, at: "block" | "start") => {
+    const body = structuredClone(resource) as unknown as {
+      blocks: { logic: { actions: unknown[] }[] }[];
+      startLogic: { actions: unknown[] }[];
+    };
+    if (at === "block") body.blocks[rule.blockIdx].logic[rule.ruleIdx].actions = [action];
+    else body.startLogic[0].actions = [action];
+    return prepareV3SurveyPatchInput(surveyFlowFixture, body);
+  };
+  const preselect = (value: Record<string, unknown>, target = "fav") => ({
+    id: "clact923456789012345678901",
+    objective: "preselectAnswer",
+    target,
+    value,
+  });
+  const invalidNames = (preparation: ReturnType<typeof withAction>) =>
+    preparation.ok ? [] : preparation.validation.invalidParams.map((param) => param.name);
+
+  test("is accepted in a block rule and before the first question, and patches back unchanged", () => {
+    const action = preselect({ type: "choices", choiceIds: ["prime"] });
+
+    for (const at of ["block", "start"] as const) {
+      const preparation = withAction(action, at);
+      expect(invalidNames(preparation)).toEqual([]);
+      if (!preparation.ok) return;
+      const actions =
+        at === "block"
+          ? preparation.document.blocks[rule.blockIdx].logic?.[rule.ruleIdx].actions
+          : preparation.document.startLogic?.[0].actions;
+      expect(actions).toEqual([action]);
+    }
+  });
+
+  test("refuses keys its value has no use for", () => {
+    expect(
+      invalidNames(withAction(preselect({ type: "static", value: "x", label: "y" }, "email"), "block"))
+    ).toEqual(["blocks.2.logic.1.actions.0.value.label"]);
+  });
+
+  test("refuses an answer that doesn't fit the question, naming the action's value", () => {
+    expect(
+      invalidNames(withAction(preselect({ type: "choices", choiceIds: ["netflix", "prime"] }), "block"))
+    ).toEqual(["blocks.2.logic.1.actions.0.value"]);
+    expect(invalidNames(withAction(preselect({ type: "static", value: "lots" }, "hours"), "start"))).toEqual([
+      "startLogic.0.actions.0.value",
+    ]);
+  });
+
+  test("refuses a question in an earlier block and one that doesn't exist, naming the target", () => {
+    expect(
+      invalidNames(withAction(preselect({ type: "choices", choiceIds: ["netflix"] }, "services"), "block"))
+    ).toEqual(["blocks.2.logic.1.actions.0.target"]);
+    expect(invalidNames(withAction(preselect({ type: "static", value: "x" }, "gone"), "block"))).toEqual([
+      "blocks.2.logic.1.actions.0.target",
+    ]);
+  });
+
+  test("reports a question that doesn't exist as a dangling reference in a start rule too", () => {
+    for (const at of ["block", "start"] as const) {
+      const preparation = withAction(preselect({ type: "static", value: "x" }, "gone"), at);
+      const params = preparation.ok ? [] : preparation.validation.invalidParams;
+      expect(params).toEqual([
+        expect.objectContaining({
+          code: "dangling_reference",
+          referenceType: "element",
+          identifier: "gone",
+          missingId: "gone",
+        }),
+      ]);
+    }
+  });
+});
+
+describe("Maximum ranked on the v3 survey document (ENG-7428)", () => {
+  const rankingBody = (rules: { id: string; type: string; params: Record<string, unknown> }[]) => ({
+    ...rawCreateBody,
+    languages: [],
+    blocks: [
+      {
+        id: "clbk1234567890123456789012",
+        name: "Main Block",
+        elements: [
+          {
+            id: "brands",
+            type: "ranking",
+            headline: { "en-US": "Rank up to three brands" },
+            required: true,
+            choices: ["Almarai", "Nadec", "Baladna", "Activia"].map((label, index) => ({
+              id: `choice_${String(index)}`,
+              label: { "en-US": label },
+            })),
+            validation: { logic: "and", rules },
+          },
+        ],
+      },
+    ],
+  });
+
+  test("creates a ranking with Minimum ranked 1 and Maximum ranked 3, and reads them back", () => {
+    const rules = [
+      { id: "min", type: "minRanked", params: { min: 1 } },
+      { id: "max", type: "maxRanked", params: { max: 3 } },
+    ];
+    const preparation = prepareV3SurveyCreateInput(rankingBody(rules));
+
+    expect(preparation.ok).toBe(true);
+    if (!preparation.ok) return;
+    const element = preparation.document.blocks[0].elements[0] as { validation?: { rules: unknown[] } };
+    expect(element.validation?.rules).toEqual(rules);
+
+    const stored = structuredClone(surveyFlowFixture);
+    const ranking = stored.blocks
+      .flatMap((block) => block.elements)
+      .find((candidate) => candidate.id === "brand_rank") as { validation?: unknown };
+    ranking.validation = { logic: "and", rules: [{ id: "max", type: "maxRanked", params: { max: 2 } }] };
+    const resource = serializeV3SurveyResource(stored, TEST_VISIBILITY);
+    const read = (resource.blocks as unknown as TSurvey["blocks"])
+      .flatMap((block) => block.elements)
+      .find((candidate) => candidate.id === "brand_rank") as { validation?: unknown };
+    expect(read.validation).toEqual({
+      logic: "and",
+      rules: [{ id: "max", type: "maxRanked", params: { max: 2 } }],
+    });
+  });
+
+  test("a PATCH, the path the block routes and MCP share, refuses Maximum ranked with Rank all", () => {
+    const {
+      visibility: _visibility,
+      owner: _owner,
+      access: _access,
+      ...resource
+    } = serializeV3SurveyResource(surveyFlowFixture, TEST_VISIBILITY);
+    const blocks = structuredClone(resource.blocks) as unknown as TSurvey["blocks"];
+    const blockIndex = blocks.findIndex((block) => block.elements.some((el) => el.id === "brand_rank"));
+    const elementIndex = blocks[blockIndex].elements.findIndex((el) => el.id === "brand_rank");
+    (blocks[blockIndex].elements[elementIndex] as { validation?: unknown }).validation = {
+      logic: "and",
+      rules: [
+        { id: "all", type: "rankAll", params: {} },
+        { id: "max", type: "maxRanked", params: { max: 2 } },
+      ],
+    };
+
+    const preparation = prepareV3SurveyPatchInput(surveyFlowFixture, { ...resource, blocks });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams).toContainEqual({
+      name: `blocks.${String(blockIndex)}.elements.${String(elementIndex)}.validation.rules.1.params.max`,
+      reason: "Maximum options ranked cannot be combined with Rank all options",
+    });
+  });
+
+  test.each([
+    [
+      "with Rank all",
+      [
+        { id: "all", type: "rankAll", params: {} },
+        { id: "max", type: "maxRanked", params: { max: 3 } },
+      ],
+    ],
+    [
+      "below Minimum ranked",
+      [
+        { id: "min", type: "minRanked", params: { min: 3 } },
+        { id: "max", type: "maxRanked", params: { max: 2 } },
+      ],
+    ],
+    [
+      "above the number of options",
+      [
+        { id: "x", type: "minRanked", params: { min: 1 } },
+        { id: "max", type: "maxRanked", params: { max: 5 } },
+      ],
+    ],
+  ])("refuses Maximum ranked %s, naming the rule", (_name, rules) => {
+    const preparation = prepareV3SurveyCreateInput(rankingBody(rules));
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams.map((param) => param.name)).toContain(
+      "blocks.0.elements.0.validation.rules.1.params.max"
+    );
   });
 });

@@ -6,6 +6,7 @@ import { executeV3SurveyCreate } from "@/app/api/v3/surveys/create";
 import { executeV3SurveyPatch } from "@/app/api/v3/surveys/patch";
 import { prepareV3SurveyCreate, prepareV3SurveyPatchInput } from "@/app/api/v3/surveys/prepare";
 import { ZV3CreateSurveyBody } from "@/app/api/v3/surveys/schemas";
+import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { createSurvey, selectSurveyWithCustomCss } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
@@ -49,9 +50,8 @@ const VARIABLE_ID = "clvar123456789012345678999";
 
 const seedWorkspace = async () => {
   const organization = await prisma.organization.create({ data: { name: "Outer Tx Org" } });
-  const workspace = await prisma.workspace.create({
-    data: { name: "Outer Tx Workspace", organizationId: organization.id },
-  });
+  const { workspaceId } = await createWorkspaceWithContactDirectory(organization.id, "Outer Tx Workspace");
+  const workspace = { id: workspaceId };
   const user = await prisma.user.create({
     data: { email: `creator-${workspace.id}@example.com`, name: "Creator", emailVerified: true },
   });
@@ -119,7 +119,12 @@ describe("createSurvey inside a caller's transaction (real Postgres)", () => {
         hiddenFields: { enabled: true, fieldIds: ["utm_source"] },
         triggers: [{ actionClass }],
       },
-      { creationFacts: { ownerId: seed.userId, visibility: "workspace" }, transaction }
+      {
+        creationFacts: { ownerId: seed.userId, visibility: "workspace" },
+        // No segment is written, so the targeting check never reads the actor.
+        targetingActor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId: seed.userId },
+        transaction,
+      }
     );
 
   test("a rollback after the create leaves no survey and no side rows", async () => {
@@ -270,7 +275,9 @@ describe("the v3 create operation inside a caller's transaction (real Postgres)"
       },
     });
     expect(
-      stored.languages.map(({ language, default: isDefault }) => [language.code, isDefault]).sort()
+      stored.languages
+        .map(({ language, default: isDefault }) => [language.code, isDefault])
+        .sort(([a], [b]) => String(a).localeCompare(String(b)))
     ).toEqual([
       ["de-DE", false],
       ["en-US", true],
@@ -286,7 +293,10 @@ describe("the v3 patch operation inside a caller's transaction (real Postgres)",
     const created = await createSurvey(
       workspaceId,
       { name: "Live copy", type: "app", blocks: BLOCKS as never },
-      { creationFacts: { ownerId: null, visibility: "workspace" } }
+      {
+        creationFacts: { ownerId: null, visibility: "workspace" },
+        targetingActor: { enforced: true, kind: "apiKey" },
+      }
     );
     return loadSurvey(created.id);
   };

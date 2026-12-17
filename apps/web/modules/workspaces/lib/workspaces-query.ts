@@ -1,7 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { z } from "zod";
 import type { TWorkspacesListQuery, ZWorkspaceCreateBody } from "@/app/api/internal/workspaces/schemas";
-import type { TWorkspaceOptionResource } from "@/app/api/internal/workspaces/serializers";
+import type {
+  TCreatedWorkspaceResource,
+  TWorkspaceOptionResource,
+} from "@/app/api/internal/workspaces/serializers";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 
 const BASE_PATH = "/api/internal/workspaces";
@@ -28,9 +31,12 @@ export const workspaceListQueryOptions = (organizationId: string, access: TWorks
 /** What the create-workspace dialog sends: a name, and optionally the teams to grant the workspace to. */
 export type TWorkspaceCreateInput = z.input<typeof ZWorkspaceCreateBody>;
 
-/** Create a workspace in the organization. Answers its id and name. */
+/**
+ * Create a workspace in the organization. Answers its id and name, and the fresh brand kit it got when the
+ * organization has no Organization default kit.
+ */
 export const createWorkspace = (organizationId: string, body: TWorkspaceCreateInput) =>
-  sendApiRequest<TWorkspaceOptionResource>(buildApiUrl(BASE_PATH, { organizationId }), {
+  sendApiRequest<TCreatedWorkspaceResource>(buildApiUrl(BASE_PATH, { organizationId }), {
     method: "POST",
     body,
   });

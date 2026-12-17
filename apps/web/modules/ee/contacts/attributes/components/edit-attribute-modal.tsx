@@ -37,11 +37,17 @@ const getDataTypeIcon = (dataType: string) => {
 
 interface EditAttributeModalProps {
   attribute: TContactAttributeKey;
+  workspaceId: string;
   open: boolean;
   setOpen: (open: boolean) => void;
 }
 
-export function EditAttributeModal({ attribute, open, setOpen }: Readonly<EditAttributeModalProps>) {
+export function EditAttributeModal({
+  attribute,
+  workspaceId,
+  open,
+  setOpen,
+}: Readonly<EditAttributeModalProps>) {
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -55,7 +61,7 @@ export function EditAttributeModal({ attribute, open, setOpen }: Readonly<EditAt
     setIsUpdating(true);
 
     try {
-      await updateAttributeKey(attribute.id, {
+      await updateAttributeKey(attribute.id, workspaceId, {
         name: formData.name || undefined,
         description: formData.description || undefined,
       });
@@ -72,7 +78,7 @@ export function EditAttributeModal({ attribute, open, setOpen }: Readonly<EditAt
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     await handleUpdate();
   };
@@ -91,23 +97,23 @@ export function EditAttributeModal({ attribute, open, setOpen }: Readonly<EditAt
                 <label className="text-sm font-medium text-slate-900">
                   {t("workspace.contacts.attribute_key")}
                 </label>
-                <Input value={attribute.key} disabled className="bg-slate-50" />
                 <p className="text-xs text-slate-500">
                   {t("workspace.contacts.attribute_key_cannot_be_changed")}
                 </p>
+                <Input value={attribute.key} disabled className="bg-slate-50" />
               </div>
 
               <div className="flex flex-col gap-2">
                 <label className="text-sm font-medium text-slate-900">
                   {t("workspace.contacts.data_type")}
                 </label>
+                <p className="text-xs text-slate-500">
+                  {t("workspace.contacts.data_type_cannot_be_changed")}
+                </p>
                 <div className="flex h-10 items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3">
                   {getDataTypeIcon(attribute.dataType)}
                   <Badge text={t(`common.${attribute.dataType}`)} type="gray" size="tiny" />
                 </div>
-                <p className="text-xs text-slate-500">
-                  {t("workspace.contacts.data_type_cannot_be_changed")}
-                </p>
               </div>
 
               <div className="flex flex-col gap-2">

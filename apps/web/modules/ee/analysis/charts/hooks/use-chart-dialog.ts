@@ -38,7 +38,8 @@ export interface UseChartDialogProps {
   autoAddToDashboardId?: string;
   /** Pre-loaded chart metadata; when provided for edit, skips the chart read */
   initialChart?: TChartWithCreator;
-  onSuccess?: () => void;
+  /** Called after a save, with the saved chart's id. */
+  onSuccess?: (chartId?: string) => void;
   directories?: { id: string; name: string }[];
 }
 
@@ -208,14 +209,14 @@ export function useChartDialog({
    */
   const canSaveDetailsOnly = isChartLoaded && loadedChart.dataRefused && !chartData && !isLoadingChart;
 
-  const saveChartDetails = async (chartId: string) => {
+  const saveChartDetails = async (savedChartId: string) => {
     if (!chartName.trim()) {
       toast.error(t("workspace.analysis.charts.please_enter_chart_name"));
       return;
     }
     setIsSaving(true);
     try {
-      await updateChart(chartId, { name: chartName.trim() });
+      await updateChart(savedChartId, { name: chartName.trim() });
       toast.success(t("workspace.analysis.charts.chart_updated_successfully"));
       closeDialog();
       void queryClient.invalidateQueries({ queryKey: chartKeys.all });
@@ -306,7 +307,7 @@ export function useChartDialog({
       openAutoAddDashboard();
       void queryClient.invalidateQueries({ queryKey: chartKeys.all });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
-      onSuccess?.();
+      onSuccess?.(savedChartId);
     } catch (error: unknown) {
       toast.error(getChartApiErrorMessage(error, t("workspace.analysis.charts.failed_to_save_chart")));
       if (autoAddToDashboardId && newlyCreatedChartId) await cleanupOrphanChart(newlyCreatedChartId);

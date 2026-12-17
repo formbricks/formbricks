@@ -65,7 +65,7 @@ export const convertDatesInObject = <T>(obj: T, keysToIgnore?: Set<string>): T =
   }
   if (Array.isArray(obj)) {
     // Handle arrays by mapping each element through the function
-    return obj.map((item) => convertDatesInObject(item, keysToIgnore)) as unknown as T;
+    return obj.map((item: unknown) => convertDatesInObject(item, keysToIgnore)) as unknown as T;
   }
   const newObj: Record<string, unknown> = {};
   for (const key in obj) {

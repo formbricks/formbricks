@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { DatabaseError, ResourceNotFoundError, ResponseAlreadyFinishedError } from "@formbricks/types/errors";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponse } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { lockResponseForUpdate, updateResponse } from "@/lib/response/service";
 import {
   evaluateResponseQuotas,
@@ -10,7 +11,9 @@ import {
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { getStoredResponseNotShown, updateResponseWithQuotaEvaluation } from "./response";
 
-vi.mock("@formbricks/database", () => ({ prisma: { response: { findUnique: vi.fn() } } }));
+vi.mock("@formbricks/database", () => ({
+  prisma: { $transaction: vi.fn(), response: { findUnique: vi.fn() } },
+}));
 vi.mock("@/lib/response/service");
 vi.mock("@/modules/ee/quotas/lib/evaluation-service");
 
@@ -41,9 +44,10 @@ describe("updateResponseWithQuotaEvaluation", () => {
         findUnique: vi.fn().mockResolvedValue({ notShown: null }),
       },
     };
-    prisma.$transaction = vi.fn(async (cb) => cb(mockTx));
+    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+      cb(mockTx)) as never);
     mockLoadQuotaEvaluationContext.mockResolvedValue(mockQuotaContext);
-    mockLockResponseForUpdate.mockResolvedValue({ finished: false });
+    mockLockResponseForUpdate.mockResolvedValue({ finished: false, inviteId: null });
   });
 
   const mockResponseId = "response123";
@@ -223,7 +227,7 @@ describe("updateResponseWithQuotaEvaluation", () => {
 
     await updateResponseWithQuotaEvaluation(updateArgs);
 
-    expect(mockLoadQuotaEvaluationContext).toHaveBeenCalledWith("survey123");
+    expect(mockLoadQuotaEvaluationContext).toHaveBeenCalledWith("survey123", undefined);
     expect(mockLoadQuotaEvaluationContext.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(prisma.$transaction).mock.invocationCallOrder[0]
     );
@@ -232,8 +236,18 @@ describe("updateResponseWithQuotaEvaluation", () => {
     );
   });
 
+  test("hands the survey the route loaded to the quota load, so it isn't read again (ENG-7972)", async () => {
+    const loadedSurvey = { id: "survey123" } as TSurvey;
+    mockUpdateResponse.mockResolvedValue(mockResponse);
+    mockEvaluateResponseQuotas.mockResolvedValue({ shouldEndSurvey: false });
+
+    await updateResponseWithQuotaEvaluation({ ...updateArgs, loadedSurvey });
+
+    expect(mockLoadQuotaEvaluationContext).toHaveBeenCalledWith("survey123", loadedSurvey);
+  });
+
   test("refuses a response that is finished under the row lock, without writing it (ENG-6869)", async () => {
-    mockLockResponseForUpdate.mockResolvedValue({ finished: true });
+    mockLockResponseForUpdate.mockResolvedValue({ finished: true, inviteId: null });
 
     await expect(updateResponseWithQuotaEvaluation(updateArgs)).rejects.toThrow(ResponseAlreadyFinishedError);
 

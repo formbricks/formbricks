@@ -19,11 +19,15 @@ import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from "@opentelemetry/semantic
 import { PrismaInstrumentation } from "@prisma/instrumentation";
 import { logger } from "@formbricks/logger";
 import { getMetricExportIntervalMs, nodeAutoInstrumentationConfig } from "./instrumentation-node-config";
+import { loggableError } from "./lib/utils/loggable-error";
 import { createWebhookTokenRedactingExporter } from "./lib/utils/redact-webhook-token-span-exporter";
 
 // --- Configuration from environment ---
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty env value falls back to the default
 const serviceName = process.env.OTEL_SERVICE_NAME || "formbricks";
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty env value falls back to the default
 const serviceVersion = process.env.npm_package_version || "0.0.0";
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty env value falls back to the default
 const environment = process.env.ENVIRONMENT || process.env.NODE_ENV || "development";
 const otlpEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 const prometheusEnabled = process.env.PROMETHEUS_ENABLED === "1";
@@ -86,6 +90,7 @@ const resourceAttributes: Record<string, string> = {
 };
 
 // --- Configure sampler ---
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty env value falls back to the default
 const samplerType = process.env.OTEL_TRACES_SAMPLER || "always_on";
 const parsedSamplerArg = process.env.OTEL_TRACES_SAMPLER_ARG
   ? Number.parseFloat(process.env.OTEL_TRACES_SAMPLER_ARG)
@@ -158,7 +163,7 @@ if (traceExporter) enabledFeatures.push("traces");
 if (otlpMetricExporter) enabledFeatures.push("otlp-metrics");
 if (prometheusExporter) enabledFeatures.push("prometheus-metrics");
 
-const samplerArgStr = process.env.OTEL_TRACES_SAMPLER_ARG || "";
+const samplerArgStr = process.env.OTEL_TRACES_SAMPLER_ARG ?? "";
 const samplerArgMsg = samplerArgStr ? `, samplerArg=${samplerArgStr}` : "";
 
 if (enabledFeatures.length > 0) {
@@ -173,10 +178,8 @@ if (enabledFeatures.length > 0) {
 
 // --- Graceful shutdown ---
 // Run before other SIGTERM listeners (logger flush, etc.) so spans are drained first.
-process.prependListener("SIGTERM", async () => {
-  try {
-    await sdk.shutdown();
-  } catch (e) {
-    logger.error(e, "Error during OpenTelemetry shutdown");
-  }
+process.prependListener("SIGTERM", () => {
+  sdk.shutdown().catch((e: unknown) => {
+    logger.error(loggableError(e), "Error during OpenTelemetry shutdown");
+  });
 });

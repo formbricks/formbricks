@@ -19,6 +19,9 @@ vi.mock("@/lib/jwt", () => ({
 }));
 vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: async () => ({ id: "org" }) }));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
+vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({
+  getTeamEmailLogo: async () => ({ logoUrl: undefined, hideLogo: false }),
+}));
 vi.mock("@/modules/email/lib/survey-response-email", () => ({
   buildSurveyResponseEmailHtml: async () => "<p>Body</p>",
 }));

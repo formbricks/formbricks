@@ -1,4 +1,4 @@
-import { type Page, expect } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import http from "node:http";
 import { type AddressInfo } from "node:net";
@@ -17,7 +17,7 @@ const HTML_TEMPLATE = `<head>
   <script type="text/javascript" nonce="CSP_NONCE">
     !(function () {
       var t = document.createElement("script");
-      (t.type = "text/javascript"), (t.async = !0), (t.src = "APP_URL/js/formbricks.umd.cjs");
+      (t.type = "text/javascript"), (t.async = !0), (t.src = "SDK_SCRIPT_URL");
       var e = document.getElementsByTagName("script")[0];
       t.onload = function(){
         if (window.formbricks) {
@@ -64,6 +64,26 @@ export const buildHostCsp = (nonce: string, appUrl: string): string =>
     `font-src ${appUrl}`,
   ].join("; ");
 
+/**
+ * The app's origin from the project's `baseURL`, for code that cannot take the `baseURL` fixture (a
+ * `beforeAll` hook). `playwright.config.ts` always sets it, from `PLAYWRIGHT_BASE_URL` when given, so a
+ * missing value is a broken config rather than a reason to guess a port.
+ */
+export const configuredAppUrl = (): string => {
+  const { baseURL } = test.info().project.use;
+  if (!baseURL) throw new Error("playwright.config.ts sets no baseURL for this project");
+  return new URL(baseURL).origin;
+};
+
+/**
+ * The two web SDK scripts the server serves until 7.0 (ADR 0072): the old JS Core, and the web shell with
+ * SDK Core inside. The SDK journeys run against both.
+ */
+export const SDK_SCRIPTS = [
+  { name: "old JS Core", path: "/js/formbricks.umd.cjs" },
+  { name: "web shell", path: "/js/sdk/web.umd.cjs" },
+] as const;
+
 export interface SdkHostPage {
   url: string;
   close: () => Promise<void>;
@@ -80,12 +100,15 @@ export const serveSdkHostPage = async ({
   port = 0,
   setupOptions = {},
   buildCsp = buildHostCsp,
+  scriptPath = "/js/formbricks.umd.cjs",
 }: {
   appUrl: string;
   getWorkspaceId: () => string;
   port?: number;
   setupOptions?: Record<string, unknown>;
   buildCsp?: (nonce: string, appUrl: string) => string;
+  /** Which SDK script the page loads, one of `SDK_SCRIPTS`. */
+  scriptPath?: string;
 }): Promise<SdkHostPage> => {
   const origin = new URL(appUrl).origin;
   const server = http.createServer((_, res) => {
@@ -97,6 +120,7 @@ export const serveSdkHostPage = async ({
         String.raw`\u003c`
       )
     )
+      .replace("SDK_SCRIPT_URL", `${origin}${scriptPath}`)
       .replaceAll("APP_URL", origin)
       .replaceAll("CSP_NONCE", nonce);
     res.writeHead(200, {

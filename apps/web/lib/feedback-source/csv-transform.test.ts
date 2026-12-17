@@ -270,6 +270,26 @@ describe("transformCsvRowToFeedbackRecord", () => {
     expect(result!.metadata).toEqual({ raw: "just a string" });
   });
 
+  test.each([
+    ["an array", "[1,2]"],
+    ["a number", "42"],
+    ["a string", '"mobile"'],
+    ["a boolean", "true"],
+    ["null", "null"],
+  ])("wraps metadata whose JSON is %s in { raw: value }, since metadata is an object", (_kind, meta) => {
+    const mappings = [...baseMappings, makeMapping("meta", "metadata")];
+    const row = {
+      feedback_text: "test",
+      question: "q1",
+      response_id: "resp-1",
+      timestamp: "2026-01-15",
+      meta,
+    };
+
+    const result = transformCsvRowToFeedbackRecord(row, mappings, TENANT);
+    expect(result!.metadata).toEqual({ raw: meta });
+  });
+
   test("handles invalid date gracefully", () => {
     const row = {
       feedback_text: "test",

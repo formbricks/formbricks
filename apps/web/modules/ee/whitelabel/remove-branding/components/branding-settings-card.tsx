@@ -1,61 +1,61 @@
-import { TWorkspace } from "@formbricks/types/workspace";
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
-import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
 import { EditBranding } from "@/modules/ee/whitelabel/remove-branding/components/edit-branding";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
-import { ModalButton, UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { UpsellInline } from "@/modules/upsell/components/upsell-inline";
+import type { TOrganizationBrandingSettings } from "../lib/organization-branding";
 
 interface BrandingSettingsCardProps {
-  canRemoveBranding: boolean;
-  workspace: TWorkspace;
-  isReadOnly: boolean;
+  /** Hide-branding access: "on" shows the toggles, "upsell" the inline upsell. "hidden" never renders the card. */
+  access: "on" | "upsell";
+  organizationId: string;
+  branding: TOrganizationBrandingSettings;
+  /** Owners and managers change the toggles and see the upsell's button. */
+  isOwnerOrManager: boolean;
 }
 
 export const BrandingSettingsCard = async ({
-  canRemoveBranding,
-  workspace,
-  isReadOnly,
+  access,
+  organizationId,
+  branding,
+  isOwnerOrManager,
 }: Readonly<BrandingSettingsCardProps>) => {
   const t = await getTranslate();
-  const buttons: [ModalButton, ModalButton] = [
-    {
-      text: IS_FORMBRICKS_CLOUD ? t("common.upgrade_plan") : t("common.request_trial_license"),
-      href: IS_FORMBRICKS_CLOUD
-        ? `/organizations/${workspace.organizationId}/settings/billing`
-        : ENTERPRISE_LICENSE_REQUEST_FORM_URL,
-    },
-    {
-      text: t("common.learn_more"),
-      href: "https://formbricks.com/docs/self-hosting/advanced/enterprise-features/hide-powered-by-formbricks",
-    },
-  ];
-
+  const isReadOnly = !isOwnerOrManager;
   let brandingContent: React.ReactNode;
-  if (canRemoveBranding) {
+  if (access === "on") {
     brandingContent = (
       <div className="space-y-4">
         <EditBranding
           type="linkSurvey"
-          isEnabled={workspace.linkSurveyBranding}
-          workspaceId={workspace.id}
+          isEnabled={branding.linkSurveyBranding}
+          organizationId={organizationId}
           isReadOnly={isReadOnly}
         />
         <EditBranding
           type="appSurvey"
-          isEnabled={workspace.inAppSurveyBranding}
-          workspaceId={workspace.id}
+          isEnabled={branding.inAppSurveyBranding}
+          organizationId={organizationId}
+          isReadOnly={isReadOnly}
+        />
+        <EditBranding
+          type="respondentEmail"
+          isEnabled={branding.emailBranding}
+          organizationId={organizationId}
           isReadOnly={isReadOnly}
         />
       </div>
     );
   } else {
     brandingContent = (
-      <UpgradePrompt
-        title={t("workspace.look.remove_branding_with_a_higher_plan")}
-        description={t("workspace.settings.general.eliminate_branding_with_whitelabel")}
-        buttons={buttons}
-        feature="remove_branding"
+      <UpsellInline
+        feature="hide-branding"
+        organizationId={organizationId}
+        isFormbricksCloud={IS_FORMBRICKS_CLOUD}
+        isOwnerOrManager={isOwnerOrManager}
+        title={t("workspace.settings.enterprise.hide_formbricks_branding")}
+        description={t("workspace.look.hide_branding_upsell_description")}
       />
     );
   }
@@ -65,7 +65,7 @@ export const BrandingSettingsCard = async ({
       title={t("workspace.look.formbricks_branding")}
       description={t("workspace.look.formbricks_branding_settings_description")}>
       {brandingContent}
-      {isReadOnly && (
+      {access === "on" && isReadOnly && (
         <Alert variant="warning" className="mt-4" alertRole="status">
           <AlertDescription>
             {t("common.only_owners_managers_and_manage_access_members_can_perform_this_action")}

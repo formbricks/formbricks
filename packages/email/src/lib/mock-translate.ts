@@ -48,10 +48,6 @@ const translations: Record<TranslationKey, TranslationValue> = {
     "You have requested to delete your Formbricks account. To confirm, please click the button below:",
   "emails.delete_account_email_warning":
     "This will permanently delete your account and all associated data. This action cannot be undone.",
-  "emails.email_customization_preview_email_heading": "Hey {userName}",
-  "emails.email_customization_preview_email_subject": "Formbricks Email Customization Preview",
-  "emails.email_customization_preview_email_text":
-    "This is an email preview to show you which logo will be rendered in the emails.",
   "emails.email_footer_text_1": "Have a great day!",
   "emails.email_footer_text_2": "The Formbricks Team",
   "emails.email_template_text_1": "This email was sent via Formbricks.",
@@ -137,9 +133,9 @@ const translations: Record<TranslationKey, TranslationValue> = {
     "If you can no longer sign in this way, contact your administrator.",
   "emails.sso_sign_in_hint_email_subject": "How to sign in to your Formbricks account",
   "emails.sso_sign_in_hint_email_text":
-    "We received a request to reset the password for your Formbricks account. Your account does not use a password, so there is nothing to reset. You sign in with:",
+    "We received a request to reset the password for your Formbricks account. Your account uses single sign-on instead of a password, so there is no reset link. You sign in with:",
   "emails.sso_sign_in_hint_email_text_unavailable":
-    "We received a request to reset the password for your Formbricks account. Your account does not use a password: it signs in with single sign-on, which is not available on this Formbricks instance right now. Contact your administrator to get access again.",
+    "We received a request to reset the password for your Formbricks account. Your account signs in with single sign-on, which is not available on this Formbricks instance right now, and password sign-in is turned off. Contact your administrator to get access again.",
   "emails.response_data": "Response data",
   "emails.response_finished_email_subject": "A response for {surveyName} was completed ✅",
   "emails.schedule_your_meeting": "Schedule your meeting",
@@ -173,6 +169,42 @@ const translations: Record<TranslationKey, TranslationValue> = {
   "emails.verification_security_notice":
     "If you did not request this email change, please ignore this email or contact support immediately.",
   "emails.verified_link_survey_email_subject": "Your survey is ready to be filled out.",
+  "emails.review_security_settings": "Review security settings",
+  "emails.sso_identity_linked_email_heading": "{provider} sign-in added",
+  "emails.sso_identity_linked_email_not_you":
+    "If this wasn't you, someone may have access to your email account. Secure it, then contact your administrator.",
+  "emails.sso_identity_linked_email_subject": "{provider} sign-in was added to your Formbricks account",
+  "emails.sso_identity_linked_email_text":
+    "You can now sign in to Formbricks with {provider}. It was added after the link we emailed to this address was opened and confirmed.",
+  "emails.sso_recovery_email_expired": "If it has expired, sign in with {provider} again to get a new one.",
+  "emails.sso_recovery_email_heading": "Link {provider} to your account?",
+  "emails.sso_recovery_email_not_you":
+    "If it wasn't you, ignore this email. Nothing changes unless you open the link and confirm.",
+  "emails.sso_recovery_email_open_link": "Open the link",
+  "emails.sso_recovery_email_subject": "Link your {provider} sign-in to Formbricks",
+  "emails.sso_recovery_email_text":
+    "Someone tried to sign in to Formbricks with {provider} using this email address. If it was you, open the link to link {provider} to your account.",
+  "emails.sso_recovery_email_validity_minutes": "The link works for {minutes} minutes.",
+  "emails.sso_recovery_email_validity_one_minute": "The link works for 1 minute.",
+  "emails.sso_recovery_email_validity_under_a_minute": "The link works for less than a minute.",
+  "emails.two_factor_changed_email_reset_password": "Reset your password",
+  "emails.two_factor_changed_email_signed_out": "We signed you out on all other devices.",
+  "emails.two_factor_disabled_email_heading": "Two-factor authentication is off",
+  "emails.two_factor_disabled_email_not_you":
+    "Didn't do this? Someone else may know your password. Reset it now, then turn two-factor authentication back on.",
+  "emails.two_factor_disabled_email_not_you_no_reset":
+    "Didn't do this? Someone else may know your password. Contact your administrator, then turn two-factor authentication back on.",
+  "emails.two_factor_disabled_email_subject": "Two-factor authentication is off for your Formbricks account",
+  "emails.two_factor_disabled_email_text":
+    "Two-factor authentication was turned off for your account. Signing in now needs only your password.",
+  "emails.two_factor_enabled_email_heading": "Two-factor authentication is on",
+  "emails.two_factor_enabled_email_not_you":
+    "Didn't do this? Someone else may know your password. Reset it now, then contact your administrator.",
+  "emails.two_factor_enabled_email_not_you_no_reset":
+    "Didn't do this? Someone else may know your password. Contact your administrator.",
+  "emails.two_factor_enabled_email_subject": "Two-factor authentication is on for your Formbricks account",
+  "emails.two_factor_enabled_email_text":
+    "Two-factor authentication was turned on for your account. Signing in now needs your password and a code from your authenticator app or one of your backup codes.",
 };
 
 // Simple string replacement for placeholders like {userName}, {surveyName}, etc.

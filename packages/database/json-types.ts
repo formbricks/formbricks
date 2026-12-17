@@ -1,6 +1,11 @@
 /* eslint-disable @typescript-eslint/no-namespace -- using namespaces is required for prisma-json-types-generator */
 import { type TActionClassNoCodeConfig } from "@formbricks/types/action-classes";
-import type { TChartConfig, TChartQuery, TWidgetLayout } from "@formbricks/types/analysis";
+import type {
+  TChartConfig,
+  TChartQuery,
+  TDashboardWidgetContent,
+  TWidgetLayout,
+} from "@formbricks/types/analysis";
 import type { TOrganizationAccess } from "@formbricks/types/api-key";
 import { type TCalBookingsByQuestionId } from "@formbricks/types/cal-booking";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
@@ -66,6 +71,8 @@ declare global {
     export type ResponseTtc = TResponseTtc;
     export type ResponseMeta = TResponseMeta;
     export type ResponseContactAttributes = TResponseContactAttributes;
+    /** A survey invite's Embedded Data, keyed by field name (ADR 0095). */
+    export type SurveyInviteEmbeddedData = Record<string, string | number | boolean>;
     export type SurveyWelcomeCard = TSurveyWelcomeCard;
     // eslint-disable-next-line typescript/no-deprecated -- the legacy `questions` JSON column still exists for the v1 API
     export type SurveyQuestions = TSurveyQuestions;
@@ -101,6 +108,7 @@ declare global {
     export type ChartQuery = TChartQuery;
     export type ChartConfig = TChartConfig;
     export type WidgetLayout = TWidgetLayout;
+    export type DashboardWidgetContent = TDashboardWidgetContent;
     export type WorkflowDefinition = TWorkflowDefinition;
     export type WorkflowExecutableDefinition = TWorkflowExecutableDefinition;
     export type WorkflowTriggerRunPayload = TWorkflowTriggerRunPayload;

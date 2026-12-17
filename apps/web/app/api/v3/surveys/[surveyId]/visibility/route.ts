@@ -13,8 +13,10 @@ export const GET = withV3ApiWrapper({
     getV3SurveyVisibility({ authentication, instance, requestId, surveyId: parsedInput.params.surveyId }),
 });
 
-// The body's shape is checked by the operation rather than here: it owns the 400's
-// `unsupported_field` codes, and the MCP surface calls it without this wrapper.
+// The body's shape is checked by the operation rather than here: it owns the 400's `unsupported_field`
+// codes, and the MCP surface calls it without this wrapper. The visibility budget replaces the general v3
+// one and is charged here, before parsing, so a malformed request spends it too; `set_survey_visibility`
+// charges the same budget to the same principal, since an MCP call never passes this wrapper.
 export const POST = withV3ApiWrapper({
   auth: "both",
   action: "visibilityChanged",

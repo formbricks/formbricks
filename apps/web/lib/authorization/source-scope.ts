@@ -6,12 +6,15 @@ import {
   isNeverAcknowledged,
 } from "@/lib/survey/visibility/policy";
 import type { TAuthorizationActor, TAuthorizationResource, TAuthorizationResourceType } from "./contract";
+import { getKnowledgeGraphAuthorizationScope } from "./knowledge-graph-scope";
 import {
   type TSurveyAuthorizationScopeRow,
   getActiveAuthorizationUserIds,
   getApiKeyOrganizationId,
   getAuthorizationOrganizationId,
+  getBrandKitOrganizationId,
   getDashboardAuthorizationWorkspaceScope,
+  getDashboardPageAuthorizationWorkspaceScope,
   getFeedbackDirectoryAssignmentAuthorizationScope,
   getFeedbackDirectoryAuthorizationScope,
   getResponseSurveyId,
@@ -49,12 +52,18 @@ export type TResolvedAuthorizationScope = Readonly<{
   organizationId: string;
   permissionResource: TResolvedPermissionResource;
   policy?: TPendingPrivateSurveyPolicy;
+  /**
+   * A dashboard's or page's own graph node (ADR-0060), decided on beside the workspace node: see
+   * `PROJECTED_NODE_ACTIONS` in the evaluator.
+   */
+  projectedNode?: TResolvedPermissionResource;
 }>;
 
 type TResourceScope = Readonly<{
   organizationId: string;
   permissionResource: TResolvedPermissionResource;
   policy?: TPendingPrivateSurveyPolicy;
+  projectedNode?: TResolvedPermissionResource;
 }>;
 
 const resolveWorkspaceScope = async (workspaceId: string): Promise<TResourceScope | null> => {
@@ -111,39 +120,74 @@ const resolveSurveyScope = async (surveyId: string): Promise<TResourceScope | nu
   return toSurveyResourceScope(row, graphReady);
 };
 
+/**
+ * A dashboard or page (ADR-0060): resolved to its workspace like before, carrying its projected node
+ * beside it. The workspace answers everything but a Dashboard Viewer's reads, without waiting for the
+ * projection; the node answers the viewer, with its team dashboard limits and page team limits.
+ */
+const resolveDashboardScope = async (
+  type: "dashboard" | "dashboardPage",
+  id: string
+): Promise<TResourceScope | null> => {
+  const scope = toWorkspaceResourceScope(
+    type === "dashboard"
+      ? await getDashboardAuthorizationWorkspaceScope(id)
+      : await getDashboardPageAuthorizationWorkspaceScope(id)
+  );
+  return scope ? { ...scope, projectedNode: { type, id } } : null;
+};
+
 /** Responses follow the same policy as their survey. */
 const resolveResponseScope = async (responseId: string): Promise<TResourceScope | null> => {
   const surveyId = await getResponseSurveyId(responseId);
   return surveyId ? resolveSurveyScope(surveyId) : null;
 };
 
+const toOrganizationResourceScope = (
+  organizationId: string | null | undefined,
+  permissionResource: TResolvedPermissionResource
+): TResourceScope | null => (organizationId ? { organizationId, permissionResource } : null);
+
 const resolveResourceScope = async (resource: TAuthorizationResource): Promise<TResourceScope | null> => {
   switch (resource.type) {
-    case "organization": {
+    case "organization":
+    case "knowledgeGraphOrganization": {
       const organizationId = await getAuthorizationOrganizationId(resource.id);
-      return organizationId
-        ? { organizationId, permissionResource: { type: resource.type, id: resource.id } }
+      return toOrganizationResourceScope(organizationId, { type: resource.type, id: resource.id });
+    }
+    case "knowledgeGraph": {
+      const graph = await getKnowledgeGraphAuthorizationScope(resource.id);
+      return graph
+        ? {
+            organizationId: graph.organizationId,
+            permissionResource: { type: resource.type, id: resource.id },
+          }
         : null;
     }
     case "workspace":
       return resolveWorkspaceScope(resource.id);
     case "team": {
       const organizationId = await getTeamOrganizationId(resource.id);
-      return organizationId
-        ? { organizationId, permissionResource: { type: resource.type, id: resource.id } }
-        : null;
+      return toOrganizationResourceScope(organizationId, { type: resource.type, id: resource.id });
     }
     case "apiKey": {
       const organizationId = await getApiKeyOrganizationId(resource.id);
+      return toOrganizationResourceScope(organizationId, { type: resource.type, id: resource.id });
+    }
+    case "brandKit": {
+      // ADR-0068: decided on the kit's organization node (`organization#manage`), which is exactly what
+      // `brand_kit#manage` resolves to, so a kit created a moment ago is manageable before its projection
+      // lands. The kit's own node answers the lookups (`lookupManageableBrandKitIds`).
+      const organizationId = await getBrandKitOrganizationId(resource.id);
       return organizationId
-        ? { organizationId, permissionResource: { type: resource.type, id: resource.id } }
+        ? { organizationId, permissionResource: { type: "organization", id: organizationId } }
         : null;
     }
     case "survey":
       return resolveSurveyScope(resource.id);
-    case "dashboard": {
-      return toWorkspaceResourceScope(await getDashboardAuthorizationWorkspaceScope(resource.id));
-    }
+    case "dashboard":
+    case "dashboardPage":
+      return resolveDashboardScope(resource.type, resource.id);
     case "response":
       return resolveResponseScope(resource.id);
     case "feedbackDirectory": {
@@ -174,6 +218,8 @@ const resolveResourceScope = async (resource: TAuthorizationResource): Promise<T
         : null;
     }
   }
+  // A type this switch doesn't know has no scope, which denies, as an unknown resource does.
+  return null;
 };
 
 /**

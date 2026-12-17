@@ -24,13 +24,17 @@ const EVERY_SCOPE = [
   "dashboards:write",
   "feedbackRecords:write",
   "audience:read",
+  "organization:read",
+  "knowledgeGraphs:write",
+  "audience:write",
+  "organization:write",
 ];
 const FULL_CAP = getMcpGrantPermissionsForScopes(EVERY_SCOPE);
 const ALL_PERMISSIONS = Object.keys(MCP_PERMISSIONS) as TMcpPermission[];
 
 describe("getMcpGrantEditorCategories", () => {
   test("lists every category of the registry with its permissions, in the registry's order", () => {
-    const categories = getMcpGrantEditorCategories({ isDashboardViewer: false });
+    const categories = getMcpGrantEditorCategories({ isDashboardViewer: false, access: "all" });
 
     expect(categories.map(({ category }) => category)).toEqual([
       "surveys",
@@ -39,15 +43,31 @@ describe("getMcpGrantEditorCategories", () => {
       "dashboards",
       "feedback",
       "audience",
+      "organization",
+      "knowledgeGraphs",
     ]);
-    expect(categories[0].permissions).toEqual(["surveys", "creatives", "surveyStyling"]);
+    expect(categories[0].permissions).toEqual(["surveys", "creatives", "surveyStyling", "invites"]);
     expect(categories.flatMap(({ permissions }) => permissions)).toEqual(ALL_PERMISSIONS);
   });
 
   test("shows a Dashboard viewer only the Dashboards category", () => {
-    expect(getMcpGrantEditorCategories({ isDashboardViewer: true })).toEqual([
+    expect(getMcpGrantEditorCategories({ isDashboardViewer: true, access: "all" })).toEqual([
       { category: "dashboards", permissions: ["charts", "dashboards"] },
     ]);
+  });
+
+  // ADR 0042: Contact directories belong to the whole organization, so a grant that selects workspaces
+  // never offers them; the rest of the Organization category stays.
+  test("hides Contact directories from a grant that selects workspaces", () => {
+    const organization = (access: "all" | "organizations" | "workspaces") =>
+      getMcpGrantEditorCategories({ isDashboardViewer: false, access }).find(
+        ({ category }) => category === "organization"
+      )?.permissions;
+
+    expect(organization("workspaces")).not.toContain("contactDirectories");
+    expect(organization("workspaces")?.length).toBeGreaterThan(0);
+    expect(organization("all")).toContain("contactDirectories");
+    expect(organization("organizations")).toContain("contactDirectories");
   });
 });
 
@@ -91,6 +111,11 @@ describe("getMcpLevelOptions", () => {
       { level: "write", disabled: true },
     ]);
     expect(getMcpLevelOptions(["contacts", "segments"], FULL_CAP)).toEqual([
+      { level: "none", disabled: false },
+      { level: "read", disabled: false },
+      { level: "write", disabled: false },
+    ]);
+    expect(getMcpLevelOptions(["actionClasses"], FULL_CAP)).toEqual([
       { level: "none", disabled: false },
       { level: "read", disabled: false },
     ]);
@@ -195,7 +220,11 @@ describe("presets", () => {
       surveys: "write",
       tags: "write",
       workflowRuns: "read",
-      contacts: "read",
+      contacts: "write",
+      actionClasses: "read",
+      // Select all ticks the Organization category too (ENG-7479).
+      memberAttributes: "read",
+      accessSettings: "read",
     });
     expect(Object.keys(granted)).toHaveLength(ALL_PERMISSIONS.length);
   });
@@ -211,11 +240,13 @@ describe("presets", () => {
       surveys: "read",
       creatives: "read",
       surveyStyling: "read",
+      invites: "read",
     });
     expect(applyMcpGrantPreset("readOnly", ALL_PERMISSIONS, cap)).toEqual({
       surveys: "read",
       creatives: "read",
       surveyStyling: "read",
+      invites: "read",
     });
   });
 
@@ -346,6 +377,7 @@ describe("getInitialMcpGrantPermissions", () => {
       surveys: "read",
       creatives: "read",
       surveyStyling: "read",
+      invites: "read",
       responses: "write",
       tags: "write",
     });
@@ -374,10 +406,11 @@ describe("getMcpGrantSummary", () => {
           surveys: "write",
           creatives: "write",
           surveyStyling: "write",
+          invites: "write",
           responses: "read",
           workflows: "write",
         },
-        { isDashboardViewer: false }
+        { isDashboardViewer: false, access: "all" }
       )
     ).toEqual([
       { category: "surveys", level: "write" },
@@ -386,12 +419,23 @@ describe("getMcpGrantSummary", () => {
       { category: "dashboards", level: "none" },
       { category: "feedback", level: "none" },
       { category: "audience", level: "none" },
+      { category: "organization", level: "none" },
+      { category: "knowledgeGraphs", level: "none" },
     ]);
   });
 
   test("shows a Dashboard viewer's grant as Dashboards alone, like the editor", () => {
-    expect(getMcpGrantSummary({ charts: "read", dashboards: "read" }, { isDashboardViewer: true })).toEqual([
-      { category: "dashboards", level: "read" },
-    ]);
+    expect(
+      getMcpGrantSummary({ charts: "read", dashboards: "read" }, { isDashboardViewer: true, access: "all" })
+    ).toEqual([{ category: "dashboards", level: "read" }]);
+  });
+
+  test("summarises a workspaces grant's Organization category without Contact directories", () => {
+    const organizationLevel = getMcpGrantSummary(
+      { memberAttributes: "read", accessSettings: "read" },
+      { isDashboardViewer: false, access: "workspaces" }
+    ).find(({ category }) => category === "organization")?.level;
+
+    expect(organizationLevel).toBe("read");
   });
 });

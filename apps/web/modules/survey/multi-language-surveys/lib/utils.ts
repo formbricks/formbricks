@@ -172,6 +172,102 @@ export const makeLanguageSoleDefault = (survey: TSurvey, language: TSurveyLangua
   languages: [{ language, default: true, enabled: true }],
 });
 
+export type TSwapDefaultLanguageResult =
+  | { ok: true; survey: TSurvey }
+  | { ok: false; reason: "not_on_survey" | "already_default" }
+  | { ok: false; reason: "incomplete"; missingCount: number };
+
+const isBlankText = (text: string): boolean => getTextContent(text).trim() === "";
+
+// Text fields the survey schema marks optional: a blank text there is valid, so a blank translation must
+// not block a swap (and the swap back, which promotes the blank text again). Anything not listed, such as
+// headlines, choice labels and placeholders, stays required.
+const OPTIONAL_TEXT_KEYS = new Set([
+  "subheader",
+  "buttonLabel",
+  "backButtonLabel",
+  "imageAltText",
+  "otherOptionPlaceholder",
+  "lowerLabel",
+  "upperLabel",
+  "ctaButtonLabel",
+  "dismissButtonLabel",
+  "html",
+  "title",
+  "description",
+]);
+
+/**
+ * Makes the survey language `newDefaultCode` the default without losing a single text. Every i18n
+ * string swaps places: the new default's translation moves under `"default"` and the old default text
+ * moves under the old default's own code, so the set of (language code, text) pairs is unchanged.
+ * Only the `default` flags change; the languages list keeps its entries and order.
+ *
+ * Refuses, and returns the survey untouched, when a text has default-language content but no
+ * translation in the new default yet: swapping it would leave the survey with an empty default text.
+ * Callers decide where this is safe to offer. It rewrites which language each stored text is in, so
+ * it is only lossless while nothing else (responses, Hub records) has recorded a language against it.
+ */
+export const swapDefaultLanguage = (survey: TSurvey, newDefaultCode: string): TSwapDefaultLanguageResult => {
+  const oldDefault = survey.languages.find((surveyLanguage) => surveyLanguage.default);
+  const hasNewDefault = survey.languages.some(
+    (surveyLanguage) => surveyLanguage.language.code === newDefaultCode
+  );
+
+  if (!oldDefault || !hasNewDefault) return { ok: false, reason: "not_on_survey" };
+  if (oldDefault.language.code === newDefaultCode) return { ok: false, reason: "already_default" };
+
+  const oldCode = oldDefault.language.code;
+  const { languages, metadata, ...content } = survey;
+  const contentClone = structuredClone(content);
+  const metadataClone = structuredClone(metadata);
+  let missingCount = 0;
+
+  const swapTexts = (value: unknown, key?: string) => {
+    if (Array.isArray(value)) {
+      value.forEach((item) => swapTexts(item));
+    } else if (value && typeof value === "object") {
+      const record = value as Record<string, unknown>;
+      if (typeof record.default === "string") {
+        // A translation the new default lacks, while the old default has text: nothing to promote.
+        const promoted = typeof record[newDefaultCode] === "string" ? record[newDefaultCode] : "";
+        const isOptional = key !== undefined && OPTIONAL_TEXT_KEYS.has(key);
+        if (isBlankText(promoted) && !isBlankText(record.default) && !isOptional) {
+          missingCount += 1;
+          return;
+        }
+        record[oldCode] = record.default;
+        record.default = promoted;
+        delete record[newDefaultCode];
+        return;
+      }
+      Object.entries(record).forEach(([childKey, child]) => swapTexts(child, childKey));
+    }
+  };
+
+  swapTexts(contentClone);
+  // metadata accepts arbitrary extra keys; only its declared i18n fields are translations.
+  if (metadataClone) {
+    swapTexts(metadataClone.title, "title");
+    swapTexts(metadataClone.description, "description");
+  }
+
+  if (missingCount > 0) return { ok: false, reason: "incomplete", missingCount };
+
+  return {
+    ok: true,
+    survey: {
+      ...contentClone,
+      metadata: metadataClone,
+      languages: languages.map((surveyLanguage) => ({
+        ...surveyLanguage,
+        default: surveyLanguage.language.code === newDefaultCode,
+        enabled: surveyLanguage.language.code === newDefaultCode ? true : surveyLanguage.enabled,
+      })),
+    },
+  };
+};
+
 type Traversable = Record<string, unknown> | unknown[];
 
 const isTraversable = (val: unknown): val is Traversable => val !== null && typeof val === "object";

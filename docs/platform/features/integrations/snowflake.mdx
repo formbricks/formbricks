@@ -1,0 +1,93 @@
+---
+title: "Snowflake"
+description: "Stream Formbricks responses into Snowflake as they come in, and load past responses with the Management API."
+icon: "snowflake"
+---
+
+<Note>
+  There is no native Snowflake connector yet. Connect the two with Formbricks
+  [webhooks](/platform/features/integrations/webhooks) for real-time data and the
+  [Management API](/api-reference/management-api--response/get-survey-responses) for past responses.
+</Note>
+
+## Why send responses to Snowflake
+
+- **Real time.** Formbricks sends a webhook when a response is created, updated and finished, so a dashboard can show an answer moments after someone gives it. No nightly export.
+- **Readable columns.** Each response carries its answers by [question code](/surveys/general-features/recoding) in `dataByQuestionCode`, such as `visit_reason` or `nps`. Codes are locked once a survey is published, so your queries don't break when someone edits a question's wording.
+- **Your data stays yours.** With a [self-hosted](/self-hosting/overview) Formbricks, responses travel from your servers to your Snowflake account and nowhere else.
+
+## Choose a method
+
+| | Webhooks | Management API |
+|---|---|---|
+| **When** | As each response comes in | On a schedule, or once for history |
+| **Best for** | Live dashboards, alerts | Backfilling, daily reloads |
+| **Runs on** | A small endpoint you host | A scheduled job you run |
+
+Most teams use both: the API once to load past responses, then webhooks for everything after.
+
+## Create the table
+
+Both methods write the same response object, so one table holds them. Store the whole response in a `VARIANT` column and keep the fields you filter on as columns.
+
+```sql
+create table formbricks_responses (
+  response_id string primary key,
+  survey_id   string,
+  finished    boolean,
+  created_at  timestamp_tz,
+  updated_at  timestamp_tz,
+  response    variant
+);
+```
+
+## Method 1: Stream responses with webhooks
+
+<Steps>
+  <Step title="Host an endpoint">
+    Write a small HTTP endpoint (a cloud function works) that [verifies the webhook signature](/platform/features/integrations/webhooks#webhook-security-with-standard-webhooks), answers `2xx` quickly, and writes the payload's `data` object to Snowflake, for example through the [Snowflake SQL API](https://docs.snowflake.com/en/developer-guide/sql-api/index) or a Snowflake driver.
+  </Step>
+  <Step title="Upsert by response ID">
+    A response can arrive three times: created, updated and finished. Merge on its ID and keep the newest version:
+
+    ```sql
+    merge into formbricks_responses t
+    using (select parse_json(?) as r) s
+      on t.response_id = s.r:id::string
+    when matched and s.r:updatedAt::timestamp_tz >= t.updated_at then update set
+      finished = s.r:finished::boolean, updated_at = s.r:updatedAt::timestamp_tz, response = s.r
+    when not matched then insert (response_id, survey_id, finished, created_at, updated_at, response)
+      values (s.r:id::string, s.r:surveyId::string, s.r:finished::boolean,
+              s.r:createdAt::timestamp_tz, s.r:updatedAt::timestamp_tz, s.r);
+    ```
+  </Step>
+  <Step title="Add the webhook in Formbricks">
+    Go to **Configuration** → **Integrations** → **Manage Webhooks** → **Add Webhook**. Enter your endpoint, select **Response Created**, **Response Updated** and **Response Finished**, and pick your surveys. Formbricks [retries](/platform/features/integrations/webhooks#delivery-and-retries) failed deliveries, and the `webhook-id` header lets you skip duplicates.
+  </Step>
+</Steps>
+
+## Method 2: Load responses with the Management API
+
+Call [`GET /api/v1/management/responses`](/api-reference/management-api--response/get-survey-responses) with an [API key](/api-reference/generate-key) in the `x-api-key` header. Page through results with `limit` (up to 250) and `skip`, and write each response with the same `merge` as above.
+
+```bash
+curl -H "x-api-key: $FORMBRICKS_API_KEY" \
+  "https://app.formbricks.com/api/v1/management/responses?surveyId=<survey-id>&limit=250&skip=0"
+```
+
+Run it from the scheduler you already use, such as a Snowflake task with an external access integration, Airflow or a cron job.
+
+## Query the answers
+
+Read answers by question code:
+
+```sql
+select
+  response:dataByQuestionCode:nps::number            as nps,
+  response:dataByQuestionCode:visit_reason::string   as visit_reason,
+  created_at
+from formbricks_responses
+where survey_id = '<survey-id>' and finished;
+```
+
+Self-hosting? Use your own Formbricks URL in place of `https://app.formbricks.com`.

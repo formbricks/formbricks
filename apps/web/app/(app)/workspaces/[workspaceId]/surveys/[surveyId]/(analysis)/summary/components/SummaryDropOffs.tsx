@@ -28,7 +28,7 @@ export const SummaryDropOffs = ({ dropOff, survey }: SummaryDropOffsProps) => {
         <div className="grid min-h-10 grid-cols-6 items-center rounded-t-xl border-b border-slate-200 bg-slate-100 text-sm font-semibold text-slate-600">
           <div className="col-span-3 px-4 md:px-6">{t("common.questions")}</div>
           <div className="flex justify-end px-4 md:px-6">
-            <TooltipProvider delayDuration={50}>
+            <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger>
                   <TimerIcon className="size-5" />
@@ -47,6 +47,7 @@ export const SummaryDropOffs = ({ dropOff, survey }: SummaryDropOffsProps) => {
         {dropOff.map((quesDropOff) => (
           <div
             key={quesDropOff.elementId}
+            data-testid={`drop-off-row-${quesDropOff.elementId}`}
             className="grid grid-cols-6 items-start border-b border-slate-100 text-xs text-slate-800 md:text-sm">
             <div className="col-span-3 flex gap-3 px-4 py-2 md:px-6">
               {getIcon(quesDropOff.elementType)}

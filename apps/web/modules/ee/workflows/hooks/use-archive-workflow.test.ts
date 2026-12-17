@@ -25,6 +25,7 @@ const workflowListItem = (id: string, name: string): TWorkflowListItem => ({
   updatedAt: "2026-06-11T09:30:00.000Z",
   lastRun: null,
   runCount: 0,
+  nextRunAt: null,
 });
 
 const seedData = (): { pages: TWorkflowListPage[]; pageParams: (string | null)[] } => ({

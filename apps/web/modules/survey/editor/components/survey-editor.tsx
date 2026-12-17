@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionClass, Language, OrganizationRole } from "@formbricks/database/prisma-browser";
+import { logger } from "@formbricks/logger";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSegment } from "@formbricks/types/segment";
@@ -22,6 +23,7 @@ import type { TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
 import {
   TSurvey,
   TSurveyEditorTabs,
+  TSurveyStatus,
   TSurveyStyling,
   TSurveyVisibility,
 } from "@formbricks/types/surveys/types";
@@ -32,32 +34,79 @@ import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import type { TSurveyAccess } from "@/lib/survey/visibility/access";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useDocumentVisibility } from "@/lib/useDocumentVisibility";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { isDeepEqual } from "@/lib/utils/object";
+import {
+  useBrandKitPreviewCss,
+  useWorkspaceBrandKits,
+} from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
+import { type TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
+import {
+  getPickedBrandKitPreviewCss,
+  getPickerBrandKits,
+  withBrandKitLook,
+} from "@/modules/brand-kits/lib/picker";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import { useLiveWorkspaceCustomCss } from "@/modules/custom-css/components/hooks/use-live-workspace-custom-css";
 import { getCustomCssSource, toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
-import { isSurveyCustomCssApplied } from "@/modules/custom-css/lib/survey-css-gate";
 import { useSurveyLinkedCreatives } from "@/modules/ee/creatives/hooks/use-survey-linked-creatives";
 import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-side";
 import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/types";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
-import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
+import type { TRevealRequest } from "@/modules/survey/editor/components/block-card";
+import { CollapsiblePreviewPanel } from "@/modules/survey/editor/components/collapsible-preview-panel";
+import { EditorErrorBadge } from "@/modules/survey/editor/components/editor-error-badge";
+import { EditorIssueBar } from "@/modules/survey/editor/components/editor-issue-bar";
+import {
+  EditorIssuesProvider,
+  EditorValidationPassProvider,
+} from "@/modules/survey/editor/components/editor-issues-context";
 import { ElementsView } from "@/modules/survey/editor/components/elements-view";
 import { EMBEDDED_DATA_CARD_ID } from "@/modules/survey/editor/components/embedded-data-card";
 import { FlowView } from "@/modules/survey/editor/components/flow-view";
 import { LoadingSkeleton } from "@/modules/survey/editor/components/loading-skeleton";
+import {
+  OptionTextUnlocksProvider,
+  useOptionTextUnlocksState,
+} from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { SettingsView } from "@/modules/survey/editor/components/settings-view";
 import { StylingView } from "@/modules/survey/editor/components/styling-view";
 import { SurveyEditorTabs } from "@/modules/survey/editor/components/survey-editor-tabs";
 import { SurveyMenuBar } from "@/modules/survey/editor/components/survey-menu-bar";
+import { isCustomCssBlockingManualSave } from "@/modules/survey/editor/lib/custom-css-autosave";
 import { describeRuleSummary } from "@/modules/survey/editor/lib/flow-outline-text";
 import { hasSeenFlowTab, markFlowTabSeen } from "@/modules/survey/editor/lib/flow-tab-notice";
+import {
+  focusActiveTab,
+  focusIssueTarget,
+  focusSettingsField,
+} from "@/modules/survey/editor/lib/focus-issue";
+import {
+  findIssueOwnerBlock,
+  findRuleId,
+  getElementToOpen,
+  getIssueLocationDetail,
+  getIssueSummaryLabel,
+  mergeRepeatedIssues,
+} from "@/modules/survey/editor/lib/issue-summary";
+import { type TManualSave, getPersistedSurvey } from "@/modules/survey/editor/lib/persisted-survey";
 import { scrollElementCardIntoView } from "@/modules/survey/editor/lib/utils";
+import {
+  type TEditorIssue,
+  type TIssueTab,
+  areIssueListsEqual,
+  collectEditorIssues,
+  getFlaggedPlaces,
+  getIssueTargetIds,
+  getPublishTargetStatus,
+  reconcileIssues,
+} from "@/modules/survey/editor/lib/validation-issues";
 import { type TEditorWorkspace } from "@/modules/survey/editor/lib/workspace";
 import { TFollowUpEmailToUser } from "@/modules/survey/editor/types/survey-follow-up";
 import { FollowUpsView } from "@/modules/survey/follow-ups/components/follow-ups-view";
 import { shouldShowFollowUpsTab } from "@/modules/survey/follow-ups/lib/deprecation";
+import { isSurveyStylingApplied } from "@/modules/survey/lib/survey-look";
 import { LanguageView } from "@/modules/survey/multi-language-surveys/components/language-view";
 import { type TSurveySchedulingConfig } from "@/modules/survey/scheduling/lib/config";
 import { RestrictedSurveyBanner } from "@/modules/survey/visibility/components/restricted-survey-banner";
@@ -67,13 +116,21 @@ import {
   isOutboundBlocked,
   withoutVisibilityControls,
 } from "@/modules/survey/visibility/lib/state";
+import { type TErrorSummaryItem } from "@/modules/ui/components/error-summary/error-list";
 import { PreviewSurvey } from "@/modules/ui/components/preview-survey";
+import {
+  FeatureUpsellProvider,
+  type TFeatureUpsellContext,
+} from "@/modules/upsell/components/feature-upsell-context";
 import { getEditorWorkspace, getWorkspaceLanguages } from "../lib/api-client";
 import type { TSharedSegmentEdit } from "../lib/shared-segment-edit";
 
 // How long the preview trails the editor. Every preview render re-mounts the whole survey bundle, so
 // following each keystroke made typing lag on large surveys (ENG-991).
 const PREVIEW_DEBOUNCE_MS = 300;
+// How long the issue list trails the editor after a failed save, so typing is not parsed on every keystroke.
+const ISSUE_RECHECK_DEBOUNCE_MS = 300;
+const NO_ISSUES: TEditorIssue[] = [];
 // Memoized so the editor's per-keystroke re-renders skip the preview while its debounced inputs are
 // unchanged; without it the preview would still re-render (and re-mount the survey) every time.
 const MemoizedPreviewSurvey = memo(PreviewSurvey);
@@ -91,6 +148,9 @@ interface SurveyEditorProps {
   membershipRole?: OrganizationRole;
   colors: string[];
   isUserTargetingAllowed?: boolean;
+  hasContactDirectory: boolean;
+  /** The survey's segment when it is from another contact directory than the workspace's (decision 4). */
+  otherDirectorySegmentId?: string | null;
   isSpamProtectionAllowed?: boolean;
   isFormbricksCloud: boolean;
   isUnsplashConfigured: boolean;
@@ -99,6 +159,8 @@ interface SurveyEditorProps {
   surveySchedulingConfig: TSurveySchedulingConfig;
   locale: TUserLocale;
   workspacePermission: TTeamPermission | null;
+  /** The viewer may manage the workspace, which is what lets a translations upload create a language. */
+  canManageWorkspace: boolean;
   mailFrom: string;
   workspaceLanguages: Language[];
   isSurveyFollowUpsAllowed: boolean;
@@ -109,7 +171,8 @@ interface SurveyEditorProps {
   quotas: TSurveyQuota[];
   isExternalUrlsAllowed: boolean;
   publicDomain: string;
-  enterpriseLicenseRequestFormUrl: string;
+  /** The access map and viewer the settings' upsells read (On, Upsell or nothing for Hidden). */
+  featureUpsell: TFeatureUpsellContext;
   surveyVisibilityGate: TSurveyVisibilityUiGate;
   /** The effective visibility (a change in flight counts as restricted), not the stored flag. */
   visibility: TSurveyVisibility;
@@ -120,6 +183,10 @@ interface SurveyEditorProps {
   dataRetention: TSurveyDataRetentionContext;
   /** The creatives that open this survey, read on the server (a survey they open publishes without a trigger). */
   linkedCreatives: TSurveyLinkedCreative[];
+  /** The brand kit the survey is saved with (ENG-7663), read on the server. */
+  brandKit: TBrandKitOption;
+  /** Whether the viewer may edit the organization's kits (owners and managers): the Styling tab links there. */
+  canEditBrandKits: boolean;
 }
 
 export const SurveyEditor = ({
@@ -134,24 +201,27 @@ export const SurveyEditor = ({
   membershipRole,
   colors,
   isUserTargetingAllowed = false,
+  hasContactDirectory,
+  otherDirectorySegmentId = null,
   isSpamProtectionAllowed = false,
   isFormbricksCloud,
   isUnsplashConfigured,
   isQuotasAllowed,
-  isCxMode = false,
+  isCxMode,
   surveySchedulingConfig,
   locale,
   workspacePermission,
+  canManageWorkspace,
   mailFrom,
-  isSurveyFollowUpsAllowed = false,
-  isWorkflowsAllowed = false,
+  isSurveyFollowUpsAllowed,
+  isWorkflowsAllowed,
   userEmail,
   teamMemberDetails,
   isStorageConfigured,
   quotas,
   isExternalUrlsAllowed,
   publicDomain,
-  enterpriseLicenseRequestFormUrl,
+  featureUpsell,
   surveyVisibilityGate,
   visibility,
   surveyAccess,
@@ -159,6 +229,8 @@ export const SurveyEditor = ({
   customCssEditor,
   dataRetention,
   linkedCreatives: initialLinkedCreatives,
+  brandKit,
+  canEditBrandKits,
 }: Readonly<SurveyEditorProps>) => {
   const linkedCreatives = useSurveyLinkedCreatives({
     workspaceId: survey.workspaceId,
@@ -169,6 +241,7 @@ export const SurveyEditor = ({
     followUpCount: survey.followUps.length,
     isSurveyFollowUpsAllowed,
     isWorkflowsAllowed,
+    followUpsAccess: featureUpsell.featureAccess["follow-ups"],
   });
 
   const [activeView, setActiveView] = useState<TSurveyEditorTabs>("elements");
@@ -197,17 +270,39 @@ export const SurveyEditor = ({
   // Fields cards edit it and every editor surface reads it — so it must arrive here exactly as the
   // server sent it and be sent back the same way, which is also what keeps that comparison honest.
   const [localSurvey, setLocalSurvey] = useState<TSurvey | null>(() => structuredClone(survey));
+  // ADR 0069: option texts unlocked on a published survey stay unlocked until the editor reloads.
+  const optionTextUnlocks = useOptionTextUnlocksState();
   // Only the preview trails; the editor panes keep reading `localSurvey` so input stays immediate.
   const debouncedPreviewSurvey = useDebouncedValue(localSurvey, PREVIEW_DEBOUNCE_MS);
-  const [invalidElements, setInvalidElements] = useState<string[] | null>(null);
+  const { t, i18n } = useTranslation();
+  // What stopped the last save or publish, and the status it was heading for. Null until one has been
+  // refused, so nothing is flagged before the author tries to publish.
+  const [issueReport, setIssueReport] = useState<{
+    issues: TEditorIssue[];
+    // Every place the attempt flagged, kept after a place is fixed so breaking it again flags it again.
+    flaggedPlaces: Set<string>;
+    targetStatus: TSurveyStatus;
+  } | null>(null);
+  // A failed save or publish that is not about the survey's content: the server refused, or the network failed.
+  const [systemError, setSystemError] = useState<{ message: string; isRefusal: boolean } | null>(null);
+  // Bumped on every failed save or publish that is not about the content; the bar moves focus to its heading.
+  const [summaryFocusRequest, setSummaryFocusRequest] = useState(0);
+  // The failure whose bar already took focus: switching tabs must not take it again.
+  const [focusedSummaryRequest, setFocusedSummaryRequest] = useState(0);
+  // The list the menu bar's red badge opens.
+  const [isErrorPanelOpen, setIsErrorPanelOpen] = useState(false);
+  // Bumped when an issue's link is followed, so a question card the author folded opens again.
+  const [revealRequest, setRevealRequest] = useState<TRevealRequest | null>(null);
   // The Flow tab's open blocks, kept here because the tab unmounts on every switch: coming back keeps
   // what was opened and closed. It opens with every block collapsed.
+  // The rule an error in the list points at: the Flow tab opens it, so its fields exist when focus goes there.
+  const [flowRuleToOpen, setFlowRuleToOpen] = useState<{ id: string; request: number } | null>(null);
   const [flowExpandedBlockIds, setFlowExpandedBlockIds] = useState<Set<string>>(() => new Set());
-  const flowHandledInvalidRef = useRef<string[] | null>(null);
+  // Bumped for every refused attempt (and every blocked-button click that lists errors): the Flow tab opens the
+  // first flagged rule once per value, and the editor keeps the last one it handled across tab switches.
+  const [validationPass, setValidationPass] = useState(0);
+  const flowHandledPassRef = useRef(0);
   const [hasIncompleteTranslations, setHasIncompleteTranslations] = useState(false);
-  // Set when a save or publish is blocked by a missing trigger, so the Survey Trigger card can say
-  // so (ENG-2581). The card itself stops showing the error once the survey has a trigger.
-  const [hasTriggerError, setHasTriggerError] = useState(false);
   // Held here rather than in the targeting card, which unmounts with the Settings tab (ENG-6957).
   const [sharedSegmentEdit, setSharedSegmentEdit] = useState<TSharedSegmentEdit | null>(null);
 
@@ -248,6 +343,49 @@ export const SurveyEditor = ({
   const surveyEditorRef = useRef(null);
   const [localWorkspace, setLocalWorkspace] = useState<TEditorWorkspace>(workspace);
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
+  /** A manual save or publish is in flight; its response replaces the editor's survey when it lands. */
+  const [isSurveyWritePending, setIsSurveyWritePending] = useState(false);
+  // ENG-7503. "Changes saved." shows when the save answers, but `survey` only follows once the refresh
+  // that save starts has landed, so every reader of the stored survey takes the save's own answer until
+  // then. The ref names the server survey when the answer lands, not when Save was clicked.
+  const [lastManualSave, setLastManualSave] = useState<TManualSave | null>(null);
+  const serverSurveyRef = useRef(survey);
+  useEffect(() => {
+    serverSurveyRef.current = survey;
+  }, [survey]);
+  const handleManualSave = useCallback(
+    (savedSurvey: TSurvey) => setLastManualSave({ serverSurvey: serverSurveyRef.current, savedSurvey }),
+    []
+  );
+  const persistedSurvey = getPersistedSurvey(survey, lastManualSave);
+
+  /** A translations upload created a workspace language; put it in the picker without waiting for a tab switch. */
+  const handleWorkspaceLanguageCreated = (language: Language) => {
+    setLocalWorkspaceLanguages((current) =>
+      current.some(({ id }) => id === language.id)
+        ? current
+        : [...current, language].sort((a, b) => a.code.localeCompare(b.code))
+    );
+  };
+
+  // ENG-7663: the survey renders with its own brand kit (ADR-0067). The picker in the Styling tab moves the
+  // draft to another kit; the save sends `brandKitId`, which the server checks. The editor, the Styling tab
+  // and the preview read the picked kit's look through a workspace-shaped object.
+  const brandKitsQuery = useWorkspaceBrandKits({ workspaceId: workspace.id });
+  const { kits: pickerBrandKits, selected: savedBrandKit } = getPickerBrandKits({
+    usable: brandKitsQuery.data,
+    current: brandKit,
+  });
+  const selectedBrandKitId = localSurvey?.brandKitId ?? brandKit.id;
+  const selectedBrandKit = pickerBrandKits.find((kit) => kit.id === selectedBrandKitId) ?? savedBrandKit;
+  const editorWorkspace = useMemo(
+    () => withBrandKitLook(localWorkspace, selectedBrandKit),
+    [localWorkspace, selectedBrandKit]
+  );
+  const handleBrandKitChange = useCallback(
+    (brandKitId: string) => setLocalSurvey((prev) => (prev ? { ...prev, brandKitId } : prev)),
+    []
+  );
 
   const [styling, setStyling] = useState<TSurveyStyling | null>(localSurvey?.styling ?? null);
   const [localStylingChanges, setLocalStylingChanges] = useState<TSurveyStyling | null>(null);
@@ -264,28 +402,38 @@ export const SurveyEditor = ({
     draft: toCustomCssDraft(getCustomCssSource(localSurvey?.customCss)),
     enabled: true,
   });
-  // Workspace CSS saved in another tab reaches the preview and the inherited panel without a reload.
+  // The saved kit's CSS, read by the page. When that kit is the Workspace default kit, CSS saved in another
+  // tab reaches the preview and the inherited panel without a reload (the live read is the default kit's).
   const liveWorkspaceCss = useLiveWorkspaceCustomCss({
     workspaceId: workspace.id,
-    enabled: true,
+    enabled: brandKit.isWorkspaceDefault,
     initial: { source: customCssEditor.workspace.source, compiled: customCssEditor.workspace.compiled },
   });
-  const workspaceCompiledCss = liveWorkspaceCss.compiled;
+  // A kit picked but not saved yet: its CSS is not on the page, so the preview reads its compiled CSS
+  // from the server (none while that is pending, never the previous kit's). Its source stays there.
+  const isSavedBrandKitSelected = selectedBrandKit.id === brandKit.id;
+  const pickedBrandKitCss = useBrandKitPreviewCss({
+    workspaceId: workspace.id,
+    brandKitId: selectedBrandKit.id,
+    enabled: !isSavedBrandKitSelected,
+  });
+  const workspaceCompiledCss = getPickedBrandKitPreviewCss({
+    isSavedKitPicked: isSavedBrandKitSelected,
+    savedKitCss: liveWorkspaceCss.compiled,
+    pickedKitCss: pickedBrandKitCss.data?.compiled,
+  });
   const liveCustomCssEditor = useMemo(
     () => ({
       ...customCssEditor,
       workspace: {
         ...customCssEditor.workspace,
-        source: liveWorkspaceCss.source,
+        source: isSavedBrandKitSelected ? liveWorkspaceCss.source : null,
         compiled: workspaceCompiledCss,
       },
     }),
-    [customCssEditor, liveWorkspaceCss.source, workspaceCompiledCss]
+    [customCssEditor, isSavedBrandKitSelected, liveWorkspaceCss.source, workspaceCompiledCss]
   );
-  const isSurveyCssApplied = isSurveyCustomCssApplied({
-    allowStyleOverwrite: workspace.styling.allowStyleOverwrite,
-    overwriteThemeStyling: localSurvey?.styling?.overwriteThemeStyling,
-  });
+  const isSurveyCssApplied = isSurveyStylingApplied(selectedBrandKit.styling, localSurvey?.styling);
   const surveyPreviewCss = isSurveyCssApplied ? surveyCustomCssValidation.previewCss : null;
   // Stable, so the memoized preview re-mounts the survey only when the validated CSS changes.
   const previewCustomCss = useMemo(
@@ -315,9 +463,14 @@ export const SurveyEditor = ({
     }
   }, [localWorkspace.id]);
 
-  const [isCautionDialogOpen, setIsCautionDialogOpen] = useState(false);
+  // Both reads are settled, so this rejects only on a bug in the state updates; log that one.
+  const refreshOnVisible = useCallback(() => {
+    fetchLatestWorkspaceData().catch((error: unknown) => {
+      logger.error(loggableError(error), "Failed to refresh the editor's workspace data");
+    });
+  }, [fetchLatestWorkspaceData]);
 
-  useDocumentVisibility(fetchLatestWorkspaceData);
+  useDocumentVisibility(refreshOnVisible);
 
   // Recovery only: `localSurvey` is seeded from `survey` in its `useState` initializer, so this is a
   // no-op unless something ever resets it to null (the `LoadingSkeleton` guard below is the state it
@@ -351,7 +504,6 @@ export const SurveyEditor = ({
 
   // How the preview's banner reads a rule before the first question that screened it out: as the
   // Flow tab writes it (ENG-6969 T13 ①).
-  const { t, i18n } = useTranslation();
   const textLocale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const describeStartRule = useCallback(
     (rule: TSurveyBlockLogic, previewed: TSurvey) =>
@@ -359,15 +511,160 @@ export const SurveyEditor = ({
     [t, textLocale]
   );
 
+  const issues = issueReport?.issues ?? NO_ISSUES;
+  // Nothing left to list: the list closes, and opens closed the next time errors appear.
+  if (issues.length === 0 && isErrorPanelOpen) setIsErrorPanelOpen(false);
+  // What the cards' red bars and borders are drawn from. A fresh array for every refused attempt, so a card
+  // switches back to its Questions tab again on a second try.
+  const invalidElements = useMemo(
+    () =>
+      issueReport ? getIssueTargetIds(issueReport.issues.filter((issue) => issue.tab === "elements")) : null,
+    [issueReport]
+  );
+  // The same for the Flow tab, where rules and show-ifs are written: its rows and the Questions tab's cards
+  // each only carry the problems that are theirs to fix.
+  const invalidFlowIds = useMemo(
+    () =>
+      issueReport ? getIssueTargetIds(issueReport.issues.filter((issue) => issue.tab === "flow")) : null,
+    [issueReport]
+  );
+  // The Survey Trigger card says so while a save is refused for a missing trigger (ENG-2581).
+  const hasTriggerError = issues.some((issue) => issue.field === "trigger");
+
+  const issueReportRef = useRef(issueReport);
+  useEffect(() => {
+    issueReportRef.current = issueReport;
+  }, [issueReport]);
+
+  const reportIssues = useCallback((found: TEditorIssue[], targetStatus: TSurveyStatus) => {
+    setSystemError(null);
+    const current = issueReportRef.current;
+    // A draft save is refused only for Custom CSS. When a publish was refused before, that error joins its list
+    // instead of replacing it, so the other markers stay until they are fixed.
+    if (targetStatus === "draft" && current && current.targetStatus !== "draft") {
+      const known = new Set(current.issues.map((issue) => issue.key));
+      const mergedIssues = [...current.issues, ...found.filter((issue) => !known.has(issue.key))];
+      const flaggedPlaces = new Set([...current.flaggedPlaces, ...getFlaggedPlaces(found)]);
+      setIssueReport({ ...current, issues: mergedIssues, flaggedPlaces });
+    } else {
+      setIssueReport({ issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus });
+    }
+    // Every refusal is a new pass, merged or not, so a folded card or rule with a problem opens again.
+    setValidationPass((count) => count + 1);
+    setSummaryFocusRequest((count) => count + 1);
+  }, []);
+  const clearIssues = useCallback(() => {
+    setIssueReport(null);
+    setSystemError(null);
+  }, []);
+  const reportSystemError = useCallback((message: string | null, isRefusal = false) => {
+    setSystemError(message ? { message, isRefusal } : null);
+    if (message) setSummaryFocusRequest((count) => count + 1);
+  }, []);
+
+  const collectFor = (editedSurvey: TSurvey, targetStatus: TSurveyStatus) =>
+    collectEditorIssues(
+      {
+        survey: editedSurvey,
+        selectedLanguageCode,
+        finishedResponseCount,
+        targetStatus,
+        isOpenedByCreative: linkedCreatives.length > 0,
+        isCustomCssBlocking: isCustomCssBlockingManualSave(surveyCustomCssValidation.status),
+        locale,
+        publishedLock: { storedSurvey: survey, unlockedOptionTexts: optionTextUnlocks.unlockedOptionTexts },
+      },
+      t
+    );
+
+  // After a refused attempt the issues follow the survey as it is edited: fixed ones disappear, broken ones
+  // come back. The report stays (empty) after the last fix, so the badge returns if something breaks again.
+  // The check runs when the survey settles, not when the report changes, because a fresh report was built from
+  // the current survey already.
+  const debouncedSurveyForIssues = useDebouncedValue(localSurvey, ISSUE_RECHECK_DEBOUNCE_MS);
+  useEffect(() => {
+    const report = issueReportRef.current;
+    if (!report || !debouncedSurveyForIssues) return;
+    // The custom CSS check is still running: its problem stays until it answers, and this runs again then.
+    if (surveyCustomCssValidation.status === "pending") return;
+
+    const next = reconcileIssues(
+      report.flaggedPlaces,
+      collectFor(debouncedSurveyForIssues, report.targetStatus)
+    );
+    setIssueReport((current) => {
+      if (!current) return current;
+      return areIssueListsEqual(current.issues, next) ? current : { ...current, issues: next };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see the comment above
+  }, [debouncedSurveyForIssues, surveyCustomCssValidation.status]);
+
   if (!localSurvey) {
     return <LoadingSkeleton />;
   }
+
+  // Clicking a disabled Activate, Save or Save & Close is asking for the list: the check runs again against the survey as it is now,
+  // so the list has everything in the way, and the cards carry the same errors when the author goes to fix them.
+  const openErrorPanel = () => {
+    // A draft-save report (CSS only) must not narrow the list to draft rules: Activate needs more.
+    const reported = issueReport?.targetStatus;
+    const targetStatus = reported && reported !== "draft" ? reported : getPublishTargetStatus(localSurvey);
+    const found = collectFor(localSurvey, targetStatus);
+    setIssueReport(
+      found.length > 0 ? { issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus } : null
+    );
+    setIsErrorPanelOpen(found.length > 0);
+    if (found.length > 0) setValidationPass((count) => count + 1);
+  };
+
+  const goToIssue = (issue: TEditorIssue) => {
+    setActiveView(issue.tab);
+
+    if (!issue.targetId) {
+      // A Settings problem about one input (the response limit) lands on it.
+      if (issue.tab === "settings" && focusSettingsField(issue.field)) return;
+      // Nothing on the tab to land on (a Language or Settings entry): the tab itself, never the page body.
+      focusActiveTab();
+      return;
+    }
+    if (issue.tab === "elements") {
+      setActiveElementId(getElementToOpen(localSurvey, issue.targetId));
+      setRevealRequest((previous) => ({ request: (previous?.request ?? 0) + 1 }));
+    }
+    // The Flow tab opens the block that holds the rule, the show-if's question, or is the show-if's own block.
+    const owner = issue.tab === "flow" ? findIssueOwnerBlock(localSurvey, issue.targetId) : undefined;
+    if (owner) setFlowExpandedBlockIds((current) => new Set(current).add(owner.id));
+    const ruleId = issue.tab === "flow" ? findRuleId(localSurvey, issue.targetId) : null;
+    if (ruleId) setFlowRuleToOpen((previous) => ({ id: ruleId, request: (previous?.request ?? 0) + 1 }));
+    focusIssueTarget(issue);
+  };
+
+  const tabLabels: Record<TIssueTab, string> = {
+    elements: t("common.questions"),
+    flow: t("workspace.surveys.edit.flow.tab"),
+    styling: t("common.styling"),
+    language: t("common.language"),
+    settings: t("common.settings"),
+    followUps: t("workspace.surveys.edit.follow_ups"),
+  };
+  const summaryEntries = mergeRepeatedIssues(issues).map(({ issue, count }) => ({
+    tab: issue.tab,
+    item: {
+      key: issue.key,
+      label: getIssueSummaryLabel(issue, count, t),
+      group: tabLabels[issue.tab],
+      location: issue.location,
+      locationDetail: getIssueLocationDetail(localSurvey, issue),
+      onSelect: () => goToIssue(issue),
+    } satisfies TErrorSummaryItem,
+  }));
+  const summaryItems: TErrorSummaryItem[] = summaryEntries.map((entry) => entry.item);
 
   // After the null guard, we can safely narrow the setter type for child components
   const setLocalSurveyNonNull = setLocalSurvey as Dispatch<SetStateAction<TSurvey>>;
   const previewSurvey = debouncedPreviewSurvey ?? localSurvey;
 
-  return (
+  const editor = (
     <div className="flex h-full w-full flex-col">
       <SurveyMenuBar
         setLocalSurvey={setLocalSurveyNonNull}
@@ -375,21 +672,35 @@ export const SurveyEditor = ({
         survey={survey}
         activeId={activeView}
         setActiveId={setActiveView}
-        setInvalidElements={setInvalidElements}
-        setHasTriggerError={setHasTriggerError}
+        onIssuesFound={reportIssues}
+        onIssuesCleared={clearIssues}
+        onSystemError={reportSystemError}
+        errorCount={issues.length}
+        onBlockedClick={openErrorPanel}
+        errorBadge={
+          issues.length > 0 ? (
+            <EditorErrorBadge
+              items={summaryItems}
+              errorCount={issues.length}
+              open={isErrorPanelOpen}
+              onOpenChange={setIsErrorPanelOpen}
+            />
+          ) : null
+        }
         workspace={localWorkspace}
         responseCount={responseCount}
         finishedResponseCount={finishedResponseCount}
         selectedLanguageCode={selectedLanguageCode}
         isCxMode={isCxMode}
         locale={locale}
-        setIsCautionDialogOpen={setIsCautionDialogOpen}
         isStorageConfigured={isStorageConfigured}
         visibilityGate={visibilityGate}
         effectiveVisibility={visibility}
         isVisibilityRefreshing={isVisibilityRefreshing}
         onVisibilityChanged={handleVisibilityChanged}
         onVisibilityNotEnabled={handleVisibilityNotEnabled}
+        onWritePendingChange={setIsSurveyWritePending}
+        onManualSave={handleManualSave}
         surveyAccess={surveyAccess}
         ownerName={ownerName}
         customCssValidationStatus={surveyCustomCssValidation.status}
@@ -404,15 +715,19 @@ export const SurveyEditor = ({
         // A full-width strip under the menu bar, like the bar itself.
         <RestrictedSurveyBanner ownerName={ownerName} className="rounded-none border-x-0 border-t-0 px-5" />
       )}
+      <EditorIssueBar
+        systemError={systemError}
+        shouldFocus={summaryFocusRequest > focusedSummaryRequest}
+        onFocused={() => setFocusedSummaryRequest(summaryFocusRequest)}
+      />
       <div className="relative z-0 flex flex-1 overflow-hidden">
         <main
-          className="relative z-0 w-full overflow-y-auto bg-slate-50 focus:outline-hidden md:w-2/3"
+          className="relative z-0 w-full min-w-0 flex-1 overflow-y-auto bg-slate-50 focus:outline-hidden"
           ref={surveyEditorRef}>
           <SurveyEditorTabs
             activeId={activeView}
             setActiveId={setActiveView}
             isCxMode={isCxMode}
-            isStylingTabVisible={!!workspace.styling.allowStyleOverwrite}
             isFollowUpsTabVisible={isFollowUpsTabVisible}
             hasLanguageErrors={hasIncompleteTranslations}
           />
@@ -421,13 +736,12 @@ export const SurveyEditor = ({
             <ElementsView
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurveyNonNull}
-              persistedSurvey={survey}
+              persistedSurvey={persistedSurvey}
               activeElementId={activeElementId}
               setActiveElementId={setActiveElementId}
               workspace={localWorkspace}
               invalidElements={invalidElements}
-              setInvalidElements={setInvalidElements}
-              selectedLanguageCode={selectedLanguageCode || "default"}
+              revealRequest={revealRequest}
               isFormbricksCloud={isFormbricksCloud}
               isCxMode={isCxMode}
               locale={locale}
@@ -444,22 +758,28 @@ export const SurveyEditor = ({
             <FlowView
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurveyNonNull}
-              invalidElements={invalidElements}
-              setInvalidElements={setInvalidElements}
+              invalidElements={invalidFlowIds}
               expandedBlockIds={flowExpandedBlockIds}
-              handledInvalidRef={flowHandledInvalidRef}
+              ruleToOpen={flowRuleToOpen}
+              validationPass={validationPass}
+              handledPassRef={flowHandledPassRef}
               onAddCalculatedField={openEmbeddedDataCard}
               setExpandedBlockIds={setFlowExpandedBlockIds}
             />
           )}
 
-          {activeView === "styling" && workspace.styling.allowStyleOverwrite && (
+          {activeView === "styling" && (
             <StylingView
               colors={colors}
               workspaceId={workspace.id}
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurveyNonNull}
-              workspace={localWorkspace}
+              workspace={editorWorkspace}
+              brandKits={pickerBrandKits}
+              selectedBrandKit={selectedBrandKit}
+              onBrandKitChange={handleBrandKitChange}
+              isBrandKitListFailed={brandKitsQuery.isError}
+              canEditBrandKits={canEditBrandKits}
               styling={styling ?? null}
               setStyling={setStyling}
               localStylingChanges={localStylingChanges}
@@ -471,16 +791,20 @@ export const SurveyEditor = ({
               setAppearance={setStylingAppearance}
               customCssEditor={liveCustomCssEditor}
               customCssValidation={surveyCustomCssValidation}
-              savedCustomCss={survey.customCss ?? null}
+              savedCustomCss={persistedSurvey.customCss ?? null}
             />
           )}
 
           {activeView === "language" && (
             <LanguageView
               localSurvey={localSurvey}
-              persistedSurvey={survey}
+              persistedSurvey={persistedSurvey}
+              responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
               workspaceLanguages={localWorkspaceLanguages}
+              canManageWorkspace={canManageWorkspace}
+              onWorkspaceLanguageCreated={handleWorkspaceLanguageCreated}
+              isWritePending={isSurveyWritePending}
               locale={locale}
               setHasIncompleteTranslations={setHasIncompleteTranslations}
             />
@@ -498,15 +822,15 @@ export const SurveyEditor = ({
               finishedResponseCount={finishedResponseCount}
               membershipRole={membershipRole}
               isUserTargetingAllowed={isUserTargetingAllowed}
+              hasContactDirectory={hasContactDirectory}
+              otherDirectorySegmentId={otherDirectorySegmentId}
               isSpamProtectionAllowed={isSpamProtectionAllowed}
               workspacePermission={workspacePermission}
-              isFormbricksCloud={isFormbricksCloud}
               isQuotasAllowed={isQuotasAllowed}
               quotas={quotas}
               surveySchedulingConfig={surveySchedulingConfig}
               locale={locale}
               appSetupCompleted={localWorkspace.appSetupCompleted}
-              enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
               hasTriggerError={hasTriggerError}
               linkedCreatives={linkedCreatives}
               sharedSegmentEdit={sharedSegmentEdit}
@@ -532,29 +856,41 @@ export const SurveyEditor = ({
           )}
         </main>
 
-        <aside className="group hidden w-1/3 shrink-0 items-center justify-center overflow-hidden border-l border-slate-200 bg-slate-100 shadow-inner md:flex md:flex-col">
-          <MemoizedPreviewSurvey
-            survey={previewSurvey}
-            // The Flow tab's preview is for trying the flow: editing a rule there must not pull it
-            // back to the question last active on the Questions tab.
-            elementId={activeView === "flow" ? null : activeElementId}
-            workspace={localWorkspace}
-            previewType={previewSurvey.type === "app" ? "modal" : "fullwidth"}
-            languageCode={selectedLanguageCode}
-            setLanguageCode={setSelectedLanguageCode}
-            locale={locale}
-            isSpamProtectionAllowed={isSpamProtectionAllowed}
-            publicDomain={publicDomain}
-            appearance={activeView === "styling" ? stylingAppearance : "light"}
-            onAppearanceChange={
-              activeView === "styling" && previewSurvey.type === "app" ? setStylingAppearance : undefined
-            }
-            customCss={previewCustomCss}
-            describeStartRule={describeStartRule}
-          />
-        </aside>
+        <CollapsiblePreviewPanel>
+          {(collapsePreview) => (
+            <MemoizedPreviewSurvey
+              survey={previewSurvey}
+              // The Flow tab's preview is for trying the flow: editing a rule there must not pull it
+              // back to the question last active on the Questions tab.
+              elementId={activeView === "flow" ? null : activeElementId}
+              workspace={editorWorkspace}
+              previewType={previewSurvey.type === "app" ? "modal" : "fullwidth"}
+              languageCode={selectedLanguageCode}
+              setLanguageCode={setSelectedLanguageCode}
+              locale={locale}
+              isSpamProtectionAllowed={isSpamProtectionAllowed}
+              publicDomain={publicDomain}
+              appearance={activeView === "styling" ? stylingAppearance : "light"}
+              onAppearanceChange={
+                activeView === "styling" && previewSurvey.type === "app" ? setStylingAppearance : undefined
+              }
+              customCss={previewCustomCss}
+              describeStartRule={describeStartRule}
+              onCollapse={collapsePreview}
+            />
+          )}
+        </CollapsiblePreviewPanel>
       </div>
-      <EditPublicSurveyAlertDialog open={isCautionDialogOpen} setOpen={setIsCautionDialogOpen} />
     </div>
+  );
+
+  return (
+    <FeatureUpsellProvider value={featureUpsell}>
+      <EditorIssuesProvider value={issues}>
+        <EditorValidationPassProvider value={validationPass}>
+          <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+        </EditorValidationPassProvider>
+      </EditorIssuesProvider>
+    </FeatureUpsellProvider>
   );
 };

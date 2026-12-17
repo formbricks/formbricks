@@ -191,7 +191,8 @@ export type TCountLinePart =
 
 /**
  * The second line of the count box: the numbers behind "Include N responses". With nothing to explain (no
- * filter, no selection, no Low quality left out) there is no line.
+ * filter, no selection, no Low quality left out) there are no parts; `hasCountLine` decides whether the line
+ * still shows, blank.
  */
 export const countLineParts = ({
   scope,
@@ -209,6 +210,23 @@ export const countLineParts = ({
   if (parts.length > 0) parts.push({ key: "total", count: total });
   return parts;
 };
+
+/** Whether the modal offers "Include Low quality responses": only when the filter reaches some. */
+export const showsLowQualityOption = (lowQualityInScope: number): boolean => lowQualityInScope > 0;
+
+/**
+ * Whether the count box shows its second line, the numbers `countLineParts` gives. While the "Include Low
+ * quality responses" checkbox is on screen the line stays, blank when it has nothing to say: ticking the
+ * checkbox then changes the line's text, not the box's height, so the checkbox stays under the pointer.
+ */
+export const hasCountLine = ({
+  parts,
+  lowQualityInScope,
+}: {
+  parts: readonly TCountLinePart[];
+  /** The Low quality responses the filter reaches, in the file or not. */
+  lowQualityInScope: number;
+}): boolean => parts.length > 0 || showsLowQualityOption(lowQualityInScope);
 
 export const toggleAdvanced = (
   options: TExportOptions,

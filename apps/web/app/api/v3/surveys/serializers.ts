@@ -195,12 +195,29 @@ function serializeCanonicalValue(
     return Object.fromEntries(
       Object.entries(value).map(([key, entry]) => [
         key,
-        serializeCanonicalValue(entry, defaultLanguage, languageCodes, options),
+        key === "earlierLabels"
+          ? serializeEarlierLabels(entry, defaultLanguage)
+          : serializeCanonicalValue(entry, defaultLanguage, languageCodes, options),
       ])
     );
   }
 
   return value as TSerializedValue;
+}
+
+/**
+ * ADR 0069: an option's earlier texts, keyed like its label on the wire: the default language by its code
+ * instead of the stored `default`. Every language is kept, so an answer in a language turned off since can
+ * still be matched by a reader of the API.
+ */
+function serializeEarlierLabels(value: unknown, defaultLanguage: string): TSerializedValue {
+  if (!isPlainObject(value)) return value as TSerializedValue;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, texts]) => [
+      key === "default" ? defaultLanguage : key,
+      texts as TSerializedValue,
+    ])
+  );
 }
 
 function serializeMetadata(
@@ -317,6 +334,10 @@ export function serializeV3SurveyResource(
     // ENG-3641: editable source for authorized readers. Compiled output and the processor version are
     // internal and go only to respondents, through the delivery path.
     customCss: toCustomCssSource(survey.customCss),
+    // ENG-7670: the survey's brand kit, its look. Writable through POST and PATCH. Every stored survey
+    // has one (NOT NULL); a survey object built without it leaves the key out rather than send `null`,
+    // which a PATCH round trip would refuse.
+    ...(survey.brandKitId ? { brandKitId: survey.brandKitId } : {}),
   };
 }
 

@@ -452,3 +452,17 @@ export const SURVEY_IMPORT_IDEMPOTENCY_IN_FLIGHT_MS = 2 * 60 * 1000;
 
 /** The longest `Idempotency-Key` the create takes; the dialog sends a UUID. */
 export const SURVEY_IMPORT_IDEMPOTENCY_KEY_MAX_CHARS = 255;
+
+/** The most characters of a document question's text a report line quotes (ENG-7070). */
+export const SURVEY_IMPORT_REPORTED_QUESTION_TEXT_CHARS = 60;
+
+/**
+ * The skipped questions the editor keeps listing after an import (ENG-7429), per browser: the most kept
+ * for one survey (a document import skips at most its question ceiling), the most surveys kept, the
+ * oldest dropped first, and the most characters of any text kept (a label, a question's text, the file's
+ * name; an AI's reason keeps `SURVEY_IMPORT_MAX_NOTE_CHARS`), cut to it when kept. A few hundred kilobytes
+ * at most, well inside localStorage's quota.
+ */
+export const SURVEY_IMPORT_REMEMBERED_SKIPPED_QUESTIONS = SURVEY_IMPORT_MAX_QUESTIONS;
+export const SURVEY_IMPORT_REMEMBERED_SURVEYS = 20;
+export const SURVEY_IMPORT_REMEMBERED_TEXT_CHARS = SURVEY_IMPORT_MAX_NAME_CHARS;

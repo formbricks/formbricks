@@ -4,70 +4,34 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
+import {
+  type RenderedDockerComposeConfig,
+  createTempDir,
+  dockerComposeTemplatePath,
+  dockerComposeTest,
+  formbricksScriptPath,
+  getDockerComposeProcessEnv,
+  getRenderedServiceEnvironment,
+  getServiceBlock,
+  removeTempDirs,
+  runDockerCompose,
+  updateFormbricksWithoutIpv6,
+  withRequiredComposeEnv,
+} from "./formbricks-script-helpers";
 
-const formbricksScriptPath = fileURLToPath(new URL("../formbricks.sh", import.meta.url));
-const dockerComposeTemplatePath = fileURLToPath(new URL("../docker-compose.yml", import.meta.url));
 const legacyValkeyImage =
   "valkey/valkey@sha256:12ba4f45a7c3e1d0f076acd616cb230834e75a77e8516dde382720af32832d6d";
 const multiArchValkeyImage =
-  "valkey/valkey@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd";
-
-const tempDirs: string[] = [];
-const dockerComposeOverrideKeys = [
-  "POSTGRES_PASSWORD",
-  "POSTGRES_PASSWORD_URL_ENCODED",
-  "HUB_DATABASE_URL",
-  "HUB_IMAGE_REF",
-  "TAXONOMY_SERVICE_URL",
-  "TAXONOMY_SERVICE_TOKEN",
-  "HUB_INTERNAL_API_TOKEN",
-  "CUBEJS_DB_PASS",
-  "AUTHZED_TOKEN",
-  "AUTHZED_DATABASE_PASSWORD",
-  "AUTHZED_ENDPOINT",
-  "AUTHZED_SYSTEM_KEY",
-  "FORMBRICKS_UNSET_PASSWORD_SENTINEL",
-];
-const dockerComposeTestTimeout = 30_000;
-// Runs update_formbricks as on a host without IPv6, so its commands do not depend on the machine running the test.
-// The IPv6 network step has its own tests (ENG-3897).
-const updateFormbricksWithoutIpv6 = 'source "$1"; host_has_ipv6() { return 1; }; update_formbricks';
-
-const dockerComposeTest = (name: string, testFunction: () => void): void => {
-  test(name, testFunction, dockerComposeTestTimeout);
-};
-
-type RenderedDockerComposeConfig = {
-  services: Record<
-    string,
-    {
-      depends_on?: Record<string, { condition?: string }>;
-      entrypoint?: string[];
-      environment?: Record<string, string>;
-      healthcheck?: { disable?: boolean };
-      image?: string;
-      ports?: unknown[];
-      restart?: string;
-    }
-  >;
-};
-
-const createTempDir = (): string => {
-  const tempDir = mkdtempSync(join(tmpdir(), "formbricks-script-"));
-  tempDirs.push(tempDir);
-  return tempDir;
-};
+  "valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91";
 
 const parseEnvFile = (contents: string): Map<string, string> =>
   new Map(
@@ -109,46 +73,6 @@ const writeDockerComposeTemplate = (): string => {
   return composePath;
 };
 
-const getDockerComposeProcessEnv = (overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => {
-  const environment = { ...process.env };
-
-  for (const key of dockerComposeOverrideKeys) {
-    delete environment[key];
-  }
-
-  return { ...environment, ...overrides };
-};
-
-const runDockerCompose = (args: string[], environment: NodeJS.ProcessEnv = {}): string => {
-  const result = spawnSync("docker", ["compose", ...args], {
-    encoding: "utf8",
-    env: getDockerComposeProcessEnv(environment),
-    timeout: 20_000,
-  });
-
-  if (result.error) {
-    throw result.error;
-  }
-  if (result.status !== 0) {
-    throw new Error(result.stderr.trim() || `Docker Compose exited with status ${result.status}`);
-  }
-
-  return result.stdout;
-};
-
-const withRequiredComposeEnv = (envContents: string): string => {
-  const requiredValues = [
-    ["AUTHZED_TOKEN", "test-authzed-token"],
-    ["AUTHZED_DATABASE_PASSWORD", "test-authzed-database-password"],
-  ];
-  const missingValues = requiredValues
-    .filter(([key]) => !new RegExp(`^${key}=`, "m").test(envContents))
-    .map(([key, value]) => `${key}=${value}`)
-    .join("\n");
-
-  return [envContents.trimEnd(), missingValues].filter(Boolean).join("\n") + "\n";
-};
-
 const writeDockerComposeFixture = (envContents: string): { composePath: string; envPath: string } => {
   const composePath = writeDockerComposeTemplate();
   const envPath = join(dirname(composePath), ".env");
@@ -182,16 +106,6 @@ const renderDockerCompose = (
       processEnvironment
     )
   ) as RenderedDockerComposeConfig;
-};
-
-const getRenderedServiceEnvironment = (
-  config: RenderedDockerComposeConfig,
-  serviceName: string
-): Record<string, string> => {
-  const environment = config.services[serviceName]?.environment;
-
-  expect(environment).toBeDefined();
-  return environment ?? {};
 };
 
 const getRenderedDockerComposeEnvironment = (
@@ -353,22 +267,7 @@ const getPublishedPorts = (composeContents: string, serviceName: string): string
   (load(composeContents) as { services: Record<string, { ports?: string[] }> }).services[serviceName]
     ?.ports ?? [];
 
-const getServiceBlock = (composeContents: string, serviceName: string): string => {
-  const lines = composeContents.split("\n");
-  const startIndex = lines.findIndex((line) => line === `  ${serviceName}:`);
-
-  expect(startIndex).toBeGreaterThanOrEqual(0);
-
-  const endIndex = lines.findIndex((line, index) => index > startIndex && /^ {2}[A-Za-z0-9_-]+:/.test(line));
-
-  return lines.slice(startIndex, endIndex === -1 ? undefined : endIndex).join("\n");
-};
-
-afterEach(() => {
-  for (const tempDir of tempDirs.splice(0)) {
-    rmSync(tempDir, { recursive: true, force: true });
-  }
-});
+afterEach(removeTempDirs);
 
 describe("docker/docker-compose.yml Cube configuration", () => {
   test("disables external pre-aggregations by default while allowing an operator override", () => {
@@ -486,6 +385,43 @@ describe("Docker self-hosting credentials", () => {
     expect(getRenderedServiceEnvironment(config, "hub-worker").DATABASE_URL).toBe(hubDatabaseUrl);
     expect(getRenderedServiceEnvironment(config, "cube").CUBEJS_DB_PASS).toBe(password);
   });
+
+  // Upgrade preparation runs the app's migrations in authzed-ops, and the 6.3 copy of legacy two-factor
+  // setups reads these keys: a placeholder there stops the preparation of every install with one to copy.
+  dockerComposeTest(
+    "gives authzed-ops the app's encryption key and auth secrets, from .env and the shell",
+    () => {
+      const fromEnvFile = renderDockerCompose(
+        "POSTGRES_PASSWORD=password\nENCRYPTION_KEY=env-encryption-key\nBETTER_AUTH_SECRET=env-auth-secret\nNEXTAUTH_SECRET=env-legacy-secret\n"
+      );
+      const shellKeys = {
+        ENCRYPTION_KEY: "shell-encryption-key",
+        BETTER_AUTH_SECRET: "shell-auth-secret",
+        NEXTAUTH_SECRET: "shell-legacy-secret",
+      };
+      const fromShell = renderDockerCompose("POSTGRES_PASSWORD=password\n", shellKeys);
+      const cases = [
+        {
+          config: fromEnvFile,
+          keys: {
+            ENCRYPTION_KEY: "env-encryption-key",
+            BETTER_AUTH_SECRET: "env-auth-secret",
+            NEXTAUTH_SECRET: "env-legacy-secret",
+          },
+        },
+        { config: fromShell, keys: shellKeys },
+      ];
+
+      for (const { config, keys } of cases) {
+        for (const serviceName of ["formbricks", "authzed-ops"]) {
+          expect(getRenderedServiceEnvironment(config, serviceName)).toMatchObject(keys);
+        }
+        const ops = getRenderedServiceEnvironment(config, "authzed-ops");
+        expect(ops.CUBEJS_API_SECRET).toBe("authzed-ops-unused");
+        expect(ops.REDIS_URL).toBe("redis://localhost");
+      }
+    }
+  );
 
   dockerComposeTest("renders encoded connection URLs while retaining the raw PostgreSQL password", () => {
     const rawPassword = "legacy:p@ss/word?#";
@@ -772,7 +708,9 @@ export HUB_API_KEY=replace-me
     expect(firstEnvContents).toContain("# Operator-managed settings");
     expect(firstEnvContents).toContain("PUBLIC_URL=https://surveys.example.com");
     expect(firstEnvContents).toContain("CUSTOM_SECRET=keep-me");
-    expect(firstEnvContents).not.toContain("HUB_API_KEY=replace-me");
+    // A Hub key the file already holds is kept: the Hub's callers are bound to it (ENG-7615).
+    expect(firstEnvContents).toContain("export HUB_API_KEY=replace-me");
+    expect(getRenderedServiceEnvironment(renderedConfig, "hub").API_KEY).toBe("replace-me");
     expect(firstEnvContents).toContain('POSTGRES_PASSWORD="legacy$$PASSWORD_SENTINEL"');
     expect(firstEnvContents).toContain(`POSTGRES_PASSWORD_URL_ENCODED=${encodedPassword}`);
     expect(firstEnvContents).toContain("AUTHZED_TOKEN=test-authzed-token");
@@ -799,7 +737,7 @@ export HUB_API_KEY=replace-me
     expect(rerunEnvContents).toContain("PUBLIC_URL=https://surveys.example.com");
     expect(rerunEnvContents).toContain("CUSTOM_SECRET=keep-me");
     expect(rerunEnvContents.match(/^POSTGRES_PASSWORD=/gm)).toHaveLength(1);
-    expect(rerunEnvContents.match(/^HUB_API_KEY=/gm)).toHaveLength(1);
+    expect(rerunEnvContents.match(/^(export )?HUB_API_KEY=/gm)).toHaveLength(1);
     expect(rerunEnvContents.match(/^AUTHZED_TOKEN=/gm)).toHaveLength(1);
     expect(rerunEnvContents.match(/^AUTHZED_DATABASE_PASSWORD=/gm)).toHaveLength(1);
     expect(statSync(envPath).mode & 0o777).toBe(0o600);
@@ -1077,6 +1015,63 @@ describe("docker/formbricks.sh AuthZed setup", () => {
       ]);
     }
   );
+
+  // The check's JSON stays the last line on stdout, for anyone who parses it; the operator's next step goes to stderr.
+  const checkOutput = '{"schema":{"status":"drifted"},"status":"blocked"}';
+  const prepareGuide = "https://formbricks.com/docs/self-hosting/upgrade/prepare#docker-and-one-click";
+  const updateWithUpgradeCheckExiting = (checkExitCode: number) => {
+    const tempDir = createTempDir();
+    const installationDir = join(tempDir, "formbricks");
+    const binDir = join(tempDir, "bin");
+    mkdirSync(installationDir, { recursive: true });
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      "services:\n  authzed-ops:\n  hub-worker:\n  spicedb:\n"
+    );
+    writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
+    writeFileSync(
+      join(binDir, "sudo"),
+      `#!/bin/sh\ncase "$*" in *"config --services") printf "authzed-ops\\nhub-worker\\nspicedb\\n" ;; *"upgrade check") echo '${checkOutput}'; exit "$CHECK_EXIT_CODE" ;; esac\n`,
+      { mode: 0o700 }
+    );
+    return spawnSync("bash", ["-c", updateFormbricksWithoutIpv6, "bash", formbricksScriptPath], {
+      cwd: tempDir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        CHECK_EXIT_CODE: String(checkExitCode),
+        PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      },
+    });
+  };
+
+  test.each([
+    {
+      checkExitCode: 2,
+      hint: /upgrade check blocked this update[\s\S]*SpiceDB that is not healthy must be fixed first/,
+    },
+    { checkExitCode: 1, hint: /upgrade check could not finish \(exit code 1\)/ },
+  ])(
+    "tells the operator what to do when the upgrade check stops the update: %j",
+    ({ checkExitCode, hint }) => {
+      const result = updateWithUpgradeCheckExiting(checkExitCode);
+
+      expect(result.status).toBe(checkExitCode);
+      expect(result.stdout.trim().split("\n").at(-1)).toBe(checkOutput);
+      expect(result.stderr).toMatch(hint);
+      expect(result.stderr).toContain("The running containers were not changed");
+      expect(result.stderr).toContain(prepareGuide);
+    }
+  );
+
+  test("prints no preparation hint when the upgrade check passes", () => {
+    const result = updateWithUpgradeCheckExiting(0);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(checkOutput);
+    expect(`${result.stdout}${result.stderr}`).not.toContain(prepareGuide);
+  });
 
   // Runs the first startup against a stub Docker CLI. FAIL_ON names the command that fails; EXITED is what
   // `compose ps` then reports, one "<service> <exit code>" per line. Commands log as "<docker|sudo> <args>".
@@ -1490,6 +1485,7 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
     extraFiles = {},
     envExtra = "",
     failRestore = false,
+    editDuringValidation = false,
   }: {
     failPortValidation?: boolean;
     failUpgradeCheck?: boolean;
@@ -1500,6 +1496,8 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
     extraFiles?: Record<string, string>;
     envExtra?: string;
     failRestore?: boolean;
+    /** The operator saves docker-compose.yml while the update renders the narrowed project. */
+    editDuringValidation?: boolean;
   } = {}) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
@@ -1539,7 +1537,9 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
 printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
-  "docker compose config") [ "$FAIL_PORT_VALIDATION" = "1" ] && exit 1 ;;
+  "docker compose config")
+    [ "$EDIT_DURING_VALIDATION" = "1" ] && printf "# saved during the check\\n" >> docker-compose.yml
+    [ "$FAIL_PORT_VALIDATION" = "1" ] && exit 1 ;;
   *"upgrade check") [ "$FAIL_UPGRADE_CHECK" = "1" ] && exit 1 ;;
   *"docker version"*) [ -n "$ENGINE_VERSION" ] && printf "%s\\n" "$ENGINE_VERSION" ;;
   *"--format json formbricks") cat "$RENDERED_JSON" ;;
@@ -1556,6 +1556,7 @@ exit 0
         ...process.env,
         COMMAND_LOG: commandLog,
         FAIL_PORT_VALIDATION: failPortValidation ? "1" : "0",
+        EDIT_DURING_VALIDATION: editDuringValidation ? "1" : "0",
         FAIL_UPGRADE_CHECK: failUpgradeCheck ? "1" : "0",
         ENGINE_VERSION: engineVersion,
         RENDERED_JSON: join(tempDir, "rendered.json"),
@@ -1649,6 +1650,31 @@ exit 0
     expect(readFileSync(composePath, "utf8")).toBe(composeContents);
     expect(readFileSync(overridePath, "utf8")).toBe(bareOverride);
     expect(commands).toContain("docker compose up -d");
+  });
+
+  // Only the file saved during the check stays as saved; the override, untouched since, goes back.
+  test("the updater stops before touching the stack when a file is saved while it validates the port", () => {
+    const { result, composePath, composeContents, commands } = runUpdate({
+      failPortValidation: true,
+      editDuringValidation: true,
+      withOverride: true,
+      overrideContents: bareOverride,
+    });
+    const overridePath = composePath.replace("docker-compose.yml", "docker-compose.override.yml");
+
+    expect(result.status).toBe(1);
+    expect(readFileSync(composePath, "utf8")).toContain("# saved during the check");
+    expect(existsSync(`${composePath}.before-loopback-port`)).toBe(true);
+    expect(readFileSync(`${composePath}.before-loopback-port`, "utf8")).toBe(composeContents);
+    expect(readFileSync(overridePath, "utf8")).toBe(bareOverride);
+    expect(result.stdout).toContain(
+      "❌ docker-compose.yml changed while the update checked it, so the update left it as you saved it."
+    );
+    expect(result.stdout).toContain(
+      "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
+    );
+    expect(commands).not.toContain("docker compose down");
+    expect(commands).not.toContain("docker compose up -d");
   });
 
   const runBindWithRealCompose = (files: Record<string, string>) => {
@@ -2906,6 +2932,7 @@ volumes:
     networkInUse = false,
     postgresFailsOnce = false,
     networkAfterFailedUp = false,
+    editDuringValidation = false,
   } = {}) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
@@ -2932,7 +2959,9 @@ printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
   *"docker version"*) printf "%s\\n" "$ENGINE_VERSION" ;;
-  *"config --format json") [ "$FAIL_VALIDATION" = "1" ] || printf '{"networks":{"default":{"name":"formbricks_default","ipam":{},"enable_ipv6":true}}}' ;;
+  *"config --format json")
+    [ "$EDIT_DURING_VALIDATION" = "1" ] && printf "# saved during the check\\n" >> docker-compose.yml
+    [ "$FAIL_VALIDATION" = "1" ] || printf '{"networks":{"default":{"name":"formbricks_default","ipam":{},"enable_ipv6":true}}}' ;;
   *"up -d --wait postgres")
     if [ "$POSTGRES_FAILS_ONCE" = "1" ] && [ ! -f "$STATE_DIR/postgres-failed" ]; then
       touch "$STATE_DIR/postgres-failed"
@@ -2964,6 +2993,7 @@ exit 0
           COMMAND_LOG: commandLog,
           ENGINE_VERSION: engineVersion,
           FAIL_VALIDATION: failValidation ? "1" : "0",
+          EDIT_DURING_VALIDATION: editDuringValidation ? "1" : "0",
           HOST_HAS_IPV6: hostHasIpv6 ? "1" : "0",
           NETWORK_IN_USE: networkInUse ? "1" : "0",
           POSTGRES_FAILS_ONCE: postgresFailsOnce ? "1" : "0",
@@ -2986,6 +3016,21 @@ exit 0
     expect(validation).toBeGreaterThan(commands.indexOf("upgrade check"));
     expect(validation).toBeLessThan(commands.indexOf("docker compose down"));
     expect(commands).toContain("docker compose up -d");
+  });
+
+  test("the updater stops before touching the stack when the file is saved while it validates IPv6", () => {
+    const { result, composePath, composeContents, commands } = runUpdate({
+      failValidation: true,
+      editDuringValidation: true,
+    });
+
+    expect(result.status).toBe(1);
+    expect(readFileSync(composePath, "utf8")).toContain("# saved during the check");
+    expect(readFileSync(`${composePath}.before-ipv6-network`, "utf8")).toBe(composeContents);
+    expect(result.stdout).toContain(
+      "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
+    );
+    expect(commands).not.toContain("docker compose down");
   });
 
   test("the updater puts the file back when `down` leaves the network attached to an outside container", () => {
@@ -3053,5 +3098,364 @@ exit 0
     expect(readFileSync(composePath, "utf8")).toBe(composeContents);
     expect(result.stdout).toContain("it needs Docker Engine 27.0 or later");
     expect(result.stdout).toContain("one-click#ipv6-visitors");
+  });
+});
+
+// Rerunning the installer over an existing install downloads a fresh docker-compose.yml and rewrites .env. Every
+// secret the earlier install generated must survive that: new ones sign every user out, lock out every 2FA user and
+// make single-use links and encrypted integration tokens unreadable (ENG-7615).
+describe("docker/formbricks.sh installer rerun keeps the existing secrets (ENG-7615)", () => {
+  const appSecretKeys = ["BETTER_AUTH_SECRET", "NEXTAUTH_SECRET", "ENCRYPTION_KEY", "CRON_SECRET"] as const;
+  const envSecretKeys = [
+    "POSTGRES_PASSWORD",
+    "HUB_API_KEY",
+    "CUBEJS_API_SECRET",
+    "AUTHZED_TOKEN",
+    "AUTHZED_DATABASE_PASSWORD",
+  ] as const;
+
+  // The secret steps of install_formbricks, in its order: read what the earlier install left, download the
+  // compose file again (here: copy the template), then write the secrets.
+  const runInstallSecretSteps = (installationDir: string) => {
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        `source "$1"
+cd "$2"
+existing_postgres_password=""
+if [ -f .env ] || [ -f docker-compose.yml ]; then
+  existing_postgres_password=$(read_existing_postgres_password .env docker-compose.yml) || exit 1
+fi
+read_existing_install_secrets docker-compose.yml .env || exit 1
+cp "$3" docker-compose.yml
+write_install_secrets docker-compose.yml .env "$existing_postgres_password"`,
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+        dockerComposeTemplatePath,
+      ],
+      { encoding: "utf8", env: getDockerComposeProcessEnv(), timeout: 30_000 }
+    );
+
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    return result.stdout;
+  };
+
+  const readInstalledSecrets = (installationDir: string): Record<string, string> => {
+    const config = JSON.parse(
+      runDockerCompose([
+        "--env-file",
+        join(installationDir, ".env"),
+        "-f",
+        join(installationDir, "docker-compose.yml"),
+        "config",
+        "--format",
+        "json",
+      ])
+    ) as RenderedDockerComposeConfig;
+    const app = getRenderedServiceEnvironment(config, "formbricks");
+    const env = parseEnvFile(readFileSync(join(installationDir, ".env"), "utf8"));
+    const secrets: Record<string, string> = {};
+
+    // The rendered model doubles a literal dollar sign so that it can be parsed again.
+    for (const key of appSecretKeys) secrets[key] = (app[key] ?? "").replaceAll("$$", "$");
+    for (const key of envSecretKeys) secrets[key] = env.get(key) ?? "";
+    return secrets;
+  };
+
+  dockerComposeTest("a rerun writes back every secret the first install generated", () => {
+    const installationDir = createTempDir();
+
+    const firstOutput = runInstallSecretSteps(installationDir);
+    const firstSecrets = readInstalledSecrets(installationDir);
+    const secondOutput = runInstallSecretSteps(installationDir);
+    const secondSecrets = readInstalledSecrets(installationDir);
+
+    for (const value of Object.values(firstSecrets)) expect(value).not.toBe("");
+    expect(firstSecrets.NEXTAUTH_SECRET).toBe(firstSecrets.BETTER_AUTH_SECRET);
+    expect(secondSecrets).toEqual(firstSecrets);
+    expect(firstOutput).toContain("BETTER_AUTH_SECRET updated successfully!");
+    expect(secondOutput).toContain("Kept the existing BETTER_AUTH_SECRET.");
+    expect(secondOutput).toContain("Kept the existing ENCRYPTION_KEY.");
+    expect(secondOutput).toContain("Kept the existing CRON_SECRET.");
+    expect(secondOutput).toContain("Kept the existing PostgreSQL, Hub, Cube, and AuthZed secrets in .env");
+  });
+
+  dockerComposeTest("a rerun over an install from before the rename keeps its legacy auth secret", () => {
+    const installationDir = createTempDir();
+    const legacySecret = "legacy-auth-secret";
+    writeFileSync(
+      join(installationDir, ".env"),
+      withRequiredComposeEnv("POSTGRES_PASSWORD=legacy-password\n")
+    );
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      readFileSync(dockerComposeTemplatePath, "utf8")
+        .replace(/^ {4}BETTER_AUTH_SECRET:\n/m, "")
+        .replace(/^ {4}NEXTAUTH_SECRET:$/m, `    NEXTAUTH_SECRET: ${legacySecret}`)
+        .replace(/^ {4}ENCRYPTION_KEY:$/m, "    ENCRYPTION_KEY: legacy-encryption-key")
+        .replace(/^ {4}CRON_SECRET:$/m, "    CRON_SECRET: legacy-cron-secret")
+    );
+
+    runInstallSecretSteps(installationDir);
+    const secrets = readInstalledSecrets(installationDir);
+
+    expect(secrets.BETTER_AUTH_SECRET).toBe(legacySecret);
+    expect(secrets.NEXTAUTH_SECRET).toBe(legacySecret);
+    expect(secrets.ENCRYPTION_KEY).toBe("legacy-encryption-key");
+    expect(secrets.CRON_SECRET).toBe("legacy-cron-secret");
+    expect(secrets.POSTGRES_PASSWORD).toBe('"legacy-password"');
+  });
+
+  dockerComposeTest("a kept secret with characters sed and YAML treat specially comes back unchanged", () => {
+    const installationDir = createTempDir();
+    const secret = 'a/b&c|d\\e"f$g h#i';
+    writeFileSync(join(installationDir, ".env"), withRequiredComposeEnv("POSTGRES_PASSWORD=password\n"));
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      // Compose reads `$$` as one literal dollar sign. A replacer function, because a replacement string reads it too.
+      readFileSync(dockerComposeTemplatePath, "utf8").replace(
+        /^ {4}ENCRYPTION_KEY:$/m,
+        () => `    ENCRYPTION_KEY: '${secret.replaceAll("$", () => "$$")}'`
+      )
+    );
+
+    runInstallSecretSteps(installationDir);
+
+    expect(readInstalledSecrets(installationDir).ENCRYPTION_KEY).toBe(secret);
+  });
+
+  test("keeps the Hub key, Cube secret and AuthZed values .env already holds, and fills empty ones", () => {
+    const envPath = join(createTempDir(), ".env");
+    writeFileSync(
+      envPath,
+      [
+        'POSTGRES_PASSWORD="old-password"',
+        "HUB_API_KEY=existing-hub-key",
+        "CUBEJS_API_SECRET=existing-cube-secret",
+        "AUTHZED_TOKEN=existing-authzed-token",
+        "AUTHZED_DATABASE_PASSWORD=existing-authzed-password",
+        "",
+      ].join("\n")
+    );
+
+    writeGeneratedEnvFile(envPath, "old-password");
+    const env = parseEnvFile(readFileSync(envPath, "utf8"));
+
+    expect(env.get("POSTGRES_PASSWORD")).toBe('"old-password"');
+    expect(env.get("HUB_API_KEY")).toBe("existing-hub-key");
+    expect(env.get("CUBEJS_API_SECRET")).toBe("existing-cube-secret");
+    expect(env.get("AUTHZED_TOKEN")).toBe("existing-authzed-token");
+    expect(env.get("AUTHZED_DATABASE_PASSWORD")).toBe("existing-authzed-password");
+
+    writeFileSync(
+      envPath,
+      'POSTGRES_PASSWORD="old-password"\nHUB_API_KEY=\nCUBEJS_API_SECRET=""\nexport HUB_API_KEY=\'\' # operator note\nCUBEJS_API_SECRET="" # operator note\n'
+    );
+    writeGeneratedEnvFile(envPath, "old-password");
+    const filled = readFileSync(envPath, "utf8");
+
+    expect(filled).toMatch(/^HUB_API_KEY=[a-f0-9]{64}$/m);
+    expect(filled).toMatch(/^CUBEJS_API_SECRET=[a-f0-9]{64}$/m);
+    expect(filled.match(/^HUB_API_KEY=/gm)).toHaveLength(1);
+    expect(filled.match(/^CUBEJS_API_SECRET=/gm)).toHaveLength(1);
+    expect(filled).not.toContain("operator note");
+  });
+
+  test("stops before writing .env when a secret cannot be written into docker-compose.yml", () => {
+    const installationDir = createTempDir();
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      readFileSync(dockerComposeTemplatePath, "utf8").replace(/^ {4}CRON_SECRET:\n/m, "")
+    );
+
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"; cd "$2"; write_install_secrets docker-compose.yml .env ""',
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+      ],
+      { encoding: "utf8", env: getDockerComposeProcessEnv(), timeout: 30_000 }
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Could not set CRON_SECRET in docker-compose.yml");
+    expect(existsSync(join(installationDir, ".env"))).toBe(false);
+  });
+
+  test("a compose-only install keeps its PostgreSQL password and says the other .env secrets are new", () => {
+    const installationDir = createTempDir();
+    const composePath = join(installationDir, "docker-compose.yml");
+    writeFileSync(composePath, readFileSync(dockerComposeTemplatePath, "utf8"));
+
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"; cd "$2"; existing_auth_secret=""; write_install_secrets docker-compose.yml .env kept-password',
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+      ],
+      { encoding: "utf8", env: getDockerComposeProcessEnv(), timeout: 30_000 }
+    );
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      "Kept the existing PostgreSQL password and generated Hub, Cube, and AuthZed secrets in .env."
+    );
+    expect(result.stdout).not.toContain("AuthZed credentials");
+  });
+  dockerComposeTest("reads the secrets from the installation's files, not from the installer's shell", () => {
+    const installationDir = createTempDir();
+    writeFileSync(join(installationDir, ".env"), withRequiredComposeEnv("POSTGRES_PASSWORD=password\n"));
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      readFileSync(dockerComposeTemplatePath, "utf8")
+    );
+
+    // An empty `KEY:` line makes Compose take the value from the shell, so an exported one would otherwise be read.
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"; cd "$2"; read_existing_install_secrets docker-compose.yml .env || exit 1; printf "[%s][%s]" "$existing_auth_secret" "$existing_encryption_key"',
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+      ],
+      {
+        encoding: "utf8",
+        env: getDockerComposeProcessEnv({
+          BETTER_AUTH_SECRET: "shell-auth-secret",
+          ENCRYPTION_KEY: "shell-encryption-key",
+        }),
+        timeout: 30_000,
+      }
+    );
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("[][]");
+  });
+
+  dockerComposeTest("refuses to replace an existing secret it cannot read back exactly", () => {
+    const installationDir = createTempDir();
+    writeFileSync(join(installationDir, ".env"), withRequiredComposeEnv("POSTGRES_PASSWORD=password\n"));
+    writeFileSync(
+      join(installationDir, "docker-compose.yml"),
+      readFileSync(dockerComposeTemplatePath, "utf8").replace(
+        /^ {4}ENCRYPTION_KEY:$/m,
+        () => '    ENCRYPTION_KEY: "first-line\\nsecond-line"'
+      )
+    );
+
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"; cd "$2"; read_existing_install_secrets docker-compose.yml .env',
+        "bash",
+        formbricksScriptPath,
+        installationDir,
+      ],
+      { encoding: "utf8", env: getDockerComposeProcessEnv(), timeout: 30_000 }
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "Could not read the existing ENCRYPTION_KEY exactly. Refusing to replace it."
+    );
+  });
+
+  test("install_formbricks reads the existing secrets before it downloads docker-compose.yml again", () => {
+    const script = readFileSync(formbricksScriptPath, "utf8");
+    const install = script.slice(
+      script.indexOf("install_formbricks() {"),
+      script.indexOf("uninstall_formbricks() {")
+    );
+    const readSecrets = install.indexOf('read_existing_install_secrets "docker-compose.yml" ".env"');
+    const download = install.indexOf("curl -fsSL -o docker-compose.yml");
+    const writeSecrets = install.indexOf('write_install_secrets "docker-compose.yml" ".env"');
+
+    expect(readSecrets).toBeGreaterThan(-1);
+    expect(readSecrets).toBeLessThan(download);
+    expect(writeSecrets).toBeGreaterThan(download);
+    expect(install).not.toMatch(/(AUTH_SECRET|ENCRYPTION_KEY|CRON_SECRET)[^\n]*openssl rand/);
+  });
+
+  // The install's RustFS steps, in its order: settle the credentials, then write them to .env.
+  const runRustfsCredentialSteps = (envPath: string) =>
+    spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"; prepare_rustfs_credentials "$2" || exit 1; rustfs_bucket_name=formbricks-uploads; rustfs_policy_name=formbricks-policy; write_rustfs_env_file "$2"',
+        "bash",
+        formbricksScriptPath,
+        envPath,
+      ],
+      { encoding: "utf8" }
+    );
+  const existingRustfsCredentials = [
+    "FORMBRICKS_RUSTFS_ADMIN_USER=formbricks-1a2b3c4d",
+    "FORMBRICKS_RUSTFS_ADMIN_PASSWORD=ab+c/d=",
+    "FORMBRICKS_RUSTFS_SERVICE_USER=formbricks-service-5e6f7a8b",
+    "FORMBRICKS_RUSTFS_SERVICE_PASSWORD=ef/gh+ij==",
+  ];
+
+  test("a rerun keeps the RustFS credentials .env holds", () => {
+    const envPath = join(createTempDir(), ".env");
+    writeFileSync(envPath, `${existingRustfsCredentials.join("\n")}\n`);
+
+    const result = runRustfsCredentialSteps(envPath);
+    const env = readFileSync(envPath, "utf8");
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Keeping the existing RustFS credentials from .env.");
+    for (const line of existingRustfsCredentials) expect(env).toContain(`${line}\n`);
+  });
+
+  test("a rerun refuses an incomplete set of RustFS credentials and leaves .env unchanged", () => {
+    const envPath = join(createTempDir(), ".env");
+    // Bhagya's reproduction: three values kept, the service password missing.
+    const contents = `${existingRustfsCredentials.slice(0, 3).join("\n")}\n`;
+    writeFileSync(envPath, contents);
+
+    const result = runRustfsCredentialSteps(envPath);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("holds only some of the RustFS credentials");
+    expect(readFileSync(envPath, "utf8")).toBe(contents);
+  });
+
+  test("an install with no RustFS credentials generates all four", () => {
+    const envPath = join(createTempDir(), ".env");
+    writeFileSync(envPath, "POSTGRES_PASSWORD=password\n");
+
+    const result = runRustfsCredentialSteps(envPath);
+    const env = readFileSync(envPath, "utf8");
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Generating RustFS credentials...");
+    expect(env).toMatch(/^FORMBRICKS_RUSTFS_ADMIN_USER=formbricks-[a-f0-9]{8}$/m);
+    expect(env).toMatch(/^FORMBRICKS_RUSTFS_ADMIN_PASSWORD=.+$/m);
+    expect(env).toMatch(/^FORMBRICKS_RUSTFS_SERVICE_USER=formbricks-service-[a-f0-9]{8}$/m);
+    expect(env).toMatch(/^FORMBRICKS_RUSTFS_SERVICE_PASSWORD=.+$/m);
+  });
+
+  test("install_formbricks settles the RustFS credentials through prepare_rustfs_credentials", () => {
+    const script = readFileSync(formbricksScriptPath, "utf8");
+    const install = script.slice(
+      script.indexOf("install_formbricks() {"),
+      script.indexOf("uninstall_formbricks() {")
+    );
+
+    expect(install).toContain('if ! prepare_rustfs_credentials ".env"; then');
+    expect(install).not.toContain("openssl rand -base64 20");
   });
 });

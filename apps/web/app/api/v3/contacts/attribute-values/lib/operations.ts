@@ -1,80 +1,50 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
-import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
-import { assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
+import { requireV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { problemBadRequest, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
-import { escapeLikePattern } from "@/lib/utils/like-pattern";
+import { whereDirectoryAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { buildAttributeValuesQuery } from "@/modules/ee/contacts/lib/attribute-values-query";
 import type { TV3ContactAttributeValuesQuery } from "./schemas";
 
 type TListV3ContactAttributeValuesParams = {
+  contactDirectoryId: string;
   query: TV3ContactAttributeValuesQuery;
   authentication: TV3Authentication;
   requestId: string;
   instance: string;
 };
 
-/** A LIKE pattern matching `value` anywhere, with its own wildcards escaped. */
-const toContainsPattern = (value: string): string => `%${escapeLikePattern(value)}%`;
-
 /**
- * The distinct-values query, bounded at the database.
- *
- * Raw SQL on purpose: Prisma's `distinct` on `findMany` de-duplicates in the client after reading every
- * matching row, which on a large workspace would pull the whole attribute into memory. `SELECT DISTINCT
- * … ORDER BY … LIMIT` lets PostgreSQL walk the `(attributeKeyId, value)` index in order and stop at the
- * limit. Number and date keys return the stored string `value`, which mirrors the typed column on write.
+ * `GET /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values`: one attribute's
+ * distinct values in the directory. Read on any workspace linked to the directory.
  */
-export const buildAttributeValuesQuery = ({
-  attributeKeyId,
-  search,
-  limit,
-}: {
-  attributeKeyId: string;
-  search?: string;
-  limit: number;
-}): Prisma.Sql => {
-  const searchCondition = search ? Prisma.sql`AND "value" ILIKE ${toContainsPattern(search)}` : Prisma.empty;
-
-  return Prisma.sql`
-    SELECT DISTINCT "value"
-    FROM "ContactAttribute"
-    WHERE "attributeKeyId" = ${attributeKeyId}
-      AND "value" <> ''
-      ${searchCondition}
-    ORDER BY "value" ASC
-    LIMIT ${limit}
-  `;
-};
-
 export async function listV3ContactAttributeValues({
+  contactDirectoryId,
   query,
   authentication,
   requestId,
   instance,
 }: TListV3ContactAttributeValuesParams): Promise<Response> {
-  const log = logger.withContext({ requestId, workspaceId: query.workspaceId });
+  const log = logger.withContext({ requestId, contactDirectoryId });
 
   try {
-    const authResult = await requireV3WorkspaceAccess(
+    const access = await requireV3ContactDirectoryContents(
       authentication,
-      query.workspaceId,
+      contactDirectoryId,
       "read",
       requestId,
       instance
     );
-    if (authResult instanceof Response) return authResult;
+    if (access instanceof Response) return access;
 
-    const denied = await assertV3ContactsEnabled(authResult.organizationId, requestId, instance);
-    if (denied) return denied;
-
-    // Resolved inside the authorized workspace, so a key from another workspace answers exactly like an
-    // unknown one — and the value query below can only ever read this workspace's rows.
-    const attributeKey = await prisma.contactAttributeKey.findUnique({
-      where: { key_workspaceId: { key: query.key, workspaceId: authResult.workspaceId } },
+    // Resolved inside the authorized directory, so a key from another directory answers exactly like an
+    // unknown one — and the value query below can only ever read this directory's rows. Keys are unique
+    // per directory, so at most one row matches.
+    const attributeKey = await prisma.contactAttributeKey.findFirst({
+      where: whereDirectoryAttributeKey(access.contactDirectoryId, query.key),
       select: { id: true },
     });
     if (!attributeKey) {

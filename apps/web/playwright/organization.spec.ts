@@ -1,134 +1,142 @@
 import { expect } from "playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { invites } from "./utils/mock";
+import { seedPublishedSurvey } from "./utils/seed";
 
-test.describe("Invite, accept and remove organization member", async () => {
-  test.beforeEach(async ({ page, users }) => {
+/**
+ * Inviting from the members page: one member, one Dashboard viewer into a team, and Dashboard viewers in
+ * bulk from a CSV. The CSV's size bound is proven by unit tests (`member-csv-import.test.ts` for the
+ * planner, `app/api/internal/invites/route.test.ts` for the batch endpoint), so a few rows do here.
+ */
+test.describe("Invite organization members", () => {
+  test("an owner invites a member, a Dashboard viewer and a CSV of Dashboard viewers", async ({
+    page,
+    users,
+  }) => {
     const user = await users.create();
+    const { organizationId, workspaceId } = user;
+    if (!organizationId || !workspaceId) throw new Error("Organization or workspace not seeded");
+    const stamp = `${Date.now()}-${test.info().workerIndex}`;
+    const team = await prisma.team.create({
+      data: {
+        name: `Dashboards ${stamp}`,
+        organizationId,
+        workspaceTeams: { create: { workspaceId, permission: "read" } },
+      },
+      select: { id: true, name: true },
+    });
+    const inviteDialog = page.getByRole("dialog");
+    const membersTable = page.getByTestId("members-table");
+    // The click is retried: one that lands before hydration is dropped.
+    const openInviteDialog = () =>
+      clickUntilVisible(
+        page.getByRole("button", { name: "Invite member" }),
+        inviteDialog.getByLabel("Email")
+      );
+
     await user.login();
 
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-  });
+    await test.step("invite a member and share the invite link", async () => {
+      const inviteEmail = `org-invite-${stamp}@formbricks.com`;
 
-  test("Invite organization member", async ({ page }) => {
-    const inviteEmail = `org-invite-${Date.now()}@formbricks.com`;
-
-    await test.step("Invite User", async () => {
-      const workspaceId = /\/workspaces\/([^/]+)\//.exec(page.url())?.[1];
       // Old workspace-scoped org settings URL is redirected to the org-scoped route.
       await page.goto(`/workspaces/${workspaceId}/settings/organization/teams`);
       await page.waitForURL(/\/organizations\/[^/]+\/settings\/teams/);
-
       await page.locator('[data-testid="members-loading-card"]:first-child').waitFor({ state: "hidden" });
 
-      // Add member button
-      await expect(page.getByRole("button", { name: "Invite member" })).toBeVisible();
-      await page.getByRole("button", { name: "Invite member" }).click();
-
-      // Fill the member name and email form
-      await expect(page.getByLabel("Email")).toBeVisible();
-      await page.getByLabel("Full Name").fill(invites.addMember.name);
-
-      await expect(page.getByLabel("Email")).toBeVisible();
-      await page.getByLabel("Email").fill(inviteEmail);
-
-      await page.getByRole("button", { name: "Invite", exact: true }).click();
-
+      // Filled in the dialog: the page's Member attributes list has a "Copy email" badge too.
+      await openInviteDialog();
+      await inviteDialog.getByLabel("Full Name").fill(invites.addMember.name);
+      await inviteDialog.getByLabel("Email").fill(inviteEmail);
+      await inviteDialog.getByRole("button", { name: "Invite", exact: true }).click();
       await expect(page.locator(".formbricks__toast__success")).toBeVisible({ timeout: 15000 });
+
+      const invitedRow = membersTable.getByRole("row").filter({ hasText: inviteEmail });
+      await expect(invitedRow).toBeVisible({ timeout: 10000 });
+      await expect(invitedRow.getByText("Invited", { exact: true })).toBeVisible();
+
+      // Share invite link lives in the row's menu (ENG-7474).
+      await invitedRow.getByTestId("member-row-menu").click();
+      await page.getByRole("menuitem", { name: "Share invite link" }).click();
+      await expect(page.locator("#inviteLinkText")).toHaveValue(/\/invite\?token=.+/);
+      await page.keyboard.press("Escape");
+      await expect(inviteDialog).toBeHidden();
     });
 
-    await test.step("Copy invite Link", async () => {
-      await expect(page.locator("#membersInfoWrapper")).toBeVisible();
+    await test.step("invite one Dashboard viewer", async () => {
+      const email = `viewer-${stamp}@example.com`;
+      await openInviteDialog();
+      await inviteDialog.getByLabel("Full Name").fill("Area Manager");
+      await inviteDialog.getByLabel("Email").fill(email);
 
-      const invitedMemberInfo = page.locator("#singleMemberInfo").filter({ hasText: inviteEmail });
-      await expect(invitedMemberInfo).toBeVisible({ timeout: 10000 });
+      await inviteDialog.getByRole("combobox").first().click();
+      await page.getByRole("option", { name: /Dashboard Viewer/ }).click();
+      await expect(inviteDialog.getByText(/Dashboard Viewers only see dashboards/)).toBeVisible();
 
-      await expect(invitedMemberInfo.getByText("Pending", { exact: true })).toBeVisible();
+      await inviteDialog.getByRole("button", { name: "Invite", exact: true }).click();
+      await expect(inviteDialog).toBeHidden();
 
-      const shareInviteButton = invitedMemberInfo.locator("#shareInviteButton");
-      await expect(shareInviteButton).toBeVisible();
+      const row = membersTable.getByRole("row").filter({ hasText: email });
+      await expect(row).toBeVisible();
+      await expect(row.getByText("Invited", { exact: true })).toBeVisible();
+      await expect(row.getByText("Dashboard Viewer")).toBeVisible();
 
-      await shareInviteButton.click();
+      const invite = await prisma.invite.findFirstOrThrow({ where: { email, organizationId } });
+      expect(invite.role).toBe("dashboard_viewer");
+    });
 
-      const inviteLinkText = await page.waitForSelector("#inviteLinkText");
-      expect(inviteLinkText).toBeTruthy();
+    await test.step("bulk-invite Dashboard viewers into a team from a CSV", async () => {
+      const rows = Array.from(
+        { length: 3 },
+        (_, i) => `Rep ${i},rep-${i}-${stamp}@example.com,Dashboard viewer,"${team.name}"`
+      );
+      const csv = ["Full Name,Email Address,Organization Role,Teams", ...rows].join("\n");
 
-      // invite link text is an input element, so we need to get its value instead of textContent
-      const inviteLinkTextContent = await inviteLinkText.inputValue();
-      expect(inviteLinkTextContent).toBeTruthy();
-      // if (inviteLinkTextContent) {
-      //   inviteLink = inviteLinkTextContent;
-      // }
+      await openInviteDialog();
+      await inviteDialog.getByText("Bulk invite", { exact: true }).click();
+      await page.locator('input[type="file"][accept=".csv"]').setInputFiles({
+        name: "viewers.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(csv),
+      });
+      await expect(page.getByText("3 rows detected")).toBeVisible();
+      await page.getByRole("button", { name: "Import" }).click();
+
+      await expect
+        .poll(() =>
+          prisma.invite.findMany({
+            where: { organizationId, email: { endsWith: `${stamp}@example.com`, startsWith: "rep-" } },
+            select: { role: true, teamIds: true },
+          })
+        )
+        .toEqual(Array.from({ length: 3 }, () => ({ role: "dashboard_viewer", teamIds: [team.id] })));
     });
   });
-
-  // test("Accept invite", async ({ page }) => {
-  //   const { email, name } = mockUsers.organization[1];
-  //   page.goto(inviteLink);
-
-  //   await page.waitForURL(/\/invite\?token=[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+/);
-
-  //   // Create account button
-  //   await expect(page.getByRole("link", { name: "Create account" })).toBeVisible();
-  //   await page.getByRole("link", { name: "Create account" }).click();
-
-  //   await signupUsingInviteToken(page, name, email, name);
-  //   await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-  // });
-
-  // test("Remove member", async ({ page }) => {
-  //   await apiLogin(page, email, name);
-
-  //   await page.goto("/");
-  //   await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-
-  //   const dropdownTrigger = page.locator("#userDropdownTrigger");
-  //   await expect(dropdownTrigger).toBeVisible();
-  //   await dropdownTrigger.click();
-
-  //   const dropdownInnerContentWrapper = page.locator("#userDropdownInnerContentWrapper");
-  //   await expect(dropdownInnerContentWrapper).toBeVisible();
-
-  //   await page.getByRole("link", { name: "Organization" }).click();
-
-  //   await page.waitForURL(/\/workspaces\/[^/]+\/settings\/members/);
-
-  //   await page.locator('[data-testid="members-loading-card"]:first-child').waitFor({ state: "hidden" });
-
-  //   await expect(page.locator("#membersInfoWrapper")).toBeVisible();
-
-  //   const lastMemberInfo = page.locator("#membersInfoWrapper > #singleMemberInfo:last-child");
-  //   await expect(lastMemberInfo).toBeVisible();
-
-  //   const deleteMemberButton = lastMemberInfo.locator("#deleteMemberButton");
-  //   await expect(deleteMemberButton).toBeVisible();
-
-  //   await deleteMemberButton.click();
-
-  //   await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
-  //   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  // });
 });
 
 test.describe("Create, update and delete team", async () => {
-  test.beforeEach(async ({ page, users }) => {
+  let workspaceId: string | undefined;
+
+  test.beforeEach(async ({ users }) => {
     const user = await users.create();
     await user.login();
-
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    workspaceId = user.workspaceId;
   });
 
   test("Create and update team", async ({ page }) => {
-    const workspaceId = /\/workspaces\/([^/]+)\//.exec(page.url())?.[1];
     // Old workspace-scoped org settings URL is redirected to the org-scoped route.
     await page.goto(`/workspaces/${workspaceId}/settings/organization/teams`);
     await page.waitForURL(/\/organizations\/[^/]+\/settings\/teams/);
-    await expect(page.getByRole("button", { name: "Create new team" })).toBeVisible();
-    await page.getByRole("button", { name: "Create new team" }).click();
+    // Retried: a click that lands before hydration is dropped.
+    await clickUntilVisible(
+      page.getByRole("button", { name: "Create new team" }),
+      page.locator("#team-name")
+    );
     await page.locator("#team-name").fill("E2E");
     await page.getByRole("button", { name: "Create" }).click();
-    await expect(page.getByTestId("team-row").filter({ hasText: "E2E" })).toBeVisible();
+    await expect(page.getByTestId("teams-table").getByRole("row").filter({ hasText: "E2E" })).toBeVisible();
 
     await page.getByRole("button", { name: "Manage team" }).click();
 
@@ -146,7 +154,10 @@ test.describe("Create, update and delete team", async () => {
 
     await page.getByRole("button", { name: "Save" }).click();
 
-    await expect(page.getByRole("cell", { name: "E2E Updated" })).toBeVisible();
+    // The members table on the same page lists each member's teams too, so look in the teams table.
+    await expect(
+      page.getByTestId("teams-table").getByRole("row").getByRole("cell", { name: "E2E Updated" })
+    ).toBeVisible();
 
     await page.getByRole("button", { name: "Manage team" }).click();
 
@@ -154,13 +165,16 @@ test.describe("Create, update and delete team", async () => {
 
     await page.locator("#deleteTeamButton").click();
 
-    await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+    const deleteTeamDialog = page.getByRole("dialog", { name: "Delete team?" });
+    await expect(deleteTeamDialog.getByRole("button", { name: "Delete team", exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await deleteTeamDialog.getByRole("button", { name: "Delete team", exact: true }).click();
 
-    await expect(page.getByRole("heading", { name: "Teams", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
 
-    await expect(page.getByRole("cell", { name: "E2E Updated" })).not.toBeVisible();
+    await expect(
+      page.getByTestId("teams-table").getByRole("row").getByRole("cell", { name: "E2E Updated" })
+    ).not.toBeVisible();
   });
 });
 
@@ -191,18 +205,15 @@ test.describe("Organization general settings", () => {
       },
       select: { id: true, workspaces: { select: { id: true } } },
     });
-    await prisma.survey.create({
-      data: {
-        workspaceId: otherOrganization.workspaces[0].id,
-        createdBy: user.id,
-        name: "Other Organization Seed Survey",
-        status: "draft",
-        type: "link",
-      },
+    await seedPublishedSurvey({
+      workspaceId: otherOrganization.workspaces[0].id,
+      userId: user.id,
+      name: "Other Organization Seed Survey",
+      status: "draft",
+      elements: "none",
     });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/organizations/${organizationId}/settings/general`, { waitUntil: "domcontentloaded" });
 
     const storedOrganization = () =>
@@ -212,31 +223,44 @@ test.describe("Organization general settings", () => {
       });
 
     await test.step("rename the organization", async () => {
-      await page.getByPlaceholder("e.g. Acme Inc.").fill(`Renamed Org ${run}`);
-      await page.getByRole("button", { name: "Update" }).click();
+      // The first input on a freshly loaded page: a fill that lands before hydration never reaches the
+      // form, which keeps Save disabled, so refill until the form has it.
+      const update = page.getByRole("button", { name: "Save", exact: true });
+      await expect(async () => {
+        await page.getByPlaceholder("e.g. Acme Inc.").fill(`Renamed Org ${run}`);
+        await expect(update).toBeEnabled({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await update.click();
 
       await expect(page.getByText("Organization name updated successfully")).toBeVisible();
       await expect.poll(async () => (await storedOrganization())?.name).toBe(`Renamed Org ${run}`);
     });
 
     await test.step("set the display time zone", async () => {
-      await page.getByRole("combobox", { name: "Display Time Zone" }).click();
+      await page.getByRole("combobox", { name: "Display time zone" }).click();
       await page.getByPlaceholder("Search", { exact: true }).fill("Lisbon");
       await page.getByRole("option", { name: "Europe/Lisbon" }).click();
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
 
       await expect(page.getByText("Display time zone updated successfully")).toBeVisible();
       await expect.poll(async () => (await storedOrganization())?.displayTimeZone).toBe("Europe/Lisbon");
 
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.getByPlaceholder("e.g. Acme Inc.")).toHaveValue(`Renamed Org ${run}`);
-      await expect(page.getByRole("combobox", { name: "Display Time Zone" })).toContainText("Europe/Lisbon");
+      await expect(page.getByRole("combobox", { name: "Display time zone" })).toContainText("Europe/Lisbon");
     });
 
     await test.step("delete the organization", async () => {
-      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      // The page was just reloaded: a click that lands before hydration opens nothing, so retry it.
+      await clickUntilVisible(
+        page.getByRole("button", { name: "Delete organization", exact: true }),
+        page.locator("#deleteOrganizationConfirmation")
+      );
       await page.locator("#deleteOrganizationConfirmation").fill(`Renamed Org ${run}`);
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Delete organization", exact: true })
+        .click();
 
       await expect(page.getByText("Organization deleted successfully")).toBeVisible();
       await page.waitForURL(new RegExp(`/workspaces/${otherOrganization.workspaces[0].id}/`));

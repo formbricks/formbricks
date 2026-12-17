@@ -15,10 +15,29 @@ and exceptions. A warning is still actionable when CI does not block it.
 
 Static `unstable_cache` imports from `next/cache` are lint errors, and so are React component props that
 are not read-only (`formbricks/prefer-read-only-props`). `pnpm workflow:check` enforces explicit
-permission maps (or caller inheritance for workflows triggered only by `workflow_call`) and runner
-hardening first for literal `ubuntu-*` runner labels, including version and architecture pins. Reviewers
-still judge whether requested token permissions are minimal and whether runner choices outside this
-check need hardening.
+permission maps, called workflows included, write scopes only on jobs (never in the workflow-level map),
+that every local `workflow_call` caller grants the scopes the called jobs ask for, and runner hardening
+first for literal `ubuntu-*` runner labels, including version and architecture pins. Reviewers still judge whether requested token permissions are minimal and whether
+runner choices outside this check need hardening.
+
+`formbricks/no-tsx-unit-test` fails a `*.test.tsx`, `*.spec.tsx`, `*.test.jsx` or `*.spec.jsx` file,
+except the grandfathered ones in `TSX_UNIT_TEST_ALLOWLIST` and a test in `packages/surveys` that imports
+`__fixtures__/rendered-survey`; other `.tsx` and `.jsx` files are not its concern. The rule sees that
+import only: rendering the whole survey, never one component with its children mocked, stays a review
+check. `formbricks/no-loose-schema` fails a zod object schema that keeps unknown keys: `.loose()`,
+`.passthrough()`, `z.looseObject()`, and `.catchall()` on a zod chain (one starting from a zod import, a
+`ZName` schema or a local bound to either, or taking a zod schema) unless its argument is zod's `never()`.
+`z.record()`, `z.any()`, `z.unknown()` and `z.json()` also accept any key and are not flagged, and a
+schema extended from an open one (`.extend()`, `.merge()`) is open too: one that reaches a write's `data`
+is a review check. Each allowlist in `packages/config-oxlint/base.mjs` only shrinks. An entry in
+`LOOSE_SCHEMA_ALLOWLIST` carries the reason its schemas never reach a write's `data` as columns or
+relations; in a shared types file, the one open schema carries a disable comment with that reason instead.
+`formbricks/no-request-regexp` reports request input compiled into a regex only inside one file, and not
+through a function's return value, `this.method(x)`, a call it does not know (`decodeURIComponent(x)`), a
+request argument not named `req` or `request`, request headers or cookies, a route's `params`, a closure
+declared before the value, or a same-file call chain longer than the walker's pass cap. Those, a pattern
+loaded from a stored survey or filter, and a flow across files are review checks under "Security". The
+rule's header comment in `packages/config-oxlint/plugins/formbricks.mjs` lists its other edges.
 
 ## The Review Gate
 
@@ -63,8 +82,8 @@ These remain review checks until their enforcement handles the repository's exis
   instead of growing it. A change that pushes a file over the limit splits it in the same PR. Generated
   files, locale files and lockfiles are exempt, and an existing file already over the limit is not a
   reason to refactor it unless the change touches it.
-- Context providers should guard against missing provider usage and use cleanup patterns that snapshot refs inside `useEffect` to avoid React hooks warnings
-- A control's enabled state comes from the permission the server action checks, passed down from the server,
+- Context providers should guard against missing provider usage and use cleanup patterns that snapshot refs inside `useEffect` to avoid React hooks warnings.
+- A control's enabled state comes from the permission the route checks, passed down from the server,
   not recomputed on the client. A control that looks editable and then fails on save is a finding.
 - A change that replaces a mechanism (a tool, a library, a data-fetching path, a refactor) keeps every
   behaviour the old one carried, implicit ones included, or lists what it drops under Open gaps: config
@@ -82,8 +101,12 @@ These remain review checks until their enforcement handles the repository's exis
 - Before designing a piece, find the feature that already does something similar and build the new one the
   same way: module layout, API shape, UI components, tests.
 - Extend what nearly fits (a prop, an option, a parameter) rather than copying it. UI reuses the components of
-  similar-looking screens, guided by `.agents/formbricks-context/DESIGN.md` when it exists, so the design stays
-  consistent.
+  similar-looking screens, found through the map in `docs/agents/ui-components.md`, so the design stays
+  consistent. The pre-commit hook fails a new raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<table>`
+  or `<dialog>` in feature code (`formbricks/shared-ui-control`), except `<input type="hidden">` with no
+  spread after it; review catches what it cannot see: a `div`
+  acting as a control, a second modal, popover, tooltip or spinner, a copy of a shared component, and a file
+  exempted in `RAW_CONTROL_FILES` whose reason does not hold.
 - Add a new component or design pattern only when no existing one can carry the interaction. Say why in the
   plan and the PR.
 - A bad pattern is the exception: name what is wrong with it and fix it. When the change already touches that
@@ -159,6 +182,62 @@ Downloads:
   leading `'`: xlsx keeps the apostrophe as literal text. CSV cells pass through `sanitizeFormulaInjection`
   (`apps/web/lib/utils/file-conversion.ts`).
 
+## Security
+
+Each rule closes a vulnerability class that shipped and had to be fixed. Gates shared by every entry point
+are under "API Design", caps on what a caller sends under "Input Limits", and tenant scoping under
+"Database & Prisma Performance".
+
+- **A link changes nothing the user is accountable for.** A `GET`, or any request a link, a prefetch or a
+  mail scanner can send, changes no state the user is accountable for (logging it is fine). How a multi-step
+  flow completes depends on its kind. Class: link-triggered account changes and login CSRF (ENG-3264,
+  ENG-7310, ENG-7395).
+  - An OAuth, OIDC or SSO callback, and any flow that links an identity or creates a session in the browser
+    that started it, binds its completion to that browser (`state`, PKCE, a cookie set at the start). Bound
+    that way, a callback may complete on the `GET` that returns from the IdP.
+  - An emailed link (verification, recovery, invite) is short-lived and may be opened on another device
+    than the one that asked for it. Opening it may prove the mailbox or set a proof cookie. The step that
+    changes the account (link an identity, reset a password, accept an invite, change an email) is
+    single-use and runs only through a `POST` from a confirmation page, so a scanner's `GET` changes
+    nothing. A new emailed link creates no session on `GET`. The one that does, the SSO-recovery sign-in
+    link (`apps/web/modules/ee/sso/lib/better-auth-recovery-signin.ts`), is the accepted exception: it
+    stays usable until the recovery completes, is cancelled or expires, so a scanner cannot spend it; it
+    signs an account in when the link is opened, unless the account has both a verified email and 2FA. For
+    an unverified account the session comes before completion, which strips its local factors (ENG-2557),
+    so a recovery abandoned after the link is opened leaves the session and the factors in place: the
+    accepted residual risk. The identity link it leads to still needs the `POST` and the proof cookie.
+- **No path creates a session weaker than the account requires.** Local paths (password, magic link,
+  account recovery) go through the app's 2FA check. SSO relies on the IdP's MFA; a new SSO sign-in path
+  verifies it from what the IdP asserts, where it sends it (`acr` / `amr` for OIDC, `AuthnContextClassRef`
+  for SAML); the existing providers do not check them yet. An emailed link counts as one factor at most,
+  so recovery sends an account that keeps its 2FA through the 2FA check; the one exception is an
+  unverified account, which the recovery link signs in on open; completing recovery removes its local
+  factors (ENG-2557). Class: 2FA bypass through an alternate sign-in path (ENG-7266).
+- **A user-supplied regex on a shared process runs in a linear-time engine or not at all.** On the server,
+  in workers and in jobs, a pattern from a survey, a filter or any request runs in RE2 with a program-size
+  cap and a per-run work budget (`apps/web/modules/api/lib/linear-pattern-matcher.ts`), or is not
+  evaluated: RE2 is linear in program size times input length, not free. A length cap is not ReDoS
+  protection: a 20-character pattern can backtrack for minutes on a short input and block the event loop
+  for every tenant on the process. A pattern from operator config (an environment variable, a constant) is
+  not user-supplied, and input escaped to a literal (every metacharacter prefixed with `\`, as
+  `escapeRegExp` does) is text, not a pattern. Code that runs only in the end user's own tab may use
+  native `RegExp`, as `matchPatternWithRegExp` in `packages/surveys/src/lib/validation/validators.ts`
+  does. Class: ReDoS (ENG-7109).
+- **Caller data a library stores for us is bounded in our code.** OAuth state and authorization codes,
+  rate-limit keys and verification records that a library writes to Redis or Postgres from request input
+  have a size and lifetime cap set in our code (checked before the call, or a TTL we pass and verify), and a
+  count cap where the library keeps several records per caller, as for any other input under "Input Limits".
+  A library stores what it is given. Class: storage amplification from anonymous or low-privilege requests
+  (ENG-6885, ENG-7396, ENG-7399).
+- **A security setting passed to a dependency is tested against the real dependency.** For a TLS mode, a
+  cookie flag, a CSP or an auth option, a regression test against the real dependency (an `integration`
+  row, or an `e2e` step in `apps/web/playwright/api/auth/security.spec.ts` for response headers) asserts
+  the effect: the flags in the `Set-Cookie` header, a refused plaintext connection. Where that cannot be
+  automated, a one-time check is a `manual` row in the PR's Coverage table. An invalid or unrecognised
+  value fails closed (at startup, where it is read from config) rather than falling back to a weaker
+  default. Libraries silently ignore values they don't recognise, so a config that reads right proves
+  nothing. Class: silently dropped security settings (ENG-7337).
+
 ## Input Limits
 
 - Every dimension of user input has a hardcoded cap: body and file size, decompressed size and archive
@@ -193,7 +272,9 @@ Downloads:
   ([ADR-0016](docs/adr/0016-abuse-limits-fail-closed.md)).
 - Log a caught error through `loggableError` (`apps/web/lib/utils/loggable-error.ts`): its name and frames,
   never its message. A message can carry prompts, file text, OAuth codes or respondent answers, so a new
-  `logger.*({ error })` on a path that handles such content is a finding.
+  `logger.*({ error })` on a path that handles such content is a finding. The pre-commit hook fails a new
+  raw log inside a `catch` (`formbricks/loggable-error`); review still catches the ones it cannot see,
+  such as an error passed to a helper that logs it.
 
 ## Performance in Review
 
@@ -234,8 +315,11 @@ raises them too — but that is a second pair of eyes, and its silence is not a 
   for: `where: { id, workspaceId }`, `connect: { id_workspaceId }`. Authorizing the parent is not enough:
   most cross-tenant fixes shipped this year authorized the URL's workspace and then loaded a nested id
   alone. Columns the server owns (`archivedAt`, `organizationId`, `createdBy`) are omitted from create and
-  update input. For a write body with several references, the model is the reference manifest in
-  `apps/web/app/api/v3/responses/lib/reference-manifest.ts` (ENG-2861).
+  update input, and a write's `data` never takes, as its columns or relations, the output of a zod schema
+  that keeps unknown keys: those keys become relation writes and foreign keys (mass assignment, ENG-7127).
+  Extra keys kept inside one JSON column's value are not mass assignment. `formbricks/no-loose-schema`
+  flags such a schema where it is declared. For a write body with several references, the model is the
+  reference manifest in `apps/web/app/api/v3/responses/lib/reference-manifest.ts` (ENG-2861).
 - A check that guards a write (a limit, a status, ownership, `finished`, "first user") runs in the same
   transaction as the write, either on a row read `FOR UPDATE` or as the write's own `WHERE`
   (`DELETE … WHERE "archivedAt" IS NOT NULL`). A check read before the transaction is a race. Snapshots for
@@ -247,11 +331,16 @@ raises them too — but that is a second pair of eyes, and its silence is not a 
   serialized across workers or replaced by one atomic write, or one conditional on the value it read (a
   lock alone does not do this once its lease can expire); idempotency makes a retry safe but does not
   prevent a lost update.
-- `ON DELETE CASCADE` reaches only Postgres. Deleting a survey, response, workspace, organization or account
-  also deletes its storage objects (under the `workspaceId` prefix and the legacy `environmentId` one), its
-  Hub records and its pending invites, and its test asserts those deletes.
-- Soft Deletion: Check for `isActive` or `deletedAt` fields; use proper filtering.
-- Never use `skip`/`offset` with `prisma.response.count()`; only use `where`.
+- `ON DELETE CASCADE` reaches only Postgres. Deleting a survey, response, contact, workspace, organization or
+  account also deletes its storage objects (under the `workspaceId` prefix and the legacy `environmentId`
+  one), its Hub records and its pending invites, and its test asserts those deletes.
+- A query on a model with an `isActive` or `deletedAt` column filters on that column, unless it is meant to
+  read inactive or deleted rows.
+- `prisma.response.count()` takes a `where` only, never `skip` or `offset`.
+- When stored data contradicts its type (a legacy row, a loosely typed draft), parse it where it is read
+  from the database, with the read schema ("Input Limits"), so the type holds for every caller. A `?? []`
+  guard at a call site that needs a lint-disable comment, because the type says the value is never
+  missing, is a finding: the fix is the parse, not one guard per call site (formbricks#10107).
 - Separate count and data queries and run in parallel (`Promise.all`).
 - Prefer cursor pagination for large datasets.
 - When filtering by `createdAt`, include indexed fields (e.g., `surveyId` + `createdAt`).
@@ -283,27 +372,45 @@ Principles:
 
 Which level, concretely:
 
-| The change                                                                      | The level                                     |
-| ------------------------------------------------------------------------------- | --------------------------------------------- |
-| A new feature area, or a journey across several surfaces                        | One happy-path E2E + unit tests for its logic |
-| Business logic, invariants, validation, derivation, permissions — anything pure | Unit test on the `.ts`                        |
-| A route's authorization, response shape, or query scoping                       | Unit or integration test on that route        |
-| A UI detail inside a feature that already has a happy-path spec                 | Neither — verify manually, say so in the PR   |
+| The change                                                                      | The level                                                     |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| A new feature area, or a journey across several surfaces                        | One happy-path E2E + unit tests for its logic                 |
+| Business logic, invariants, validation, derivation, permissions — anything pure | Unit test on the `.ts`                                        |
+| A route's authorization, response shape, or query scoping                       | Unit or integration test on that route                        |
+| The rows a write leaves, or a decision read from PostgreSQL or SpiceDB          | Integration test (`*.integration.test.ts`) on the service     |
+| A DOM contract of the rendered survey: ARIA, live regions, keyboard handlers    | Component test in `packages/surveys`, rendering the real tree |
+| A UI detail inside a feature that already has a happy-path spec                 | Neither — verify manually, say so in the PR                   |
 
 A journey across several surfaces means something like survey list → editor → public survey → response,
-where the behavior only exists once browser, survey bundle, and server are wired together.
+where the behavior only exists once browser, survey bundle, and server are wired together. A spec whose
+browser only clicks Save and then reads rows, or opens a page only to see which server decision it got,
+is an integration test in disguise: call the service the button calls (the editor's draft save is
+`updateSurveyDraft`) against the real database, and defer `after()` work with `integration/after.ts`.
+
+The rendered survey is the one place a component test earns its keep. It ships into customer pages, so
+its DOM is a contract: an error region that exists before the error, a control's `aria-describedby` that
+resolves, a named form landmark. Those are proven in happy-dom by rendering the whole survey through
+`packages/surveys/src/components/general/__fixtures__/rendered-survey.tsx`, never one component with its
+children mocked. happy-dom follows a component's own `.focus()` call and runs its timers, but it cannot
+judge tab order, layout or painting, it can disagree with a browser on which element a selector query
+returns, and it cannot prove that something stays quiet for a delay. dom-accessibility-api also names
+nothing from a placeholder. Those checks stay in Playwright, and the test says why. These tests render
+survey-ui from its built `dist`: Turbo rebuilds it first in CI, but a local run of a survey-ui change, or
+of a mutation made there to see a test go red, needs `pnpm --filter @formbricks/survey-ui build` first.
 
 The spec filenames in `apps/web/playwright/` are the inventory of covered areas — check there before
 concluding an area has no spec.
 
-The PR's Coverage table names each row's level with one of five words, and the first three are claims a
+The PR's Coverage table names each row's level with one of six words, and the first three are claims a
 reviewer can check: `unit (red on main)` fails against the old code, so it proves the bug existed;
-`unit (mutation)` only fails if you break the fix, because the code under test is new; `unit (guard)`
-passes either way, protecting against a future regression; `e2e` and `manual` say where the check ran. Every
-`unit` and `e2e` row names the test or spec it rests on, in the row or in a `Rerun:` line that names
-it — a bare `pnpm test` names nothing. A `unit (red on main)` row is rerunnable from the
-`Rerun:` command, or names its own where that differs; a `unit (mutation)` row names the mutated
-`file:line` a reviewer edits to turn it red.
+`unit (mutation)` only fails if you break the fix, because the code under test is new; `unit (guard)` passes
+either way, protecting against a future regression; `integration` (a test against a real database or
+dependency: an `*.integration.test.ts`, or the cache and jobs packages' `cache-integration.test.ts` and
+`jobs-integration.test.ts`), `e2e` and `manual` say where the check ran. Every `unit`, `integration` and
+`e2e` row names the test or spec it rests on, in the row or in a `Rerun:` line that names it — a bare
+`pnpm test` names nothing. A `unit (red on main)` row is rerunnable from the `Rerun:` command, or names
+its own where that differs; a `unit (mutation)` row names the mutated `file:line` a reviewer edits to turn
+it red.
 
 This raises a floor as well as lowering a ceiling. Every feature area ships a happy-path E2E, and an area
 with none is a gap rather than a saving (Dashboards and Workflows are the current examples — ENG-2314). A
@@ -315,7 +422,11 @@ Do:
 - A test is done when it goes **red**: flip the line it guards (the permission argument, the tenant filter,
   the fix itself) and watch it fail. A test whose fixture already satisfies the assertion cannot go red: a
   synthetic schema in place of the real one, an input already invalid for another reason, a mock of the
-  module under test, or a call-site argument nobody asserts.
+  module under test, a mocked return value that already is the asserted output, or a call-site argument
+  nobody asserts. Two more that cannot fail: a "nothing happened" check made before the timer that would
+  make it happen, and a fixture row a cascade or a filter removes either way.
+- A unit test over mocked Prisma proves the decision: that the code rejects or resolves, and which write it
+  sends. That the write persists is an `integration` row's claim, not more mocks.
 - E2E tests (Playwright): one spec per **feature area**, not per ticket and not per component. Default to
   adding assertions or a `test.step` to that area's existing spec in `apps/web/playwright`; a new
   `*.spec.ts` is for a feature area that has none, and it takes the area's name (`billing.spec.ts`).
@@ -323,6 +434,22 @@ Do:
   existence (`playwright/utils/accessibility.ts`), one journey per test with `test.step` phases
   (`settings-tags.spec.ts`), assertions at feature level (`survey-overview.spec.ts`) — and run the suite
   before opening a PR.
+- E2E seeding: a spec that needs a survey and is not about building one gets it from `seedPublishedSurvey`
+  in `apps/web/playwright/utils/seed.ts` (link or app, an element preset — `openText`, `kitchenSink`,
+  `none` — or the spec's own legacy `questions` list), and a stored response from `seedResponse`, complete
+  or partial. The helper writes the ownership and visibility columns every app-created survey carries
+  (owner, by default the creator; visibility always `workspace`) and an app survey's trigger and private
+  segment, so do not hand-roll a `prisma.survey.create`; when ownership would hand the creator rights the
+  test must not have, pass `ownerId: null`. A spec about restricted surveys creates its survey through
+  `/api/v3/surveys` with the owner's session, as `survey-visibility.spec.ts` does. `user.login()` only signs in: it opens no page, so the test goes
+  straight to its own page and reads ids from the fixture (`user.workspaceId`), never from the URL. Pass
+  `{ openApp: true }` only when where the app lands the user is the subject. That page is then the first
+  one the browser loads, with a cold bundle cache, so a first click that opens a dialog or menu goes
+  through `clickUntilVisible` (`utils/click-until.ts`): a click that lands before hydration is dropped.
+  Host pages and links build
+  on the `baseURL` fixture and listen on port 0, never a fixed port or `localhost:3000`, so the suite runs
+  with `PLAYWRIGHT_BASE_URL` pointed elsewhere. A licence-gated page goes through
+  `requireLicensedFeature`, which fails in CI rather than skipping.
 - Unit tests: cover stable, high-value logic in `.ts` files, such as validators, transformers,
   evaluators, calculations, and edge cases. Keep assertions on inputs and outputs, colocate specs with
   the code they exercise (`utility.test.ts`), and mock at module boundaries with `vi.mock`, reusing a
@@ -344,26 +471,40 @@ Do:
   A test that is the only way another test can go red stays, as a `test.step` in a test that survives: the
   positive control for an assertion helper, or the allowed half of an allowed/denied pair whose denied half
   asserts an absence.
+- Moving a test down a level starts from the old test's assertions, not its title. List every one,
+  including the second half of a title ("counts X, and still warns Y") and what the browser was really
+  observing: a disabled submit button is the form's own schema, not the server's. Each gets a named
+  replacement, or a "none" row with the reason. A replacement that already existed is opened and read
+  before it is named, and the move deletes what only the old test used: its seeds, helpers, exported
+  constants and optional parameters. A spec left holding tests its name no longer describes is renamed
+  after them.
 
 Do not:
 
-- Do not write component or UI unit tests for `.tsx` files. **This is not an instruction to write an E2E
-  test instead**: the absence of a component unit test creates no coverage obligation. If a component holds
-  logic worth proving, lift that logic into a `.ts` module and unit-test it there; the rendering is
-  exercised incidentally by the feature journeys that already cross it. When the lift serves a bug fix, make
-  it a commit of its own that keeps the behaviour unchanged, and fix in the next commit: `unit (red on main)`
-  then means red on the lift commit, and the Coverage row names it.
+- Do not write component or UI unit tests for `.tsx` files. Mechanically, a unit test is a `*.test.ts`:
+  `formbricks/no-tsx-unit-test` fails a `*.test.tsx` / `*.spec.tsx` (or `.jsx`), and a component test
+  written in `.ts` is still a review finding. **This is not an instruction to write an E2E test instead**:
+  the absence of a component unit test creates no coverage obligation. If a component holds logic worth
+  proving, lift that logic into a `.ts` module and unit-test it there; the rendering is exercised
+  incidentally by the feature journeys that already cross it. When the lift serves a bug fix, make it a
+  commit of its own that keeps the behaviour unchanged, and fix in the next commit: `unit (red on main)`
+  then means red on the lift commit, and the Coverage row names it. The one exception is the rendered
+  survey in `packages/surveys`, whose attribute and structure contracts are tested as described above; the
+  lint rule allows a test there that renders through `__fixtures__/rendered-survey`.
 - Do not E2E a component. A language selector, a breadcrumb, a sidebar's link list, an ARIA attribute on
   one widget, a keystroke inside one editor, a field's validation message, a search box filtering a list —
   none of these justify a browser, a login, and a seeded tenant.
 - Do not build a variant matrix. Cover the one case that carries the risk; a second viewport, theme,
   locale, role, or layout needs its own stated reason, and "the adjacent spec does it" is not one.
   Accessibility work on the rendered survey extends the existing axe gate
-  (`survey-accessibility.spec.ts`); elsewhere it becomes an assertion in that feature area's own spec.
-  Either way, not a per-ticket a11y spec.
+  (`survey-accessibility.spec.ts`), or the `packages/surveys` component tests when it is an attribute
+  contract; elsewhere it becomes an assertion in that feature area's own spec. Either way, not a
+  per-ticket a11y spec.
 - Do not add coverage-driven or low-signal tests.
 - Do not write tests that lock implementation details, markup, snapshots, or create churn — an assertion on
-  an exact list of nav labels is churn, not coverage.
+  an exact list of nav labels is churn, not coverage. Two outputs are their markup and may be asserted:
+  the rendered survey's DOM contract (above), and an email's inline styles, since no stylesheet reaches a
+  mail client.
 - Do not create mega or flaky E2E tests; avoid timing hacks (`waitForTimeout`, `slowMo`) and unstable
   dependencies. `@slow` is triage metadata only: nothing in `playwright.config.ts` or CI reads it, so
   tagging a spec does not make its cost go away.
@@ -380,15 +521,15 @@ Do not:
 
 ## Survey Bundles
 
-- Code in `packages/surveys`, `packages/js-core` and `packages/survey-ui` runs inside customer pages, so it
-  assumes a hostile host: no global CSS (`*`, `:root`, `@property`), `type="button"` on every button that
-  does not submit the survey, nothing that needs `eval` under a strict CSP, and no reliance on host globals
-  (`define`, CSS custom properties such as `--spacing`).
+- Code in `packages/surveys`, `packages/js-core`, `packages/sdk-core`, `packages/web-shell` and `packages/survey-ui` runs inside
+  customer pages, so it assumes a hostile host: no global CSS (`*`, `:root`, `@property`), `type="button"` on
+  every button that does not submit the survey, nothing that needs `eval` under a strict CSP, and no reliance
+  on host globals (`define`, CSS custom properties such as `--spacing`).
 - A strict `style-src` reports every element the browser parses with a `style` attribute, even one discarded
   afterwards, and every `<style>` without the host's nonce. Survey text is rich-text HTML full of `style`
   attributes, so markup is never parsed or injected raw: pass it through `stripInlineStyles` or
   `sanitizeSurveyHtml` from `@formbricks/survey-ui`, and write CSS with `textContent`. The `csp-safe`
-  lint rules in those four packages flag `DOMParser`, `innerHTML`, `dangerouslySetInnerHTML`,
+  lint rules in those packages flag `DOMParser`, `innerHTML`, `dangerouslySetInnerHTML`,
   `setAttribute("style")` and `createElement("style")`; an exception is disabled on its line with the reason.
   Lint cannot see data, so `apps/web/playwright/survey-csp.spec.ts` renders the built bundle under the
   customer policy with styled text in every rich-text field. A new question type goes into the kitchen sink
@@ -413,8 +554,11 @@ The following conventions apply to published `.mdx` pages. Internal Markdown ref
 
 ## GitHub Actions
 
-- Set minimal `permissions` for `GITHUB_TOKEN`. Workflows triggered only by `workflow_call` may inherit
-  the caller's scoped permissions; review each caller's map.
+- Set minimal `permissions` for `GITHUB_TOKEN`: read-only at the top of the workflow, write scopes on the
+  jobs that use them. A called workflow declares its map as well, since OpenSSF Scorecard scores the
+  repository 0 for one that inherits its caller's. A called job cannot ask for more than its caller grants,
+  so jobs that need different scopes per caller (ECR `id-token`, GHCR `packages`) go in separate workflows
+  that share composite actions, rather than every caller granting the union.
 - For runners selected by expressions or labels outside `ubuntu-*`, review the resolved runner choices
   and ensure GitHub-hosted Ubuntu jobs harden the runner before other steps.
 - Each `release/*` branch keeps its own copy of `.github/`. A workflow or shared-action change on `main`

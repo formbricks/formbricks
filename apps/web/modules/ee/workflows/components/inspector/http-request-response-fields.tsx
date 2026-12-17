@@ -1,16 +1,16 @@
 "use client";
 
 import { PencilIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { type TWorkflowSampleListItem, detectWebhookVariables } from "@formbricks/workflows";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
 import {
   CallNotice,
   type TPayloadView,
   VariableRows,
-  ViewSwitch,
 } from "@/modules/ee/workflows/components/inspector/webhook-payload-section";
 import {
   usePasteErrorMessage,
@@ -22,6 +22,7 @@ import { useJsonSampleDraft } from "@/modules/ee/workflows/hooks/use-json-sample
 import { useSetExpectedResponse } from "@/modules/ee/workflows/hooks/use-workflow-webhook";
 import { formatPayload } from "@/modules/ee/workflows/lib/webhook-trigger-panel";
 import { Button } from "@/modules/ui/components/button";
+import { TabToggle } from "@/modules/ui/components/tab-toggle";
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -68,6 +69,9 @@ const ResponseBody = ({
     const reason = editor?.parsed && !editor.parsed.ok ? editor.parsed.reason : null;
     return (
       <div className="ph-no-capture p-3">
+        <p className="mb-1.5 text-xs text-slate-500">
+          {t("workspace.workflows.http_response_fields_json_hint")}
+        </p>
         <JsonEditor
           id={`workflow-http-response-fields-${stepId}`}
           label={t("workspace.workflows.http_response_fields")}
@@ -76,9 +80,6 @@ const ResponseBody = ({
           allowEmpty
           placeholder='{ "id": "tk_123", "status": "open" }'
         />
-        <p className="mt-1.5 text-xs text-slate-500">
-          {t("workspace.workflows.http_response_fields_json_hint")}
-        </p>
         {reason && reason !== "invalid_json" ? (
           <WorkflowFieldError id={`workflow-http-response-fields-${stepId}-error`}>
             {pasteErrorMessage(reason)}
@@ -201,6 +202,7 @@ export const HttpResponseFieldsCard = ({
   const relativeTime = useRelativeTime();
   const editor = useResponseEditor(workflowId, stepId);
   const [view, setView] = useState<TPayloadView>("variables");
+  const toggleId = useId();
   const [isReviewing, setIsReviewing] = useState(false);
   const [dismissedTestAt, setDismissedTestAt] = useState<string | null>(null);
   const expectedBody = getObjectBody(expected);
@@ -233,19 +235,29 @@ export const HttpResponseFieldsCard = ({
   const showsEditor = expected !== null || isWriting;
 
   return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <header className="flex items-start justify-between gap-3 px-3 py-2.5">
-        <div className="flex flex-col gap-0.5">
-          <h3 className="text-sm font-semibold text-slate-900">
-            {t("workspace.workflows.http_response_fields")}
-          </h3>
-          <p className="text-xs text-slate-500">{t("workspace.workflows.http_response_fields_help")}</p>
-        </div>
-        {expected || offeredTest || isWriting ? <ViewSwitch value={view} onChange={setView} /> : null}
-      </header>
+    <InspectorCard
+      title={t("workspace.workflows.http_response_fields")}
+      description={t("workspace.workflows.http_response_fields_help")}
+      headerDivider={false}
+      bodyClassName="gap-0 p-0">
       {notice}
       {expected || offeredTest || isWriting ? (
         <div className="border-t border-slate-100">
+          {/* The Webhook trigger's payload card switches the same two views with the same tab bar. */}
+          <div className="px-3 pt-2">
+            <span id={`${toggleId}-toggle-label`} className="sr-only">
+              {t("workspace.workflows.webhook_payload_view")}
+            </span>
+            <TabToggle
+              id={toggleId}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "variables", label: t("workspace.workflows.webhook_payload_view_variables") },
+                { value: "json", label: t("workspace.workflows.webhook_payload_view_json") },
+              ]}
+            />
+          </div>
           <ResponseBody
             stepId={stepId}
             body={shownBody}
@@ -281,6 +293,6 @@ export const HttpResponseFieldsCard = ({
               })}
         </footer>
       ) : null}
-    </section>
+    </InspectorCard>
   );
 };

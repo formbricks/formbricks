@@ -34,7 +34,11 @@ vi.mock("@formbricks/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
+// Stands in for the fail-fast fetch the service builds once at import, so a test can tell it apart.
+const { mockFailFastFetch } = vi.hoisted(() => ({ mockFailFastFetch: vi.fn() }));
+
 vi.mock("@formbricks/hub", () => ({
+  createHubFetch: vi.fn(() => mockFailFastFetch),
   countFeedbackRecords: vi.fn(),
   countTaxonomyNodeRecords: vi.fn(),
   createFeedbackRecord: vi.fn(),
@@ -67,6 +71,9 @@ vi.mock("@/lib/cache", () => ({
     withCache: vi.fn(async (fn: () => Promise<unknown>) => await fn()),
   },
 }));
+
+// Recorded at import, before the first beforeEach clears the mocks.
+const failFastFetchOptions = vi.mocked(hub.createHubFetch).mock.calls.map(([options]) => options);
 
 const { getHubClient } = await import("./hub-client");
 const { cache } = await import("@/lib/cache");
@@ -197,6 +204,32 @@ describe("hub service", () => {
       });
       expect(result.error).toBeNull();
       expect(result.data).toEqual(listResponse);
+    });
+
+    // ENG-3794: a page that only asks "are there any records" must not wait out the client's default of
+    // 2 retries of 60 s each behind a slow Hub.
+    test("makes one short attempt with no retries when the caller asks to fail fast", async () => {
+      useClient();
+      vi.mocked(hub.listFeedbackRecords).mockResolvedValue(resolved({ data: [], limit: 1 }));
+
+      await listFeedbackRecords({ tenant_id: "env-1", limit: 1 }, { failFast: true });
+
+      expect(failFastFetchOptions).toEqual([{ maxRetries: 0, timeout: 3_000 }]);
+      expect(hub.listFeedbackRecords).toHaveBeenCalledWith({
+        client,
+        query: { tenant_id: "env-1", limit: 1 },
+        throwOnError: true,
+        fetch: mockFailFastFetch,
+      });
+    });
+
+    test("keeps the client's own retries and timeout by default", async () => {
+      useClient();
+      vi.mocked(hub.listFeedbackRecords).mockResolvedValue(resolved({ data: [], limit: 1 }));
+
+      await listFeedbackRecords({ tenant_id: "env-1", limit: 1 });
+
+      expect(vi.mocked(hub.listFeedbackRecords).mock.calls[0][0]).not.toHaveProperty("fetch");
     });
 
     // The SDK would omit an empty array and answer with the whole tenant; the guard refuses it first.
@@ -685,6 +718,35 @@ describe("hub service", () => {
       expect(result.results[0].error).toBeNull();
       expect(result.results[1].data).toBeNull();
       expect(result.results[1].error).toMatchObject({ status: 429, message: "429 Rate limited" });
+    });
+
+    test("keeps at most 8 Hub creates in flight and returns results in input order", async () => {
+      useClient();
+      let inFlight = 0;
+      let maxInFlight = 0;
+      vi.mocked(hub.createFeedbackRecord).mockImplementation(async ({ body }) => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        // Later inputs settle sooner, so input order is not completion order.
+        const index = Number(body.field_id.slice("el-".length));
+        await new Promise((resolve) => setTimeout(resolve, 50 - index));
+        inFlight -= 1;
+        if (index % 10 === 3) {
+          throw apiError(429, { message: "Rate limited" });
+        }
+        return resolved({ id: `hub-${body.field_id}`, ...body });
+      });
+
+      const inputs = Array.from({ length: 50 }, (_, i) => ({ ...sampleInput, field_id: `el-${i}` }));
+      const result = await createFeedbackRecordsBatch(inputs);
+
+      expect(maxInFlight).toBe(8);
+      expect(hub.createFeedbackRecord).toHaveBeenCalledTimes(50);
+      expect(result.results).toMatchObject(
+        inputs.map(({ field_id }, i) =>
+          i % 10 === 3 ? { data: null, error: { status: 429 } } : { data: { field_id }, error: null }
+        )
+      );
     });
   });
 

@@ -3,8 +3,13 @@ import "server-only";
 export const AUTHZED_OUTBOX_TARGET_TYPES = [
   "api_key",
   "api_key_workspace",
+  "brand_kit",
+  "dashboard",
+  "dashboard_page",
   "feedback_directory",
   "feedback_directory_assignment",
+  "knowledge_graph",
+  "knowledge_graph_organization",
   "mcp_grant",
   "membership",
   "organization",

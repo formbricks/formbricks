@@ -32,9 +32,11 @@ vi.mock("@/modules/email/lib/email-rate-limits", () => ({ applyEmailRateLimits: 
 vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: vi.fn() }));
 vi.mock("@formbricks/email", () => ({
   renderVerificationEmail: vi.fn(async () => "<html>verify</html>"),
+  renderSsoRecoveryEmail: vi.fn(async () => "<html>recover</html>"),
 }));
 
 const { sendVerificationEmail } = await import("./index");
+const { renderSsoRecoveryEmail } = await import("@formbricks/email");
 
 describe("the emailed verification link's lifetime", () => {
   beforeEach(() => {
@@ -46,13 +48,17 @@ describe("the emailed verification link's lifetime", () => {
   test.each(["sso_recovery", "email_verification"] as const)(
     "mints the %s token with the shared link TTL, not a literal",
     async (purpose) => {
-      await sendVerificationEmail({
+      const common = {
         id: "user_1",
         email: "someone@example.com",
         locale: "en-US",
         callbackUrl: "http://localhost:3000/x",
-        purpose,
-      });
+      } as const;
+      await sendVerificationEmail(
+        purpose === "sso_recovery"
+          ? { ...common, purpose, ssoRecoveryProviderName: "Google" }
+          : { ...common, purpose }
+      );
 
       expect(createToken).toHaveBeenCalledWith("user_1", {
         expiresIn: VERIFICATION_LINK_TTL_SECONDS,
@@ -69,6 +75,7 @@ describe("the emailed verification link's lifetime", () => {
       callbackUrl: "http://localhost:3000/x",
       purpose: "sso_recovery",
       linkTtlSeconds: 90,
+      ssoRecoveryProviderName: "Google",
     });
 
     expect(createToken).toHaveBeenCalledWith("user_1", { expiresIn: 90, purpose: "sso_recovery" });
@@ -82,6 +89,7 @@ describe("the emailed verification link's lifetime", () => {
       callbackUrl: "http://localhost:3000/api/auth/sso/recovery/complete?state=state-abc",
       purpose: "sso_recovery",
       ssoRecoveryStateId: "state-abc",
+      ssoRecoveryProviderName: "Google",
     });
 
     expect(createToken).toHaveBeenCalledWith("user_1", {
@@ -89,6 +97,43 @@ describe("the emailed verification link's lifetime", () => {
       purpose: "sso_recovery",
       ssoRecoveryStateId: "state-abc",
     });
+  });
+
+  // ENG-7420: the recovery mail states the link's real lifetime, which a resend shortens.
+  test.each([
+    [undefined, 15],
+    [90, 1],
+    [30, 0],
+  ])(
+    "tells the reader a %s-second recovery link works for %s whole minute(s), rounded down",
+    async (ttl, minutes) => {
+      await sendVerificationEmail({
+        id: "user_1",
+        email: "someone@example.com",
+        locale: "en-US",
+        purpose: "sso_recovery",
+        ...(ttl === undefined ? {} : { linkTtlSeconds: ttl }),
+        ssoRecoveryProviderName: "Microsoft",
+      });
+
+      expect(renderSsoRecoveryEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ linkValidityInMinutes: minutes, providerName: "Microsoft" })
+      );
+    }
+  );
+
+  // ENG-7420: the recovery mail names the provider, so the type refuses a recovery request without one. The
+  // `@ts-expect-error` is the assertion: type-checking this file fails once the type accepts such a request.
+  test("won't type-check a recovery mail that can't name the provider", () => {
+    const withoutProvider = {
+      id: "user_1",
+      email: "someone@example.com",
+      locale: "en-US",
+      purpose: "sso_recovery",
+    } as const;
+    // @ts-expect-error -- `sso_recovery` requires `ssoRecoveryProviderName`.
+    const args: Parameters<typeof sendVerificationEmail>[0] = withoutProvider;
+    expect(args.purpose).toBe("sso_recovery");
   });
 
   /**

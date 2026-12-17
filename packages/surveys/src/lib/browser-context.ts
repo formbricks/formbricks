@@ -1,6 +1,11 @@
-import type { TResponseUpdate } from "@formbricks/types/responses";
+import {
+  type TResponseCoordinates,
+  type TResponseUpdate,
+  normalizeCoordinates,
+  normalizeCountryCode,
+} from "@formbricks/types/responses";
 import type { TVisitSnapshot } from "@formbricks/types/show-conditions";
-import { VISIT_URLS_SEPARATOR } from "@formbricks/types/visit";
+import { type TVisitUtm, UTM_PARAMS, VISIT_URLS_SEPARATOR, readUtmParams } from "@formbricks/types/visit";
 
 /**
  * The `meta` the renderer contributes to a response: the browser-runtime context it can observe,
@@ -61,14 +66,6 @@ const readCount = (read: () => number | null | undefined): number | undefined =>
 const compact = (meta: Record<string, string | number | undefined>): TWebSurveyMeta =>
   Object.fromEntries(Object.entries(meta).filter(([, value]) => value !== undefined));
 
-const UTM_PARAMS = [
-  ["utm_source", "utmSource"],
-  ["utm_medium", "utmMedium"],
-  ["utm_campaign", "utmCampaign"],
-  ["utm_term", "utmTerm"],
-  ["utm_content", "utmContent"],
-] as const;
-
 /**
  * The **page** group: everything whose meaning comes from `location` describing a host page the
  * respondent navigated to. Gated on `isWebEnvironment` — see {@link createWebSurveyMetaSnapshot}.
@@ -85,11 +82,6 @@ export const readPageContextMeta = (): TWebSurveyMeta => {
     }
   })();
 
-  const utm: Record<string, string | undefined> = {};
-  for (const [param, key] of UTM_PARAMS) {
-    utm[key] = readString(() => searchParams?.get(param));
-  }
-
   return compact({
     // `url` and `source` predate this snapshot and keep their existing meaning; they are captured
     // here so the *whole* client-side meta is frozen together at display, rather than half of it
@@ -98,7 +90,8 @@ export const readPageContextMeta = (): TWebSurveyMeta => {
     source: readString(() => searchParams?.get("source")),
     pagePath: readString(() => window.location.pathname),
     pageReferrer: readString(() => document.referrer),
-    ...utm,
+    // The same rule the web SDK keeps the landing campaign by: trimmed, and an empty value is absent.
+    ...readUtmParams(searchParams?.toString() ?? ""),
   });
 };
 
@@ -139,6 +132,158 @@ const readVisitContextMeta = (visit: TVisitSnapshot | undefined): TWebSurveyMeta
   });
 };
 
+/** The bag's key for `name`, matched case-insensitively like every other bag key. */
+const findBagKey = (name: string, hiddenFieldsRecord: Record<string, unknown> | undefined) =>
+  Object.keys(hiddenFieldsRecord ?? {}).find((key) => key.toLowerCase() === name);
+
+const readUrlParam = (name: string): string | undefined =>
+  readString(() => new URL(window.location.href).searchParams.get(name));
+
+/**
+ * One host-set value by name: from the bag first, then — on a link survey only — from the survey's own
+ * URL.
+ */
+const readRawHostValue = (
+  name: string,
+  hiddenFieldsRecord: Record<string, unknown> | undefined,
+  isLinkSurvey: boolean
+): unknown => {
+  const bagKey = findBagKey(name, hiddenFieldsRecord);
+  if (bagKey !== undefined) return hiddenFieldsRecord?.[bagKey];
+  return isLinkSurvey ? readUrlParam(name) : undefined;
+};
+
+/**
+ * The host's raw latitude/longitude, **from one source**: the bag when it names either coordinate,
+ * else (link surveys only) the URL. Reading each coordinate on its own would let a bag `latitude` and
+ * a URL `longitude` make a pair neither source set.
+ */
+const readRawHostCoordinates = (
+  hiddenFieldsRecord: Record<string, unknown> | undefined,
+  isLinkSurvey: boolean
+): [unknown, unknown] | undefined => {
+  const latitudeKey = findBagKey("latitude", hiddenFieldsRecord);
+  const longitudeKey = findBagKey("longitude", hiddenFieldsRecord);
+  if (latitudeKey !== undefined || longitudeKey !== undefined) {
+    return [
+      latitudeKey === undefined ? undefined : hiddenFieldsRecord?.[latitudeKey],
+      longitudeKey === undefined ? undefined : hiddenFieldsRecord?.[longitudeKey],
+    ];
+  }
+  if (!isLinkSurvey) return undefined;
+
+  const fromUrl: [unknown, unknown] = [readUrlParam("latitude"), readUrlParam("longitude")];
+  return fromUrl.every((value) => value === undefined) ? undefined : fromUrl;
+};
+
+/**
+ * The respondent's country, when the host set it explicitly — for surveys behind no CDN that reports
+ * one, or when the host simply knows better than an IP guess. The ingest routes prefer it over the CDN
+ * header. Two inputs, checked in this order:
+ *
+ * - `country` in the bag the host handed over (`setEmbeddedData`, `track({ hiddenFields })`, the mobile
+ *   SDKs), matched case-insensitively like every other bag key.
+ * - On a link survey, `?country=` on the survey's own URL. Only there: an app survey's page URL is the
+ *   customer's page, where `?country=` may well be a shop filter rather than a statement about the
+ *   respondent.
+ *
+ * Only a two-letter ISO code is kept (`DE`, `us` → `US`). Anything else is dropped with a warning, so
+ * the CDN value still applies and the developer learns why theirs did not.
+ *
+ * A survey that declares its own `country` field, or a question with that id, keeps the name: the value
+ * fills that field as before (say, a target market rather than where the respondent is), so it must not
+ * also become the respondent's country. `shadowingNames` is `listShadowingNames` for the survey.
+ */
+export const readExplicitCountry = ({
+  hiddenFieldsRecord,
+  isLinkSurvey,
+  shadowingNames,
+}: {
+  hiddenFieldsRecord: Record<string, unknown> | undefined;
+  isLinkSurvey: boolean;
+  shadowingNames: readonly string[];
+}): string | undefined => {
+  if (shadowingNames.some((name) => name.toLowerCase() === "country")) return undefined;
+
+  const raw = readRawHostValue("country", hiddenFieldsRecord, isLinkSurvey);
+  if (raw === undefined || raw === null) return undefined;
+
+  const country = normalizeCountryCode(raw);
+  if (country === undefined) {
+    console.warn(
+      `Formbricks: "country" must be a two-letter country code such as "DE", so ${JSON.stringify(raw)} was ignored.`
+    );
+  }
+  return country;
+};
+
+/**
+ * The respondent's latitude and longitude, when the host set them explicitly — the same two inputs, in
+ * the same order, as {@link readExplicitCountry}: `latitude` and `longitude` in the bag, else
+ * `?latitude=` and `?longitude=` on a link survey's own URL. The pair is read from one source only, so a
+ * bag holding just `latitude` is half a pair, not completed from the URL. The ingest routes prefer the
+ * pair over the CDN's estimate.
+ *
+ * Kept only as a whole, valid pair in decimal degrees (`normalizeCoordinates`). Half a pair, or a value
+ * out of range, is dropped with a warning, so the CDN pair still applies and the developer learns why
+ * theirs did not. A survey that declares its own `latitude` or `longitude` field, or a question with
+ * that id, keeps the name, and the pair is then left to the CDN.
+ */
+export const readExplicitLocation = ({
+  hiddenFieldsRecord,
+  isLinkSurvey,
+  shadowingNames,
+}: {
+  hiddenFieldsRecord: Record<string, unknown> | undefined;
+  isLinkSurvey: boolean;
+  shadowingNames: readonly string[];
+}): TResponseCoordinates | undefined => {
+  if (shadowingNames.some((name) => ["latitude", "longitude"].includes(name.toLowerCase()))) return undefined;
+
+  const raw = readRawHostCoordinates(hiddenFieldsRecord, isLinkSurvey);
+  if (raw === undefined) return undefined;
+  const [latitude, longitude] = raw;
+  const isUnset = (value: unknown): boolean => value === undefined || value === null;
+  if (isUnset(latitude) && isUnset(longitude)) return undefined;
+
+  const location = normalizeCoordinates(latitude, longitude);
+  if (location === undefined) {
+    console.warn(
+      `Formbricks: "latitude" and "longitude" must both be set, in decimal degrees (latitude -90 to 90, longitude -180 to 180), so ${JSON.stringify({ latitude, longitude })} was ignored.`
+    );
+  }
+  return location;
+};
+
+const hasUtm = (meta: TWebSurveyMeta): boolean => UTM_PARAMS.some(([, key]) => meta[key] !== undefined);
+
+/**
+ * The campaign the visit arrived with (ENG-7430), kept by the web SDK because the page the survey
+ * shows on is often not the one the visitor landed on. Only the five UTM keys are read, each as
+ * defensively as the rest: the SDK and this renderer are cached separately, so `visit.utm` may be
+ * missing (an older SDK) or not the shape this version expects.
+ */
+const readVisitUtmMeta = (visit: TVisitSnapshot | undefined): TWebSurveyMeta => {
+  const utm: TVisitUtm = {};
+  for (const [, key] of UTM_PARAMS) {
+    utm[key] = readString(() => visit?.utm?.[key]);
+  }
+  return compact(utm);
+};
+
+/**
+ * The page group, with the visit's campaign standing in when the page itself carries none.
+ *
+ * The page's own UTM parameters win as a whole set, so a response never mixes two campaigns and a
+ * survey on a tagged page records exactly what it did before. Only a page without any falls back to
+ * the visit's, which is how a visitor who landed with `?utm_campaign=…` and answers two pages later
+ * still has the campaign on the response. `url` and `pagePath` stay the page the survey shows on.
+ */
+const readAttributedPageContextMeta = (visit: TVisitSnapshot | undefined): TWebSurveyMeta => {
+  const page = readPageContextMeta();
+  return hasUtm(page) ? page : { ...page, ...readVisitUtmMeta(visit) };
+};
+
 /**
  * **Snapshot at display, then freeze.**
  *
@@ -166,12 +311,18 @@ const readVisitContextMeta = (visit: TVisitSnapshot | undefined): TWebSurveyMeta
  */
 export const createWebSurveyMetaSnapshot = (
   isWebEnvironment: boolean,
-  visit?: TVisitSnapshot
+  visit?: TVisitSnapshot,
+  country?: string,
+  location?: TResponseCoordinates
 ): (() => TWebSurveyMeta) => {
   const snapshot: TWebSurveyMeta = {
-    ...(isWebEnvironment ? readPageContextMeta() : {}),
+    ...(isWebEnvironment ? readAttributedPageContextMeta(visit) : {}),
     ...readDeviceContextMeta(),
     ...readVisitContextMeta(visit),
+    // From `readExplicitCountry`, frozen with the rest: the host's value at display is the answer.
+    ...(country === undefined ? {} : { country }),
+    // From `readExplicitLocation`, likewise: both or neither.
+    ...location,
   };
   return () => snapshot;
 };

@@ -79,7 +79,7 @@ describe("field icons", () => {
     expect(getReservedFieldIcon("utmCampaign")).toBe(RESERVED_FIELD_ICONS.utmCampaign);
     // Against the literal, not against another unmapped name: comparing two misses to each other
     // holds for any fallback value, `undefined` included, so it passed with no fallback at all.
-    expect(getReservedFieldIcon("responseId")).toBe(GlobeIcon);
+    expect(getReservedFieldIcon("aFieldAddedLater")).toBe(GlobeIcon);
   });
 
   test("every field a picker can offer has an icon of its own, so none takes the fallback", () => {

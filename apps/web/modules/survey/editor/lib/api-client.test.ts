@@ -18,7 +18,7 @@ const WORKSPACE_ID = "clwork1111111111111111111";
 const ISO = "2026-10-01T10:00:00.000Z";
 const DATE = new Date(ISO);
 
-const sentBody = () => JSON.parse(vi.mocked(global.fetch).mock.calls[0][1]?.body as string);
+const sentBody = (): unknown => JSON.parse(vi.mocked(global.fetch).mock.calls[0][1]?.body as string);
 
 describe("survey editor API client", () => {
   beforeEach(() => {
@@ -125,6 +125,21 @@ describe("survey editor API client", () => {
 
     expect(saved.createdAt).toEqual(survey.createdAt);
     expect(saved.languages[0].language.updatedAt).toEqual(survey.languages[0].language.updatedAt);
+  });
+
+  test("sends the option texts the editor unlocked with a save, and nothing when there are none (ADR 0069)", async () => {
+    const unlocked = [{ elementId: "q1", list: "choices" as const, optionId: "c1", language: "default" }];
+    const lastBody = (): unknown =>
+      JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)?.[1]?.body as string);
+    routeFetch({
+      [`PUT /api/internal/surveys/${SAVED_SURVEY_ID}`]: [json({ data: {} }), json({ data: {} })],
+    });
+
+    await saveSurvey(buildSavedSurvey(), unlocked);
+    expect(lastBody()).toMatchObject({ id: SAVED_SURVEY_ID, unlockedOptionTexts: unlocked });
+
+    await saveSurvey(buildSavedSurvey());
+    expect(lastBody()).not.toHaveProperty("unlockedOptionTexts");
   });
 
   test("gives a save longer than the write can take, past the shared 15 s mutation timeout", async () => {

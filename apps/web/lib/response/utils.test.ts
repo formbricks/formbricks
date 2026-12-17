@@ -7,12 +7,18 @@ import {
   type TLinkedEmbeddedField,
 } from "@formbricks/types/embedded-data-resolver";
 import { InvalidInputError } from "@formbricks/types/errors";
-import { TResponse, TResponseFilterCriteria, ZResponseFilterCriteria } from "@formbricks/types/responses";
+import {
+  MAX_RESPONSE_TTC,
+  TResponse,
+  TResponseFilterCriteria,
+  ZResponseFilterCriteria,
+} from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { convertToCsv, convertToXlsxBuffer } from "@/lib/utils/file-conversion";
 import {
   calculateTtcTotal,
+  clampTtcBuckets,
   extractChoiceIdsFromResponse,
   extractSurveyDetails,
   getChoiceIdByValue,
@@ -63,6 +69,26 @@ describe("Response Utils", () => {
     });
   });
 
+  describe("clampTtcBuckets", () => {
+    test("clamps each element into [0, MAX_RESPONSE_TTC]", () => {
+      expect({ ...clampTtcBuckets({ q1: -5, q2: 10 ** 12, q3: 1500 }) }).toEqual({
+        q1: 0,
+        q2: MAX_RESPONSE_TTC,
+        q3: 1500,
+      });
+    });
+
+    test("drops a caller-supplied _total, which is derived", () => {
+      expect({ ...clampTtcBuckets({ q1: 10, _total: 99 }) }).toEqual({ q1: 10 });
+    });
+
+    // Element ids are chosen by survey authors, so `__proto__` is a legal key and must survive.
+    test("keeps a __proto__ element instead of losing it to the prototype setter", () => {
+      const ttc = JSON.parse('{"__proto__": 10}') as Record<string, number>;
+      expect(Object.keys(clampTtcBuckets(ttc))).toEqual(["__proto__"]);
+    });
+  });
+
   describe("getChoiceIdByValue", () => {
     const element = {
       id: "q1",
@@ -93,12 +119,49 @@ describe("Response Utils", () => {
       expect(getChoiceIdByValue("Nein", clash, "de")).toBe("second");
     });
 
+    test("prefers a translation over another choice's default label standing in for a blank one", () => {
+      const blank = {
+        ...element,
+        choices: [
+          { id: "a", label: { default: "Old", de: "" } },
+          { id: "b", label: { default: "B", de: "Old" } },
+        ],
+      } as Parameters<typeof getChoiceIdByValue>[1];
+      expect(getChoiceIdByValue("Old", blank, "de")).toBe("b");
+    });
+
     test("falls back to the default label when the choice has no translation", () => {
       const untranslated = {
         ...element,
         choices: [{ id: "c", label: { default: "Maybe" } }],
       } as Parameters<typeof getChoiceIdByValue>[1];
       expect(getChoiceIdByValue("Maybe", untranslated, "de")).toBe("c");
+    });
+
+    test("an answer given with an earlier text keeps the option's id (ADR 0069)", () => {
+      const renamed = {
+        ...element,
+        choices: [
+          {
+            id: "no",
+            label: { default: "Nope", de: "Nö" },
+            earlierLabels: { de: ["Nein"], default: ["No"] },
+          },
+        ],
+      } as Parameters<typeof getChoiceIdByValue>[1];
+      expect(getChoiceIdByValue("Nein", renamed, "de")).toBe("no");
+      expect(getChoiceIdByValue("No", renamed, "de")).toBe("no");
+    });
+
+    test("an earlier text in the response language beats another option's default text", () => {
+      const renamed = {
+        ...element,
+        choices: [
+          { id: "a", label: { default: "A", ar: "جديد" }, earlierLabels: { ar: ["Old"] } },
+          { id: "b", label: { default: "Old", ar: "ب" } },
+        ],
+      } as Parameters<typeof getChoiceIdByValue>[1];
+      expect(getChoiceIdByValue("Old", renamed, "ar")).toBe("a");
     });
 
     test("does not match other languages' labels as free text", () => {
@@ -394,29 +457,38 @@ describe("Response Utils", () => {
       ],
     ];
 
-    ops.forEach(([name, filter, expected]) => {
+    const whereFor = (name: string, filter: (typeof ops)[number][1]) =>
+      buildWhereClause(textSurvey as TSurvey, {
+        data: {
+          [["submitted", "filledOut", "equals", "includesAll"].includes(name) ? "qText" : "qNum"]: filter,
+        },
+      });
+    const isOperatorCase = ([, , expected]: (typeof ops)[number]) => expected === "OR" || expected === "NOT";
+
+    // for OR/NOT cases we just ensure the operator key exists
+    ops.filter(isOperatorCase).forEach(([name, filter]) => {
       test(name, () => {
-        const result = buildWhereClause(textSurvey as TSurvey, {
-          data: {
-            [["submitted", "filledOut", "equals", "includesAll"].includes(name) ? "qText" : "qNum"]: filter,
-          },
-        });
-        // for OR/NOT cases we just ensure the operator key exists
-        if (expected === "OR" || expected === "NOT") {
-          expect(JSON.stringify(result)).toMatch(
-            new RegExp(
-              name === "skipped" ? `"OR":\\s*\\[` : `"not":"${"value" in filter ? String(filter.value) : ""}"`
-            )
-          );
-        } else {
-          expect(result.AND).toEqual([
+        expect(JSON.stringify(whereFor(name, filter))).toMatch(
+          new RegExp(
+            name === "skipped"
+              ? `"OR":\\s*\\[`
+              : `"not":"${"value" in filter && typeof filter.value === "string" ? filter.value : ""}"`
+          )
+        );
+      });
+    });
+
+    ops
+      .filter((op) => !isOperatorCase(op))
+      .forEach(([name, filter, expected]) => {
+        test(name, () => {
+          expect(whereFor(name, filter).AND).toEqual([
             {
               AND: [{ data: expected }],
             },
           ]);
-        }
+        });
       });
-    });
 
     test("uploaded & notUploaded", () => {
       const res1 = buildWhereClause(textSurvey as TSurvey, { data: { qText: { op: "uploaded" } } });
@@ -904,12 +976,47 @@ describe("Response Utils", () => {
       });
     });
 
+    // ADR 0079: the invite's ID is a column of its own, not a `meta` path.
+    test.each([
+      [{ op: "isSet" } as const, { inviteId: { not: null } }],
+      [{ op: "isNotSet" } as const, { inviteId: null }],
+      [{ op: "equals", value: "clin1" } as const, { inviteId: "clin1" }],
+      [
+        { op: "notEquals", value: "clin1" } as const,
+        { OR: [{ inviteId: { not: "clin1" } }, { inviteId: null }] },
+      ],
+      [{ op: "startsWith", value: "clin" } as const, { inviteId: { startsWith: "clin" } }],
+      [{ op: "doesNotContain", value: "x" } as const, { NOT: { inviteId: { contains: "x" } } }],
+    ])("inviteId filters its own column: %o", (condition, expected) => {
+      const result = buildWhereClause(reservedSurvey, { reserved: { inviteId: condition } });
+      expect(result.AND).toContainEqual({ AND: [expected] });
+    });
+
+    test("inviteId takes no comparison, which a string can't have", () => {
+      const result = buildWhereClause(reservedSurvey, {
+        reserved: { inviteId: { op: "greaterThan", value: 3 } },
+      });
+      expect(JSON.stringify(result)).not.toContain("inviteId");
+    });
+
     test("number-typed reserved field compares numerically", () => {
       const result = buildWhereClause(reservedSurvey, {
         reserved: { screenWidth: { op: "greaterThan", value: 1000 } },
       });
       expect(result.AND).toContainEqual({
         AND: [{ meta: { path: ["screenWidth"], gt: 1000 } }],
+      });
+    });
+
+    test("latitude and longitude filter numerically on their own meta keys (ENG-7817)", () => {
+      const result = buildWhereClause(reservedSurvey, {
+        reserved: {
+          latitude: { op: "greaterThan", value: 38 },
+          longitude: { op: "lessThan", value: -77 },
+        },
+      });
+      expect(result.AND).toContainEqual({
+        AND: [{ meta: { path: ["latitude"], gt: 38 } }, { meta: { path: ["longitude"], lt: -77 } }],
       });
     });
 
@@ -1372,6 +1479,33 @@ describe("Response Utils", () => {
         "1. First line Second line",
         "1. First line Second line - Option ID",
       ]);
+    });
+
+    // ENG-7858: a recalled question whose headline holds an incomplete recall token. Before the fix the
+    // headline pass never returned.
+    test("returns when a recalled question's headline holds an incomplete recall token", () => {
+      const openText = (id: string, headline: string) => ({
+        id,
+        type: TSurveyElementTypeEnum.OpenText,
+        headline: { default: headline },
+        required: false,
+        isDraft: false,
+      });
+      const survey = asRead({
+        id: "survey1",
+        blocks: [
+          {
+            id: "block1",
+            name: "Block 1",
+            elements: [openText("aaa", "Hi #recall:bbb/fallback:x# there"), openText("bbb", "Name #recall:")],
+          },
+        ],
+        hiddenFields: { enabled: false, fieldIds: [] },
+      } as unknown as Partial<TSurvey>);
+
+      const result = extractSurveyDetails(survey, []);
+
+      expect(result.elements).toEqual([["1. Hi @Name #recall: there"], ["2. Name #recall:"]]);
     });
 
     // ENG-1847: the reserved column set is catalog-derived and stable — the four decisions below
@@ -2170,6 +2304,21 @@ describe("Response Utils", () => {
 });
 
 describe("extractChoiceIdsFromResponse", () => {
+  test("an answer given with an earlier text keeps the option's id (ADR 0069)", () => {
+    const renamed = {
+      id: "q",
+      type: TSurveyElementTypeEnum.MultipleChoiceMulti as typeof TSurveyElementTypeEnum.MultipleChoiceMulti,
+      headline: { default: "Pick" },
+      required: false,
+      choices: [
+        { id: "c1", label: { default: "Great", es: "Genial" }, earlierLabels: { es: ["Bueno"] } },
+        { id: "c2", label: { default: "Bad", es: "Malo" } },
+      ],
+      shuffleOption: "none" as const,
+    };
+    expect(extractChoiceIdsFromResponse(["Bueno", "Malo"], renamed, "es")).toEqual(["c1", "c2"]);
+  });
+
   const multipleChoiceMultiQuestion = {
     id: "multi-choice-id",
     type: TSurveyElementTypeEnum.MultipleChoiceMulti as typeof TSurveyElementTypeEnum.MultipleChoiceMulti,

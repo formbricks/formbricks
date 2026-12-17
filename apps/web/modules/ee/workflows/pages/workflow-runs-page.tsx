@@ -1,12 +1,12 @@
 "use client";
 
 import { useAtom, useSetAtom, useStore } from "jotai";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { type TWorkflowDefinition, isResponseCompletedTrigger } from "@formbricks/workflows";
+import type { TWorkflowDefinition } from "@formbricks/workflows";
+import { RunsListPanel, RunsListPill } from "@/modules/ee/workflows/components/runs/runs-list-panel";
 import { RunsStepPanel, RunsStepPill } from "@/modules/ee/workflows/components/runs/runs-step-panel";
-import { RunsListPill, RunsTestPanel } from "@/modules/ee/workflows/components/runs/runs-test-panel";
 import { WorkflowRunCanvas } from "@/modules/ee/workflows/components/runs/workflow-run-canvas";
 import { useRunsViewSelection } from "@/modules/ee/workflows/hooks/use-runs-view-selection";
 import { useStoredTestPayload } from "@/modules/ee/workflows/hooks/use-stored-test-payload";
@@ -14,7 +14,6 @@ import { useWorkflowBuilder } from "@/modules/ee/workflows/hooks/use-workflow-bu
 import { useWorkflowRun } from "@/modules/ee/workflows/hooks/use-workflow-run";
 import { useWorkflowRunDefinition } from "@/modules/ee/workflows/hooks/use-workflow-run-definition";
 import { useWorkflowRuns } from "@/modules/ee/workflows/hooks/use-workflow-runs";
-import { useWorkflowTestRun } from "@/modules/ee/workflows/hooks/use-workflow-test-run";
 import { type TRunDetailRow, toRunDetailRows } from "@/modules/ee/workflows/lib/run-detail-rows";
 import {
   type TRunsViewKind,
@@ -23,9 +22,12 @@ import {
   resolveShownRunId,
   toRunsViewListFilters,
 } from "@/modules/ee/workflows/lib/runs-view";
-import { hasSavedWebhookTrigger } from "@/modules/ee/workflows/lib/workflow-samples";
 import { workflowAtom } from "@/modules/ee/workflows/state/editor";
-import { isRunsListCollapsedAtom, isTestFormOpenAtom } from "@/modules/ee/workflows/state/test-run";
+import {
+  isRunsListCollapsedAtom,
+  openTestFormAtom,
+  testRunToShowAtom,
+} from "@/modules/ee/workflows/state/test-run";
 import type { TWorkflowRunDetail } from "@/modules/ee/workflows/types";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { useTrackWorkflowSurface } from "../hooks/use-track-workflow-surface";
@@ -60,12 +62,12 @@ export const WorkflowRunsPage = ({
   const store = useStore();
   const [needsDraft] = useState(() => store.get(workflowAtom)?.id !== workflowId);
   const builder = useWorkflowBuilder({ workspaceId, workflowId, isReadOnly, loadOnMount: needsDraft });
-  const testRun = useWorkflowTestRun({ workspaceId, workflowId, isReadOnly });
   const [, setStoredPayload] = useStoredTestPayload(workflowId);
 
-  const [kind, setKind] = useState<TRunsViewKind>("all");
+  // A Test run waiting to be shown opens on Test runs, the list it's in.
+  const [kind, setKind] = useState<TRunsViewKind>(() => (store.get(testRunToShowAtom) ? "test" : "runs"));
   const [isLeftCollapsed, setLeftCollapsed] = useAtom(isRunsListCollapsedAtom);
-  const setTestFormOpen = useSetAtom(isTestFormOpenAtom);
+  const openTestForm = useSetAtom(openTestFormAtom);
   const [isRightCollapsed, setRightCollapsed] = useState(false);
 
   const runsQuery = useWorkflowRuns({
@@ -77,13 +79,27 @@ export const WorkflowRunsPage = ({
   const runQuery = useWorkflowRun({ runId: shownRunId });
   const runGraphQuery = useWorkflowRunDefinition({ workflowId, runId: shownRunId });
 
-  // A Test run that just came back from "Run test" is the one to look at.
-  const lastTestRunIdRef = useRef(testRun.runId);
+  // A Test run that came back from "Run test" and was not shown yet is the one to look at: one that
+  // finished before this page mounted, or one that finishes while it is open.
   useEffect(() => {
-    if (!testRun.runId || testRun.runId === lastTestRunIdRef.current) return;
-    lastTestRunIdRef.current = testRun.runId;
-    showRun(testRun.runId);
-  }, [testRun.runId, showRun]);
+    const takeTestRunToShow = () => {
+      const runId = store.get(testRunToShowAtom);
+      if (runId) store.set(testRunToShowAtom, null);
+      return runId;
+    };
+    // It's listed under Test runs: switch to that list so it shows selected there. Also on mount, for a
+    // run that came back between the first render's read and this effect.
+    const showTestRun = (runId: string) => {
+      setKind("test");
+      showRun(runId);
+    };
+    const waiting = takeTestRunToShow();
+    if (waiting) showTestRun(waiting);
+    return store.sub(testRunToShowAtom, () => {
+      const runId = takeTestRunToShow();
+      if (runId) showTestRun(runId);
+    });
+  }, [store, showRun]);
 
   const graph = pickRunGraph({
     runDefinition: runGraphQuery.data?.definition ?? null,
@@ -96,14 +112,13 @@ export const WorkflowRunsPage = ({
     [run, graph.definition]
   );
 
-  const trigger = builder.definition?.trigger ?? null;
   const triggerKind = getTestInputKind(builder.definition);
   const canTest = !isReadOnly && builder.workflow?.status !== "archived" && triggerKind !== "none";
 
   const useAsTestInput = (payload: Record<string, unknown>) => {
     setStoredPayload(JSON.stringify(payload, null, 2));
-    setLeftCollapsed(false);
-    setTestFormOpen(true);
+    // Opens the Test popover on it, with "Run test" focused.
+    openTestForm();
     toast.success(t("workspace.workflows.runs_used_as_test_input"));
   };
 
@@ -113,15 +128,9 @@ export const WorkflowRunsPage = ({
   return (
     <div className="flex min-h-0 flex-1 gap-3">
       {isLeftCollapsed ? null : (
-        <RunsTestPanel
-          workflowId={workflowId}
+        <RunsListPanel
           locale={locale}
           onCollapsedChange={setLeftCollapsed}
-          triggerKind={triggerKind}
-          responseTrigger={trigger && isResponseCompletedTrigger(trigger) ? trigger : null}
-          hasSavedWebhookTrigger={hasSavedWebhookTrigger(builder.workflow)}
-          canTest={canTest}
-          testRun={testRun}
           kind={kind}
           onKindChange={setKind}
           runs={runsQuery.runs}
@@ -203,13 +212,14 @@ const RunsCanvasSection = ({
   const { t } = useTranslation();
   if (isLoading) {
     return (
-      <section className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <section className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
         <Skeleton className="m-4 h-[calc(100%-2rem)] rounded-lg" />
       </section>
     );
   }
   return (
-    <section className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-slate-200 bg-white">
+    // Read-only: a flat, very light grey instead of the editor's dot grid on white.
+    <section className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
       {definition ? (
         <WorkflowRunCanvas
           definition={definition}
