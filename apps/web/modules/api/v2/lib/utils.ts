@@ -3,7 +3,7 @@ import { logger } from "@formbricks/logger";
 import { TApiAuditLog } from "@/app/lib/api/with-api-logging";
 import { responses } from "@/modules/api/v2/lib/response";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
-import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
+import { queueAuditEvent } from "@/modules/ee/license-check/lib/audit-logs-api";
 import { logApiErrorEdge } from "./utils-edge";
 
 export const handleApiError = (

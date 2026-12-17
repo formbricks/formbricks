@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import {
   type TDashboardWidgetContent,
@@ -7,7 +8,6 @@ import {
   type TWidgetLayout,
   ZWidgetLayout,
 } from "@formbricks/types/analysis";
-import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import {
   DEFAULT_IMAGE_CONTENT,
   EMPTY_TEXT_CONTENT,

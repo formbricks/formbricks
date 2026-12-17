@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isForeignKeyConstraintError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
 import {
@@ -52,12 +53,6 @@ const KEY_SELECT = {
   createdAt: true,
   updatedAt: true,
 } as const;
-
-const isUniqueViolation = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-
-const isForeignKeyViolation = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
 
 // ---------------------------------------------------------------------------------------------------
 // Keys
@@ -127,7 +122,7 @@ export const createAttributeKey = async (
       });
     });
   } catch (error) {
-    if (isUniqueViolation(error)) throw new MemberAttributeKeyTakenError(input.key);
+    if (isUniqueConstraintError(error)) throw new MemberAttributeKeyTakenError(input.key);
     throw error;
   }
 };
@@ -224,7 +219,7 @@ export const deleteAttributeKey = async (
       return key;
     });
   } catch (error) {
-    if (isForeignKeyViolation(error)) {
+    if (isForeignKeyConstraintError(error)) {
       const usage = await findDatasetsUsingKey(prisma, organizationId, keyId);
       throw new MemberAttributeKeyInUseError(usage.datasets, usage.datasetCount);
     }

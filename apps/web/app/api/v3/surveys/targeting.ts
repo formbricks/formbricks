@@ -4,11 +4,11 @@ import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError, TooManyRequestsError } from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
+import { whereAttributeKeysOfWorkspace } from "@/lib/contacts/attribute-key-scope";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import { whereAttributeKeysOfWorkspace } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import {
   PRIVATE_SEGMENT_NESTED_MESSAGE,

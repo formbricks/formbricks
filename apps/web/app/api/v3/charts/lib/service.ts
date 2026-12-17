@@ -1,10 +1,10 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import { getFeedbackDirectoryAssignmentAuthorizationScope } from "@/lib/authorization/resolvers";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
-import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import { uniqueDashboards } from "./dashboard-refs";
 
 /**

@@ -12,7 +12,7 @@ export default defineConfig({
         entryFileNames: "openapi-document.mjs",
       },
     },
-    ssr: resolve(__dirname, "../../modules/api/v2/openapi-document.ts"),
+    ssr: resolve(__dirname, "openapi-document.ts"),
     target: "node26",
   },
   plugins: [tsconfigPaths()],

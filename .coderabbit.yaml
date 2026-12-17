@@ -253,13 +253,14 @@ reviews:
         breaking-changes table must document it, under "Merge danger" or, on a backport or older
         PR, "Breaking changes". A new optional field or endpoint is additive and stays unticked. Prefer adding to v3 over changing v1.
 
-    - path: "apps/web/{app/api/v2,modules/api/v2}/**"
+    - path: "apps/web/{app/api/v2,modules/api/v2,modules/ee/contacts/api/v2}/**"
       instructions: |
-        Public API v2. Route handlers stay thin; logic lives in `apps/web/modules/api/v2/`. Any
-        change to a request or response shape must be mirrored in the endpoint's `lib/openapi.ts`,
-        or the published `openapi.yml` silently goes stale. Once a release carries the shape,
-        renaming, removing or retyping a field, or requiring one that was optional, is breaking; a
-        new optional field is additive and stays unticked.
+        Public API v2. Route handlers stay thin; logic lives in `apps/web/modules/api/v2/` or, for
+        Enterprise contacts endpoints, `apps/web/modules/ee/contacts/api/v2/`. Any change to a request
+        or response shape must be mirrored in the endpoint's `lib/openapi.ts`, or the published
+        `openapi.yml` silently goes stale. Once a release carries the shape, renaming, removing or
+        retyping a field, or requiring one that was optional, is breaking; a new optional field is
+        additive and stays unticked.
 
     - path: "apps/web/app/api/v3/**"
       instructions: |
@@ -309,9 +310,11 @@ reviews:
     - path: "apps/web/modules/ee/**"
       instructions: |
         Enterprise Edition code under a separate licence (`apps/web/modules/ee/LICENSE`). Flag any
-        change that moves EE code into OSS paths or makes OSS code import from `modules/ee` without
-        going through the `license-check` gate, and any EE feature reachable without an
-        entitlement check.
+        change that moves EE feature code into OSS paths, makes OSS code import EE feature code from
+        `modules/ee` outside the `modules/ee/license-check/` boundary, or leaves an EE feature
+        reachable without an entitlement check. Shared logic with no entitlement check in it belongs
+        in OSS `lib/` with the EE side importing it. The boundary is enforced by oxlint for
+        `apps/web/modules/api/**` (`scripts/ee-import-boundary-lint.test.ts`).
 
     - path: ".github/{workflows,actions}/**"
       instructions: |

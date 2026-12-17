@@ -4,8 +4,8 @@ import { useMemo } from "react";
 import { type Control, Controller } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { TOrganizationRole } from "@formbricks/types/memberships";
+import { getAssignableOrganizationRoles } from "@/lib/membership/assignable-roles";
 import { getAccessFlags, getOrganizationRoleLabels } from "@/lib/membership/utils";
-import { getAssignableOrganizationRoles } from "@/modules/ee/role-management/lib/assignable-roles";
 import { Label } from "@/modules/ui/components/label";
 import {
   Select,

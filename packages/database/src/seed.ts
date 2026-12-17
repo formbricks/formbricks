@@ -893,7 +893,7 @@ async function main(): Promise<void> {
     },
   });
 
-  // Declared in turbo.json under `globalPassThroughEnv`, not `globalEnv`: it is a per-run random
+  // Declared in turbo.json under `db:seed`'s `passThroughEnv`, not `globalEnv`: it is a per-run random
   // value that no build output depends on, so hashing it would invalidate cached tasks for nothing.
   const seedApiKeySecret = process.env.SEED_API_KEY;
   if (seedApiKeySecret) {
