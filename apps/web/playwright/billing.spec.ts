@@ -208,8 +208,12 @@ test.describe("Billing on Formbricks Cloud", () => {
       });
 
       await test.step("Choosing Pro opens a Stripe Checkout Session for Pro monthly", async () => {
-        // The hand-off is the redirect itself; loading Stripe's hosted page would only add flake.
-        await page.route("https://checkout.stripe.com/**", (route) => route.abort());
+        // Aborting Checkout can leave Chromium navigating to its error page during the return.
+        // Commit an inert document at the real Checkout URL without loading Stripe's payment form.
+        const checkoutUrl = "https://checkout.stripe.com/**";
+        await page.route(checkoutUrl, (route) =>
+          route.fulfill({ contentType: "text/html", body: "<!doctype html>" })
+        );
         // Both waits are bounded: unbounded, a failed session request (ENG-8036: a 500 when Postgres ran
         // out of connections) left the redirect pending until the 120s test timeout, naming nothing.
         const handOffTimeout = 30_000;
@@ -221,14 +225,11 @@ test.describe("Billing on Formbricks Cloud", () => {
             ),
           { timeout: handOffTimeout }
         );
-        const checkoutRequest = page.waitForRequest(
-          (request) => request.url().startsWith("https://checkout.stripe.com/"),
-          { timeout: handOffTimeout }
-        );
+        const checkoutCommit = page.waitForURL(checkoutUrl, { waitUntil: "commit", timeout: handOffTimeout });
         // Each is awaited below, and only after the step before it succeeded; these keep an earlier
         // failure from also reporting the wait it never reached as an unhandled rejection.
         sessionResponse.catch(() => undefined);
-        checkoutRequest.catch(() => undefined);
+        checkoutCommit.catch(() => undefined);
         await planCard(page, "Pro").getByRole("button", { name: "Upgrade now" }).click();
 
         const response = await sessionResponse;
@@ -238,7 +239,8 @@ test.describe("Billing on Formbricks Cloud", () => {
           const body = await response.text().catch(() => "<body unavailable>");
           throw new Error(`POST checkout-sessions answered ${response.status()}: ${body}`);
         }
-        checkoutSessionId = /\/(cs_test_[A-Za-z0-9]+)/.exec((await checkoutRequest).url())?.[1] ?? null;
+        await checkoutCommit;
+        checkoutSessionId = /\/(cs_test_[A-Za-z0-9]+)/.exec(new URL(page.url()).pathname)?.[1] ?? null;
         expect(checkoutSessionId, "the Checkout URL names its session").not.toBeNull();
 
         const session = await stripeClient.checkout.sessions.retrieve(checkoutSessionId!, {
