@@ -69,10 +69,8 @@ export const upsertExistingAttributes = async (
     compareCodeUnits(a.attributeKeyId, b.attributeKeyId)
   );
   if (identifyWriter) {
-    return identifyWriter.run(
-      "updateAttributes.existingAttributes",
-      (tx, retrying) => identifyWriter.upsert(tx, orderedExistingAttributes, retrying),
-      { nextUserId: orderedExistingAttributes.find(({ key }) => key === "userId")?.columns.value }
+    return identifyWriter.run("updateAttributes.existingAttributes", (tx, retrying) =>
+      identifyWriter.upsert(tx, orderedExistingAttributes, retrying)
     );
   }
   await retryOnDeadlock(
@@ -202,9 +200,11 @@ export const createAttributeKeysAndValues = async ({
   };
 
   const { createdKeyIds, racedCount, typeMessages } = identifyWriter
-    ? await identifyWriter.run(operation, writeKeysAndValues, {
-        canRetry: (error) => error instanceof RacedKeyVanishedError,
-      })
+    ? await identifyWriter.run(
+        operation,
+        writeKeysAndValues,
+        (error) => error instanceof RacedKeyVanishedError
+      )
     : await writeWithoutIdentifySnapshot();
   for (const { key, dataType } of orderedNewAttributes.filter((attribute) =>
     createdKeyIds.has(attribute.key)

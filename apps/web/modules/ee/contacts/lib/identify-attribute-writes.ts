@@ -59,7 +59,6 @@ export const createIdentifyAttributeWriter = ({
   const startedAt = performance.now();
   const storedByKeyId = new Map(storedAttributes.map((attribute) => [attribute.attributeKeyId, attribute]));
   let retryUsed = false;
-  let expectedUserId = userId;
 
   const upsert = async (
     tx: Prisma.TransactionClient,
@@ -141,15 +140,11 @@ export const createIdentifyAttributeWriter = ({
   const run = async <T>(
     operation: string,
     write: (tx: Prisma.TransactionClient, retrying: boolean) => Promise<T>,
-    { canRetry, nextUserId }: { canRetry?: (error: unknown) => boolean; nextUserId?: string } = {}
+    canRetry?: (error: unknown) => boolean
   ): Promise<T> => {
-    const identityLock =
-      nextUserId === undefined
-        ? Prisma.sql`FOR SHARE OF identity NOWAIT`
-        : Prisma.sql`FOR NO KEY UPDATE OF identity NOWAIT`;
-    const attempt = async (retrying: boolean): Promise<T> => {
+    const attempt = (retrying: boolean) => {
       const limits = retrying ? IDENTIFY_RETRY_LIMITS : IDENTIFY_ATTEMPT_LIMITS;
-      const result = await prisma.$transaction(
+      return prisma.$transaction(
         async (tx) => {
           await tx.$queryRaw`
           SELECT set_config('lock_timeout', ${limits.lock}, true),
@@ -168,9 +163,8 @@ export const createIdentifyAttributeWriter = ({
             JOIN "ContactAttributeKey" AS identity_key ON identity_key."id" = identity."attributeKeyId"
             WHERE contact."id" = ${contactId} AND contact."directoryId" = ${directoryId}
               AND identity_key."directoryId" = ${directoryId} AND identity_key."key" = 'userId'
-              AND identity."value" = ${expectedUserId}
-            FOR SHARE OF contact NOWAIT
-            ${identityLock}
+              AND identity."value" = ${userId}
+            FOR SHARE OF contact, identity NOWAIT
             FOR KEY SHARE OF identity_key NOWAIT
           `);
           if (!identity) throw new IdentifyAttributeWriteConflictError();
@@ -178,10 +172,6 @@ export const createIdentifyAttributeWriter = ({
         },
         retrying ? { isolationLevel: "ReadCommitted" } : undefined
       );
-      // A public identify payload can update its own userId before creating new attributes.
-      // Only the value committed by this request can replace its original identity binding.
-      expectedUserId = nextUserId ?? expectedUserId;
-      return result;
     };
 
     try {
