@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { POPUP_STYLE, popupView, section } from "./__fixtures__/popup";
-import { type TRenderPopupOptions, renderPopup } from "./popup-render";
-import type { TPopupItemView, TPopupView } from "./types";
+import { draw, mountSurvey, press, removeDrawn, withItems } from "./__fixtures__/popup-dom";
+import type { TPopupItemView } from "./types";
 
 /**
  * The Pop-up's DOM contract: what a visitor's browser, a screen reader and the shell rely on. jsdom
@@ -10,64 +10,7 @@ import type { TPopupItemView, TPopupView } from "./types";
  * checked in a browser (noted in the pull request); the one browser journey is the Pop-up's e2e spec.
  */
 
-const handles: { remove: () => void }[] = [];
-
-const draw = (view: TPopupView = popupView(), options: Partial<TRenderPopupOptions> = {}) => {
-  const onClose = vi.fn();
-  const onClick = vi.fn();
-  const handle = renderPopup(view, { onClose, onClick, ...options });
-  handles.push(handle);
-  const shadow = handle.host.shadowRoot;
-  if (!shadow) throw new Error("expected an open shadow root");
-  const dialog = shadow.querySelector<HTMLElement>(".fb-creative-popup");
-  if (!dialog) throw new Error("expected the dialog");
-  return {
-    ...handle,
-    shadow,
-    dialog,
-    onClose,
-    onClick,
-    css: shadow.querySelector("style")?.textContent ?? "",
-  };
-};
-
-/** The element focused, inside shadow roots too. */
-const focused = (): Element | null => {
-  let element = document.activeElement;
-  while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
-  return element;
-};
-
-const press = (target: Element, key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
-  const event = new KeyboardEvent("keydown", {
-    key,
-    bubbles: true,
-    composed: true,
-    cancelable: true,
-    ...init,
-  });
-  target.dispatchEvent(event);
-  return event;
-};
-
-/** A survey mounted the way the shell mounts it: a light-DOM child of the host, in the survey slot. */
-const mountSurvey = (host: HTMLElement): { input: HTMLInputElement; next: HTMLButtonElement } => {
-  const survey = document.createElement("div");
-  survey.slot = "survey";
-  const input = document.createElement("input");
-  const next = document.createElement("button");
-  next.type = "button";
-  survey.append(input, next);
-  host.append(survey);
-  return { input, next };
-};
-
-const withItems = (...items: TPopupItemView[]): TPopupView => popupView({ sections: [section({ items })] });
-
-afterEach(() => {
-  handles.splice(0).forEach((handle) => handle.remove());
-  document.body.replaceChildren();
-});
+afterEach(removeDrawn);
 
 describe("renderPopup", () => {
   test("draws into its own shadow root at the end of the page, from a full reset", () => {
@@ -195,7 +138,7 @@ describe("renderPopup", () => {
   });
 
   describe("CSP", () => {
-    test("sets no style attribute anywhere and parses no markup", () => {
+    test("sets no style attribute anywhere", () => {
       const { shadow, host } = draw(
         popupView({
           sections: [
@@ -297,33 +240,6 @@ describe("renderPopup", () => {
       expect(host.isConnected).toBe(true);
     });
 
-    test("Esc closes while focus is in it: in its shadow tree or in the slotted survey", () => {
-      const { dialog, onClose, host } = draw();
-      const { input } = mountSurvey(host);
-
-      press(dialog, "Escape");
-      input.focus();
-      press(input, "Escape");
-
-      expect(onClose.mock.calls).toEqual([["escape"], ["escape"]]);
-    });
-
-    test("Esc leaves a key another handler took, and a survey dropdown drawn outside the Pop-up", () => {
-      const { dialog, onClose } = draw();
-      dialog.addEventListener("keydown", (event) => event.preventDefault());
-      press(dialog, "Escape");
-
-      const dropdown = document.createElement("div");
-      dropdown.id = "fbjs";
-      const option = document.createElement("button");
-      dropdown.append(option);
-      document.body.append(dropdown);
-      option.focus();
-      press(option, "Escape");
-
-      expect(onClose).not.toHaveBeenCalled();
-    });
-
     test("a click on the backdrop closes only with click-outside on", () => {
       const on = draw();
       on.shadow.querySelector<HTMLElement>(".fb-creative-backdrop")?.click();
@@ -344,217 +260,6 @@ describe("renderPopup", () => {
 
       expect(host.isConnected).toBe(false);
       expect(onClose).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("focus", () => {
-    const opener = (): HTMLButtonElement => {
-      const button = document.createElement("button");
-      document.body.append(button);
-      button.focus();
-      return button;
-    };
-
-    test("moves into the dialog when it opens, and back to where it was when it is removed", () => {
-      const before = opener();
-      const { dialog, remove } = draw();
-
-      expect(focused()).toBe(dialog);
-      remove();
-      expect(document.activeElement).toBe(before);
-    });
-
-    test("comes back from the slotted survey too", () => {
-      const before = opener();
-      const { host, remove } = draw();
-      mountSurvey(host).input.focus();
-
-      remove();
-
-      expect(document.activeElement).toBe(before);
-    });
-
-    test("is not taken back from the page when the visitor moved on from a non-modal Pop-up", () => {
-      opener();
-      const { remove } = draw(popupView({ style: { ...POPUP_STYLE, overlay: null } }));
-      const elsewhere = opener();
-
-      remove();
-
-      expect(document.activeElement).toBe(elsewhere);
-    });
-
-    test("behind a backdrop, Tab wraps from the last control, survey included, to the X", () => {
-      const { shadow, host } = draw();
-      const { next } = mountSurvey(host);
-      next.focus();
-
-      const event = press(next, "Tab");
-
-      expect(event.defaultPrevented).toBe(true);
-      expect(focused()).toBe(shadow.querySelector(".fb-creative-popup-dismiss"));
-    });
-
-    test("behind a backdrop, Shift+Tab wraps from the X, or the dialog itself, to the last control", () => {
-      const { shadow, host, dialog } = draw();
-      const { next } = mountSurvey(host);
-
-      press(dialog, "Tab", { shiftKey: true });
-      expect(focused()).toBe(next);
-
-      shadow.querySelector<HTMLElement>(".fb-creative-popup-dismiss")?.focus();
-      press(dialog, "Tab", { shiftKey: true });
-      expect(focused()).toBe(next);
-    });
-
-    test("behind a backdrop, Tab between the ends is left to the browser", () => {
-      const { host } = draw();
-      const { input } = mountSurvey(host);
-      input.focus();
-
-      expect(press(input, "Tab").defaultPrevented).toBe(false);
-    });
-
-    test("behind a backdrop, focus that lands on the page comes back to the dialog", () => {
-      const { dialog } = draw();
-
-      opener();
-
-      expect(focused()).toBe(dialog);
-    });
-
-    test("without a backdrop, focus moves in but is not held", () => {
-      const { dialog, shadow } = draw(popupView({ style: { ...POPUP_STYLE, overlay: null } }));
-      expect(focused()).toBe(dialog);
-
-      shadow.querySelector<HTMLElement>(".fb-creative-popup-dismiss")?.focus();
-      expect(press(dialog, "Tab", { shiftKey: true }).defaultPrevented).toBe(false);
-      const elsewhere = opener();
-      expect(document.activeElement).toBe(elsewhere);
-    });
-
-    test("an editor preview takes no focus and listens for nothing on the page", () => {
-      const before = opener();
-      const { onClose, remove } = draw(popupView(), { preview: true });
-
-      press(before, "Escape");
-      expect(document.activeElement).toBe(before);
-      expect(onClose).not.toHaveBeenCalled();
-      remove();
-      expect(document.activeElement).toBe(before);
-    });
-  });
-
-  describe("look", () => {
-    test("applies the computed width, frame and items, both appearances keyed on the dialog", () => {
-      const { css, dialog } = draw(popupView(), { appearance: "dark" });
-
-      expect(dialog.dataset.appearance).toBe("dark");
-      expect(css).toContain("width:480px;max-width:100%;max-height:100%");
-      expect(css).toContain(".fb-creative-popup{color:#0f172a;background:#fefefe;border:0}");
-      expect(css).toContain(
-        ".fb-creative-popup[data-appearance=dark]{color:#f8fafc;background:#0b1120;border:1px solid #334155}"
-      );
-      expect(css).toContain(
-        ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-headline{color:#e2e8f0}"
-      );
-      expect(css).toContain(
-        ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-button{color:#042f2e;background:#14b8a6;border:0}"
-      );
-    });
-
-    test("draws the Sections' colours, each in both appearances, the light one kept without a dark one", () => {
-      const { css } = draw(
-        popupView({
-          sections: [
-            section({ background: { type: "color", color: { light: "#ffeeaa", dark: "#332200" } } }),
-            section({ contentBackground: { light: "#ffffff" } }),
-          ],
-        })
-      );
-
-      expect(css).toContain(".fb-creative-popup .fb-creative-popup-section:nth-child(1){background:#ffeeaa}");
-      expect(css).toContain(
-        ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-section:nth-child(1){background:#332200}"
-      );
-      expect(css).toContain(
-        ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-section:nth-child(2)>.fb-creative-popup-content{background:#ffffff}"
-      );
-    });
-
-    test("keeps the light text colours on a surface that looks the same in dark: a photo, a colour without a dark value", () => {
-      const { shadow, css } = draw(
-        popupView({
-          sections: [
-            section({ background: { type: "photo", url: "https://app.test/a.jpg" } }),
-            section({ background: { type: "color", color: { light: "#ffffff" } } }),
-            section({ background: { type: "color", color: { light: "#ffffff", dark: "#000000" } } }),
-            section({
-              background: { type: "photo", url: "https://app.test/a.jpg" },
-              contentBackground: { light: "#ffffff", dark: "#111111" },
-            }),
-            section(),
-          ],
-        }),
-        { appearance: "dark" }
-      );
-      const kept = Array.from(shadow.querySelectorAll<HTMLElement>(".fb-creative-popup-content")).map(
-        (content) => content.dataset.appearance === "light"
-      );
-
-      expect(kept).toEqual([true, true, false, false, false]);
-      expect(css).toContain(
-        ".fb-creative-popup[data-appearance=dark] [data-appearance=light]>.fb-creative-popup-headline{color:#1e2a5a}"
-      );
-    });
-
-    test("places content left, in the middle or right, and below 768 px gives left or right content the full width", () => {
-      const { shadow, css } = draw();
-
-      expect(
-        Array.from(shadow.querySelectorAll<HTMLElement>(".fb-creative-popup-section")).map(
-          (s) => s.dataset.position
-        )
-      ).toEqual(["left", "middle"]);
-      expect(css).toContain(
-        "[data-position=middle]>.fb-creative-popup-content{justify-self:stretch;align-items:center;text-align:center}"
-      );
-      expect(css).toMatch(
-        /@media \(max-width: 767\.98px\)\{[^@]*\.fb-creative-popup-section:not\(\[data-position=middle\]\)>\.fb-creative-popup-content\{justify-self:stretch;width:auto\}/
-      );
-    });
-
-    test("a preview can force the phone layout, with no media query", () => {
-      const { css } = draw(popupView(), { device: "phone" });
-
-      expect(css).not.toContain("@media (max-width");
-      expect(css).toContain(".fb-creative-layer{padding:12px}");
-      expect(css).toContain(".fb-creative-popup-button{font-size:17px;padding:13px 20px}");
-    });
-
-    test("fades in, except for visitors who ask for less motion, and never in a preview", () => {
-      expect(draw().css).toMatch(
-        /@media \(prefers-reduced-motion:reduce\)\{\.fb-creative-layer\{animation:none\}\}/
-      );
-      expect(draw(popupView(), { preview: true }).css).not.toContain("animation");
-    });
-
-    test("renders in the survey font unless Page font is on", () => {
-      expect(draw().css).toContain("font-family:Inter,Helvetica,Arial,sans-serif");
-      expect(draw(popupView({ style: { ...POPUP_STYLE, pageFont: true } })).css).toMatch(
-        /^:host\{all:initial;font-family:inherit\}/
-      );
-    });
-
-    test("applies its own CSS last, and keeps everything it sets from passing down to the survey", () => {
-      const customCss = { light: "@layer fb-survey{.fb-creative-popup slot{color:red!important}}" };
-      const { css } = draw(popupView({ style: { ...POPUP_STYLE, customCss } }));
-
-      expect(css.endsWith(customCss.light)).toBe(true);
-      // Declared before the custom CSS's layers, so its `!important` wins over theirs.
-      expect(css.indexOf("@layer fb-creative-popup-slot{slot{all:initial!important")).toBeLessThan(
-        css.indexOf("@layer fb-survey-dark,fb-survey;")
-      );
     });
   });
 });

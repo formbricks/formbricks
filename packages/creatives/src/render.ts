@@ -235,7 +235,7 @@ const DEFAULT_DISMISS_LABEL = "Dismiss";
 const BANNER_SLOT = "[data-formbricks-slot=banner-top]";
 
 /** The link schemes banner text allows (`CreativeTextRun.href`); anything else stays plain text. */
-export const SAFE_HREF = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/))/i;
+const SAFE_HREF = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/))/i;
 
 /**
  * Banner text as DOM nodes, never as HTML: each run is a text node inside its formatting elements, and
@@ -367,10 +367,6 @@ export const render = (
   { onClick, onDismiss = () => undefined, nonce, root, appearance = "light", device }: TRenderOptions
 ): HTMLElement => {
   const isBanner = view.type === "banner";
-  // An explicit switch (ADR 0107): `resolve` never hands over a type it doesn't know; nothing is drawn
-  // as another type if one gets here anyway.
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- see above
-  if (!isBanner && view.type !== "feedbackButton") throw new Error();
 
   const parent =
     root ?? (isBanner ? document.querySelector<HTMLElement>(BANNER_SLOT) : null) ?? document.body;

@@ -210,8 +210,18 @@ describe("resolve", () => {
         id: "future-button",
         destination: { type: "chat" } as unknown as TFeedbackButtonPayload["destination"],
       });
+      const futureOpensAs = button({
+        id: "future-opens-as",
+        destination: {
+          type: "survey",
+          surveyId: "survey-1",
+          opensAs: "sidePanel",
+        } as unknown as TFeedbackButtonPayload["destination"],
+      });
 
-      expect(shownIds(resolve(input({ creatives: [opener, futureButton, button()] })))).toEqual(["button-1"]);
+      expect(
+        shownIds(resolve(input({ creatives: [opener, futureButton, futureOpensAs, button()] })))
+      ).toEqual(["button-1"]);
     });
   });
 

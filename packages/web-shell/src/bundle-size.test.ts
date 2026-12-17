@@ -61,8 +61,9 @@ import { buildWebShellFile } from "@/tests/build";
  * Raised to 33,300 by the setup signals (ENG-7017, 33,208 B gz, to the next 100): `formbricks_setup_failed`
  * with its reason, and a late `formbricks_setup_successful` subscriber called at once (~170 B together).
  *
- * Raised to 33,400 by Pop-ups' skip rule (ADR 0107, 33,311 B gz, to the next 100): `resolve` and `render`
- * skip a creative whose type or Destination kind they don't know instead of drawing it as another (~25 B).
+ * Raised to 33,400 by Pop-ups' skip rule (ADR 0107, 33,319 B gz, to the next 100): `resolve` skips a
+ * creative whose type, Destination kind or way of opening a survey it doesn't know instead of drawing it as
+ * another (~30 B).
  * Pop-ups may take this file to at most 38,800 over their whole project; their drawing code arrives with
  * the shell that shows them.
  */

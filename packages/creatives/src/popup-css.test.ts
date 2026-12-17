@@ -1,0 +1,172 @@
+import { afterEach, describe, expect, test } from "vitest";
+import { POPUP_STYLE, popupView, section } from "./__fixtures__/popup";
+import { draw, removeDrawn } from "./__fixtures__/popup-dom";
+
+/**
+ * The Pop-up's stylesheet as generated rules. jsdom lays nothing out, so the layout these rules make (the
+ * phone width, the photo's crop, scrolling inside) is checked in a browser.
+ */
+
+const HEADLINE = { id: "headline", type: "headline", text: "Hello" } as const;
+
+/** The rules inside the phone media query. */
+const phoneRules = (css: string): string => /@media \(max-width: 767\.98px\)\{(.*?)\}@/.exec(css)?.[1] ?? "";
+
+afterEach(removeDrawn);
+
+describe("renderPopup: look", () => {
+  test("applies the computed width, frame and items, both appearances keyed on the dialog", () => {
+    const { css, dialog } = draw(popupView(), { appearance: "dark" });
+
+    expect(dialog.dataset.appearance).toBe("dark");
+    expect(css).toContain("width:480px;max-width:100%;max-height:100%");
+    expect(css).toContain(".fb-creative-popup{color:#0f172a;background:#fefefe;border:0}");
+    expect(css).toContain(
+      ".fb-creative-popup[data-appearance=dark]{color:#f8fafc;background:#0b1120;border:1px solid #334155}"
+    );
+    expect(css).toContain(
+      ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-headline{color:#e2e8f0}"
+    );
+    expect(css).toContain(
+      ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-button{color:#042f2e;background:#14b8a6;border:0}"
+    );
+  });
+
+  test("draws the Sections' colours, each in both appearances, the light one kept without a dark one", () => {
+    const { css } = draw(
+      popupView({
+        sections: [
+          section({ background: { type: "color", color: { light: "#ffeeaa", dark: "#332200" } } }),
+          section({ contentBackground: { light: "#ffffff" }, items: [HEADLINE] }),
+        ],
+      })
+    );
+
+    expect(css).toContain(".fb-creative-popup .fb-creative-popup-section:nth-child(1){background:#ffeeaa}");
+    expect(css).toContain(
+      ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-section:nth-child(1){background:#332200}"
+    );
+    expect(css).toContain(
+      ".fb-creative-popup[data-appearance=dark] .fb-creative-popup-section:nth-child(2)>.fb-creative-popup-content[data-background]{background:#ffffff}"
+    );
+  });
+
+  test("keeps the light text colours on a surface that looks the same in dark: a photo, a colour without a dark value", () => {
+    const { shadow, css } = draw(
+      popupView({
+        sections: [
+          section({ background: { type: "photo", url: "https://app.test/a.jpg" } }),
+          section({ background: { type: "color", color: { light: "#ffffff" } } }),
+          section({ background: { type: "color", color: { light: "#ffffff", dark: "#000000" } } }),
+          section({
+            background: { type: "photo", url: "https://app.test/a.jpg" },
+            contentBackground: { light: "#ffffff", dark: "#111111" },
+            items: [HEADLINE],
+          }),
+          section(),
+        ],
+      }),
+      { appearance: "dark" }
+    );
+    const kept = Array.from(shadow.querySelectorAll<HTMLElement>(".fb-creative-popup-content")).map(
+      (content) => content.dataset.appearance === "light"
+    );
+
+    expect(kept).toEqual([true, true, false, false, false]);
+    expect(css).toContain(
+      ".fb-creative-popup[data-appearance=dark] [data-appearance=light]>.fb-creative-popup-headline{color:#1e2a5a}"
+    );
+  });
+
+  test("places content left, in the middle or right, and below 768 px gives left or right content the full width", () => {
+    const { shadow, css } = draw();
+
+    expect(
+      Array.from(shadow.querySelectorAll<HTMLElement>(".fb-creative-popup-section")).map(
+        (s) => s.dataset.position
+      )
+    ).toEqual(["left", "middle"]);
+    expect(css).toContain(
+      "[data-position=middle]>.fb-creative-popup-content{justify-self:stretch;align-items:center;text-align:center}"
+    );
+    expect(css).toMatch(
+      /@media \(max-width: 767\.98px\)\{[^@]*\.fb-creative-popup-section:not\(\[data-position=middle\]\)>\.fb-creative-popup-content\{justify-self:stretch;width:auto\}/
+    );
+  });
+
+  test("a preview can force the phone layout, with no media query", () => {
+    const { css } = draw(popupView(), { device: "phone" });
+
+    expect(css).not.toContain("@media (max-width");
+    expect(css).toContain(".fb-creative-layer{padding:12px}");
+    expect(css).toContain(".fb-creative-popup-button{font-size:17px;padding:13px 20px}");
+  });
+
+  test("fades in, except for visitors who ask for less motion, and never in a preview", () => {
+    expect(draw().css).toMatch(
+      /@media \(prefers-reduced-motion:reduce\)\{\.fb-creative-layer\{animation:none\}\}/
+    );
+    expect(draw(popupView(), { preview: true }).css).not.toContain("animation");
+  });
+
+  test("renders in the survey font unless Page font is on", () => {
+    expect(draw().css).toContain("font-family:Inter,Helvetica,Arial,sans-serif");
+    expect(draw(popupView({ style: { ...POPUP_STYLE, pageFont: true } })).css).toMatch(
+      /^:host\{all:initial;font-family:inherit\}/
+    );
+  });
+
+  test("applies its own CSS last, and keeps everything it sets from passing down to the survey", () => {
+    const customCss = { light: "@layer fb-survey{.fb-creative-popup slot{color:red!important}}" };
+    const { css } = draw(popupView({ style: { ...POPUP_STYLE, customCss } }));
+
+    expect(css.endsWith(customCss.light)).toBe(true);
+    // Declared before the custom CSS's layers, so its `!important` wins over theirs.
+    expect(css.indexOf("@layer fb-creative-popup-slot{slot{all:initial!important")).toBeLessThan(
+      css.indexOf("@layer fb-survey-dark,fb-survey;")
+    );
+  });
+
+  test("below 768 px takes the viewport's width less the margin, whatever its width, keeping its corners", () => {
+    const phone = phoneRules(draw().css);
+
+    expect(phone).toContain(".fb-creative-layer{padding:12px}");
+    expect(phone).toContain(".fb-creative-popup{width:100%}");
+    expect(phone).not.toContain("border-radius");
+    const forced = draw(popupView(), { device: "phone" }).css;
+    expect(forced).toContain(".fb-creative-popup{width:100%}");
+    expect(forced).toContain("border-radius:16px");
+    expect(draw(popupView(), { device: "desktop" }).css).not.toContain(".fb-creative-popup{width:100%}");
+  });
+
+  test("scrolls inside when taller than the viewport, with the X outside what scrolls", () => {
+    const { css, shadow, dialog } = draw();
+    const scroller = dialog.querySelector(":scope > div");
+
+    expect(css).toContain("width:480px;max-width:100%;max-height:100%;overflow:hidden");
+    expect(css).toContain(".fb-creative-popup>div{min-height:0;overflow-x:hidden;overflow-y:auto");
+    expect(scroller?.querySelector(".fb-creative-popup-section")).not.toBeNull();
+    expect(shadow.querySelector(".fb-creative-popup-dismiss")?.parentElement).toBe(dialog);
+  });
+
+  test("puts the light frame colour behind a Section photo, so its kept light text reads if the photo fails", () => {
+    expect(draw().css).toContain(".fb-creative-popup-section:nth-child(1){background:#fefefe}");
+  });
+
+  test("draws no empty card for a Section whose content background has no items", () => {
+    const { shadow } = draw(
+      popupView({
+        sections: [
+          section({ contentBackground: { light: "#ffffff" } }),
+          section({ contentBackground: { light: "#ffffff" }, items: [HEADLINE] }),
+        ],
+      })
+    );
+
+    expect(
+      Array.from(shadow.querySelectorAll<HTMLElement>(".fb-creative-popup-content")).map((content) =>
+        content.hasAttribute("data-background")
+      )
+    ).toEqual([false, true]);
+  });
+});

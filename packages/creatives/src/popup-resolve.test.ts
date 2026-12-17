@@ -150,6 +150,18 @@ describe("getPopupView", () => {
 
       expect(getPopupView(payload)).toBeNull();
     });
+
+    test("a survey Destination that opens in a way it doesn't know", () => {
+      const payload = withHeaderItem(BUTTON);
+      payload.survey = null;
+      payload.destination = {
+        type: "survey",
+        surveyId: "survey-1",
+        opensAs: "sidePanel",
+      } as unknown as TPopupPayload["destination"];
+
+      expect(getPopupView(payload)).toBeNull();
+    });
   });
 });
 

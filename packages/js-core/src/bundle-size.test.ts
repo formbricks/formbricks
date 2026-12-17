@@ -37,14 +37,15 @@ import { build } from "vite";
  * changed, the user state's 60 s expiry tick is kept in memory and written on `pagehide`, and logout
  * forces its write (~81 B).
  * Unchanged by Pop-ups (ADR 0107; ~21.75 KB): the old script gains only the rule that skips a creative
- * whose type or Destination kind it doesn't know (~35 B), never the Pop-up's drawing code (checked below).
+ * whose type, Destination kind or way of opening a survey it doesn't know (~35 B), never the Pop-up's
+ * drawing code (checked below).
  */
 const JS_CORE_MAX_GZIP_BYTES = 21_750;
 
 /**
  * The creatives renderer on its own: `resolve`, `render` and their helpers (about 6 KB gz).
  * Raised from 6 000 for the ENG-3926 evaluator it shares with surveys (~0.3 KB; ~6.15 KB).
- * Raised from 6 250 for Pop-ups (~9.77 KB; at most 10 250 for the project): `renderPopup` with its
+ * Raised from 6 250 for Pop-ups (~9.8 KB; at most 10 250 for the project): `renderPopup` with its
  * stylesheet, focus handling and survey slot, `resolvePopups` and `loadPopupImages` (~3.5 KB). Only the web
  * shell and the editor preview carry them.
  */

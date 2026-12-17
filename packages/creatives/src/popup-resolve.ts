@@ -13,6 +13,7 @@ import type {
   TPopupItemPayload,
   TPopupItemView,
   TPopupPayload,
+  TPopupSectionBackground,
   TPopupSectionView,
   TPopupView,
 } from "./types";
@@ -26,8 +27,18 @@ import type {
  */
 
 /** The Section backgrounds and content item types this script draws. Anything else skips the Pop-up. */
-const SECTION_BACKGROUNDS: readonly string[] = ["none", "color", "photo"];
-const ITEM_TYPES: readonly string[] = ["image", "headline", "text", "survey", "button"];
+const SECTION_BACKGROUNDS: readonly string[] = [
+  "none",
+  "color",
+  "photo",
+] satisfies TPopupSectionBackground["type"][];
+const ITEM_TYPES: readonly string[] = [
+  "image",
+  "headline",
+  "text",
+  "survey",
+  "button",
+] satisfies TPopupItemPayload["type"][];
 
 export interface TResolvePopupsInput {
   /** The Targeting list's `data.popups`, newest first. */
@@ -58,8 +69,14 @@ const getPopupSurveyId = ({ survey, destination }: TPopupPayload): string | null
  * language, text by text. Used on its own when a creative opens the Pop-up, which skips its show rules.
  */
 export const getPopupView = (popup: TPopupPayload, visitor?: TVisitorLanguage): TPopupView | null => {
-  const destination = popup.destination as { type: string } | null;
-  if (destination && destination.type !== "link" && destination.type !== "survey") return null;
+  const destination = popup.destination as { type: string; opensAs?: string } | null;
+  if (
+    destination &&
+    destination.type !== "link" &&
+    (destination.type !== "survey" || (destination.opensAs !== "popup" && destination.opensAs !== "newTab"))
+  ) {
+    return null;
+  }
 
   const chosen = chooseLanguage(popup.languageMatch, popup.autoSelectLanguage, visitor, "fallback");
   const fallback = popup.defaultLanguage;
@@ -83,8 +100,11 @@ export const getPopupView = (popup: TPopupPayload, visitor?: TVisitorLanguage): 
         return { id: item.id, type: "text", runs: pickRuns(item.text) };
       case "button":
         return { id: item.id, type: "button", label: pick(item.label) };
-      default:
+      case "survey":
         return { id: item.id, type: "survey" };
+      default:
+        // Unreachable: a Pop-up with an item type this script doesn't know is skipped before.
+        return item;
     }
   };
 
