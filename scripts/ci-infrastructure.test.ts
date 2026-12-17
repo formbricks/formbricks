@@ -34,7 +34,8 @@ fi`
       env: { ...env, GITHUB_ACTION_PATH: join(repository, ".github/actions/stage-ci-network") },
       encoding: "utf8",
     });
-    expect(staged.status, staged.stderr).toBe(0);
+    // Setup, not the behaviour under test: a staging failure stops the test like a missing step does.
+    if (staged.status !== 0) throw new Error(`Staging the CI network helper failed:\n${staged.stderr}`);
   }
   // An older PR head need not contain either helper: the workflow uses its own staged revision.
   const result = spawnSync("bash", ["-c", build.run], { cwd: directory, env, encoding: "utf8" });
@@ -168,22 +169,28 @@ const waitForLocks = (dpkg: string, seconds = 3) => [
 ];
 
 test.each([
-  ["waits for apt's lock-frontend to be released", "lock-frontend", 1, 0],
-  ["waits for the lock a dpkg left running by a stopped apt-get still holds", "lock", 1, 0],
-  ["fails when a dpkg lock is still held at the deadline", "lock", 30, 1],
+  ["waits for apt's lock-frontend to be released", "lock-frontend"],
+  ["waits for the lock a dpkg left running by a stopped apt-get still holds", "lock"],
 ])(
   "ci_wait_for_dpkg_lock %s",
-  async (_name, lockName, holdSeconds, expectedStatus) => {
+  async (_name, lockName) => {
     const { env, dpkg } = lockWaitFixture();
-    await holdLock(join(dpkg, lockName), holdSeconds);
+    await holdLock(join(dpkg, lockName), 1);
     const started = Date.now();
     const result = spawnSync("bash", waitForLocks(dpkg), { cwd: repository, env, encoding: "utf8" });
-    expect(result.status, result.stderr).toBe(expectedStatus);
-    if (expectedStatus === 0) expect(Date.now() - started).toBeGreaterThanOrEqual(500);
-    else expect(result.stderr).toContain("were still held after 3s");
+    expect(result.status, result.stderr).toBe(0);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(500);
   },
   15_000
 );
+
+test("ci_wait_for_dpkg_lock fails when a dpkg lock is still held at the deadline", async () => {
+  const { env, dpkg } = lockWaitFixture();
+  await holdLock(join(dpkg, "lock"), 30);
+  const result = spawnSync("bash", waitForLocks(dpkg), { cwd: repository, env, encoding: "utf8" });
+  expect(result.status, result.stderr).toBe(1);
+  expect(result.stderr).toContain("were still held after 3s");
+}, 15_000);
 
 test("ci_wait_for_dpkg_lock keeps lock-frontend while it waits for lock, so no apt-get slips in between", async () => {
   const { env, dpkg } = lockWaitFixture();

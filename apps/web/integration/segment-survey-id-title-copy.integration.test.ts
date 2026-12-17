@@ -410,9 +410,10 @@ describe("concurrent first saves of an app survey", () => {
     const results = await Promise.allSettled(Array.from({ length: 4 }, () => switchToApp(survey, true)));
 
     expect(results.some(({ status }) => status === "fulfilled")).toBe(true);
-    for (const result of results) {
-      if (result.status === "rejected") expect(result.reason).toBeInstanceOf(SurveySegmentChangedError);
-    }
+    const refusals = results.filter(
+      (result): result is PromiseRejectedResult => result.status === "rejected"
+    );
+    for (const { reason } of refusals) expect(reason).toBeInstanceOf(SurveySegmentChangedError);
     await expectOwnPrivateSegment(survey);
     expect(await prisma.segment.count({ where: { title: survey } })).toBe(1);
   });
