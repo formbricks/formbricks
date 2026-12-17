@@ -223,6 +223,8 @@
       "revoke": "Revocar",
       "revoke_access_label": "Revocar el acceso de {clientName}",
       "revoke_confirmation": "¿Quieres revocar el acceso de este cliente MCP a tu cuenta de Formbricks?",
+      "shared_grant_description": "Todos los dispositivos y cuentas en los que usas {clientName} comparten una única autorización. Lo que elijas aquí la sustituirá para todos ellos y, si la revocas, todos se desconectarán.",
+      "shared_grant_title": "{clientName} ya tiene acceso",
       "unknown_client": "Cliente desconocido"
     },
     "password_compromised": "Esta contraseña ha aparecido en una filtración de datos. Elige otra.",

@@ -1,6 +1,6 @@
 # MCP clients may identify by an allowlisted metadata document
 
-The MCP authorization server accepts a Client ID Metadata Document (CIMD) as a `client_id`, but fetches only URLs on an exact allowlist, and refuses a document whose redirect URIs are on another origin. Dynamic Client Registration stays unchanged.
+The MCP authorization server accepts a Client ID Metadata Document (CIMD) as a `client_id`, but fetches only URLs on an exact allowlist, and refuses a document whose `https` redirect URIs are on another origin (loopback and private-use-scheme redirects, which local and native clients use, are exempt). Dynamic Client Registration stays unchanged.
 
 ## Considered Options
 
@@ -13,5 +13,7 @@ The MCP authorization server accepts a Client ID Metadata Document (CIMD) as a `
 ## Consequences
 
 - Claude, Claude Code, ChatGPT and VS Code connect without registering. A self-hoster adds another vendor with `MCP_CIMD_ALLOWED_CLIENT_IDS`.
+- Every installation of a CIMD client shares its `client_id`, so one user's installations share one grant: one entry on Authorized apps, edited and revoked together. The CIMD draft scopes a remembered authorization to the client_id and resource (draft-03 §10.12), and OAuth apps elsewhere work the same way. Self-registering (DCR) clients keep one grant per registration. The consent screen says when a CIMD client already has a grant.
+- A listed document is reused for at least 5 minutes whatever its `Cache-Control`, so anonymous requests naming it cannot spend the plugin's fetch budget (vscode.dev sends `no-store`).
 - A CIMD client has no owner, so the existing 7-day cleanup removes it when nobody consented; it is fetched again on the next authorization. No migration.
 - ENG-8047 (organization-approved apps) replaces the allowlist with a policy an organization admin owns.

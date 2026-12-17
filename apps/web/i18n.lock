@@ -195,6 +195,8 @@ checksums:
     auth/oauth/revoke: be57685a85b6dfeaeb6eab4e9560b520
     auth/oauth/revoke_access_label: 358af842d00f6e7a7da593a4c2a11e03
     auth/oauth/revoke_confirmation: d6996b85bf61746181aaf5cf34ea185e
+    auth/oauth/shared_grant_description: 531778a814019580bdbead5790d9a021
+    auth/oauth/shared_grant_title: 7c9a25c162793cc53a61d7118b9c5251
     auth/oauth/unknown_client: 561bc5afdb90606fbc1ed97f20698ead
     auth/password_compromised: d4ab0f66aaed039f956c2515328ed1c9
     auth/saml_connection_error: 03c69c534e7eaafcb2c22b7daf9f3efc

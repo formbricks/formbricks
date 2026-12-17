@@ -223,6 +223,8 @@
       "revoke": "Visszavonás",
       "revoke_access_label": "{clientName} hozzáférésének visszavonása",
       "revoke_confirmation": "Visszavonja ennek az MCP-kliensnek az Ön Formbricks-fiókjához való hozzáférését?",
+      "shared_grant_description": "Minden olyan eszköz és fiók, amelyen Ön a(z) {clientName} alkalmazást használja, egyetlen közös hozzáférési engedélyhez tartozik. Az itt megadott beállítások mindegyikük esetében felváltják a jelenlegi engedélyt, az engedély visszavonása pedig mindegyikük kapcsolatát megszünteti.",
+      "shared_grant_title": "A(z) {clientName} már rendelkezik hozzáféréssel",
       "unknown_client": "Ismeretlen ügyfél"
     },
     "password_compromised": "Ez a jelszó megjelent egy adatlopási incidensnél. Válasszon egy másikat.",

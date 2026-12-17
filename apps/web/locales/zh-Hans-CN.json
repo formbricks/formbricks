@@ -223,6 +223,8 @@
       "revoke": "撤销",
       "revoke_access_label": "撤销 {clientName} 的访问权限",
       "revoke_confirmation": "要撤销此 MCP 客户端对你的 Formbricks 账户的访问权限吗？",
+      "shared_grant_description": "你使用 {clientName} 的所有设备和账号共用同一份授权。你在这里的选择会替换所有设备和账号的现有授权，撤销授权则会断开它们的所有连接。",
+      "shared_grant_title": "{clientName} 已获得访问权限",
       "unknown_client": "未知客户端"
     },
     "password_compromised": "该密码曾出现在数据泄露事件中，请选择其他密码。",

@@ -21,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/ale
 import { Logo } from "@/modules/ui/components/logo";
 import { OAuthConsentForm } from "./components/OAuthConsentForm";
 import { getConsentIdentityAccess } from "./lib/identity-access";
+import { isSharedGrantReconnect } from "./lib/shared-grant";
 
 type TSearchParams = Record<string, string | string[] | undefined>;
 
@@ -198,6 +199,13 @@ const Page = async ({ searchParams }: Readonly<{ searchParams: Promise<TSearchPa
           <Alert variant="warning" className="mt-6" alertRole="status">
             <AlertTitle>{t("auth.oauth.localhost_redirect_warning")}</AlertTitle>
             <AlertDescription>{t("auth.oauth.localhost_redirect_warning_description")}</AlertDescription>
+          </Alert>
+        )}
+
+        {isSharedGrantReconnect(clientId, existingGrant !== null) && (
+          <Alert variant="info" className="mt-6" alertRole="status">
+            <AlertTitle>{t("auth.oauth.shared_grant_title", { clientName })}</AlertTitle>
+            <AlertDescription>{t("auth.oauth.shared_grant_description", { clientName })}</AlertDescription>
           </Alert>
         )}
 
