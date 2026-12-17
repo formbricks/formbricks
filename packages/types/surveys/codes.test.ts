@@ -16,6 +16,11 @@ describe("textStart", () => {
     expect(textStart("How satisfied were you with the following?")).toBe("How satisfied were you w…");
   });
 
+  test("keeps a lone < as text: a tag ends at the next <, not the next >", () => {
+    // The previous matcher (`<[^>]*>`) read "< b <i>" as one tag and lost "< b".
+    expect(textStart("a < b <i>c</i>")).toBe("a < b c");
+  });
+
   test("stays fast on a run of unclosed tags", () => {
     const started = performance.now();
     expect(textStart(`${"<".repeat(50_000)}x`)).toBe("<<<<<<<<<<<<<<<<<<<<<<<<…");
