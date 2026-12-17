@@ -64,6 +64,21 @@ interface TAttachmentExportScope {
   requestedById: string;
 }
 
+export const getActiveAttachmentExport = async ({
+  surveyId,
+  workspaceId,
+  requestedById,
+}: TAttachmentExportScope): Promise<TAttachmentExportRow | null> =>
+  prisma.attachmentExport.findFirst({
+    where: {
+      surveyId,
+      workspaceId,
+      requestedById,
+      status: { in: [...ATTACHMENT_EXPORT_ACTIVE_STATUSES] },
+    },
+    select: attachmentExportSelect,
+  });
+
 /**
  * Creates a queued export, or returns the requester's export for this survey that is already queued or
  * running. The migration's partial unique index on (surveyId, requestedById) over active rows is what
@@ -99,15 +114,7 @@ export const createAttachmentExport = async ({
     return { row, created: true };
   } catch (error) {
     if (isPrismaKnownRequestError(error, PrismaErrorType.UniqueConstraintViolation)) {
-      const active = await prisma.attachmentExport.findFirst({
-        where: {
-          surveyId,
-          workspaceId,
-          requestedById,
-          status: { in: [...ATTACHMENT_EXPORT_ACTIVE_STATUSES] },
-        },
-        select: attachmentExportSelect,
-      });
+      const active = await getActiveAttachmentExport({ surveyId, workspaceId, requestedById });
       // Gone between the failed insert and this read only if it finished in that instant; the caller's
       // retry then creates a fresh one.
       if (active) return { row: active, created: false };

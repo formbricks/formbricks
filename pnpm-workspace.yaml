@@ -42,7 +42,7 @@ catalog:
   # Note: the workspace root declares `vite` alongside `vitest`. Without it, the root's vitest
   # (and packages/types' vitest) resolved their vite peer to the newest 8.x instead of this
   # catalog's 7.3.5.
-  vite: 7.3.7
+  vite: 7.3.8
   vitest: 4.1.12
   "@vitest/coverage-v8": 4.1.12
   vite-plugin-dts: 4.5.4

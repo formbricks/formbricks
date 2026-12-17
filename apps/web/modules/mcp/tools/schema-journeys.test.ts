@@ -150,8 +150,9 @@ describe("Mark as low quality discoverability (ENG-6933)", () => {
 describe("validation rule discoverability (ENG-7264)", () => {
   test("the blocks description lists every element type's rule types from the shared map", () => {
     const description = surveyAndFeedbackSchemas.ZMcpCreateSurveyInput.shape.blocks.description ?? "";
-    for (const [elementType, rules] of Object.entries(APPLICABLE_RULES)) {
-      if (rules.length > 0) expect(description).toContain(`${elementType}: ${rules.join(", ")}`);
+    const applicable = Object.entries(APPLICABLE_RULES).filter(([, rules]) => rules.length > 0);
+    for (const [elementType, rules] of applicable) {
+      expect(description).toContain(`${elementType}: ${rules.join(", ")}`);
     }
     expect(description).toContain("ranking: minRanked, maxRanked, rankAll");
   });
