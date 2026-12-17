@@ -88,6 +88,8 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * Raised to 36,900 by the third Pop-up QA round (36,774 B gz, same margin, to the next 100), still within
  * the project's 38,800: the focus goes back to the pressed Feedback button or Banner when the survey it
  * opened closes (~90 B).
+ * The final-answer rule for the 60 s recovery check (ENG-8122) fits within it (36,805 B gz): a saved-data
+ * refresh answered with a 4xx other than 408 and 429 is not retried every minute (~20 B).
  */
 const WEB_SHELL_MAX_GZIP_BYTES = 36_900;
 

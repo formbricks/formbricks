@@ -17,13 +17,14 @@ const budget = vi.hoisted(() => {
   return {
     spent,
     total: () => [...spent.values()].reduce((sum, units) => sum + units, 0),
-    reserve: async (_config: unknown, identifier: string) => {
+    reserve: (_config: unknown, identifier: string) => {
       spent.set(identifier, (spent.get(identifier) ?? 0) + 1);
-      return { identifier };
+      return Promise.resolve({ identifier });
     },
-    settle: async (reservation: { identifier: string } | undefined, successful: number) => {
-      if (!reservation || successful !== 0) return;
+    settle: (reservation: { identifier: string } | undefined, successful: number) => {
+      if (!reservation || successful !== 0) return Promise.resolve();
       spent.set(reservation.identifier, (spent.get(reservation.identifier) ?? 0) - 1);
+      return Promise.resolve();
     },
   };
 });

@@ -28,36 +28,29 @@ vi.mock("./better-auth-verification-autosignin", () => ({
 vi.mock("./oauth-grant-revocation", () => ({ revokeTokensBeyondConsentAfterHandler: vi.fn() }));
 vi.mock("./oauth-refresh-check", () => ({ requireOAuthConsentOnRefreshAfterHandler: vi.fn() }));
 
+const recordHooks = () => {
+  const calls: string[] = [];
+  const record = (name: string) => () => {
+    calls.push(name);
+    return Promise.resolve();
+  };
+  return { calls, record };
+};
+
 describe("runAfterAuthHooks", () => {
   test("records the failed-auth audit before the personal-email redirect handler (which throws)", async () => {
-    const calls: string[] = [];
-    vi.mocked(ssoRecoveryAfterHandler).mockImplementation(async () => {
-      calls.push("recovery");
-    });
-    vi.mocked(auditFailedAuthAfter).mockImplementation(async () => {
-      calls.push("audit");
-    });
-    vi.mocked(settleSignInBudgetAfterHandler).mockImplementation(async () => {
-      calls.push("sign-in-budget");
-    });
-    vi.mocked(auditTwoFactorFailureAfterHandler).mockImplementation(async () => {
-      calls.push("two-factor-failure-audit");
-    });
-    vi.mocked(repairStuckTwoFactorAfterHandler).mockImplementation(async () => {
-      calls.push("two-factor-sign-in-repair");
-    });
-    vi.mocked(verificationAutoSignInAfterHandler).mockImplementation(async () => {
-      calls.push("verification-auto-sign-in");
-    });
-    vi.mocked(requireOAuthConsentOnRefreshAfterHandler).mockImplementation(async () => {
-      calls.push("oauth-refresh-consent");
-    });
-    vi.mocked(revokeTokensBeyondConsentAfterHandler).mockImplementation(async () => {
-      calls.push("oauth-consent-narrowed");
-    });
-    vi.mocked(blockedSignupDomainRedirectAfterHandler).mockImplementation(async () => {
+    const { calls, record } = recordHooks();
+    vi.mocked(ssoRecoveryAfterHandler).mockImplementation(record("recovery"));
+    vi.mocked(auditFailedAuthAfter).mockImplementation(record("audit"));
+    vi.mocked(settleSignInBudgetAfterHandler).mockImplementation(record("sign-in-budget"));
+    vi.mocked(auditTwoFactorFailureAfterHandler).mockImplementation(record("two-factor-failure-audit"));
+    vi.mocked(repairStuckTwoFactorAfterHandler).mockImplementation(record("two-factor-sign-in-repair"));
+    vi.mocked(verificationAutoSignInAfterHandler).mockImplementation(record("verification-auto-sign-in"));
+    vi.mocked(requireOAuthConsentOnRefreshAfterHandler).mockImplementation(record("oauth-refresh-consent"));
+    vi.mocked(revokeTokensBeyondConsentAfterHandler).mockImplementation(record("oauth-consent-narrowed"));
+    vi.mocked(blockedSignupDomainRedirectAfterHandler).mockImplementation(() => {
       calls.push("redirect");
-      throw new Error("ctx.redirect"); // mirrors the real handler's ctx.redirect throw
+      return Promise.reject(new Error("ctx.redirect")); // mirrors the real handler's ctx.redirect throw
     });
 
     await expect(runAfterAuthHooks({} as never)).rejects.toThrow("ctx.redirect");
@@ -90,16 +83,10 @@ describe("runAfterAuthHooks", () => {
   // have to read the request's own error first. Its response is what the chain returns.
   test("rewrites an unverified sign-in last, after the audit and the budget have read the real code", async () => {
     vi.clearAllMocks();
-    const calls: string[] = [];
-    vi.mocked(auditFailedAuthAfter).mockImplementation(async () => {
-      calls.push("audit");
-    });
-    vi.mocked(settleSignInBudgetAfterHandler).mockImplementation(async () => {
-      calls.push("sign-in-budget");
-    });
-    vi.mocked(blockedSignupDomainRedirectAfterHandler).mockImplementation(async () => {
-      calls.push("redirect");
-    });
+    const { calls, record } = recordHooks();
+    vi.mocked(auditFailedAuthAfter).mockImplementation(record("audit"));
+    vi.mocked(settleSignInBudgetAfterHandler).mockImplementation(record("sign-in-budget"));
+    vi.mocked(blockedSignupDomainRedirectAfterHandler).mockImplementation(record("redirect"));
     const rewritten = new Response(null, { status: 401 });
     vi.mocked(maskUnverifiedSignInAfterHandler).mockImplementation(() => {
       calls.push("mask-unverified");
