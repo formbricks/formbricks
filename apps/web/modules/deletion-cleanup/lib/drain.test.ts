@@ -231,9 +231,9 @@ describe("drainDeletionCleanups", () => {
 
   test("hands the rest of its claim straight back once the Hub call budget is spent", async () => {
     queue(row("c1", "hubSurvey"), row("c2", "hubSurvey"), row("c3", "storageFiles"));
-    vi.mocked(deleteHubRecords).mockImplementation(async (_target, budget) => {
+    vi.mocked(deleteHubRecords).mockImplementation((_target, budget) => {
       budget.remaining = 0;
-      return { status: "budget", count: 100 };
+      return Promise.resolve({ status: "budget", count: 100 });
     });
 
     await expect(drainDeletionCleanups()).resolves.toEqual({ done: 0, again: 1, failed: 0 });
@@ -249,9 +249,9 @@ describe("drainDeletionCleanups", () => {
 
   test("hands the rest back, and claims no more, once its time is up", async () => {
     queue(row("c1", "storageSurveyFolder"), row("c2", "storageSurveyFolder"));
-    vi.mocked(deleteSurveyUploadFolder).mockImplementation(async () => {
+    vi.mocked(deleteSurveyUploadFolder).mockImplementation(() => {
       vi.advanceTimersByTime(DELETION_CLEANUP_RUN_BUDGET_MS);
-      return true;
+      return Promise.resolve(true);
     });
 
     await expect(drainDeletionCleanups()).resolves.toEqual({ done: 1, again: 0, failed: 0 });
@@ -316,12 +316,14 @@ describe("drainDeletionCleanups", () => {
 
     test("a reconcile that overruns the run's time still finishes the rows it settled; only the rest is handed back", async () => {
       queue(outcomeRow("c1", "r1"), outcomeRow("c2", "r2"), row("c3", "storageSurveyFolder"));
-      vi.mocked(reconcileResponseOutcomes).mockImplementation(async () => {
+      vi.mocked(reconcileResponseOutcomes).mockImplementation(() => {
         vi.advanceTimersByTime(DELETION_CLEANUP_RUN_BUDGET_MS);
-        return new Map([
-          ["c1", { status: "done" }],
-          ["c2", { status: "failed", error: "hubList:503" }],
-        ]);
+        return Promise.resolve(
+          new Map([
+            ["c1", { status: "done" }],
+            ["c2", { status: "failed", error: "hubList:503" }],
+          ])
+        );
       });
 
       await expect(drainDeletionCleanups()).resolves.toEqual({ done: 1, again: 0, failed: 1 });
@@ -348,9 +350,9 @@ describe("drainDeletionCleanups", () => {
         .mockResolvedValueOnce([row("c0", "hubSurvey")] as never)
         .mockResolvedValueOnce([outcomeRow("c1", "r1")] as never)
         .mockResolvedValue([] as never);
-      vi.mocked(deleteHubRecords).mockImplementation(async (_target, budget) => {
+      vi.mocked(deleteHubRecords).mockImplementation((_target, budget) => {
         budget.remaining = 0;
-        return { status: "budget", count: 100 };
+        return Promise.resolve({ status: "budget", count: 100 });
       });
 
       await drainDeletionCleanups();
@@ -456,9 +458,9 @@ describe("drainDeletionCleanups", () => {
         .mockResolvedValueOnce([row("c0", "hubSurvey")] as never)
         .mockResolvedValueOnce([tenantRow("c1", "dir-a")] as never)
         .mockResolvedValue([] as never);
-      vi.mocked(deleteHubRecords).mockImplementation(async (_target, budget) => {
+      vi.mocked(deleteHubRecords).mockImplementation((_target, budget) => {
         budget.remaining = 0;
-        return { status: "budget", count: 100 };
+        return Promise.resolve({ status: "budget", count: 100 });
       });
 
       await drainDeletionCleanups();
