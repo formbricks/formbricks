@@ -377,7 +377,7 @@ describe("a saved query's keys outside the top keys", () => {
     );
     expect(mockCache.set).toHaveBeenCalledWith(
       MEMBERS_KEY,
-      { members: {}, scannedAt: Date.now() },
+      { members: {}, scannedAt: Date.now(), failed: true },
       FAILED_SCAN_RETRY_MS
     );
     await resolveEmbeddedMemberKeys(scope, [member("rare plan")]);
