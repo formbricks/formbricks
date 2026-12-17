@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
 import { MultiSelect, type MultiSelectOption } from "@formbricks/survey-ui";
 import { type TResponseChoiceIds, type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
@@ -36,7 +36,6 @@ export function MultipleChoiceMultiElement({
   errorMessage,
 }: Readonly<MultipleChoiceMultiElementProps>) {
   const [startTime, setStartTime] = useState(() => performance.now());
-  const [otherValue, setOtherValue] = useState("");
   const isCurrent = element.id === currentElementId;
   const isRequired = element.required;
   const { t } = useTranslation();
@@ -102,12 +101,8 @@ export function MultipleChoiceMultiElement({
     () => resolveChoiceSelection(value, allOptions, otherOption?.id, collectedChoiceIds, true),
     [value, allOptions, otherOption?.id, collectedChoiceIds]
   );
-  useEffect(() => {
-    setOtherValue(selection.otherValue);
-  }, [selection.otherValue]);
 
   const handleOtherValueChange = (newOtherValue: string) => {
-    setOtherValue(newOtherValue);
     const regularIds = selection.selectedIds.filter((id) => id !== otherOption?.id);
     const regularOptions = regularIds.flatMap((id) => {
       const option = allOptions.find((candidate) => candidate.id === id);
@@ -145,11 +140,8 @@ export function MultipleChoiceMultiElement({
     });
 
     if (isOtherNowSelected) {
-      nextLabels.push(otherValue);
+      nextLabels.push(selection.otherValue);
       nextIds.push("other");
-    } else if (otherValue) {
-      // If other was deselected, clear any stale other value
-      setOtherValue("");
     }
 
     onChange({ [element.id]: nextLabels }, { [element.id]: choiceIdsForSelection(selection, nextIds) });
@@ -185,7 +177,7 @@ export function MultipleChoiceMultiElement({
             ? getLocalizedValue(element.otherOptionPlaceholder, languageCode)
             : undefined
         }
-        otherValue={otherValue}
+        otherValue={selection.otherValue}
         onOtherValueChange={handleOtherValueChange}
         exclusiveOptionIds={noneOption ? [noneOption.id] : []}
         imageUrl={element.imageUrl}
