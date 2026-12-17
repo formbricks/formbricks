@@ -52,11 +52,7 @@ jobs:
         ports:
           - 6379:6379
     steps:
-      # The egress audit only happens on GitHub-hosted runners. On Blacksmith the action logs "TLS is not
-      # enabled for this organization. Bravo agent installation skipped" and no agent runs, so outbound
-      # calls from this job are not audited there. It is audit-only (nothing is blocked), and fork PRs,
-      # which run on ubuntu-24.04, are still audited. Enabling StepSecurity's third-party runner support
-      # for the organization would close the gap.
+      # StepSecurity audits GitHub runners (including forks). It skips Blacksmith without third-party support.
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -191,11 +187,7 @@ jobs:
       - name: Build App (with Playwright browser install in parallel)
         timeout-minutes: 12
         env:
-          # Turborepo hashes its own process environment, not the `.env` file this value
-          # is otherwise written to. E2E_TESTING is in the web build's `build.env`
-          # (apps/web/turbo.json), so it has to be visible here — otherwise any shared or
-          # remote Turbo cache would happily replay the non-E2E build for this job. The
-          # page CSP no longer depends on it at build time: proxy.ts reads it per request.
+          # Set this in the process environment so Turbo hashes E2E_TESTING into the build cache key.
           E2E_TESTING: "1"
         run: |
           set -euo pipefail
@@ -208,11 +200,7 @@ jobs:
             echo "--- end playwright install output ---"
           }
 
-          # If `pnpm build` fails, `set -e` leaves the step before the reaping block at the
-          # bottom — stranding the installer and discarding its log, which is exactly the
-          # diagnostic this step exists to preserve. The trap reaps the child and emits the
-          # log on every exit path; the happy path clears PW_INSTALL_PID once it has done
-          # both itself, so this never runs twice.
+          # Reap the installer and show its log even when the build exits early.
           on_exit() {
             local status=$?
             if [[ -n "${PW_INSTALL_PID}" ]]; then
@@ -224,15 +212,7 @@ jobs:
           }
           trap on_exit EXIT
 
-          # Install Playwright browsers + OS deps concurrently with the Next.js build.
-          # Both are largely I/O-bound, so overlapping them shaves the browser-install
-          # time (~1-2 min) off the critical path.
-          #
-          # Chromium runs the full suite; Firefox also runs the SDK's strict-CSP journey.
-          # `ffmpeg` is a separate download required for failure videos. WebKit is not enabled.
-          #
-          # The shared installer bounds apt separately and falls back to another Ubuntu mirror.
-          # Keep the total 420s budget and print its log even when the build fails.
+          # Overlap browser installation and the build. Firefox covers strict CSP, ffmpeg records failures.
           (timeout --kill-after=10s 420 bash "$RUNNER_TEMP/formbricks-ci/install-playwright-ci.sh" chromium firefox ffmpeg \
             > /tmp/playwright-install.log 2>&1) &
           PW_INSTALL_PID=$!
@@ -240,9 +220,7 @@ jobs:
           pnpm build --filter=@formbricks/web...
 
           if [[ -n "${PW_INSTALL_PID}" ]]; then
-            # `wait` yields the background subshell's exit status. Capture it via `|| rc=$?`
-            # rather than a temp file: under `set -e` the subshell dies the moment the
-            # install fails, so anything appended after the install inside it never runs.
+            # Capture the installer status even under set -e.
             pw_rc=0
             wait "${PW_INSTALL_PID}" || pw_rc=$?
             PW_INSTALL_PID=""  # reaped — keep the EXIT trap from re-reporting it
@@ -261,12 +239,7 @@ jobs:
 
       - name: Apply Prisma Migrations
         run: |
-          # @formbricks/database is already built by the "Build App" step above,
-          # so run the migration runner directly instead of db:migrate:dev
-          # (which would rebuild + re-generate the package unnecessarily).
-          # db:migrate:ci was added in #8627; PR branches cut before it lack the
-          # script (this workflow runs from the base ref against the PR-head code),
-          # so fall back to db:migrate:dev, which every older branch already has.
+          # Use the already-built migration runner when present. Branches before #8627 need db:migrate:dev.
           if node -e "process.exit(require('./packages/database/package.json').scripts['db:migrate:ci'] ? 0 : 1)"; then
             pnpm --filter=@formbricks/database db:migrate:ci
           else
@@ -324,12 +297,28 @@ jobs:
             sleep 10
           done
 
-      # Billing exists only on Formbricks Cloud, and Cloud mode changes signup, workspace limits and banners
-      # for every other spec, so billing.spec.ts (the `chromium-cloud` project) gets a second server from
-      # the same build. IS_FORMBRICKS_CLOUD is read at runtime, so no second build. `next start` is run
-      # directly: Turbo's strict env mode would drop these variables, and Next's own .env loading does not
-      # override what is already set. POSTHOG_KEY is emptied so the billing A/B flags always resolve to
-      # control (`a-b_billing_plan-comparison-table`, `a-b_billing_shorten-trial-days`).
+      # Both variants use the same build. Start Next directly so Turbo does not drop runtime overrides.
+      - name: Run isolated webhook receiver test app
+        if: env.E2E_IS_FORK != 'true'
+        run: |
+          DATABASE_URL=$(node --env-file=.env --input-type=module -e '
+            import { withPlaywrightWorkerPool } from "./scripts/e2e-database-pool.ts";
+            const url = new URL(withPlaywrightWorkerPool(process.env.DATABASE_URL));
+            url.searchParams.set("application_name", "formbricks-e2e-webhook");
+            console.log(url.href);
+          ')
+          export DATABASE_URL
+          cd apps/web
+          # Only this loopback server and its private Valkey queue can deliver to Playwright.
+          # The default and billing servers retain private-address and redirect protection.
+          NODE_ENV=test BULLMQ_WORKER_ENABLED=1 DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS=1 \
+            REDIS_URL=redis://localhost:6379/1 WEBAPP_URL=http://127.0.0.1:3002 \
+            NEXTAUTH_URL=http://127.0.0.1:3002/api/auth BETTER_AUTH_URL=http://127.0.0.1:3002 \
+            pnpm exec next start --hostname 127.0.0.1 -p 3002 > ../../app-webhook.log 2>&1 &
+          curl --retry 30 --retry-connrefused --retry-delay 1 --max-time 10 -fsS http://127.0.0.1:3002/health
+        shell: bash
+
+      # Billing alone uses Cloud mode and its Stripe catalog. Keep feature flags on control.
       - name: Run Cloud App
         if: env.E2E_IS_FORK != 'true' && env.E2E_IS_DEPENDABOT != 'true'
         env:
@@ -372,6 +361,7 @@ jobs:
           PW_WORKERS: ${{ vars.E2E_WORKERS }}
           # billing.spec.ts creates a Stripe customer and reads back the Checkout Session it started.
           STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
+          PLAYWRIGHT_WEBHOOK_BASE_URL: http://127.0.0.1:3002
           PLAYWRIGHT_CLOUD_BASE_URL: http://localhost:3001
         run: |
           # Forks have neither license nor Stripe secrets. Use seeded users

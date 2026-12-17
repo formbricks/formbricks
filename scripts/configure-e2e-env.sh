@@ -13,12 +13,6 @@ echo "S3_ACCESS_KEY=devrustfs-service" >> .env
 echo "S3_SECRET_KEY=devrustfs-service123" >> .env
 echo "S3_FORCE_PATH_STYLE=1" >> .env
 
-# Both E2E servers share the jobs queue. A response webhook must reach Playwright's loopback receiver.
-if [ "${E2E_IS_FORK}" != "true" ]; then
-  echo "BULLMQ_WORKER_ENABLED=1" >> .env
-  echo "DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS=1" >> .env
-fi
-
 # The auth journeys (first-run, email-verification, password-reset and invite specs) run against the
 # Cloud settings: email verification and password reset on, their links read from MailHog on the
 # SMTP port .env.example already points at. The breached-password check is off so no test calls the

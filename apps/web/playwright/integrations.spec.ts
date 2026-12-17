@@ -84,7 +84,7 @@ test.describe("Integrations", () => {
     });
   });
 
-  test("delivers a signed webhook when a respondent finishes a survey", async ({ page, users }) => {
+  test("delivers a signed webhook when a respondent finishes a survey", async ({ page, users, baseURL }) => {
     const { workspaceId, surveyId, question } = await seedOpenTextSurvey(users, "What should we improve?");
     const key = randomBytes(32);
     const requests: { headers: IncomingHttpHeaders; body: string }[] = [];
@@ -116,7 +116,9 @@ test.describe("Integrations", () => {
       });
       const feedback = "Faster reporting";
       await test.step("a respondent submits the survey", async () => {
-        await page.goto(`/s/${surveyId}`);
+        // In CI, only this app has its worker and loopback delivery enabled.
+        const origin = process.env.PLAYWRIGHT_WEBHOOK_BASE_URL ?? baseURL;
+        await page.goto(new URL(`/s/${surveyId}`, origin).href);
         await answer(page, question, feedback);
         await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
       });

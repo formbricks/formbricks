@@ -8,13 +8,14 @@
  * whose default `max_connections` is 100:
  *
  * - the app server (`pnpm start`, port 3000) and the Cloud server (`next start`, port 3001);
+ * - the isolated webhook server (port 3002), capped like a Playwright worker;
  * - the AuthZed CI outbox worker;
  * - one Playwright worker per CPU, each seeding fixtures through Prisma.
  *
- * On the 8 vCPU runner that is 11 pools of 17, up to 187 connections. A worker only needs a few at once,
+ * On the 8 vCPU runner that is 12 pools of 17, up to 204 connections. A worker only needs a few at once,
  * but `Promise.all` seeding (39 surveys in js.spec.ts, four organizations in billing.spec.ts) grows its
  * pool to the cap and keeps it there, until a new worker's first query is refused with
- * "sorry, too many clients already". Capping each worker at 4 brings the peak to 3 × 17 + 8 × 4 = 83.
+ * "sorry, too many clients already". Capping the webhook server and workers at 4 brings the peak to 3 × 17 + 9 × 4 = 87.
  *
  * The cap holds for one worker per CPU up to 8 CPUs. A larger E2E_RUNNER or E2E_WORKERS, or another
  * process with a Prisma client in e2e.yml, needs this budget (and its test) revisited first.
@@ -36,7 +37,7 @@ export const PLAYWRIGHT_WORKER_POOL_TIMEOUT_SECONDS = 30;
 /** Shown in `pg_stat_activity`, so a connection count can be split by process. */
 export const PLAYWRIGHT_WORKER_APPLICATION_NAME = "formbricks-e2e-worker";
 
-/** The servers and the outbox worker the job starts, each with the default pool. */
+/** The main and Cloud servers and the outbox worker the job starts, each with the default pool. */
 const DEFAULT_POOL_PROCESSES = 3;
 
 /** `@formbricks/database`'s pool size when DATABASE_URL sets no `connection_limit`. */
@@ -44,7 +45,7 @@ const defaultPoolSize = (cpus: number): number => Math.max(2 * cpus + 1, 2);
 
 /** The most connections the E2E job's processes can hold at once. */
 export const e2eConnectionPeak = ({ cpus, workers }: { cpus: number; workers: number }): number =>
-  DEFAULT_POOL_PROCESSES * defaultPoolSize(cpus) + workers * PLAYWRIGHT_WORKER_CONNECTION_LIMIT;
+  DEFAULT_POOL_PROCESSES * defaultPoolSize(cpus) + (workers + 1) * PLAYWRIGHT_WORKER_CONNECTION_LIMIT;
 
 /**
  * DATABASE_URL for a Playwright process: `connection_limit` at most {@link PLAYWRIGHT_WORKER_CONNECTION_LIMIT}
