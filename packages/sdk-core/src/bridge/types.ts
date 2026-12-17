@@ -120,7 +120,8 @@ export interface TStartMessage {
   debug: boolean;
   /**
    * The browser's or device's preferred languages, most preferred first, as raw BCP-47 tags. Mobile
-   * shells put the app's own language first. Left out when there are none.
+   * shells put the app's own language first. Left out when there are none. The matcher tries only the
+   * first `MAX_BROWSER_LANGUAGE_CANDIDATES` (10) entries.
    */
   preferredLanguages?: string[];
 }
