@@ -70,7 +70,7 @@ describe("getDatasetChartFields (ENG-6893)", () => {
 
     const fields = await getDatasetChartFields(scope, { query: { dimensions: [PLAN, RARE] } });
 
-    expect(mockResolve).toHaveBeenCalledWith(scope, [RARE]);
+    expect(mockResolve).toHaveBeenCalledWith(scope, [RARE], { refreshOnMiss: true });
     expect(fields.embeddedFields).toEqual([
       { name: PLAN, key: "plan" },
       { name: RARE, key: "rare" },
