@@ -10,6 +10,7 @@ import {
   fromToolbarFilters,
   toToolbarFilters,
 } from "../lib/dashboard-toolbar-filters";
+import { useDashboardViewAs } from "./dashboard-view-as";
 import { useDashboardEmbeddedFields } from "./use-dashboard-embedded-fields";
 
 /**
@@ -30,6 +31,7 @@ export const useDashboardToolbarFilters = ({
   onFiltersChange: (filters: TDashboardFilterState[]) => void;
 }>) => {
   const { t } = useTranslation();
+  const viewAs = useDashboardViewAs();
   const fields = useDashboardEmbeddedFields({ dashboardId, datasetIds });
   const properties = useMemo(
     () =>
@@ -38,10 +40,11 @@ export const useDashboardToolbarFilters = ({
         embeddedFields: fields.embeddedFields,
         numericFields: fields.numericFields,
         dashboardId,
+        viewAs,
         filters,
         dateRange,
       }),
-    [t, fields.embeddedFields, fields.numericFields, dashboardId, filters, dateRange]
+    [t, fields.embeddedFields, fields.numericFields, dashboardId, viewAs, filters, dateRange]
   );
   const toolbarFilters = useMemo(() => toToolbarFilters(filters), [filters]);
   const labelOf = useMemo(() => {
