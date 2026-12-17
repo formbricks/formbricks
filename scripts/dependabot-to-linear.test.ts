@@ -341,7 +341,7 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations).toHaveLength(0);
   });
 
-  test("without the line's backport label no sub-ticket is created; the run fails and retries", async () => {
+  test("no line label: no sub-ticket, the run fails and retries", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005) },
       labels: [{ id: "x", team: { id: "another-team" } }],
@@ -355,7 +355,7 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(created(retry)[0].labelIds).toHaveLength(3);
   });
 
-  test("a deleted backport decides nothing: the alert gets a new one", async () => {
+  test("a deleted backport decides nothing", async () => {
     const deleted = backport({ title: hazelTitle(1005), parent: { id: "issue-1005" }, trashed: true });
     const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[deleted]] });
 
