@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TAuditEventInput } from "@/modules/ee/audit-logs/lib/handler";
+import { storedPopupHasItem } from "./popup";
 
 /**
  * The survey side of a creative's Destination (ENG-3868). A survey's **linked creatives** — the
@@ -142,8 +143,12 @@ export const toPausedCreativeAuditEvents = (
     newObject: { status: "paused" },
   });
 
-/** A change to a survey refused because linked creatives open it (409). */
-export type TLinkedCreativesBlockedChange = "delete" | "singleUse" | "pin";
+/**
+ * A change to a survey refused because linked creatives use it (409). `linkType` is turning an Intercept
+ * survey into a Link survey, refused only while a Pop-up shows it: a Pop-up holds Intercept surveys only,
+ * while a feedback button or banner opens a Link survey in a new tab.
+ */
+export type TLinkedCreativesBlockedChange = "delete" | "singleUse" | "pin" | "linkType";
 
 type TDestinationSettings = Readonly<{
   singleUse?: Readonly<{ enabled: boolean }> | null;
@@ -174,17 +179,63 @@ export const assertNoLinkedCreatives = async (
   if (creatives.length > 0) throw new SurveyLinkedCreativesError(change, creatives);
 };
 
+/**
+ * Whether a survey save turns an Intercept survey into a Link survey. A save that leaves `type` out keeps
+ * the stored one.
+ */
+export const isTurningIntoLinkSurvey = (
+  current: Readonly<{ type: string }>,
+  next: Readonly<{ type?: string | null }>
+): boolean => current.type === "app" && next.type === "link";
+
+/**
+ * The non-archived Pop-ups that show the survey in their Survey item, by name: the first
+ * `LINKED_CREATIVES_READ_LIMIT` Pop-ups linked to it. A Pop-up whose Button opens the survey links it too
+ * but doesn't show it, so the stored content tells them apart.
+ */
+export const findPopupsShowingSurvey = async (
+  client: TCreativeClient,
+  { surveyId, workspaceId }: TSurveyRef
+): Promise<TLinkedCreative[]> => {
+  const popups = await client.creative.findMany({
+    where: { surveyId, workspaceId, archivedAt: null, type: "popup" },
+    select: { id: true, name: true, content: true },
+    orderBy: BY_NAME,
+    take: LINKED_CREATIVES_READ_LIMIT,
+  });
+  return popups
+    .filter(({ content }) => storedPopupHasItem(content, "survey"))
+    .map(({ id, name }) => ({ id, name }));
+};
+
+/** Refuses turning the survey into a Link survey while a Pop-up shows it. */
+export const assertNoPopupsShowingSurvey = async (
+  client: TCreativeClient,
+  survey: TSurveyRef
+): Promise<void> => {
+  const popups = await findPopupsShowingSurvey(client, survey);
+  if (popups.length > 0) throw new SurveyLinkedCreativesError("linkType", popups);
+};
+
 const BLOCKED_CHANGE_LABELS: Readonly<Record<TLinkedCreativesBlockedChange, string>> = {
-  delete: "This survey can't be deleted",
-  singleUse: "Single-use links can't be turned on",
-  pin: "A PIN can't be set",
+  delete: "This survey can't be deleted while creatives open or show it",
+  singleUse: "Single-use links can't be turned on while creatives open this survey",
+  pin: "A PIN can't be set while creatives open this survey",
+  linkType: "This survey can't become a link survey while Pop-ups show it",
+};
+
+const BLOCKED_CHANGE_HINTS: Readonly<Record<TLinkedCreativesBlockedChange, string>> = {
+  delete: "Delete them first.",
+  singleUse: "Delete them first.",
+  pin: "Delete them first.",
+  linkType: "Pick another survey for them, or delete them, first.",
 };
 
 /**
  * Refuses a change to a survey that its linked creatives would not survive, naming them. A 409: the
- * request is fine, the survey's state isn't. The message tells the author to delete the creatives:
- * pausing or closing one keeps its link. Listed in `EXPECTED_ERROR_NAMES`, so server actions and the v1
- * API surface its message.
+ * request is fine, the survey's state isn't. The message tells the author to delete the creatives (or,
+ * for a Pop-up that shows it, to pick another survey): pausing or closing one keeps its link. Listed
+ * in `EXPECTED_ERROR_NAMES`, so server actions and the v1 API surface its message.
  */
 export class SurveyLinkedCreativesError extends Error {
   readonly statusCode = 409;
@@ -194,9 +245,7 @@ export class SurveyLinkedCreativesError extends Error {
     readonly creatives: readonly TLinkedCreative[]
   ) {
     const names = creatives.map(({ id, name }) => `"${name}" (${id})`).join(", ");
-    super(
-      `${BLOCKED_CHANGE_LABELS[blockedChange]} while creatives open this survey: ${names}. Delete them first.`
-    );
+    super(`${BLOCKED_CHANGE_LABELS[blockedChange]}: ${names}. ${BLOCKED_CHANGE_HINTS[blockedChange]}`);
     this.name = "SurveyLinkedCreativesError";
   }
 }

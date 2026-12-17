@@ -10,16 +10,25 @@ interface CreativeRowWarningsProps {
   warnings: CreativeWarningZodType[];
   /** Names of the Active creatives this one could overlap on the same page. */
   overlapNames: string[];
+  /** A Pop-up's overlaps are other Pop-ups that could match the same page, of which only the newest shows. */
+  isPopup?: boolean;
 }
 
 /** The warning icon on a list row that needs attention, with every reason in its tooltip. */
-export const CreativeRowWarnings = ({ warnings, overlapNames }: Readonly<CreativeRowWarningsProps>) => {
+export const CreativeRowWarnings = ({
+  warnings,
+  overlapNames,
+  isPopup = false,
+}: Readonly<CreativeRowWarningsProps>) => {
   const { t } = useTranslation();
   const toText = useCreativeWarningText();
   const lines = warnings.map(toText);
   if (overlapNames.length > 0) {
+    const names = overlapNames.map((name) => `"${name}"`).join(", ");
     lines.push(
-      t("workspace.creatives.warning_overlap", { names: overlapNames.map((name) => `"${name}"`).join(", ") })
+      isPopup
+        ? t("workspace.creatives.warning_popup_overlap", { names })
+        : t("workspace.creatives.warning_overlap", { names })
     );
   }
   if (lines.length === 0) return null;

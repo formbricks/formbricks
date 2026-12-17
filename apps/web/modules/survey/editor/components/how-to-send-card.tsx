@@ -8,6 +8,7 @@ import type { TShowConditions } from "@formbricks/types/show-conditions";
 import { TSurvey, TSurveyType } from "@formbricks/types/surveys/types";
 import { getDefaultEndingCard } from "@/app/lib/survey-builder";
 import { cn } from "@/lib/cn";
+import { joinCreativeNames } from "@/modules/ee/creatives/lib/survey-side";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
@@ -18,9 +19,21 @@ interface HowToSendCardProps {
   readonly localSurvey: TSurvey;
   readonly setLocalSurvey: (survey: TSurvey | ((TSurvey: TSurvey) => TSurvey)) => void;
   readonly appSetupCompleted: boolean;
+  /**
+   * The Pop-ups that show this survey. A Pop-up holds Intercept surveys only, so while one does the survey
+   * can't become a link survey (the save refuses it too, 409).
+   */
+  readonly popupsShowingSurvey?: readonly Readonly<{ name: string }>[];
 }
 
-export const HowToSendCard = ({ localSurvey, setLocalSurvey, appSetupCompleted }: HowToSendCardProps) => {
+const NO_POPUPS: readonly Readonly<{ name: string }>[] = [];
+
+export const HowToSendCard = ({
+  localSurvey,
+  setLocalSurvey,
+  appSetupCompleted,
+  popupsShowingSurvey = NO_POPUPS,
+}: HowToSendCardProps) => {
   const workspaceBasePath = `/workspaces/${localSurvey.workspaceId}`;
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
@@ -28,7 +41,10 @@ export const HowToSendCard = ({ localSurvey, setLocalSurvey, appSetupCompleted }
   // them back instead of losing them to a mis-click.
   const setAsideShowConditions = useRef<TShowConditions>(null);
 
+  const isLinkLocked = localSurvey.type === "app" && popupsShowingSurvey.length > 0;
+
   const setSurveyType = (type: TSurveyType) => {
+    if (type === "link" && isLinkLocked) return;
     const endingsTemp = localSurvey.endings;
     if (type === "link" && localSurvey.endings.length === 0) {
       endingsTemp.push(getDefaultEndingCard(localSurvey.languages, t));
@@ -83,6 +99,7 @@ export const HowToSendCard = ({ localSurvey, setLocalSurvey, appSetupCompleted }
       icon: LinkIcon,
       description: t("workspace.surveys.edit.link_survey_description"),
       comingSoon: false,
+      disabled: isLinkLocked,
       alert: false,
       hide: false,
     },
@@ -92,6 +109,7 @@ export const HowToSendCard = ({ localSurvey, setLocalSurvey, appSetupCompleted }
       icon: MonitorIcon,
       description: t("workspace.surveys.edit.app_survey_description"),
       comingSoon: false,
+      disabled: false,
       alert: !appSetupCompleted,
     },
   ];
@@ -118,6 +136,15 @@ export const HowToSendCard = ({ localSurvey, setLocalSurvey, appSetupCompleted }
             </AlertDescription>
           </Alert>
         )}
+        {isLinkLocked && (
+          <Alert variant="info" alertRole="status">
+            <AlertDescription>
+              {t("workspace.creatives.survey_side.link_type_locked", {
+                creatives: joinCreativeNames(popupsShowingSurvey),
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
         <RadioGroup
           defaultValue="app"
           value={localSurvey.type}
@@ -131,8 +158,10 @@ export const HowToSendCard = ({ localSurvey, setLocalSurvey, appSetupCompleted }
                 htmlFor={option.id}
                 className={cn(
                   "flex w-full items-center rounded-lg border bg-slate-50 p-4",
-                  option.comingSoon && "border-slate-200 bg-slate-50/50",
+                  (option.comingSoon || option.disabled) &&
+                    "cursor-not-allowed border-slate-200 bg-slate-50/50",
                   !option.comingSoon &&
+                    !option.disabled &&
                     (option.id === localSurvey.type
                       ? "cursor-pointer border-brand-dark bg-slate-50"
                       : "cursor-pointer bg-slate-50")
@@ -142,7 +171,7 @@ export const HowToSendCard = ({ localSurvey, setLocalSurvey, appSetupCompleted }
                   value={option.id}
                   id={option.id}
                   className="mx-5 disabled:border-slate-400 aria-checked:border-2 aria-checked:border-brand-dark"
-                  disabled={option.comingSoon}
+                  disabled={option.comingSoon || option.disabled}
                 />
                 <div className="inline-flex items-center">
                   <option.icon className="mr-4 size-8 text-slate-500" />
@@ -151,7 +180,7 @@ export const HowToSendCard = ({ localSurvey, setLocalSurvey, appSetupCompleted }
                       <p
                         className={cn(
                           "font-semibold",
-                          option.comingSoon ? "text-slate-500" : "text-slate-800"
+                          option.comingSoon || option.disabled ? "text-slate-500" : "text-slate-800"
                         )}>
                         {option.name}
                       </p>

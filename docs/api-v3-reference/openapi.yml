@@ -2730,7 +2730,7 @@ paths:
       description: |
         Deletes a survey by id. `x-api-key` or a Bearer token.
 
-        Refused with **409** (`survey_has_linked_creatives`) while non-archived creatives open the survey; `details.creatives` names them. Archived creatives don't block the delete: they are unlinked with it, and each unlink is audited as an update of that creative.
+        Refused with **409** (`survey_has_linked_creatives`) while non-archived creatives open or show the survey (a Pop-up shows the survey it holds); `details.creatives` names them. Archived creatives don't block the delete: they are unlinked with it, and each unlink is audited as an update of that creative.
       tags:
         - V3 Surveys
       parameters:
@@ -29895,7 +29895,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     V3SurveyHasLinkedCreatives:
-      description: 'Conflict — non-archived creatives open this survey (code `survey_has_linked_creatives`). `details.creatives` lists them. Delete them, then retry: pausing or closing a creative keeps it linked. Archived creatives never block: they are unlinked with the survey.'
+      description: 'Conflict — non-archived creatives open or show this survey (code `survey_has_linked_creatives`). `details.creatives` lists them. Delete them, then retry: pausing or closing a creative keeps it linked. Archived creatives never block: they are unlinked with the survey.'
       headers:
         X-Request-Id:
           required: true
@@ -29916,7 +29916,7 @@ components:
           example:
             title: Conflict
             status: 409
-            detail: Delete the creatives that open this survey before deleting it
+            detail: Delete the creatives that open or show this survey before deleting it
             code: survey_has_linked_creatives
             requestId: req_01j8z5
             details:

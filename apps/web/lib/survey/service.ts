@@ -101,7 +101,9 @@ import { isSurveyIdTitleHeldByOtherSegment } from "@/modules/ee/contacts/segment
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   assertNoLinkedCreatives,
+  assertNoPopupsShowingSurvey,
   getDestinationSettingTurnedOn,
+  isTurningIntoLinkSurvey,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -1514,6 +1516,12 @@ export const updateSurveyInternal = async (
     if (creativeBlockedChange) {
       await assertNoLinkedCreatives(prisma, linkedCreativesSurvey, creativeBlockedChange);
     }
+    // A Pop-up shows Intercept surveys only, so turning one it shows into a Link survey is refused (409)
+    // the same way, before the writes and again under the lock a creative write takes to link a survey.
+    const turnsIntoLinkSurvey = isTurningIntoLinkSurvey(currentSurvey, updatedSurvey);
+    if (turnsIntoLinkSurvey) {
+      await assertNoPopupsShowingSurvey(prisma, linkedCreativesSurvey);
+    }
 
     // ENG-1939/ENG-2115: validation may only be skipped for a draft-to-draft write, so BOTH sides of
     // the transition are gated. The lenient draft schema (ZSurveyDraft) does not validate elements at
@@ -1577,9 +1585,14 @@ export const updateSurveyInternal = async (
           );
         }
 
-        if (creativeBlockedChange) {
+        if (creativeBlockedChange || turnsIntoLinkSurvey) {
           await lockSurveyVisibility(tx, surveyId);
+        }
+        if (creativeBlockedChange) {
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);
+        }
+        if (turnsIntoLinkSurvey) {
+          await assertNoPopupsShowingSurvey(tx, linkedCreativesSurvey);
         }
 
         // ADR-0068: the new kit must still be available in the workspace when the write lands; this also

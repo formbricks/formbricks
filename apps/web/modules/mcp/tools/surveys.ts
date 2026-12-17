@@ -653,7 +653,7 @@ export function registerSurveyTools(server: McpServer): void {
     {
       title: "Delete survey (deprecated)",
       description:
-        "Deprecated: removed in Formbricks 7.0. Use archive_survey instead, which is reversible. Delete a Formbricks survey and all of its responses using the v3 Surveys API contract. The user is asked to confirm first; it cannot be undone. Refused with a 409 (code survey_has_linked_creatives, listing them in details.creatives) while non-archived creatives open the survey: delete those first (pausing or closing one keeps it linked).",
+        "Deprecated: removed in Formbricks 7.0. Use archive_survey instead, which is reversible. Delete a Formbricks survey and all of its responses using the v3 Surveys API contract. The user is asked to confirm first; it cannot be undone. Refused with a 409 (code survey_has_linked_creatives, listing them in details.creatives) while non-archived creatives open or show the survey: delete those first (pausing or closing one keeps it linked).",
       inputSchema: ZMcpDeleteSurveyInput,
       audit: { action: "deleted", targetType: "survey", targetIdArg: "surveyId" },
       annotations: {

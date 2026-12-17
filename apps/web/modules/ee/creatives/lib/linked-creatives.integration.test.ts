@@ -9,8 +9,10 @@ import {
   LINKED_CREATIVES_READ_LIMIT,
   PopupLinkedCreativesError,
   SurveyLinkedCreativesError,
+  assertNoPopupsShowingSurvey,
 } from "./linked-creatives";
 import { deleteCreative } from "./service";
+import { isAppSurveyBlockedFromPublishing } from "./survey-publish";
 
 /**
  * The survey side of a creative's Destination against a real PostgreSQL: the queries behind the
@@ -45,6 +47,35 @@ const createCreative = async (name: string, surveyId: string | null, archivedAt:
         surveyId,
         archivedAt,
         content: {},
+        styling: {},
+      },
+    })
+  ).id;
+
+/** A Pop-up linked to the survey: holding it in a Survey item, or opening it from its Button. */
+const createPopup = async (
+  name: string,
+  surveyId: string,
+  holds: "survey" | "button",
+  archivedAt: Date | null = null
+) =>
+  (
+    await prisma.creative.create({
+      data: {
+        name,
+        type: "popup",
+        status: "inProgress",
+        workspaceId,
+        surveyId,
+        archivedAt,
+        content: {
+          sections: [
+            {
+              id: "section",
+              items: [holds === "survey" ? { id: "item", type: "survey" } : { id: "item", type: "button" }],
+            },
+          ],
+        },
         styling: {},
       },
     })
@@ -87,6 +118,54 @@ describe("deleting a survey that creatives open", () => {
     expect(await surveyIdOf(archived)).toBeNull();
     expect(await surveyIdOf(elsewhere)).not.toBeNull();
     expect(onCreativesUnlinked).toHaveBeenCalledWith([{ id: archived, name: "Old tab" }], { organizationId });
+  });
+});
+
+describe("a survey a Pop-up shows", () => {
+  test("can't be deleted, the refusal naming the Pop-up", async () => {
+    const surveyId = await createSurvey();
+    const popup = await createPopup("Spring sale", surveyId, "survey");
+
+    const refusal = await deleteSurvey(surveyId).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(SurveyLinkedCreativesError);
+    expect((refusal as SurveyLinkedCreativesError).creatives).toEqual([{ id: popup, name: "Spring sale" }]);
+    expect(await prisma.survey.count({ where: { id: surveyId } })).toBe(1);
+  });
+
+  test("publishes without a trigger of its own", async () => {
+    const surveyId = await createSurvey();
+    await createPopup("Spring sale", surveyId, "survey");
+
+    expect(
+      await isAppSurveyBlockedFromPublishing({
+        surveyId,
+        workspaceId,
+        type: "app",
+        status: "inProgress",
+        triggers: [],
+      })
+    ).toBe(false);
+  });
+
+  test("can't become a link survey while a non-archived Pop-up shows it; a Button or an archived one don't count", async () => {
+    const surveyId = await createSurvey();
+    await createPopup("Newsletter", surveyId, "button");
+    await createPopup("Old sale", surveyId, "survey", new Date());
+    await createCreative("Feedback tab", surveyId);
+
+    await expect(assertNoPopupsShowingSurvey(prisma, { surveyId, workspaceId })).resolves.toBeUndefined();
+
+    const popup = await createPopup("Spring sale", surveyId, "survey");
+    const refusal = await assertNoPopupsShowingSurvey(prisma, { surveyId, workspaceId }).catch(
+      (error: unknown) => error
+    );
+
+    expect(refusal).toBeInstanceOf(SurveyLinkedCreativesError);
+    expect(refusal).toMatchObject({
+      blockedChange: "linkType",
+      creatives: [{ id: popup, name: "Spring sale" }],
+    });
   });
 });
 
