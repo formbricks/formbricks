@@ -147,6 +147,17 @@ describe("releaseLineHold", () => {
     expect(releaseLineHold(direct, releaseLine)?.versions).toEqual(["7.0.6"]);
   });
 
+  test("holds when GitHub cannot tell the scope", () => {
+    const unknown = alert({
+      dependency: {
+        scope: null,
+        manifest_path: "pnpm-lock.yaml",
+        package: { name: "cross-spawn", ecosystem: "npm" },
+      },
+    });
+    expect(releaseLineHold(unknown, releaseLine)?.versions).toEqual(["7.0.6"]);
+  });
+
   test.each(["docker/cube-image/package.json", "docker/cube-image/package-lock.json"])(
     "does not gate %s, which resolves through its own lockfile",
     (manifest_path) => {
@@ -449,6 +460,8 @@ describe("backport sub-ticket", () => {
       backportAlertNumbers({ description: "- **Package:** `tar`\n- **Still resolved:** 7.4.3" })
     ).toEqual([]);
     expect(backportAlertNumbers({ description: undefined })).toEqual([]);
+    const note = "- **Dependabot alerts:** #1005 (see ENG-7862, fixed in 6.2.11)";
+    expect(backportAlertNumbers({ description: note })).toEqual([1005]);
   });
 
   test("backportAlertNumbers also reads the alerts the parent title names", () => {

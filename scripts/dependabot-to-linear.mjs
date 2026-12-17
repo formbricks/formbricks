@@ -217,15 +217,15 @@ async function createBackportTicket(linearKey, group, parent, labelCache) {
   const severity = alert.security_vulnerability.severity;
   // Linear reports "no priority" as 0, so `||` and not `??`.
   const priority = parent?.priority || (PRIORITY_BY_SEVERITY[severity] ?? 3);
+  // Hazel's labels: the line's `backport-X.Y` (the backport's scope: without it, fail and retry), then
+  // `security` and the severity, left out when missing. A read, so a dry run checks them too.
+  const names = [backportLabelFor(group.branch), "security", severity[0].toUpperCase() + severity.slice(1)];
+  const { ids: labelIds, missing } = await findLabelIds(linearKey, names, labelCache);
+  if (missing.includes(names[0])) throw new Error(`${title}: label ${names[0]} is missing in Linear`);
   if (DRY_RUN) {
     console.log(`would create backport ${title}${under} [priority ${priority}] (${where})`);
     return { id: null, identifier: "(new)", title, description: "", state: TODO, parent: parentRef };
   }
-  // Hazel's labels: the line's `backport-X.Y` (the backport's scope: without it, fail and retry), then
-  // `security` and the severity, left out when missing.
-  const names = [backportLabelFor(group.branch), "security", severity[0].toUpperCase() + severity.slice(1)];
-  const { ids: labelIds, missing } = await findLabelIds(linearKey, names, labelCache);
-  if (missing.includes(names[0])) throw new Error(`${title}: label ${names[0]} is missing in Linear`);
   if (missing.length)
     console.log(`       ${title}: left out labels missing in Linear: ${missing.join(", ")}`);
   if (!parent)
@@ -443,18 +443,6 @@ async function main() {
   );
   if (failed > 0) process.exit(1);
 }
-
-export {
-  releaseBranchFor,
-  isInVulnerableRange,
-  lockfileVersions,
-  releaseLineHold,
-  releaseLineGroups,
-  backportLabelFor,
-  backportTitleFor,
-  backportDescription,
-  loadReleaseLine,
-} from "./release-line-gate.mjs";
 
 // Shared by the container scanner; importing this module must never start a sync.
 export {

@@ -58,11 +58,17 @@ async function findIssue(apiKey, titlePrefix) {
 // Every `Backport to release/…` ticket of the team, open, closed or archived, with its parent and its
 // description (which names the alerts it covers): one paginated read per run, so the gate can find a
 // package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
-// these fields stays well under Linear's 10,000-point complexity cap.
+// these fields stays well under Linear's 10,000-point complexity cap. Past MAX_BACKPORT_PAGES the read
+// fails, and with it the reconcile pass, rather than deciding on a partial list.
+const MAX_BACKPORT_PAGES = 20;
+
 async function loadBackportTickets(apiKey) {
   const tickets = [];
   let after = null;
+  let pages = 0;
   do {
+    if (++pages > MAX_BACKPORT_PAGES)
+      throw new Error(`more than ${MAX_BACKPORT_PAGES} pages of backport tickets`);
     const data = await linearRequest(
       apiKey,
       `query BackportTickets($teamId: ID!, $stem: String!, $after: String) {

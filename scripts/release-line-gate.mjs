@@ -92,7 +92,8 @@ export function gatedAlert(alert) {
   const vuln = alert.security_vulnerability ?? {};
   const dependency = alert.dependency ?? {};
   if (!GATED_SEVERITIES.has(vuln.severity)) return null;
-  if (dependency.scope !== "runtime" || dependency.package?.ecosystem !== "npm") return null;
+  // GitHub reports `null` when it cannot tell the scope: gated like runtime, only `development` is not.
+  if (dependency.scope === "development" || dependency.package?.ecosystem !== "npm") return null;
   if (!isWorkspaceManifest(dependency.manifest_path)) return null;
   const pkg = dependency.package.name;
   // The alert carries the one range main matched. A release line on an older major can sit in another
@@ -213,7 +214,8 @@ function advisoryLine(alert, hold) {
 export function backportAlertNumbers({ title = "", description }) {
   const line = /Dependabot alerts:\*\*([^\n]*)/.exec(description ?? "")?.[1] ?? "";
   const titled = /\[Dependabot (#[\d, #]+)\]/.exec(title)?.[1] ?? "";
-  return [...new Set(`${line} ${titled}`.match(/\d+/g) ?? [])].map(Number);
+  // Only `#N`: other numbers a person adds to the line (a ticket id, a version) are not alerts.
+  return [...new Set([...`${line} ${titled}`.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))];
 }
 
 export function backportDescription(alert, hold, parent, alertNumbers = [alert.number]) {
