@@ -170,9 +170,20 @@ const fillSharedOptionCodes = (
       shared.combinedByRejected.set(rejected, combined);
     }
   }
+  // A code synced from a source outside the group (a link getCopyGroups skips) is not in the group's
+  // used set, so the list's own codes are checked too, as before ENG-7864. Each retry passes one of them.
+  const ownCodes = new Set<number>();
+  for (const option of list) {
+    if (!isRecord(option) || typeof option.code !== "string") continue;
+    const numeric = codeNumber(option.code);
+    if (numeric !== undefined) ownCodes.add(numeric);
+  }
   let lowest = 1;
   const nextCode = (): string => {
-    const chosen = nextAvailableCode(lowest, isFree, shared.usedParents, rejected, combined);
+    let chosen = nextAvailableCode(lowest, isFree, shared.usedParents, rejected, combined);
+    while (ownCodes.has(chosen)) {
+      chosen = nextAvailableCode(chosen + 1, isFree, shared.usedParents, rejected, combined);
+    }
     markCodeUsed(shared.usedParents, chosen);
     combined?.set(chosen, chosen + 1);
     lowest = chosen + 1;

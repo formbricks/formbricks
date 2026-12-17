@@ -224,6 +224,31 @@ describe("fillMissingCodes: numbers too large to count from", () => {
   });
 });
 
+describe("fillMissingCodes: codes synced from outside the copy group", () => {
+  test("a new option does not reuse a code the question took from a source outside its group", () => {
+    // S cannot hold copies, so it joins no copy group, but its code for "a" still reaches E.
+    const blocks = [
+      {
+        id: "b1",
+        elements: [
+          { id: "T", type: "multipleChoiceMulti", choices: [{ id: "a", code: "1" }] },
+          { id: "S", type: "openText", optionsCopiedFrom: "T", choices: [{ id: "a" }] },
+          {
+            id: "E",
+            type: "multipleChoiceSingle",
+            optionsCopiedFrom: "S",
+            choices: [{ id: "a" }, { id: "x" }],
+          },
+        ],
+      },
+    ];
+
+    const [filled] = fillMissingCodes(blocks, []);
+
+    expect(optionCodes(filled.elements[2] as El)).toEqual(["1", "2"]);
+  });
+});
+
 describe("fillMissingCodes: linear-time guards (ENG-7864)", () => {
   const blocksOf = (elements: El[]) => {
     const blocks = [];
