@@ -219,9 +219,8 @@ export default defineConfig(
         rules: {
           // runtime-only env read in integration/gen-boolean-client.mjs; hashing it in turbo.json is tracked separately (ENG-1682)
           "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
-          // Backlog: an `expect` in a `catch` or an `if` can be skipped. Every other workspace enforces
-          // it; apps/web turns it on path by path (ENG-7405).
-          "vitest/no-conditional-expect": "off", // 902
+          // Web tests opt in by path below (ENG-7405).
+          "vitest/no-conditional-expect": "off",
           /*
            * React Compiler-era react-hooks rules (ENG-2366), implemented natively by oxlint under
            * `react/`. Each carries the strongest severity its remaining violation count allows, on the
@@ -287,10 +286,7 @@ export default defineConfig(
             rules: { "eslint/no-shadow": "error" },
           },
           {
-            // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
-            // anything (ENG-7405). On for every test outside modules/ (ENG-7984, ENG-7985, ENG-7986), except
-            // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). The rest of
-            // modules/ is ENG-7987, ENG-7989 and ENG-7992.
+            // Outside modules/, only six survey tests remain (ENG-8249).
             files: TEST_FILES,
             excludeFiles: [
               "modules/**",
@@ -299,11 +295,12 @@ export default defineConfig(
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
-            // Tests in selected modules (ENG-7986, ENG-7988).
+            // Tests in selected modules (ENG-7986, ENG-7988, ENG-7992).
             files: TEST_FILES.flatMap((pattern) => [
-              `modules/{auth,brand-kits,mcp,organization}/${pattern}`,
+              `modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey-invites,traefik-auth,ui,workspaces}/${pattern}`,
               `modules/ee/{dashboard-access,data-retention,feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`,
             ]),
+            excludeFiles: ["modules/api/v2/{organizations,roles}/**"],
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
