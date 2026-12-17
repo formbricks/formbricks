@@ -11,6 +11,7 @@ import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { V3CustomCssInvalidError, V3CustomCssPlanRequiredError } from "@/app/api/v3/lib/custom-css";
 import { problemForbidden } from "@/app/api/v3/lib/response";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { recordSurveyListPredicateMismatch } from "@/lib/authorization/metrics";
 import { filterReadableSurveyIds } from "@/lib/authorization/resource-list";
@@ -280,10 +281,6 @@ function mockListQuery(overrides: Record<string, unknown> = {}) {
   });
 }
 
-async function readJson(response: Response) {
-  return response.json();
-}
-
 describe("listV3Surveys", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -362,7 +359,7 @@ describe("listV3Surveys", () => {
       instance,
     });
 
-    expect((await readJson(response)).meta.workspaceSurveyCount).toBe(0);
+    expect((await readJson(response)).meta?.workspaceSurveyCount).toBe(0);
   });
 
   test("skips both counts when they are not requested", async () => {
@@ -379,8 +376,8 @@ describe("listV3Surveys", () => {
     expect(vi.mocked(getSurveyCount)).not.toHaveBeenCalled();
     expect(vi.mocked(getWorkspaceSurveyCount)).not.toHaveBeenCalled();
     const body = await readJson(response);
-    expect(body.meta.totalCount).toBeNull();
-    expect(body.meta.workspaceSurveyCount).toBeNull();
+    expect(body.meta?.totalCount).toBeNull();
+    expect(body.meta?.workspaceSurveyCount).toBeNull();
   });
 
   test("returns bad request for invalid query parameters", async () => {
@@ -538,7 +535,7 @@ describe("listV3Surveys view=full (ENG-6861)", () => {
     const body = await readJson(await list());
 
     expect(body.data).toEqual([{ id: "survey_kept", documentName: "Kept" }]);
-    expect(body.meta.unsupportedSurveyIds).toEqual([]);
+    expect(body.meta?.unsupportedSurveyIds).toEqual([]);
   });
 
   test("reports a legacy question-based survey in meta instead of failing the page", async () => {
@@ -590,7 +587,7 @@ describe("listV3Surveys view=full (ENG-6861)", () => {
     const body = await readJson(await list());
 
     expect(body.data).toEqual([]);
-    expect(body.meta.unsupportedSurveyIds).toEqual([]);
+    expect(body.meta?.unsupportedSurveyIds).toEqual([]);
   });
 
   test("draws a full page from its own rate limit as well", async () => {
@@ -1054,7 +1051,7 @@ describe("getV3Survey", () => {
       instance,
     });
     expect(languageResponse.status).toBe(400);
-    expect((await readJson(languageResponse)).invalid_params[0]).toMatchObject({
+    expect((await readJson(languageResponse)).invalid_params?.[0]).toMatchObject({
       name: "lang",
       identifier: "xx-YY",
     });
@@ -3287,7 +3284,7 @@ describe("custom CSS (ENG-3641)", () => {
 
       const { data } = await readJson(response);
       expect(data).toMatchObject({ valid: false, operation: "patch", errors: [cssError] });
-      expect(data.invalid_params).toEqual([
+      expect(data).toHaveProperty("invalid_params", [
         { name: "customCss.light", reason: "Unexpected token (line 2, column 5)" },
       ]);
       expect(data).not.toHaveProperty("customCss");

@@ -35,11 +35,11 @@ vi.mock("@/modules/survey/lib/permission", () => ({ getExternalUrlsPermission: v
 vi.mock("@/app/api/v1/management/surveys/lib/surveys", () => ({ getSurveys: vi.fn() }));
 vi.mock("@/app/api/v1/management/surveys/[surveyId]/lib/surveys", () => ({ deleteSurvey: vi.fn() }));
 vi.mock("@/app/lib/api/legacy-environment-id", () => ({
-  addLegacyEnvironmentId: vi.fn(async (value) => value),
-  addLegacyEnvironmentIdBestEffort: vi.fn(async (value) => value),
-  addLegacyEnvironmentIdToList: vi.fn(async (value) => value),
+  addLegacyEnvironmentId: vi.fn(async <T>(value: T) => value),
+  addLegacyEnvironmentIdBestEffort: vi.fn(async <T>(value: T) => value),
+  addLegacyEnvironmentIdToList: vi.fn(async <T>(value: T) => value),
 }));
-vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn((value) => value) }));
+vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn(<T>(value: T) => value) }));
 
 const ids = SURVEY_FLOW_FIXTURE_IDS;
 const apiKey = { apiKeyId: "key_1", workspacePermissions: [], organizationId: "org_1" };

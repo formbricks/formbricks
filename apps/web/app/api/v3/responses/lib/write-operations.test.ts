@@ -1,7 +1,7 @@
 import { mockValidateFileUploads } from "./__mocks__/storage-utils";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
 import { problemForbidden } from "@/app/api/v3/lib/response";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import { can } from "@/lib/authorization";
 import { createV3Response, updateV3Response } from "./operations";
 
@@ -99,8 +99,6 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 const params = { authentication: { apiKeyId: "key", workspacePermissions: [] } as never, requestId: "req-1" };
 
-const bodyOf = async (response: Response) => JSON.parse(await response.text());
-
 beforeEach(() => {
   vi.clearAllMocks();
   mockRequireAccess.mockResolvedValue({ workspaceId: WORKSPACE_ID, organizationId: "org-1" });
@@ -174,7 +172,7 @@ describe("createV3Response — the happy path and its side effects", () => {
 
     expect(response.status).toBe(201);
     expect(response.headers.get("Location")).toBe(`/api/v3/responses/${RESPONSE_ID}`);
-    expect(await bodyOf(response)).toEqual({ data: { id: RESPONSE_ID } });
+    expect(await readJson(response)).toEqual({ data: { id: RESPONSE_ID } });
   });
 
   /**
@@ -236,7 +234,7 @@ describe("createV3Response — 422s", () => {
     });
 
     expect(response.status).toBe(422);
-    expect((await bodyOf(response)).invalid_params).toEqual([
+    expect((await readJson(response)).invalid_params).toEqual([
       expect.objectContaining({ name: "plan", code: "unsupported_field", referenceType: "hiddenField" }),
     ]);
     expect(mockCreate).not.toHaveBeenCalled();
@@ -249,7 +247,7 @@ describe("createV3Response — 422s", () => {
     });
 
     expect(response.status).toBe(422);
-    expect((await bodyOf(response)).invalid_params[0]).toMatchObject({ name: "endingId" });
+    expect((await readJson(response)).invalid_params?.[0]).toMatchObject({ name: "endingId" });
   });
 
   /** Reference failures are raised by the transaction, and they reach the caller the same way. */
@@ -265,7 +263,7 @@ describe("createV3Response — 422s", () => {
     });
 
     expect(response.status).toBe(422);
-    expect((await bodyOf(response)).invalid_params[0].name).toBe("singleUseId");
+    expect((await readJson(response)).invalid_params?.[0].name).toBe("singleUseId");
   });
 
   test("every failing rule is reported at once rather than one per round trip", async () => {
@@ -284,7 +282,7 @@ describe("createV3Response — 422s", () => {
       },
     });
 
-    const names = ((await bodyOf(response)).invalid_params as InvalidParam[]).map((param) => param.name);
+    const names = (await readJson(response)).invalid_params?.map((param) => param.name);
     expect(names).toEqual(expect.arrayContaining(["language", "endingId", "q1"]));
   });
 });
@@ -715,7 +713,7 @@ describe("file-upload answers", () => {
 
     expect(response.status).toBe(422);
     // The reason a file-upload failure has always carried: it is part of the API's responses.
-    expect((await bodyOf(response)).invalid_params).toEqual([
+    expect((await readJson(response)).invalid_params).toEqual([
       expect.objectContaining({
         name: "data",
         code: "invalid_reference",
@@ -789,7 +787,7 @@ describe("file-upload answers", () => {
     });
 
     expect(response.status).toBe(422);
-    expect((await bodyOf(response)).invalid_params).toEqual([
+    expect((await readJson(response)).invalid_params).toEqual([
       expect.objectContaining({
         name: "data",
         code: "invalid_reference",
@@ -827,7 +825,7 @@ describe("file-upload answers", () => {
     });
 
     expect(response.status).toBe(422);
-    expect((await bodyOf(response)).invalid_params[0].reason).toMatch(/^A file-upload answer/);
+    expect((await readJson(response)).invalid_params?.[0].reason).toMatch(/^A file-upload answer/);
     expect(mockValidateFileUploads).toHaveBeenCalledTimes(1);
     expect(mockValidateFileUploads).toHaveBeenCalledWith(
       expect.objectContaining({ data: { upload: ["bad"] } })
