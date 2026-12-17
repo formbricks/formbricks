@@ -264,7 +264,7 @@ export const usePopupPicks = (creative: Pick<TCreativeResource, "destination">) 
     const popupIds = [linkedPopup?.id, destination.type === "popup" ? destination.popupId : null].filter(
       (id): id is string => typeof id === "string"
     );
-    return popupIds.length === 0 ? Promise.resolve(known) : readPopupStatuses(client, popupIds, known);
+    return popupIds.length === 0 ? Promise.resolve(known) : readPopupStatuses(client, popupIds);
   };
   return { picker, getName, readStates };
 };

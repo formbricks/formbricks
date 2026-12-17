@@ -225,6 +225,47 @@ describe("setup", () => {
     expect(script?.src).toBe(`${APP_URL}/js/sdk/web-popup.js?v=dev`);
   });
 
+  test("a first setup SDK Core refused doesn't keep its server for a later setup that recovers", async () => {
+    const workspace = makeWorkspaceState([], undefined, {
+      actionClasses: [codeAction("checkout")],
+      popups: [popupOnCheckout],
+    });
+    const first = await openPage({ workspace, hasTargetingList: true });
+    await first.setup();
+    await settle();
+    const saved = first.saved() as {
+      workspace: { expiresAt: string; webShellExpiresAt?: string };
+      targeting?: { expiresAt?: string };
+    };
+    saved.workspace.expiresAt = inMinutes(-1);
+    saved.workspace.webShellExpiresAt = inMinutes(-1);
+    if (saved.targeting) saved.targeting.expiresAt = inMinutes(-1);
+
+    resetPage();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      const page = await openPage({ workspace, hasTargetingList: true, saved: JSON.stringify(saved) });
+      await page.setup({ workspaceId: "", appUrl: "https://other.formbricks.test" });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Promise.reject(new Error("offline")))
+      );
+      const setup = page.setup();
+      await vi.advanceTimersByTimeAsync(15_000);
+      await setup;
+      vi.stubGlobal("fetch", vi.fn(page.server.fetch));
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      await page.formbricks.track("checkout");
+      await vi.advanceTimersByTimeAsync(0);
+
+      const script = document.head.querySelector<HTMLScriptElement>("script[src*='/js/sdk/web-popup.js']");
+      expect(script?.src).toBe(`${APP_URL}/js/sdk/web-popup.js?v=dev`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("a setup SDK Core's 60 s recovery completes gets the page listeners, live region and first page check", async () => {
     const onCheckout = pageViewAction("On checkout", [{ value: "/checkout", rule: "contains" }]);
     const workspace = workspaceWith(makeSurvey("survey-1", onCheckout));

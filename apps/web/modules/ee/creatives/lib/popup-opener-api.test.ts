@@ -64,12 +64,7 @@ describe("readPopupStatuses", () => {
         : Response.json({ data: { id: "picked", displayStatus: "paused" } })
     );
     vi.stubGlobal("fetch", fetchMock);
-    const known = new Map([
-      ["stored", "paused" as const],
-      ["picked", "active" as const],
-    ]);
-
-    const statuses = await readPopupStatuses(new QueryClient(), ["stored", "picked", "stored"], known);
+    const statuses = await readPopupStatuses(new QueryClient(), ["stored", "picked", "stored"]);
 
     expect(statuses).toEqual(
       new Map([
@@ -80,7 +75,7 @@ describe("readPopupStatuses", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  test("keeps the known status of a Pop-up whose read fails, and leaves out one it never knew", async () => {
+  test("rejects when any read fails, so the Save stops instead of using an old status", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -92,8 +87,6 @@ describe("readPopupStatuses", () => {
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-    const statuses = await readPopupStatuses(client, ["stored", "unknown"], new Map([["stored", "paused"]]));
-
-    expect(statuses).toEqual(new Map([["stored", "paused"]]));
+    await expect(readPopupStatuses(client, ["stored", "unknown"])).rejects.toThrow("Gone");
   });
 });

@@ -49,6 +49,8 @@ export const PopupSectionSettings = ({
   }, [backgroundChoice]);
 
   const setBackground = (choice: TBackgroundChoice) => {
+    // A photo still uploading no longer lands, even from a settings row closed since.
+    if (choice !== backgroundChoice) popupUploads.invalidate(section.id);
     setIsPickingPhoto(choice === "photo" && background.type !== "photo");
     if (choice === background.type) return;
     if (choice === "color") onChange({ ...section, background: { type: "color", color: NEW_COLOR } });

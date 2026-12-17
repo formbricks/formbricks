@@ -126,6 +126,11 @@ export const createPopupUploadTracker = () => {
       if (result.url) attemptByUrl.set(result.url, attempt);
       return result;
     },
+    /** Turns down every upload still running for the target: the author chose something else meanwhile. */
+    invalidate: (target: string): void => {
+      lastAttempt += 1;
+      latestByTarget.set(target, lastAttempt);
+    },
     /** Whether `url` may land on the target: its latest upload's, or a file no tracked upload returned. */
     accepts: (target: string, url: string): boolean => {
       const attempt = attemptByUrl.get(url);

@@ -90,8 +90,13 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * opened closes (~90 B).
  * The final-answer rule for the 60 s recovery check (ENG-8122) fits within it (36,805 B gz): a saved-data
  * refresh answered with a 4xx other than 408 and 429 is not retried every minute (~20 B).
+ *
+ * Raised to 37,000 by the Pop-up review fixes (36,907 B gz, same margin, to the next 100), still within the
+ * project's 38,800: a Click saved after its Pop-up closed still counts, a delay's end checks again, the
+ * waiting view follows a language change, the survey unmounts with its Pop-up, and the drawing file's
+ * server follows the setup SDK Core takes (~130 B together).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 36_900;
+const WEB_SHELL_MAX_GZIP_BYTES = 37_000;
 
 /**
  * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,

@@ -386,6 +386,16 @@ describe("createPopupUploadTracker", () => {
     expect(uploads.accepts("image-1", (await firstDone).url)).toBe(false);
   });
 
+  test("drops an upload still running when the author chose another background or source", async () => {
+    const uploads = createPopupUploadTracker();
+    const photo = deferredUpload("/storage/ws/public/photo.png");
+    const done = uploads.track("section-1", photo.run);
+
+    uploads.invalidate("section-1");
+    photo.finish();
+    expect(uploads.accepts("section-1", (await done).url)).toBe(false);
+  });
+
   test("lands an upload that is its target's latest, whatever other targets upload", async () => {
     const uploads = createPopupUploadTracker();
     const image = await uploads.track("image-1", async () => ({ url: "/storage/ws/public/a.png" }));

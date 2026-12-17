@@ -65,8 +65,11 @@ interface TClickedPopup {
 let pending: TPendingPopup | null = null;
 let clicked: TClickedPopup | null = null;
 let open: TOpenPopup | null = null;
-/** The Pop-up last taken off: its survey's first answers may still be saving, and still count its Click. */
-let lastClosed: TOpenPopup | null = null;
+/**
+ * Pop-ups taken off before their survey's first answers were saved, by show: those answers still count
+ * their Click when they arrive. Only the last few are kept.
+ */
+const closedUnclicked = new Map<string, TOpenPopup>();
 /** The Pop-up whose survey's show is being handed out right now (`sendPopupSurveyShow`). */
 let opening: TOpenPopup | null = null;
 /**
@@ -111,7 +114,10 @@ const endPopup = (tellShell: boolean): TOpenPopup | null => {
   const closed = open;
   if (!closed) return null;
   open = null;
-  lastClosed = closed;
+  if (closed.showId && !closed.isClicked) {
+    closedUnclicked.set(closed.showId, closed);
+    if (closedUnclicked.size > 5) closedUnclicked.delete(closedUnclicked.keys().next().value!);
+  }
   if (tellShell) sendWebMessage({ type: "popup.close" });
   if (closed.showId) receiveSurveyEnd({ type: "survey.closed", id: closed.showId });
   setIsSurveyRunning(false);
@@ -201,7 +207,7 @@ export const getOpeningPopupId = (): string | undefined => opening?.view.id;
  * without an ending card closes it when it finishes.
  */
 export const watchPopupSurvey = (type: unknown, showId: string): void => {
-  const shown = [open, lastClosed].find((popup) => popup?.showId === showId);
+  const shown = open?.showId === showId ? open : closedUnclicked.get(showId);
   if (!shown) return;
   if (type === "survey.responseCreated" && !shown.isClicked) {
     shown.isClicked = true;

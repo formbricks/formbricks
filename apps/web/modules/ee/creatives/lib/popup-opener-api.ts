@@ -120,12 +120,11 @@ export const popupOpenersQuery = ({
 /**
  * The derived statuses of the Pop-ups a Save may leave an opener opening, read fresh at Save
  * (`GET /api/v3/creatives/{id}`): one may have started or stopped since the editor loaded or picked it. A
- * Pop-up whose read fails keeps its status from `known`, or is left out.
+ * failed read rejects: the caller stops the Save rather than decide on a status it can't confirm.
  */
 export const readPopupStatuses = async (
   client: QueryClient,
-  popupIds: readonly string[],
-  known: ReadonlyMap<string, TCreativeDisplayStatus>
+  popupIds: readonly string[]
 ): Promise<Map<string, TCreativeDisplayStatus>> => {
   const ids = [...new Set(popupIds)];
   const reads = await Promise.allSettled(
@@ -137,10 +136,12 @@ export const readPopupStatuses = async (
       })
     )
   );
+  // Every status read fresh, or none: a stale one can let a Save take the opener live.
+  const failed = reads.find((read): read is PromiseRejectedResult => read.status === "rejected");
+  if (failed) throw failed.reason;
   const statuses = new Map<string, TCreativeDisplayStatus>();
   reads.forEach((read, index) => {
-    const status = read.status === "fulfilled" ? read.value : known.get(ids[index]);
-    if (status) statuses.set(ids[index], status);
+    if (read.status === "fulfilled") statuses.set(ids[index], read.value);
   });
   return statuses;
 };

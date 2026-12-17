@@ -108,7 +108,11 @@ const ImageSettings = ({ item, onChange, onPatch, hasError, context }: TItemProp
           <TabToggle
             id={`${id}-source`}
             value={item.source}
-            onChange={(source) => onChange({ ...item, source })}
+            onChange={(source) => {
+              // An upload still running no longer lands, even from a settings row closed since.
+              if (source !== item.source) popupUploads.invalidate(item.id);
+              onChange({ ...item, source });
+            }}
             options={[
               { value: "brandKitLogo", label: t("workspace.creatives.popup.brand_kit_logo") },
               { value: "upload", label: t("workspace.creatives.popup.upload") },

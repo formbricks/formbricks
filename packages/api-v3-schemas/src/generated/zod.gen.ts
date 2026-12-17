@@ -1876,7 +1876,7 @@ export const zPopupSectionBackgroundColor = z.strictObject({
 export type PopupSectionBackgroundColorZodType = z.infer<typeof zPopupSectionBackgroundColor>;
 
 /**
- * A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**. The file is served with the type its extension names. As a further check, every write that adds a file the creative did not show before, a draft included, reads its first bytes. It answers **422** when the file is missing, over 5 MB, or not a PNG, JPEG, WebP or GIF image of that type, and **502** when storage can't be reached. A file the creative already shows is not checked again.
+ * A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**. The file is served with the type its extension names. As a further check, every write that adds a `url` the creative did not have before, a draft included, reads its first bytes. It answers **422** when the file is missing, over 5 MB, or not a PNG, JPEG, WebP or GIF image of that type, and **502** when storage can't be reached. Only a `url` the creative already has, written exactly the same, skips the check: the same file under another spelling (relative instead of absolute) is checked again.
  */
 export const zPopupSectionBackgroundPhoto = z.strictObject({
   type: z.enum(["photo"]),
@@ -1897,7 +1897,7 @@ export const zPopupSectionBackground = z.discriminatedUnion("type", [
 export type PopupSectionBackgroundZodType = z.infer<typeof zPopupSectionBackground>;
 
 /**
- * An image. `source: brandKitLogo` shows the logo of the Pop-up's brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL). An external URL or a `data:` URL answers **422**. The file is served with the type its extension names. As a further check, every write that adds a file the creative did not show before, a draft included, reads its first bytes. It answers **422** when the file is missing, over 5 MB, or not a PNG, JPEG, WebP or GIF image of that type, and **502** when storage can't be reached. A file the creative already shows is not checked again. Publishing needs a `url` for an upload.
+ * An image. `source: brandKitLogo` shows the logo of the Pop-up's brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL). An external URL or a `data:` URL answers **422**. The file is served with the type its extension names. As a further check, every write that adds a `url` the creative did not have before, a draft included, reads its first bytes. It answers **422** when the file is missing, over 5 MB, or not a PNG, JPEG, WebP or GIF image of that type, and **502** when storage can't be reached. Only a `url` the creative already has, written exactly the same, skips the check: the same file under another spelling (relative instead of absolute) is checked again. Publishing needs a `url` for an upload.
  */
 export const zPopupItemImage = z.strictObject({
   id: z.string().min(1).max(64),

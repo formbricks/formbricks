@@ -205,7 +205,15 @@ export const CreativeEditor = ({
     if (flag(intent, getIssues(intent))) return;
     // The Pop-ups it opens are read now: one may have started or stopped since the editor read it.
     setPendingIntent(intent);
-    const popups = await popupPicks.readStates(queryClient, form.destination);
+    // Without a fresh status the rule could take it live, so a failed read stops the save instead.
+    let popups: Awaited<ReturnType<typeof popupPicks.readStates>>;
+    try {
+      popups = await popupPicks.readStates(queryClient, form.destination);
+    } catch (error) {
+      setPendingIntent(null);
+      toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
+      return;
+    }
     // A Save never takes it live by itself (`save-status.ts`); Publish is the author going live.
     const { body, keptPaused } = keepSaveFromGoingLive(creative, buildCreativePatch(form, creative, intent), {
       surveys: toSurveyStates([...knownSurveys.values()]),

@@ -454,6 +454,33 @@ describe("counting", () => {
     expect(webMessages(harness, "popup.close")).toEqual([]);
   });
 
+  test("its late first answers still count its Click after another Pop-up opened and closed", async () => {
+    // Shown once, so the next page view shows the other Pop-up.
+    const harness = await setUp([popup(), buttonPopup()], {
+      surveys: [heldSurvey({ displayOption: "displayOnce" })],
+    });
+    await visit(harness);
+    const shows = webMessages(harness, "popup.show");
+    expect(shows.map(({ view }) => view.id)).toEqual(["popup-1"]);
+    const showId = shows[0].survey?.id;
+    harness.receive({ type: "popup.shown", id: "popup-1" });
+    harness.receive({ type: "survey.displayCreated", id: showId });
+    harness.receive({ type: "popup.closed", id: "popup-1" });
+
+    await visit(harness, "/pricing");
+    expect(shownPopupIds(harness)).toEqual(["popup-1", "popup-button"]);
+    harness.receive({ type: "popup.shown", id: "popup-button" });
+    harness.receive({ type: "popup.closed", id: "popup-button" });
+    harness.receive({ type: "survey.responseCreated", id: showId, responseId: "response-1" });
+    await harness.advance(2_000);
+
+    expect(sentEvents(harness)).toEqual([
+      { creativeId: "popup-1", type: "impression" },
+      { creativeId: "popup-button", type: "impression" },
+      { creativeId: "popup-1", type: "click" },
+    ]);
+  });
+
   test("a Pop-up the shell never showed counts nothing", async () => {
     const harness = await setUp([popup()]);
     await visit(harness);

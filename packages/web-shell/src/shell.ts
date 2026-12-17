@@ -85,6 +85,8 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   let prefetchFrom: string | null = null;
   /** The Formbricks server setup named: where the Pop-up's drawing code is loaded from. */
   let appUrl: string | undefined;
+  /** Whether SDK Core has taken a setup: until then each setup's server is the drawing file's. */
+  let isAppUrlTaken = false;
 
   // Messages for SDK Core, delivered in order on a later turn, so `receive` never runs from inside `send`
   // (a host `on()` handler that calls a method, for one, runs inside `send`).
@@ -276,11 +278,14 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     // Read before setup runs: SDK Core says a survey can show while it sets up.
     prefetchFrom = config.prefetch === false ? null : (config.appUrl ?? config.apiHost ?? null);
     wirePageOnSetup = null;
-    // Known before setup ends for the first setup, as a creative's press can open a Pop-up meanwhile; a
-    // later one moves it only once SDK Core took it, since SDK Core refuses another server.
-    appUrl ??= config.appUrl ?? config.apiHost;
+    // Known before setup ends until SDK Core first took a server, as a creative's press can open a Pop-up
+    // meanwhile; after that it moves only once SDK Core takes the new one, since it refuses another server.
+    if (!isAppUrlTaken) appUrl = config.appUrl ?? config.apiHost;
     const result = await run("setup", config);
-    if ("ok" in result) appUrl = config.appUrl ?? config.apiHost;
+    if ("ok" in result) {
+      appUrl = config.appUrl ?? config.apiHost;
+      isAppUrlTaken = true;
+    }
     // Also after a failed setup, as the old JS Core did: the panel shows what happened on the page.
     if (isDebug && appUrl) loadDebugPanel(appUrl);
     if (!("ok" in result)) {
