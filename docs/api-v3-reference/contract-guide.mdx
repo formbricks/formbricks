@@ -204,8 +204,10 @@ the payload is the store's own, so members and filters are **`snake_case`** (`te
 `value_text`) rather than v3's camelCase; the dataset is named **`tenant_id`** on the wire and is
 required on every collection operation (it is the feedback dataset id, which the MCP
 `list_feedback_datasets` tool reports as `dataset_id`); and errors come in two shapes — gateway
-refusals (**400**, **401**, **403**, **413**, **503**) are `text/plain`, while the store's own
-problems are `application/problem+json` with a stable `code`. These eight operations are the whole
+refusals (**400**, **401**, **403**, **413**, **429**, **503**) are `text/plain`, while the store's own
+problems are `application/problem+json` with a stable `code`. The gateway shares the `api.v3` rate
+limit (100 requests per minute per API key or user), so a **429** has the body `Too Many Requests`
+and carries `Retry-After` when the limiter can estimate the wait. These eight operations are the whole
 of the gateway-served surface; any other path it receives under the prefix answers **400**. Authenticate with
 **`x-api-key`**: the key needs a permission on a workspace the dataset is assigned to — `read` to
 list, get and search, `write` to create and update, `manage` to delete — and may update or delete

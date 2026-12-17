@@ -3,6 +3,7 @@ import { logger } from "@formbricks/logger";
 import { observeAuthzedOutboxHealth } from "@/lib/authzed/outbox-processor";
 import { startAuthzedOutboxSafetyNet, stopAuthzedOutboxSafetyNet } from "@/lib/authzed/outbox-safety-net";
 import { getJobsQueueingConfig, getJobsWorkerBootstrapConfig } from "@/lib/jobs/config";
+import { jobsWorkerMetricHooks, observeJobsQueueStatus } from "@/lib/jobs/metrics";
 import { RECURRING_JOB_REGISTRATIONS, getJobHandlerOverrides } from "@/lib/jobs/recurring-registrations";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
 
@@ -147,6 +148,9 @@ export const registerJobsWorker = async (): Promise<JobsRuntimeHandle | null> =>
   // Before the runtime starts, and whether or not it does: both read PostgreSQL, not Redis. The safety
   // net is what delivers the outbox when the runtime is up but its delivery job is not running.
   observeAuthzedOutboxHealth();
+  // Reads Redis through the runtime's queues once it has started; a process without the runtime never
+  // gets here, so web-only processes report no queue status.
+  observeJobsQueueStatus(() => globalForJobsRuntime.formbricksJobsRuntime?.queues);
   startAuthzedOutboxSafetyNet(() => !globalForJobsRuntime.formbricksServerLifecycle?.draining);
 
   if (globalForJobsRuntime.formbricksJobsRuntime) {
@@ -168,6 +172,7 @@ export const registerJobsWorker = async (): Promise<JobsRuntimeHandle | null> =>
     const runtime = await startJobsRuntime({
       ...runtimeOptions,
       jobHandlerOverrides,
+      workerEventHooks: jobsWorkerMetricHooks,
       manageSignals: !globalForJobsRuntime.formbricksServerLifecycle,
       // The server drains from the stop signal on, before it closes the runtime: from then on a workflow
       // run hands itself to another process at its next step (ADR 0088).

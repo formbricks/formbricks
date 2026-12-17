@@ -74,8 +74,8 @@ export class V3SurveyCreatePermissionError extends Error {
 
 /**
  * The create document passed this route's request schema but failed the stricter schema the survey
- * service applies on write (`ZSurveyCreateInput` + `surveyRefinement`) — e.g. a CTA `buttonUrl`
- * scheme the element schema allows but the refinement rejects.
+ * service applies on write (`ZSurveyCreateInput` + `surveyRefinement`) — e.g. duplicate choice
+ * labels, which the refinement refuses but the v3 document validation does not check.
  *
  * This is raised from an explicit pre-write parse rather than by catching `ValidationError` in the
  * response mapper, and the distinction matters: `createSurvey` runs `validateInputs` again itself,
@@ -385,8 +385,8 @@ export async function executeV3SurveyCreate(params: {
   });
 
   // Run the survey service's own write schema here, before any DB work, so a document this route's
-  // request schema admits but `surveyRefinement` rejects (a CTA `buttonUrl` of `tel:…` being the
-  // known case) fails with a typed error the route can answer 422. `createSurvey` validates this
+  // request schema admits but `surveyRefinement` rejects (duplicate choice labels are a known case)
+  // fails with a typed error the route can answer 422. `createSurvey` validates this
   // same input again; catching its `ValidationError` instead would be wrong, because it also throws
   // one from post-commit work where the survey row already exists. See V3SurveyInputValidationError.
   const createInputInvalidParams = getV3SurveyCreateInputInvalidParams(surveyCreateInput);

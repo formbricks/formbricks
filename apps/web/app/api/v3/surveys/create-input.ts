@@ -100,8 +100,7 @@ export class V3SurveyCreateValidationDocumentNotPreparedError extends Error {
  *
  * `POST /api/v3/surveys/validate` with `operation: "create"` runs this after the v3 document checks
  * (ENG-7508). Without it, a dry run called a document valid that the create then refused with a 422:
- * duplicate choice labels and an unsafe CTA `buttonUrl` are documents the v3 request schema admits and
- * `surveyRefinement` rejects.
+ * duplicate choice labels are a document the v3 request schema admits and `surveyRefinement` rejects.
  *
  * The document must be the one `prepareV3SurveyCreate` returned; anything else throws
  * {@link V3SurveyCreateValidationDocumentNotPreparedError} rather than silently skipping a check.

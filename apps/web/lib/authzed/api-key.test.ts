@@ -138,9 +138,12 @@ describe("API key relationship projection", () => {
         .map(({ relationship }) => relationship.relation);
       expect(landed).toEqual(expect.arrayContaining(["organization", "api_key_reader", "reader"]));
       // Every batch naming a contact directory relation names nothing else.
-      for (const [batch] of clientMocks.writeRelationships.mock.calls) {
-        const relations = batch.map(({ relationship }) => relationship.relation);
-        if (relations.some(namesAddedRelation)) expect(new Set(relations).size).toBe(1);
+      const contactDirectoryBatches = clientMocks.writeRelationships.mock.calls
+        .map(([batch]) => batch.map(({ relationship }) => relationship.relation))
+        .filter((relations) => relations.some(namesAddedRelation));
+      expect(contactDirectoryBatches).not.toHaveLength(0);
+      for (const relations of contactDirectoryBatches) {
+        expect(new Set(relations).size).toBe(1);
       }
       expect(logger.warn).toHaveBeenCalled();
     });

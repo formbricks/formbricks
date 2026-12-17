@@ -1,6 +1,6 @@
 import { TFunction } from "i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
-import { TSurvey, ZSurvey } from "@formbricks/types/surveys/types";
+import { TSurvey, type TSurveyRefinementOptions, ZSurvey, getZSurvey } from "@formbricks/types/surveys/types";
 import { withPageDates } from "@/modules/survey/editor/lib/survey-dates";
 import { describeCodeIssueAtPath } from "./code-messages";
 import { isConditionalLogicMessage, toFlowTabMessage, withoutFlowPrefix } from "./flow-error-message";
@@ -400,9 +400,18 @@ const isRepeatedShowIf = (found: TEditorIssue, kept: TEditorIssue[]): boolean =>
     (issue) => issue.tab === "flow" && issue.targetId === found.targetId && issue.field === found.field
   );
 
-/** Everything the survey schema objects to, in the editor's words. */
-export const getSchemaIssues = (survey: TSurvey, t: TFunction, locale: string): TEditorIssue[] => {
-  const parsed = ZSurvey.safeParse(withPageDates(survey));
+/**
+ * Everything the survey schema objects to, in the editor's words. `isStoredCtaUrl` names the CTA URLs the
+ * stored survey already holds, which the save keeps (ENG-2586).
+ */
+export const getSchemaIssues = (
+  survey: TSurvey,
+  t: TFunction,
+  locale: string,
+  isStoredCtaUrl?: TSurveyRefinementOptions["isStoredCtaUrl"]
+): TEditorIssue[] => {
+  const schema = isStoredCtaUrl ? getZSurvey({ isStoredCtaUrl }) : ZSurvey;
+  const parsed = schema.safeParse(withPageDates(survey));
   if (parsed.success) return [];
 
   const issues: TEditorIssue[] = [];
