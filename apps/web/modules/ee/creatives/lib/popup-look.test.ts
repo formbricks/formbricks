@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { getContrastRatio } from "@formbricks/types/colors";
 import { DEFAULT_POPUP_STYLING } from "./popup";
-import { fitSurveyStylingToSurface, getPopupLook, getPopupSurveySurface } from "./popup-look";
+import {
+  fitSurveyStylingToSurface,
+  getPopupLook,
+  getPopupSectionText,
+  getPopupSurveySurface,
+} from "./popup-look";
 
 /**
  * The one look computation the website payload and the editor preview share, so a Pop-up and its survey
@@ -65,7 +70,95 @@ describe("getPopupLook", () => {
   });
 });
 
+describe("getPopupLook: the Pop-up's own texts", () => {
+  const DARK_SECTION = section({
+    background: { type: "color", color: { light: "#1e293b" } },
+    items: [{ type: "headline" }],
+  });
+
+  test("fits the Headline and Text to a dark Section colour, light and dark, keeping the frame's elsewhere", () => {
+    const { style } = getPopupLook({
+      styling: DEFAULT_POPUP_STYLING,
+      kitStyling: KIT,
+      sections: [section({ items: [{ type: "headline" }] }), DARK_SECTION],
+    });
+
+    expect(style.sectionText?.[0]).toBeNull();
+    const fitted = style.sectionText?.[1];
+    for (const color of [...(fitted?.headline ?? []), ...(fitted?.text ?? [])]) {
+      expect(getContrastRatio(color, "#1e293b")).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(fitted?.headline).toHaveLength(2);
+  });
+
+  test("fits to a content background over a photo, and leaves a photo without one, and colours that read, alone", () => {
+    const sections = [
+      section({
+        background: { type: "photo" },
+        contentBackground: { light: "#1e3a8a", dark: "#1e3a8a" },
+        items: [{ type: "text" }],
+      }),
+      section({ background: { type: "photo" }, items: [{ type: "text" }] }),
+      section({ background: { type: "color", color: { light: "#ffffff" } }, items: [{ type: "text" }] }),
+    ];
+
+    const fitted = getPopupSectionText(
+      sections,
+      getPopupLook({ styling: DEFAULT_POPUP_STYLING, kitStyling: KIT, sections }).style
+    );
+
+    expect(fitted?.[0]).not.toBeNull();
+    expect(fitted?.slice(1)).toEqual([null, null]);
+    expect(
+      getPopupLook({ styling: DEFAULT_POPUP_STYLING, kitStyling: KIT, sections: [sections[2]] }).style
+    ).not.toHaveProperty("sectionText");
+  });
+
+  test("keeps a text colour the author set, unreadable or not", () => {
+    const { style } = getPopupLook({
+      styling: {
+        ...DEFAULT_POPUP_STYLING,
+        theme: { ...DEFAULT_POPUP_STYLING.theme, customStyles: true, textColor: { light: "#334155" } },
+      },
+      kitStyling: KIT,
+      sections: [DARK_SECTION],
+    });
+
+    expect(style).not.toHaveProperty("sectionText");
+  });
+
+  test("carries the kit logo's background colour, only a valid one", () => {
+    const look = (logoBackground: string | null) =>
+      getPopupLook({ styling: DEFAULT_POPUP_STYLING, kitStyling: KIT, sections: [], logoBackground }).style;
+
+    expect(look("#FFFFFF").logoBackground).toBe("#ffffff");
+    expect(look(null)).not.toHaveProperty("logoBackground");
+    expect(look("red;x:y")).not.toHaveProperty("logoBackground");
+  });
+});
+
 describe("fitSurveyStylingToSurface", () => {
+  test("a button fill that would vanish on the surface is nudged until it shows, its text fitted to it", () => {
+    const fitted = fitSurveyStylingToSurface(
+      { buttonBgColor: { light: "#1e40af" }, buttonTextColor: { light: "#ffffff" } },
+      { light: "#1e3a8a", dark: "#1e3a8a" }
+    );
+
+    for (const appearance of ["light", "dark"] as const) {
+      const fill = fitted.buttonBgColor?.[appearance] ?? "";
+      expect(getContrastRatio(fill, "#1e3a8a")).toBeGreaterThanOrEqual(3);
+      expect(getContrastRatio(fitted.buttonTextColor?.[appearance] ?? "", fill)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test("a button fill that shows on the surface is left as the kit set it", () => {
+    const kit = { buttonBgColor: { light: "#1e40af" } };
+
+    expect(fitSurveyStylingToSurface(kit, { light: "#ffffff", dark: "#ffffff" })).not.toHaveProperty(
+      "buttonBgColor.dark"
+    );
+  });
+
   test("question texts that would not read on the Pop-up's surface are made readable, light and dark", () => {
     const fitted = fitSurveyStylingToSurface(
       { elementHeadlineColor: { light: "#1e2a5a" }, elementDescriptionColor: { light: "#334155" } },

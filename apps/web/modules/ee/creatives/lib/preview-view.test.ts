@@ -147,7 +147,14 @@ describe("Pop-up preview view", () => {
     const view = build("https://cdn.example.com/logo.png");
 
     expect(view.sections[0].items).toEqual([
-      { id: "logo", type: "image", url: "https://cdn.example.com/logo.png", width: "small", alt: "Acme" },
+      {
+        id: "logo",
+        type: "image",
+        url: "https://cdn.example.com/logo.png",
+        width: "small",
+        alt: "Acme",
+        logo: true,
+      },
       { id: "h1", type: "headline", text: "Join" },
       { id: "sv", type: "survey" },
     ]);

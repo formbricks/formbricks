@@ -25,6 +25,7 @@ import {
 } from "./delivery";
 import {
   type TPopupSection,
+  getPopupClosesOnClickOutside,
   getPopupHeldSurveyId,
   popupHasButton,
   popupHasSurveyItem,
@@ -90,12 +91,21 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const getKitLogoUrl = (logo: unknown): string | null =>
   isRecord(logo) && typeof logo.url === "string" && logo.url ? resolveStorageUrl(logo.url) : null;
 
+/** The kit logo's background colour, as the survey card draws it behind the logo; `null` for none. */
+const getKitLogoBackground = (logo: unknown): string | null =>
+  isRecord(logo) && typeof logo.bgColor === "string" ? logo.bgColor : null;
+
 /** Content items as delivered: absolute image URLs, and a "Brand kit logo" Image left out without a logo. */
 const toItemPayloads = (items: TPopupSection["items"], logoUrl: string | null): TPopupItemPayload[] =>
   items.flatMap((item): TPopupItemPayload[] => {
     switch (item.type) {
       case "image": {
-        const url = item.source === "brandKitLogo" ? logoUrl : resolveStorageUrl(item.url);
+        if (item.source === "brandKitLogo") {
+          return logoUrl
+            ? [{ id: item.id, type: "image", url: logoUrl, width: item.width, alt: item.alt, logo: true }]
+            : [];
+        }
+        const url = resolveStorageUrl(item.url);
         return url ? [{ id: item.id, type: "image", url, width: item.width, alt: item.alt }] : [];
       }
       case "survey":
@@ -156,6 +166,7 @@ const toPopupPayload = async (
     kitStyling: row.brandKit?.styling ?? defaultKitStyling ?? {},
     sections,
     customCss: await compileAppliedCustomCss("popup", styling.theme),
+    logoBackground: getKitLogoBackground(row.brandKit?.logo),
   });
 
   return {
@@ -178,7 +189,7 @@ const toPopupPayload = async (
           },
     delaySeconds: row.delaySeconds ?? 0,
     showOn: row.showOn,
-    closeOnClickOutside: styling.overlay !== "none" && styling.closeOnClickOutside,
+    closeOnClickOutside: getPopupClosesOnClickOutside(styling),
     destination,
   };
 };

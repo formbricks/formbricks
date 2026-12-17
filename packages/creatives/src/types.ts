@@ -205,6 +205,8 @@ export type TPopupItemPayload =
       width: "small" | "medium" | "full";
       /** The text alternative; `null` (or empty in a language) makes the image decorative. */
       alt: TCreativeText | null;
+      /** A "Brand kit logo" Image: drawn on the kit logo's background colour (`style.logoBackground`). */
+      logo?: boolean;
     }
   | { id: string; type: "headline"; text: TCreativeText }
   | { id: string; type: "text"; text: Record<string, TCreativeTextRun[]> }
@@ -230,9 +232,19 @@ export interface TPopupTextStyle {
   fontWeight: number;
 }
 
+/** A Section's Headline and Text colours, `[light, dark]`, fitted to what that Section's content sits on. */
+export interface TPopupSectionText {
+  headline: [light: string, dark: string];
+  text: [light: string, dark: string];
+}
+
 /**
  * A Pop-up's look, computed by the server from the Pop-up's own brand kit and its custom styles, and only
  * applied by `renderPopup`. Everything is px, `#rrggbb` or `rgba()`.
+ *
+ * Part of the drawing contract (ADR 0109), like `TPopupView`: change it add-only, with new fields
+ * optional. A page can run a web shell from an earlier build (the CDN keeps `web.umd.cjs` for 30 days)
+ * with the newest drawing file, and that file must still draw what the older shell hands it.
  */
 export interface TPopupStyle {
   /** The dialog's width in px (320 to 1,200); never wider than the viewport less a margin. */
@@ -255,6 +267,13 @@ export interface TPopupStyle {
   pageFont: boolean;
   /** The Pop-up's own CSS, scoped to `.fb-creative-popup`; `null` when it has none or custom styles are off. */
   customCss: TCreativeCustomCss | null;
+  /**
+   * Per Section, in order: Headline and Text colours fitted to a Section colour or content background they
+   * sit on (WCAG AA), where the kit's would not read; `null` (or absent) keeps `headline` and `text`.
+   */
+  sectionText?: (TPopupSectionText | null)[];
+  /** The kit logo's background colour, `#rrggbb`, behind each "Brand kit logo" Image; absent for none. */
+  logoBackground?: string;
 }
 
 /**
@@ -383,6 +402,8 @@ export type TPopupItemView =
       width: "small" | "medium" | "full";
       /** Empty: the image is decorative. */
       alt: string;
+      /** A "Brand kit logo" Image. */
+      logo?: boolean;
     }
   | { id: string; type: "headline"; text: string }
   | { id: string; type: "text"; runs: TCreativeTextRun[] }
@@ -393,10 +414,20 @@ export interface TPopupSectionView extends Omit<TPopupSectionPayload, "items"> {
   items: TPopupItemView[];
 }
 
-/** A Pop-up with its texts picked (`getPopupView`, `resolvePopups`): what `renderPopup` draws. */
+/**
+ * A Pop-up with its texts picked (`getPopupView`, `resolvePopups`): what `renderPopup` draws.
+ *
+ * The drawing contract (ADR 0109): `renderPopup`, `loadPopupImages`, this view and everything in it
+ * (`TPopupStyle`, the item and Section views) change add-only, with new fields optional. The drawing
+ * file has one fixed name, so a web shell from an earlier build, still cached for up to 30 days, loads
+ * the newest file: that file must keep drawing the view the older shell builds, and never rename, remove
+ * or repurpose a field.
+ */
 export interface TPopupView {
   id: string;
   type: "popup";
+  /** The language its texts are in, for the dialog's `lang`; absent from an earlier shell. */
+  language?: string;
   sections: TPopupSectionView[];
   /** The dialog's name when it has no Headline; `null` for none. */
   accessibleName: string | null;

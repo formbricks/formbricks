@@ -59,6 +59,7 @@ export const holdFocus = (
   isModal: boolean,
   onClose: (reason: "escape") => void
 ): ((takeOff: () => void) => void) => {
+  const scroller = dialog.lastElementChild as HTMLElement;
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || event.isComposing) return;
     const focused = getFocused(doc);
@@ -67,7 +68,12 @@ export const holdFocus = (
       onClose("escape");
       return;
     }
-    if (event.key !== "Tab" || !isModal || !isHere) return;
+    if (event.key !== "Tab") return;
+    // The box that scrolls is a Tab stop while it overflows, so a keyboard can scroll a long Pop-up
+    // with nothing to focus further down (WCAG 2.1.1). Checked as Tab is pressed: the survey and the
+    // images change its height after the Pop-up opens.
+    scroller.tabIndex = scroller.scrollHeight > scroller.clientHeight ? 0 : -1;
+    if (!isModal || !isHere) return;
 
     const tabbables = getTabbables(dialog);
     const index = tabbables.indexOf(focused as HTMLElement);

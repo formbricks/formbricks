@@ -15,8 +15,8 @@ import {
 /**
  * A survey drawn inside a frame its caller owns (`embedded`, ADR 0106): a Pop-up is the card, so the
  * survey draws none of its card chrome but keeps what its own settings ask for, and wears the look the
- * caller passes. What happy-dom cannot judge (how it looks inside the Pop-up, that nothing closes it after
- * a delay) is checked in the browser with the Pop-up itself.
+ * caller passes. What happy-dom cannot judge (how it looks inside the Pop-up) is checked in the browser
+ * with the Pop-up itself.
  *
  * react-i18next is mocked to return keys, so the accessible names here are locale keys.
  */
@@ -171,6 +171,28 @@ describe("embedded survey", () => {
     await screen.findAllByText(ENDING_HEADLINE);
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test("never closes on a timer: past its auto-close, and on its ending card, it stays drawn", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const onClose = vi.fn();
+      renderSurvey(interceptSurvey(), { embedded: true, onClose });
+      await screen.findAllByText(HEADLINES[0]);
+
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(screen.getAllByText(HEADLINES[0]).length).toBeGreaterThan(0);
+
+      await advance(HEADLINES[1]);
+      fireEvent.click(navButton("common.finish"));
+      await screen.findAllByText(ENDING_HEADLINE);
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(screen.getAllByText(ENDING_HEADLINE).length).toBeGreaterThan(0);
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("a survey without an ending card reports its end and leaves nothing drawn", async () => {

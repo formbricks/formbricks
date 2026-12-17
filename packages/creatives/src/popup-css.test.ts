@@ -86,8 +86,9 @@ describe("renderPopup: look", () => {
         (s) => s.dataset.position
       )
     ).toEqual(["left", "middle"]);
+    // In the middle it stretches across the Section, as a grid item does by default.
     expect(css).toContain(
-      "[data-position=middle]>.fb-creative-popup-content{justify-self:stretch;align-items:center;text-align:center}"
+      "[data-position=middle]>.fb-creative-popup-content{align-items:center;text-align:center}"
     );
     expect(css).toMatch(
       /@media \(max-width: 767\.98px\)\{[^@]*\.fb-creative-popup-section:not\(\[data-position=middle\]\)>\.fb-creative-popup-content\{justify-self:stretch;width:auto\}/
@@ -141,12 +142,98 @@ describe("renderPopup: look", () => {
 
   test("scrolls inside when taller than the viewport, with the X outside what scrolls", () => {
     const { css, shadow, dialog } = draw();
-    const scroller = dialog.querySelector(":scope > div");
+    const scroller = dialog.lastElementChild;
+    // Its focus ring is drawn inside it: the dialog clips anything outside.
+    expect(css).toContain(".fb-creative-popup>div:focus-visible{outline-offset:-2px}");
 
     expect(css).toContain("width:480px;max-width:100%;max-height:100%;overflow:hidden");
-    expect(css).toContain(".fb-creative-popup>div{min-height:0;overflow-x:hidden;overflow-y:auto");
+    expect(css).toContain(".fb-creative-popup>div{min-height:0;overflow:hidden auto");
     expect(scroller?.querySelector(".fb-creative-popup-section")).not.toBeNull();
     expect(shadow.querySelector(".fb-creative-popup-dismiss")?.parentElement).toBe(dialog);
+  });
+
+  test("keeps the X inside the rounded corner at any radius, and the first Section's content clear of it", () => {
+    const at = (borderRadius: number) =>
+      draw(popupView({ style: { ...POPUP_STYLE, frame: { ...POPUP_STYLE.frame, borderRadius } } }), {
+        device: "desktop",
+      }).css;
+
+    expect(at(16)).toContain("top:12px;right:12px");
+    expect(at(40)).toContain("top:12px;right:12px");
+    expect(at(60)).toContain("top:18px;right:18px");
+    const round = at(100);
+    expect(round).toContain("top:30px;right:30px");
+    // 30 px inset + 32 px X + 8 px.
+    expect(round).toContain(":not([data-position=left])>.fb-creative-popup-content{margin-top:70px}");
+  });
+
+  test("resets what the dialog and its layer would inherit from the host, and sits above other creatives", () => {
+    const { css } = draw();
+
+    expect(css).toContain(".fb-creative-layer{all:initial;position:fixed;inset:0;z-index:999999;");
+    expect(css).toContain(".fb-creative-popup{all:initial;position:relative;");
+    // Page font: the layer lets the host's font through to the dialog, which inherits it.
+    const pageFont = draw(popupView({ style: { ...POPUP_STYLE, pageFont: true } })).css;
+    expect(pageFont).toContain(".fb-creative-layer{all:initial;font-family:inherit;position:fixed;");
+    expect(pageFont).toContain("font-family:inherit;font-size:15px");
+  });
+
+  test("keeps Left and Right on the sides the author picked, whatever the text direction", () => {
+    const { css } = draw();
+
+    expect(css).toContain("[data-position=left]>.fb-creative-popup-content{justify-self:left}");
+    expect(css).toContain("[data-position=right]>.fb-creative-popup-content{justify-self:right}");
+  });
+
+  test("colours a Section's Headline and Text with the colours fitted to its surface, in both appearances", () => {
+    const { css } = draw(
+      popupView({
+        sections: [
+          section({ items: [HEADLINE] }),
+          section({ background: { type: "color", color: { light: "#1e293b" } }, items: [HEADLINE] }),
+        ],
+        style: {
+          ...POPUP_STYLE,
+          sectionText: [null, { headline: ["#ffffff", "#fafafa"], text: ["#eeeeee", "#dddddd"] }],
+        },
+      })
+    );
+    const second = ".fb-creative-popup-section:nth-child(2)>* .fb-creative-popup";
+
+    expect(css).not.toContain(".fb-creative-popup-section:nth-child(1)>*");
+    expect(css).toContain(`.fb-creative-popup ${second}-headline{color:#ffffff}`);
+    expect(css).toContain(`.fb-creative-popup[data-appearance=dark] ${second}-headline{color:#fafafa}`);
+    expect(css).toContain(`.fb-creative-popup ${second}-text{color:#eeeeee}`);
+    expect(css).toContain(`.fb-creative-popup[data-appearance=dark] ${second}-text{color:#dddddd}`);
+  });
+
+  test("puts the kit logo's background colour behind a Brand kit logo Image only", () => {
+    const view = popupView({
+      sections: [
+        section({
+          items: [
+            {
+              id: "logo",
+              type: "image",
+              url: "https://app.test/logo.png",
+              width: "small",
+              alt: "",
+              logo: true,
+            },
+            { id: "photo", type: "image", url: "https://app.test/a.png", width: "small", alt: "" },
+          ],
+        }),
+      ],
+    });
+    const { css, shadow } = draw({ ...view, style: { ...view.style, logoBackground: "#ffffff" } });
+
+    expect(css).toContain(".fb-creative-popup-image[data-logo]{background:#ffffff}");
+    expect(
+      Array.from(shadow.querySelectorAll(".fb-creative-popup-image")).map((image) =>
+        image.hasAttribute("data-logo")
+      )
+    ).toEqual([true, false]);
+    expect(draw(view).css).not.toContain("[data-logo]");
   });
 
   test("puts the light frame colour behind a Section photo, so its kept light text reads if the photo fails", () => {

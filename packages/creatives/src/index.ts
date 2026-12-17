@@ -13,7 +13,7 @@ export {
 export { type TVisitorLanguage, matchLanguage, toLanguageBase, toLanguageKey } from "./language";
 // The Pop-up (ADR 0106, 0107): only the web shell and the editor preview import these. The old script
 // must not: its size test checks that the Pop-up's drawing code doesn't reach its bundle.
-export { POPUP_IMAGE_WAIT_MS, getPopupImageUrls, loadPopupImages } from "./popup-images";
+export { loadPopupImages } from "./popup-images";
 export {
   POPUP_CLASS_NAMES,
   POPUP_ROOT_CLASS,

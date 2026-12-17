@@ -97,17 +97,15 @@ export const getPopupView = (popup: TPopupPayload, visitor?: TVisitorLanguage): 
   const toItem = (item: TPopupItemPayload): TPopupItemView => {
     switch (item.type) {
       case "image":
-        return { id: item.id, type: "image", url: item.url, width: item.width, alt: pick(item.alt) };
+        return { ...item, alt: pick(item.alt) };
       case "headline":
-        return { id: item.id, type: "headline", text: pick(item.text) };
+        return { ...item, text: pick(item.text) };
       case "text":
         return { id: item.id, type: "text", runs: pickRuns(item.text) };
       case "button":
-        return { id: item.id, type: "button", label: pick(item.label) };
-      case "survey":
-        return { id: item.id, type: "survey" };
+        return { ...item, label: pick(item.label) };
       default:
-        // Unreachable: a Pop-up with an item type this script doesn't know is skipped before.
+        // A Survey item as it is; a Pop-up with an item type this script doesn't know is skipped before.
         return item;
     }
   };
@@ -129,6 +127,7 @@ export const getPopupView = (popup: TPopupPayload, visitor?: TVisitorLanguage): 
   return {
     id: popup.id,
     type: "popup",
+    language: code,
     sections,
     accessibleName: pick(popup.accessibleName) || null,
     closeLabel: pick(popup.labels.close) || undefined,

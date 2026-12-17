@@ -216,6 +216,31 @@ describe("renderPopup", () => {
       expect(dialog.hasAttribute("aria-labelledby")).toBe(false);
     });
 
+    test("names the box that scrolls as the dialog, since it becomes a Tab stop when it overflows", () => {
+      const named = draw(withItems({ id: "1", type: "headline", text: "First" }));
+      const box = named.dialog.lastElementChild;
+      expect(box?.getAttribute("role")).toBe("group");
+      expect(box?.getAttribute("aria-labelledby")).toBe(named.dialog.getAttribute("aria-labelledby"));
+
+      const unnamed = draw(withItems({ id: "1", type: "survey" }));
+      expect(unnamed.dialog.lastElementChild?.getAttribute("aria-label")).toBe("Sign up for reminders");
+    });
+
+    test("carries the language of its texts and takes its direction from them, not from the page", () => {
+      document.documentElement.dir = "rtl";
+      try {
+        const { dialog } = draw(popupView({ language: "en-US" }));
+        expect(dialog.lang).toBe("en-US");
+        expect(dialog.dir).toBe("auto");
+        // A view from an earlier shell has no language: no `lang`, the direction still its own.
+        const older = draw(popupView({ language: undefined })).dialog;
+        expect(older.hasAttribute("lang")).toBe(false);
+        expect(older.dir).toBe("auto");
+      } finally {
+        document.documentElement.removeAttribute("dir");
+      }
+    });
+
     test("names its X in the visitor's language, Close in English without one", () => {
       expect(
         draw(popupView({ closeLabel: "Cerrar" }))

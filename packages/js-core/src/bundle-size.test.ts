@@ -51,8 +51,12 @@ const JS_CORE_MAX_GZIP_BYTES = 21_750;
  * Raised to 10 200 for creatives that open a Pop-up (~10.1 KB, still within the project's 10 250):
  * `resolvePopupOpeners`, which decides which of them show and whether their Pop-up can open (~0.3 KB).
  * Only the web shell carries it; the old script gains nothing (checked above).
+ * Raised to the project's 10 250 by the first QA round's fixes (~10.24 KB): the Pop-up's reset against
+ * page CSS, its own `lang` and direction, the X kept inside a rounded corner, the box that scrolls as a
+ * Tab stop, text colours fitted per Section and the kit logo's background. No room is left: the next
+ * Pop-up change must pay for itself.
  */
-const CREATIVES_MAX_GZIP_BYTES = 10_200;
+const CREATIVES_MAX_GZIP_BYTES = 10_250;
 
 const buildBundle = async (entry: string): Promise<string> => {
   const output = await build({

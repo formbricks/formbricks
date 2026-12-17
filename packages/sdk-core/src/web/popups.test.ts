@@ -146,6 +146,18 @@ describe("its delay", () => {
     expect(shownPopupIds(harness)).toEqual(["popup-button"]);
   });
 
+  test("is called off when its Pop-up stops matching on the same page view (its end time passes)", async () => {
+    const harness = await setUp([buttonPopup({ delaySeconds: 120, endAt: inMinutes(1) })]);
+    await visit(harness);
+    expect(webMessages(harness, "popup.prepare")).toHaveLength(1);
+
+    // The end time is a schedule boundary: the decision runs again and the waiting delay ends with it.
+    await harness.advance(61_000);
+    await harness.advance(60_000);
+
+    expect(shownPopupIds(harness)).toEqual([]);
+  });
+
   test("a failed survey fetch skips the Pop-up for the page view", async () => {
     const harness = await setUp([popup()], { surveyReply: { status: 500, body: "{}" } });
 
@@ -280,6 +292,19 @@ describe("closing", () => {
     expect(shownPopupIds(harness)).toEqual(["popup-1", "popup-1"]);
     expect(lastStored(harness, "formbricks-dismissed-creatives")).toBeUndefined();
     expect(harness.events("formbricks_survey_closed")).toEqual([{ surveyId: "survey-1" }]);
+  });
+
+  test("one closed or skipped stays so for the page view: the 60 s refresh and a language change never reopen it", async () => {
+    const harness = await setUp([popup()]);
+    await visit(harness);
+    harness.receive({ type: "popup.shown", id: "popup-1" });
+    harness.receive({ type: "popup.closed", id: "popup-1" });
+
+    await harness.advance(60_000);
+    await harness.run("redrawCreatives", {});
+    await harness.run("setLanguage", { language: "en-US" });
+
+    expect(shownPopupIds(harness)).toEqual(["popup-1"]);
   });
 
   test("the Button opens its link, closes the Pop-up for the visit and counts a Click", async () => {

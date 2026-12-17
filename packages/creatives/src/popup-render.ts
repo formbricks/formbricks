@@ -86,6 +86,7 @@ const drawItem = (doc: Document, item: TPopupItemView, onClick: () => void): Ele
       image.alt = item.alt;
       image.decoding = "async";
       image.dataset.width = item.width;
+      if (item.logo) image.dataset.logo = "";
       return image;
     }
     case "headline": {
@@ -142,7 +143,10 @@ const drawSection = (doc: Document, section: TPopupSectionView, onClick: () => v
 
 /**
  * The dialog: the X first (so it is the first stop for Tab), then the Sections in a box that scrolls.
- * Named by its first Headline, else by its accessible name.
+ * Named by its first Headline, else by its accessible name; the box that scrolls carries the same name,
+ * since it becomes a Tab stop while it overflows (see `holdFocus`). Its `lang` is the language its texts
+ * are in, and its direction follows them (`dir="auto"`), never the page's: Left and Right stay where the
+ * author put them.
  */
 const drawDialog = (
   doc: Document,
@@ -156,6 +160,8 @@ const drawDialog = (
   dialog.tabIndex = -1;
   // The dark palette and the Pop-up's dark CSS key on it, as on `#fbjs`.
   dialog.dataset.appearance = appearance;
+  dialog.dir = "auto";
+  if (view.language) dialog.lang = view.language;
 
   const dismiss = drawButton(doc, `${POPUP_ROOT_CLASS}-dismiss`, () => onClose("dismiss"));
   // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back too
@@ -163,14 +169,14 @@ const drawDialog = (
   dismiss.append(drawIcon(doc, "M18 6 6 18M6 6l12 12", { width: "16", height: "16" }));
 
   const body = createElement(doc, "div");
+  body.setAttribute("role", "group");
   body.append(...view.sections.map((section) => drawSection(doc, section, onClick)));
 
   const heading = body.querySelector(`.${POPUP_ROOT_CLASS}-headline`);
-  if (heading) {
-    heading.id = `${POPUP_ROOT_CLASS}-name`;
-    dialog.setAttribute("aria-labelledby", heading.id);
-  } else if (view.accessibleName) {
-    dialog.setAttribute("aria-label", view.accessibleName);
+  if (heading) heading.id = `${POPUP_ROOT_CLASS}-name`;
+  for (const named of [dialog, body]) {
+    if (heading) named.setAttribute("aria-labelledby", heading.id);
+    else if (view.accessibleName) named.setAttribute("aria-label", view.accessibleName);
   }
 
   dialog.append(dismiss, body);

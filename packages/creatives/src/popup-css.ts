@@ -1,11 +1,4 @@
-import {
-  CREATIVE_PHONE_MEDIA,
-  SURVEY_FONT,
-  Z_INDEX,
-  colorsCss,
-  deviceSizeCss,
-  withSharedCss,
-} from "./render";
+import { CREATIVE_PHONE_MEDIA, SURVEY_FONT, colorsCss, deviceSizeCss, withSharedCss } from "./render";
 import type { TCreativeColors, TPopupColor, TPopupSectionView, TPopupView } from "./types";
 
 /**
@@ -34,13 +27,14 @@ export const POPUP_CLASS_NAMES = [
 /** Space between the viewport's edges and the dialog, per device. */
 const VIEWPORT_MARGIN = { desktop: 24, phone: 12 } as const;
 
-/** The X's size per device (44 px touch target on phones, as the Banner's Dismiss) and its inset. */
+/** The X's size per device (44 px touch target on phones, as the Banner's Dismiss). */
 const DISMISS_SIZE = { desktop: 32, phone: 44 } as const;
-const DISMISS_INSET = 12;
 
-/** Room the first Section's content keeps above it where the X could sit over it. */
-const dismissClearance = (isPhone: boolean): number =>
-  DISMISS_INSET + DISMISS_SIZE[isPhone ? "phone" : "desktop"] + 8;
+/**
+ * How far the X sits from the top and right edges: 12 px, and more as the corner rounds, so the rounded
+ * corner never clips it (at a 100 px radius it sits 30 px in, inside the curve, at either size).
+ */
+export const getDismissInset = (radius: number): number => Math.max(12, Math.ceil(radius * 0.3));
 
 /** The share of a Section's width that content set to sit left or right takes on desktop. */
 const SIDE_CONTENT_WIDTH = "60%";
@@ -58,18 +52,24 @@ export const toColors = (color: TPopupColor | null): [string, string] | null =>
     : null;
 
 /** Stylesheet rules for one selector in both appearances, keyed on the dialog's `data-appearance`. */
-const appearanceRules = (selector: string, property: string, [light, dark]: [string, string]): string =>
+const appearanceRules = (selector: string, property: string, [light, dark]: readonly string[]): string =>
   `.${POPUP_ROOT_CLASS} ${selector}{${property}:${light}}.${POPUP_ROOT_CLASS}[data-appearance=dark] ${selector}{${property}:${dark}}`;
 
-/** The Sections' author colours: a Section background and a content background each, per appearance. */
+const HEADLINE_CLASS = `.${POPUP_ROOT_CLASS}-headline`;
+const TEXT_CLASS = `.${POPUP_ROOT_CLASS}-text`;
+
+/**
+ * The Sections' author colours: a Section background and a content background each, per appearance, and
+ * the text colours fitted to them.
+ */
 const sectionColorsCss = (
   sections: readonly TPopupSectionView[],
-  radius: number,
-  photoBackground: string
+  { frame, sectionText }: TPopupView["style"]
 ): string =>
   sections
     .map(({ background, contentBackground }, index) => {
       const section = `.${POPUP_ROOT_CLASS}-section:nth-child(${index + 1})`;
+      const text = sectionText?.[index];
       // A content background is drawn only behind items (`data-background`), never as an empty card.
       const content = `${section}>.${POPUP_ROOT_CLASS}-content[data-background]`;
       const backgroundColors = background.type === "color" ? toColors(background.color) : null;
@@ -77,9 +77,15 @@ const sectionColorsCss = (
       return (
         (backgroundColors ? appearanceRules(section, "background", backgroundColors) : "") +
         // Behind a photo, the light frame colour: the light text kept on it stays readable without it.
-        (background.type === "photo" ? `${section}{background:${photoBackground}}` : "") +
+        (background.type === "photo" ? `${section}{background:${frame.light.backgroundColor}}` : "") +
         (contentColors
-          ? appearanceRules(content, "background", contentColors) + `${content}{border-radius:${radius}px}`
+          ? appearanceRules(content, "background", contentColors) +
+            `${content}{border-radius:${Math.round(frame.borderRadius * 0.75)}px}`
+          : "") +
+        // Headline and Text colours the server fitted to this Section's surface, in both appearances.
+        (text
+          ? appearanceRules(`${section}>* ${HEADLINE_CLASS}`, "color", text.headline) +
+            appearanceRules(`${section}>* ${TEXT_CLASS}`, "color", text.text)
           : "")
       );
     })
@@ -93,6 +99,8 @@ const sectionColorsCss = (
 const deviceCss = (view: TPopupView, isPhone: boolean): string => {
   const padding = view.style.frame.padding[isPhone ? "phone" : "desktop"];
   const dismiss = DISMISS_SIZE[isPhone ? "phone" : "desktop"];
+  // Room the first Section's content keeps above it where the X could sit over it.
+  const dismissClearance = getDismissInset(view.style.frame.borderRadius) + dismiss + 8;
   const root = `.${POPUP_ROOT_CLASS}`;
   const content = `${root}-content`;
   const side = `${root}-section:not([data-position=middle])>${content}`;
@@ -104,7 +112,7 @@ const deviceCss = (view: TPopupView, isPhone: boolean): string => {
   return (
     `.fb-creative-layer{padding:${VIEWPORT_MARGIN[isPhone ? "phone" : "desktop"]}px}` +
     `${content}{margin:${padding}px}${content}[data-background]{padding:${padding}px}` +
-    `${firstReachesDismiss}{margin-top:${Math.max(padding, dismissClearance(isPhone))}px}` +
+    `${firstReachesDismiss}{margin-top:${Math.max(padding, dismissClearance)}px}` +
     `${root}-dismiss{width:${dismiss}px;height:${dismiss}px}` +
     `${root}-button{${deviceSizeCss(view.style.button[isPhone ? "phone" : "desktop"])}}` +
     // On phones the dialog takes the viewport's width less the margin, whatever its width; corners stay.
@@ -128,6 +136,7 @@ export const popupCss = (
   const { style, sections } = view;
   const { frame, headline, text, button, width } = style;
   const root = `.${POPUP_ROOT_CLASS}`;
+  const inset = getDismissInset(frame.borderRadius);
   // The X takes the frame's colours, so it shows on a photo too; focus rings take the frame's text colour.
   const frameCss = (scope: string, colors: TCreativeColors): string =>
     `${scope}{${colorsCss(colors)}}${scope} ${root}-dismiss{background:${colors.backgroundColor};color:${colors.textColor}}` +
@@ -145,26 +154,32 @@ export const popupCss = (
     style,
     // The layer covers the viewport and centres the dialog; without a backdrop it lets every click
     // through to the page except on the dialog.
-    `.fb-creative-layer{position:fixed;inset:0;z-index:${Z_INDEX};box-sizing:border-box;display:flex;align-items:center;justify-content:center}` +
+    // Both reset everything they would inherit from the host, which page CSS can reach (a `*` rule beats
+    // `:host`), except the page font when Page font is on. `all` leaves `direction` alone: the dialog's
+    // own `dir` sets it. The layer sits above the other creatives (999,998), at the website survey's
+    // 999,999: a Pop-up and a website survey never show together (one survey slot), and a Feedback button
+    // or Banner drawn later must not land above its backdrop. Survey dropdowns (1,000,000) open above it.
+    `.fb-creative-layer{all:initial;${style.pageFont ? "font-family:inherit;" : ""}position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center}` +
       `.fb-creative-layer[data-modal=false]{pointer-events:none}` +
       `.fb-creative-backdrop{position:absolute;inset:0;background:${style.overlay ?? "transparent"}}` +
       // The dialog never outgrows the layer: it scrolls inside, and the X stays put above what scrolls.
-      `${root}{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:${width}px;max-width:100%;max-height:100%;overflow:hidden;border-radius:${frame.borderRadius}px;box-shadow:0 25px 50px -12px rgba(0,0,0,.25);font-family:${style.pageFont ? "inherit" : SURVEY_FONT};font-size:${text.fontSize}px;line-height:1.5;text-align:left;pointer-events:auto;outline:none}` +
+      `${root}{all:initial;position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:${width}px;max-width:100%;max-height:100%;overflow:hidden;border-radius:${frame.borderRadius}px;box-shadow:0 25px 50px -12px #0004;font-family:${style.pageFont ? "inherit" : SURVEY_FONT};font-size:${text.fontSize}px;line-height:1.5;pointer-events:auto;outline:none}` +
       `${root} :focus-visible{outline:2px solid;outline-offset:2px}` +
       frameCss(root, frame.light) +
       frameCss(`${root}[data-appearance=dark]`, frame.dark) +
-      `${root}>div{min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}` +
-      `${root}-dismiss{all:unset;position:absolute;top:${DISMISS_INSET}px;right:${DISMISS_INSET}px;z-index:1;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.2)}` +
+      `${root}>div{min-height:0;overflow:hidden auto;overscroll-behavior:contain}${root}>div:focus-visible{outline-offset:-2px}` +
+      `${root}-dismiss{all:unset;position:absolute;top:${inset}px;right:${inset}px;z-index:1;display:grid;place-items:center;border-radius:50%;cursor:pointer;box-shadow:0 1px 3px #0003}` +
       // A Section stacks its photo and its content in one grid cell: it is as tall as the photo at the
       // Section's width (at most square at the dialog's width), or as its content when that is taller,
       // and the photo then covers it, cropped from its centre.
       `${root}-section{position:relative;display:grid;grid-template-columns:minmax(0,1fr)}` +
-      `${root}-section>img{grid-area:1/1;display:block;width:100%;height:auto;min-height:100%;max-height:${width}px;align-self:stretch;object-fit:cover;object-position:center}` +
+      `${root}-section>img{grid-area:1/1;width:100%;height:auto;min-height:100%;max-height:${width}px;align-self:stretch;object-fit:cover}` +
       `${root}-content{grid-area:1/1;position:relative;align-self:center;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}` +
-      `[data-position=middle]>${root}-content{justify-self:stretch;align-items:center;text-align:center}` +
-      `[data-position=left]>${root}-content{justify-self:start}[data-position=right]>${root}-content{justify-self:end}` +
-      `${root}-image{display:block;max-width:100%;height:auto}` +
-      `${root}-image[data-width=small]{width:25%}${root}-image[data-width=medium]{width:50%}${root}-image[data-width=full]{width:100%}` +
+      `[data-position=middle]>${root}-content{align-items:center;text-align:center}` +
+      // Left and right are the sides the author picked, whatever the text direction.
+      `[data-position=left]>${root}-content{justify-self:left}[data-position=right]>${root}-content{justify-self:right}` +
+      `${root}-image{max-width:100%;height:auto}` +
+      `[data-width=small]{width:25%}[data-width=medium]{width:50%}[data-width=full]{width:100%}` +
       `${root}-headline{margin:0;align-self:stretch;font-size:${headline.fontSize}px;font-weight:${headline.fontWeight};line-height:1.25;overflow-wrap:anywhere}` +
       `${root}-text{margin:0;align-self:stretch;font-weight:${text.fontWeight};white-space:pre-line;overflow-wrap:anywhere}` +
       `${root}-text a{color:inherit;text-decoration:underline}` +
@@ -178,7 +193,9 @@ export const popupCss = (
       `${root}-button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;max-width:100%;cursor:pointer;text-align:center;line-height:1.25;overflow-wrap:anywhere;font-weight:${button.fontWeight};border-radius:${button.borderRadius}px;${colorsCss(button.light)}}` +
       `${root}[data-appearance=dark] ${root}-button{${colorsCss(button.dark)}}` +
       `${root}-button:hover{opacity:.9}${root}-button:active{opacity:.8}` +
-      sectionColorsCss(sections, Math.round(frame.borderRadius * 0.75), frame.light.backgroundColor) +
+      // The kit logo's own background colour, behind a "Brand kit logo" Image, as the survey card draws it.
+      (style.logoBackground ? `${root}-image[data-logo]{background:${style.logoBackground}}` : "") +
+      sectionColorsCss(sections, style) +
       deviceRules +
       fade +
       // The survey shows through the slot and inherits from it. The slot is reset in the first layer, so

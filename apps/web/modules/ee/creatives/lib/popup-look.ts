@@ -1,5 +1,11 @@
-import type { TCreativeCustomCss, TPopupColor, TPopupStyle } from "@formbricks/creatives";
-import { ensureReadable, normalizeHex } from "@formbricks/types/colors";
+import type {
+  TCreativeCustomCss,
+  TPopupColor,
+  TPopupSectionText,
+  TPopupStyle,
+  TPopupTextStyle,
+} from "@formbricks/creatives";
+import { ensureReadable, isLight, normalizeHex } from "@formbricks/types/colors";
 import { resolveDarkColors } from "@formbricks/types/dark-palette";
 import type { TStylingColor } from "@formbricks/types/styling";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
@@ -49,10 +55,46 @@ export const getPopupSurveySurface = (
   return { light: frame.light.backgroundColor, dark: frame.dark.backgroundColor };
 };
 
+/** WCAG 1.4.11: a control's shape against what it sits on. */
+const NON_TEXT_CONTRAST_RATIO = 3;
+
+const readableOn = (fill: string): string => (isLight(fill) ? "#0f172a" : "#ffffff");
+
+/**
+ * The survey button's fill and text, fitted to the surface like the texts are: a fill too close to the
+ * surface to show as a button (under 3:1) is nudged, keeping its hue, until it shows, and its text then
+ * fitted to the new fill. The survey theme has no button border to draw instead. `null` when the kit's
+ * fill already shows in both appearances.
+ */
+const fitSurveyButtonToSurface = (
+  styling: TWorkspaceStylingInput,
+  dark: ReturnType<typeof resolveDarkColors>,
+  surface: { light: string; dark: string }
+): Pick<TWorkspaceStylingInput, "buttonBgColor" | "buttonTextColor"> | null => {
+  const storedFill: TStylingColor | null | undefined = styling.buttonBgColor;
+  const storedText: TStylingColor | null | undefined = styling.buttonTextColor;
+  const fill = normalizeHex(storedFill?.light ?? STYLE_DEFAULTS.buttonBgColor?.light ?? "");
+  if (!fill) return null;
+  const darkFill = normalizeHex(dark.buttonBgColor ?? "") ?? fill;
+  const light = ensureReadable(fill, surface.light, NON_TEXT_CONTRAST_RATIO);
+  const darkFitted = ensureReadable(darkFill, surface.dark, NON_TEXT_CONTRAST_RATIO);
+  if (light === fill && darkFitted === darkFill) return null;
+  const text = normalizeHex(storedText?.light ?? "");
+  const darkText = normalizeHex(dark.buttonTextColor ?? "") ?? text;
+  return {
+    buttonBgColor: { light, dark: darkFitted },
+    buttonTextColor: {
+      light: text ? ensureReadable(text, light) : readableOn(light),
+      dark: darkText ? ensureReadable(darkText, darkFitted) : readableOn(darkFitted),
+    },
+  };
+};
+
 /**
  * The kit's theme fitted to what the survey sits on inside the Pop-up. The embedded survey is transparent,
  * so its card colour becomes that surface (what the renderer derives from the card then matches it), and
  * each question text colour is nudged, keeping its hue, until it reads on it (WCAG AA), in light and dark.
+ * The button's fill likewise, until it shows against it (`fitSurveyButtonToSurface`).
  */
 export const fitSurveyStylingToSurface = (
   kitStyling: TWorkspaceStylingInput,
@@ -71,7 +113,40 @@ export const fitSurveyStylingToSurface = (
       dark: ensureReadable(normalizeHex(dark[key] ?? "") ?? light, surface.dark),
     };
   }
-  return fitted;
+  return { ...fitted, ...fitSurveyButtonToSurface(styling, dark, surface) };
+};
+
+/**
+ * The Pop-up's own Headline and Text colours per Section, fitted to a known surface they sit on, as the
+ * survey's are (D9): its content background when it has items, else its Section colour. A photo's colours
+ * are unknown, and the frame is what the kit's text colours are made for, so those keep `style`'s. In dark,
+ * a surface without a dark value keeps its light colour, and so do the texts on it (see `renderPopup`).
+ * `undefined` when no Section needs one, and always when the author set the text colour themselves: an
+ * explicit choice is kept as it is (the editor warns about its contrast instead).
+ */
+export const getPopupSectionText = (
+  sections: readonly TSurfaceSection[],
+  { headline, text }: Pick<TPopupStyle, "headline" | "text">
+): (TPopupSectionText | null)[] | undefined => {
+  const fitted = sections.map((section): TPopupSectionText | null => {
+    const sectionColor = section.background.type === "color" ? section.background.color : null;
+    const surface =
+      section.contentBackground && section.items.length > 0 ? section.contentBackground : sectionColor;
+    if (!surface) return null;
+    const { light, dark } = toPair(surface);
+    const fit = (style: TPopupTextStyle): [string, string] => [
+      ensureReadable(style.light, light),
+      ensureReadable(light === dark ? style.light : style.dark, dark),
+    ];
+    const kept = (style: TPopupTextStyle, [fitLight, fitDark]: [string, string]): boolean =>
+      fitLight === style.light && fitDark === (light === dark ? style.light : style.dark);
+    const fittedHeadline = fit(headline);
+    const fittedText = fit(text);
+    return kept(headline, fittedHeadline) && kept(text, fittedText)
+      ? null
+      : { headline: fittedHeadline, text: fittedText };
+  });
+  return fitted.some(Boolean) ? fitted : undefined;
 };
 
 /**
@@ -83,15 +158,25 @@ export const getPopupLook = ({
   kitStyling,
   sections,
   customCss = null,
+  logoBackground,
 }: Readonly<{
   styling: TPopupStyleSource;
   kitStyling: TWorkspaceStylingInput;
   sections: readonly TSurfaceSection[];
   customCss?: TCreativeCustomCss | null;
+  /** The kit logo's background colour (`logo.bgColor`), behind its "Brand kit logo" Images. */
+  logoBackground?: string | null;
 }>): { style: TPopupStyle; surveyStyling: TWorkspaceStylingInput } => {
   const style = getPopupStyle(styling, kitStyling, customCss);
+  const { customStyles, textColor } = styling.theme;
+  const sectionText = customStyles && textColor ? undefined : getPopupSectionText(sections, style);
+  const logo = normalizeHex(logoBackground ?? "");
   return {
-    style,
+    style: {
+      ...style,
+      ...(sectionText ? { sectionText } : {}),
+      ...(logo ? { logoBackground: logo } : {}),
+    },
     surveyStyling: fitSurveyStylingToSurface(kitStyling, getPopupSurveySurface(sections, style.frame)),
   };
 };

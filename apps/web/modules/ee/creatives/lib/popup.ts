@@ -60,6 +60,11 @@ export const DEFAULT_POPUP_STYLING: Omit<TPopupStyling, "brandKitId"> = {
   },
 };
 
+/** Whether a click on the backdrop closes the Pop-up: never without a backdrop to click. */
+export const getPopupClosesOnClickOutside = (
+  styling: Pick<TPopupStyling, "overlay" | "closeOnClickOutside">
+): boolean => styling.overlay !== "none" && styling.closeOnClickOutside;
+
 /** One content item with where it sits, for `invalid_params` names (`content.sections[0].items[1]`). */
 export type TLocatedPopupItem = Readonly<{
   item: TPopupItem;
@@ -68,7 +73,7 @@ export type TLocatedPopupItem = Readonly<{
   path: string;
 }>;
 
-export const getPopupItemPath = (sectionIndex: number, itemIndex: number): string =>
+const getPopupItemPath = (sectionIndex: number, itemIndex: number): string =>
   `content.sections[${sectionIndex}].items[${itemIndex}]`;
 
 /** Every content item of the Pop-up, top to bottom. */

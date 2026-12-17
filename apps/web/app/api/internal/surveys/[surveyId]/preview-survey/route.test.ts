@@ -6,10 +6,12 @@ const mocks = vi.hoisted(() => ({
   can: vi.fn(),
   getSession: vi.fn(),
   getSurvey: vi.fn(),
+  getSurveyBrandKitLook: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
+vi.mock("@/modules/brand-kits/lib/service", () => ({ getSurveyBrandKitLook: mocks.getSurveyBrandKitLook }));
 vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: <T>(value: T): T => value }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
@@ -46,6 +48,7 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.can.mockResolvedValue(true);
   mocks.getSurvey.mockResolvedValue(SURVEY);
+  mocks.getSurveyBrandKitLook.mockResolvedValue({ styling: { hideProgressBar: true } });
 });
 
 /** The Pop-up editor's preview mounts the survey a Pop-up holds, read for a caller who can read it. */
@@ -59,11 +62,27 @@ describe("GET /api/internal/surveys/{surveyId}/preview-survey", () => {
       id: SURVEY_ID,
       type: "app",
       name: "Online banking",
+      // From the survey's own kit, as the website gets it: inside a Pop-up its progress bar follows this.
+      resolvedStyling: { hideProgressBar: true },
     });
     expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "survey.read", {
       type: "survey",
       id: SURVEY_ID,
     });
+  });
+
+  test("resolves the survey's own styling when it overrides an unlocked kit, as the website does", async () => {
+    mocks.getSurveyBrandKitLook.mockResolvedValue({
+      styling: { allowStyleOverwrite: true, hideProgressBar: true },
+    });
+    mocks.getSurvey.mockResolvedValue({
+      ...SURVEY,
+      styling: { overwriteThemeStyling: true, hideProgressBar: false },
+    });
+
+    const { data } = await (await read()).json();
+
+    expect(data.resolvedStyling).toEqual({ overwriteThemeStyling: true, hideProgressBar: false });
   });
 
   test("answers the uniform 403 to a caller who can't read the survey, reading nothing", async () => {

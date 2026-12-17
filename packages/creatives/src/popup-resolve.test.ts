@@ -32,6 +32,7 @@ describe("getPopupView", () => {
     expect(view).toEqual({
       id: "popup-1",
       type: "popup",
+      language: "en-US",
       sections: [
         {
           id: "header",

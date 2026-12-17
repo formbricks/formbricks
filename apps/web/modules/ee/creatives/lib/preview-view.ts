@@ -8,7 +8,7 @@ import type {
 } from "@formbricks/creatives";
 import type { TSurveyRendererLook } from "@formbricks/types/formbricks-surveys";
 import type { TCreativeEditorForm, TPopupForm } from "./editor-form";
-import { type TPopupItem, getPopupHeldSurveyId, popupHasButton } from "./popup";
+import { type TPopupItem, getPopupClosesOnClickOutside, getPopupHeldSurveyId, popupHasButton } from "./popup";
 import { readPopupRichText, readPopupText } from "./popup-editor";
 import type { TPopupStylingForm } from "./styling-form";
 
@@ -73,9 +73,11 @@ export const toPreviewView = (
 const toPopupItemView = (item: TPopupItem, language: string, logoUrl: string | null): TPopupItemView[] => {
   switch (item.type) {
     case "image": {
-      const url = item.source === "brandKitLogo" ? logoUrl : item.url;
+      const isLogo = item.source === "brandKitLogo";
+      const url = isLogo ? logoUrl : item.url;
+      const alt = readPopupText(item.alt, language);
       return url
-        ? [{ id: item.id, type: "image", url, width: item.width, alt: readPopupText(item.alt, language) }]
+        ? [{ id: item.id, type: "image", url, width: item.width, alt, ...(isLogo ? { logo: true } : {}) }]
         : [];
     }
     case "headline":
@@ -118,6 +120,7 @@ export const toPopupPreviewView = ({
   return {
     id,
     type: "popup",
+    language,
     sections: content.sections.map(({ items, ...section }) => ({
       ...section,
       items: items.flatMap((item) => toPopupItemView(item, language, logoUrl)),
@@ -125,7 +128,7 @@ export const toPopupPreviewView = ({
     accessibleName: readPopupText(content.accessibleName, language).trim() || null,
     closeLabel,
     style,
-    closeOnClickOutside: styling.overlay !== "none" && styling.closeOnClickOutside,
+    closeOnClickOutside: getPopupClosesOnClickOutside(styling),
     survey: heldSurveyId ? { surveyId: heldSurveyId, look: surveyLook } : null,
     destination: popupHasButton(content) ? PREVIEW_DESTINATION : null,
   };

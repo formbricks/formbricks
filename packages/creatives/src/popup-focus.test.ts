@@ -99,6 +99,27 @@ describe("renderPopup: focus", () => {
     expect(focused()).toBe(next);
   });
 
+  test("makes the box that scrolls a Tab stop while it overflows, so a keyboard can scroll it", () => {
+    const { shadow, dialog } = draw();
+    const box = dialog.lastElementChild as HTMLElement | null;
+    if (!box) throw new Error("expected the box that scrolls");
+    const dismiss = shadow.querySelector<HTMLElement>(".fb-creative-popup-dismiss");
+    // jsdom lays nothing out: the heights are set by hand.
+    Object.defineProperty(box, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(box, "scrollHeight", { configurable: true, value: 1200 });
+
+    dismiss?.focus();
+    expect(press(dismiss ?? dialog, "Tab").defaultPrevented).toBe(false);
+    expect(box.tabIndex).toBe(0);
+    // In the wrap too: Shift+Tab from the X lands on the last stop, the box.
+    press(dismiss ?? dialog, "Tab", { shiftKey: true });
+    expect(focused()).toBe(box);
+
+    Object.defineProperty(box, "scrollHeight", { configurable: true, value: 400 });
+    press(dialog, "Tab");
+    expect(box.tabIndex).toBe(-1);
+  });
+
   test("behind a backdrop, Tab between the ends is left to the browser", () => {
     const { host } = draw();
     const { input } = mountSurvey(host);

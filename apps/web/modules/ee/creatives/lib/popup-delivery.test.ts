@@ -160,16 +160,25 @@ describe("toPopupPayloads", () => {
     });
   });
 
-  test("a Brand kit logo Image shows the kit's logo", async () => {
-    const [popup] = await toPopupPayloads(
-      [row({ brandKit: { ...KIT, logo: { url: "/storage/ws/public/logo.png" } } })],
+  test("a Brand kit logo Image shows the kit's logo, on the logo's background colour", async () => {
+    const [popup, withoutBackground] = await toPopupPayloads(
+      [
+        row({ brandKit: { ...KIT, logo: { url: "/storage/ws/public/logo.png", bgColor: "#f1f5f9" } } }),
+        row({
+          id: "clcr0000000000000000000009",
+          brandKit: { ...KIT, logo: { url: "/storage/ws/public/logo.png" } },
+        }),
+      ],
       CONTEXT
     );
 
     expect(popup.content.sections[0].items[0]).toMatchObject({
       id: "logo",
       url: "https://app.formbricks.test/storage/ws/public/logo.png",
+      logo: true,
     });
+    expect(popup.style.logoBackground).toBe("#f1f5f9");
+    expect(withoutBackground.style).not.toHaveProperty("logoBackground");
   });
 
   test("a Button opens its link, or an app survey in the website survey card, which the list must carry", async () => {
@@ -229,7 +238,7 @@ describe("toPopupPayloads", () => {
     expect(popup.closeOnClickOutside).toBe(false);
   });
 
-  test("a Pop-up only a creative opens still travels: step 9's openers open it from this list", async () => {
+  test("a Pop-up only a creative opens still travels: the creatives that open it find it in this list", async () => {
     const [popup] = await toPopupPayloads([row({ showOn: "creative" })], CONTEXT);
 
     expect(popup.showOn).toBe("creative");
