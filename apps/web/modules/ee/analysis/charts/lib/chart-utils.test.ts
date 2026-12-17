@@ -21,6 +21,7 @@ import {
   VALUE_LABEL_MAX_PADDING,
   VALUE_LABEL_MIN_PADDING,
   buildDistributionSegments,
+  fitWrappedLabel,
   formatCellValue,
   formatPercentShare,
   formatXAxisTick,
@@ -838,5 +839,57 @@ describe("getLegendHeight", () => {
     const many = Array.from({ length: 40 }, (_, i) => `Source number ${i}`);
     expect(getLegendHeight(many, 400, 300)).toBe(90);
     expect(getLegendHeight(["A"], 400, 300)).toBe(36);
+  });
+});
+
+describe("fitWrappedLabel", () => {
+  // 6.5px a character: a 65px slot holds ten.
+  const SLOT = 65;
+  const countLines = (text: string, cap = 10) => {
+    let lines = 1;
+    let used = 0;
+    for (const word of text.split(" ")) {
+      if (used > 0 && used + 1 + word.length > cap) {
+        lines += 1;
+        used = word.length;
+      } else used += used > 0 ? 1 + word.length : word.length;
+    }
+    return lines;
+  };
+
+  test("leaves a label that fits alone", () => {
+    expect(fitWrappedLabel("Billing › Invoices", 200, 3)).toBe("Billing › Invoices");
+    expect(fitWrappedLabel("Gender", SLOT, 3)).toBe("Gender");
+  });
+
+  test("ellipsizes a single word wider than the slot instead of clipping it", () => {
+    expect(fitWrappedLabel("Unclassified", SLOT, 3)).toBe("Unclassif…");
+    expect(fitWrappedLabel("Performance", SLOT, 3)).toBe("Performan…");
+  });
+
+  test("shortens the topic and keeps the subtopic whole when a path overflows its lines", () => {
+    const cut = fitWrappedLabel("Integrations and third-party apps › Webhooks", SLOT, 3);
+
+    expect(cut.endsWith(" › Webhooks")).toBe(true);
+    expect(cut).toContain("…");
+    expect(countLines(cut)).toBeLessThanOrEqual(3);
+  });
+
+  test("ends a cut with one mark, never two dots", () => {
+    const cut = fitWrappedLabel("Mobile app › Crashes and freezes on launch", SLOT, 3);
+
+    expect(cut).not.toMatch(/\.\.|……/);
+    expect(countLines(cut)).toBeLessThanOrEqual(3);
+  });
+
+  test("cuts an ordinary label that overflows from its end", () => {
+    const cut = fitWrappedLabel("one two three four five six seven eight nine ten", SLOT, 2);
+
+    expect(cut.endsWith("…")).toBe(true);
+    expect(countLines(cut)).toBeLessThanOrEqual(2);
+  });
+
+  test("returns the label untouched without a usable box", () => {
+    expect(fitWrappedLabel("Unclassified", 0, 3)).toBe("Unclassified");
   });
 });

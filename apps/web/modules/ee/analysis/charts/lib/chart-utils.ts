@@ -605,6 +605,55 @@ export const shouldRotateCategoryLabels = (categoryCount: number, chartWidth?: n
   return band - AXIS_LABEL_GAP < X_AXIS_MIN_WRAP_WIDTH;
 };
 
+/** `text` with each word wider than `cap` characters cut to fit, ending in the mark. */
+const clampWords = (text: string, cap: number): string =>
+  text
+    .split(" ")
+    .map((word) => (word.length > cap ? word.slice(0, Math.max(1, cap - ELLIPSIS.length)) + ELLIPSIS : word))
+    .join(" ");
+
+/** Lines `text` takes when wrapped greedily at words, `cap` characters to a line. */
+const countWrappedLines = (text: string, cap: number): number => {
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(" ")) {
+    if (used === 0) used = word.length;
+    else if (used + 1 + word.length > cap) {
+      lines += 1;
+      used = word.length;
+    } else used += 1 + word.length;
+  }
+  return lines;
+};
+
+/**
+ * A wrapping x-axis label cut to what `lines` lines of a `boxWidth` slot can show, so the CSS line clamp
+ * is not what the reader meets: it clips a long word mid-letter and can leave two dots where its mark
+ * meets the label's own. A word wider than the slot is cut with the mark; a label with too many lines
+ * loses its end, or, for a "Topic › Subtopic" path, the end of its topic so the subtopic stays whole.
+ */
+export const fitWrappedLabel = (label: string, boxWidth: number, lines: number): string => {
+  if (!Number.isFinite(boxWidth) || !Number.isFinite(lines) || boxWidth <= 0 || lines <= 0) return label;
+  const cap = Math.max(2, Math.floor(boxWidth / AXIS_CHAR_WIDTH));
+  const fits = (text: string) => countWrappedLines(text, cap) <= lines;
+  const clamped = clampWords(label, cap);
+  if (fits(clamped)) return clamped;
+
+  const at = label.indexOf(TOPIC_PATH_SEPARATOR);
+  if (at > 0) {
+    const tail = clampWords(label.slice(at), cap);
+    for (let kept = at - 1; kept >= 1; kept--) {
+      const candidate = clampWords(label.slice(0, kept).trimEnd(), cap) + ELLIPSIS + tail;
+      if (fits(candidate)) return candidate;
+    }
+  }
+  for (let kept = clamped.length - 1; kept >= 1; kept--) {
+    const candidate = clamped.slice(0, kept).trimEnd() + ELLIPSIS;
+    if (fits(candidate)) return candidate;
+  }
+  return clamped.slice(0, 1) + ELLIPSIS;
+};
+
 /** A rotated label cut to {@link ROTATED_LABEL_MAX_CHARS}, from the middle like the flipped axis. */
 export const truncateRotatedLabel = (label: string): string =>
   truncateLabelToBox(label, ROTATED_LABEL_MAX_CHARS * AXIS_CHAR_WIDTH_WIDE, 1);
