@@ -1,7 +1,6 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
-import { parseFeedbackCsv } from "@/lib/feedback-source/parse-feedback-csv";
-import { createFeedbackCSVDataSchema } from "./types";
+import { createFeedbackCSVDataSchema, parseFeedbackCsv } from "@/lib/feedback-source/parse-feedback-csv";
 
 // ENG-1799: a header-only CSV (zero data rows) must surface the friendly CSV_AT_LEAST_ONE_ROW error,
 // NOT crash with a raw "Cannot convert undefined to object". The crash was a `.superRefine` that
@@ -25,7 +24,7 @@ describe("createFeedbackCSVDataSchema — header-only CSV guard (ENG-1799)", () 
     expect(data.rows[0]).toBeUndefined();
 
     // safeParse must resolve to a failure (not throw) with the friendly message.
-    const result = createFeedbackCSVDataSchema(t).safeParse(data);
+    const result = createFeedbackCSVDataSchema(t).safeParse(csv);
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toBe("workspace.unify.csv_at_least_one_row");
@@ -33,8 +32,9 @@ describe("createFeedbackCSVDataSchema — header-only CSV guard (ENG-1799)", () 
   });
 
   test("a valid single-row CSV still passes (guard does not over-reject)", () => {
-    const data = parseFeedbackCsv("submission_id,field_id,field_type,response_value\nsub-1,q1,text,hi");
+    const csv = "submission_id,field_id,field_type,response_value\nsub-1,q1,text,hi";
+    const data = parseFeedbackCsv(csv);
     expect(data.rows).toHaveLength(1);
-    expect(createFeedbackCSVDataSchema(t).safeParse(data).success).toBe(true);
+    expect(createFeedbackCSVDataSchema(t).safeParse(csv).success).toBe(true);
   });
 });

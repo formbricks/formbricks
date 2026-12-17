@@ -242,6 +242,11 @@ export const MAX_CSV_VALUES = {
   RECORDS: 10_000, // 10,000 records
 } as const;
 
+export type TFeedbackCSVData = {
+  headers: string[];
+  rows: Record<string, string>[];
+};
+
 export type TCsvRowValidationIssue =
   | { code: typeof CSV_AT_LEAST_ONE_ROW_ERROR_CODE }
   | { code: typeof CSV_MAX_RECORDS_ERROR_CODE; max: number }
@@ -253,10 +258,7 @@ export type TCsvRowValidationIssue =
  * import (`parseCsvImportFile`), so both reject the same file with the same error (ENG-1803).
  * Returns the first rule the rows break, or `null` when they pass. `row` is 1-based over data rows.
  */
-export const validateCsvRows = (
-  rows: Record<string, string>[],
-  headers: string[]
-): TCsvRowValidationIssue | null => {
+export const validateCsvRows = ({ headers, rows }: TFeedbackCSVData): TCsvRowValidationIssue | null => {
   if (rows.length === 0) {
     return { code: CSV_AT_LEAST_ONE_ROW_ERROR_CODE };
   }
@@ -278,22 +280,6 @@ export const validateCsvRows = (
 
   return null;
 };
-
-export const createFeedbackCSVDataSchema = (t: TFunction) =>
-  z
-    .object({ headers: z.array(z.string()), rows: z.array(z.record(z.string(), z.string())) })
-    .superRefine(({ headers, rows }, ctx) => {
-      const issue = validateCsvRows(rows, headers);
-      if (issue) {
-        const { code, ...values } = issue;
-        ctx.addIssue({
-          code: "custom",
-          message: getTranslatedFeedbackSourceError(code, t, values),
-        });
-      }
-    });
-
-export type TFeedbackCSVData = z.infer<ReturnType<typeof createFeedbackCSVDataSchema>>;
 
 export type TCreateFeedbackSourceStep = "selectType" | "mapping";
 

@@ -8,11 +8,10 @@ import {
   CSV_INCONSISTENT_COLUMNS_ERROR_CODE,
   CSV_MAX_RECORDS_ERROR_CODE,
   MAX_CSV_VALUES,
-  createFeedbackCSVDataSchema,
   getTranslatedFeedbackSourceError,
 } from "@/modules/ee/unify-feedback/sources/types";
 import { CsvImportValidationError, type TCsvImportErrorCode, parseCsvImportFile } from "./csv-file-import";
-import { parseFeedbackCsv } from "./parse-feedback-csv";
+import { createFeedbackCSVDataSchema } from "./parse-feedback-csv";
 
 const createFile = (name: string, content: string, type = "text/csv", size?: number) => {
   const file = new File([content], name, { type });
@@ -108,7 +107,7 @@ describe("parseCsvImportFile and the preview schema agree", () => {
     values ? `${key}:${JSON.stringify(values)}` : key) as unknown as TFunction;
 
   const getPreviewMessage = (csv: string): string | undefined =>
-    createFeedbackCSVDataSchema(t).safeParse(parseFeedbackCsv(csv)).error?.issues[0].message;
+    createFeedbackCSVDataSchema(t).safeParse(csv).error?.issues[0].message;
 
   const getServerMessage = async (csv: string): Promise<string | undefined> =>
     parseCsvImportFile(createFile("data.csv", csv)).then(
@@ -125,6 +124,7 @@ describe("parseCsvImportFile and the preview schema agree", () => {
   test.each([
     ["valid", "submission_id,field_id\nsub-1,q1\nsub-2,q2", undefined],
     ["empty trailing cell", "submission_id,value\nsub-1,", undefined],
+    ["header named __proto__", "submission_id,__proto__\nsub-1,x", undefined],
     [
       "single short row",
       "submission_id,value\nsub-1",

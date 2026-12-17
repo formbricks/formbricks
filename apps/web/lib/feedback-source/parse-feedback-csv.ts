@@ -1,5 +1,11 @@
 import { parse } from "csv-parse/sync";
-import type { TFeedbackCSVData } from "@/modules/ee/unify-feedback/sources/types";
+import type { TFunction } from "i18next";
+import { z } from "zod";
+import {
+  type TFeedbackCSVData,
+  getTranslatedFeedbackSourceError,
+  validateCsvRows,
+} from "@/modules/ee/unify-feedback/sources/types";
 
 // A short record omits keys, so keep the original header for validation and mapping.
 export const parseFeedbackCsv = (csv: string): TFeedbackCSVData => {
@@ -17,3 +23,18 @@ export const parseFeedbackCsv = (csv: string): TFeedbackCSVData => {
   });
   return { headers, rows };
 };
+
+export const createFeedbackCSVDataSchema = (t: TFunction) =>
+  z
+    .string()
+    .transform(parseFeedbackCsv)
+    .superRefine((data, ctx) => {
+      const issue = validateCsvRows(data);
+      if (issue) {
+        const { code, ...values } = issue;
+        ctx.addIssue({
+          code: "custom",
+          message: getTranslatedFeedbackSourceError(code, t, values),
+        });
+      }
+    });

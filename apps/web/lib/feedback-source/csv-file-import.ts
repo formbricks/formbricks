@@ -65,7 +65,7 @@ export const parseCsvImportFile = async (file: File): Promise<TFeedbackCSVData> 
     throw new CsvImportValidationError(CSV_PARSE_ERROR_CODE);
   }
 
-  const issue = validateCsvRows(data.rows, data.headers);
+  const issue = validateCsvRows(data);
   if (issue) {
     const { code, ...options } = issue;
     throw new CsvImportValidationError(code, options);

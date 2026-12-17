@@ -5,7 +5,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TFeedbackSourceFieldMapping } from "@formbricks/types/feedback-source";
-import { parseFeedbackCsv } from "@/lib/feedback-source/parse-feedback-csv";
+import { createFeedbackCSVDataSchema } from "@/lib/feedback-source/parse-feedback-csv";
 import {
   formatCsvMissingMappedSourceColumns,
   getMissingCsvMappedSourceColumns,
@@ -24,7 +24,7 @@ import {
 } from "@/modules/ui/components/dialog";
 import { FileDropZone } from "@/modules/ui/components/file-drop-zone";
 import { importCsvFile } from "../csv-import-client";
-import { createFeedbackCSVDataSchema, getTranslatedFeedbackSourceError } from "../types";
+import { getTranslatedFeedbackSourceError } from "../types";
 import { validateCsvFile } from "../utils";
 
 interface CsvImportModalProps {
@@ -67,7 +67,7 @@ export function CsvImportModal({
 
     try {
       const csv = await file.text();
-      const result = createFeedbackCSVDataSchema(t).safeParse(parseFeedbackCsv(csv));
+      const result = createFeedbackCSVDataSchema(t).safeParse(csv);
 
       if (!result.success) {
         setCsvError(result.error.issues[0].message);
