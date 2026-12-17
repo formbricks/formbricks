@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   recordWorkflowRunCapWait,
+  recordWorkflowRunFinished,
   recordWorkflowRunInterruptedFailure,
   recordWorkflowRunTimeLimitFailure,
   recordWorkflowScheduleTick,
+  recordWorkflowStepFailure,
 } from "./run-metrics";
 
 const { instruments } = vi.hoisted(() => ({
@@ -77,5 +79,112 @@ describe("run queue metrics", () => {
       source: "repair",
     });
     expect(instrument("formbricks_workflow_run_interrupted_failures_total").add).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("recordWorkflowRunFinished", () => {
+  const startedAt = new Date("2026-12-15T10:00:00.000Z");
+  const finishedAt = new Date("2026-12-15T10:00:12.500Z");
+
+  test("counts a live run by status, trigger type and kind, and records its duration in seconds", () => {
+    recordWorkflowRunFinished({
+      status: "completed",
+      triggerType: "response.completed",
+      isDryRun: false,
+      startedAt,
+      finishedAt,
+    });
+
+    expect(instrument("formbricks_workflow_runs_finished_total").add.mock.calls).toEqual([
+      [1, { status: "completed", trigger_type: "response.completed", run_kind: "live" }],
+    ]);
+    expect(instrument("formbricks_workflow_run_duration_seconds").record.mock.calls).toEqual([
+      [12.5, { status: "completed", trigger_type: "response.completed" }],
+    ]);
+  });
+
+  test("a Test run is counted as run_kind test", () => {
+    recordWorkflowRunFinished({
+      status: "failed",
+      triggerType: "webhook",
+      isDryRun: true,
+      startedAt,
+      finishedAt,
+    });
+
+    expect(instrument("formbricks_workflow_runs_finished_total").add).toHaveBeenCalledWith(1, {
+      status: "failed",
+      trigger_type: "webhook",
+      run_kind: "test",
+    });
+  });
+
+  test("a run that never started is counted without a duration", () => {
+    recordWorkflowRunFinished({
+      status: "failed",
+      triggerType: "schedule",
+      isDryRun: false,
+      startedAt: null,
+      finishedAt,
+    });
+
+    expect(instrument("formbricks_workflow_runs_finished_total").add).toHaveBeenCalledWith(1, {
+      status: "failed",
+      trigger_type: "schedule",
+      run_kind: "live",
+    });
+    expect(instrument("formbricks_workflow_run_duration_seconds").record).not.toHaveBeenCalled();
+  });
+
+  test("a trigger type no release defines is reported as unknown, keeping the attribute a fixed set", () => {
+    recordWorkflowRunFinished({
+      status: "canceled",
+      triggerType: "cm9zr4wfl000008l8q9b9d3pm",
+      isDryRun: false,
+      startedAt,
+      finishedAt,
+    });
+
+    expect(instrument("formbricks_workflow_runs_finished_total").add).toHaveBeenCalledWith(1, {
+      status: "canceled",
+      trigger_type: "unknown",
+      run_kind: "live",
+    });
+  });
+
+  test("a failing metrics exporter never fails the run", () => {
+    instrument("formbricks_workflow_runs_finished_total").add.mockImplementation(() => {
+      throw new Error("exporter down");
+    });
+
+    expect(() =>
+      recordWorkflowRunFinished({
+        status: "completed",
+        triggerType: "webhook",
+        isDryRun: false,
+        startedAt,
+        finishedAt,
+      })
+    ).not.toThrow();
+  });
+});
+
+describe("recordWorkflowStepFailure", () => {
+  test("counts a failed step by its type and whether another attempt may run it", () => {
+    recordWorkflowStepFailure("send_email", true);
+    recordWorkflowStepFailure("http_request", false);
+
+    expect(instrument("formbricks_workflow_step_failures_total").add.mock.calls).toEqual([
+      [1, { step_type: "send_email", retryable: true }],
+      [1, { step_type: "http_request", retryable: false }],
+    ]);
+  });
+
+  test("a failing metrics exporter never fails the step", () => {
+    instrument("formbricks_workflow_step_failures_total").add.mockImplementation(() => {
+      throw new Error("exporter down");
+    });
+
+    expect(() => recordWorkflowStepFailure("send_email", true)).not.toThrow();
   });
 });

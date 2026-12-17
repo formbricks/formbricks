@@ -12,6 +12,7 @@ import { SurveyRetentionCard } from "@/modules/ee/data-retention/components/surv
 import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/types";
 import { QuotasCard } from "@/modules/ee/quotas/components/quotas-card";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
+import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import { HowToSendCard } from "@/modules/survey/editor/components/how-to-send-card";
 import { RecontactOptionsCard } from "@/modules/survey/editor/components/recontact-options-card";
 import { ResponseOptionsCard } from "@/modules/survey/editor/components/response-options-card";
@@ -83,6 +84,7 @@ export const SettingsView = ({
   setSharedSegmentEdit,
 }: Readonly<SettingsViewProps>) => {
   const isAppSurvey = localSurvey.type === "app";
+  const historyRevision = useHistoryRevision();
 
   return (
     <div className="mt-12 space-y-3 p-5">
@@ -106,8 +108,10 @@ export const SettingsView = ({
           {isUserTargetingAllowed && hasContactDirectory && (
             <div className="relative">
               <div className="blur-none">
+                {/* Remounted on undo and redo too: the card holds the segment it mounted with, and a
+                    restore can bring back other filters under the same segment id. */}
                 <TargetingCard
-                  key={localSurvey.segment?.id}
+                  key={`${localSurvey.segment?.id}-${historyRevision}`}
                   localSurvey={localSurvey}
                   setLocalSurvey={setLocalSurvey}
                   contactAttributeKeys={contactAttributeKeys}

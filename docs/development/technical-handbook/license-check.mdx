@@ -4,6 +4,20 @@ description: "Test enterprise features with a staging development key or a local
 icon: "key"
 ---
 
+## Import Boundary
+
+`apps/web/modules/ee/**` is Enterprise Edition code under its own licence (`apps/web/modules/ee/LICENSE`).
+`apps/web/modules/api/**` reaches it only through `apps/web/modules/ee/license-check/**`, the sanctioned
+boundary that holds the entitlement gates and the thin entry points for EE features the OSS API has to call.
+
+- Shared logic with no entitlement check in it belongs in OSS `lib/` (or the owning OSS module); the EE
+  side imports it. EE feature endpoints and their helpers live under `modules/ee`.
+- `apps/web/modules/api/**` is enforced by `no-restricted-imports` in `apps/web/oxlint.config.ts` and
+  pinned by `scripts/ee-import-boundary-lint.test.ts`. A feature endpoint that belongs to an EE feature
+  belongs under `modules/ee`; a runtime-gated EE capability the API must call gets a boundary entry in
+  `modules/ee/license-check/lib/`.
+- Other OSS paths still carry legacy direct imports; new code follows the same rule.
+
 ## How Features Are Gated
 
 - **Defined:** the feature flags of a license are the schema in `apps/web/modules/ee/license-check/types/enterprise-license.ts`, shared with the response parser in `lib/license-fetch.ts`.

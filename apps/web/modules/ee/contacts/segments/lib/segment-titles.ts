@@ -1,8 +1,8 @@
 import { prisma } from "@formbricks/database";
+import { isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { TSegment, TSegmentUpdateInput } from "@formbricks/types/segment";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { SEGMENT_TITLE_TAKEN_ERROR_MESSAGE } from "./segment-errors";
 
 /**

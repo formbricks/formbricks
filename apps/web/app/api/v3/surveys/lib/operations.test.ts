@@ -2027,63 +2027,139 @@ describe("validateV3Survey", () => {
     const actualPrepare = await vi.importActual<typeof import("../prepare")>("../prepare");
     vi.mocked(prepareV3SurveyCreateInput).mockImplementation(actualPrepare.prepareV3SurveyCreateInput);
 
-    const cases = [
-      {
-        elements: [
-          {
-            id: "duplicate_choices",
-            type: "multipleChoiceSingle",
-            headline: { "en-US": "Pick one" },
-            required: false,
-            choices: [
-              { id: "c1", label: { "en-US": "Same" } },
-              { id: "c2", label: { "en-US": "Same" } },
-            ],
-          },
-        ],
-        expected: {
+    const response = await validateV3Survey({
+      body: {
+        operation: "create",
+        data: {
+          ...createBody,
+          blocks: [
+            {
+              ...createBody.blocks[0],
+              elements: [
+                {
+                  id: "duplicate_choices",
+                  type: "multipleChoiceSingle",
+                  headline: { "en-US": "Pick one" },
+                  required: false,
+                  choices: [
+                    { id: "c1", label: { "en-US": "Same" } },
+                    { id: "c2", label: { "en-US": "Same" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await readJson(response)).data).toEqual({
+      valid: false,
+      operation: "create",
+      // No `code`: the write schema reports it through the refinement, as create's 422 does.
+      invalid_params: [
+        {
           name: "blocks.0.elements.0.choices",
           reason: "Element 1 in block 1 has duplicate choice labels for the following languages:",
         },
-      },
-      {
-        elements: [
-          {
-            id: "tel_cta",
-            type: "cta",
-            headline: { "en-US": "Call us" },
-            required: false,
-            buttonExternal: true,
-            buttonUrl: "tel:+123456789",
-            ctaButtonLabel: { "en-US": "Call" },
-          },
-        ],
-        expected: {
-          name: "blocks.0.elements.0.buttonUrl",
-          reason: "Element 1 in block 1: URL must start with https:// or mailto:",
-        },
-      },
-    ];
+      ],
+    });
+  });
 
-    for (const { elements, expected } of cases) {
-      const response = await validateV3Survey({
-        body: {
-          operation: "create",
-          data: { ...createBody, blocks: [{ ...createBody.blocks[0], elements }] },
-        },
-        authentication,
-        requestId,
-        instance,
-      });
+  // ENG-2586: validate and create accept the same supported schemes and refuse the same malformed
+  // CTA button URLs, with the document check naming the field the same way.
+  test.each([
+    "https://example.com",
+    "http://example.com/docs",
+    "mailto:support@example.com",
+    "tel:+123456789",
+  ])("reports a create document with the formatted CTA buttonUrl %s valid", async (buttonUrl) => {
+    const actualPrepare = await vi.importActual<typeof import("../prepare")>("../prepare");
+    vi.mocked(prepareV3SurveyCreateInput).mockImplementation(actualPrepare.prepareV3SurveyCreateInput);
 
-      expect(response.status).toBe(200);
-      expect((await readJson(response)).data).toEqual({
-        valid: false,
+    const response = await validateV3Survey({
+      body: {
         operation: "create",
-        // No `code`: the write schema reports both through the refinement, as create's 422 does.
-        invalid_params: [expected],
-      });
-    }
+        data: {
+          ...createBody,
+          blocks: [
+            {
+              ...createBody.blocks[0],
+              elements: [
+                {
+                  id: "cta",
+                  type: "cta",
+                  headline: { "en-US": "Continue" },
+                  required: false,
+                  buttonExternal: true,
+                  buttonUrl,
+                  ctaButtonLabel: { "en-US": "Open" },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await readJson(response)).data).toMatchObject({
+      valid: true,
+      operation: "create",
+      invalid_params: [],
+    });
+  });
+
+  test("reports a malformed CTA buttonUrl in create validation", async () => {
+    const actualPrepare = await vi.importActual<typeof import("../prepare")>("../prepare");
+    vi.mocked(prepareV3SurveyCreateInput).mockImplementation(actualPrepare.prepareV3SurveyCreateInput);
+
+    const response = await validateV3Survey({
+      body: {
+        operation: "create",
+        data: {
+          ...createBody,
+          blocks: [
+            {
+              ...createBody.blocks[0],
+              elements: [
+                {
+                  id: "cta",
+                  type: "cta",
+                  headline: { "en-US": "Continue" },
+                  required: false,
+                  buttonExternal: true,
+                  buttonUrl: "tel:call-us",
+                  ctaButtonLabel: { "en-US": "Open" },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await readJson(response)).data).toEqual({
+      valid: false,
+      operation: "create",
+      invalid_params: [
+        {
+          name: "blocks.0.elements.0.buttonUrl",
+          reason: "tel: link must include a valid phone number",
+        },
+      ],
+    });
   });
 
   test("still reports a create document the create accepts as valid", async () => {
@@ -2273,6 +2349,44 @@ describe("editV3SurveyBlocksResponse", () => {
 
     expect(response.status).toBe(200);
     expect(vi.mocked(patchV3Survey).mock.calls[0][1]).toMatchObject({ unlockedOptionTexts });
+  });
+
+  test("remaps a CTA buttonUrl rejection into the op that produced the block", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(
+      new V3SurveyReferenceValidationError([
+        {
+          name: "blocks.0.elements.0.buttonUrl",
+          reason: "tel: link must include a valid phone number",
+        },
+      ])
+    );
+    const replacement = {
+      id: "blk_a",
+      name: "A",
+      elements: [
+        {
+          id: "cta1",
+          type: "cta",
+          headline: { "en-US": "Call" },
+          required: false,
+          buttonExternal: true,
+          buttonUrl: "tel:call-us",
+          ctaButtonLabel: { "en-US": "Call" },
+        },
+      ],
+    };
+
+    const response = await call({ ops: [{ op: "update", id: "blk_a", block: replacement }] });
+
+    expect(response.status).toBe(422);
+    expect(await readJson(response)).toMatchObject({
+      invalid_params: [
+        {
+          name: "ops.0.block.elements.0.buttonUrl",
+          reason: "tel: link must include a valid phone number",
+        },
+      ],
+    });
   });
 
   test("generates an id for an inserted block that omits one, like create does", async () => {

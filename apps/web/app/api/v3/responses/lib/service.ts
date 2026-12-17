@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { ResourceNotFoundError, UniqueConstraintError } from "@formbricks/types/errors";
@@ -52,16 +54,14 @@ import type { TV3ResponsesFilter } from "./parse-v3-responses-list-query";
  * constraint name is nested under `meta.driverAdapterError.cause`, not where the docs put it.
  */
 function rethrowScopedPrismaError(error: unknown): never {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2025") {
-      // No id in the message: it would travel into a log line that is already correlated by requestId,
-      // and the operations layer keeps it out of the body.
-      throw new ResourceNotFoundError("Response", null);
-    }
+  if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
+    // No id in the message: it would travel into a log line that is already correlated by requestId,
+    // and the operations layer keeps it out of the body.
+    throw new ResourceNotFoundError("Response", null);
+  }
 
-    if (error.code === "P2002") {
-      throw new UniqueConstraintError("A response with these unique values already exists");
-    }
+  if (isUniqueConstraintError(error)) {
+    throw new UniqueConstraintError("A response with these unique values already exists");
   }
 
   throw error;

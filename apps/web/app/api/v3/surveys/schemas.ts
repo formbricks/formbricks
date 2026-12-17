@@ -23,15 +23,16 @@ import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { boundedSchema } from "@/app/api/v3/lib/bounded-parse";
 import { BoundedInvalidParams, referenceDetailOf } from "@/app/api/v3/lib/invalid-params";
 import { type InvalidParam, isInvalidParamCode } from "@/app/api/v3/lib/response";
+import { ELEMENT_REQUIRED_KEYS, getAllowedElementKeys } from "./element-keys";
 import { V3_EMBEDDED_FIELD_KEYS, ZV3SurveyEmbeddedField } from "./embedded-fields";
 import { type TV3SurveyIdReach, fillMissingSurveyDocumentIds } from "./generated-ids";
 import { normalizeV3SurveyWriteLanguageCode } from "./language";
-import { V3_SURVEY_NAME_MAX_CHARS } from "./name-limit";
+import { ZV3PatchSurveyName, ZV3SurveyName } from "./name-schema";
 import { fillV3SurveyBlocks } from "./server-fill";
 import { V3_SURVEY_TRANSLATABLE_METADATA_KEYS } from "./translation-fields";
 import { unknownValidationRuleTypeReason } from "./validation-rule-type-hint";
 
-export { V3_SURVEY_NAME_MAX_CHARS };
+export { V3_SURVEY_NAME_MAX_CHARS } from "./name-limit";
 
 export const DEFAULT_V3_SURVEY_LANGUAGE = "en-US";
 
@@ -492,172 +493,6 @@ const END_SCREEN_KEYS = new Set([
 ]);
 const REDIRECT_ENDING_KEYS = new Set(["id", "type", "url", "label"]);
 const ENDING_REQUIRED_KEYS = ["id", "type"] as const;
-const ELEMENT_BASE_KEYS = new Set([
-  "id",
-  "type",
-  "headline",
-  "subheader",
-  "imageUrl",
-  "imageAltText",
-  "videoUrl",
-  "required",
-  "isDraft",
-  // ENG-6931: the element's show-if condition group.
-  "showIf",
-]);
-// Everything but CTA can carry a question code (ENG-6778); a missing entry here would silently drop it.
-const CODED_ELEMENT_BASE_KEYS = new Set([...ELEMENT_BASE_KEYS, "code"]);
-const ELEMENT_REQUIRED_KEYS = ["id", "type", "headline", "required"] as const;
-const ALL_ELEMENT_EXTRA_KEYS = new Set([
-  "allowMulti",
-  "allowTypedSignature",
-  "allowMultipleFiles",
-  "allowedFileExtensions",
-  "addressLine1",
-  "addressLine2",
-  "buttonExternal",
-  "buttonUrl",
-  "calHost",
-  "calUserName",
-  "charLimit",
-  "choices",
-  "city",
-  "columns",
-  "company",
-  "country",
-  "ctaButtonLabel",
-  "displayType",
-  "email",
-  "firstName",
-  "format",
-  "html",
-  "inputType",
-  "insightsEnabled",
-  "isColorCodingEnabled",
-  "label",
-  "lastName",
-  "longAnswer",
-  "lowerLabel",
-  "maxSizeInMB",
-  "otherOptionPlaceholder",
-  "phone",
-  "placeholder",
-  "rows",
-  "shuffleOption",
-  "state",
-  "upperLabel",
-  "validation",
-  "zip",
-]);
-const ELEMENT_KEYS = new Set([...CODED_ELEMENT_BASE_KEYS, ...ALL_ELEMENT_EXTRA_KEYS]);
-const ELEMENT_KEYS_BY_TYPE = {
-  address: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "addressLine1",
-    "addressLine2",
-    "city",
-    "state",
-    "zip",
-    "country",
-    "validation",
-  ]),
-  cal: new Set([...CODED_ELEMENT_BASE_KEYS, "calUserName", "calHost"]),
-  ces: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "scale",
-    "range",
-    "lowerLabel",
-    "upperLabel",
-    "isColorCodingEnabled",
-  ]),
-  consent: new Set([...CODED_ELEMENT_BASE_KEYS, "label", "validation"]),
-  contactInfo: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "firstName",
-    "lastName",
-    "email",
-    "phone",
-    "company",
-    "validation",
-  ]),
-  csat: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "scale",
-    "range",
-    "lowerLabel",
-    "upperLabel",
-    "isColorCodingEnabled",
-  ]),
-  cta: new Set([...ELEMENT_BASE_KEYS, "buttonExternal", "buttonUrl", "ctaButtonLabel"]),
-  date: new Set([...CODED_ELEMENT_BASE_KEYS, "html", "format", "validation"]),
-  fileUpload: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "allowMultipleFiles",
-    "maxSizeInMB",
-    "allowedFileExtensions",
-    "validation",
-  ]),
-  matrix: new Set([...CODED_ELEMENT_BASE_KEYS, "rows", "columns", "shuffleOption", "validation"]),
-  // `rowsShownIf` (ENG-7264) is deliberately not listed: it is write-only and the fill in
-  // `server-fill.ts` expands it before the schema sees the document. Listing it here would let a
-  // Formbricks file update, which does not fill, store the key on a live matrix.
-  multipleChoiceMulti: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "choices",
-    "optionsCopiedFrom",
-    "shuffleOption",
-    "otherOptionPlaceholder",
-    "validation",
-    "displayType",
-  ]),
-  multipleChoiceSingle: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "choices",
-    "optionsCopiedFrom",
-    "shuffleOption",
-    "otherOptionPlaceholder",
-    "displayType",
-  ]),
-  nps: new Set([...CODED_ELEMENT_BASE_KEYS, "lowerLabel", "upperLabel", "isColorCodingEnabled"]),
-  openText: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "placeholder",
-    "longAnswer",
-    "inputType",
-    "insightsEnabled",
-    "charLimit",
-    "validation",
-  ]),
-  pictureSelection: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "allowMulti",
-    "choices",
-    "optionsCopiedFrom",
-    "validation",
-  ]),
-  ranking: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "choices",
-    "optionsCopiedFrom",
-    "otherOptionPlaceholder",
-    "shuffleOption",
-    "validation",
-  ]),
-  signature: new Set([...CODED_ELEMENT_BASE_KEYS, "allowTypedSignature"]),
-  rating: new Set([
-    ...CODED_ELEMENT_BASE_KEYS,
-    "scale",
-    "range",
-    "lowerLabel",
-    "upperLabel",
-    "isColorCodingEnabled",
-  ]),
-} satisfies Record<string, Set<string>>;
-type ElementTypeWithStrictKeys = keyof typeof ELEMENT_KEYS_BY_TYPE;
-
-function isElementTypeWithStrictKeys(type: string): type is ElementTypeWithStrictKeys {
-  return Object.hasOwn(ELEMENT_KEYS_BY_TYPE, type);
-}
 // ENG-6937: option, row and column show-if and Hidden (json-shapes §2).
 // `earlierLabels` is server-written (ADR 0069): accepted so a GET can be sent back, then replaced.
 const LABEL_CHOICE_KEYS = new Set(["id", "label", "code", "showIf", "hidden", "earlierLabels"]);
@@ -716,7 +551,7 @@ class SurveyDocumentProblems extends BoundedInvalidParams {
 
 function addUnknownKeyIssues(
   value: unknown,
-  allowedKeys: Set<string>,
+  allowedKeys: ReadonlySet<string>,
   path: string,
   issues: SurveyDocumentProblems,
   context?: string
@@ -1055,15 +890,9 @@ function validateElement(
   defaultLanguage: string | null,
   options?: TV3LanguageCompatibilityOptions
 ): void {
-  let elementKeys = ELEMENT_KEYS;
-  if (isPlainObject(value) && typeof value.type === "string" && isElementTypeWithStrictKeys(value.type)) {
-    elementKeys = ELEMENT_KEYS_BY_TYPE[value.type];
-  }
-
-  const elementContext =
-    isPlainObject(value) && typeof value.type === "string"
-      ? `element type '${value.type}'`
-      : "survey element";
+  const type = isPlainObject(value) ? value.type : undefined;
+  const elementKeys = getAllowedElementKeys(type);
+  const elementContext = typeof type === "string" ? `element type '${type}'` : "survey element";
   addMissingRequiredKeyIssues(value, ELEMENT_REQUIRED_KEYS, path, issues, elementContext);
   addUnknownKeyIssues(value, elementKeys, path, issues, elementContext);
   if (!isPlainObject(value)) {
@@ -1354,14 +1183,6 @@ function addLanguageIssues(
     });
   }
 }
-
-const ZV3SurveyName = z.string().trim().min(1, "Survey name is required");
-
-/** The PATCH name: bounded, see {@link V3_SURVEY_NAME_MAX_CHARS}. */
-const ZV3PatchSurveyName = ZV3SurveyName.max(
-  V3_SURVEY_NAME_MAX_CHARS,
-  `Survey name must be at most ${String(V3_SURVEY_NAME_MAX_CHARS)} characters`
-);
 
 /**
  * Ceilings on the top-level arrays of a survey document (ENG-1652, ENG-3384). Each sits far above any

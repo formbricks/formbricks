@@ -3,6 +3,7 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 
 const Dialog = DialogPrimitive.Root;
@@ -70,6 +71,7 @@ const DialogContent = React.forwardRef<
     },
     ref
   ) => {
+    const { t } = useTranslation();
     const widthClass = getDialogWidthClass(width);
 
     return (
@@ -92,7 +94,7 @@ const DialogContent = React.forwardRef<
           {!hideCloseButton && (
             <DialogPrimitive.Close className="ring-offset-background absolute top-3 right-3 z-20 rounded-xs bg-transparent transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-slate-500">
               <X className="size-4 text-slate-500" />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{t("common.close")}</span>
             </DialogPrimitive.Close>
           )}
         </DialogPrimitive.Content>
@@ -142,15 +144,19 @@ const DialogBody = ({
   className,
   unconstrained = false,
   ...props
-}: React.HTMLAttributes<HTMLElement> & { readonly unconstrained?: boolean }) => (
-  <section
-    // A scrolling body clips on every side, so focus rings (ring + offset, about 4px outside a full-width
-    // field) were cut off. The negative margin and matching padding give them room without moving content.
-    className={cn("flex-1 text-sm", !unconstrained && "-m-1 overflow-y-auto p-1", className)}
-    aria-label="Dialog content"
-    {...props}
-  />
-);
+}: React.HTMLAttributes<HTMLElement> & { readonly unconstrained?: boolean }) => {
+  const { t } = useTranslation();
+
+  return (
+    <section
+      // A scrolling body clips on every side, so focus rings (ring + offset, about 4px outside a full-width
+      // field) were cut off. The negative margin and matching padding give them room without moving content.
+      className={cn("flex-1 text-sm", !unconstrained && "-m-1 overflow-y-auto p-1", className)}
+      aria-label={t("common.dialog_content")}
+      {...props}
+    />
+  );
+};
 DialogBody.displayName = "DialogBody";
 
 const DialogTitle = React.forwardRef<

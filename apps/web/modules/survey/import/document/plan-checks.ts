@@ -87,7 +87,7 @@ export interface TDocumentPlannedOption {
 export interface TDocumentPlannedEntry {
   ref: string;
   kind: TDocumentPlanKind;
-  /** The question's ID as the file writes it (`VIS01`), for its element id and for routing. */
+  /** The question's ID as the file writes it (`VIS01`), for its question code and for routing. */
   label: string | null;
   /** The section heading the entry is in, as the file writes it. */
   section: string | null;

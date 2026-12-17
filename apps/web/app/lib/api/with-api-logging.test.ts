@@ -897,13 +897,52 @@ describe("withV1ApiWrapper", () => {
       response: responses.successResponse({ data: "test" }),
     });
 
-    const req = createMockRequest({ url: V1_MANAGEMENT_SURVEYS_URL });
+    const req = createMockRequest({
+      url: V1_MANAGEMENT_SURVEYS_URL,
+      headers: new Map([["x-api-key", "fbk_test"]]),
+    });
     const { withV1ApiWrapper } = await import("./with-api-logging");
     const wrapped = withV1ApiWrapper({ handler });
     const res = await wrapped(req, undefined);
 
     expect(res.status).toBe(200);
     expect(applyRateLimit).not.toHaveBeenCalled();
+  });
+
+  // Envoy keys the API-key limit on the `x-api-key` header, so a key sent as `Authorization: Bearer`
+  // (or behind a blank `x-api-key`) never reaches an Envoy counter and the app must count it (ENG-8025).
+  test.each([
+    ["a Bearer token", new Map([["authorization", "Bearer fbk_test"]])],
+    [
+      "a Bearer token behind a blank x-api-key",
+      new Map([
+        ["x-api-key", "  "],
+        ["authorization", "Bearer fbk_test"],
+      ]),
+    ],
+  ])("applies the app rate limit to API-key management routes sent with %s", async (_, headers) => {
+    const { applyRateLimit } = await import("@/modules/core/rate-limit/helpers");
+    const { isClientSideApiRoute, isManagementApiRoute, isIntegrationRoute } =
+      await import("@/app/middleware/endpoint-validator");
+    const { authenticateRequest } = await import("@/app/api/v1/auth");
+
+    vi.mocked(authenticateRequest).mockResolvedValue(mockApiAuthentication);
+    vi.mocked(isClientSideApiRoute).mockReturnValue({ isClientSideApi: false, isRateLimited: true });
+    vi.mocked(isManagementApiRoute).mockReturnValue({
+      isManagementApi: true,
+      authenticationMethod: AuthMethod.ApiKey,
+    });
+    vi.mocked(isIntegrationRoute).mockReturnValue(false);
+    vi.mocked(applyRateLimit).mockRejectedValue(new TooManyRequestsError("Rate limit exceeded"));
+
+    const handler = vi.fn();
+    const req = createMockRequest({ url: V1_MANAGEMENT_SURVEYS_URL, headers });
+    const { withV1ApiWrapper } = await import("./with-api-logging");
+    const res = await withV1ApiWrapper({ handler })(req, undefined);
+
+    expect(res.status).toBe(429);
+    expect(handler).not.toHaveBeenCalled();
+    expect(applyRateLimit).toHaveBeenCalledWith(expect.anything(), "api-key-1");
   });
 
   test("applies the app rate limit to API-key management routes when Envoy is not deployed", async () => {
