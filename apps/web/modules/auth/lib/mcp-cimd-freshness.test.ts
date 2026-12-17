@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { MIN_DOCUMENT_FRESHNESS_SECONDS, withMinimumDocumentFreshness } from "./mcp-cimd-freshness";
 
-const FLOOR = `max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS}`;
+const FLOOR = `max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS + 1}`;
+const isRecent = (date: string | null) => Math.abs(Date.now() - Date.parse(date ?? "")) < 2_000;
 const URL_ = "https://vscode.dev/oauth/client-metadata.json";
 
 const through = async (response: Response) => {
@@ -24,6 +25,7 @@ describe("withMinimumDocumentFreshness", () => {
     ["s-maxage=60, max-age=3600", {}],
     ["max-age=600", { age: "400" }],
     ["max-age=600, max-age=600", {}],
+    ["max-age=99999999999999999999", {}],
     ["max-age=abc", {}],
     [", , max-age=60", {}],
     ["max-age=3600", { date: new Date(Date.now() - 3_400_000).toUTCString() }],
@@ -32,8 +34,8 @@ describe("withMinimumDocumentFreshness", () => {
     const result = await through(respond({ "cache-control": cacheControl, ...extra }));
 
     expect(result.headers.get("cache-control")).toBe(FLOOR);
-    expect(result.headers.get("age")).toBeNull();
-    expect(result.headers.get("date")).toBeNull();
+    expect(result.headers.get("age")).toBe("0");
+    expect(isRecent(result.headers.get("date"))).toBe(true);
     expect(result.headers.get("vary")).toBeNull();
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual({ client_id: "x" });
@@ -47,7 +49,8 @@ describe("withMinimumDocumentFreshness", () => {
   });
 
   test.each([
-    [{ "cache-control": `public, ${FLOOR}` }],
+    [{ "cache-control": `public, max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS}` }],
+    [{ "cache-control": "no-transform, max-age=3600, s-maxage=3600" }],
     [{ "cache-control": "max-age=3600", age: "100" }],
     [{ "cache-control": "max-age=3600", date: new Date().toUTCString() }],
     [{ "cache-control": "s-maxage=600, max-age=0" }],
@@ -68,6 +71,24 @@ describe("withMinimumDocumentFreshness", () => {
     expect(result.body).toBeNull();
     expect(result.headers.get("cache-control")).toBe(FLOOR);
     expect(result.headers.get("etag")).toBe('"v1"');
+    expect(result.headers.get("age")).toBe("0");
+    expect(isRecent(result.headers.get("date"))).toBe(true);
+  });
+
+  test("gives a fresh 304 that omits Date and Age the current ones, so the stored 200's are not reused", async () => {
+    const result = await through(respond({ "cache-control": "max-age=3600", etag: '"v1"' }, 304));
+
+    expect(result.headers.get("cache-control")).toBe("max-age=3600");
+    expect(result.headers.get("age")).toBe("0");
+    expect(isRecent(result.headers.get("date"))).toBe(true);
+  });
+
+  test("keeps the Date and Age a fresh 304 sends", async () => {
+    const date = new Date().toUTCString();
+    const result = await through(respond({ "cache-control": "max-age=3600", date, age: "5" }, 304));
+
+    expect(result.headers.get("date")).toBe(date);
+    expect(result.headers.get("age")).toBe("5");
   });
 
   test.each([404, 500, 503])("never makes a %i cacheable", async (status) => {

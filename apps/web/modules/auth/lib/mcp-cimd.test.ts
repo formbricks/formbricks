@@ -628,6 +628,38 @@ describe("caching and revalidation", () => {
     expect(transport.calls).toHaveLength(2);
   });
 
+  test("a weaker 304 after a long-lived 200 still keeps the document for five minutes", async () => {
+    // The 200 is fresh for an hour and passed through as sent, Date included; the plugin keeps that Date
+    // for any header a later 304 leaves out.
+    let revalidated = false;
+    const transport = createDocumentTransport({
+      [CLAUDE_DOCUMENT_URL]: ({ headers }) => {
+        if (headers.get("if-none-match") === '"v1"') {
+          revalidated = true;
+          return new Response(null, {
+            status: 304,
+            headers: { "cache-control": "max-age=60", etag: '"v1"' },
+          });
+        }
+        return jsonResponse(CLAUDE_DOCUMENT, {
+          headers: { "cache-control": "max-age=3600", etag: '"v1"', date: new Date().toUTCString() },
+        });
+      },
+    });
+    const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
+    await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+
+    vi.setSystemTime(new Date("2026-12-16T13:01:00Z"));
+    await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+    expect(revalidated).toBe(true);
+    for (let second = 1; second <= 20; second++) {
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 16, 13, 1, second)));
+      expect(reachesLogin(await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK))).toBe(true);
+    }
+
+    expect(transport.calls).toHaveLength(2);
+  });
+
   test("anonymous requests naming a listed no-store document can't spend its origin's fetch budget", async () => {
     const transport = createDocumentTransport({
       [VSCODE_DOCUMENT_URL]: () =>

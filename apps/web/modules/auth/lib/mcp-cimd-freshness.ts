@@ -9,27 +9,34 @@ type TFetchClientMetadataResource = CimdOptions["fetchClientMetadataResource"];
  * minute would hold that origin's fetch budget and refuse real sign-ins. With this floor a document is
  * fetched at most once per window per replica, however many requests name it. The CIMD draft allows
  * fetching "less often than requested by the cache headers" for this (draft-03 §6.2). Five minutes is
- * what claude.ai and chatgpt.com already send, so their documents are left as they are.
+ * the max-age claude.ai and chatgpt.com send.
  */
 export const MIN_DOCUMENT_FRESHNESS_SECONDS = 300;
 
-type TDirectives = Map<string, string | undefined>;
+// One second over the floor: the `Date` set below has one-second granularity.
+const FLOOR_CACHE_CONTROL = `max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS + 1}`;
 
-/** Cache-Control directives by lowercase name, or `null` when one is repeated (the plugin then refuses to cache). */
-const parseCacheControl = (value: string | null): TDirectives | null => {
-  const directives: TDirectives = new Map();
-  for (const part of value?.split(",") ?? []) {
-    const [rawName, ...rest] = part.split("=");
-    const name = rawName.trim().toLowerCase();
+/** Cache-Control parsed exactly as the plugin parses it (`parseCacheControl` in @better-auth/cimd). */
+const parseCacheControl = (value: string | null) => {
+  const directives = new Map<string, string | true>();
+  const duplicates = new Set<string>();
+  for (const rawDirective of value?.split(",") ?? []) {
+    const [rawName, ...rawValue] = rawDirective.trim().split("=");
+    const name = rawName?.toLowerCase();
     if (!name) continue;
-    if (directives.has(name)) return null;
-    directives.set(name, rest.length > 0 ? rest.join("=").trim().replace(/^"|"$/g, "") : undefined);
+    if (directives.has(name)) duplicates.add(name);
+    const joinedValue = rawValue.join("=").trim();
+    directives.set(name, joinedValue ? joinedValue.replace(/^"|"$/g, "") : true);
   }
-  return directives;
+  return { directives, duplicates };
 };
 
-const parseSeconds = (value: string | null | undefined): number | null =>
-  value && /^\d+$/.test(value) ? Number(value) : null;
+/** As the plugin's `parseNonNegativeSeconds`. */
+const parseSeconds = (value: string | true | null | undefined): number | null => {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
+  const seconds = Number(value);
+  return Number.isSafeInteger(seconds) ? seconds : null;
+};
 
 /** The response's age as the plugin counts it: the larger of `Age` and the time since `Date`. */
 const currentAgeSeconds = (headers: Headers): number => {
@@ -41,16 +48,15 @@ const currentAgeSeconds = (headers: Headers): number => {
 const variesByEverything = (headers: Headers): boolean =>
   (headers.get("vary") ?? "").split(",").some((field) => field.trim() === "*");
 
-/** Whether the plugin would keep this response fresh for at least the floor without our help. */
+/** Whether the plugin's `computeExpiresAt` keeps these headers fresh for at least the floor on its own. */
 const isFreshForFloor = (headers: Headers): boolean => {
   if (variesByEverything(headers)) return false;
-  const directives = parseCacheControl(headers.get("cache-control"));
-  if (!directives) return false;
-  if (directives.has("no-store") || directives.has("no-cache") || directives.has("private")) return false;
-  const lifetime = directives.has("s-maxage") ? directives.get("s-maxage") : directives.get("max-age");
+  const { directives, duplicates } = parseCacheControl(headers.get("cache-control"));
+  if (directives.has("no-store") || directives.has("private") || directives.has("no-cache")) return false;
+  const applicable = directives.has("s-maxage") ? "s-maxage" : "max-age";
   // No max-age: an Expires date decides, else the plugin's own `metadataRevalidationInterval` (60 minutes).
-  if (!directives.has("s-maxage") && !directives.has("max-age")) return headers.get("expires") === null;
-  const maxAge = parseSeconds(lifetime);
+  if (!directives.has(applicable)) return headers.get("expires") === null;
+  const maxAge = duplicates.has(applicable) ? null : parseSeconds(directives.get(applicable));
   if (maxAge === null) return false;
   return maxAge - currentAgeSeconds(headers) >= MIN_DOCUMENT_FRESHNESS_SECONDS;
 };
@@ -66,15 +72,23 @@ export const withMinimumDocumentFreshness =
     const response = await fetchClientMetadataResource(input, init);
     // A redirected response is refused by the plugin; rebuilding it would hide `redirected`.
     if ((response.status !== 200 && response.status !== 304) || response.redirected) return response;
-    if (isFreshForFloor(response.headers)) return response;
+    const fresh = isFreshForFloor(response.headers);
+    if (fresh && response.status === 200) return response;
 
+    // On a 304 the plugin takes every caching header the 304 leaves out from the stored 200, so `Date` and
+    // `Age` are pinned rather than dropped: an old stored `Date` would otherwise expire the entry at once.
     const headers = new Headers(response.headers);
-    headers.set("cache-control", `max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS}`);
-    // Each of these can shorten the lifetime the plugin computes from max-age.
-    headers.delete("age");
-    headers.delete("date");
-    headers.delete("expires");
-    headers.delete("vary");
+    const now = new Date().toUTCString();
+    if (fresh) {
+      if (!headers.has("date")) headers.set("date", now);
+      if (!headers.has("age")) headers.set("age", "0");
+    } else {
+      headers.set("cache-control", FLOOR_CACHE_CONTROL);
+      headers.set("date", now);
+      headers.set("age", "0");
+      headers.delete("expires");
+      headers.delete("vary");
+    }
     // A 304 has no body, and a Response with status 304 refuses one.
     const body = response.status === 304 ? null : response.body;
     return new Response(body, { status: response.status, statusText: response.statusText, headers });
