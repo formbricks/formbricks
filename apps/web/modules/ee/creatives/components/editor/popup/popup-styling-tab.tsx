@@ -3,24 +3,28 @@
 import { LayoutTemplateIcon, PaletteIcon, ScalingIcon, SwatchBookIcon } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { POPUP_ROOT_CLASS, type TPopupStyle } from "@formbricks/creatives";
+import { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS, type TPopupStyle } from "@formbricks/creatives";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { BrandKitPicker } from "@/modules/brand-kits/components/brand-kit-picker";
 import type { TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
 import type { TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { NumberStepper } from "@/modules/ui/components/number-stepper";
 import { OverlaySettings } from "@/modules/ui/components/overlay-settings";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { StylingAppearanceProvider } from "@/modules/ui/components/styling-appearance";
-import { Switch } from "@/modules/ui/components/switch";
-import { CUSTOM_STYLE_PANELS } from "../../../lib/editor-panels";
 import {
   getPopupColorsSummary,
   getPopupLayoutSummary,
   getPopupShapeSummary,
 } from "../../../lib/panel-summaries";
-import { POPUP_MAX_WIDTH, POPUP_MIN_WIDTH } from "../../../lib/popup-limits";
+import {
+  POPUP_MAX_BORDER_RADIUS,
+  POPUP_MAX_PADDING,
+  POPUP_MAX_WIDTH,
+  POPUP_MIN_WIDTH,
+} from "../../../lib/popup-limits";
 import {
   type TCreativeDevice,
   type TPopupStylingForm,
@@ -30,17 +34,14 @@ import {
 } from "../../../lib/styling-form";
 import { AppearanceSwitch, ColorFields } from "../color-fields";
 import { CustomCssPanel, type TCreativeCustomCssConfig } from "../custom-css-panel";
-import { EditorField, EditorPanel, useEditorPanels } from "../editor-primitives";
+import { CustomStylesToggle } from "../custom-styles-toggle";
+import { EditorField, EditorPanel } from "../editor-primitives";
 import { ColorsSummary } from "../panel-summaries";
 import { DeviceSwitch } from "../position-panel";
 import { PopupLayoutSummary, PopupShapeSummary } from "./popup-panel-summaries";
 
-/** The API's bounds (v3 `PopupTheme`, `CreativePadding`). */
-const RADIUS_BOUNDS = { min: 0, max: 100 } as const;
-const PADDING_BOUNDS = { min: 0, max: 64 } as const;
-
-/** The classes a Pop-up's own CSS can target (spec 6): a contract once shipped. */
-const POPUP_CSS_CLASSES = ["", "-section", "-content", "-image", "-headline", "-text", "-button", "-dismiss"];
+const RADIUS_BOUNDS = { min: 0, max: POPUP_MAX_BORDER_RADIUS } as const;
+const PADDING_BOUNDS = { min: 0, max: POPUP_MAX_PADDING } as const;
 
 /**
  * A Pop-up's Styling tab (spec 9): its own brand kit, its width and backdrop (Layout), and "Add custom
@@ -76,7 +77,6 @@ export const PopupStylingTab = ({
 }>) => {
   const { t } = useTranslation();
   const ids = useId();
-  const { setPanelsOpen } = useEditorPanels();
   const { theme } = styling;
   const isOn = theme.customStyles;
   const isPhone = device === "phone";
@@ -136,44 +136,22 @@ export const PopupStylingTab = ({
           onChange={(overlay) => onChange({ ...styling, ...overlay })}
         />
         {offersCloseOnClickOutside(styling) && (
-          <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
-            <label htmlFor={`${ids}-click-outside`} className="space-y-0.5">
-              <span className="block text-sm font-medium text-slate-900">
-                {t("workspace.creatives.popup.close_on_click_outside")}
-              </span>
-              <span className="block text-xs text-slate-500">
-                {t("workspace.creatives.popup.close_on_click_outside_hint")}
-              </span>
-            </label>
-            <Switch
-              id={`${ids}-click-outside`}
-              checked={styling.closeOnClickOutside}
-              onCheckedChange={(closeOnClickOutside) => onChange({ ...styling, closeOnClickOutside })}
-            />
-          </div>
+          <AdvancedOptionToggle
+            htmlId={`${ids}-click-outside`}
+            isChecked={styling.closeOnClickOutside}
+            onToggle={(closeOnClickOutside) => onChange({ ...styling, closeOnClickOutside })}
+            title={t("workspace.creatives.popup.close_on_click_outside")}
+            description={t("workspace.creatives.popup.close_on_click_outside_hint")}
+            customContainerClass="border-t border-slate-100 px-0 pt-4 pb-0"
+          />
         )}
       </EditorPanel>
 
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-4">
-          <label htmlFor={`${ids}-custom`} className="space-y-0.5">
-            <span className="block text-sm font-semibold text-slate-900">
-              {t("workspace.creatives.editor.custom_styles")}
-            </span>
-            <span className="block text-xs text-slate-500">
-              {t("workspace.creatives.popup.custom_styles_description")}
-            </span>
-          </label>
-          <Switch
-            id={`${ids}-custom`}
-            checked={isOn}
-            onCheckedChange={(customStyles) => {
-              setTheme({ customStyles });
-              setPanelsOpen(customStyles ? ["colors"] : CUSTOM_STYLE_PANELS, customStyles);
-            }}
-          />
-        </div>
-      </section>
+      <CustomStylesToggle
+        checked={isOn}
+        onChange={(customStyles) => setTheme({ customStyles })}
+        description={t("workspace.creatives.popup.custom_styles_description")}
+      />
 
       <EditorPanel
         title={t("workspace.creatives.editor.colors")}
@@ -269,7 +247,7 @@ export const PopupStylingTab = ({
         disabled={!isOn}
         appearanceSwitch={appearanceSwitch}
         hint={t("workspace.creatives.popup.custom_css_classes", {
-          classes: POPUP_CSS_CLASSES.map((suffix) => `.${POPUP_ROOT_CLASS}${suffix}`).join(", "),
+          classes: POPUP_CLASS_NAMES.map((className) => `.${className}`).join(", "),
         })}
       />
     </StylingAppearanceProvider>

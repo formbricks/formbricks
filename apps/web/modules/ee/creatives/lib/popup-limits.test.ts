@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { ZV3CreateCreativeBody } from "@/app/api/v3/creatives/lib/schemas";
 import {
+  POPUP_MAX_BORDER_RADIUS,
   POPUP_MAX_DELAY_SECONDS,
   POPUP_MAX_ID_LENGTH,
   POPUP_MAX_ITEMS_PER_SECTION,
+  POPUP_MAX_PADDING,
   POPUP_MAX_PLAIN_TEXT_LENGTH,
   POPUP_MAX_SECTIONS,
   POPUP_MAX_TEXT_RUNS,
@@ -27,7 +29,7 @@ const section = (items: unknown[], id = "s") => ({
   contentBackground: null,
   items,
 });
-const styling = (width: number) => ({
+const styling = (width: number, theme: Record<string, unknown> = {}) => ({
   width,
   overlay: "none",
   overlayColor: null,
@@ -40,6 +42,7 @@ const styling = (width: number) => ({
     borderColor: null,
     borderRadius: null,
     padding: { desktop: null, phone: null },
+    ...theme,
   },
 });
 const popup = (extra: Record<string, unknown>) => ({
@@ -124,6 +127,18 @@ const CAPS: {
     limit: POPUP_MAX_WIDTH,
     body: (count) => popup({ styling: styling(count) }),
     path: ["styling", "width"],
+  },
+  {
+    name: "corner radius",
+    limit: POPUP_MAX_BORDER_RADIUS,
+    body: (count) => popup({ styling: styling(480, { borderRadius: count }) }),
+    path: ["styling", "theme", "borderRadius"],
+  },
+  {
+    name: "phone padding",
+    limit: POPUP_MAX_PADDING,
+    body: (count) => popup({ styling: styling(480, { padding: { desktop: null, phone: count } }) }),
+    path: ["styling", "theme", "padding", "phone"],
   },
   {
     name: "delay",

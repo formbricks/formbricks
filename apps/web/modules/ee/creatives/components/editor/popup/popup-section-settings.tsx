@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertTriangleIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ContentListSetting } from "@/modules/ui/components/content-list";
@@ -7,7 +8,6 @@ import { FileInput } from "@/modules/ui/components/file-input";
 import { Label } from "@/modules/ui/components/label";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
 import type { TPopupSection } from "../../../lib/popup";
-import { withSectionPhoto } from "../../../lib/popup-editor";
 import { POPUP_IMAGE_EXTENSIONS, POPUP_MAX_IMAGE_SIZE_MB } from "../../../lib/popup-limits";
 import { PopupColorField } from "./popup-color-field";
 
@@ -86,7 +86,7 @@ export const PopupSectionSettings = ({
             onFileUpload={(urls) => {
               const url = urls?.[0];
               setIsPickingPhoto(!url);
-              onChange(url ? withSectionPhoto(section, url) : { ...section, background: { type: "none" } });
+              onChange({ ...section, background: url ? { type: "photo", url } : { type: "none" } });
             }}
           />
         </ContentListSetting>
@@ -136,7 +136,10 @@ export const PopupSectionSettings = ({
       )}
       {background.type === "photo" && !section.contentBackground && (
         <ContentListSetting>
-          <p className="text-xs text-slate-500">{t("workspace.creatives.popup.photo_text_hint")}</p>
+          <output className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+            {t("workspace.creatives.popup.photo_text_hint")}
+          </output>
         </ContentListSetting>
       )}
     </>

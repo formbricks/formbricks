@@ -29,6 +29,11 @@ const SURVEY = {
   name: "Online banking",
   customCss: { source: { light: ".x{}" } },
   segment: { id: "clsegment1111111111111111", filters: [{ id: "f" }] },
+  pin: "1234",
+  singleUse: { enabled: true, isEncrypted: true },
+  customHeadScripts: "<script>track()</script>",
+  followUps: [{ id: "fu1" }],
+  createdBy: "cluser2222222222222222222",
 };
 
 const read = () =>
@@ -45,7 +50,7 @@ beforeEach(() => {
 
 /** The Pop-up editor's preview mounts the survey a Pop-up holds, read for a caller who can read it. */
 describe("GET /api/internal/surveys/{surveyId}/preview-survey", () => {
-  test("gives a caller who can read the survey its renderer shape, without its stored CSS", async () => {
+  test("gives a caller who can read the survey its renderer shape, without its CSS, PIN, scripts or owner", async () => {
     const response = await read();
 
     expect(response.status).toBe(200);
@@ -54,7 +59,6 @@ describe("GET /api/internal/surveys/{surveyId}/preview-survey", () => {
       id: SURVEY_ID,
       type: "app",
       name: "Online banking",
-      segment: { id: "clsegment1111111111111111", hasFilters: true },
     });
     expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "survey.read", {
       type: "survey",

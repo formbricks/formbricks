@@ -1,4 +1,4 @@
-import { POPUP_ROOT_CLASS, popupCss, toColors } from "./popup-css";
+import { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS, popupCss, toColors } from "./popup-css";
 import { holdFocus } from "./popup-focus";
 import { drawButton, drawIcon, drawMessage } from "./render";
 import type { TPopupItemView, TPopupSectionView, TPopupView } from "./types";
@@ -9,7 +9,7 @@ import type { TPopupItemView, TPopupSectionView, TPopupView } from "./types";
  * editor preview import it (ADR 0107).
  */
 
-export { POPUP_ROOT_CLASS };
+export { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS };
 
 /**
  * The name of the slot the Survey item draws. The shell mounts the survey into a child of the host

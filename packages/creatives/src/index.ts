@@ -15,6 +15,7 @@ export { type TVisitorLanguage, matchLanguage, toLanguageBase, toLanguageKey } f
 // must not: its size test checks that the Pop-up's drawing code doesn't reach its bundle.
 export { POPUP_IMAGE_WAIT_MS, getPopupImageUrls, loadPopupImages } from "./popup-images";
 export {
+  POPUP_CLASS_NAMES,
   POPUP_ROOT_CLASS,
   POPUP_SURVEY_SLOT,
   renderPopup,

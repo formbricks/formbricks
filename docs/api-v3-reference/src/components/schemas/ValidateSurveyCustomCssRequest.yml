@@ -30,11 +30,7 @@ properties:
       Optional, `scope: survey` only. An existing survey, which must belong to `workspaceId`; omit it
       to validate an unsaved draft.
   creativeType:
-    type: string
-    enum:
-      - feedbackButton
-      - banner
-      - popup
+    $ref: ./CreativeType.yml
     description: >-
       Optional, `scope: survey` only and without `surveyId`. Validates a creative's own Custom CSS
       (`styling.theme.customCss`) and compiles it for that creative type's root element inside its

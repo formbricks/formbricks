@@ -10,7 +10,6 @@ import {
   popupHasHeadline,
   toPopupContentBody,
   withPopupText,
-  withSectionPhoto,
 } from "./popup-editor";
 
 const LANGUAGES = { defaultLanguage: "en-US", others: [{ code: "de-DE" }] };
@@ -248,26 +247,6 @@ describe("toPopupContentBody", () => {
 
   test("keeps the survey a Survey item holds", () => {
     expect(toPopupContentBody(contentWith(survey()), LANGUAGES).sections[0].items).toEqual([survey()]);
-  });
-});
-
-describe("withSectionPhoto", () => {
-  test("a Section's first photo gets a white card behind its items, so the kit's text reads on any photo", () => {
-    expect(withSectionPhoto(createPopupSection("s1"), "/storage/w/public/hero.png")).toMatchObject({
-      background: { type: "photo", url: "/storage/w/public/hero.png" },
-      contentBackground: { light: "#ffffff", dark: null },
-    });
-  });
-
-  test("the author's content background stays, and a new file for a photo keeps None", () => {
-    const tinted = { ...createPopupSection("s1"), contentBackground: { light: "#fef3c7", dark: null } };
-    expect(withSectionPhoto(tinted, "/a.png").contentBackground).toEqual({ light: "#fef3c7", dark: null });
-
-    const noCard: TPopupSection = {
-      ...createPopupSection("s1"),
-      background: { type: "photo", url: "/a.png" },
-    };
-    expect(withSectionPhoto(noCard, "/b.png").contentBackground).toBeNull();
   });
 });
 

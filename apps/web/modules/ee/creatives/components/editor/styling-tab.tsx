@@ -17,9 +17,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { StylingAppearanceProvider } from "@/modules/ui/components/styling-appearance";
-import { Switch } from "@/modules/ui/components/switch";
 import { type TCreativeContrastWarning, getCreativeContrastWarning } from "../../lib/contrast";
-import { CUSTOM_STYLE_PANELS } from "../../lib/editor-panels";
 import { getColorsSummary, getShapeSummary } from "../../lib/panel-summaries";
 import {
   type TCreativeDevice,
@@ -30,7 +28,8 @@ import {
 } from "../../lib/styling-form";
 import { AppearanceSwitch, ColorFields } from "./color-fields";
 import { CustomCssPanel, type TCreativeCustomCssConfig } from "./custom-css-panel";
-import { EditorField, EditorPanel, useEditorPanels } from "./editor-primitives";
+import { CustomStylesToggle } from "./custom-styles-toggle";
+import { EditorField, EditorPanel } from "./editor-primitives";
 import { ColorsSummary, ShapeSummary } from "./panel-summaries";
 import { DeviceSwitch, PositionPanel } from "./position-panel";
 
@@ -129,7 +128,6 @@ export const StylingTab = ({
 }>) => {
   const { t } = useTranslation();
   const ids = useId();
-  const { setPanelsOpen } = useEditorPanels();
   const contrastWarning = useSettledContrastWarning(style, appearance);
   const { theme } = styling;
   const isOn = theme.customStyles;
@@ -156,29 +154,15 @@ export const StylingTab = ({
 
   return (
     <StylingAppearanceProvider appearance={appearance}>
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-4">
-          <label htmlFor={`${ids}-custom`} className="space-y-0.5">
-            <span className="block text-sm font-semibold text-slate-900">
-              {t("workspace.creatives.editor.custom_styles")}
-            </span>
-            <span className="block text-xs text-slate-500">
-              {styling.type === "feedbackButton"
-                ? t("workspace.creatives.editor.custom_styles_description_feedback_button")
-                : t("workspace.creatives.editor.custom_styles_description_banner")}
-            </span>
-          </label>
-          <Switch
-            id={`${ids}-custom`}
-            checked={isOn}
-            onCheckedChange={(customStyles) => {
-              setTheme({ customStyles });
-              // Off locks these cards, so they close; on, Colors opens as the place to start.
-              setPanelsOpen(customStyles ? ["colors"] : CUSTOM_STYLE_PANELS, customStyles);
-            }}
-          />
-        </div>
-      </section>
+      <CustomStylesToggle
+        checked={isOn}
+        onChange={(customStyles) => setTheme({ customStyles })}
+        description={
+          styling.type === "feedbackButton"
+            ? t("workspace.creatives.editor.custom_styles_description_feedback_button")
+            : t("workspace.creatives.editor.custom_styles_description_banner")
+        }
+      />
 
       <EditorPanel
         title={t("workspace.creatives.editor.colors")}

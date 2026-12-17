@@ -39,24 +39,6 @@ export const withPopupText = <T>(
   value: T
 ): Record<string, T> => ({ ...map, [language]: value });
 
-/** The content background a photo gets when its Section had none: a white card, the same in dark. */
-export const PHOTO_CONTENT_BACKGROUND = { light: "#ffffff", dark: null } as const;
-
-/**
- * The Section with `url` as its photo. A Section that gets its first photo without a content background
- * gets a white card behind its items, so the kit's text colours (dark on a light kit) stay readable on any
- * photo; the author can set it to None for text straight on a light photo. A new file for a photo that is
- * already there keeps the content background as the author left it.
- */
-export const withSectionPhoto = (section: TPopupSection, url: string): TPopupSection => ({
-  ...section,
-  background: { type: "photo", url },
-  contentBackground:
-    section.background.type !== "photo" && section.contentBackground === null
-      ? { ...PHOTO_CONTENT_BACKGROUND }
-      : section.contentBackground,
-});
-
 /** A new Section: no background, content in the middle, no content background, no items. */
 export const createPopupSection = (id: string): TPopupSection => ({
   id,

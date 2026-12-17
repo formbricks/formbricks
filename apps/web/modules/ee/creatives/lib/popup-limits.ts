@@ -31,6 +31,10 @@ export const POPUP_MIN_WIDTH = 320;
 export const POPUP_MAX_WIDTH = 1200;
 export const POPUP_DEFAULT_WIDTH = 480;
 
+/** The custom styles' corner radius and the padding per device, in px. */
+export const POPUP_MAX_BORDER_RADIUS = 100;
+export const POPUP_MAX_PADDING = 64;
+
 /** The delay before a Pop-up shows, in whole seconds. */
 export const POPUP_MAX_DELAY_SECONDS = 3600;
 export const POPUP_DEFAULT_DELAY_SECONDS = 0;

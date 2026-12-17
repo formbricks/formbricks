@@ -126,6 +126,8 @@ export const usePopupPreviewMount = ({
 
     return () => {
       isCurrent = false;
+      // The survey bundle offers no unmount: like the website script (`removeSurveyFromPage`) and the
+      // survey editor's preview, the container goes, with the survey's tree in it.
       container.remove();
       if (containerRef.current === container) containerRef.current = null;
       globalThis.window.formbricksSurveys?.removeCustomCss?.();

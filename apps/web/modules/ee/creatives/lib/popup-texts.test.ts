@@ -37,7 +37,7 @@ const content = (accessibleName: TPopupContent["accessibleName"] = null): TPopup
 });
 
 describe("getPopupTranslatableTexts", () => {
-  test("lists every text of every item with its Section; a decorative image has none", () => {
+  test("lists every text of every item with its Section, an Image's Text alternative even while empty", () => {
     expect(
       getPopupTranslatableTexts(content()).map(({ kind, key, ...rest }) => [
         kind,
@@ -46,6 +46,7 @@ describe("getPopupTranslatableTexts", () => {
       ])
     ).toEqual([
       ["alt", "logo.alt", 0],
+      ["alt", "deco.alt", 0],
       ["headline", "h1.text", 0],
       ["text", "t1.text", 0],
       ["buttonLabel", "b1.label", 1],
@@ -70,14 +71,14 @@ describe("getPopupTranslatableTexts", () => {
 
 describe("getPopupTranslationProgress", () => {
   test("counts the texts a language has its own wording for", () => {
-    expect(getPopupTranslationProgress(content(), "de-DE")).toEqual({ translated: 1, total: 4 });
+    expect(getPopupTranslationProgress(content(), "de-DE")).toEqual({ translated: 1, total: 5 });
   });
 });
 
 describe("withPopupTranslation", () => {
   test("writes one language's wording into its item and keeps every other language's", () => {
     const original = content();
-    const [alt, , text, label] = getPopupTranslatableTexts(original);
+    const [alt, , , text, label] = getPopupTranslatableTexts(original);
     let next = withPopupTranslation(original, alt, "de-DE", "Acme Logo");
     next = withPopupTranslation(next, text, "de-DE", [{ text: "Neuigkeiten", bold: true }]);
     next = withPopupTranslation(next, label, "de-DE", "Anmelden");
@@ -87,7 +88,7 @@ describe("withPopupTranslation", () => {
       text: { "en-US": [{ text: "Get news" }], "de-DE": [{ text: "Neuigkeiten", bold: true }] },
     });
     expect(next.sections[1].items[0]).toMatchObject({ label: { "en-US": "Sign up", "de-DE": "Anmelden" } });
-    expect(getPopupTranslationProgress(next, "de-DE")).toEqual({ translated: 4, total: 4 });
+    expect(getPopupTranslationProgress(next, "de-DE")).toEqual({ translated: 4, total: 5 });
   });
 
   test("writes the screen-reader name", () => {

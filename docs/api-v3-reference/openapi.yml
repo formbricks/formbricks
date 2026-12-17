@@ -18815,6 +18815,13 @@ components:
             - type: object
               additionalProperties: true
       additionalProperties: false
+    CreativeType:
+      type: string
+      enum:
+        - feedbackButton
+        - banner
+        - popup
+      description: 'The kind of creative, which fixes its `content` and `styling` shape. A `feedbackButton` is a tab on an edge of the page that always opens its Destination; a `banner` is a bar across the top or bottom of the page with a message and an optional button; a `popup` is a dialog in the middle of the page, over a backdrop, built from Sections, that holds one survey or one button. Fixed at creation: it can never change. New values may be added.'
     ValidateSurveyCustomCssRequest:
       type: object
       description: Validate custom CSS alone, for a live editor preview (ENG-3641). Processes the CSS exactly as a save would and returns the compiled result and warnings, without saving, versioning, touching timestamps or invalidating caches. Requires read access to `workspaceId`, and to `surveyId` when given; a valid result grants nothing — the write path checks permissions and the plan again.
@@ -18842,11 +18849,7 @@ components:
           format: cuid2
           description: 'Optional, `scope: survey` only. An existing survey, which must belong to `workspaceId`; omit it to validate an unsaved draft.'
         creativeType:
-          type: string
-          enum:
-            - feedbackButton
-            - banner
-            - popup
+          $ref: '#/components/schemas/CreativeType'
           description: 'Optional, `scope: survey` only and without `surveyId`. Validates a creative''s own Custom CSS (`styling.theme.customCss`) and compiles it for that creative type''s root element inside its shadow root, `.fb-creative-button`, `.fb-creative-banner` or `.fb-creative-popup`, instead of the survey root `#fbjs`: the CSS a visitor''s browser gets for the creative. Same budget and rules as survey CSS.'
         data:
           type: object
@@ -24836,13 +24839,6 @@ components:
                 example: string
             additionalProperties: false
       additionalProperties: false
-    CreativeType:
-      type: string
-      enum:
-        - feedbackButton
-        - banner
-        - popup
-      description: 'The kind of creative, which fixes its `content` and `styling` shape. A `feedbackButton` is a tab on an edge of the page that always opens its Destination; a `banner` is a bar across the top or bottom of the page with a message and an optional button; a `popup` is a dialog in the middle of the page, over a backdrop, built from Sections, that holds one survey or one button. Fixed at creation: it can never change. New values may be added.'
     CreativeDisplayStatus:
       type: string
       enum:

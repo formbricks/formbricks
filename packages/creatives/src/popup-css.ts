@@ -16,6 +16,21 @@ import type { TCreativeColors, TPopupColor, TPopupSectionView, TPopupView } from
 /** The class of the dialog, the root a Pop-up's own Custom CSS is scoped to. */
 export const POPUP_ROOT_CLASS = "fb-creative-popup";
 
+/**
+ * Every customer-facing class of a Pop-up (spec 6), the root first: what its own Custom CSS can target, and
+ * what the editor lists next to it. A contract once shipped. No class for the survey area.
+ */
+export const POPUP_CLASS_NAMES = [
+  POPUP_ROOT_CLASS,
+  `${POPUP_ROOT_CLASS}-section`,
+  `${POPUP_ROOT_CLASS}-content`,
+  `${POPUP_ROOT_CLASS}-image`,
+  `${POPUP_ROOT_CLASS}-headline`,
+  `${POPUP_ROOT_CLASS}-text`,
+  `${POPUP_ROOT_CLASS}-button`,
+  `${POPUP_ROOT_CLASS}-dismiss`,
+] as const;
+
 /** Space between the viewport's edges and the dialog, per device. */
 const VIEWPORT_MARGIN = { desktop: 24, phone: 12 } as const;
 

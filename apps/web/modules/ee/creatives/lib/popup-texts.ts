@@ -33,8 +33,7 @@ const isBlankRuns = (runs: readonly TTextRun[]): boolean => runs.every((run) => 
 
 /**
  * The texts there are to translate, top to bottom: the screen-reader name while the Pop-up has no
- * Headline (with one it is not sent), then each item's. A Text alternative is listed once any language has
- * one: an image without one is decoration in every language.
+ * Headline (with one it is not sent), then each item's, an Image's Text alternative included.
  */
 export const getPopupTranslatableTexts = (content: TPopupContent): TPopupTranslatableText[] => {
   const texts: TPopupTranslatableText[] = [];
@@ -50,9 +49,8 @@ export const getPopupTranslatableTexts = (content: TPopupContent): TPopupTransla
       if (item.type === "button") {
         texts.push({ key: `${item.id}.label`, kind: "buttonLabel", map: item.label, ...at });
       }
-      if (item.type === "image" && item.alt && !Object.values(item.alt).every(isBlank)) {
-        texts.push({ key: `${item.id}.alt`, kind: "alt", map: item.alt, ...at });
-      }
+      // Listed whenever the Image exists, so the field never vanishes while it is being cleared.
+      if (item.type === "image") texts.push({ key: `${item.id}.alt`, kind: "alt", map: item.alt, ...at });
     }
   });
   return texts;

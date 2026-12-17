@@ -415,6 +415,13 @@ export const zLocaleCode = z.string().regex(/^[a-z]{2}(?:-[A-Z][a-z]{3})?-[A-Z]{
 export type LocaleCodeZodType = z.infer<typeof zLocaleCode>;
 
 /**
+ * The kind of creative, which fixes its `content` and `styling` shape. A `feedbackButton` is a tab on an edge of the page that always opens its Destination; a `banner` is a bar across the top or bottom of the page with a message and an optional button; a `popup` is a dialog in the middle of the page, over a backdrop, built from Sections, that holds one survey or one button. Fixed at creation: it can never change. New values may be added.
+ */
+export const zCreativeType = z.enum(["feedbackButton", "banner", "popup"]);
+
+export type CreativeTypeZodType = z.infer<typeof zCreativeType>;
+
+/**
  * Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
  *
  */
@@ -1330,13 +1337,6 @@ export const zPatchResponseRequest = z.strictObject({
 });
 
 export type PatchResponseRequestZodType = z.infer<typeof zPatchResponseRequest>;
-
-/**
- * The kind of creative, which fixes its `content` and `styling` shape. A `feedbackButton` is a tab on an edge of the page that always opens its Destination; a `banner` is a bar across the top or bottom of the page with a message and an optional button; a `popup` is a dialog in the middle of the page, over a backdrop, built from Sections, that holds one survey or one button. Fixed at creation: it can never change. New values may be added.
- */
-export const zCreativeType = z.enum(["feedbackButton", "banner", "popup"]);
-
-export type CreativeTypeZodType = z.infer<typeof zCreativeType>;
 
 /**
  * What the creative is doing now, derived in this order: `archived` when archived; `draft` and `closed` (status `completed`) when the author said so; `closed` when the schedule's `endAt` has passed; `paused` when the author paused it; `scheduled` before the schedule's `startAt`; `paused` when its Destination survey isn't active (not `inProgress`, or archived); otherwise `active`.

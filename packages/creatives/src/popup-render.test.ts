@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { POPUP_STYLE, popupView, section } from "./__fixtures__/popup";
 import { draw, mountSurvey, press, removeDrawn, withItems } from "./__fixtures__/popup-dom";
+import { POPUP_CLASS_NAMES } from "./popup-render";
 import type { TPopupItemView } from "./types";
 
 /**
@@ -44,6 +45,21 @@ describe("renderPopup", () => {
       "fb-creative-popup-button",
     ]);
     expect(shadow.querySelector(".fb-creative-popup-dismiss")).not.toBeNull();
+  });
+
+  test("every class the editor lists for Custom CSS is drawn", () => {
+    const { shadow } = draw(
+      withItems(
+        { id: "1", type: "image", url: "https://app.test/a.png", width: "medium", alt: "A" },
+        { id: "2", type: "headline", text: "Hello" },
+        { id: "3", type: "text", runs: [{ text: "Body" }] },
+        { id: "5", type: "button", label: "Go" }
+      )
+    );
+
+    for (const className of POPUP_CLASS_NAMES) {
+      expect(shadow.querySelector(`.${className}`), className).not.toBeNull();
+    }
   });
 
   test("puts the survey slot at the Survey item's place, and shows what the shell assigns to it", () => {

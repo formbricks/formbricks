@@ -31,7 +31,7 @@ export type TPopupEditorLook = Readonly<{
   style: TPopupStyle;
   /** The same Pop-up without custom styles: what "From the brand kit" means for it. */
   kitStyle: TPopupStyle;
-  /** `null` until the Pop-up's kit is known, so the preview never shows it in a kit it doesn't wear. */
+  /** `null` until the workspace's kits are known, so the preview never shows it in a kit it doesn't wear. */
   preview: TPopupPreview | null;
 }>;
 
@@ -92,7 +92,8 @@ export const usePopupEditorLook = ({
     kits,
     style,
     kitStyle,
-    preview: kit
+    // A kit the list doesn't hold falls back to the Workspace default kit's look, as the website payload does.
+    preview: kits
       ? {
           view: toPopupPreviewView({
             id: creativeId,
@@ -102,7 +103,7 @@ export const usePopupEditorLook = ({
             style,
             surveyLook: { styling: surveyStyling, customCss: kitCss?.compiled ?? null },
             closeLabel: t("common.close"),
-            logoUrl: kit.logo?.url ?? null,
+            logoUrl: kit?.logo?.url ?? null,
           }),
           survey: heldSurveyId ? (survey ?? null) : null,
           isBrandingEnabled,
