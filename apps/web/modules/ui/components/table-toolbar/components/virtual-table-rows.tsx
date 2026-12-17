@@ -44,6 +44,11 @@ const MeasuredRow = memo(function MeasuredRow({
 
 const spacer = (height: number) => height > 0 && <tr aria-hidden="true" style={{ height }} />;
 
+/**
+ * Render a window of single-row records and spacer rows inside the supplied table body.
+ * Measure mounted rows against the estimate and observe the vertical scroller outside
+ * the table container, leaving horizontal scrolling and sticky cells to the native table.
+ */
 export const VirtualTableRows = <TData,>({
   rows,
   renderRow,

@@ -113,10 +113,15 @@ export const ResponseCardModal = ({
   };
 
   // The dialog opens imperatively, so Radix has no DialogTrigger to restore focus to.
-  const opener = useRef<HTMLElement | null>(null);
+  const focusTargets = useRef<HTMLElement[]>([]);
   useImperativeHandle(handleRef, () => ({
     open: (responseId) => {
-      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      // Deleting the open response removes its row. Prefer the next record, then the previous one.
+      const row = document.activeElement;
+      focusTargets.current = [row, row?.nextElementSibling, row?.previousElementSibling].filter(
+        (target): target is HTMLTableRowElement =>
+          target instanceof HTMLTableRowElement && target.tabIndex === 0
+      );
       selectResponse(responseId);
     },
   }));
@@ -141,7 +146,13 @@ export const ResponseCardModal = ({
 
   return (
     <Dialog open onOpenChange={handleClose}>
-      <DialogContent width="wide" onCloseAutoFocus={() => opener.current?.focus()}>
+      <DialogContent
+        width="wide"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          focusTargets.current.find((target) => target.isConnected)?.focus();
+          focusTargets.current = [];
+        }}>
         <VisuallyHidden asChild>
           <DialogTitle>Survey Response Details</DialogTitle>
         </VisuallyHidden>

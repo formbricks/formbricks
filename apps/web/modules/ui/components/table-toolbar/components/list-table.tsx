@@ -47,7 +47,7 @@ export const ListTable = <TData,>({
   isFetchingNextPage,
   onLoadMore,
   isExpanded,
-  virtualizeRows = false,
+  shouldVirtualizeRows = false,
   emptyContent,
   testId,
   minWidth,
@@ -67,7 +67,7 @@ export const ListTable = <TData,>({
   onLoadMore?: () => void;
   isExpanded?: boolean;
   /** Window single-row records inside the surrounding page's vertical scroller. */
-  virtualizeRows?: boolean;
+  shouldVirtualizeRows?: boolean;
   /** Shown instead of the no-match state when nothing is filtered and the table is empty. */
   emptyContent?: ReactNode;
   testId?: string;
@@ -235,7 +235,7 @@ export const ListTable = <TData,>({
       );
     };
 
-    if (!virtualizeRows) return rows.map((row) => renderRow(row));
+    if (!shouldVirtualizeRows) return rows.map((row) => renderRow(row));
     return (
       <VirtualTableRows
         key={isExpanded ? "expanded" : "collapsed"}
@@ -256,7 +256,7 @@ export const ListTable = <TData,>({
           isEmbedded ? "border-t border-slate-200" : "rounded-xl border border-slate-200"
         )}>
         <Table
-          aria-rowcount={virtualizeRows && !isLoading ? rows.length + 1 : undefined}
+          aria-rowcount={shouldVirtualizeRows && !isLoading ? rows.length + 1 : undefined}
           className="w-full table-fixed"
           style={tableStyle()}>
           <TableHeader>
