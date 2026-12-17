@@ -36,7 +36,10 @@ cleanup() {
   fi
 }
 trap cleanup 0
-trap 'exit 1' HUP INT TERM
+# Exit as sh reports a signal death (128 + signal), so the EXIT trap still cleans up.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 openapi_document="$work_dir/openapi-document.yml"
 generated="$work_dir/openapi.yml"
 

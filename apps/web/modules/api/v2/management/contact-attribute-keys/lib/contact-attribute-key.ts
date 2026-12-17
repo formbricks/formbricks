@@ -8,7 +8,7 @@ import { formatSnakeCaseToTitleCase } from "@formbricks/types/safe-identifier";
 import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { getContactAttributeKeysQuery } from "@/modules/api/v2/management/contact-attribute-keys/lib/utils";
 import {
-  TContactAttributeKeyInput,
+  TContactAttributeKeyCreateInput,
   TGetContactAttributeKeysFilter,
 } from "@/modules/api/v2/management/contact-attribute-keys/types/contact-attribute-keys";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
@@ -68,16 +68,9 @@ export const getContactAttributeKeys = reactCache(
 );
 
 export const createContactAttributeKey = async (
-  contactAttributeKey: TContactAttributeKeyInput
+  contactAttributeKey: TContactAttributeKeyCreateInput
 ): Promise<Result<TContactAttributeKey, ApiErrorResponseV2>> => {
   const { workspaceId, name, description, key, dataType } = contactAttributeKey;
-
-  if (!workspaceId) {
-    return err({
-      type: "bad_request",
-      details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
-    });
-  }
 
   if (isReservedFutureDefaultAttributeKey(key)) {
     return err({

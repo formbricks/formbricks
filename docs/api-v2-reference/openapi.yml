@@ -4058,7 +4058,7 @@ paths:
   /organizations/{organizationId}/workspace-teams:
     get:
       operationId: getWorkspaceTeams
-      summary: Get Workspace teams
+      summary: Get workspace teams
       description: Gets workspace teams from the database.
       tags:
         - Organizations API - Workspace Teams
@@ -4210,8 +4210,8 @@ paths:
                 additionalProperties: false
     post:
       operationId: createWorkspaceTeam
-      summary: Create a Workspace team
-      description: Creates a Workspace team in the database. Provide either
+      summary: Create a workspace team
+      description: Creates a workspace team in the database. Provide either
         workspaceId or projectId.
       tags:
         - Organizations API - Workspace Teams
@@ -4225,7 +4225,7 @@ paths:
           description: The ID of the organization
       requestBody:
         required: true
-        description: The Workspace team to create
+        description: The workspace team to create
         content:
           application/json:
             schema:
@@ -4320,8 +4320,8 @@ paths:
                 additionalProperties: false
     put:
       operationId: updateWorkspaceTeam
-      summary: Update a Workspace team
-      description: Updates a Workspace team in the database. Provide either
+      summary: Update a workspace team
+      description: Updates a workspace team in the database. Provide either
         workspaceId or projectId.
       tags:
         - Organizations API - Workspace Teams
@@ -4335,7 +4335,7 @@ paths:
           description: The ID of the organization
       requestBody:
         required: true
-        description: The Workspace team to update
+        description: The workspace team to update
         content:
           application/json:
             schema:
@@ -4430,8 +4430,8 @@ paths:
                 additionalProperties: false
     delete:
       operationId: deleteWorkspaceTeam
-      summary: Delete a Workspace team
-      description: Deletes a Workspace team from the database. Provide either
+      summary: Delete a workspace team
+      description: Deletes a workspace team from the database. Provide either
         workspaceId or projectId in the query.
       tags:
         - Organizations API - Workspace Teams

@@ -42,6 +42,7 @@ export const POST = async (request: NextRequest) =>
 
       const { workspaceId } = body;
 
+      // Narrows the type: `bodyTransform` has already resolved workspaceId, so this never fires.
       if (!workspaceId) {
         return handleApiError(
           request,

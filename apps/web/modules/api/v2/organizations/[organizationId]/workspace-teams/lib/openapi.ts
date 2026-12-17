@@ -15,7 +15,7 @@ import {
 
 export const getWorkspaceTeamsEndpoint: ZodOpenApiOperationObject = {
   operationId: "getWorkspaceTeams",
-  summary: "Get Workspace teams",
+  summary: "Get workspace teams",
   description: "Gets workspace teams from the database.",
   requestParams: {
     query: ZGetWorkspaceTeamsFilter,
@@ -38,8 +38,8 @@ export const getWorkspaceTeamsEndpoint: ZodOpenApiOperationObject = {
 
 export const createWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
   operationId: "createWorkspaceTeam",
-  summary: "Create a Workspace team",
-  description: "Creates a Workspace team in the database. Provide either workspaceId or projectId.",
+  summary: "Create a workspace team",
+  description: "Creates a workspace team in the database. Provide either workspaceId or projectId.",
   requestParams: {
     path: z.object({
       organizationId: ZOrganizationIdSchema,
@@ -48,7 +48,7 @@ export const createWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
   tags: ["Organizations API - Workspace Teams"],
   requestBody: {
     required: true,
-    description: "The Workspace team to create",
+    description: "The workspace team to create",
     content: {
       "application/json": {
         schema: ZWorkspaceTeamInput,
@@ -69,9 +69,9 @@ export const createWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
 
 export const deleteWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
   operationId: "deleteWorkspaceTeam",
-  summary: "Delete a Workspace team",
+  summary: "Delete a workspace team",
   description:
-    "Deletes a Workspace team from the database. Provide either workspaceId or projectId in the query.",
+    "Deletes a workspace team from the database. Provide either workspaceId or projectId in the query.",
   tags: ["Organizations API - Workspace Teams"],
   requestParams: {
     query: ZGetWorkspaceTeamUpdateFilter,
@@ -93,8 +93,8 @@ export const deleteWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
 
 export const updateWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
   operationId: "updateWorkspaceTeam",
-  summary: "Update a Workspace team",
-  description: "Updates a Workspace team in the database. Provide either workspaceId or projectId.",
+  summary: "Update a workspace team",
+  description: "Updates a workspace team in the database. Provide either workspaceId or projectId.",
   tags: ["Organizations API - Workspace Teams"],
   requestParams: {
     path: z.object({
@@ -103,7 +103,7 @@ export const updateWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
   },
   requestBody: {
     required: true,
-    description: "The Workspace team to update",
+    description: "The workspace team to update",
     content: {
       "application/json": {
         schema: ZWorkspaceTeamInput,
