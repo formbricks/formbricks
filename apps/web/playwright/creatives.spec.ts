@@ -199,6 +199,11 @@ for (const sdkScript of SDK_SCRIPTS) {
 }
 
 const POPUP_NAME = "Online banking Pop-up";
+const WEB_SHELL = (() => {
+  const script = SDK_SCRIPTS.find(({ name }) => name === "web shell");
+  if (!script) throw new Error("SDK_SCRIPTS has no web shell entry");
+  return script;
+})();
 const POPUP_HEADLINE = "Tell us about online banking";
 
 /**
@@ -208,7 +213,7 @@ const POPUP_HEADLINE = "Tell us about online banking";
  * drawing code arrives as a second file (`/js/sdk/web-popup-<hash>.js`, ADR 0109), loaded under the same
  * customer-style CSP as the feedback button journey.
  */
-test.describe(`Creatives: Pop-up (${SDK_SCRIPTS[1].name}, ${SDK_SCRIPTS[1].path})`, () => {
+test.describe(`Creatives: Pop-up (${WEB_SHELL.name}, ${WEB_SHELL.path})`, () => {
   let hostPage: SdkHostPage;
   let workspaceId = "";
 
@@ -216,7 +221,7 @@ test.describe(`Creatives: Pop-up (${SDK_SCRIPTS[1].name}, ${SDK_SCRIPTS[1].path}
     hostPage = await serveSdkHostPage({
       appUrl: configuredAppUrl(),
       getWorkspaceId: () => workspaceId,
-      scriptPath: SDK_SCRIPTS[1].path,
+      scriptPath: WEB_SHELL.path,
     });
   });
 
@@ -314,12 +319,22 @@ test.describe(`Creatives: Pop-up (${SDK_SCRIPTS[1].name}, ${SDK_SCRIPTS[1].path}
       await expect(dialog.getByRole("heading", { name: POPUP_HEADLINE })).toBeVisible();
     });
 
-    await test.step("Esc closes the Pop-up and focus returns to the page", async () => {
-      // The ending card stays until the visitor closes the Pop-up; focus is still in the survey.
+    await test.step("with focus in the Pop-up, Esc closes it", async () => {
+      // Esc closes a Pop-up only while focus is in it: its shadow tree (the host is the document's
+      // active element then) or the survey slotted into it. Focus going back on close is proven in
+      // packages/creatives/src/popup-focus.test.ts.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const host = document.getElementById("formbricks-popup-survey")?.parentElement;
+            const focused = document.activeElement;
+            return !!host && !!focused && (focused === host || host.contains(focused));
+          })
+        )
+        .toBe(true);
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await expect(surveyInPopup).toHaveCount(0);
-      await expect(page.locator("body")).toBeFocused();
       await expectNoCspViolations(page, cspConsoleMessages);
     });
 
