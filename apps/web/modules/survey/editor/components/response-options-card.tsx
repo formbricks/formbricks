@@ -661,7 +661,7 @@ export const ResponseOptionsCard = ({
         )}
         <AdvancedOptionToggle
           htmlId="autoAdvanceAfterOneAnswer"
-          isChecked={Boolean(localSurvey.isAutoProgressingEnabled)}
+          isChecked={localSurvey.isAutoProgressingEnabled}
           onToggle={handleAutoProgressToggle}
           title={t("workspace.surveys.edit.auto_advance_after_one_answer")}
           description={t("workspace.surveys.edit.auto_advance_after_one_answer_description")}

@@ -42,7 +42,7 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
   // Initialize form with current values - memoize to prevent re-initialization
   const initialFormData = useMemo(() => {
     return {
-      slug: survey.slug || "",
+      slug: survey.slug ?? "",
     };
   }, [survey.slug]);
 
@@ -61,7 +61,7 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
 
   // ...and the form, which lives outside React state
   useEffect(() => {
-    reset({ slug: survey.slug || "" });
+    reset({ slug: survey.slug ?? "" });
   }, [survey.slug, reset]);
 
   const onSubmit = async (data: PrettyUrlFormData) => {
@@ -90,7 +90,7 @@ export const PrettyUrlTab = ({ publicDomain, isReadOnly = false }: PrettyUrlTabP
   };
 
   const handleCancel = () => {
-    reset({ slug: survey.slug || "" });
+    reset({ slug: survey.slug ?? "" });
     setIsEditing(false);
   };
 

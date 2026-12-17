@@ -18,14 +18,14 @@ interface NavigationLinkProps {
 export const NavigationLink = ({
   href,
   isActive,
-  isCollapsed = false,
+  isCollapsed,
   children,
   linkText,
-  isTextVisible = true,
+  isTextVisible,
   disabled = false,
   disabledMessage,
 }: NavigationLinkProps) => {
-  const tooltipText = disabled ? disabledMessage || linkText : linkText;
+  const tooltipText = disabled ? (disabledMessage ?? linkText) : linkText;
   const activeClass = "bg-slate-50 border-r-4 border-brand-dark font-semibold text-slate-900";
   const inactiveClass =
     "hover:bg-slate-50 border-r-4 border-transparent hover:border-slate-300 transition-all duration-150 ease-in-out";
@@ -81,7 +81,7 @@ export const NavigationLink = ({
                 </div>
               </PopoverTrigger>
               <PopoverContent className="w-fit max-w-72 px-3 py-2 text-sm text-slate-700">
-                {disabledMessage || linkText}
+                {disabledMessage ?? linkText}
               </PopoverContent>
             </Popover>
           ) : (

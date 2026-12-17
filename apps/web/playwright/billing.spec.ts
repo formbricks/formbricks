@@ -2,7 +2,6 @@ import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import Stripe from "stripe";
 import { prisma } from "@formbricks/database";
-import type { Prisma } from "@formbricks/database/prisma";
 import type {
   TOrganizationBillingPlanLimits,
   TOrganizationStripeBilling,
@@ -105,8 +104,8 @@ const createCloudOrganization = async ({
       billing: {
         create: {
           stripeCustomerId,
-          limits: limits as unknown as Prisma.InputJsonValue,
-          stripe: stripeState as unknown as Prisma.InputJsonValue,
+          limits,
+          stripe: stripeState,
           // A day back, so responses seeded now fall inside the current usage cycle.
           usageCycleAnchor: new Date(Date.now() - DAY_MS),
         },

@@ -4,6 +4,7 @@ import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { AuthzedError } from "@/lib/authzed/errors";
 import { MCP_GRANT_NOT_SAVED_CODE } from "@/modules/auth/lib/mcp-grant-consent-errors";
 import { MAX_MCP_GRANT_SELECTIONS, MAX_MCP_GRANT_SELECTION_ID_LENGTH } from "@/modules/mcp/grant";
+import { updateMcpGrantOperation } from "../lib/operations";
 import { DELETE, PATCH } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -172,6 +173,22 @@ describe("PATCH /api/internal/mcp-grants/{clientId}", () => {
 
     expect(response.status).toBe(403);
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ status: "failure" }));
+  });
+
+  test("refuses an edit result it has no answer for", async () => {
+    mocks.editMcpGrant.mockResolvedValueOnce({ status: "bogus" });
+
+    await expect(
+      updateMcpGrantOperation({
+        authentication: { user: { id: USER_ID } } as Parameters<
+          typeof updateMcpGrantOperation
+        >[0]["authentication"],
+        clientId: CLIENT_ID,
+        requestedGrant: { permissions: { surveys: "read" } },
+        expectedUpdatedAt: new Date(OPENED_AT),
+        requestId: "req_1",
+      })
+    ).rejects.toThrow("Unhandled MCP grant edit result");
   });
 
   test("refuses a level above the client's scopes with 422 instead of capping it", async () => {

@@ -129,6 +129,7 @@ FormDescription.displayName = "FormDescription";
 const FormError = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagraphElement>>(
   ({ className, children, ...props }, ref) => {
     const { error, formMessageId } = useFormField();
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty message falls back to the root error's
     const errorMessage = error?.message || error?.root?.message;
     // Explicit children win — they're typically a translated/formatted version of the raw error.
     const body = children ?? (error ? String(errorMessage) : null);

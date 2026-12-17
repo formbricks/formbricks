@@ -49,6 +49,7 @@ export const DropdownSelector = <TItem extends DropdownSelectorItem>({
               className="flex h-10 w-full rounded-md border border-slate-300 bg-transparent px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-500 dark:text-slate-300">
               <span className="flex w-4/5 flex-1">
                 <span className="w-full truncate text-left">
+                  {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name or placeholder falls back to the next one */}
                   {selectedItem ? selectedItem.name || placeholder || label : `${placeholder || label}`}
                 </span>
               </span>

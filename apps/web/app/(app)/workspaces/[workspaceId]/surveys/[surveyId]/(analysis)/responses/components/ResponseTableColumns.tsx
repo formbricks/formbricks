@@ -140,6 +140,7 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
@@ -164,6 +165,7 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
@@ -188,6 +190,7 @@ const getElementColumnsData = (
             if (typeof responseValue === "string") {
               return <p className="text-slate-900">{responseValue}</p>;
             }
+            return null;
           },
         };
       });
@@ -230,6 +233,7 @@ const getElementColumnsData = (
               const choiceIds = extractChoiceIdsFromResponse(
                 responseValue,
                 element,
+                // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language reads as the default
                 row.original.language || undefined
               );
               return renderChoiceIdBadges(choiceIds, isExpanded);
@@ -451,6 +455,7 @@ export const generateResponseTableColumns = (
           />
         );
       }
+      return null;
     },
   };
 
@@ -520,6 +525,7 @@ export const generateResponseTableColumns = (
             </div>
           );
         }
+        return null;
       },
     };
   });

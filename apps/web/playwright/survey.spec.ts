@@ -1,9 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Browser, type Locator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
-import { type Prisma } from "@formbricks/database/prisma";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { type TSurveyEnding } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { surveys } from "@/playwright/utils/mock";
 import { test } from "./lib/fixtures";
@@ -343,7 +343,7 @@ test.describe("Answering a survey", () => {
           subheader: i18nValue(KITCHEN_SINK_WELCOME.description),
           timeToFinish: false,
           showResponseCount: false,
-        } as unknown as Prisma.InputJsonValue,
+        },
       },
     });
     const idOf = (type: string) => questions.find((question) => question.type === type)!.id as string;
@@ -612,10 +612,10 @@ const seedTwoLanguageSurvey = async (workspaceId: string, userId: string) => {
     name: "Two languages",
     elements: "none",
     data: {
-      blocks: [nameBlock, planBlock] as unknown as Prisma.InputJsonValue[],
+      blocks: [nameBlock, planBlock],
       endings: [
         { id: createId(), type: "endScreen", headline: { default: "Thanks!", [german.code]: "Danke!" } },
-      ] as unknown as Prisma.InputJsonValue[],
+      ],
       welcomeCard: {
         enabled: true,
         headline: both("welcomeHeadline"),
@@ -623,7 +623,7 @@ const seedTwoLanguageSurvey = async (workspaceId: string, userId: string) => {
         buttonLabel: both("next"),
         timeToFinish: false,
         showResponseCount: false,
-      } as unknown as Prisma.InputJsonValue,
+      },
     },
   });
   const [defaultLanguage, secondLanguage] = await Promise.all(
@@ -877,7 +877,7 @@ test("opens responses and contacts from the summary with the keyboard", async ({
       userId: user.id,
       name: "Visit feedback",
       elements: "none",
-      data: { blocks: [block] as unknown as Prisma.InputJsonValue[] },
+      data: { blocks: [block] },
     }),
     prisma.contact.create({
       data: {
@@ -959,7 +959,9 @@ const seedOverlappingUploadsSurvey = async (workspaceId: string, userId: string)
       },
     ],
   };
-  const endings = [{ id: createId(), type: "endScreen", headline: { default: "Thank you!" } }];
+  const endings: TSurveyEnding[] = [
+    { id: createId(), type: "endScreen", headline: { default: "Thank you!" } },
+  ];
 
   const survey = await seedPublishedSurvey({
     workspaceId,
@@ -967,8 +969,8 @@ const seedOverlappingUploadsSurvey = async (workspaceId: string, userId: string)
     name: "Overlapping uploads",
     elements: "none",
     data: {
-      blocks: [block] as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
+      blocks: [block],
+      endings,
     },
   });
   return { surveyId: survey.id, ...ids };
@@ -1063,9 +1065,19 @@ test.describe("Publishing a survey with errors", () => {
     const headline = page.locator('[data-issue-field$=":headline"] .editor-input').first();
     const badge = page.getByRole("button", { name: helper.EDITOR_ERRORS_BADGE_NAME });
     const activate = page.getByRole("button", { name: "Activate", exact: true });
+    const seededHeadline = "What would you like to know?";
+    const previewHeadline = page
+      .getByTestId("fb__surveys__auto-close-wrapper-test")
+      .getByText(seededHeadline);
 
-    await test.step("a survey with no errors shows no badge", async () => {
-      await expect(headline).toBeVisible();
+    await test.step("the editor and its preview show the survey, with no badge", async () => {
+      // ENG-8246: the preview renders only once its renderer script has loaded, which can finish after the
+      // fill below. Until then the old headline is absent from it, so the next step's wait for it to go would
+      // pass at once, and Activate would be clicked before the edit reached the survey and check the unedited
+      // one. The editor wait is the same guard `fillRichTextEditor` has: it loads its text after it mounts,
+      // and a fill that lands before that is overwritten.
+      await expect(headline).toHaveText(seededHeadline);
+      await expect(previewHeadline).toBeVisible();
       await expect(badge).toBeHidden();
     });
 
@@ -1074,9 +1086,7 @@ test.describe("Publishing a survey with errors", () => {
       // The live preview re-renders after the edit, and may move focus to its own first control when it is
       // done. Waiting for it to show the empty headline settles that before anything below is clicked, and
       // the editor reads the survey as it was when the edit settled.
-      await expect(
-        page.getByTestId("fb__surveys__auto-close-wrapper-test").getByText("What would you like to know?")
-      ).toBeHidden();
+      await expect(previewHeadline).toBeHidden();
 
       // Nothing is flagged before an attempt: errors show only after a refused Activate.
       await expect(badge).toBeHidden();

@@ -35,7 +35,7 @@ export const EditWelcomeCard = ({
   activeElementId,
   isInvalid,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: EditWelcomeCardProps) => {
   const { t } = useTranslation();

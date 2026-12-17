@@ -744,7 +744,8 @@ describe("updateSurvey accepts embeddedFields (real Postgres)", () => {
       hiddenFields: _hiddenFields,
       ...nameOnly
     } = survey;
-    await updateSurveyInternal({ ...nameOnly, name: "Renamed" }, true);
+    // A legacy payload without these keys, which `TSurvey` requires.
+    await updateSurveyInternal({ ...nameOnly, name: "Renamed" } as TSurvey, true);
 
     expect(await readFields(survey.id)).toEqual(before);
   });

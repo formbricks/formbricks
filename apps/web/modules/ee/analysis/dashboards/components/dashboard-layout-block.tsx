@@ -343,6 +343,7 @@ function AutoGrowTextarea(props: Readonly<React.TextareaHTMLAttributes<HTMLTextA
     });
     observer.observe(element);
     return () => observer.disconnect();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new value is the trigger to refit the height
   }, [props.value]);
   return <textarea ref={ref} rows={1} {...props} className={cn("overflow-hidden", props.className)} />;
 }

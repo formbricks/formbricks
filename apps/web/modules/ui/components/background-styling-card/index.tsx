@@ -42,7 +42,7 @@ export const BackgroundStylingCard = ({
   workspaceId,
   isUnsplashConfigured,
   form,
-  isStorageConfigured = true,
+  isStorageConfigured,
   embedded = false,
   imageUpload,
 }: Readonly<BackgroundStylingCardProps>) => {

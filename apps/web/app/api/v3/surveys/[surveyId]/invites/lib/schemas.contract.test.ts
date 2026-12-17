@@ -50,12 +50,9 @@ describe("the survey invite route schemas match the contract", () => {
     ["revokeSurveyInviteV3", ZV3SurveyInviteParams],
   ] as const)("%s path parameters match the contract, closed", (operationId, schema) => {
     const spec = parametersAsObjectSchema(bundle, operationId, "path");
-    expect(spec).toBeDefined();
-    if (spec) {
-      expect(diffAgainstSpec(bundle, spec, schema)).toEqual([
-        { path: "$", attr: "closed", spec: false, zod: true },
-      ]);
-    }
+    expect(spec && diffAgainstSpec(bundle, spec, schema)).toEqual([
+      { path: "$", attr: "closed", spec: false, zod: true },
+    ]);
   });
 
   const components = new Map<string, z.ZodType>([

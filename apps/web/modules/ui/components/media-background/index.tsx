@@ -19,7 +19,7 @@ const getUnsplashAuthor = (background: TBackground) => {
     return { authorName: "", authorURL: "" };
   }
   const params = new URL(background.bg).searchParams;
-  return { authorName: params.get("authorName") || "", authorURL: params.get("authorLink") || "" };
+  return { authorName: params.get("authorName") ?? "", authorURL: params.get("authorLink") ?? "" };
 };
 
 /**
@@ -69,6 +69,7 @@ export const MediaBackground: React.FC<MediaBackgroundProps> = ({
       const video = animatedBackgroundRef.current;
       const onCanPlayThrough = () => setBackgroundLoaded(true);
       video.addEventListener("canplaythrough", onCanPlayThrough);
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- left as on main: CodeQL tracks this line
       video.src = background?.bg || "";
 
       // Cleanup
@@ -115,6 +116,7 @@ export const MediaBackground: React.FC<MediaBackgroundProps> = ({
             playsInline
             className={`${baseClasses} ${loadedClass} object-cover`}
             style={{ filter: `${filterStyle}` }}>
+            {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- left as on main: CodeQL tracks this line */}
             <source src={background?.bg || ""} type="video/mp4" />
           </video>
         );

@@ -461,7 +461,7 @@ export async function updateSegmentOperation({
     // disconnected, and the filters changed, since; reconnecting it then would skip the visibility check.
     const guards = {
       connectedSurveyIds,
-      ...(Boolean(data.filters || body.surveys?.length) && { expectedFilters: oldObject.filters }),
+      ...((Boolean(data.filters) || Boolean(body.surveys?.length)) && { expectedFilters: oldObject.filters }),
     };
     updated = await writeSegmentUpdate(
       { id: segmentId, workspaceId, directoryId: oldObject.directoryId },
@@ -609,8 +609,13 @@ export async function attachSurveySegmentOperation({
 
   let survey: Awaited<ReturnType<typeof loadNewSegmentInSurvey>>;
   try {
-    survey = await loadNewSegmentInSurvey(surveyId, segmentId);
+    // ENG-7798: the write repeats the caller's sight check on the segment's filters under its locks.
+    const actor = await resolveSurveyActorContext({ type: "user", id: access.userId }, access.organizationId);
+    survey = await loadNewSegmentInSurvey(surveyId, segmentId, actor);
   } catch (error) {
+    if (error instanceof SegmentSurveysChangedError) {
+      return problemConflict(requestId, error.message, instance);
+    }
     return refusalOrThrow(error, context);
   }
 

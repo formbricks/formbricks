@@ -22,7 +22,7 @@ export const useLatestStableRelease = (isOwnerOrManager: boolean): string => {
 
   useEffect(() => {
     if (!isOwnerOrManager) {
-      return;
+      return undefined;
     }
 
     // Abort the request when the role changes or the component unmounts, and drop whatever it still

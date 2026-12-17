@@ -60,13 +60,12 @@ export const MultipleChoiceElementForm = ({
   localSurvey,
   selectedLanguageCode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   lock = NO_ELEMENT_LOCK,
   onSetOptionHidden,
 }: MultipleChoiceElementFormProps): JSX.Element => {
   const { t } = useTranslation();
-  const lastChoiceRef = useRef<HTMLInputElement>(null);
   const [isNew, setIsNew] = useState(true);
   const [isInvalidValue, setisInvalidValue] = useState<string | null>(null);
   const [isBulkEditOpen, setIsBulkEditOpen] = useState(false);
@@ -192,12 +191,6 @@ export const MultipleChoiceElementForm = ({
       ...(nextShuffleOption && { shuffleOption: nextShuffleOption }),
     });
   };
-
-  useEffect(() => {
-    if (lastChoiceRef.current) {
-      lastChoiceRef.current?.focus();
-    }
-  }, [element.choices?.length]);
 
   // This effect will run once on initial render, setting focus to the element input.
   useEffect(() => {

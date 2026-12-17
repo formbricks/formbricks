@@ -1,0 +1,15 @@
+description: >-
+  Too Many Requests (`text/plain`). The request exceeded the shared `api.v3` limit of 100 requests
+  per minute per API key or user. The gateway checks the limit after authentication and before
+  authorization, so it answers this without resolving the dataset, checking entitlements or running
+  permission checks. Carries `Retry-After`, in seconds, when the limiter can estimate the wait.
+headers:
+  Retry-After:
+    schema:
+      type: integer
+    description: Seconds until the current rate-limit window resets.
+content:
+  text/plain:
+    schema:
+      type: string
+    example: Too Many Requests

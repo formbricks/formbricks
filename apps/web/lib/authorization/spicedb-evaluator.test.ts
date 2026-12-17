@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
-import { getAuthzedClient } from "@/lib/authzed/client";
+import { type TAuthzedClient, getAuthzedClient } from "@/lib/authzed/client";
 import { AUTHZED_ERROR_CODES, AuthzedError } from "@/lib/authzed/errors";
 import { getMcpGrantForActor } from "./context";
 import { AUTHORIZATION_PERMISSION_MAP, type TAuthorizationAction } from "./contract";
@@ -23,7 +23,7 @@ vi.mock("./context", async (importOriginal) => ({
   getMcpGrantForActor: vi.fn(() => null),
 }));
 
-const checkPermission = vi.fn();
+const checkPermission = vi.fn<TAuthzedClient["checkPermission"]>();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -66,22 +66,15 @@ describe("spicedbEvaluator", () => {
 
           // No workspace permission stands in for it, so on the workspace node it is denied outright.
           // `dashboard#manage_access` admits users only, so an API key is never asked.
-          if (
+          const deniedOutright =
             action === "survey.change_visibility" ||
             (action === "dashboard.manage_access" && actorType === "apiKey") ||
             // `brand_kit#manage` admits users only (ADR-0068).
-            (action === "brandKit.manage" && actorType === "apiKey")
-          ) {
-            await expect(
-              spicedbEvaluator.can({ type: actorType, id: "actor-1" }, action, resource as never)
-            ).resolves.toBe(false);
-            expect(checkPermission).not.toHaveBeenCalled();
-            continue;
-          }
+            (action === "brandKit.manage" && actorType === "apiKey");
 
           await expect(
             spicedbEvaluator.can({ type: actorType, id: "actor-1" }, action, resource as never)
-          ).resolves.toBe(true);
+          ).resolves.toBe(!deniedOutright);
 
           const derivedPermission = {
             "dashboard.manage_access": "administer",
@@ -101,7 +94,7 @@ describe("spicedbEvaluator", () => {
             "survey.write": "write",
           } as const;
           const isDerived = action in derivedPermission;
-          expect(checkPermission).toHaveBeenCalledWith({
+          const expectedCheck = {
             permission: isDerived ? derivedPermission[action as keyof typeof derivedPermission] : permission,
             resource: isDerived
               ? { objectId: "workspace-1", objectType: "workspace" }
@@ -124,7 +117,11 @@ describe("spicedbEvaluator", () => {
                                 : resourceType,
                   },
             subject: { objectId: "actor-1", objectType: actorType === "apiKey" ? "api_key" : "user" },
-          });
+          };
+          // An action denied outright never reaches SpiceDB; every other one asks it exactly this check.
+          expect(checkPermission.mock.calls.map(([request]) => request)).toEqual(
+            deniedOutright ? [] : [expectedCheck]
+          );
         }
       }
     }
@@ -252,33 +249,35 @@ describe("spicedbEvaluator", () => {
     });
   });
 
+  const checkOrganizationManageAccess = () =>
+    checkSpicedbPermissionAtScope(
+      { type: "user", id: "user-1" },
+      "organization.manage_access",
+      { type: "organization", id: "org-1" },
+      {
+        actorValid: true,
+        organizationId: "org-1",
+        permissionResource: { type: "organization", id: "org-1" },
+      }
+    );
+
   test.each([
-    ["manager", "manage_access", true],
-    ["owner", "write", true],
-    ["disabled", null, false],
-  ])("honors the user-management floor %s", async (minimumRole, expectedPermission, allowed) => {
+    ["manager", "manage_access"],
+    ["owner", "write"],
+  ])("honors the user-management floor %s", async (minimumRole, expectedPermission) => {
     constantsMock.minimumRole = minimumRole;
 
-    await expect(
-      checkSpicedbPermissionAtScope(
-        { type: "user", id: "user-1" },
-        "organization.manage_access",
-        { type: "organization", id: "org-1" },
-        {
-          actorValid: true,
-          organizationId: "org-1",
-          permissionResource: { type: "organization", id: "org-1" },
-        }
-      )
-    ).resolves.toBe(allowed);
+    await expect(checkOrganizationManageAccess()).resolves.toBe(true);
 
-    if (expectedPermission) {
-      expect(checkPermission).toHaveBeenCalledWith(
-        expect.objectContaining({ permission: expectedPermission })
-      );
-    } else {
-      expect(getAuthzedClient).not.toHaveBeenCalled();
-    }
+    expect(checkPermission).toHaveBeenCalledWith(expect.objectContaining({ permission: expectedPermission }));
+  });
+
+  test("honors the user-management floor disabled", async () => {
+    constantsMock.minimumRole = "disabled";
+
+    await expect(checkOrganizationManageAccess()).resolves.toBe(false);
+
+    expect(getAuthzedClient).not.toHaveBeenCalled();
   });
 
   test("does not apply the user-management floor to API keys", async () => {

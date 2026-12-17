@@ -95,7 +95,7 @@ export const FileInput = ({
   maxSizeInMB,
   isVideoAllowed = false,
   disabled = false,
-  isStorageConfigured = true,
+  isStorageConfigured,
   renderImageAction,
   getRemoveLockReason,
   uploadFile,
@@ -246,9 +246,9 @@ export const FileInput = ({
   useEffect(() => {
     const getSelectedFiles = () => {
       if (fileUrl && typeof fileUrl === "string") {
-        return [{ url: fileUrl, name: fileUrl.split("/").pop() || "", uploaded: true }];
+        return [{ url: fileUrl, name: fileUrl.split("/").pop() ?? "", uploaded: true }];
       } else if (fileUrl && Array.isArray(fileUrl)) {
-        return fileUrl.map((url) => ({ url, name: url.split("/").pop() || "", uploaded: true }));
+        return fileUrl.map((url) => ({ url, name: url.split("/").pop() ?? "", uploaded: true }));
       } else {
         return [];
       }

@@ -9,5 +9,6 @@ export const getContactIdentifier = (
   contact: TResponseContact | null,
   contactAttributes: TContactAttributes | null
 ): string => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty email or userId falls through to the next identifier
   return contactAttributes?.email || contact?.userId || contactAttributes?.userId || "";
 };

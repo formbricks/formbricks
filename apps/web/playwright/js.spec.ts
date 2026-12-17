@@ -390,7 +390,12 @@ test.describe("Client API: the Targeting list and one app survey by id (ENG-7903
       type: "app" as const,
       status: "inProgress" as const,
       createdAt: new Date(base + minute * 60_000),
-      welcomeCard: { enabled: true, headline: { default: "Welcome" } },
+      welcomeCard: {
+        enabled: true,
+        headline: { default: "Welcome" },
+        timeToFinish: false,
+        showResponseCount: false,
+      },
       blocks: [{ id: createId(), name: "Block 1", elements: [] }],
       displayOption: "displayOnce" as const,
       workspaceId,

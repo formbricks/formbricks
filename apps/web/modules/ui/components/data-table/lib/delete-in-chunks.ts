@@ -1,3 +1,6 @@
+/** Single deletes in flight at once: enough to be quick, few enough to stay inside the write budget. */
+export const DELETE_CONCURRENCY = 5;
+
 /**
  * Deletes `ids` a chunk at a time, `chunkSize` in flight at once, and stops at the first chunk with a
  * failure. Returns the ids that were deleted, so a caller can take them off the table even when a later

@@ -101,5 +101,6 @@ export const getSsoRecoveryStateIdFromCompletionUrl = (
     return null;
   }
 
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty state parameter counts as missing
   return new URL(validatedCallbackUrl).searchParams.get("state") || null;
 };

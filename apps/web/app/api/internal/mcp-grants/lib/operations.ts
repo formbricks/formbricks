@@ -149,6 +149,7 @@ export async function updateMcpGrantOperation({
       await queueMcpGrantAudits({ userId, userType: "user" }, result.audits);
       return successResponse(serializeMcpGrant(result.after), { requestId });
   }
+  throw new Error("Unhandled MCP grant edit result", { cause: result satisfies never });
 }
 
 /**

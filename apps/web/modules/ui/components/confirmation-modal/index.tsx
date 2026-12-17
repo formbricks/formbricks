@@ -101,6 +101,7 @@ export const ConfirmationModal = ({
 
   const renderCancelButton = () => (
     <Button variant="secondary" onClick={handleCancelAction}>
+      {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back to the default */}
       {cancelButtonText || t("common.cancel")}
     </Button>
   );

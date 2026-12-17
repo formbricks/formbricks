@@ -55,7 +55,7 @@ const CreativeFacts = ({ creative }: Readonly<{ creative: TCreativeResource }>) 
           <span className="truncate">{destination.url}</span>
         </span>
       )}
-      {(schedule.startAt || schedule.endAt) && (
+      {(Boolean(schedule.startAt) || Boolean(schedule.endAt)) && (
         <span className="inline-flex items-center gap-1.5">
           <CalendarClockIcon className="size-4 text-slate-400" aria-hidden="true" />
           {schedule.startAt ? formatAt(schedule.startAt) : t("workspace.creatives.editor.starts_placeholder")}

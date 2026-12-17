@@ -65,7 +65,7 @@ const addStep = (
     stepId: string;
     stepType: string;
     status: "running" | "succeeded";
-    output?: object;
+    output?: Record<string, unknown>;
     startedAt?: Date;
   }
 ) =>

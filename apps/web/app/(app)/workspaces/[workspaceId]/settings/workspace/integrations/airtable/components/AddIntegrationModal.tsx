@@ -64,11 +64,11 @@ const ElementCheckbox = ({
   };
 }) => {
   const addElement = () => {
-    field.onChange([...(field.value || []), element.id]);
+    field.onChange([...(field.value ?? []), element.id]);
   };
 
   const removeElement = () => {
-    field.onChange(field.value?.filter((value) => value !== element.id) || []);
+    field.onChange(field.value?.filter((value) => value !== element.id) ?? []);
   };
 
   return (
@@ -207,11 +207,11 @@ export const AddIntegrationModal = ({
       const { index: _index, ...rest } = defaultData;
       reset(rest);
       void fetchTable(defaultData.base);
-      setIncludeVariables(!!defaultData.includeVariables);
-      setIncludeHiddenFields(!!defaultData.includeHiddenFields);
-      setIncludeMetadata(!!defaultData.includeMetadata);
-      setIncludeCreatedAt(!!defaultData.includeCreatedAt);
-      setIncludeContactAttributes(!!defaultData.includeContactAttributes);
+      setIncludeVariables(defaultData.includeVariables);
+      setIncludeHiddenFields(defaultData.includeHiddenFields);
+      setIncludeMetadata(defaultData.includeMetadata);
+      setIncludeCreatedAt(defaultData.includeCreatedAt);
+      setIncludeContactAttributes(defaultData.includeContactAttributes);
     } else {
       reset();
     }
