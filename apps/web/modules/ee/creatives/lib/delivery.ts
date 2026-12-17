@@ -1,9 +1,19 @@
 import "server-only";
-import type { TCreativeDestination, TCreativeLanguage, TCreativePayload } from "@formbricks/creatives";
+import type {
+  TCreativeCustomCss,
+  TCreativeDestination,
+  TCreativeLanguage,
+  TCreativePayload,
+} from "@formbricks/creatives";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
-import { BANNER_LIKE_CREATIVE_TYPES, needsDestination, parseCreativeTypedGroups } from "./creative";
+import {
+  BANNER_LIKE_CREATIVE_TYPES,
+  type TCreativeType,
+  needsDestination,
+  parseCreativeTypedGroups,
+} from "./creative";
 import { compileCreativeCustomCss } from "./custom-css";
 import { getCreativeDeliveryGap } from "./display-status";
 import { buildLanguageMatch } from "./language-match";
@@ -124,10 +134,106 @@ export interface TCreativeDeliveryContext {
   defaultKitStyling: TWorkspaceStylingInput | null | undefined;
 }
 
+/** What every delivered creative, Pop-ups included, carries the same way. */
+export type TDeliveredBase = Pick<
+  TCreativePayload,
+  | "id"
+  | "defaultLanguage"
+  | "languages"
+  | "languageMatch"
+  | "surveyLanguageMatch"
+  | "autoSelectLanguage"
+  | "triggers"
+  | "conditions"
+  | "displayPercentage"
+  | "startAt"
+  | "endAt"
+>;
+
+/** The row fields `toDeliveredBase` reads; a Pop-up's row has them too. */
+type TDeliveredBaseRow = Pick<
+  TDeliveredCreativeRow,
+  | "id"
+  | "showOn"
+  | "showConditions"
+  | "triggers"
+  | "languages"
+  | "autoSelectLanguage"
+  | "displayPercentage"
+  | "startAt"
+  | "endAt"
+>;
+
+export const warnInvalidStoredJson = (creativeId: string): void => {
+  logger.warn({ creativeId }, "Creative left out of the SDK payload: stored JSON is invalid");
+};
+
 /**
- * One creative as the SDK gets it, or `null` when it could never show: nothing to open when it needs a
- * Destination, shown on an action but with none, or stored JSON that no longer fits its type. Its look
- * arrives computed (`style`), with its own Custom CSS compiled for its shadow root.
+ * The fields every creative shares, or `null` when it could never show: Show when that no longer fits
+ * its schema, nothing to open when it needs something (a Destination, or the survey a Pop-up holds),
+ * or shown on an action but with none. `surveyLanguages` are those of the survey it opens in the
+ * website survey card (or holds): a visitor whose language that survey lacks doesn't get it.
+ */
+export const toDeliveredBase = (
+  row: TDeliveredBaseRow,
+  {
+    needsDestination: needs,
+    hasDestination,
+    surveyLanguages,
+  }: {
+    needsDestination: boolean;
+    hasDestination: boolean;
+    surveyLanguages: TCreativeLanguage[] | null;
+  }
+): TDeliveredBase | null => {
+  const conditions = ZShowConditions.safeParse(row.showConditions ?? null);
+  if (!conditions.success) {
+    warnInvalidStoredJson(row.id);
+    return null;
+  }
+  const triggers = row.triggers.map(({ actionClass }) => actionClass.name);
+  const gap = getCreativeDeliveryGap({
+    needsDestination: needs,
+    hasDestination,
+    showOn: row.showOn,
+    triggerCount: triggers.length,
+  });
+  if (gap) return null;
+
+  const languages: TCreativeLanguage[] = row.languages;
+  return {
+    id: row.id,
+    defaultLanguage: languages.find((language) => language.default)?.language.code ?? "en-US",
+    languages,
+    languageMatch: buildLanguageMatch(languages),
+    surveyLanguageMatch: surveyLanguages ? buildLanguageMatch(surveyLanguages) : null,
+    // The creative's own "Use browser language by default" (ENG-6871); never chosen is off, as on surveys.
+    autoSelectLanguage: row.autoSelectLanguage ?? false,
+    triggers,
+    conditions: conditions.data,
+    displayPercentage: row.displayPercentage,
+    startAt: row.startAt?.toISOString() ?? null,
+    endAt: row.endAt?.toISOString() ?? null,
+  };
+};
+
+/** The language codes a visitor can get: the default and the enabled ones, for the words the SDK draws. */
+export const getVisitorLanguageCodes = (languages: readonly TCreativeLanguage[]): string[] =>
+  languages.filter((language) => language.default || language.enabled).map(({ language }) => language.code);
+
+/** A creative's own Custom CSS, compiled, while its custom styles apply; `null` otherwise. */
+export const compileAppliedCustomCss = async (
+  type: TCreativeType,
+  theme: Parameters<typeof getAppliedCustomCssSource>[0]
+): Promise<TCreativeCustomCss | null> => {
+  const source = getAppliedCustomCssSource(theme);
+  return source ? compileCreativeCustomCss(type, source) : null;
+};
+
+/**
+ * One creative as the SDK gets it, or `null` when it could never show (see `toDeliveredBase`), or its
+ * stored JSON no longer fits its type. Its look arrives computed (`style`), with its own Custom CSS
+ * compiled for its shadow root.
  */
 const toCreativePayload = async (
   row: TDeliveredCreativeRow,
@@ -137,62 +243,38 @@ const toCreativePayload = async (
   if (row.type === "popup" || row.popupId !== null || row.showOn === "creative") return null;
   const { showOn } = row;
   const groups = parseCreativeTypedGroups(row);
-  const conditions = ZShowConditions.safeParse(row.showConditions ?? null);
-  if (!groups || groups.type === "popup" || !conditions.success) {
-    logger.warn(
-      { creativeId: row.id },
-      "Creative left out of the environment payload: stored JSON is invalid"
-    );
+  if (!groups || groups.type === "popup") {
+    warnInvalidStoredJson(row.id);
     return null;
   }
 
   const destination = getDeliveredDestination(row, publicDomain);
-  const triggers = row.triggers.map(({ actionClass }) => actionClass.name);
-  const deliveryGap = getCreativeDeliveryGap({
+  const base = toDeliveredBase(row, {
     needsDestination: needsDestination(groups),
     hasDestination: destination !== null,
-    showOn,
-    triggerCount: triggers.length,
-  });
-  if (deliveryGap) return null;
-
-  const customCssSource = getAppliedCustomCssSource(groups.styling.theme);
-  const customCss = customCssSource ? await compileCreativeCustomCss(groups.type, customCssSource) : null;
-
-  const languages: TCreativeLanguage[] = row.languages;
-  const defaultLanguage = languages.find((language) => language.default)?.language.code ?? "en-US";
-
-  const common = {
-    id: row.id,
-    defaultLanguage,
-    languages,
-    languageMatch: buildLanguageMatch(languages),
-    surveyLanguageMatch:
+    surveyLanguages:
       destination?.type === "survey" && destination.opensAs === "popup" && row.survey
-        ? buildLanguageMatch(row.survey.languages)
+        ? row.survey.languages
         : null,
-    // The creative's own "Use browser language by default" (ENG-6871); never chosen is off, as on surveys.
-    autoSelectLanguage: row.autoSelectLanguage ?? false,
+  });
+  if (!base) return null;
+
+  const customCss = await compileAppliedCustomCss(groups.type, groups.styling.theme);
+  const common = {
+    ...base,
     style: getCreativeStyle(groups, row.survey?.brandKit.styling ?? defaultKitStyling, customCss),
     destination,
     showOn,
-    triggers,
-    conditions: conditions.data,
-    displayPercentage: row.displayPercentage,
-    startAt: row.startAt?.toISOString() ?? null,
-    endAt: row.endAt?.toISOString() ?? null,
   };
 
   if (groups.type === "feedbackButton") {
     return { ...common, type: "feedbackButton", content: groups.content, position: groups.styling.position };
   }
-  // In every language a visitor can get: the default and the enabled ones.
-  const visitorLanguages = languages.filter((language) => language.default || language.enabled);
   return {
     ...common,
     type: "banner",
     content: groups.content,
-    labels: await getBannerLabels(visitorLanguages.map(({ language }) => language.code)),
+    labels: await getBannerLabels(getVisitorLanguageCodes(base.languages)),
     position: groups.styling.position,
   };
 };

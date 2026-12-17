@@ -1,6 +1,5 @@
 import "server-only";
 import type {
-  TCreativeLanguage,
   TPopupColor,
   TPopupItemPayload,
   TPopupPayload,
@@ -8,27 +7,26 @@ import type {
   TPopupStyle,
 } from "@formbricks/creatives";
 import type { Prisma } from "@formbricks/database/prisma";
-import { logger } from "@formbricks/logger";
 import { ensureReadable, normalizeHex } from "@formbricks/types/colors";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import { resolveDarkColors } from "@formbricks/types/dark-palette";
 import type { TSurveyRendererLook } from "@formbricks/types/formbricks-surveys";
-import { ZShowConditions } from "@formbricks/types/show-conditions";
 import type { TStylingColor } from "@formbricks/types/styling";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import { resolveStorageUrl, resolveStorageUrlsInObject } from "@/modules/storage/utils";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
 import { parseCreativeTypedGroups } from "./creative";
-import { compileCreativeCustomCss } from "./custom-css";
 import {
   MAX_DELIVERED_CREATIVES,
   type TCreativeDeliveryContext,
+  compileAppliedCustomCss,
   getDeliverableCreativesWhere,
   getDeliveredDestination,
+  getVisitorLanguageCodes,
+  toDeliveredBase,
+  warnInvalidStoredJson,
 } from "./delivery";
-import { getCreativeDeliveryGap } from "./display-status";
-import { buildLanguageMatch } from "./language-match";
 import {
   type TPopupSection,
   getPopupHeldSurveyId,
@@ -36,7 +34,7 @@ import {
   popupHasSurveyItem,
   storedPopupHasItem,
 } from "./popup";
-import { type TWorkspaceStylingInput, getAppliedCustomCssSource, getPopupStyle } from "./style";
+import { type TWorkspaceStylingInput, getPopupStyle } from "./style";
 import { getPopupLabels } from "./visitor-labels";
 
 /**
@@ -189,9 +187,8 @@ const toPopupPayload = async (
   { publicDomain, defaultKitStyling, kitCss }: TPopupDeliveryContext
 ): Promise<TPopupPayload | null> => {
   const groups = parseCreativeTypedGroups({ ...row, type: "popup" });
-  const conditions = ZShowConditions.safeParse(row.showConditions ?? null);
-  if (groups?.type !== "popup" || !conditions.success) {
-    logger.warn({ creativeId: row.id }, "Pop-up left out of the Targeting list: stored JSON is invalid");
+  if (groups?.type !== "popup") {
+    warnInvalidStoredJson(row.id);
     return null;
   }
   const { content, styling } = groups;
@@ -199,42 +196,27 @@ const toPopupPayload = async (
   const heldSurveyId = getPopupHeldSurveyId(content);
   const hasButton = popupHasButton(content);
   const destination = hasButton ? getDeliveredDestination(row, publicDomain) : null;
-  const triggers = row.triggers.map(({ actionClass }) => actionClass.name);
-  const deliveryGap = getCreativeDeliveryGap({
+  // A survey runs inside a Pop-up only as the website survey it is: the write rules hold it to one.
+  if (heldSurveyId !== null && row.survey?.type !== "app") return null;
+  const opensSurveyHere =
+    heldSurveyId !== null || (destination?.type === "survey" && destination.opensAs === "popup");
+  const base = toDeliveredBase(row, {
     needsDestination: hasButton || popupHasSurveyItem(content),
     hasDestination: hasButton ? destination !== null : heldSurveyId !== null,
-    showOn: row.showOn,
-    triggerCount: triggers.length,
+    surveyLanguages: opensSurveyHere ? (row.survey?.languages ?? null) : null,
   });
-  // A survey runs inside a Pop-up only as the website survey it is: the write rules hold it to one.
-  if (deliveryGap || (heldSurveyId !== null && row.survey?.type !== "app")) return null;
+  if (!base) return null;
 
   const kitStyling = row.brandKit?.styling ?? defaultKitStyling ?? {};
-  const customCssSource = getAppliedCustomCssSource(styling.theme);
-  const customCss = customCssSource ? await compileCreativeCustomCss("popup", customCssSource) : null;
-  const style = getPopupStyle(styling, kitStyling, customCss);
+  const style = getPopupStyle(styling, kitStyling, await compileAppliedCustomCss("popup", styling.theme));
   const sections = toSectionPayloads(content.sections, getKitLogoUrl(row.brandKit?.logo));
 
-  const languages: TCreativeLanguage[] = row.languages;
-  // In every language a visitor can get: the default and the enabled ones.
-  const visitorLanguages = languages.filter((language) => language.default || language.enabled);
-  const surveyLanguages =
-    heldSurveyId !== null || (destination?.type === "survey" && destination.opensAs === "popup")
-      ? row.survey?.languages
-      : undefined;
-
   return {
-    id: row.id,
+    ...base,
     type: "popup",
-    defaultLanguage: languages.find((language) => language.default)?.language.code ?? "en-US",
-    languages,
-    languageMatch: buildLanguageMatch(languages),
-    surveyLanguageMatch: surveyLanguages ? buildLanguageMatch(surveyLanguages) : null,
-    // The Pop-up's own "Use browser language by default"; never chosen is off, as on surveys.
-    autoSelectLanguage: row.autoSelectLanguage ?? false,
     content: { sections },
     accessibleName: content.accessibleName,
-    labels: await getPopupLabels(visitorLanguages.map(({ language }) => language.code)),
+    labels: await getPopupLabels(getVisitorLanguageCodes(base.languages)),
     style,
     survey:
       heldSurveyId === null
@@ -251,11 +233,6 @@ const toPopupPayload = async (
           },
     delaySeconds: row.delaySeconds ?? 0,
     showOn: row.showOn,
-    triggers,
-    conditions: conditions.data,
-    displayPercentage: row.displayPercentage,
-    startAt: row.startAt?.toISOString() ?? null,
-    endAt: row.endAt?.toISOString() ?? null,
     closeOnClickOutside: styling.overlay !== "none" && styling.closeOnClickOutside,
     destination,
   };
