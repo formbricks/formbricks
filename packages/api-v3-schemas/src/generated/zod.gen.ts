@@ -1414,12 +1414,13 @@ export const zCreativePopupDestination = z.strictObject({
   type: z.enum(["popup"]),
   popupId: z.cuid2(),
   popupName: z.string(),
+  popupDisplayStatus: zCreativeDisplayStatus,
 });
 
 export type CreativePopupDestinationZodType = z.infer<typeof zCreativePopupDestination>;
 
 /**
- * What the creative opens when pressed, with the read-only `opensAs`, `surveyName` and `popupName`. A write takes `CreativeDestinationInput`, which carries none of them.
+ * What the creative opens when pressed, with the read-only `opensAs`, `surveyName`, `popupName` and `popupDisplayStatus`. A write takes `CreativeDestinationInput`, which carries none of them.
  */
 export const zCreativeDestination = z.discriminatedUnion("type", [
   zCreativeSurveyDestination.extend({ type: z.literal("survey") }),

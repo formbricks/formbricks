@@ -23,17 +23,21 @@ import type { TCreativeRecord, TDestinationPopupFacts } from "@/modules/ee/creat
 /**
  * A stored creative as the v3 `CreativeResource`. The read-only fields are derived here and only here:
  * `displayStatus` and its reason (from the author's status, archiving, the schedule and the Destination
- * survey at `now`), `destination.opensAs` (from the survey's type) and `warnings`.
+ * survey at `now`), `destination.opensAs` (from the survey's type), the opened Pop-up's own
+ * `destination.popupDisplayStatus` and `warnings`.
  */
 
 export type TV3CreativeResource = CreativeResourceZodType;
 
 const serializeDestination = (
   record: TCreativeRecord,
-  state: TCreativeState
+  state: TCreativeState,
+  popupDisplayStatus: TCreativeDisplayStatus | null
 ): CreativeDestinationZodType | null => {
   if (state.destination === null) return null;
-  if (record.popup) return { type: "popup", popupId: record.popup.id, popupName: record.popup.name };
+  if (record.popup && popupDisplayStatus) {
+    return { type: "popup", popupId: record.popup.id, popupName: record.popup.name, popupDisplayStatus };
+  }
   if (record.survey) {
     return {
       type: "survey",
@@ -83,6 +87,7 @@ const getDestinationPopupStatus = (popup: TDestinationPopupFacts, now: Date): TC
 
 export const serializeV3Creative = (record: TCreativeRecord, now: Date): TV3CreativeResource => {
   const state = toCreativeState(record);
+  const destinationPopupStatus = record.popup ? getDestinationPopupStatus(record.popup, now) : null;
   const display = getCreativeDisplayState(
     {
       status: state.status,
@@ -97,7 +102,7 @@ export const serializeV3Creative = (record: TCreativeRecord, now: Date): TV3Crea
         showOn: state.distribution.showOn,
         triggerCount: state.distribution.triggers.length,
       }),
-      destinationPopupStatus: record.popup ? getDestinationPopupStatus(record.popup, now) : null,
+      destinationPopupStatus,
     },
     now
   );
@@ -120,7 +125,7 @@ export const serializeV3Creative = (record: TCreativeRecord, now: Date): TV3Crea
       ...state.languages.map(({ code, enabled }) => ({ code, default: false, enabled })),
     ],
     autoSelectLanguage: state.autoSelectLanguage,
-    destination: serializeDestination(record, state),
+    destination: serializeDestination(record, state, destinationPopupStatus),
     distribution: {
       ...state.distribution,
       conditions: toCreativeShowConditions(state.distribution.conditions),

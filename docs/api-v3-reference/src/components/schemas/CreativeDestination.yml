@@ -9,5 +9,5 @@ discriminator:
     link: ./CreativeLinkDestination.yml
     popup: ./CreativePopupDestination.yml
 description: >-
-  What the creative opens when pressed, with the read-only `opensAs`, `surveyName` and `popupName`. A
+  What the creative opens when pressed, with the read-only `opensAs`, `surveyName`, `popupName` and `popupDisplayStatus`. A
   write takes `CreativeDestinationInput`, which carries none of them.

@@ -2328,7 +2328,12 @@ describe("creatives that open a Pop-up", () => {
     const target = await livePopup();
     const data = await created(opener(target.id, { status: "inProgress" }));
 
-    expect(data.destination).toEqual({ type: "popup", popupId: target.id, popupName: "Beta pop-up" });
+    expect(data.destination).toEqual({
+      type: "popup",
+      popupId: target.id,
+      popupName: "Beta pop-up",
+      popupDisplayStatus: "active",
+    });
     expect(data.displayStatus).toBe("active");
     expect(stored(data.id)).toMatchObject({ popupId: target.id, surveyId: null, linkUrl: null });
   });
@@ -2338,6 +2343,8 @@ describe("creatives that open a Pop-up", () => {
     const data = await created(opener(target.id, { status: "inProgress" }));
 
     expect(data).toMatchObject({ displayStatus: "paused", displayStatusReason: "popupNotActive" });
+    // The Pop-up's own status, so the editor's Save rule knows it whatever the opener's reason is.
+    expect(data.destination).toMatchObject({ popupDisplayStatus: "draft" });
   });
 
   test("the target is a Pop-up of the workspace, not archived, and not the creative itself", async () => {

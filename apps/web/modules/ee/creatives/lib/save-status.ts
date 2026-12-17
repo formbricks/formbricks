@@ -41,17 +41,19 @@ export const toPopupStatuses = (
   new Map([...picked].flatMap(([id, { status }]) => (status ? [[id, status] as const] : [])));
 
 /**
- * The Pop-up statuses the Save rule reads: each one picked in the On click panel, then the stored
- * Pop-up when the creative is "Paused with its Pop-up" (the resource names only that it isn't Active).
+ * The Pop-up statuses the Save rule reads: the stored Pop-up's, as the resource names it
+ * (`destination.popupDisplayStatus`), whatever the opener's own status is, then each one picked in the On
+ * click panel, which is newer.
  */
 export const getPopupStates = (
-  resource: Pick<TCreativeResource, "destination" | "displayStatusReason">,
+  resource: Pick<TCreativeResource, "destination">,
   picked: ReadonlyMap<string, TCreativeDisplayStatus>
 ): Map<string, TCreativeDisplayStatus> => {
-  const states = new Map(picked);
-  if (resource.destination?.type === "popup" && resource.displayStatusReason === "popupNotActive") {
-    states.set(resource.destination.popupId, "paused");
+  const states = new Map<string, TCreativeDisplayStatus>();
+  if (resource.destination?.type === "popup") {
+    states.set(resource.destination.popupId, resource.destination.popupDisplayStatus);
   }
+  for (const [id, status] of picked) states.set(id, status);
   return states;
 };
 

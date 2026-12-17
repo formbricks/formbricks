@@ -239,7 +239,7 @@ export const useCreativeEditorToasts = ({ onResume }: { onResume: () => void }) 
  * the stored one, each one picked since load with its name for the preview's toast, and their statuses
  * for the Save rule (`save-status.ts`).
  */
-export const usePopupPicks = (creative: Pick<TCreativeResource, "destination" | "displayStatusReason">) => {
+export const usePopupPicks = (creative: Pick<TCreativeResource, "destination">) => {
   const [picked, setPicked] = useState<ReadonlyMap<string, TPopupChoice>>(() => new Map());
   const linkedPopup =
     creative.destination?.type === "popup"

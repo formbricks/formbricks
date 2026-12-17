@@ -24,7 +24,7 @@ describe("getCreativeOpens", () => {
     expect(
       getCreativeOpens({
         type: "feedbackButton",
-        destination: { type: "popup", popupId: "p", popupName: "Spring sale" },
+        destination: { type: "popup", popupId: "p", popupName: "Spring sale", popupDisplayStatus: "active" },
       })
     ).toEqual({ kind: "popup", popupName: "Spring sale" });
     expect(

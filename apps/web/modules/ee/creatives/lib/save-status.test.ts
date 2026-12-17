@@ -305,8 +305,12 @@ describe("keepSaveFromGoingLive for a Pop-up", () => {
 describe("keepSaveFromGoingLive for a creative that opens a Pop-up", () => {
   const POPUP_ID = "clpopup00000000000000001";
   const OTHER_POPUP_ID = "clpopup00000000000000002";
-  const opener = (patch: Record<string, unknown>) =>
-    published({ destination: { type: "popup", popupId: POPUP_ID, popupName: "Offer" }, ...patch });
+  // The stored Pop-up's own status, as the resource names it (`destination.popupDisplayStatus`).
+  const opener = (patch: Record<string, unknown>, popupDisplayStatus = "active") =>
+    published({
+      destination: { type: "popup", popupId: POPUP_ID, popupName: "Offer", popupDisplayStatus },
+      ...patch,
+    });
   const toPopup =
     (popupId: string) =>
     (form: TCreativeEditorForm): TCreativeEditorForm => ({
@@ -329,7 +333,7 @@ describe("keepSaveFromGoingLive for a creative that opens a Pop-up", () => {
     );
 
   test("an opener paused with its Pop-up stays paused when the save switches to an active Pop-up", () => {
-    const resource = opener({ displayStatus: "paused", displayStatusReason: "popupNotActive" });
+    const resource = opener({ displayStatus: "paused", displayStatusReason: "popupNotActive" }, "paused");
 
     const result = saveOpener(resource, toPopup(OTHER_POPUP_ID), { [OTHER_POPUP_ID]: { status: "active" } });
 
@@ -354,11 +358,54 @@ describe("keepSaveFromGoingLive for a creative that opens a Pop-up", () => {
     expect(result.keptPaused).toBe(true);
   });
 
-  test("a Pop-up the search listed without a status doesn't hold the save back", () => {
-    const resource = opener({});
+  test("a Pop-up the search listed without a status counts as active, so the save stays paused", () => {
+    const resource = published({ destination: null });
 
     const result = saveOpener(resource, toPopup(OTHER_POPUP_ID), { [OTHER_POPUP_ID]: {} });
 
+    expect(result.keptPaused).toBe(true);
+  });
+
+  // The stored Pop-up is paused, but the opener's own reason is another one: the save that clears that
+  // reason leaves it "Paused with its Pop-up", which needs no hold (it comes back with its Pop-up).
+  test("a scheduled opener of a paused Pop-up whose start is cleared isn't paused by its author", () => {
+    const resource = opener({ schedule: { startAt: FUTURE, endAt: null } }, "paused");
+
+    const result = saveOpener(resource, withSchedule(null, null), {});
+
     expect(result.keptPaused).toBe(false);
+    expect(result.body.status).toBeUndefined();
+  });
+
+  test("an opener of a paused Pop-up given the action it was missing isn't paused by its author", () => {
+    const resource = opener(
+      { distribution: { showOn: "action", triggers: [], conditions: null, displayPercentage: null } },
+      "paused"
+    );
+
+    const result = saveOpener(
+      resource,
+      (form) => ({
+        ...form,
+        distribution: { ...form.distribution, actionClassIds: ["clactionclass00000000001"] },
+      }),
+      {}
+    );
+
+    expect(result.keptPaused).toBe(false);
+  });
+
+  test("an ended opener of a paused Pop-up whose end moves later isn't paused by its author", () => {
+    const resource = opener({ schedule: { startAt: null, endAt: PAST } }, "paused");
+
+    const result = saveOpener(resource, withSchedule(null, FUTURE), {});
+
+    expect(result.keptPaused).toBe(false);
+  });
+
+  test("the same saves of an opener whose Pop-up is active stay paused", () => {
+    const resource = opener({ schedule: { startAt: FUTURE, endAt: null } });
+
+    expect(saveOpener(resource, withSchedule(null, null), {}).keptPaused).toBe(true);
   });
 });

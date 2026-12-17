@@ -35,7 +35,12 @@ describe("new Pop-up", () => {
 describe("a banner that opens a Pop-up", () => {
   const opener = parseEditable({
     ...banner,
-    destination: { type: "popup", popupId: "clpopup00000000000000001", popupName: "Beta pop-up" },
+    destination: {
+      type: "popup",
+      popupId: "clpopup00000000000000001",
+      popupName: "Beta pop-up",
+      popupDisplayStatus: "active",
+    },
   });
 
   test("keeps the Pop-up Destination in the form and sends it back unchanged on save", () => {
