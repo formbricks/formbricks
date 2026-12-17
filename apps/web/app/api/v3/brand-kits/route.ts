@@ -12,6 +12,7 @@ import { ZV3BrandKitCreateBody, ZV3BrandKitListQuery } from "./lib/schemas";
 
 export const GET = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   schemas: { query: ZV3BrandKitListQuery },
   handler: async ({ authentication, parsedInput, requestId, instance }) =>
     listV3BrandKits({
@@ -26,6 +27,7 @@ export const GET = withV3ApiWrapper({
 
 export const POST = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   action: "created",
   targetType: "brandKit",
   schemas: { query: ZV3EmptyQuery, body: ZV3BrandKitCreateBody },

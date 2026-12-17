@@ -362,6 +362,15 @@ describe("contact operations", () => {
       expect((await response.json()).code).toBe("forbidden");
     });
 
+    test("a refusal it has no answer for answers 500", async () => {
+      vi.mocked(updateDirectoryContact).mockResolvedValue({
+        ok: false,
+        refusal: { reason: "bogus" },
+      } as unknown as Awaited<ReturnType<typeof updateDirectoryContact>>);
+
+      expect((await patch({ attributes: { plan: "pro" } })).status).toBe(500);
+    });
+
     test("a stale expectedUpdatedAt answers 409 with both timestamps", async () => {
       const current = new Date("2026-04-23T10:00:00.000Z");
       vi.mocked(updateDirectoryContact).mockResolvedValue({

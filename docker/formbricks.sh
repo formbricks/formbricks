@@ -8,6 +8,8 @@ multi_arch_valkey_image="valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5
 # docker/traefik-auth-smoke.sh runs this image with the installer's static config and labels.
 traefik_image="traefik:v3.6.25"
 stable_docker_files_url="https://raw.githubusercontent.com/formbricks/formbricks/stable/docker"
+# Where an operator prepares a minor or major upgrade of a Docker or one-click installation.
+upgrade_preparation_url="https://formbricks.com/docs/self-hosting/upgrade/prepare#docker-and-one-click"
 # Says how to prepare an upgrade from a Compose file whose authzed-ops service lacks the app's environment.
 authzed_ops_upgrade_note_url="https://formbricks.com/docs/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade"
 migrate_command_upgrade_note_url="https://formbricks.com/docs/self-hosting/upgrade/versions/6.4-runtime#the-formbricks-migrate-service"
@@ -419,13 +421,29 @@ start_formbricks_stack() {
   run_formbricks_startup_step "starting Formbricks" up -d || return
 }
 
-read_rendered_compose_password() {
+# Explains, on stderr, why `upgrade check` stopped the update and what to do next. The check's own JSON stays the
+# only thing it printed on stdout. Exit 2 means blocked, which has several causes (a changed permission schema is the
+# usual one on a minor upgrade), so this names none of them: the guide and the check's output tell them apart.
+report_stopped_upgrade_check() {
+  local check_status="$1"
+  if [[ $check_status -eq 2 ]]; then
+    echo "❌ The upgrade check blocked this update. The running containers were not changed." >&2
+    echo "   Read the check's output above for the cause: SpiceDB that is not healthy must be fixed first, while a" >&2
+    echo "   changed permission schema or pending permission data needs upgrade preparation before the new version" >&2
+    echo "   can start. Resolve the cause, back up, stop the app and run the preparation if it needs one, then run" >&2
+    echo "   the update again:" >&2
+  else
+    echo "❌ The upgrade check could not finish (exit code $check_status), so the update stopped. The running containers were not changed." >&2
+    echo "   Fix the cause shown above and run the update again. If preparation is needed, follow:" >&2
+  fi
+  echo "   $upgrade_preparation_url" >&2
+}
+
+# Prints the rendered Compose model of an installation as JSON. The keys an installation keeps in its own files are
+# unset first, because Compose prefers a shell value over .env and the installer's shell must not stand in for them.
+render_existing_compose() {
   local compose_file="$1"
   local env_file="${2:-}"
-  local encoded_password
-  local rendered_config
-  local rendered_password
-  local without_escaped_dollars
   local compose_args=(-f "$compose_file")
 
   if [ -n "$env_file" ]; then
@@ -436,25 +454,45 @@ read_rendered_compose_password() {
     return 1
   fi
 
-  rendered_config=$(
-    unset POSTGRES_PASSWORD POSTGRES_PASSWORD_URL_ENCODED
+  (
+    unset POSTGRES_PASSWORD POSTGRES_PASSWORD_URL_ENCODED BETTER_AUTH_SECRET NEXTAUTH_SECRET ENCRYPTION_KEY CRON_SECRET
     run_formbricks_docker_compose "${compose_args[@]}" config --format json 2>/dev/null
-  ) || return 1
-  encoded_password=$(printf '%s' "$rendered_config" | jq -er '
-      .services.postgres.environment.POSTGRES_PASSWORD
+  )
+}
+
+# Reads one service's environment value from a rendered Compose model on stdin. Fails when the value is unset, empty,
+# spans lines, or still holds an unresolved dollar sign.
+rendered_compose_env_value() {
+  local service="$1"
+  local key="$2"
+  local encoded_value
+  local rendered_value
+  local without_escaped_dollars
+
+  encoded_value=$(jq -er --arg service "$service" --arg key "$key" '
+      .services[$service].environment[$key]
       | select(type == "string" and length > 0)
       | select((contains("\n") or contains("\r")) | not)
       | @base64
     ') || return 1
 
-  rendered_password=$(printf '%s' "$encoded_password" | base64 --decode) || return 1
+  rendered_value=$(printf '%s' "$encoded_value" | base64 --decode) || return 1
   # Compose doubles literal dollar signs in its rendered model so that the model can be parsed again.
-  without_escaped_dollars=${rendered_password//\$\$/}
+  without_escaped_dollars=${rendered_value//\$\$/}
   if [[ "$without_escaped_dollars" == *\$* ]]; then
     return 1
   fi
 
-  printf '%s' "${rendered_password//\$\$/\$}"
+  printf '%s' "${rendered_value//\$\$/\$}"
+}
+
+read_rendered_compose_password() {
+  local compose_file="$1"
+  local env_file="${2:-}"
+  local rendered_config
+
+  rendered_config=$(render_existing_compose "$compose_file" "$env_file") || return 1
+  printf '%s' "$rendered_config" | rendered_compose_env_value postgres POSTGRES_PASSWORD
 }
 
 read_existing_postgres_password() {
@@ -488,6 +526,200 @@ read_existing_postgres_password() {
   fi
 
   return 0
+}
+
+# Reads the secrets an earlier install wrote into docker-compose.yml, before the installer downloads a fresh one over
+# it, so a rerun writes them back instead of new ones (ENG-7615). New ones would sign every user out, lock out every
+# 2FA user and make single-use links and encrypted integration tokens unreadable. Sets existing_auth_secret,
+# existing_encryption_key and existing_cron_secret, each left empty when the earlier install has no value for it.
+read_existing_install_secrets() {
+  local compose_file="${1:-docker-compose.yml}"
+  local env_file="${2:-.env}"
+  local rendered_config
+
+  existing_auth_secret=""
+  existing_encryption_key=""
+  existing_cron_secret=""
+
+  if [ ! -f "$compose_file" ]; then
+    return 0
+  fi
+  if [ ! -f "$env_file" ]; then
+    env_file=""
+  fi
+
+  if ! rendered_config=$(render_existing_compose "$compose_file" "$env_file"); then
+    echo "❌ Could not read the existing secrets from $compose_file. Refusing to replace them." >&2
+    return 1
+  fi
+
+  existing_encryption_key=$(read_existing_app_secret "$rendered_config" ENCRYPTION_KEY) || return 1
+  existing_cron_secret=$(read_existing_app_secret "$rendered_config" CRON_SECRET) || return 1
+  existing_auth_secret=$(read_existing_app_secret "$rendered_config" BETTER_AUTH_SECRET) || return 1
+  # An install from before the rename keeps its auth secret under the legacy key only.
+  if [ -z "$existing_auth_secret" ]; then
+    existing_auth_secret=$(read_existing_app_secret "$rendered_config" NEXTAUTH_SECRET) || return 1
+  fi
+}
+
+# Prints the formbricks service's value for a key from a rendered Compose model, or nothing when the key is unset or
+# empty. Fails when a value is there but cannot be read back exactly: generating a new one would lose it.
+read_existing_app_secret() {
+  local rendered_config="$1"
+  local key="$2"
+
+  if ! printf '%s' "$rendered_config" | jq -e --arg key "$key" '
+      .services.formbricks.environment[$key] | type == "string" and length > 0
+    ' >/dev/null; then
+    return 0
+  fi
+
+  if ! printf '%s' "$rendered_config" | rendered_compose_env_value formbricks "$key"; then
+    echo "❌ Could not read the existing $key exactly. Refusing to replace it." >&2
+    return 1
+  fi
+}
+
+# Sets the rustfs_* credential variables for the bundled RustFS. A rerun keeps the credentials an earlier install
+# wrote into .env, because the rustfs-data volume already holds those accounts (ENG-7615); only an install with none
+# of them gets new ones. An incomplete set stops the install: generating all four would overwrite the ones still there.
+prepare_rustfs_credentials() {
+  local env_file="${1:-.env}"
+  local admin_user="" admin_password="" service_user="" service_password=""
+  local present=0
+  local key
+
+  if [ -f "$env_file" ]; then
+    admin_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_USER)
+    admin_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_ADMIN_PASSWORD)
+    service_user=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_USER)
+    service_password=$(read_dotenv_raw_value "$env_file" FORMBRICKS_RUSTFS_SERVICE_PASSWORD)
+  fi
+  for key in "$admin_user" "$admin_password" "$service_user" "$service_password"; do
+    if [ -n "$key" ]; then
+      present=$((present + 1))
+    fi
+  done
+
+  if [ "$present" -eq 4 ]; then
+    echo "🔑 Keeping the existing RustFS credentials from .env."
+    rustfs_admin_user="$admin_user"
+    rustfs_admin_password="$admin_password"
+    rustfs_service_user="$service_user"
+    rustfs_service_password="$service_password"
+    return 0
+  fi
+
+  if [ "$present" -gt 0 ]; then
+    echo "❌ $env_file holds only some of the RustFS credentials (FORMBRICKS_RUSTFS_ADMIN_USER, FORMBRICKS_RUSTFS_ADMIN_PASSWORD, FORMBRICKS_RUSTFS_SERVICE_USER, FORMBRICKS_RUSTFS_SERVICE_PASSWORD). Refusing to replace them." >&2
+    echo "Restore the missing values in $env_file, then rerun this script." >&2
+    return 1
+  fi
+
+  echo "🔑 Generating RustFS credentials..."
+  rustfs_admin_user="formbricks-$(openssl rand -hex 4)"
+  rustfs_admin_password=$(openssl rand -base64 20)
+  rustfs_service_user="formbricks-service-$(openssl rand -hex 4)"
+  rustfs_service_password=$(openssl rand -base64 20)
+  if [ -z "$rustfs_admin_password" ] || [ -z "$rustfs_service_password" ]; then
+    echo "❌ Could not generate the RustFS credentials with openssl." >&2
+    return 1
+  fi
+}
+
+# Prints the last `KEY=value` of a .env file as upsert_dotenv_var wrote it, unquoted and unescaped.
+read_dotenv_raw_value() {
+  awk -v key="$2" 'index($0, key "=") == 1 { value = substr($0, length(key) + 2) } END { printf "%s", value }' "$1"
+}
+
+# Writes the app's secrets into a freshly downloaded docker-compose.yml and into .env. A value read from the earlier
+# install by read_existing_install_secrets, or already in .env, is written back; only a missing one is generated
+# (ENG-7615).
+write_install_secrets() {
+  local compose_file="${1:-docker-compose.yml}"
+  local env_file="${2:-.env}"
+  local postgres_password="${3:-}"
+  local auth_secret
+  local encryption_key
+  local cron_secret
+  local env_file_existed="n"
+
+  # One value written under both keys. Two `openssl` calls would hand a fresh install the two-secrets-disagreeing
+  # configuration on day one. The legacy key is still written because this script seds a docker-compose.yml freshly
+  # downloaded from `stable`, so script and compose file are version-skewed by design: an older compose file has only
+  # the legacy key to match.
+  # This runs under `if !`, where `set -e` is off, so every generated value and every write is checked.
+  auth_secret=${existing_auth_secret:-$(openssl rand -hex 32)}
+  encryption_key=${existing_encryption_key:-$(openssl rand -hex 32)}
+  cron_secret=${existing_cron_secret:-$(openssl rand -hex 32)}
+  if [ -z "$auth_secret" ] || [ -z "$encryption_key" ] || [ -z "$cron_secret" ]; then
+    echo "❌ Could not generate the app's secrets with openssl."
+    return 1
+  fi
+
+  # Report what actually landed. An older docker-compose.yml from `stable` carries only the legacy key and the first
+  # write matches nothing, so claiming success either way would hide an install left with an empty secret.
+  if set_compose_secret "$compose_file" BETTER_AUTH_SECRET "$auth_secret"; then
+    set_compose_secret "$compose_file" NEXTAUTH_SECRET "$auth_secret" || true
+    report_install_secret "BETTER_AUTH_SECRET" "$existing_auth_secret"
+  elif set_compose_secret "$compose_file" NEXTAUTH_SECRET "$auth_secret"; then
+    report_install_secret "NEXTAUTH_SECRET" "$existing_auth_secret"
+  else
+    echo "❌ Could not set an auth secret in $compose_file - no BETTER_AUTH_SECRET or NEXTAUTH_SECRET line to update."
+    return 1
+  fi
+
+  if ! set_compose_secret "$compose_file" ENCRYPTION_KEY "$encryption_key"; then
+    echo "❌ Could not set ENCRYPTION_KEY in $compose_file - no empty ENCRYPTION_KEY line to update."
+    return 1
+  fi
+  report_install_secret "ENCRYPTION_KEY" "$existing_encryption_key"
+
+  if ! set_compose_secret "$compose_file" CRON_SECRET "$cron_secret"; then
+    echo "❌ Could not set CRON_SECRET in $compose_file - no empty CRON_SECRET line to update."
+    return 1
+  fi
+  report_install_secret "CRON_SECRET" "$existing_cron_secret"
+
+  if [ -f "$env_file" ]; then
+    env_file_existed="y"
+  fi
+  write_generated_env_file "$env_file" "$postgres_password" || return 1
+  if [ "$env_file_existed" = "y" ]; then
+    echo "🚗 Kept the existing PostgreSQL, Hub, Cube, and AuthZed secrets in .env and generated any that were missing."
+  elif [ -n "$postgres_password" ]; then
+    echo "🚗 Kept the existing PostgreSQL password and generated Hub, Cube, and AuthZed secrets in .env."
+  else
+    echo "🚗 Generated PostgreSQL, Hub, Cube, and AuthZed secrets in .env successfully!"
+  fi
+}
+
+# Fills the empty `KEY:` line of a freshly downloaded docker-compose.yml, and fails when no such line took the value. A
+# kept secret need not be hex, so the value is written as a double-quoted YAML string that Compose renders back
+# unchanged, then escaped for sed.
+set_compose_secret() {
+  local compose_file="$1"
+  local key="$2"
+  local scalar
+  local sed_scalar
+
+  scalar=$(serialize_dotenv_value "$3")
+  sed_scalar=${scalar//\\/\\\\}
+  sed_scalar=${sed_scalar//&/\\&}
+  sed_scalar=${sed_scalar//|/\\|}
+  sed -i "/${key}:$/s|${key}:.*|${key}: ${sed_scalar}|" "$compose_file" || return 1
+  grep -qF "${key}: ${scalar}" "$compose_file"
+}
+
+report_install_secret() {
+  local key="$1"
+  local existing_value="$2"
+
+  if [ -n "$existing_value" ]; then
+    echo "🚗 Kept the existing $key."
+  else
+    echo "🚗 $key updated successfully!"
+  fi
 }
 
 url_encode() {
@@ -536,60 +768,65 @@ write_generated_env_file() (
   append_if_missing() {
     local key="$1"
     local value="$2"
+    local status=0
 
-    if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=" "$tmp_file"; then
-      printf '%s=%s\n' "$key" "$value" >>"$tmp_file"
-    fi
+    grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=" "$tmp_file" || status=$?
+    case "$status" in
+      0) return 0 ;;
+      1) printf '%s=%s\n' "$key" "$value" >>"$tmp_file" ;;
+      *) return 1 ;;
+    esac
   }
 
+  # Callers run this under `if !` or `||`, where `set -e` is off, so every step that can fail is checked and the old
+  # .env is only replaced once the new one is complete.
   umask 077
-  if [ -z "$postgres_password" ]; then
-    postgres_password=$(openssl rand -hex 32)
+  postgres_password=${postgres_password:-$(openssl rand -hex 32)}
+  hub_api_key=${hub_api_key:-$(openssl rand -hex 32)}
+  cubejs_api_secret=${cubejs_api_secret:-$(openssl rand -hex 32)}
+  authzed_token=${authzed_token:-$(openssl rand -hex 32)}
+  authzed_database_password=${authzed_database_password:-$(openssl rand -hex 32)}
+  if [ -z "$postgres_password" ] || [ -z "$hub_api_key" ] || [ -z "$cubejs_api_secret" ] ||
+    [ -z "$authzed_token" ] || [ -z "$authzed_database_password" ]; then
+    echo "❌ Could not generate the .env secrets with openssl." >&2
+    exit 1
   fi
-  if [ -z "$hub_api_key" ]; then
-    hub_api_key=$(openssl rand -hex 32)
-  fi
-  if [ -z "$cubejs_api_secret" ]; then
-    cubejs_api_secret=$(openssl rand -hex 32)
-  fi
-  if [ -z "$authzed_token" ]; then
-    authzed_token=$(openssl rand -hex 32)
-  fi
-  if [ -z "$authzed_database_password" ]; then
-    authzed_database_password=$(openssl rand -hex 32)
-  fi
-  serialized_postgres_password=$(serialize_dotenv_value "$postgres_password")
-  postgres_password_url_encoded=$(url_encode "$postgres_password")
+  serialized_postgres_password=$(serialize_dotenv_value "$postgres_password") || exit 1
+  postgres_password_url_encoded=$(url_encode "$postgres_password") || exit 1
 
-  tmp_file=$(mktemp "${env_file}.tmp.XXXXXX")
+  tmp_file=$(mktemp "${env_file}.tmp.XXXXXX") || exit 1
   trap 'rm -f "$tmp_file"' EXIT
 
+  # A Hub key or Cube secret the file already holds stays, like the AuthZed ones below: the Hub's callers and Cube's
+  # tokens are bound to it (ENG-7615). Only an empty one is replaced.
   if [ -f "$env_file" ]; then
     awk '
-      !/^[[:space:]]*(export[[:space:]]+)?(POSTGRES_PASSWORD|POSTGRES_PASSWORD_URL_ENCODED|HUB_API_KEY|CUBEJS_API_SECRET|CUBEJS_JWT_ISSUER|CUBEJS_JWT_AUDIENCE)[[:space:]]*=/
-    ' "$env_file" >"$tmp_file"
+      /^[[:space:]]*(export[[:space:]]+)?(POSTGRES_PASSWORD|POSTGRES_PASSWORD_URL_ENCODED|CUBEJS_JWT_ISSUER|CUBEJS_JWT_AUDIENCE)[[:space:]]*=/ { next }
+      /^[[:space:]]*(export[[:space:]]+)?(HUB_API_KEY|CUBEJS_API_SECRET)[[:space:]]*=[[:space:]]*(""|\047\047)?[[:space:]]*(#.*)?$/ { next }
+      { print }
+    ' "$env_file" >"$tmp_file" || exit 1
   fi
 
-  cat <<EOF >>"$tmp_file"
+  cat <<EOF >>"$tmp_file" || exit 1
 POSTGRES_PASSWORD=$serialized_postgres_password
 POSTGRES_PASSWORD_URL_ENCODED=$postgres_password_url_encoded
-HUB_API_KEY=$hub_api_key
-CUBEJS_API_SECRET=$cubejs_api_secret
 CUBEJS_JWT_ISSUER=formbricks-web
 CUBEJS_JWT_AUDIENCE=formbricks-cube
 EOF
 
-  append_if_missing "AUTHZED_TOKEN" "$authzed_token"
-  append_if_missing "AUTHZED_DATABASE_PASSWORD" "$authzed_database_password"
-  append_if_missing "AUTHZED_ENABLED" "true"
+  append_if_missing "HUB_API_KEY" "$hub_api_key" || exit 1
+  append_if_missing "CUBEJS_API_SECRET" "$cubejs_api_secret" || exit 1
+  append_if_missing "AUTHZED_TOKEN" "$authzed_token" || exit 1
+  append_if_missing "AUTHZED_DATABASE_PASSWORD" "$authzed_database_password" || exit 1
+  append_if_missing "AUTHZED_ENABLED" "true" || exit 1
   # The migration container reads this file but does not inherit the app service's Compose defaults.
-  append_if_missing "AUTHZED_ENDPOINT" "spicedb:50051"
-  append_if_missing "AUTHZED_SYSTEM_KEY" "formbricks"
-  append_if_missing "AUTHZED_CONSISTENCY" "fully_consistent"
-  append_if_missing "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED" "true"
+  append_if_missing "AUTHZED_ENDPOINT" "spicedb:50051" || exit 1
+  append_if_missing "AUTHZED_SYSTEM_KEY" "formbricks" || exit 1
+  append_if_missing "AUTHZED_CONSISTENCY" "fully_consistent" || exit 1
+  append_if_missing "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED" "true" || exit 1
 
-  chmod 600 "$tmp_file"
-  mv "$tmp_file" "$env_file"
+  chmod 600 "$tmp_file" || exit 1
+  mv "$tmp_file" "$env_file" || exit 1
   trap - EXIT
 )
 
@@ -899,6 +1136,11 @@ install_formbricks() {
       exit 1
     fi
   fi
+  # Read before docker-compose.yml is downloaded again below, which drops the secrets this install wrote into it.
+  if ! read_existing_install_secrets "docker-compose.yml" ".env"; then
+    echo "Fix docker-compose.yml so that \`docker compose config\` renders it, then rerun this script."
+    exit 1
+  fi
 
   # Ask the user for their domain name (recommend surveys subdomain)
   echo "🔗 Please enter your app domain (e.g., surveys.example.com). 🚨 Do NOT enter the protocol (http/https):"
@@ -1079,11 +1321,9 @@ EOT
       read -p "🔗 Enter the files subdomain for object storage (e.g., $default_files_domain): " files_domain
       if [[ -z $files_domain ]]; then files_domain="$default_files_domain"; fi
 
-      echo "🔑 Generating RustFS credentials..."
-      rustfs_admin_user="formbricks-$(openssl rand -hex 4)"
-      rustfs_admin_password=$(openssl rand -base64 20)
-      rustfs_service_user="formbricks-service-$(openssl rand -hex 4)"
-      rustfs_service_password=$(openssl rand -base64 20)
+      if ! prepare_rustfs_credentials ".env"; then
+        exit 1
+      fi
       rustfs_bucket_name="formbricks-uploads"
       rustfs_policy_name="formbricks-policy"
       
@@ -1117,48 +1357,10 @@ EOT
   sed -i "/BETTER_AUTH_URL:/s|BETTER_AUTH_URL:.*|BETTER_AUTH_URL: \"https://$domain_name\"|" docker-compose.yml
   sed -i "/NEXTAUTH_URL:/s|NEXTAUTH_URL:.*|NEXTAUTH_URL: \"https://$domain_name\"|" docker-compose.yml
 
-  # One generated value written under both keys. Two `openssl` calls would hand a fresh install the
-  # two-secrets-disagreeing configuration on day one. The legacy key is still written because this
-  # script seds a docker-compose.yml freshly downloaded from `stable`, so script and compose file are
-  # version-skewed by design: an older compose file has only the legacy key to match.
-  auth_secret=$(openssl rand -hex 32)
-  sed -i "/BETTER_AUTH_SECRET:$/s/BETTER_AUTH_SECRET:.*/BETTER_AUTH_SECRET: $auth_secret/" docker-compose.yml
-  sed -i "/NEXTAUTH_SECRET:$/s/NEXTAUTH_SECRET:.*/NEXTAUTH_SECRET: $auth_secret/" docker-compose.yml
-  # Report what actually landed. This script patches a docker-compose.yml downloaded from `stable`, so an
-  # older one carries only the legacy key and the first sed matches nothing — claiming success either way
-  # would hide an install left with an empty secret.
-  if grep -q "BETTER_AUTH_SECRET: $auth_secret" docker-compose.yml; then
-    echo "🚗 BETTER_AUTH_SECRET updated successfully!"
-  elif grep -q "NEXTAUTH_SECRET: $auth_secret" docker-compose.yml; then
-    echo "🚗 NEXTAUTH_SECRET updated successfully!"
-  else
-    echo "❌ Could not set an auth secret in docker-compose.yml - no BETTER_AUTH_SECRET or NEXTAUTH_SECRET line to update."
+  if ! write_install_secrets "docker-compose.yml" ".env" "$existing_postgres_password"; then
     exit 1
   fi
 
-  encryption_key=$(openssl rand -hex 32) && sed -i "/ENCRYPTION_KEY:$/s/ENCRYPTION_KEY:.*/ENCRYPTION_KEY: $encryption_key/" docker-compose.yml
-  echo "🚗 ENCRYPTION_KEY updated successfully!"
-
-  cron_secret=$(openssl rand -hex 32) && sed -i "/CRON_SECRET:$/s/CRON_SECRET:.*/CRON_SECRET: $cron_secret/" docker-compose.yml	
-  echo "🚗 CRON_SECRET updated successfully!"
-
-  hub_api_key=$(openssl rand -hex 32)
-  cubejs_api_secret=$(openssl rand -hex 32)
-  authzed_token=$(openssl rand -hex 32)
-  authzed_database_password=$(openssl rand -hex 32)
-  write_generated_env_file \
-    ".env" \
-    "$existing_postgres_password" \
-    "$hub_api_key" \
-    "$cubejs_api_secret" \
-    "$authzed_token" \
-    "$authzed_database_password"
-  if [ -n "$existing_postgres_password" ]; then
-    echo "🚗 Preserved the existing PostgreSQL password and AuthZed credentials while refreshing .env."
-  else
-    echo "🚗 Generated PostgreSQL, Hub, Cube, and AuthZed secrets in .env successfully!"
-  fi
-  
   if [[ -n $mail_from ]]; then
     sed -i "s|# MAIL_FROM:|MAIL_FROM: \"$mail_from\"|" docker-compose.yml
     sed -i "s|# MAIL_FROM_NAME:|MAIL_FROM_NAME: \"$mail_from_name\"|" docker-compose.yml
@@ -3179,6 +3381,7 @@ update_formbricks() {
         restore_status=$?
       [[ $restore_status -eq 4 ]] && echo "   Reconcile the files above, then run the update again."
     fi
+    report_stopped_upgrade_check "$check_status"
     exit "$check_status"
   fi
   # The pulled image may have no shell to start the migration with. Stops here, with the stack still running,

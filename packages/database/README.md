@@ -18,6 +18,7 @@ This package serves as the central database layer for Formbricks, containing:
 packages/database/
 ├── src/
 │   ├── client.ts              # Prisma client configuration
+│   ├── errors.ts              # Prisma error guards (@formbricks/database/errors)
 │   ├── index.ts               # Package exports
 │   └── scripts/               # Migration management scripts
 │       ├── apply-migrations.ts

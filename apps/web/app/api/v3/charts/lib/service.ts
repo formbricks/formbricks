@@ -1,9 +1,10 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
+import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import { getFeedbackDirectoryAssignmentAuthorizationScope } from "@/lib/authorization/resolvers";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
-import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 import { uniqueDashboards } from "./dashboard-refs";
 
 /**
@@ -92,8 +93,8 @@ export const listChartResourceRows = ({
 export type TChartWrite = {
   name: string;
   type: TChartResourceRow["type"];
-  query: Prisma.InputJsonValue;
-  config: Prisma.InputJsonValue;
+  query: TChartQuery;
+  config: TChartConfig;
 };
 
 /** Create a chart; a name already used in the workspace surfaces as Prisma's unique-constraint error. */

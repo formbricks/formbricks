@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { POST as createRoute } from "@/app/api/v3/surveys/[surveyId]/invites/route";
 import { type TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
@@ -20,6 +20,9 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
   RATE_LIMITING_DISABLED: false,
 }));
 
+// The limiter counts in fixed windows aligned to the wall clock, so both budgets share one window length.
+const { WINDOW_SECONDS } = vi.hoisted(() => ({ WINDOW_SECONDS: 60 }));
+
 vi.mock("@/modules/core/rate-limit/rate-limit-configs", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/modules/core/rate-limit/rate-limit-configs")>();
   // Inside the factory, which is hoisted above every declaration of the file. One namespace per run.
@@ -30,15 +33,32 @@ vi.mock("@/modules/core/rate-limit/rate-limit-configs", async (importOriginal) =
       api: {
         ...original.rateLimitConfigs.api,
         v3SurveyInviteCreateCalls: {
-          interval: 60,
+          interval: WINDOW_SECONDS,
           allowedPerInterval: 3,
           namespace: `test:invite-calls:${run}`,
         },
-        v3SurveyInvitesCreated: { interval: 60, allowedPerInterval: 5, namespace: `test:invite-rows:${run}` },
+        v3SurveyInvitesCreated: {
+          interval: WINDOW_SECONDS,
+          allowedPerInterval: 5,
+          namespace: `test:invite-rows:${run}`,
+        },
       },
     },
   };
 });
+
+/**
+ * Freeze `Date` one second into the next window. The limiter's windows start on multiples of the interval on
+ * the wall clock (`rate-limit.ts`, `getRateLimitWindow`), so calls that straddle a boundary are counted in two
+ * windows and the call over the budget gets 201 (ENG-8165). Only `Date` is faked: timers, Redis and Postgres run
+ * for real.
+ */
+const pinClockInsideOneWindow = () => {
+  const windowMs = WINDOW_SECONDS * 1000;
+  const nextWindowStart = (Math.floor(Date.now() / windowMs) + 1) * windowMs;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(nextWindowStart + 1000);
+};
 
 let owner: TApiOwner;
 let apiKey: string;
@@ -63,6 +83,11 @@ beforeEach(async () => {
   });
   surveyId = survey.id;
   await synchronizeAuthzedIntegrationFixture();
+  pinClockInsideOneWindow();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("the create call's rate limits", () => {

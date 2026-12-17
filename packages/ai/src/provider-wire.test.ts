@@ -68,6 +68,50 @@ describe("provider HTTP contracts", () => {
     vi.unstubAllGlobals();
   });
 
+  /*
+   * What each provider must receive on the wire, for a plain text call and for the object calls after it
+   * (`structured`), and the usage it must report back.
+   */
+  const wire = {
+    google: {
+      request: (structured: boolean) => ({
+        authorization: "Bearer test-token",
+        url: expect.stringContaining(
+          "https://aiplatform.eu.rep.googleapis.com/v1/projects/test-project/locations/eu/publishers/google/models/gemini-3.5-flash:"
+        ) as string,
+        body: {
+          generationConfig: {
+            temperature: 0,
+            topP: 0.8,
+            topK: 20,
+            maxOutputTokens: 1200,
+            thinkingConfig: { thinkingLevel: "medium" },
+            ...(structured
+              ? { responseMimeType: "application/json", responseSchema: { required: ["label"] } }
+              : {}),
+          },
+        },
+      }),
+      usage: { outputTokens: 12, outputTokenDetails: { reasoningTokens: 7 } },
+    },
+    "openai-compatible": {
+      request: (structured: boolean) => ({
+        url: "https://llm.example.test/v1/chat/completions",
+        body: {
+          model: "custom-model",
+          temperature: 0,
+          top_p: 0.8,
+          top_k: 20,
+          max_tokens: 1200,
+          ...(structured
+            ? { response_format: { type: "json_schema", json_schema: { schema: { required: ["label"] } } } }
+            : {}),
+        },
+      }),
+      usage: {},
+    },
+  };
+
   test.each([
     ["google", google],
     ["openai-compatible", compatible],
@@ -107,7 +151,7 @@ describe("provider HTTP contracts", () => {
       expect((await generateText(options, environment)).text).toBe(output);
       const result = await generateObject({ ...options, schema }, environment);
       expect(result.object).toEqual({ label: "Product" });
-      const streamed = streamObject({ ...options, schema }, environment);
+      const streamed = await streamObject({ ...options, schema }, environment);
       const partials = [];
       for await (const partial of streamed.partialObjectStream) {
         partials.push(partial);
@@ -117,42 +161,14 @@ describe("provider HTTP contracts", () => {
       expect(requests).toHaveLength(3);
 
       for (const [index, request] of requests.entries()) {
-        const body: unknown = await request.json();
-        if (provider === "google") {
-          expect(request.headers.get("authorization")).toBe("Bearer test-token");
-          expect(request.url).toContain(
-            "https://aiplatform.eu.rep.googleapis.com/v1/projects/test-project/locations/eu/publishers/google/models/gemini-3.5-flash:"
-          );
-          expect(body).toMatchObject({
-            generationConfig: {
-              temperature: 0,
-              topP: 0.8,
-              topK: 20,
-              maxOutputTokens: 1200,
-              thinkingConfig: { thinkingLevel: "medium" },
-              ...(index > 0
-                ? { responseMimeType: "application/json", responseSchema: { required: ["label"] } }
-                : {}),
-            },
-          });
-        } else {
-          expect(request.url).toBe("https://llm.example.test/v1/chat/completions");
-          expect(body).toMatchObject({
-            model: "custom-model",
-            temperature: 0,
-            top_p: 0.8,
-            top_k: 20,
-            max_tokens: 1200,
-            ...(index > 0
-              ? { response_format: { type: "json_schema", json_schema: { schema: { required: ["label"] } } } }
-              : {}),
-          });
-        }
+        const sent = {
+          url: request.url,
+          authorization: request.headers.get("authorization"),
+          body: (await request.json()) as unknown,
+        };
+        expect(sent).toMatchObject(wire[provider].request(index > 0));
       }
-      if (provider === "google") {
-        expect(result.usage.outputTokens).toBe(12);
-        expect(result.usage.outputTokenDetails.reasoningTokens).toBe(7);
-      }
+      expect(result.usage).toMatchObject(wire[provider].usage);
     }
   );
 
@@ -260,7 +276,7 @@ describe("provider HTTP contracts", () => {
     fetchMock.mockResolvedValue(
       Response.json({ error: { code: 429, message: "quota", status: "RESOURCE_EXHAUSTED" } }, { status: 429 })
     );
-    const result = streamObject({ prompt: "Label", schema, maxRetries: 0 }, google);
+    const result = await streamObject({ prompt: "Label", schema, maxRetries: 0 }, google);
     await expect(result.completion).rejects.toMatchObject({ statusCode: 429 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -274,7 +290,7 @@ describe("provider HTTP contracts", () => {
       controller.abort(reason);
       return Promise.reject(reason);
     });
-    const result = streamObject({ prompt: "Label", schema, abortSignal: controller.signal }, google);
+    const result = await streamObject({ prompt: "Label", schema, abortSignal: controller.signal }, google);
     await expect(result.completion).rejects.toBeDefined();
     expect(requestSignal?.aborted).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);

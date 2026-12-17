@@ -577,6 +577,7 @@ function MultiSelect({
     return () => {
       globalThis.clearTimeout(timeoutId);
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each variant renders its own Other input, which needs the focus again
   }, [isOtherSelected, disabled, variant]);
 
   const handleOptionAdd = (optionId: string): void => {

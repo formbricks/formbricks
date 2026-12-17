@@ -1,3 +1,4 @@
+import { getCodeNotKeptMessage } from "@/modules/survey/import/lib/code-not-kept-message";
 import { AI_FILE_EXTENSIONS, FORMBRICKS_FILE_INPUT_EXTENSION } from "@/modules/survey/import/lib/import-file";
 import { type TTranslate, getPlaceText, param } from "@/modules/survey/import/lib/report-text";
 import { getSkippedQuestionReason } from "@/modules/survey/import/lib/skipped-questions";
@@ -128,6 +129,7 @@ const ISSUE_MESSAGES: Record<
       to: param(issue, "to"),
     }),
   ending_added: (_issue, t) => t("workspace.surveys.import.issues.ending_added"),
+  code_not_kept: (issue, t) => getCodeNotKeptMessage(issue, t),
   ending_not_translated: (issue, t) =>
     t("workspace.surveys.import.issues.ending_not_translated", {
       languages: param(issue, "languages"),
@@ -154,6 +156,8 @@ const ISSUE_MESSAGES: Record<
   },
   text_not_split: (issue, t) =>
     t("workspace.surveys.import.issues.text_not_split", { cell: param(issue, "cell") }),
+  consent_label_from_headline: (_issue, t) =>
+    t("workspace.surveys.import.issues.consent_label_from_headline"),
   lines_unread: (issue, t) => t("workspace.surveys.import.issues.lines_unread", { count: count(issue) }),
   file_encoding: (issue, t) =>
     t("workspace.surveys.import.issues.file_encoding", {

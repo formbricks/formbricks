@@ -30,7 +30,7 @@ export const BaseCard = ({
   const isClickable = !!onClick;
 
   return (
-    <TooltipProvider delayDuration={50}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger onClick={onClick} data-testid={testId}>
           <div

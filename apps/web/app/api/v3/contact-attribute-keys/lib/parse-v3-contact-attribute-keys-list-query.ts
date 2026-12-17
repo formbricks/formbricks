@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ZContactAttributeDataType, ZContactAttributeKeyType } from "@formbricks/types/contact-attribute-key";
 import { V3_LIST_DEFAULT_LIMIT, V3_LIST_MAX_LIMIT } from "@/app/api/v3/lib/cursor-pagination";
+import { readTrimmedQueryParam } from "@/app/api/v3/lib/query-params";
 import { zPostgresText } from "@/lib/utils/postgres-text";
 
 /**
@@ -103,10 +104,10 @@ export function parseV3ContactAttributeKeysListQuery(
 
   const parsed = ZQuery.safeParse({
     limit: searchParams.get("limit") ?? undefined,
-    cursor: searchParams.get("cursor")?.trim() || undefined,
-    includeTotalCount: searchParams.get("includeTotalCount")?.trim() || undefined,
+    cursor: readTrimmedQueryParam(searchParams, "cursor"),
+    includeTotalCount: readTrimmedQueryParam(searchParams, "includeTotalCount"),
     search: searchParams.get("search") ?? undefined,
-    sortBy: searchParams.get("sortBy")?.trim() || undefined,
+    sortBy: readTrimmedQueryParam(searchParams, "sortBy"),
     [FILTER_DATA_TYPE_IN]: collectMultiValue(searchParams, FILTER_DATA_TYPE_IN),
     [FILTER_TYPE_IN]: collectMultiValue(searchParams, FILTER_TYPE_IN),
   });

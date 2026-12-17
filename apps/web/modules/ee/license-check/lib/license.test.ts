@@ -1755,7 +1755,8 @@ describe("License Core Logic", () => {
           instanceId: "test-hashed-instance-id",
         };
         for (const [, init] of fetch.mock.calls as [string, RequestInit][]) {
-          expect(JSON.parse(String(init.body))).toEqual(expectedBody);
+          expect(typeof init.body).toBe("string");
+          expect(JSON.parse(init.body as string)).toEqual(expectedBody);
         }
       } finally {
         vi.useRealTimers();

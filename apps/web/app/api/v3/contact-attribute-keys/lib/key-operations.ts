@@ -19,7 +19,7 @@ import {
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
-import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereAttributeKeysOfDirectory } from "@/lib/contacts/attribute-key-scope";
 import {
   ContactAttributeKeyInUseError,
   ContactAttributeKeyLimitError,

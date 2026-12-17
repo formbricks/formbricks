@@ -17,7 +17,6 @@ import { cn } from "@/lib/cn";
 import { createI18nString } from "@/lib/i18n/utils";
 import { ElementFormInput } from "@/modules/survey/components/element-form-input";
 import { CopyIdButton } from "@/modules/survey/editor/components/copy-id-button";
-import { LockedActionTooltip } from "@/modules/survey/editor/components/locked-action-tooltip";
 import {
   HiddenOptionBadge,
   OptionHideButton,
@@ -29,7 +28,6 @@ import { TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { isLabelValidForAllLanguages } from "../lib/validation";
 
@@ -211,14 +209,14 @@ export const ElementOptionChoice = ({
       <div className="flex items-center gap-2">
         {isHidden && <HiddenOptionBadge />}
         {isCarried && (
-          <InfoTooltipRenderer tooltipContent={t("workspace.surveys.edit.carried_option_tooltip")}>
+          <TooltipRenderer tooltipContent={t("workspace.surveys.edit.carried_option_tooltip")}>
             <Badge
               type="gray"
               size="tiny"
               text={t("workspace.surveys.edit.carried_from_badge", { question: carriedFrom })}
               className="shrink-0 whitespace-nowrap"
             />
-          </InfoTooltipRenderer>
+          </TooltipRenderer>
         )}
         {isTextLocked && <PublishedLockNotice kind="optionText" onUnlock={unlockWithCarriedCopies} />}
         {/* An option added since launch has no lock; keep its row in line with the locked ones. */}
@@ -229,8 +227,7 @@ export const ElementOptionChoice = ({
         )}
         {/* A carried option comes and goes with its source, so it has no delete. */}
         {!isCarried && (normalChoice.length > 1 || isSpecialChoice) && (
-          <LockedActionTooltip
-            isLocked={isDeleteLocked}
+          <TooltipRenderer
             tooltipContent={
               isDeleteLocked
                 ? t("workspace.surveys.edit.lock_explanation_option_delete")
@@ -239,7 +236,7 @@ export const ElementOptionChoice = ({
             <Button
               variant="secondary"
               size="icon"
-              aria-label="Delete choice"
+              aria-label={t("workspace.surveys.edit.delete_choice")}
               disabled={isDeleteLocked}
               onClick={(e) => {
                 e.preventDefault();
@@ -247,7 +244,7 @@ export const ElementOptionChoice = ({
               }}>
               <TrashIcon />
             </Button>
-          </LockedActionTooltip>
+          </TooltipRenderer>
         )}
         {/* Its badge takes the delete's place; keep the row in line with the others. */}
         {isCarried && <span aria-hidden="true" className="size-9 shrink-0" />}

@@ -16,7 +16,10 @@ Lifecycle events tell you what really happened, so your app can react to the sur
 | `formbricks_response_submitted` | The first answer is stored (`finished: false`) and again when the survey is completed (`finished: true`) | `{ surveyId, responseId?, finished }` |
 | `formbricks_survey_closed`      | The survey is dismissed or finishes (once per appearance)                                                | `{ surveyId }`                        |
 | `formbricks_setup_successful`   | `setup()` finished — the SDK is ready                                                                    | `{ workspaceId }`                     |
+| `formbricks_setup_failed`       | `setup()` ran but did not set the SDK up                                                                 | `{ reason }`                          |
 | `formbricks_action_tracked`     | An action was tracked (code or no-code)                                                                  | `{ action }`                          |
+
+`formbricks_setup_failed` carries why: `error_state` (an earlier failed setup holds for 10 minutes), `missing_field` or `invalid_input` (the setup call is wrong), `forbidden` (check the workspace ID and app URL), `network_error`, or `unknown`. A setup call that comes while the SDK is already set up sends nothing. When the SDK has saved data from an earlier visit, a `network_error` is retried every 60 seconds, and a later success sends `formbricks_setup_successful`. Sent by `/js/sdk/web.umd.cjs` (Formbricks 6.3 and later), not by the older `/js/formbricks.umd.cjs`.
 
 `responseId` is the id of the stored response — the same id you see in the Responses tab — so your app can link its own analytics or session replays to the exact response. It is optional: when the id is not available the key is absent, and GTM's dataLayer carries `null` for it.
 
@@ -42,10 +45,11 @@ You can subscribe before or after `formbricks.setup()`, and your listeners stay 
 
 <Note>
   Events are delivered live, not replayed: a listener registered after an event fired will not receive it.
-  This matters most for `formbricks_setup_successful` — register it before calling `setup()`. If you only need
-  to know when your own `setup()` call finished, you can also simply `await` the promise it returns; the event
-  is for code that did not make that call, like a decoupled module or a tag. On GTM the dataLayer buffers, so
-  its triggers are immune to this ordering.
+  The one exception is `formbricks_setup_successful` with `/js/sdk/web.umd.cjs` (Formbricks 6.3 and later): a
+  listener added after setup finished is called right away. With the older `/js/formbricks.umd.cjs`, register
+  it before calling `setup()`. If you only need to know when your own `setup()` call finished, you can also
+  simply `await` the promise it returns; the event is for code that did not make that call, like a decoupled
+  module or a tag. On GTM the dataLayer buffers, so its triggers are immune to this ordering.
 </Note>
 
 ## Stopping a listener

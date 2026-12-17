@@ -38,7 +38,7 @@ describe("getNewWebhookInputProblem", () => {
   });
 
   test("throws for a value that is not a URL, as the form's catch expects", () => {
-    expect(() => getNewWebhookInputProblem({ ...complete, url: "not a url" })).toThrow();
+    expect(() => getNewWebhookInputProblem({ ...complete, url: "not a url" })).toThrow("Invalid URL");
   });
 });
 

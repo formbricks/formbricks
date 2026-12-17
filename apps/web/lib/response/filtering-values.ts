@@ -65,8 +65,7 @@ const META_VALUE = Prisma.raw("m.value");
 
 /**
  * Distinct contact attribute values. A jsonb `null` value is skipped: the schema stores strings only,
- * and `getResponseContactAttributes` calls `.toString()` on each value, which threw on `null` and
- * failed the whole filter load.
+ * and turning `null` into an option failed the whole filter load.
  */
 const queryContactAttributeValues = (surveyId: string): Promise<TFilterValueRow[]> =>
   prisma.$queryRaw<TFilterValueRow[]>`
@@ -164,11 +163,15 @@ const queryVariableValues = (surveyId: string, keys: string[], limit: number): P
 const emptySlice = (): TFilterValueSlice => ({ contactAttributes: null, data: {}, meta: {} });
 
 /** One slice per row, holding only that key/value under `field`. */
-const scalarRowsToSlices = (
-  rows: TFilterValueRow[],
-  field: "contactAttributes" | "data"
-): TFilterValueSlice[] =>
-  rows.map(({ key, value }) => ({ ...emptySlice(), [field]: { [key]: JSON.parse(value) } }));
+const dataRowsToSlices = (rows: TFilterValueRow[]): TFilterValueSlice[] =>
+  rows.map(({ key, value }) => ({ ...emptySlice(), data: { [key]: JSON.parse(value) } }));
+
+/** The column is jsonb, so a value stored as a number or boolean becomes its text here, where it is read. */
+const contactAttributeRowsToSlices = (rows: TFilterValueRow[]): TFilterValueSlice[] =>
+  rows.map(({ key, value }) => ({
+    ...emptySlice(),
+    contactAttributes: { [key]: String(JSON.parse(value)) },
+  }));
 
 export const metaRowsToSlices = (rows: TMetaFilterValueRow[]): TFilterValueSlice[] =>
   rows.map(({ key, nestedKey, value }) => {
@@ -221,11 +224,9 @@ export const buildFilteringValues = (survey: TSurvey, rows: TFilterValueRows): T
   const metaSlices = metaRowsToSlices(rows.meta);
 
   return {
-    contactAttributes: getResponseContactAttributes(
-      scalarRowsToSlices(rows.contactAttributes, "contactAttributes")
-    ),
+    contactAttributes: getResponseContactAttributes(contactAttributeRowsToSlices(rows.contactAttributes)),
     meta: getResponseMeta(metaSlices),
-    hiddenFields: getResponseHiddenFields(survey, scalarRowsToSlices(rows.data, "data")),
+    hiddenFields: getResponseHiddenFields(survey, dataRowsToSlices(rows.data)),
     reservedValues: getResponseReservedFilterValues(
       survey,
       metaSlices.map((slice) => toReservedProjectionSlice(survey.id, slice))

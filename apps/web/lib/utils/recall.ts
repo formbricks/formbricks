@@ -162,6 +162,7 @@ const resolveRecallItemLabel = (
   // own `country` has already returned above, so the token keeps showing the declared field's name.
   const reservedEntry = RESERVED_FIELD_CATALOG.find((entry) => entry.name === recallItemId);
   if (reservedEntry) return formatFieldNameToTitleCase(reservedEntry.name);
+  return undefined;
 };
 
 export const getRecallItemLabel = <T extends TSurvey>(
@@ -199,6 +200,7 @@ export const recallToHeadline = <T extends TSurvey>(
     if (label === undefined) {
       // A recall inside the recalled headline reads `___`.
       label = replaceRecallInfoWithUnderline(
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back to the recall id
         resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId
       );
       labels.set(recallItemId, label);
@@ -225,6 +227,7 @@ export const getElementsWithEmptyFallbackValue = (survey: TSurvey, language: str
 
   return getElementsFromBlocks(survey.blocks).filter(
     (question) =>
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a headline without recall still checks the subheader
       doesTextHaveRecall(getLocalizedValue(question.headline, language)) ||
       (question.subheader && doesTextHaveRecall(getLocalizedValue(question.subheader, language)))
   );
@@ -266,6 +269,7 @@ export const getRecallItems = (text: string, survey: TSurvey, languageCode: stri
       // `getRecallItems` drops the id it could not type, and the editor renders the raw
       // `#recall:country/fallback:x#` token as literal text instead of a chip.
       if (RESERVED_FIELD_CATALOG.some((entry) => entry.name === recallItemId)) return "reserved";
+      return undefined;
     };
 
     if (recallItemLabel) {

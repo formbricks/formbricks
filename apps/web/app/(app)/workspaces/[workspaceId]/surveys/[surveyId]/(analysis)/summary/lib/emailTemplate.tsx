@@ -19,5 +19,5 @@ export const getEmailTemplateHtml = async (surveyId: string, locale: string) => 
   const surveyUrl = getPublicDomain() + "/s/" + survey.id;
   const html = await getPreviewEmailTemplateHtml(survey, surveyUrl, styling, locale, t);
 
-  return extractEmailBodyFragment(html.toString());
+  return extractEmailBodyFragment(html);
 };

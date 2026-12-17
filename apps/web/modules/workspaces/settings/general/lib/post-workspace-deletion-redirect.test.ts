@@ -7,7 +7,7 @@ const mocks = {
 };
 
 vi.mock("@/app/(app)/(onboarding)/lib/redirect-if-onboarding-complete", () => ({
-  getOnboardingRedirectPath: (...args: unknown[]) => mocks.getOnboardingRedirectPath(...args),
+  getOnboardingRedirectPath: (...args: unknown[]): unknown => mocks.getOnboardingRedirectPath(...args),
 }));
 
 const { getPostDeletionDestination, selectPostWorkspaceDeletionWorkspaceId } =

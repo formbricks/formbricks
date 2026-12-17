@@ -185,12 +185,6 @@ paths:
     $ref: paths/api_v3_creatives_{creativeId}_stats.yml
   /api/v3/action-classes:
     $ref: paths/api_v3_action-classes.yml
-  /api/v3/tags:
-    $ref: paths/api_v3_tags.yml
-  /api/v3/tags/{tagId}:
-    $ref: paths/api_v3_tags_{tagId}.yml
-  /api/v3/tags/{tagId}/merge:
-    $ref: paths/api_v3_tags_{tagId}_merge.yml
   /api/v3/workspaces:
     $ref: paths/api_v3_workspaces.yml
   /api/v3/workspaces/{workspaceId}:

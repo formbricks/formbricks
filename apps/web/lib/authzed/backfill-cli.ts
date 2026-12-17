@@ -101,6 +101,7 @@ const toExitCode = (status: TAuthzedBackfillResult["status"]): number => {
     case "failed":
       return 1;
   }
+  throw new Error("Unhandled backfill status", { cause: status satisfies never });
 };
 
 /**

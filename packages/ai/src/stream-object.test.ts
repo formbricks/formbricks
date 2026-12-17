@@ -71,10 +71,10 @@ describe("streamObject", () => {
     mocks.getAiModel.mockReturnValue({ provider: "test", modelId: "model" });
   });
 
-  test("calls the AI SDK with the configured model and an object output", () => {
+  test("calls the AI SDK with the configured model and an object output", async () => {
     mocks.streamText.mockReturnValueOnce(createStreamResult());
 
-    streamObject<{ title: string }>(
+    await streamObject<{ title: string }>(
       { schema, schemaName: "survey", schemaDescription: "A generated survey", prompt: "Generate" },
       { AI_PROVIDER: "google", AI_MODEL: "gemini-2.5-flash" }
     );
@@ -97,22 +97,22 @@ describe("streamObject", () => {
     );
   });
 
-  test("applies wrapModel to the resolved model", () => {
+  test("applies wrapModel to the resolved model", async () => {
     mocks.streamText.mockReturnValueOnce(createStreamResult());
     const wrapped = { provider: "wrapped", modelId: "model" };
 
-    streamObject({ schema, prompt: "Generate" }, undefined, () => wrapped as never);
+    await streamObject({ schema, prompt: "Generate" }, undefined, () => wrapped as never);
 
     expect(mocks.streamText).toHaveBeenCalledWith(expect.objectContaining({ model: wrapped }));
   });
 
-  test("reads partialOutputStream before touching any promise getter", () => {
+  test("reads partialOutputStream before touching any promise getter", async () => {
     // The SDK's teeStream() reassigns baseStream, and every promise getter drains through
     // finalStep, so a partial stream captured after them silently loses chunks.
     const streamResult = createStreamResult();
     mocks.streamText.mockReturnValueOnce(streamResult);
 
-    const result = streamObject({ schema, prompt: "Generate" });
+    const result = await streamObject({ schema, prompt: "Generate" });
 
     expect(streamResult.accessOrder[0]).toBe("partialOutputStream");
     expect(streamResult.accessOrder.filter((entry) => entry === "partialOutputStream")).toHaveLength(1);
@@ -122,7 +122,7 @@ describe("streamObject", () => {
   test("completion resolves with the parsed output", async () => {
     mocks.streamText.mockReturnValueOnce(createStreamResult({ output: { title: "Onboarding" } }));
 
-    const result = streamObject<{ title: string }>({ schema, prompt: "Generate" });
+    const result = await streamObject<{ title: string }>({ schema, prompt: "Generate" });
 
     await expect(result.completion).resolves.toEqual({ title: "Onboarding" });
   });
@@ -135,15 +135,13 @@ describe("streamObject", () => {
       })
     );
 
-    const result = streamObject({ schema, prompt: "Generate", maxOutputTokens: 8192 });
+    const result = await streamObject({ schema, prompt: "Generate", maxOutputTokens: 8192 });
 
     await expect(result.completion).rejects.toBeInstanceOf(AIOutputTokenLimitError);
-    await result.completion.catch((error: AIOutputTokenLimitError) => {
-      expect(error.details).toEqual({
-        maxOutputTokens: 8192,
-        outputTokens: 8192,
-        reasoningTokens: 128,
-      });
+    await expect(result.completion).rejects.toHaveProperty("details", {
+      maxOutputTokens: 8192,
+      outputTokens: 8192,
+      reasoningTokens: 128,
     });
   });
 
@@ -169,12 +167,12 @@ describe("streamObject", () => {
       };
     });
 
-    const result = streamObject({ schema, prompt: "Generate" });
+    const result = await streamObject({ schema, prompt: "Generate" });
 
     await expect(result.completion).rejects.toBe(providerError);
   });
 
-  test("forwards onError to the caller's handler", () => {
+  test("forwards onError to the caller's handler", async () => {
     const callerOnError = vi.fn();
     const providerError = new Error("boom");
     mocks.streamText.mockImplementationOnce((request: { onError: (e: { error: unknown }) => void }) => {
@@ -182,7 +180,7 @@ describe("streamObject", () => {
       return createStreamResult();
     });
 
-    streamObject({ schema, prompt: "Generate", onError: callerOnError });
+    await streamObject({ schema, prompt: "Generate", onError: callerOnError });
 
     expect(callerOnError).toHaveBeenCalledWith({ error: providerError });
   });

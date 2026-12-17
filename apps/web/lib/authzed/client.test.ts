@@ -1087,7 +1087,7 @@ describe("AuthZed client facade", () => {
 
       await expect(
         getAuthzedClient().readRelationships({ filter: { resourceType: "organization" }, limit: 250 })
-      ).rejects.toThrow();
+      ).rejects.toThrow("private-endpoint-detail");
 
       expect(retryMocks.execute).toHaveBeenCalledWith("read_relationships", expect.any(Function));
     });

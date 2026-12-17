@@ -134,7 +134,7 @@ export default meta;
 type Story = StoryObj<StoryProps>;
 
 // Create a render function to handle dynamic menu generation
-const renderDropdownMenu = (args: StoryProps) => {
+const renderDropdownMenu = (args: Partial<StoryProps>) => {
   const {
     sideOffset = 4,
     className,

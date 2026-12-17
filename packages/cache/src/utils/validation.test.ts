@@ -18,46 +18,31 @@ describe("@formbricks/cache validation utils", () => {
     test("should return success for valid inputs", () => {
       const result = validateInputs(["test", stringSchema], [42, numberSchema]);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(["test", 42]);
-      }
+      expect(result).toEqual({ ok: true, data: ["test", 42] });
     });
 
     test("should return error for invalid first input", () => {
       const result = validateInputs(["", stringSchema]);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return error for invalid second input", () => {
       const result = validateInputs(["valid", stringSchema], [-1, numberSchema]);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should work with single input", () => {
       const result = validateInputs(["test", stringSchema]);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(["test"]);
-      }
+      expect(result).toEqual({ ok: true, data: ["test"] });
     });
 
     test("should work with no inputs", () => {
       const result = validateInputs();
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual([]);
-      }
+      expect(result).toEqual({ ok: true, data: [] });
     });
 
     test("should return error on first failure in multiple inputs", () => {
@@ -66,10 +51,7 @@ describe("@formbricks/cache validation utils", () => {
         [42, numberSchema] // This would pass but shouldn't be reached
       );
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
   });
 });

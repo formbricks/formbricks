@@ -1,6 +1,7 @@
 "use client";
 
 import type { TFunction } from "i18next";
+import { LockIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WEBHOOK_VARIABLE_MAX_PATHS } from "@formbricks/workflows";
@@ -23,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { Input } from "@/modules/ui/components/input";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 /** Viewport position to open at, e.g. a typed `@` in the JsonEditor. */
 export interface TWorkflowVariablePickerAnchor {
@@ -169,40 +171,40 @@ export const WorkflowVariablePicker = ({
                   const Icon = getWorkflowVariableOptionIcon(group, option);
                   const { index } = option;
                   return (
-                    <DropdownMenuItem
-                      id={index === null ? undefined : itemId(index)}
+                    <TooltipRenderer
                       key={option.path}
-                      disabled={!option.isPickable}
-                      title={
-                        option.isPickable
-                          ? undefined
-                          : t("workspace.workflows.variable_picker_list_not_supported")
-                      }
-                      onSelect={() => {
-                        hasPickedRef.current = true;
-                        onSelect(option);
-                      }}
-                      className="flex w-full cursor-pointer items-center rounded-md p-2 focus:bg-slate-200 focus:outline-hidden"
-                      onFocus={() => setActivePath(option.path)}
-                      onKeyDown={(event) => {
-                        if (
-                          (event.key === "ArrowUp" && index === 0) ||
-                          (event.key === "ArrowDown" && index === list.pickableCount - 1)
-                        ) {
-                          event.preventDefault();
-                          document.getElementById(searchInputId)?.focus();
-                        }
-                      }}>
-                      <div className="mr-2 size-4 shrink-0 text-slate-500">
-                        <Icon className="size-4" />
-                      </div>
-                      <p className="max-w-full overflow-hidden text-sm font-normal text-ellipsis whitespace-nowrap">
-                        {option.label || t("common.no_text_found")}
-                      </p>
-                      <span className="ml-auto shrink-0 pl-2 font-mono text-xs text-slate-500">
-                        {getTypeHintLabel(option.typeHint, t)}
-                      </span>
-                    </DropdownMenuItem>
+                      shouldRender={!option.isPickable}
+                      triggerClass="block"
+                      tooltipContent={t("workspace.workflows.variable_picker_list_not_supported")}>
+                      <DropdownMenuItem
+                        id={index === null ? undefined : itemId(index)}
+                        disabled={!option.isPickable}
+                        onSelect={() => {
+                          hasPickedRef.current = true;
+                          onSelect(option);
+                        }}
+                        className="flex w-full cursor-pointer items-center rounded-md p-2 focus:bg-slate-200 focus:outline-hidden"
+                        onFocus={() => setActivePath(option.path)}
+                        onKeyDown={(event) => {
+                          if (
+                            (event.key === "ArrowUp" && index === 0) ||
+                            (event.key === "ArrowDown" && index === list.pickableCount - 1)
+                          ) {
+                            event.preventDefault();
+                            document.getElementById(searchInputId)?.focus();
+                          }
+                        }}>
+                        <div className="mr-2 size-4 shrink-0 text-slate-500">
+                          {option.isPickable ? <Icon className="size-4" /> : <LockIcon className="size-4" />}
+                        </div>
+                        <p className="max-w-full overflow-hidden text-sm font-normal text-ellipsis whitespace-nowrap">
+                          {option.label || t("common.no_text_found")}
+                        </p>
+                        <span className="ml-auto shrink-0 pl-2 font-mono text-xs text-slate-500">
+                          {getTypeHintLabel(option.typeHint, t)}
+                        </span>
+                      </DropdownMenuItem>
+                    </TooltipRenderer>
                   );
                 })}
               </DropdownMenuGroup>

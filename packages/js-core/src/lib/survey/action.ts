@@ -5,6 +5,7 @@ import { Logger } from "@/lib/common/logger";
 import { getSurveyExclusionReason } from "@/lib/common/utils";
 import { recordCreativeAction } from "@/lib/creatives/creatives";
 import { triggerSurvey } from "@/lib/survey/widget";
+import { type TConfig } from "@/types/config";
 import { type InvalidCodeError, type NetworkError, type Result, err, okVoid } from "@/types/error";
 import { type TTrackProperties } from "@/types/survey";
 
@@ -92,11 +93,11 @@ export const trackCodeAction = async (
 ): Promise<Result<void, NetworkError> | Result<void, InvalidCodeError>> => {
   const appConfig = Config.getInstance();
 
-  const {
-    workspace: {
-      data: { actionClasses = [] },
-    },
-  } = appConfig.get();
+  // The config is parsed from localStorage without validation, so a config saved by an older SDK
+  // can lack `actionClasses`: view it through a type that says so and fall back to none.
+  const workspaceData: { actionClasses?: TConfig["workspace"]["data"]["actionClasses"] } =
+    appConfig.get().workspace.data;
+  const { actionClasses = [] } = workspaceData;
 
   const codeActionClasses = actionClasses.filter((action) => action.type === "code");
   const actionClass = codeActionClasses.find((action) => action.key === code);

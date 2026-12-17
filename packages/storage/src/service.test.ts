@@ -124,14 +124,13 @@ describe("service.ts", () => {
         Conditions: [["content-length-range", 0, mockMaxSize]],
       });
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           signedUrl: mockResponse.url,
           presignedFields: mockResponse.fields,
-        });
-      }
+        },
+      });
     });
 
     test("should return error if bucket name is not set", async () => {
@@ -144,11 +143,7 @@ describe("service.ts", () => {
 
       const result = await getSignedUploadUrl("test.txt", "text/plain", "text", mockMaxSize);
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should return error if s3Client is null", async () => {
@@ -161,11 +156,7 @@ describe("service.ts", () => {
 
       const result = await getSignedUploadUrl("test.txt", "text/plain", "text", mockMaxSize);
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("should handle createPresignedPost throwing an error", async () => {
@@ -182,11 +173,7 @@ describe("service.ts", () => {
 
       const result = await getSignedUploadUrl("test.txt", "text/plain", "text", mockMaxSize);
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
 
     test("should create presigned upload URL without maxSize", async () => {
@@ -219,14 +206,13 @@ describe("service.ts", () => {
         Conditions: [["content-length-range", 0, mockMaxSize]],
       });
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           signedUrl: mockResponse.url,
           presignedFields: mockResponse.fields,
-        });
-      }
+        },
+      });
     });
   });
 
@@ -246,11 +232,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("documents/important-file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should create signed download URL", async () => {
@@ -292,11 +274,7 @@ describe("service.ts", () => {
         { expiresIn: 60 * 30 } // 30 minutes
       );
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBe(mockSignedUrl);
-      }
+      expect(result).toEqual({ ok: true, data: mockSignedUrl });
     });
 
     test("should handle different file keys", async () => {
@@ -342,11 +320,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("test-file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("should handle getSignedUrl throwing an error", async () => {
@@ -369,11 +343,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("test-file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
 
     test("should return file not found error when file does not exist", async () => {
@@ -399,11 +369,7 @@ describe("service.ts", () => {
         Key: "non-existent-file.pdf",
       });
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("should return file not found error when S3 returns 404", async () => {
@@ -425,11 +391,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("another-non-existent-file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("warns and still signs when head object fails with a non-404 error", async () => {
@@ -453,11 +415,7 @@ describe("service.ts", () => {
 
       const result = await getSignedDownloadUrl("documents/recovered.pdf");
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBe(mockSignedUrl);
-      }
+      expect(result).toEqual({ ok: true, data: mockSignedUrl });
 
       expect(mockLogger.warn).toHaveBeenCalledWith(
         { error: { name: "Error", httpStatusCode: 500, requestId: undefined, attempts: undefined } },
@@ -477,11 +435,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("returns a credentials error when the bucket name is missing", async () => {
@@ -499,11 +453,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("returns the streamed body and metadata when the file exists", async () => {
@@ -532,15 +482,14 @@ describe("service.ts", () => {
         Bucket: mockConstants.S3_BUCKET_NAME,
         Key: "responses/file.pdf",
       });
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           body: stream,
           contentLength: 42,
           contentType: "application/pdf",
-        });
-      }
+        },
+      });
     });
 
     test("returns file not found when the object body is missing", async () => {
@@ -560,11 +509,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/file.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("returns file not found when S3 reports NoSuchKey", async () => {
@@ -584,11 +529,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/missing.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("returns file not found when S3 reports NotFound", async () => {
@@ -608,11 +549,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/missing.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("returns file not found when S3 error carries a 404 status code", async () => {
@@ -633,11 +570,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/missing.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("file_not_found_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "file_not_found_error" } });
     });
 
     test("logs and returns unknown when streaming fails unexpectedly", async () => {
@@ -660,11 +593,7 @@ describe("service.ts", () => {
 
       const result = await getFileStream("responses/error.pdf");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
 
       expect(mockLogger.error).toHaveBeenCalledWith(
         {
@@ -830,11 +759,7 @@ describe("service.ts", () => {
 
       const result = await deleteFile("test-file.txt");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should delete file from S3", async () => {
@@ -861,11 +786,7 @@ describe("service.ts", () => {
 
       expect(mockS3Client.send).toHaveBeenCalledWith(expect.any(Object));
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should handle different file keys for deletion", async () => {
@@ -890,11 +811,7 @@ describe("service.ts", () => {
         Key: "deep/nested/path/file.zip",
       });
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should not return anything", async () => {
@@ -916,11 +833,7 @@ describe("service.ts", () => {
 
       expect(mockS3Client.send).toHaveBeenCalledWith(expect.any(Object));
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should return error if s3Client is null", async () => {
@@ -933,11 +846,7 @@ describe("service.ts", () => {
 
       const result = await deleteFile("test-file.txt");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("should handle s3Client.send throwing an error", async () => {
@@ -955,11 +864,7 @@ describe("service.ts", () => {
 
       const result = await deleteFile("test-file.txt");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
   });
 
@@ -979,11 +884,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("uploads/images/");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_credentials_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_credentials_error" } });
     });
 
     test("should return error if s3Client is null", async () => {
@@ -996,11 +897,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("uploads/images/");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("s3_client_error");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "s3_client_error" } });
     });
 
     test("logs partial batch failures and still resolves successfully", async () => {
@@ -1124,11 +1021,7 @@ describe("service.ts", () => {
 
       expect(mockS3Client.send).toHaveBeenCalledTimes(1);
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should handle empty result list (no files found)", async () => {
@@ -1167,11 +1060,7 @@ describe("service.ts", () => {
       expect(mockDeleteObjectsCommand).not.toHaveBeenCalled();
       expect(mockS3Client.send).not.toHaveBeenCalled();
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should handle empty Contents array", async () => {
@@ -1210,11 +1099,7 @@ describe("service.ts", () => {
       expect(mockDeleteObjectsCommand).not.toHaveBeenCalled();
       expect(mockS3Client.send).not.toHaveBeenCalled();
 
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toBeUndefined();
-      }
+      expect(result).toEqual({ ok: true, data: undefined });
     });
 
     test("should handle different prefix patterns", async () => {
@@ -1274,11 +1159,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("uploads/test/");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
 
     test("should handle DeleteObjectsCommand throwing an error", async () => {
@@ -1318,11 +1199,7 @@ describe("service.ts", () => {
         },
       });
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("unknown");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "unknown" } });
     });
 
     test("should handle pagination with multiple pages", async () => {
@@ -1451,11 +1328,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("invalid_input");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "invalid_input" } });
     });
 
     test("should handle root prefix", async () => {
@@ -1467,11 +1340,7 @@ describe("service.ts", () => {
 
       const result = await deleteFilesByPrefix("/");
 
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error.code).toBe("invalid_input");
-      }
+      expect(result).toEqual({ ok: false, error: { code: "invalid_input" } });
     });
 
     test("should handle pagination with empty pages", async () => {

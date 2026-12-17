@@ -305,7 +305,7 @@ export const FeedbackDirectorySettingsModal = ({
 
               <div className="space-y-2">
                 <FormLabel>{t("workspace.settings.feedback_directories.workspace_access")}</FormLabel>
-                <Muted className="block text-slate-500">
+                <Muted className="block text-xs text-slate-500">
                   {t("workspace.settings.feedback_directories.assign_workspaces_description")}
                 </Muted>
                 <MultiSelect
@@ -396,7 +396,7 @@ export const FeedbackDirectorySettingsModal = ({
               {isEdit && (
                 <div className="space-y-2">
                   <FormLabel>{t("workspace.unify.sources")}</FormLabel>
-                  <Muted className="block text-slate-500">
+                  <Muted className="block text-xs text-slate-500">
                     {t("workspace.settings.feedback_directories.feedback_sources_description")}
                   </Muted>
                   {directory.feedbackSources.length === 0 ? (
@@ -453,7 +453,7 @@ export const FeedbackDirectorySettingsModal = ({
                   </FeedbackDirectoryQueryClientProvider>
                 </div>
               )}
-              <Button size="default" type="button" variant="outline" onClick={closeModal}>
+              <Button type="button" variant="secondary" onClick={closeModal}>
                 {t("common.cancel")}
               </Button>
               <Button
@@ -482,6 +482,7 @@ export const FeedbackDirectorySettingsModal = ({
             <DialogBody className="space-y-3">
               <p className="text-sm text-slate-700">
                 {t("workspace.settings.feedback_directories.grant_workspace_access_warning", {
+                  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an emptied name field falls back to the saved name
                   directoryName: form.watch("name") || directory?.name || "",
                 })}
               </p>
@@ -519,7 +520,7 @@ export const FeedbackDirectorySettingsModal = ({
                 disabled={isSubmitting}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="destructive" onClick={handleConfirmAddAndContinue} loading={isSubmitting}>
+              <Button onClick={handleConfirmAddAndContinue} loading={isSubmitting}>
                 {t("workspace.settings.feedback_directories.grant_access_confirm")}
               </Button>
             </DialogFooter>

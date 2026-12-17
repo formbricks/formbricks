@@ -49,7 +49,7 @@ vi.mock("@/modules/workspaces/lib/utils", () => ({
 
 // reactCache(fn) returns fn, which is then invoked
 vi.mock("react", () => ({
-  cache: vi.fn((fn) => fn),
+  cache: vi.fn(<T>(fn: T) => fn),
 }));
 
 const mockPrismaSurvey = prisma.survey as Mocked<typeof prisma.survey>;

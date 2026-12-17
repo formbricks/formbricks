@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   isLinkSurveyGoneApiError,
@@ -83,7 +83,7 @@ describe("verifyLinkSurveyPin", () => {
     await verifyLinkSurveyPin({ surveyId, pin: "1234", suId: "invitee-1", suToken: "token" });
 
     const [, init] = vi.mocked(global.fetch).mock.calls[0];
-    expect(JSON.parse(String(init?.body))).toEqual({
+    expect(requestJsonBody(init)).toEqual({
       surveyId,
       pin: "1234",
       suId: "invitee-1",

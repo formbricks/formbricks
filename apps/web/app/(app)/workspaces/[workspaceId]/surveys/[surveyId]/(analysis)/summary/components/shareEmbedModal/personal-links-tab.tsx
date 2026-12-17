@@ -201,6 +201,9 @@ export const PersonalLinksTab = ({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("common.recipients")}</FormLabel>
+                <FormDescription>
+                  {t("workspace.surveys.share.personal_links.create_and_manage_segments")}
+                </FormDescription>
                 <FormControl>
                   <Select
                     value={field.value}
@@ -224,9 +227,6 @@ export const PersonalLinksTab = ({
                     </SelectContent>
                   </Select>
                 </FormControl>
-                <FormDescription>
-                  {t("workspace.surveys.share.personal_links.create_and_manage_segments")}
-                </FormDescription>
               </FormItem>
             )}
           />
@@ -238,6 +238,9 @@ export const PersonalLinksTab = ({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("workspace.surveys.share.personal_links.expiry_date_optional")}</FormLabel>
+                <FormDescription>
+                  {t("workspace.surveys.share.personal_links.expiry_date_description")}
+                </FormDescription>
                 <FormControl>
                   <DatePicker
                     value={field.value ?? null}
@@ -247,9 +250,6 @@ export const PersonalLinksTab = ({
                     onClear={() => field.onChange(null)}
                   />
                 </FormControl>
-                <FormDescription>
-                  {t("workspace.surveys.share.personal_links.expiry_date_description")}
-                </FormDescription>
               </FormItem>
             )}
           />

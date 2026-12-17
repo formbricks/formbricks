@@ -118,8 +118,10 @@ describe.runIf(databaseUrl)("contact directory migration against PostgreSQL", ()
     expect(directories).toHaveLength(15);
     expect(new Set(directories.map((d) => d.id)).size).toBe(15);
     const nameOf = Object.fromEntries(directories.map((d) => [d.workspaceId, d.name]));
+    for (const directory of directories.filter((d) => d.organizationId !== "org_long")) {
+      expect(directory.name).toBe(directory.workspaceName);
+    }
     for (const directory of directories) {
-      if (directory.organizationId !== "org_long") expect(directory.name).toBe(directory.workspaceName);
       expect(directory.matchingKey).toBe("email");
       expect(directory.isArchived).toBe(false);
       expect(directory.organizationId).toBe(directory.workspaceOrganizationId);
@@ -191,7 +193,9 @@ describe.runIf(databaseUrl)("contact directory migration against PostgreSQL", ()
         };
       },
     });
-    await expect(runBackfill(controller.signal, stopAfterFirstBatch)).rejects.toThrow();
+    await expect(runBackfill(controller.signal, stopAfterFirstBatch)).rejects.toThrow(
+      "This operation was aborted"
+    );
 
     const afterStop = await rows<{ workspaceId: string; filled: number }>(
       `SELECT "workspaceId", count(*)::int AS "filled" FROM "Contact"

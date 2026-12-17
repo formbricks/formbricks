@@ -289,6 +289,7 @@ const getScoreForProfile = (
     case "detractor":
       return Math.max(min, rowIndex % 2 === 0 ? min : low);
   }
+  throw new Error("Unhandled respondent sentiment", { cause: profile.sentiment satisfies never });
 };
 
 const getNpsForProfile = (profile: TExampleRespondentProfile, rowIndex: number): number => {
@@ -304,6 +305,7 @@ const getNpsForProfile = (profile: TExampleRespondentProfile, rowIndex: number):
     case "detractor":
       return rowIndex % 2 === 0 ? 3 : 2;
   }
+  throw new Error("Unhandled respondent sentiment", { cause: profile.sentiment satisfies never });
 };
 
 const getIsoDateForRow = (rowIndex: number): string => {

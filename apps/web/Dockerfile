@@ -151,6 +151,11 @@ RUN --mount=type=secret,id=database_url \
 ARG FORMBRICKS_DEPLOYMENT_ID=""
 ARG FORMBRICKS_BUILD_VARIANT="local"
 
+# Node's slim image has no OS CA store, and sentry-cli is a native binary that reads only that store, not
+# Node's bundled list. It calls Sentry only on a release build (next.config.mjs), which then fails on TLS
+# without this bundle. Taken from runtime-base so the build trusts the same curated roots as the runtime.
+COPY --from=runtime-base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+
 # Build the project using our secret reader script
 # This mounts the secrets only during this build step without storing them in layers
 RUN --mount=type=secret,id=database_url \

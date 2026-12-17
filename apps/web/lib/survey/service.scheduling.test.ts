@@ -82,7 +82,7 @@ describe("survey service scheduling", () => {
     vi.mocked(prisma.survey.findUniqueOrThrow).mockImplementation((async () => {
       for (const fn of [prisma.survey.update, prisma.survey.create]) {
         for (const result of [...vi.mocked(fn).mock.results].reverse()) {
-          const value = result.value instanceof Promise ? await result.value : result.value;
+          const value: unknown = result.value instanceof Promise ? await result.value : result.value;
           if (value) return value;
         }
       }

@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import { Button } from "@/modules/ui/components/button";
 import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { TabOption } from "./tab-option";
 
 /**
@@ -48,16 +49,17 @@ export const PreviewCollapseButton = ({ onCollapse }: Readonly<{ onCollapse: () 
   const { t } = useTranslation();
   const label = t("workspace.surveys.edit.hide_preview");
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="size-6 shrink-0 text-slate-500 hover:text-slate-700"
-      aria-label={label}
-      title={label}
-      {...{ [PREVIEW_COLLAPSE_BUTTON_ATTRIBUTE]: "" }}
-      onClick={onCollapse}>
-      <PanelRightCloseIcon />
-    </Button>
+    <TooltipRenderer tooltipContent={label} triggerClass="flex shrink-0">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="size-6 shrink-0 text-slate-500 hover:text-slate-700"
+        aria-label={label}
+        {...{ [PREVIEW_COLLAPSE_BUTTON_ATTRIBUTE]: "" }}
+        onClick={onCollapse}>
+        <PanelRightCloseIcon />
+      </Button>
+    </TooltipRenderer>
   );
 };
 
@@ -104,3 +106,14 @@ export const PreviewModeSwitches = ({
     </div>
   );
 };
+
+// Collapsing from full screen would leave the full-screen frame over an empty column.
+export const getCollapseButton = (onCollapse: (() => void) | undefined, exitFullScreen: () => void) =>
+  onCollapse ? (
+    <PreviewCollapseButton
+      onCollapse={() => {
+        exitFullScreen();
+        onCollapse();
+      }}
+    />
+  ) : null;

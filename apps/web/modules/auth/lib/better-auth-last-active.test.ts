@@ -50,10 +50,12 @@ describe("recordUserActivity", () => {
 
     await expect(recordUserActivity("clusr")).resolves.toBeUndefined();
     expect(logger.withContext).toHaveBeenCalledWith({ source: "better-auth" });
+    // The name and frames, never the message: a driver error can quote the connection string (ENG-7465).
     expect(mockError).toHaveBeenCalledWith(
-      { err: failure, userId: "clusr" },
+      { errName: "Error", errStack: expect.stringMatching(/^\s+at /), userId: "clusr" },
       "Failed to record user activity"
     );
+    expect(JSON.stringify(mockError.mock.calls)).not.toContain("connection lost");
   });
 
   test("records a completed sign-in and a renewed session as activity of their user", async () => {

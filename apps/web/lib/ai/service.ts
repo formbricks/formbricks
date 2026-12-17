@@ -239,7 +239,7 @@ export const generateOrganizationAIText = async ({
   try {
     return await generateText(options, env, wrapModel);
   } catch (error) {
-    classifyOrganizationAIFailure(error, {
+    return classifyOrganizationAIFailure(error, {
       organizationId,
       aiConfig,
       message: "Failed to generate organization AI text",
@@ -267,7 +267,7 @@ export const generateOrganizationAIObject = async <T = unknown>({
   try {
     return await generateObject<T>(options, env, wrapModel);
   } catch (error) {
-    classifyOrganizationAIFailure(error, {
+    return classifyOrganizationAIFailure(error, {
       organizationId,
       aiConfig,
       message: "Failed to generate organization AI object",
@@ -285,8 +285,8 @@ type TStreamOrganizationAIObjectInput<T = unknown> = {
  * Streaming counterpart to `generateOrganizationAIObject`, with the same entitlement, tracing and
  * quota-classification contract.
  *
- * Note the two catch surfaces. `streamObject` returns before the provider has been called, so the
- * try/catch below only ever sees the synchronous `AIConfigurationError` from model resolution;
+ * Note the two catch surfaces. `streamObject` resolves before the provider has been called, so the
+ * try/catch below only ever sees request-building failures, such as the `AIConfigurationError` from model resolution;
  * everything the blocking sibling's catch handles — provider failures, 429s — arrives later on
  * `completion` and needs its own handler. Collapsing these into one means the quota mapping never
  * fires for a streamed generation.
@@ -311,7 +311,7 @@ export const streamOrganizationAIObject = async <T = unknown>({
     });
 
   try {
-    const result = streamObject<T>(options, env, wrapModel);
+    const result = await streamObject<T>(options, env, wrapModel);
     const completion = result.completion.catch(classify);
     // The caller may only consume the partial stream (client aborted); keep the classified
     // rejection from surfacing as an unhandled one.
