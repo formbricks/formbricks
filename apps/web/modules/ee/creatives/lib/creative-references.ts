@@ -66,9 +66,16 @@ export type TCheckedUploads = Readonly<{
   wrongTypeParams: readonly string[];
   /** The `invalid_params` names of those storage has no file for. */
   missingParams: readonly string[];
+  /** The `invalid_params` names of those over the 5 MB a Pop-up image may be. */
+  tooLargeParams: readonly string[];
 }>;
 
-const NO_CHECKED_UPLOADS: TCheckedUploads = { urls: new Set(), wrongTypeParams: [], missingParams: [] };
+export const NO_CHECKED_UPLOADS: TCheckedUploads = {
+  urls: new Set(),
+  wrongTypeParams: [],
+  missingParams: [],
+  tooLargeParams: [],
+};
 
 export const uploadNotRead = (): Error =>
   new Error("A Pop-up upload reached the write without its type being read");
@@ -146,6 +153,7 @@ export const assertCreativeReferences = async (
     invalidUploadParams,
     wrongTypeUploadParams: checkedUploads.wrongTypeParams,
     missingUploadParams: checkedUploads.missingParams,
+    tooLargeUploadParams: checkedUploads.tooLargeParams,
     missingActionClassIds,
   });
   if (problems.length > 0) throw new CreativeReferenceError(problems);

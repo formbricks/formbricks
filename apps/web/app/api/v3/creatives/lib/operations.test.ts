@@ -2086,7 +2086,31 @@ describe("Pop-ups", () => {
       error: { code: StorageErrorCode.Unknown },
     });
     const failing = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
-    expect(failing.status).toBe(500);
+    // A transient storage outage: 502, as v3 answers one, nothing written.
+    expect(failing.status).toBe(502);
+    expect(await readBody(failing)).toMatchObject({ code: "bad_gateway" });
+  });
+
+  test("a file over 5 MB is refused, whatever upload path it came from", async () => {
+    vi.mocked(getFileStreamForDownload).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(PNG_HEAD);
+            controller.close();
+          },
+        }),
+        contentType: "image/png",
+        contentLength: 5 * 1024 * 1024 + 1,
+      },
+    });
+    const refused = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
+
+    expect(refused.status).toBe(422);
+    const [problem] = (await readBody(refused)).invalid_params;
+    expect(problem).toMatchObject({ name: "content.sections[0].items[0].url", code: "invalid_reference" });
+    expect(problem.reason).toContain("5 MB");
   });
 
   test("a brand kit logo Image has no url of its own", async () => {

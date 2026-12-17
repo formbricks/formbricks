@@ -5,6 +5,7 @@ import {
   type TDestinationSurveyIssue,
 } from "./creative";
 import { getPopupHeldSurveyId, getPopupItems } from "./popup";
+import { POPUP_MAX_IMAGE_SIZE_MB } from "./popup-limits";
 
 /**
  * The write rules about what a creative links to, which the service checks against the database inside
@@ -51,6 +52,7 @@ export const getCreativeReferenceProblems = ({
   invalidUploadParams = [],
   wrongTypeUploadParams = [],
   missingUploadParams = [],
+  tooLargeUploadParams = [],
   missingActionClassIds,
 }: {
   state: TCreativeState;
@@ -64,6 +66,8 @@ export const getCreativeReferenceProblems = ({
   wrongTypeUploadParams?: readonly string[];
   /** The `invalid_params` names of the Pop-up's uploads that storage has no file for. */
   missingUploadParams?: readonly string[];
+  /** The `invalid_params` names of the Pop-up's uploads over the 5 MB an image may be. */
+  tooLargeUploadParams?: readonly string[];
   missingActionClassIds: ReadonlySet<string>;
 }): InvalidParam[] => {
   const problems: InvalidParam[] = [];
@@ -108,6 +112,13 @@ export const getCreativeReferenceProblems = ({
     problems.push({
       name,
       reason: "No file is stored at this URL: upload the image again.",
+      code: "invalid_reference",
+    });
+  }
+  for (const name of tooLargeUploadParams) {
+    problems.push({
+      name,
+      reason: `Must be at most ${POPUP_MAX_IMAGE_SIZE_MB.toString()} MB; this file is larger.`,
       code: "invalid_reference",
     });
   }

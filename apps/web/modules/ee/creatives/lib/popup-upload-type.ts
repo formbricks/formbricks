@@ -5,6 +5,7 @@ import { getFileStreamForDownload } from "@/modules/storage/service";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
 import type { TCreativeState } from "./creative";
 import type { TCheckedUploads } from "./creative-references";
+import { POPUP_MAX_IMAGE_SIZE_MB } from "./popup-limits";
 import { getInstanceOrigins, isWorkspaceUploadUrl } from "./popup-uploads";
 import { getAddedPopupUploads } from "./popup-write-rules";
 
@@ -12,12 +13,16 @@ import { getAddedPopupUploads } from "./popup-write-rules";
  * The type of a Pop-up's Image or Section photo, read from the file's bytes. An upload goes from the
  * browser straight to storage on a signed URL, so the server never sees it arrive; it reads the first
  * bytes back when a write first shows the file, before the write's transaction, and refuses one that is
- * not a PNG, JPEG, WebP or GIF of the type its name says. Storage serves every file with the type its
- * extension names (and `nosniff`), so this is defence in depth: a file that lies about its type is
- * refused rather than served as a broken image.
+ * not a PNG, JPEG, WebP or GIF of the type its name says, or one over 5 MB (its size comes with the read,
+ * so a file uploaded another way than the editor's, under a larger limit, is refused too). Storage serves
+ * every file with the type its extension names (and `nosniff`), so the type check is defence in depth: a
+ * file that lies about its type is refused rather than served as a broken image.
  */
 
-/** How long one file's first bytes may take to read before the write gives up (503 to the caller). */
+/** The largest file a Pop-up shows, as the editor's file input allows it. */
+const POPUP_MAX_IMAGE_BYTES = POPUP_MAX_IMAGE_SIZE_MB * 1024 * 1024;
+
+/** How long one file's first bytes may take to read before the write gives up (502 to the caller). */
 const UPLOAD_READ_TIMEOUT_MS = 2000;
 /** Files read at once: a Pop-up can add up to 110, and each read holds a storage connection. */
 const UPLOAD_READ_CONCURRENCY = 4;
@@ -30,8 +35,11 @@ export class PopupUploadReadError extends Error {
   }
 }
 
-/** The file's first bytes, or `null` when there is no such file. Throws when storage can't answer. */
-const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Array | null> => {
+/**
+ * The file's first bytes, `"tooLarge"` for a file over the limit (nothing more is read), or `null` when
+ * there is no such file. Throws when storage can't answer.
+ */
+const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Array | "tooLarge" | null> => {
   const file = parseStorageFileUrl(url);
   if (!file) return null;
   let fileName: string;
@@ -47,6 +55,10 @@ const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Arra
     throw new PopupUploadReadError(`Storage could not read the upload (${stream.error.code})`);
   }
   const reader = stream.data.body.getReader();
+  if (stream.data.contentLength > POPUP_MAX_IMAGE_BYTES) {
+    await reader.cancel().catch(() => undefined);
+    return "tooLarge";
+  }
   const onAbort = () => void reader.cancel().catch(() => undefined);
   signal.addEventListener("abort", onAbort, { once: true });
   const head = new Uint8Array(IMAGE_SIGNATURE_BYTES);
@@ -69,7 +81,7 @@ const readFileHead = async (url: string, signal: AbortSignal): Promise<Uint8Arra
 };
 
 /** What reading an upload's first bytes found. */
-type TUploadVerdict = "image" | "missing" | "wrongType";
+type TUploadVerdict = "image" | "missing" | "wrongType" | "tooLarge";
 
 /** Whether the upload is an image of its extension's type, or missing from storage. */
 const readUploadVerdict = async (url: string): Promise<TUploadVerdict> => {
@@ -81,6 +93,7 @@ const readUploadVerdict = async (url: string): Promise<TUploadVerdict> => {
   });
   const head = await Promise.race([readFileHead(url, signal), timedOut]);
   if (head === null) return "missing";
+  if (head === "tooLarge") return head;
   // The name as the file was read: `readFileHead` already decoded it once without failing.
   const fileName = decodeURIComponent(parseStorageFileUrl(url)?.fileName ?? "");
   return isImageOfItsExtension(head, fileName) ? "image" : "wrongType";
@@ -108,7 +121,7 @@ const mapWithConcurrency = async <T, R>(
  * Reads the files a write adds to a Pop-up (against `previous`, the creative as last read), before the
  * write's transaction. Only this workspace's own uploads are read: any other URL is refused by the write
  * rules without a read. Returns the URLs it read and the `invalid_params` names of those that are not an
- * image of their type, and of those storage has no file for, for the write to refuse with its other
+ * image of their type, of those over 5 MB, and of those storage has no file for, for the write to refuse with its other
  * reference problems. Throws `PopupUploadReadError` when storage can't answer.
  */
 export const checkAddedPopupUploads = async (
@@ -129,5 +142,6 @@ export const checkAddedPopupUploads = async (
     urls: new Set(urls),
     wrongTypeParams: paramsWith("wrongType"),
     missingParams: paramsWith("missing"),
+    tooLargeParams: paramsWith("tooLarge"),
   };
 };

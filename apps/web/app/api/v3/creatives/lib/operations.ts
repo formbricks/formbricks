@@ -14,6 +14,7 @@ import {
 } from "@/app/api/v3/lib/response";
 import type { TCreativeState } from "@/modules/ee/creatives/lib/creative";
 import { CreativeInvalidError } from "@/modules/ee/creatives/lib/creative-errors";
+import { NO_CHECKED_UPLOADS } from "@/modules/ee/creatives/lib/creative-references";
 import {
   PopupLinkedCreativesError,
   toPausedCreativeAuditEvents,
@@ -215,7 +216,7 @@ const checkPatchUploads = async (
   const isRefused =
     !planned.ok || record.archivedAt !== null || validateCreativeState(planned.state, loaded).length > 0;
   const checked = isRefused
-    ? { urls: new Set<string>(), wrongTypeParams: [], missingParams: [] }
+    ? NO_CHECKED_UPLOADS
     : await checkAddedPopupUploads(planned.state, loaded, record.workspaceId);
   return { ...checked, readAgainstUpdatedAt: record.updatedAt };
 };

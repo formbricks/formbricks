@@ -6,6 +6,7 @@ import { getV3CustomCssPrincipal } from "@/app/api/v3/lib/custom-css-rate-limit"
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import {
   type InvalidParam,
+  problemBadGateway,
   problemConflict,
   problemCreativesNotEntitled,
   problemCustomCssInvalid,
@@ -29,6 +30,7 @@ import {
 import type { TCreativeState } from "@/modules/ee/creatives/lib/creative";
 import { CreativeChangedError, CreativeInvalidError } from "@/modules/ee/creatives/lib/creative-errors";
 import { assertCreativeCustomCssWrite } from "@/modules/ee/creatives/lib/custom-css-write";
+import { PopupUploadReadError } from "@/modules/ee/creatives/lib/popup-upload-type";
 import { type TCreativeRecord, findCreativeRecord } from "@/modules/ee/creatives/lib/repository";
 import type { TCreativeChange } from "@/modules/ee/creatives/lib/service";
 import { type TV3CreativeResource, serializeV3Creative } from "./serializers";
@@ -182,6 +184,15 @@ export const mapWriteError = (
       errors: capCustomCssIssues(error.errors),
       instance,
     });
+  }
+  if (error instanceof PopupUploadReadError) {
+    // A transient storage outage, not a fault of the request: v3 answers 502 for that (`response.ts`).
+    log.warn({ statusCode: 502, err: error.message }, "Creative uploads could not be read");
+    return problemBadGateway(
+      requestId,
+      "Storage could not be reached to check the Pop-up's images. Try again shortly.",
+      instance
+    );
   }
   return mapV3ThrownError(error, { log, requestId, instance, operation });
 };

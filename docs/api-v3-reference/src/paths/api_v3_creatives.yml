@@ -400,6 +400,8 @@ post:
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":
       $ref: ../components/responses/V3InternalServerError.yml
+    "502":
+      $ref: ../components/responses/V3CreativeUploadsUnreadable.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []
