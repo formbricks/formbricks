@@ -197,7 +197,8 @@ const MAX_HEADLINE_READ_CHARS = 2_000;
 export const textStart = (text: string): string => {
   const plain = text
     .slice(0, MAX_HEADLINE_READ_CHARS)
-    .replaceAll(/<[^>]*>/g, " ")
+    // `[^<>]` stops each try at the next `<`, so a run of unclosed `<` stays linear.
+    .replaceAll(/<[^<>]*>/g, " ")
     .replaceAll(/\s+/g, " ")
     .trim();
   return plain.length > HEADLINE_START_CHARS ? `${plain.slice(0, HEADLINE_START_CHARS).trimEnd()}…` : plain;

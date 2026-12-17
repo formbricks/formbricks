@@ -4,10 +4,24 @@ import {
   EXPORT_COLUMN_NAMES,
   QUESTION_CODE_MAX_LENGTH,
   SPSS_RESERVED_WORDS,
+  textStart,
   validateAnswerCodeFormat,
   validateQuestionCodeFormat,
   validateSurveyCodes,
 } from "./codes";
+
+describe("textStart", () => {
+  test("strips tags and cuts a long text with an ellipsis", () => {
+    expect(textStart("<p>How often do you</p> <b>visit</b>?")).toBe("How often do you visit ?");
+    expect(textStart("How satisfied were you with the following?")).toBe("How satisfied were you w…");
+  });
+
+  test("stays fast on a run of unclosed tags", () => {
+    const started = performance.now();
+    expect(textStart(`${"<".repeat(50_000)}x`)).toBe("<<<<<<<<<<<<<<<<<<<<<<<<…");
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+});
 
 describe("validateQuestionCodeFormat", () => {
   test.each(["q1", "q", "adm01", "age_group", "a1_b2_c3", "a".repeat(QUESTION_CODE_MAX_LENGTH)])(

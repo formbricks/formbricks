@@ -76,6 +76,13 @@ const MAX_URL_CHARS = 2_000;
 /** A message library reference (`MS_…`) is an id, never longer than this. */
 const MAX_MESSAGE_REF_CHARS = 64;
 const MESSAGE_REF_PATTERN = /^MS_[A-Za-z0-9]+$/;
+/** Where a question's options of one kind sit in its payload, and the prefix of their text keys. */
+type TOptionList =
+  | { mapKey: "Choices"; orderKey: "ChoiceOrder"; keyPrefix: "c" }
+  | { mapKey: "Answers"; orderKey: "AnswerOrder"; keyPrefix: "a" };
+const CHOICE_LIST: TOptionList = { mapKey: "Choices", orderKey: "ChoiceOrder", keyPrefix: "c" };
+const ANSWER_LIST: TOptionList = { mapKey: "Answers", orderKey: "AnswerOrder", keyPrefix: "a" };
+
 /** Longest recode value kept: a longer one can't be an answer code anyway. */
 const MAX_RECODE_CHARS = 64;
 /** Longest number read from a string: a 15 MB numeric string is not a slider bound. */
@@ -753,9 +760,7 @@ class QsfReader {
       ref,
       raw.elementIndex,
       payload,
-      "Choices",
-      "ChoiceOrder",
-      "c",
+      CHOICE_LIST,
       choiceKeys,
       recodesAnswers ? null : recodes
     );
@@ -764,9 +769,7 @@ class QsfReader {
       ref,
       raw.elementIndex,
       payload,
-      "Answers",
-      "AnswerOrder",
-      "a",
+      ANSWER_LIST,
       answerKeys,
       recodesAnswers ? recodes : null
     );
@@ -805,9 +808,7 @@ class QsfReader {
     ref: string,
     elementIndex: number,
     payload: TRecord,
-    mapKey: "Choices" | "Answers",
-    orderKey: "ChoiceOrder" | "AnswerOrder",
-    keyPrefix: "c" | "a",
+    { mapKey, orderKey, keyPrefix }: TOptionList,
     keysById: Map<string, TQsfTextKey>,
     recodes: TRecord | null
   ): TQsfOption[] {
