@@ -115,9 +115,9 @@ export function getV3SurveyCreateInputInvalidParamsForDocument(
 }
 
 /**
- * The write-schema check without the create's I/O, shared by the validate dry run and the import's
- * final gate so the two cannot drift from each other or from the create: placeholder language rows
- * stand in for `ensureV3WorkspaceLanguages` (which upserts the same codes), and an app survey gets its
+ * The write-schema check without the create's I/O. The validate dry run uses ordinary create rules.
+ * Import preview opts into the same draft rules as import commit, allowing blank translations.
+ * Placeholder rows stand in for `ensureV3WorkspaceLanguages`, and an app survey gets its
  * distribution scalars, as the create applies them. Each caller decides how its Embedded Data becomes
  * `embeddedFields`, since only the dry run's document is guaranteed to be prepared.
  */

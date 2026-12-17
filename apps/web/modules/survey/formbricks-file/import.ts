@@ -9,6 +9,7 @@ import { getSessionUserId } from "@/app/api/v3/surveys/lib/operations";
 import { ZV3CreateSurveyBody, formatV3ZodInvalidParams } from "@/app/api/v3/surveys/schemas";
 import { runInSurveyWriteTransaction } from "@/lib/survey/write-transaction";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { SURVEY_IMPORT_CREATE_OPTIONS } from "@/modules/survey/import/core/create-draft";
 import { getDefaultEndingTexts } from "@/modules/survey/import/core/default-ending";
 import type { TSurveyImportFileDraft } from "@/modules/survey/import/core/draft";
 import { SurveyImportInputError, nameFromSurvey } from "@/modules/survey/import/core/errors";
@@ -258,9 +259,7 @@ export const createSurveyFromFormbricksFile = async ({
 
     const survey = await createV3Survey(parsed.data, authentication, requestId, organizationId, {
       transaction,
-      // Imported headlines keep their links on every plan, as in the QSF import (ENG-3607).
-      skipRichTextLinkPermissionCheck: true,
-      importDraft: true,
+      ...SURVEY_IMPORT_CREATE_OPTIONS,
       ...(embeddedFields ? { surveyCreateInputOverrides: { embeddedFields } } : {}),
     });
     return { survey, createdReferences: created };

@@ -88,11 +88,14 @@ import { getOptionLists } from "./show-if";
 import { validateStartLogic } from "./start-logic-validation";
 import {
   FORBIDDEN_IDS,
+  addIssueIfAny,
   findLanguageCodesForDuplicateLabels,
   findQuestionsWithCyclicLogic,
+  getLabelLanguages,
   isConditionGroup,
   validateCardFieldsForAllLanguages,
   validateQuestionLabels,
+  validateWelcomeCard,
 } from "./validation";
 import { MAX_RANKED_ISSUE_MESSAGES, getMaxRankedIssues } from "./validation-rules";
 
@@ -1211,11 +1214,6 @@ type TRefinementIssue = Exclude<Parameters<z.RefinementCtx["addIssue"]>[0], stri
 const DEFAULT_LANGUAGE_CODE = "default";
 const CAL_HOSTNAME_REGEX = /^(?!-)[a-zA-Z0-9-]{1,63}(?<!-)(?:\.(?!-)[a-zA-Z0-9-]{1,63}(?<!-)){1,}$/i;
 
-/** Adds the issue a label validator returned, if it returned one. */
-const addIssueIfAny = (ctx: z.RefinementCtx, issue: TRefinementIssue | null | false): void => {
-  if (issue) ctx.addIssue(issue);
-};
-
 /** Whether an optional translated label has a non-blank default text. */
 const hasDefaultText = (label: TI18nString | null | undefined): label is TI18nString =>
   typeof label?.[DEFAULT_LANGUAGE_CODE] !== "undefined" && label[DEFAULT_LANGUAGE_CODE].trim() !== "";
@@ -1317,37 +1315,6 @@ const validateSurveyCodeNames = (survey: TSurveyInput, ctx: z.RefinementCtx): vo
   ];
   for (const issue of validateSurveyCodes({ blocks: survey.blocks, embeddedDataNames })) {
     ctx.addIssue({ code: "custom", message: issue.message, path: issue.path });
-  }
-};
-
-// --- Welcome card ---
-
-const validateWelcomeCard = (
-  welcomeCard: TSurveyInput["welcomeCard"],
-  languages: TSurveyLanguage[],
-  ctx: z.RefinementCtx
-): void => {
-  if (!welcomeCard.enabled) return;
-
-  if (welcomeCard.headline) {
-    addIssueIfAny(
-      ctx,
-      validateCardFieldsForAllLanguages("cardHeadline", welcomeCard.headline, languages, "welcome")
-    );
-  }
-
-  if (welcomeCard.subheader && welcomeCard.subheader.default.trim() !== "") {
-    addIssueIfAny(
-      ctx,
-      validateCardFieldsForAllLanguages("welcomeCardSubheader", welcomeCard.subheader, languages, "welcome")
-    );
-  }
-
-  if (welcomeCard.buttonLabel && welcomeCard.buttonLabel.default.trim() !== "") {
-    addIssueIfAny(
-      ctx,
-      validateCardFieldsForAllLanguages("buttonLabel", welcomeCard.buttonLabel, languages, "welcome")
-    );
   }
 };
 
@@ -1959,12 +1926,10 @@ export const surveyRefinement = (
 
   if (hasBlocks) validateSurveyCodeNames(survey, ctx);
 
-  // Label validators require every locale key, but require text only for enabled languages.
-  // Keep the original languages for duplicate checks and for the write.
-  const labelLanguages =
+  const labelLanguages = getLabelLanguages(
+    languages,
     options.allowBlankTranslations && survey.status === "draft"
-      ? languages.map((language) => ({ ...language, enabled: language.default }))
-      : languages;
+  );
   validateWelcomeCard(survey.welcomeCard, labelLanguages, ctx);
 
   // Custom default validation for each question

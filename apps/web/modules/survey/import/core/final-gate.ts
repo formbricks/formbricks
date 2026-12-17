@@ -63,7 +63,7 @@ function validateDraft(data: TParsedDraft): InvalidParam[] {
   return validation.valid ? [] : validation.invalidParams;
 }
 
-/** The survey service's write schema, checked as the create and the validate dry run check it. */
+/** Use the import commit's draft rules here. Ordinary v3 creates still require complete labels. */
 function checkCreateInput(data: TParsedDraft): InvalidParam[] {
   return checkV3SurveyCreateInputWithoutWriting(data, toCheckedEmbeddedFields(data), { importDraft: true });
 }

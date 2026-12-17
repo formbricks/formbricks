@@ -11,6 +11,7 @@ import type {
   TSurveyLogicAction,
   TSurveyQuestion,
   TSurveyQuestionId,
+  TSurveyWelcomeCard,
 } from "./types";
 
 type THtmlRoot = ReturnType<typeof parse>;
@@ -238,6 +239,52 @@ export const validateCardFieldsForAllLanguages = (
   }
 
   return null;
+};
+
+/** Adds the issue a label validator returned, if it returned one. */
+export const addIssueIfAny = (
+  ctx: z.RefinementCtx,
+  issue: Exclude<Parameters<z.RefinementCtx["addIssue"]>[0], string> | null | false
+): void => {
+  if (issue) ctx.addIssue(issue);
+};
+
+/**
+ * Label validators require every locale key but only check enabled languages for blank text.
+ * Use this view for labels alone. Duplicate checks and the write keep the actual language settings.
+ */
+export const getLabelLanguages = (languages: TSurveyLanguage[], allowBlankTranslations = false) =>
+  allowBlankTranslations
+    ? languages.map((language) => ({ ...language, enabled: language.default }))
+    : languages;
+
+export const validateWelcomeCard = (
+  welcomeCard: TSurveyWelcomeCard,
+  languages: TSurveyLanguage[],
+  ctx: z.RefinementCtx
+): void => {
+  if (!welcomeCard.enabled) return;
+
+  if (welcomeCard.headline) {
+    addIssueIfAny(
+      ctx,
+      validateCardFieldsForAllLanguages("cardHeadline", welcomeCard.headline, languages, "welcome")
+    );
+  }
+
+  if (welcomeCard.subheader && welcomeCard.subheader.default.trim() !== "") {
+    addIssueIfAny(
+      ctx,
+      validateCardFieldsForAllLanguages("welcomeCardSubheader", welcomeCard.subheader, languages, "welcome")
+    );
+  }
+
+  if (welcomeCard.buttonLabel && welcomeCard.buttonLabel.default.trim() !== "") {
+    addIssueIfAny(
+      ctx,
+      validateCardFieldsForAllLanguages("buttonLabel", welcomeCard.buttonLabel, languages, "welcome")
+    );
+  }
 };
 
 export const findLanguageCodesForDuplicateLabels = (
