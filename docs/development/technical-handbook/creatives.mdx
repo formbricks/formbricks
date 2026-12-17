@@ -139,7 +139,7 @@ ADRs [0106](https://github.com/formbricks/formbricks/blob/main/docs/adr/0106-a-p
 
 **Survey side.** `lib/survey-side.ts` has a `shownByPopup` mode that keeps the survey's Display & Recontact card editable. A survey a Pop-up holds can be published without a trigger, can't be deleted (409), and can't become a link survey: `updateSurveyInternal` refuses that with 409 (`SurveyLinkedCreativesError`) while a non-archived Pop-up holds it, which covers the survey editor and `PUT /api/v1/management/surveys/{id}`.
 
-**Size budgets.** As measured on this release: the creatives renderer 10,113 B gzipped (budget 10,200), `web.umd.cjs` 36,464 B (budget 36,600), the drawing file 4,444 B (budget 4,500), js-core 21,747 B (budget 21,750, and no Pop-up drawing code: its size test checks the bundle never contains `fb-creative-popup`).
+**Size budgets.** `packages/js-core/src/bundle-size.test.ts` holds the creatives renderer to 10,200 B gzipped and js-core to 21,750 B, and checks js-core carries no Pop-up drawing code (no `fb-creative-popup`). `packages/web-shell/src/bundle-size.test.ts` holds `web.umd.cjs` to 36,600 B, checks the drawing code stays out of it, and holds the drawing file to 4,500 B.
 
 ## Other Decisions
 
@@ -163,7 +163,7 @@ ADRs [0106](https://github.com/formbricks/formbricks/blob/main/docs/adr/0106-a-p
 
 ## How To Add A Creative Type
 
-No new columns (ADR 0003). The one schema change is a new value in the PostgreSQL `CreativeType` enum behind `Creative.type`, which needs an additive migration before the type can be stored. A type needs:
+Usually no new columns (ADR 0003); the Pop-up is the exception, with `brandKitId`, `popupId` and `delaySeconds`. The one schema change a type always needs is a new value in the PostgreSQL `CreativeType` enum behind `Creative.type`, which needs an additive migration before the type can be stored. A type needs:
 
 1. **A payload variant:** add the value to `CreativeType` in `packages/database/schema/creatives.prisma` and create its migration with `pnpm fb-migrate-dev`. Add its `content` and `styling` schemas to the API v3 spec under `docs/api-v3-reference/src/`, then run `pnpm api:v3:sync`. Add the variant to `TCreativePayload` in `packages/creatives/src/types.ts`.
 2. **A renderer module** in `packages/creatives/src/render.ts`, and its rules in `resolve.ts` if it shows differently: `resolve` skips a type it doesn't know, so add the type to its switch. A large renderer goes in its own lazily loaded file, as the Pop-up's did (ADR 0109). Mind the bundle budgets in `packages/js-core/src/bundle-size.test.ts` and `packages/web-shell/src/bundle-size.test.ts`.

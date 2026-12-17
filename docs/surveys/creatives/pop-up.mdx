@@ -40,7 +40,7 @@ Add a Section with **Add section**, and content with **Add content** in a Sectio
 | --- | --- |
 | **Image** | The **Brand kit logo** of the Pop-up's brand kit, or a picture you **Upload**. **Width** is **Small**, **Medium** or **Full width** of the content. Add a **Text alternative** for screen readers, or leave it empty for a decorative picture. |
 | **Headline** | One line of large text. The first Headline also names the Pop-up for screen readers. |
-| **Text** | A paragraph with **bold**, *italic*, underline and links. Line breaks are kept. A link can point to an `https://` or `http://` address, a `mailto:` or `tel:` link, or a page on your own site; links in the text open in a new tab and don't count as clicks. |
+| **Text** | A paragraph with **bold**, *italic*, underline and links. Line breaks are kept. A link can point to an `https://` or `http://` address, a `mailto:` or `tel:` link, or a page on your own site; web links in the text open in a new tab, and no link counts as a click. |
 | **Survey** | An Intercept survey that runs inside the Pop-up. See [A survey inside](#a-survey-inside). |
 | **Button** | A button that opens a link or a survey. See [A button](#a-button). |
 
@@ -141,7 +141,7 @@ A survey shown inside a Pop-up counts a display for the survey, which counts tow
 
 ## Images
 
-Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. They are stored on your Formbricks instance and loaded from it, so a site with a strict Content Security Policy must allow images from its Formbricks domain in `img-src`. The Pop-up waits up to 3 seconds for its images before it shows.
+Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A file whose content doesn't match its extension is refused when you save. They are stored on your Formbricks instance and loaded from it, so a site with a strict Content Security Policy must allow images from its Formbricks domain in `img-src`. The Pop-up waits up to 3 seconds for its images before it shows.
 
 ## Limits
 
