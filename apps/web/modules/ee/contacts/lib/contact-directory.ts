@@ -63,12 +63,29 @@ export const requireWorkspaceContactDirectory = async (
  * key-share lock on the directory row through its foreign key. So the directory row is locked here first,
  * in the save's order, and the workspace row second: taking them the other way round can deadlock with a
  * save. The directory is read once before the locks to know which row to lock, and again after: if it
- * changed meanwhile, the workspace is read as having no directory.
+ * changed meanwhile, the workspace is read as having no directory. When the caller already knows the
+ * expected directory, the two locks and the membership check use one query.
  */
 export const lockWorkspaceDirectory = async (
   tx: Prisma.TransactionClient,
-  workspaceId: string
+  workspaceId: string,
+  expectedDirectoryId?: string
 ): Promise<TWorkspaceContactDirectory | null> => {
+  if (expectedDirectoryId !== undefined) {
+    const [directory] = await tx.$queryRaw<TWorkspaceContactDirectory[]>`
+      WITH locked_directory AS MATERIALIZED (
+        SELECT "id", "matchingKey" FROM "ContactDirectory" WHERE "id" = ${expectedDirectoryId} FOR KEY SHARE
+      )
+      SELECT directory.* FROM locked_directory AS directory
+      CROSS JOIN LATERAL (
+        SELECT "id" FROM "Workspace"
+        WHERE "id" = ${workspaceId} AND "contactDirectoryId" = directory."id"
+        FOR SHARE
+      ) AS workspace
+    `;
+    return directory ?? null;
+  }
+
   const readDirectory = async () =>
     (
       await tx.workspace.findUnique({

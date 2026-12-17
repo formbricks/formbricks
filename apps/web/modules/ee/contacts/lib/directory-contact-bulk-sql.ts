@@ -1,6 +1,6 @@
 import "server-only";
 import { createId } from "@paralleldrive/cuid2";
-import type { Prisma } from "@formbricks/database/prisma";
+import { Prisma } from "@formbricks/database/prisma";
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import { compareCodeUnits } from "./directory-contact-bulk-plan";
 
@@ -108,11 +108,16 @@ export const upsertAttributeKeysInBatches = async (
   return { storedTypes, createdKeys };
 };
 
-/** Upserts contact attributes in batches using raw SQL. */
+/** Upserts in input order. A guarded retry can update only rows the caller has locked and verified. */
 export const upsertAttributesInBatches = async (
   tx: Prisma.TransactionClient,
-  attributesToUpsert: TAttributeUpsertData[]
-): Promise<void> => {
+  attributesToUpsert: TAttributeUpsertData[],
+  verifiedExistingIds?: string[]
+): Promise<number> => {
+  const conflictGuard = verifiedExistingIds
+    ? Prisma.sql`WHERE "ContactAttribute"."id" = ANY(${verifiedExistingIds}::text[])`
+    : Prisma.empty;
+  let written = 0;
   for (let i = 0; i < attributesToUpsert.length; i += BATCH_SIZE) {
     const batch = attributesToUpsert.slice(i, i + BATCH_SIZE);
 
@@ -125,24 +130,27 @@ export const upsertAttributesInBatches = async (
     const valueDates = batch.map((a) => (a.valueDate ? a.valueDate.toISOString() : null));
     const attributeKeyIds = batch.map((a) => a.attributeKeyId);
 
-    await tx.$executeRaw`
+    written += await tx.$executeRaw`
       INSERT INTO "ContactAttribute" (
         "id", "created_at", "updated_at", "contactId", "value", "valueNumber", "valueDate", "attributeKeyId"
       )
       SELECT
-        unnest(${ids}::text[]),
-        unnest(${createdAts}::text[])::timestamp,
-        unnest(${updatedAts}::text[])::timestamp,
-        unnest(${contactIds}::text[]),
-        unnest(${values}::text[]),
-        unnest(${valueNumbers}::text[])::double precision,
-        unnest(${valueDates}::text[])::timestamp,
-        unnest(${attributeKeyIds}::text[])
+        id, created_at::timestamp, updated_at::timestamp, contact_id, value,
+        value_number::double precision, value_date::timestamp, attribute_key_id
+      FROM unnest(
+        ${ids}::text[], ${createdAts}::text[], ${updatedAts}::text[], ${contactIds}::text[],
+        ${values}::text[], ${valueNumbers}::text[], ${valueDates}::text[], ${attributeKeyIds}::text[]
+      ) WITH ORDINALITY AS input(
+        id, created_at, updated_at, contact_id, value, value_number, value_date, attribute_key_id, position
+      )
+      ORDER BY position
       ON CONFLICT ("contactId", "attributeKeyId") DO UPDATE SET
         "value" = EXCLUDED."value",
         "valueNumber" = EXCLUDED."valueNumber",
         "valueDate" = EXCLUDED."valueDate",
         "updated_at" = EXCLUDED."updated_at"
+      ${conflictGuard}
     `;
   }
+  return written;
 };

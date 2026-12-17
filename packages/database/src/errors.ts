@@ -74,14 +74,36 @@ export const prismaErrorMetaIncludes = (
   return [needle, ...moreNeedles].every((each) => haystack.includes(each));
 };
 
-/** SQLSTATEs Postgres aborts a transaction with when it clashed with a concurrent one. */
-const CONFLICT_SQLSTATES = new Set(["40001", "40P01"]);
+/** The fields used to classify transient pg errors; the adapter's raw details can contain PII. */
+type TPostgresErrorCause = { kind?: unknown; originalCode?: unknown; originalMessage?: unknown };
 
-/** The `cause` a pg driver adapter error carries: its mapped kind and the original SQLSTATE. */
-const driverAdapterCauseOf = (error: unknown): { kind?: unknown; originalCode?: unknown } | null => {
-  if (!(error instanceof Error) || typeof error.cause !== "object" || error.cause === null) return null;
+const driverAdapterCauseOf = (error: unknown): TPostgresErrorCause | undefined => {
+  if (!(error instanceof Error) || typeof error.cause !== "object" || error.cause === null) return undefined;
   return error.cause;
 };
+
+/** A server-side timeout cancels the statement and aborts its transaction. */
+export const getPostgresTimeoutReason = (
+  error: unknown
+): "lock_timeout" | "statement_timeout" | undefined => {
+  // Prisma 7.10 places the same adapter cause inside P2010 (raw SQL) and P2039 (model operations).
+  const meta = isPrismaKnownRequestError(error)
+    ? (error.meta as { driverAdapterError?: { cause?: TPostgresErrorCause } } | undefined)
+    : undefined;
+  const cause = meta?.driverAdapterError?.cause ?? driverAdapterCauseOf(error);
+  if (cause?.originalCode === "55P03") return "lock_timeout";
+  if (
+    cause?.originalCode === "57014" &&
+    typeof cause.originalMessage === "string" &&
+    /statement timeout/i.test(cause.originalMessage)
+  ) {
+    return "statement_timeout";
+  }
+  return undefined;
+};
+
+/** SQLSTATEs Postgres aborts a transaction with when it clashed with a concurrent one. */
+const CONFLICT_SQLSTATES = new Set(["40001", "40P01"]);
 
 /**
  * True for a transaction the database aborted over a clash with a concurrent one, which is safe to

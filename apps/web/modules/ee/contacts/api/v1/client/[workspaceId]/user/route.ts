@@ -12,6 +12,7 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { NULL_BYTE_REASON, hasNullByte } from "@/lib/utils/postgres-text";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
+import { IdentifyAttributeWriteConflictError } from "@/modules/ee/contacts/lib/identify-attribute-writes";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { updateUser } from "./lib/update-user";
 
@@ -26,6 +27,10 @@ const handleError = (err: unknown, url: string): { response: Response; error?: u
 
   if (err instanceof ContactDirectoryMissingError) {
     return { response: responses.forbiddenResponse(err.message, true) };
+  }
+
+  if (err instanceof IdentifyAttributeWriteConflictError) {
+    return { response: responses.conflictResponse(err.message, undefined, true) };
   }
 
   logger.error({ error: err, url }, "Error in POST /api/v1/client/[workspaceId]/user");

@@ -1537,6 +1537,21 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "conflict",
+                  "details": {},
+                  "message": "Contact attributes changed before the identify update could be retried."
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Contact attributes changed while the identify write was being retried."
+          },
           "500": {
             "content": {
               "application/json": {
