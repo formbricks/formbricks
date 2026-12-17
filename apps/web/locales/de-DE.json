@@ -7108,7 +7108,7 @@
         "progress_failed": "Der Fortschritt konnte nicht geladen werden. Die Verarbeitung läuft möglicherweise noch.",
         "rebuild": "Entwurf neu erstellen",
         "records_progress": "{processed} von {total} Freitextdatensätzen verarbeitet",
-        "records_unfinished": "{count, plural, one {# Freitextdatensatz konnte nicht verarbeitet werden.} other {# Freitextdatensätze konnten nicht verarbeitet werden.}} Setze den Vorgang fort, um es erneut zu versuchen.",
+        "records_unfinished": "{count, plural, one {# Freitextdatensatz konnte nicht verarbeitet werden.} other {# Freitextdatensätze konnten nicht verarbeitet werden.}} {retry, select, resume {Setze den Vorgang fort, um es erneut zu versuchen.} other {Starte eine neue Aktualisierung, um es erneut zu versuchen.}}",
         "records_unfinished_unknown": "Einige Freitextdatensätze konnten nicht verarbeitet werden. Setze den Vorgang fort, um es erneut zu versuchen.",
         "refresh_dialog_body": "Bei der Aktualisierung werden alle {count} Freitext-Feedbackdatensätze in diesem Datensatz gelesen. Deine Themen und Änderungen bleiben erhalten. Wenn Feedback zu keinem vorhandenen Thema passt, werden neue Themen hinzugefügt.",
         "refresh_dialog_description": "Ordne dein Feedback in die aktuelle Taxonomie ein und ergänze fehlende Themen.",

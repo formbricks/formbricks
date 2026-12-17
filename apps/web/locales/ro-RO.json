@@ -7108,7 +7108,7 @@
         "progress_failed": "Progresul nu a putut fi încărcat. Este posibil ca procesarea să fie încă în desfășurare.",
         "rebuild": "Reconstruiește schița",
         "records_progress": "{processed} din {total} înregistrări cu text liber procesate",
-        "records_unfinished": "{count, plural, one {# înregistrare cu text liber nu a putut fi procesată.} few {# înregistrări cu text liber nu au putut fi procesate.} other {# de înregistrări cu text liber nu au putut fi procesate.}} Reia procesarea pentru a încerca din nou.",
+        "records_unfinished": "{count, plural, one {# înregistrare cu text liber nu a putut fi procesată.} few {# înregistrări cu text liber nu au putut fi procesate.} other {# de înregistrări cu text liber nu au putut fi procesate.}} {retry, select, resume {Reia procesarea pentru a încerca din nou.} other {Pornește o nouă actualizare pentru a încerca din nou.}}",
         "records_unfinished_unknown": "Unele înregistrări cu text liber nu au putut fi procesate. Reia procesarea pentru a încerca din nou.",
         "refresh_dialog_body": "Actualizarea citește toate cele {count} înregistrări de feedback cu text liber din acest set de date. Subiectele și modificările tale rămân neschimbate, iar subiecte noi sunt adăugate acolo unde feedbackul nu se încadrează într-un subiect existent.",
         "refresh_dialog_description": "Clasifică feedbackul în taxonomia actuală și adaugă subiecte acolo unde lipsesc.",
