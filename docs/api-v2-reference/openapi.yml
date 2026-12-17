@@ -4844,6 +4844,7 @@ components:
                               - jpeg
                               - jpg
                               - webp
+                              - gif
                               - pdf
                               - eml
                               - doc
