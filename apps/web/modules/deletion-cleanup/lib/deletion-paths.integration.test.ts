@@ -379,6 +379,44 @@ describe("survey reset (real Postgres)", () => {
     expect(queued.flatMap((row) => row.responseIds).sort()).toEqual([...allIds].sort());
   });
 
+  test("deletes a response whose createdAt moves behind the cursor between batches", async () => {
+    const { surveyId } = await setup(600);
+    // createMany gave every row the same createdAt, so the keyset picks by id: the lowest goes in the
+    // first batch, the highest in the second.
+    const ids = (
+      await prisma.response.findMany({ where: { surveyId }, orderBy: { id: "asc" }, select: { id: true } })
+    ).map(({ id }) => id);
+    const [firstPicked, lastPicked] = [ids[0], ids.at(-1)];
+    // Stands in for a concurrent update (the v2 management API can write createdAt) that commits between
+    // the first and second batch: once the first batch deletes its lowest row, the highest row moves
+    // behind the cursor before the second batch reads.
+    try {
+      await prisma.$executeRawUnsafe(`
+        CREATE OR REPLACE FUNCTION reset_test_move_behind_cursor() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          UPDATE "Response" SET "created_at" = '1900-01-01' WHERE "id" = '${lastPicked}';
+          RETURN OLD;
+        END $$
+      `);
+      await prisma.$executeRawUnsafe(`
+        CREATE OR REPLACE TRIGGER reset_test_move_behind_cursor AFTER DELETE ON "Response"
+        FOR EACH ROW WHEN (OLD."id" = '${firstPicked}') EXECUTE FUNCTION reset_test_move_behind_cursor()
+      `);
+      await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).resolves.toMatchObject({
+        deletedResponsesCount: 600,
+      });
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS reset_test_move_behind_cursor ON "Response"`);
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS reset_test_move_behind_cursor()`);
+    }
+    expect(await prisma.response.count({ where: { surveyId } })).toBe(0);
+    const queued = await prisma.deletionCleanup.findMany({
+      where: { kind: "hubResponses", surveyId },
+      select: { responseIds: true },
+    });
+    expect(queued.flatMap((row) => row.responseIds)).toContain(lastPicked);
+  });
+
   test("deletes every response even when a concurrent update moves one of its batch's createdAt forward", async () => {
     const { surveyId } = await setup(600);
     // The first row the keyset picks: createMany gave every row the same createdAt, so the lowest id.

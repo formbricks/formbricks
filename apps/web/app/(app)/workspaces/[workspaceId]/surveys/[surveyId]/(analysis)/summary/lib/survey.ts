@@ -39,6 +39,89 @@ type TResetSurvey = {
   questions: Parameters<typeof getSurveyUploadElementIds>[0]["questions"];
 };
 
+type TResetDeleted = { responseIds: string[]; fileUrls: string[] };
+
+/**
+ * Delete one keyset page of the survey's responses. `picked` is the page as ordered by the index, and the
+ * next cursor is its last row: not the `RETURNING` values, which a concurrent update of `created_at` can
+ * move ahead and so skip rows. A picked row a concurrent delete already took comes back with `deleted`
+ * false.
+ */
+const deleteResetPage = (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  cursor: TResetCursor | undefined
+) => {
+  const afterCursor = cursor
+    ? Prisma.sql`AND ("created_at", "id") > (${cursor.createdAt}::timestamp(3), ${cursor.id})`
+    : Prisma.empty;
+  return tx.$queryRaw<(TResetCursor & { data: unknown; deleted: boolean })[]>`
+    WITH picked AS MATERIALIZED (
+      SELECT "id", "created_at" FROM "Response"
+      WHERE "surveyId" = ${surveyId} ${afterCursor}
+      ORDER BY "created_at", "id"
+      LIMIT ${RESET_DELETE_BATCH_SIZE}
+    ),
+    deleted AS (
+      DELETE FROM "Response" r USING picked p WHERE r."id" = p."id" AND r."surveyId" = ${surveyId}
+      RETURNING r."id", r."data"
+    )
+    SELECT p."id", p."created_at"::text AS "createdAt", d."data", d."id" IS NOT NULL AS "deleted"
+    FROM picked p LEFT JOIN deleted d ON d."id" = p."id"
+    ORDER BY p."created_at", p."id"
+  `;
+};
+
+/**
+ * One keyset pass over the survey's responses from the beginning, adding the ids and file URLs of the rows
+ * it deleted to `into`.
+ */
+const deleteResetPass = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  uploadElementIds: ReturnType<typeof getSurveyUploadElementIds>,
+  into: TResetDeleted
+): Promise<void> => {
+  let cursor: TResetCursor | undefined;
+  for (;;) {
+    const page = await deleteResetPage(tx, surveyId, cursor);
+    const last = page.at(-1);
+    if (!last) return;
+    cursor = { createdAt: last.createdAt, id: last.id };
+    addResetDeleted(
+      page.filter(({ deleted }) => deleted),
+      surveyId,
+      uploadElementIds,
+      into
+    );
+  }
+};
+
+/**
+ * Delete whatever the keyset pass left: a response that landed behind its cursor. One statement, so it
+ * sees every row committed before it starts, and a row updated after that is still matched on its
+ * `surveyId` and deleted. Normally it deletes nothing, at the cost of one walk of the index.
+ */
+const deleteResetStragglers = (tx: Prisma.TransactionClient, surveyId: string) =>
+  tx.$queryRaw<{ id: string; data: unknown }[]>`
+    DELETE FROM "Response" WHERE "surveyId" = ${surveyId} RETURNING "id", "data"
+  `;
+
+const addResetDeleted = (
+  rows: { id: string; data: unknown }[],
+  surveyId: string,
+  uploadElementIds: ReturnType<typeof getSurveyUploadElementIds>,
+  into: TResetDeleted
+) => {
+  for (const { id, data } of rows) {
+    into.responseIds.push(id);
+    // One push per URL: spreading into one call throws past ~125k arguments, and forged answers can
+    // carry 10,000 URLs each.
+    for (const fileUrl of collectResponseFileUrls(data, uploadElementIds, surveyId))
+      into.fileUrls.push(fileUrl);
+  }
+};
+
 /**
  * Delete every response of the survey, then mark their email audit for erasure and queue their file and
  * Hub cleanup, all from the rows the `DELETE` statements themselves returned. The deleted, marked and
@@ -48,9 +131,11 @@ type TResetSurvey = {
  *
  * The responses go in batches, paged by a `(createdAt, id)` keyset on `@@index([surveyId, createdAt, id])`:
  * the rows earlier batches deleted stay in that index until the transaction commits, so re-reading from
- * the start would walk past all of them on every batch. It stops once the keyset picks nothing. Keyset
- * paging means a response that lands behind the cursor while the reset runs survives it untouched: one
- * committed with an earlier `createdAt`, or one whose `createdAt` an update moves back before it is picked.
+ * the start would walk past all of them on every batch. A response can still land behind the cursor while
+ * the reset runs: one committed with an earlier `createdAt`, or one whose `createdAt` a concurrent update
+ * (the v2 management API can write it) moves back before it is picked. So after the keyset pass, one
+ * unbatched `DELETE` by `surveyId` takes whatever is left, as the `deleteMany` it replaced did. Normally it
+ * deletes nothing and costs one walk of the index; a submission that lands after it survives the reset.
  *
  * The survey is held `FOR KEY SHARE` first. That conflicts with the `FOR UPDATE` a workspace,
  * organization or survey delete takes on its surveys before it marks the audit and cascades the
@@ -73,42 +158,10 @@ const deleteResetResponses = async (
   if (!survey) return { deleted: 0, drainNowIds: [] };
   const uploadElementIds = getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions });
 
-  const responseIds: string[] = [];
-  const fileUrls: string[] = [];
-  let cursor: TResetCursor | undefined;
-  for (;;) {
-    const afterCursor = cursor
-      ? Prisma.sql`AND ("created_at", "id") > (${cursor.createdAt}::timestamp(3), ${cursor.id})`
-      : Prisma.empty;
-    // `picked` is the keyset page as ordered by the index, and the cursor is its last row: not the
-    // `RETURNING` values, which a concurrent update of `created_at` can move ahead and so skip rows. A
-    // picked row a concurrent delete already took comes back with `deleted` false and is passed over.
-    const batch = await tx.$queryRaw<(TResetCursor & { data: unknown; deleted: boolean })[]>`
-      WITH picked AS MATERIALIZED (
-        SELECT "id", "created_at" FROM "Response"
-        WHERE "surveyId" = ${surveyId} ${afterCursor}
-        ORDER BY "created_at", "id"
-        LIMIT ${RESET_DELETE_BATCH_SIZE}
-      ),
-      deleted AS (
-        DELETE FROM "Response" r USING picked p WHERE r."id" = p."id"
-        RETURNING r."id", r."data"
-      )
-      SELECT p."id", p."created_at"::text AS "createdAt", d."data", d."id" IS NOT NULL AS "deleted"
-      FROM picked p LEFT JOIN deleted d ON d."id" = p."id"
-      ORDER BY p."created_at", p."id"
-    `;
-    const last = batch.at(-1);
-    if (!last) break;
-    cursor = { createdAt: last.createdAt, id: last.id };
-    for (const { id, data, deleted } of batch) {
-      if (!deleted) continue;
-      responseIds.push(id);
-      // One push per URL: spreading into one call throws past ~125k arguments, and forged answers can
-      // carry 10,000 URLs each.
-      for (const fileUrl of collectResponseFileUrls(data, uploadElementIds, surveyId)) fileUrls.push(fileUrl);
-    }
-  }
+  const deleted: TResetDeleted = { responseIds: [], fileUrls: [] };
+  await deleteResetPass(tx, surveyId, uploadElementIds, deleted);
+  addResetDeleted(await deleteResetStragglers(tx, surveyId), surveyId, uploadElementIds, deleted);
+  const { responseIds, fileUrls } = deleted;
   if (responseIds.length === 0) return { deleted: 0, drainNowIds: [] };
 
   await requestEmailAuditErasureRequired({ responseIds }, tx);

@@ -38,20 +38,25 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 const makeResetTx = ({
   survey = resetSurveyRow([fileUploadElement]),
   batches,
+  stragglers = [],
   tenants = ["dir-a", "dir-b"],
 }: {
   survey?: TResetSurveyRow | null;
-  /** What each batch picks, in order; once they run out, a batch picks nothing. */
+  /** What each keyset batch picks, in order; once they run out, a batch picks nothing. */
   batches: TDeletedRow[][];
+  /** What the final unbatched sweep deletes. */
+  stragglers?: TDeletedRow[];
   tenants?: string[];
 }) => {
-  const queryRaw = vi.fn().mockResolvedValueOnce(survey ? [survey] : []);
-  for (const batch of batches) {
-    queryRaw.mockResolvedValueOnce(
-      batch.map((row) => ({ createdAt: "2026-01-01 00:00:00", deleted: true, ...row }))
-    );
-  }
-  queryRaw.mockResolvedValue([]);
+  const queue = batches.map((batch) =>
+    batch.map((row) => ({ createdAt: "2026-01-01 00:00:00", deleted: true, ...row }))
+  );
+  const queryRaw = vi.fn(async (strings: TemplateStringsArray) => {
+    const text = strings.join("?");
+    if (text.includes("FOR KEY SHARE")) return survey ? [survey] : [];
+    if (text.includes("WITH picked")) return queue.shift() ?? [];
+    return stragglers.map(({ id, data }) => ({ id, data }));
+  });
   let nextId = 0;
   return {
     $queryRaw: queryRaw,
@@ -116,8 +121,9 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
     await expect(runReset(tx)).resolves.toEqual({ deletedResponsesCount: 501, deletedDisplaysCount: 2 });
 
     // KEY SHARE, not UPDATE: it waits for a workspace/organization/survey delete but never for a response
-    // insert. Then batched DELETEs whose rows are the whole cleanup set, until the keyset picks nothing.
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(4);
+    // insert. Then batched DELETEs until the keyset picks nothing, and one unbatched sweep by survey; the
+    // rows they return are the whole cleanup set.
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(5);
     expect(queryText(tx, 0)).toContain("FOR KEY SHARE OF s");
     expect(queryText(tx, 0)).not.toContain("FOR UPDATE");
     for (const call of [1, 2, 3]) {
@@ -129,6 +135,9 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
     expect(cursorValues(tx, 1)).toEqual([]);
     expect(cursorValues(tx, 2)).toEqual(["2026-01-01 00:00:49", "response-499"]);
     expect(cursorValues(tx, 3)).toEqual(["2026-01-01 00:01:00", "late-1"]);
+    expect(queryText(tx, 4)).toMatch(
+      /^\s*DELETE FROM "Response" WHERE "surveyId" = \? RETURNING "id", "data"\s*$/
+    );
 
     const deletedIds = [...firstBatch, ...secondBatch].map((row) => row.id);
     expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith({ responseIds: deletedIds }, tx);
@@ -159,7 +168,26 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
     const tx = makeResetTx({ batches: [deletedRows(2, "a"), deletedRows(1, "b")] });
 
     await expect(runReset(tx)).resolves.toMatchObject({ deletedResponsesCount: 3 });
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(5);
+  });
+
+  test("sweeps by survey after the keyset, deleting a response an update moved behind the cursor", async () => {
+    const moved = {
+      id: "moved",
+      data: { [fileUploadElement.id]: [scopedUrl(fileUploadElement.id, "m.png")] },
+    };
+    const tx = makeResetTx({ batches: [deletedRows(2, "a")], stragglers: [moved] });
+
+    await expect(runReset(tx)).resolves.toMatchObject({ deletedResponsesCount: 3 });
+
+    // Keyset page, its empty end, then the sweep.
     expect(tx.$queryRaw).toHaveBeenCalledTimes(4);
+    expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith(
+      { responseIds: ["a-0", "a-1", "moved"] },
+      tx
+    );
+    expect(queuedHubRows(tx).flatMap((row) => row.responseIds)).toEqual(["a-0", "a-1", "moved"]);
+    expect(queuedFileKeys(tx)).toEqual([scopedUrl(fileUploadElement.id, "m.png")]);
   });
 
   test("passes over a picked row a concurrent delete already took, and pages past it", async () => {
