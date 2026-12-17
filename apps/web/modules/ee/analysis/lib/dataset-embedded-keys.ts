@@ -19,10 +19,9 @@ import { getEmbeddedMemberName } from "./embedded-member-name";
 /**
  * A Feedback Dataset's embedded-data keys. Both reads below scan the whole dataset (seconds on
  * a large one), so each result is kept in Valkey and refreshed in the background once it is older than
- * `EMBEDDED_KEYS_STALE_MS`, under a lock across app instances: a request answers from what is cached and
- * never waits on a rescan. Only a dataset's very first scan is awaited, once per process however many
- * widgets ask at once, and a failed scan is remembered for `FAILED_SCAN_RETRY_MS` so requests do not
- * rescan a dataset Cube cannot answer for.
+ * `EMBEDDED_KEYS_STALE_MS`, under a lock across app instances: readers use the cached scan unless chart validation
+ * needs to check a missing member before refusing it. Concurrent requests share a scan in this process.
+ * Failed first scans are remembered for `FAILED_SCAN_RETRY_MS` so requests do not keep retrying.
  *
  * Cube compiles one model per dataset and key set, and keeps a bounded number of them, so the key set
  * changes as rarely as it can: a refresh keeps the previous top keys until a material share of new keys
@@ -142,16 +141,21 @@ const runOnce = <T>(key: string, scan: () => Promise<T>): Promise<T> => {
   return started;
 };
 
-/** Runs `scan` unless another instance already is; never throws, never awaited by a reader. */
-const refreshInBackground = (lock: string, datasetId: string, scan: () => Promise<unknown>): void => {
-  void (async () => {
-    const acquired = await cache.tryLock(lock, "1", EMBEDDED_KEYS_REFRESH_LOCK_MS);
-    if (!(acquired.ok && acquired.data)) return;
-    await scan();
-  })().catch((error: unknown) => {
-    logger.warn({ ...loggableError(error), datasetId }, "Embedded-key refresh failed; kept the old keys");
+/** Concurrent readers share a refresh. The lock also throttles misses across instances. */
+const refreshUnderLock = <T>(
+  lock: string,
+  datasetId: string,
+  scan: () => Promise<T>
+): Promise<T | undefined> =>
+  runOnce(lock, async () => {
+    try {
+      const acquired = await cache.tryLock(lock, "1", EMBEDDED_KEYS_REFRESH_LOCK_MS);
+      if (acquired.ok && acquired.data) return await scan();
+    } catch (error) {
+      logger.warn({ ...loggableError(error), datasetId }, "Embedded-key refresh failed; kept the old keys");
+    }
+    return undefined;
   });
-};
 
 /**
  * The top keys a refresh stores, from the previous set and the fresh ranking. The previous set is kept,
@@ -197,7 +201,7 @@ const readEmbeddedKeyCatalog = async (scope: TEmbeddedKeysScope): Promise<TEmbed
     const { refreshedAt } = cached.data;
     if (Date.now() - refreshedAt > EMBEDDED_KEYS_STALE_MS) {
       const previous = cached.data.keys;
-      refreshInBackground(keysLockKey(scope.datasetId), scope.datasetId, () =>
+      void refreshUnderLock(keysLockKey(scope.datasetId), scope.datasetId, () =>
         discoverAndStore(scope, previous)
       );
     }
@@ -232,13 +236,13 @@ const scanAndStoreMembers = (scope: TEmbeddedKeysScope): Promise<TCachedKeyResol
   });
 
 /**
- * Every key of the dataset by member, from the cached scan, with when it was taken. A member the scan
- * does not know is looked for again in the background once the scan is stale; this request answers
- * without it. `undefined` when there is no scan to read (Valkey down, or the first scan failed).
+ * Chart validation waits for a missing member before returning 422, even on a recent scan.
+ * Other readers refresh stale misses in the background. Keep the old map if a refresh fails.
  */
 const loadKeyMembers = async (
   scope: TEmbeddedKeysScope,
-  wanted: readonly string[]
+  wanted: readonly string[],
+  refreshOnMiss = false
 ): Promise<TCachedKeyResolution | undefined> => {
   const cached = await cache.get<unknown>(membersCacheKey(scope.datasetId));
   // Without Valkey every request would rescan, so nothing past the top keys resolves, as no key does then.
@@ -246,10 +250,12 @@ const loadKeyMembers = async (
   if (isCachedKeyResolution(cached.data)) {
     const { members, scannedAt } = cached.data;
     const missing = wanted.some((member) => members[member] === undefined);
-    if (missing && Date.now() - scannedAt > EMBEDDED_KEYS_STALE_MS) {
-      refreshInBackground(membersLockKey(scope.datasetId), scope.datasetId, () => scanAndStoreMembers(scope));
-    }
-    return cached.data;
+    if (!missing || (!refreshOnMiss && Date.now() - scannedAt <= EMBEDDED_KEYS_STALE_MS)) return cached.data;
+
+    const refresh = refreshUnderLock(membersLockKey(scope.datasetId), scope.datasetId, () =>
+      scanAndStoreMembers(scope)
+    );
+    return refreshOnMiss ? ((await refresh) ?? cached.data) : cached.data;
   }
 
   try {
@@ -268,7 +274,8 @@ const loadKeyMembers = async (
  */
 export const resolveEmbeddedMemberKeys = async (
   scope: TEmbeddedKeysScope,
-  memberNames: readonly string[]
+  memberNames: readonly string[],
+  { refreshOnMiss = false } = {}
 ): Promise<Map<string, string>> => {
   const resolved = new Map<string, string>();
   if (memberNames.length === 0) return resolved;
@@ -281,7 +288,7 @@ export const resolveEmbeddedMemberKeys = async (
   if (resolved.size === wanted.size) return resolved;
 
   const outside = [...wanted].filter((member) => !resolved.has(member));
-  const members = (await loadKeyMembers(scope, outside))?.members;
+  const members = (await loadKeyMembers(scope, outside, refreshOnMiss))?.members;
   for (const member of outside) {
     const key = members?.[member];
     if (key !== undefined) resolved.set(member, key);
