@@ -1,6 +1,6 @@
 "use client";
 
-import { UseFormReturn } from "react-hook-form";
+import { UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { TActionClassInput } from "@formbricks/types/action-classes";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
@@ -15,6 +15,10 @@ interface InnerHtmlSelectorProps {
 export const InnerHtmlSelector = ({ form, disabled }: InnerHtmlSelectorProps) => {
   const { control } = form;
   const { t } = useTranslation();
+  // useWatch, not field.value: a Controller's value falls back to the initial selector once it is set
+  // to undefined, so an existing selector could never be switched off. Not watch() either: the React
+  // Compiler caches a watch() call on a form passed in as a prop.
+  const innerHtml = useWatch({ control, name: "noCodeConfig.elementSelector.innerHtml" });
   return (
     <FormField
       control={control}
@@ -25,7 +29,7 @@ export const InnerHtmlSelector = ({ form, disabled }: InnerHtmlSelectorProps) =>
             <AdvancedOptionToggle
               disabled={disabled}
               htmlId="InnerText"
-              isChecked={field.value !== undefined}
+              isChecked={innerHtml !== undefined}
               onToggle={(checked) => {
                 field.onChange(checked ? "" : undefined);
               }}

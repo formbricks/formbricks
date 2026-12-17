@@ -76,8 +76,8 @@ Notes:
   separately for the `next` tier, where `incompatible-library` is `off`: the compiler skips a component that
   calls `useReactTable`, or `watch` from its own `useForm`, and those sites are used on purpose. It caches
   every other read of those objects: `getValues()` during render, and `form.watch()` or `table.get*()` in a
-  child that receives them. Read form values there with `useWatch` (or `field.value` inside a `FormField`),
-  and start a table child with the `"use no memo"` directive.
+  child that receives them. Read form values there with `useWatch`, and start a table child with the
+  `"use no memo"` directive.
 - `sonar-parity.mjs` mirrors the SonarCloud rules that surfaced issues on PRs after local lint passed
   (`sonarjs/cognitive-complexity` at 15, `regex-complexity` at 20, `max-switch-cases` at 30, `no-nested-functions`,
   `no-nested-conditional`, `no-nested-template-literals`, `prefer-string-raw`, `prefer-optional-chain`,
