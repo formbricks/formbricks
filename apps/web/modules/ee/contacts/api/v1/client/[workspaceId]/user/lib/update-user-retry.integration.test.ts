@@ -110,6 +110,8 @@ describe("identify validates the contact and key definitions under lock", () => 
       ],
     });
     const { state } = await updateUser(workspaceId, USER_ID, "desktop", { alpha: "old", omega: "old" });
+    const contactId = state.data?.contactId;
+    if (!contactId) throw new Error("Identify did not return a contact ID");
     const locked = Promise.withResolvers<number>();
     const rename = Promise.withResolvers<void>();
     const bulk = prisma.$transaction(async (tx) => {
@@ -147,7 +149,7 @@ describe("identify validates the contact and key definitions under lock", () => 
     expect(warn).not.toHaveBeenCalledWith(expect.anything(), "Retrying identify attribute transaction");
     expect(
       await prisma.contactAttribute.findMany({
-        where: { contactId: state.data?.contactId, attributeKey: { key: { in: ["alpha", "omega"] } } },
+        where: { contactId, attributeKey: { key: { in: ["alpha", "omega"] } } },
         select: { value: true },
       })
     ).toEqual([{ value: "new" }, { value: "new" }]);
