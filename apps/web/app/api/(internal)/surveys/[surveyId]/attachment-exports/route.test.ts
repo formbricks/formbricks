@@ -11,7 +11,9 @@ const mocks = vi.hoisted(() => ({
   releaseWork: vi.fn(),
   getOrganization: vi.fn(),
   collect: vi.fn(),
-  checkRateLimit: vi.fn(),
+  chargeBudget: vi.fn(),
+  settleRateLimit: vi.fn(),
+  getActive: vi.fn(),
   create: vi.fn(),
   dispatch: vi.fn(),
   failUndispatched: vi.fn(),
@@ -23,7 +25,11 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
-vi.mock("@/modules/core/rate-limit/rate-limit", () => ({ checkRateLimit: mocks.checkRateLimit }));
+vi.mock("@/modules/core/rate-limit/rate-limit", () => ({
+  checkRateLimit: mocks.chargeBudget,
+  reserveRateLimit: mocks.chargeBudget,
+  settleRateLimit: mocks.settleRateLimit,
+}));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: mocks.queueAuditEvent }));
 vi.mock("@formbricks/logger", () => ({
   logger: {
@@ -50,6 +56,7 @@ vi.mock("@/modules/storage/lib/collect-response-attachments", () => ({
   collectResponseAttachments: mocks.collect,
 }));
 vi.mock("@/modules/storage/attachment-export/service", () => ({
+  getActiveAttachmentExport: mocks.getActive,
   createAttachmentExport: mocks.create,
   dispatchAttachmentExport: mocks.dispatch,
   failUndispatchedAttachmentExport: mocks.failUndispatched,
@@ -59,6 +66,7 @@ vi.mock("@/modules/storage/attachment-export/service", () => ({
 const SURVEY_ID = "cm8cmpnjj000108jfdr9srv01";
 const WORKSPACE_ID = "cm8cmpnjj000108jfdr9wks01";
 const USER_ID = "cm8cmpnjj000108jfdr9usr01";
+const reservation = { key: "export-window", requested: 1 };
 const survey = { id: SURVEY_ID, workspaceId: WORKSPACE_ID };
 const row = {
   id: "cm8cmpnjj000108jfdr9exp01",
@@ -94,7 +102,8 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
     mocks.releaseWork.mockResolvedValue(true);
     mocks.getOrganization.mockResolvedValue({ displayTimeZone: "Asia/Riyadh" });
     mocks.collect.mockResolvedValue({ entries: [], fileCount: 12, responseCount: 4, exceedsMaxFiles: false });
-    mocks.checkRateLimit.mockResolvedValue({ ok: true, data: { allowed: true } });
+    mocks.chargeBudget.mockResolvedValue({ ok: true, data: { allowed: true, reservation } });
+    mocks.getActive.mockResolvedValue(null);
     mocks.create.mockResolvedValue({ row, created: true });
     mocks.dispatch.mockResolvedValue(undefined);
     mocks.queueAuditEvent.mockResolvedValue(undefined);
@@ -111,7 +120,7 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
     expect(mocks.collect).toHaveBeenCalledWith(
       expect.objectContaining({ survey, filterCriteria, timeZone: "Asia/Riyadh" })
     );
-    expect(mocks.checkRateLimit).toHaveBeenCalledWith(rateLimitConfigs.storage.attachmentsExport, USER_ID);
+    expect(mocks.chargeBudget).toHaveBeenCalledWith(rateLimitConfigs.storage.attachmentsExport, USER_ID);
     expect(mocks.create).toHaveBeenCalledWith({
       surveyId: SURVEY_ID,
       workspaceId: WORKSPACE_ID,
@@ -121,6 +130,7 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
       fileCount: 12,
       responseCount: 4,
     });
+    expect(mocks.settleRateLimit).toHaveBeenCalledWith(reservation, 1);
     expect(mocks.dispatch).toHaveBeenCalledWith(row);
   });
 
@@ -132,12 +142,13 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
     expect(mocks.dispatch).not.toHaveBeenCalled();
   });
 
-  test("returns the export already in flight instead of starting another", async () => {
+  test("returns the winning export and releases the reservation after a concurrent insert", async () => {
     mocks.create.mockResolvedValue({ row: { ...row, status: "running" }, created: false });
 
     const response = await post();
 
     expect(response.status).toBe(200);
+    expect(mocks.settleRateLimit).toHaveBeenCalledWith(reservation, 0);
     expect(mocks.dispatch).not.toHaveBeenCalled();
   });
 
@@ -249,7 +260,7 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
 
     expect(response.status).toBe(422);
     expect((await response.json()).code).toBe("attachment_export_too_large");
-    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.chargeBudget).not.toHaveBeenCalled();
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
@@ -262,14 +273,69 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
     expect((await response.json()).code).toBe("attachment_export_empty");
   });
 
+  test("returns the active export without charging an exhausted budget for the same filter", async () => {
+    const filterCriteria = { finished: true };
+    mocks.getActive.mockResolvedValue({ ...row, filterCriteria });
+    mocks.chargeBudget.mockResolvedValue({ ok: true, data: { allowed: false, retryAfter: 120 } });
+
+    const response = await post({ filterCriteria });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { id: row.id, status: "queued" } });
+    expect(mocks.getActive).toHaveBeenCalledWith({
+      surveyId: SURVEY_ID,
+      workspaceId: WORKSPACE_ID,
+      requestedById: USER_ID,
+    });
+    expect(mocks.chargeBudget).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+  });
+
+  test("reports a different filter on an active export without spending the budget", async () => {
+    mocks.getActive.mockResolvedValue({ ...row, status: "running", filterCriteria: { finished: true } });
+    mocks.chargeBudget.mockResolvedValue({ ok: true, data: { allowed: false, retryAfter: 120 } });
+
+    const response = await post();
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("attachment_export_filter_conflict");
+    expect(mocks.chargeBudget).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  test("returns a concurrent export that took the last quota unit after the initial lookup", async () => {
+    mocks.chargeBudget.mockImplementationOnce(() => {
+      mocks.getActive.mockResolvedValue(row);
+      return Promise.resolve({ ok: true, data: { allowed: false, retryAfter: 120 } });
+    });
+
+    const response = await post();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { id: row.id, status: "queued" } });
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+  });
+
   test("answers 429 once the user's export budget is spent", async () => {
-    mocks.checkRateLimit.mockResolvedValue({ ok: true, data: { allowed: false, retryAfter: 120 } });
+    mocks.chargeBudget.mockResolvedValue({ ok: true, data: { allowed: false, retryAfter: 120 } });
 
     const response = await post();
 
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("120");
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  test("releases the reservation if the insert fails", async () => {
+    mocks.create.mockRejectedValue(new Error("Insert failed"));
+
+    const response = await post();
+
+    expect(response.status).toBe(500);
+    expect(mocks.settleRateLimit).toHaveBeenCalledWith(reservation, 0);
+    expect(mocks.dispatch).not.toHaveBeenCalled();
   });
 
   test("fails the export and answers 503 when it cannot be enqueued", async () => {

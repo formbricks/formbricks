@@ -1,6 +1,9 @@
 // @vitest-environment node
+import { createInstance } from "i18next";
 import { expect, test, vi } from "vitest";
+import enUS from "@/locales/en-US.json";
 import {
+  getKnowledgeGraphImportErrorMessage,
   knowledgeGraphContentFileName,
   readKnowledgeGraphContentFile,
   serializeKnowledgeGraphContentFile,
@@ -72,6 +75,19 @@ test.each([
     message: "invalid_content",
   });
 });
+
+test.each([
+  { code: "invalid_content", explanation: "Knowledge Graph export" },
+  { code: "file_limit", explanation: "too large" },
+] as const)(
+  "explains $code in English when a Knowledge Graph import fails",
+  async ({ code, explanation }) => {
+    const i18n = createInstance();
+    await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
+
+    expect(getKnowledgeGraphImportErrorMessage(code, i18n.t)).toContain(explanation);
+  }
+);
 
 test("names the export after the graph, as plain ASCII, and falls back to a generic name", () => {
   expect(knowledgeGraphContentFileName("Retail stores")).toBe(
