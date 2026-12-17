@@ -1,11 +1,11 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { PATCH } from "@/app/api/v3/tags/[tagId]/route";
+import { PATCH } from "@/app/api/internal/tags/[tagId]/route";
 import { callRoute, seedOwner, signIn } from "@/integration/api-routes";
 import { resetDb } from "@/integration/reset-db";
 
 /**
- * `PATCH /api/v3/tags/{tagId}` resolves the workspace from the tag, so holding a valid tag id from another
+ * `PATCH /api/internal/tags/{tagId}` resolves the workspace from the tag, so holding a valid tag id from another
  * tenant is not enough to rename it. Run against the real SpiceDB, where `operations.test.ts` mocks the
  * access check. Moved from `playwright/settings-tags.spec.ts` (ENG-7518).
  */
@@ -23,7 +23,7 @@ test("a signed-in user cannot rename another workspace's tag, and gets 403 rathe
 
   const response = await callRoute(PATCH, {
     method: "PATCH",
-    path: `/api/v3/tags/${foreignTag.id}`,
+    path: `/api/internal/tags/${foreignTag.id}`,
     params: { tagId: foreignTag.id },
     cookie: await signIn(outsider),
     body: { name: "Hijacked" },
@@ -40,7 +40,7 @@ test("the tag's own owner can rename it through the same request", async () => {
 
   const response = await callRoute(PATCH, {
     method: "PATCH",
-    path: `/api/v3/tags/${tag.id}`,
+    path: `/api/internal/tags/${tag.id}`,
     params: { tagId: tag.id },
     cookie: await signIn(owner),
     body: { name: "Renamed" },

@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
+import {
+  listTagsOperation,
+  mergeTagsOperation,
+  renameTagOperation,
+} from "@/app/api/internal/tags/lib/operations";
 import { successResponse } from "@/app/api/v3/lib/response";
-import { listV3Tags, mergeV3Tags, renameV3Tag } from "@/app/api/v3/tags/lib/operations";
 import { ZMcpTagListOutput } from "./tag-output-schemas";
 import { ZMcpMergeTagsInput, ZMcpUpdateTagInput } from "./tag-schemas";
 import { registerTagTools } from "./tags";
@@ -11,11 +15,11 @@ import { elicitingOAuthContext } from "./test-utils";
 vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
 vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
 
-vi.mock("@/app/api/v3/tags/lib/operations", () => ({
-  listV3Tags: vi.fn(),
-  renameV3Tag: vi.fn(),
-  mergeV3Tags: vi.fn(),
-  deleteV3Tag: vi.fn(),
+vi.mock("@/app/api/internal/tags/lib/operations", () => ({
+  listTagsOperation: vi.fn(),
+  renameTagOperation: vi.fn(),
+  mergeTagsOperation: vi.fn(),
+  deleteTagOperation: vi.fn(),
 }));
 vi.mock("@/app/api/v3/lib/audit", () => ({
   buildV3AuditLog: vi.fn(() => ({})),
@@ -98,11 +102,13 @@ const call = async (
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(listV3Tags).mockResolvedValue(successResponse([TAG], { requestId: "req" }));
-  vi.mocked(renameV3Tag).mockResolvedValue(
+  vi.mocked(listTagsOperation).mockResolvedValue(successResponse([TAG], { requestId: "req" }));
+  vi.mocked(renameTagOperation).mockResolvedValue(
     successResponse({ ...TAG, name: "churned" }, { requestId: "req" })
   );
-  vi.mocked(mergeV3Tags).mockResolvedValue(successResponse({ id: OTHER_TAG_ID }, { requestId: "req" }));
+  vi.mocked(mergeTagsOperation).mockResolvedValue(
+    successResponse({ id: OTHER_TAG_ID }, { requestId: "req" })
+  );
 });
 
 describe("the registered surface", () => {
@@ -151,8 +157,8 @@ describe("the permission gate", () => {
       expect((await call(name, input, readOnly)).isError, `${name} answered a read-only token`).toBe(true);
     }
 
-    expect(renameV3Tag).not.toHaveBeenCalled();
-    expect(mergeV3Tags).not.toHaveBeenCalled();
+    expect(renameTagOperation).not.toHaveBeenCalled();
+    expect(mergeTagsOperation).not.toHaveBeenCalled();
   });
 
   test("a surveys-scoped token reaches no tag tool", async () => {
@@ -162,11 +168,11 @@ describe("the permission gate", () => {
       const result = await call(name, { workspaceId: WORKSPACE_ID, tagId: TAG_ID }, surveysOnly);
       expect(result.isError, `${name} answered a surveys-scoped token`).toBe(true);
     }
-    expect(listV3Tags).not.toHaveBeenCalled();
+    expect(listTagsOperation).not.toHaveBeenCalled();
   });
 
   /**
-   * `/api/v3/tags` is session-only: tags were managed by signed-in users through server actions, and an
+   * `/api/internal/tags` is session-only: tags were managed by signed-in users through server actions, and an
    * API key never could. The MCP tools keep that line, so an API key gets no tag access here either.
    */
   test("an API key reaches no tag operation", async () => {
@@ -180,9 +186,9 @@ describe("the permission gate", () => {
       expect(JSON.stringify(result.structuredContent)).toContain("403");
     }
 
-    expect(listV3Tags).not.toHaveBeenCalled();
-    expect(renameV3Tag).not.toHaveBeenCalled();
-    expect(mergeV3Tags).not.toHaveBeenCalled();
+    expect(listTagsOperation).not.toHaveBeenCalled();
+    expect(renameTagOperation).not.toHaveBeenCalled();
+    expect(mergeTagsOperation).not.toHaveBeenCalled();
   });
 });
 
@@ -190,7 +196,7 @@ describe("the tools reach the operations", () => {
   test("list_tags passes the workspace and returns the tags with their counts", async () => {
     const result = await call("list_tags", { workspaceId: WORKSPACE_ID });
 
-    expect(listV3Tags).toHaveBeenCalledWith(
+    expect(listTagsOperation).toHaveBeenCalledWith(
       expect.objectContaining({ workspaceId: WORKSPACE_ID, requestId: "req_tool", instance: "/api/mcp" })
     );
     expect(result.structuredContent).toMatchObject({ data: [TAG] });
@@ -200,7 +206,7 @@ describe("the tools reach the operations", () => {
   test("update_tag renames by tag id", async () => {
     await call("update_tag", { tagId: TAG_ID, name: "churned" });
 
-    expect(renameV3Tag).toHaveBeenCalledWith(
+    expect(renameTagOperation).toHaveBeenCalledWith(
       expect.objectContaining({ tagId: TAG_ID, name: "churned", instance: "/api/mcp" })
     );
   });
@@ -220,7 +226,7 @@ describe("the tools reach the operations", () => {
       const result = await tool.handler(input, elicitingOAuthContext(authInfo));
       expect(result.resultType).toBe("input_required");
     }
-    expect(mergeV3Tags).not.toHaveBeenCalled();
+    expect(mergeTagsOperation).not.toHaveBeenCalled();
   });
 
   // The refusal names the merge, not a deletion, so the model tells the user what did not happen.
@@ -256,7 +262,7 @@ describe("the tools reach the operations", () => {
 
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.structuredContent)).toContain(reason);
-    expect(mergeV3Tags).not.toHaveBeenCalled();
+    expect(mergeTagsOperation).not.toHaveBeenCalled();
   });
 
   test("merge_tags refuses an API key with a 403 before asking to confirm", async () => {
@@ -264,13 +270,13 @@ describe("the tools reach the operations", () => {
 
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.structuredContent)).toContain("403");
-    expect(mergeV3Tags).not.toHaveBeenCalled();
+    expect(mergeTagsOperation).not.toHaveBeenCalled();
   });
 
   test("merge_tags moves the source tag onto the target", async () => {
     await call("merge_tags", { tagId: TAG_ID, newTagId: OTHER_TAG_ID, confirm: true });
 
-    expect(mergeV3Tags).toHaveBeenCalledWith(
+    expect(mergeTagsOperation).toHaveBeenCalledWith(
       expect.objectContaining({ tagId: TAG_ID, newTagId: OTHER_TAG_ID, instance: "/api/mcp" })
     );
   });

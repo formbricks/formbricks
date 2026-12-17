@@ -18,7 +18,11 @@ import {
   getWorkflowStepInterruptedError,
 } from "./run-errors";
 import { WORKFLOW_HTTP_REQUEST_STUCK_SENDING_MAX_AGE_MS, WORKFLOW_RUN_DEADLINE_GRACE_MS } from "./run-limits";
-import { recordWorkflowRunInterruptedFailure, recordWorkflowRunTimeLimitFailure } from "./run-metrics";
+import {
+  recordWorkflowRunFinished,
+  recordWorkflowRunInterruptedFailure,
+  recordWorkflowRunTimeLimitFailure,
+} from "./run-metrics";
 
 interface ReconcileStuckRunningWorkflowRunsInput {
   /** Injected clock for deterministic staleness-threshold tests; defaults to wall-clock. */
@@ -80,7 +84,7 @@ export const reconcileStuckRunningWorkflowRuns = async ({
       workspaceId: true,
       startedAt: true,
       updatedAt: true,
-      // Only for the failure analytics below; the recovery itself needs neither.
+      // Only for the failure analytics and metrics below; the recovery itself needs neither.
       triggerType: true,
       attempt: true,
       logs: { where: { status: "running" }, select: { id: true, stepType: true, output: true } },
@@ -134,6 +138,14 @@ export const reconcileStuckRunningWorkflowRuns = async ({
       stepsSkipped += skipped;
       if (interrupted) recordWorkflowRunInterruptedFailure();
       else recordWorkflowRunTimeLimitFailure("repair");
+      // The scan reads only real runs.
+      recordWorkflowRunFinished({
+        status: "failed",
+        triggerType: run.triggerType,
+        isDryRun: false,
+        startedAt: run.startedAt,
+        finishedAt: now,
+      });
 
       // This reconciler is one of the writers of a terminal `failed`, so it reports the failure like the
       // runner does (ENG-2851).
@@ -261,7 +273,8 @@ export const failInterruptedTestRuns = async ({
     },
     orderBy: { createdAt: "asc" },
     take: WORKFLOW_RUN_RECONCILE_BATCH_SIZE,
-    select: { id: true, workspaceId: true },
+    // `triggerType` and `startedAt` only for the run metrics below.
+    select: { id: true, workspaceId: true, triggerType: true, startedAt: true },
   });
   if (interrupted.length === 0) return { scanned: 0, failed: 0 };
 
@@ -270,7 +283,7 @@ export const failInterruptedTestRuns = async ({
     // One transaction per run, so a run is never left failed with a step still running, and a run that
     // can't be written (a lock, a timeout) rolls back alone and stays eligible for the next sweep.
     try {
-      failed += await prisma.$transaction(async (tx) => {
+      const count = await prisma.$transaction(async (tx) => {
         const result = await tx.workflowRun.updateMany({
           where: {
             id: run.id,
@@ -288,6 +301,17 @@ export const failInterruptedTestRuns = async ({
         });
         return result.count;
       });
+      failed += count;
+      // Counted once the transaction that failed it has committed, as a Test run.
+      if (count > 0) {
+        recordWorkflowRunFinished({
+          status: "failed",
+          triggerType: run.triggerType,
+          isDryRun: true,
+          startedAt: run.startedAt,
+          finishedAt: now,
+        });
+      }
     } catch (error) {
       logger.error(
         { ...logContext, err: error, workflowRunId: run.id, workspaceId: run.workspaceId },

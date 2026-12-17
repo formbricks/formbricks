@@ -13,7 +13,10 @@ import {
 } from "@formbricks/types/integration";
 import { decryptIntegrationConfig, encryptIntegrationConfig } from "@/lib/integration/credentials";
 import { withStoredIntegrationKey } from "@/lib/integration/redact-credentials";
-import { assertNewlyAttachedSurveysWorkspaceVisible } from "@/lib/survey/visibility/outbound";
+import {
+  assertNewlyAttachedSurveysWorkspaceVisible,
+  findSurveyIdsOutsideWorkspace,
+} from "@/lib/survey/visibility/outbound";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { ITEMS_PER_PAGE } from "../constants";
 import { validateInputs } from "../utils/validate";
@@ -94,12 +97,7 @@ const assertNewlyMappedSurveysInWorkspace = async (
   const added = [...new Set(getIntegrationSurveyIds(integrationData.config))].filter((id) => !stored.has(id));
   if (added.length === 0) return;
 
-  const found = await client.survey.findMany({
-    where: { id: { in: added }, workspaceId },
-    select: { id: true },
-  });
-  const foundIds = new Set(found.map(({ id }) => id));
-  const missing = added.find((id) => !foundIds.has(id));
+  const [missing] = await findSurveyIdsOutsideWorkspace(added, workspaceId, client);
   if (missing) throw new ResourceNotFoundError("Survey", missing);
 };
 
