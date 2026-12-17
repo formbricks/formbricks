@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import {
@@ -36,25 +36,23 @@ describe("authenticateMcpRequest", () => {
 
     const result = await authenticateMcpRequest(createRequest());
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(401);
-      // The challenge must advertise every resource scope so clients request them at consent and can
-      // reach the write tools (advertising only read is why write was unreachable — ENG-1055 QA),
-      // plus offline_access so a client that registers from this string can still be granted a
-      // refresh token (ENG-2175). Asserted against the real constant, not a literal.
-      expect(result.response.headers.get("WWW-Authenticate")).toContain(`scope="${MCP_CHALLENGE_SCOPE}"`);
-      expect(MCP_CHALLENGE_SCOPE).toContain("offline_access");
-      // Exactly one challenge, this one. `problemUnauthorized` contributes none of its own — the plain
-      // bearer challenge is attached by the v3 wrapper only for auth modes that accept a bearer API key
-      // — so this pins that MCP's richer challenge stands alone. Were a second ever to join it, a client
-      // reading two comma-joined challenges would discover no `resource_metadata`.
-      expect(result.response.headers.get("WWW-Authenticate")).not.toContain('realm="formbricks"');
-      expect(await result.response.json()).toMatchObject({
-        code: "not_authenticated",
-        detail: "API key or OAuth access token required",
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
+    // The challenge must advertise every resource scope so clients request them at consent and can
+    // reach the write tools (advertising only read is why write was unreachable — ENG-1055 QA),
+    // plus offline_access so a client that registers from this string can still be granted a
+    // refresh token (ENG-2175). Asserted against the real constant, not a literal.
+    expect(result.response.headers.get("WWW-Authenticate")).toContain(`scope="${MCP_CHALLENGE_SCOPE}"`);
+    expect(MCP_CHALLENGE_SCOPE).toContain("offline_access");
+    // Exactly one challenge, this one. `problemUnauthorized` contributes none of its own — the plain
+    // bearer challenge is attached by the v3 wrapper only for auth modes that accept a bearer API key
+    // — so this pins that MCP's richer challenge stands alone. Were a second ever to join it, a client
+    // reading two comma-joined challenges would discover no `resource_metadata`.
+    expect(result.response.headers.get("WWW-Authenticate")).not.toContain('realm="formbricks"');
+    expect(await result.response.json()).toMatchObject({
+      code: "not_authenticated",
+      detail: "API key or OAuth access token required",
+    });
   });
 
   test("returns 429 when missing credentials exceed the unauthenticated MCP rate limit", async () => {
@@ -62,24 +60,20 @@ describe("authenticateMcpRequest", () => {
 
     const result = await authenticateMcpRequest(createRequest());
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(429);
-      expect(result.response.headers.get("Retry-After")).toBe("45");
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(429);
+    expect(result.response.headers.get("Retry-After")).toBe("45");
     expect(applyRateLimit).not.toHaveBeenCalled();
   });
 
   test("rejects API keys in query parameters", async () => {
     const result = await authenticateMcpRequest(createRequest("http://localhost/api/mcp?apiKey=secret"));
 
-    expect(result.ok).toBe(false);
+    assert.isFalse(result.ok);
     expect(authenticateApiKeyFromHeaders).not.toHaveBeenCalled();
-    if (!result.ok) {
-      expect(result.response.status).toBe(400);
-      const body = await result.response.json();
-      expect(body.invalid_params[0].name).toBe("query");
-    }
+    expect(result.response.status).toBe(400);
+    const body = await result.response.json();
+    expect(body.invalid_params[0].name).toBe("query");
   });
 
   test("rejects query credential parameters case-insensitively", async () => {
@@ -87,11 +81,9 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp?Authorization=Bearer%20secret")
     );
 
-    expect(result.ok).toBe(false);
+    assert.isFalse(result.ok);
     expect(authenticateApiKeyFromHeaders).not.toHaveBeenCalled();
-    if (!result.ok) {
-      expect(result.response.status).toBe(400);
-    }
+    expect(result.response.status).toBe(400);
   });
 
   test("rejects cross-origin browser requests", async () => {
@@ -102,11 +94,9 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
+    assert.isFalse(result.ok);
     expect(authenticateApiKeyFromHeaders).not.toHaveBeenCalled();
-    if (!result.ok) {
-      expect(result.response.status).toBe(403);
-    }
+    expect(result.response.status).toBe(403);
   });
 
   test("does not trust forwarded host headers for origin validation", async () => {
@@ -118,11 +108,9 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
+    assert.isFalse(result.ok);
     expect(authenticateApiKeyFromHeaders).not.toHaveBeenCalled();
-    if (!result.ok) {
-      expect(result.response.status).toBe(403);
-    }
+    expect(result.response.status).toBe(403);
   });
 
   test("allows the configured public origin", async () => {
@@ -148,39 +136,37 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.requestId).toBe("req_1");
-      expect(result.authInfo.clientId).toBe("key_1");
-      expect(result.authInfo.token).toBe("key_1");
-      expect(getMcpAuthentication(result.authInfo)).toEqual(apiKeyAuth);
-      expect(getMcpRequestId(result.authInfo)).toBe("req_1");
-      // A write-capable key must reach every tool group's read AND write tools. Asserted exactly
-      // rather than with `arrayContaining`, which is a subset matcher: it passed whether or not
-      // `getMcpScopes` granted `responses:write`, so deleting that line left the whole suite green.
-      // The read-only case below has always been exact; this one now matches it.
-      // Sorted on both sides: the set is the contract, the order is an artefact of the `Set` insertion
-      // in `getMcpScopes`. Consumers read these through `hasMcpScopes`, so reordering the adds would
-      // break this test without breaking anything real.
-      expect([...result.authInfo.scopes].sort()).toEqual(
-        [
-          "surveys:read",
-          "workflows:read",
-          "feedbackRecords:read",
-          "responses:read",
-          "dashboards:read",
-          "audience:read",
-          "organization:read",
-          "surveys:write",
-          "workflows:write",
-          "feedbackRecords:write",
-          "responses:write",
-          "dashboards:write",
-          "audience:write",
-          "organization:write",
-        ].sort()
-      );
-    }
+    assert.isTrue(result.ok);
+    expect(result.requestId).toBe("req_1");
+    expect(result.authInfo.clientId).toBe("key_1");
+    expect(result.authInfo.token).toBe("key_1");
+    expect(getMcpAuthentication(result.authInfo)).toEqual(apiKeyAuth);
+    expect(getMcpRequestId(result.authInfo)).toBe("req_1");
+    // A write-capable key must reach every tool group's read AND write tools. Asserted exactly
+    // rather than with `arrayContaining`, which is a subset matcher: it passed whether or not
+    // `getMcpScopes` granted `responses:write`, so deleting that line left the whole suite green.
+    // The read-only case below has always been exact; this one now matches it.
+    // Sorted on both sides: the set is the contract, the order is an artefact of the `Set` insertion
+    // in `getMcpScopes`. Consumers read these through `hasMcpScopes`, so reordering the adds would
+    // break this test without breaking anything real.
+    expect([...result.authInfo.scopes].sort()).toEqual(
+      [
+        "surveys:read",
+        "workflows:read",
+        "feedbackRecords:read",
+        "responses:read",
+        "dashboards:read",
+        "audience:read",
+        "organization:read",
+        "surveys:write",
+        "workflows:write",
+        "feedbackRecords:write",
+        "responses:write",
+        "dashboards:write",
+        "audience:write",
+        "organization:write",
+      ].sort()
+    );
     expect(applyRateLimit).toHaveBeenCalledWith(expect.objectContaining({ namespace: "api:v3" }), "key_1");
   });
 
@@ -197,22 +183,20 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp", { "x-api-key": "fbk_test" })
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      // `responses:read` (ENG-2862) and `dashboards:read` (ENG-6581) ride along: the operations behind
-      // them still check the key's workspace permission, exactly as the same key's REST calls do.
-      expect([...result.authInfo.scopes].sort()).toEqual(
-        [
-          "surveys:read",
-          "workflows:read",
-          "feedbackRecords:read",
-          "responses:read",
-          "dashboards:read",
-          "audience:read",
-          "organization:read",
-        ].sort()
-      );
-    }
+    assert.isTrue(result.ok);
+    // `responses:read` (ENG-2862) and `dashboards:read` (ENG-6581) ride along: the operations behind
+    // them still check the key's workspace permission, exactly as the same key's REST calls do.
+    expect([...result.authInfo.scopes].sort()).toEqual(
+      [
+        "surveys:read",
+        "workflows:read",
+        "feedbackRecords:read",
+        "responses:read",
+        "dashboards:read",
+        "audience:read",
+        "organization:read",
+      ].sort()
+    );
   });
 
   test("keeps a workspace read-only when Access Control grants organization write", async () => {
@@ -227,13 +211,11 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp", { "x-api-key": "fbk_test" })
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.authInfo.scopes).toContain("surveys:read");
-      expect(result.authInfo.scopes.filter((scope) => scope.endsWith(":write"))).toEqual([
-        "organization:write",
-      ]);
-    }
+    assert.isTrue(result.ok);
+    expect(result.authInfo.scopes).toContain("surveys:read");
+    expect(result.authInfo.scopes.filter((scope) => scope.endsWith(":write"))).toEqual([
+      "organization:write",
+    ]);
   });
 
   test.each(["accessControl", "contactDirectories"] as const)(
@@ -253,13 +235,11 @@ describe("authenticateMcpRequest", () => {
         createRequest("http://localhost/api/mcp", { "x-api-key": "fbk_test" })
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.authInfo.scopes).toContain("organization:read");
-        expect(result.authInfo.scopes.filter((scope) => scope.endsWith(":write"))).toEqual([
-          "organization:write",
-        ]);
-      }
+      assert.isTrue(result.ok);
+      expect(result.authInfo.scopes).toContain("organization:read");
+      expect(result.authInfo.scopes.filter((scope) => scope.endsWith(":write"))).toEqual([
+        "organization:write",
+      ]);
       // Organization-only keys must opt in without bypassing revoked workspace grants.
       expect(authenticateApiKeyFromHeaders).toHaveBeenCalledWith(expect.anything(), {
         allowKnowledgeGraphOnlyApiKey: true,
@@ -279,11 +259,9 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(429);
-      expect(result.response.headers.get("Retry-After")).toBe("30");
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(429);
+    expect(result.response.headers.get("Retry-After")).toBe("30");
   });
 
   test("bounds a Dashboard viewer's OAuth token to dashboards:read, whatever it carries (ADR-0025)", async () => {
@@ -306,12 +284,10 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp", { authorization: "Bearer oauth_access_token" })
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.authInfo.scopes).toEqual(["openid", "offline_access", "dashboards:read"]);
-      // get_chart_data reads this to let the trimmed token read a chart through its dashboard.
-      expect(result.authInfo.extra.dashboardViewerOnly).toBe(true);
-    }
+    assert.isTrue(result.ok);
+    expect(result.authInfo.scopes).toEqual(["openid", "offline_access", "dashboards:read"]);
+    // get_chart_data reads this to let the trimmed token read a chart through its dashboard.
+    expect(result.authInfo.extra.dashboardViewerOnly).toBe(true);
     expect(userFindUniqueMock).toHaveBeenCalledTimes(1);
   });
 
@@ -334,11 +310,9 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp", { authorization: "Bearer oauth_access_token" })
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.authInfo.scopes).toEqual(["openid", "surveys:read", "dashboards:read"]);
-      expect(result.authInfo.extra.dashboardViewerOnly).toBeUndefined();
-    }
+    assert.isTrue(result.ok);
+    expect(result.authInfo.scopes).toEqual(["openid", "surveys:read", "dashboards:read"]);
+    expect(result.authInfo.extra.dashboardViewerOnly).toBeUndefined();
   });
 
   test("refuses a Dashboard viewer's token that carries no dashboards:read", async () => {
@@ -360,7 +334,7 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp", { authorization: "Bearer oauth_access_token" })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.response.status).toBe(403);
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(403);
   });
 });

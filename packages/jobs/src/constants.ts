@@ -68,6 +68,7 @@ export const JOB_NAMES = {
   attachmentExport: "attachment-export.process",
   attachmentExportReconcile: "attachment-export.reconcile",
   emailAuditMaintenance: "email-audit.maintain",
+  feedbackSourceImport: "feedback-source-import.process",
   authzedProjectionDelivery: "authzed-projection.deliver",
   authzedReconciliationAudit: "authzed-reconciliation.audit",
   authzedSurveyAudit: "authzed-survey.audit",

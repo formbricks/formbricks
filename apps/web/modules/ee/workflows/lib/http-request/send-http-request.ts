@@ -4,6 +4,7 @@ import { InvalidInputError } from "@formbricks/types/errors";
 import { type TWorkflowHttpMethod, WORKFLOW_HTTP_RUN_LIMITS } from "@formbricks/workflows";
 import { ALLOW_WORKFLOW_PLAIN_HTTP, WORKFLOW_ALLOW_INTERNAL_URLS } from "@/lib/constants";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { fetchWithoutTracing } from "@/lib/utils/outbound-tracing";
 import { createPinnedDispatcher, validateAndResolveWebhookUrl } from "@/lib/utils/validate-webhook-url";
 
 /** One outbound call, fully rendered: Variables inserted, secret header values decrypted. */
@@ -124,7 +125,7 @@ const attempt = async (call: WorkflowHttpCall, timeoutMs: number): Promise<Attem
   const dispatcher = address ? createPinnedDispatcher(address) : undefined;
   const signal = AbortSignal.timeout(timeoutMs);
   try {
-    const response = await fetch(call.url, {
+    const response = await fetchWithoutTracing(call.url, {
       method: call.method,
       headers: call.headers,
       body: call.body,

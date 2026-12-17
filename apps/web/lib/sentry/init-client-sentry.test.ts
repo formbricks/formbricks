@@ -22,7 +22,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    vi.stubGlobal("window", {});
+    vi.stubGlobal("window", { origin: "https://app.example.com" });
     // An already-loaded page unless a test says otherwise.
     vi.stubGlobal("document", { readyState: "complete" });
   });
@@ -80,6 +80,17 @@ describe("initClientSentryFromRuntimeConfig", () => {
     expect(mockInit).toHaveBeenCalledTimes(1);
   });
 
+  test("keeps error reporting without propagating trace headers from an opaque origin", async () => {
+    vi.stubGlobal("window", { origin: "null" });
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+
+    (await importInit())();
+
+    expect(mockInit).toHaveBeenCalledWith(
+      expect.objectContaining({ dsn: CONFIG.dsn, tracePropagationTargets: [] })
+    );
+  });
+
   test("preserves tracing, replay sampling and privacy options", async () => {
     window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
 
@@ -96,6 +107,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
     );
     // Without either option the SDK keeps its PII-off defaults (no user info, IP, cookies or bodies).
     const options = mockInit.mock.calls[0][0] as Record<string, unknown>;
+    expect(options).not.toHaveProperty("tracePropagationTargets");
     expect(options).not.toHaveProperty("sendDefaultPii");
     expect(options).not.toHaveProperty("dataCollection");
   });

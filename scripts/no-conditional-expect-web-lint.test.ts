@@ -3,11 +3,8 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/testing";
 
 /*
- * apps/web turns `vitest/no-conditional-expect` on path by path (ENG-7405). ENG-7984 turns it on for
- * the tests under `app/api/v3/` and `app/api/internal/`, except six tests directly in
- * `app/api/v3/surveys/` that still have a backlog (ENG-8249). ENG-7985 turns it on for the rest of
- * `app/`, `integration/`, `scripts/`, `lingodotdev/` and the root-level tests. ENG-7986 turns it on for
- * `lib/`, `modules/auth/` and `modules/brand-kits/`. ENG-7989 covers `modules/survey/`.
+ * apps/web turns `vitest/no-conditional-expect` on path by path (ENG-7405). Check the real
+ * config with an assertion that would silently disappear if the call stopped throwing.
  */
 
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
@@ -55,6 +52,31 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
   "modules/brand-kits (ENG-7986)": {
     file: "modules/brand-kits/lib/no-conditional-expect.test.ts",
     severity: "error",
+  },
+  ...Object.fromEntries(
+    [
+      "modules/ee/dashboard-access",
+      "modules/ee/data-retention",
+      "modules/ee/feedback-directory",
+      "modules/ee/license-check",
+      "modules/ee/mailing",
+      "modules/ee/member-attributes",
+      "modules/ee/quotas",
+      "modules/ee/role-management",
+      "modules/ee/sso",
+      "modules/ee/teams",
+      "modules/ee/two-factor-auth",
+      "modules/ee/unify-feedback",
+      "modules/ee/whitelabel",
+      "modules/ee/workflows",
+      "modules/mcp",
+      "modules/organization",
+    ].map((dir) => [dir, { file: `${dir}/lib/no-conditional-expect.test.ts`, severity: "error" as const }])
+  ),
+  "EE source file": { file: "modules/ee/workflows/lib/no-conditional-expect.ts", severity: undefined },
+  "unlisted EE module": {
+    file: "modules/ee/knowledge-graphs/no-conditional-expect.test.ts",
+    severity: undefined,
   },
   "modules/survey (ENG-7989)": { file: "modules/survey/no-conditional-expect.test.ts", severity: "error" },
   "modules/survey, nested": {

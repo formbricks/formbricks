@@ -2,7 +2,7 @@ import { ReactNode, useRef } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TSurveyRecallItem } from "@formbricks/types/surveys/types";
-import { getTextContentWithRecallTruncated } from "@/lib/utils/recall";
+import { getRecallItemDisplayLabel } from "@/lib/utils/recall-item-display-label";
 import { Button } from "@/modules/ui/components/button";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
@@ -83,11 +83,15 @@ export const FallbackInput = ({
         <div className="-mx-1 mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto px-1 pb-1">
           {filteredRecallItems.map((recallItem, idx) => {
             if (!recallItem) return null;
+            const displayLabel = getRecallItemDisplayLabel(recallItem);
             const inputId = `fallback-${recallItem.id}`;
             return (
               <div key={recallItem.id} className="flex flex-col gap-1">
-                <Label htmlFor={inputId} className="text-xs font-medium text-slate-700">
-                  {getTextContentWithRecallTruncated(recallItem.label)}
+                <Label
+                  htmlFor={inputId}
+                  title={displayLabel.title}
+                  className="max-w-80 truncate text-xs font-medium text-slate-700">
+                  {displayLabel.text}
                 </Label>
                 <Input
                   className="h-9 bg-white"
