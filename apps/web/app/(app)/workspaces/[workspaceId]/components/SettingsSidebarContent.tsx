@@ -293,6 +293,7 @@ export const SettingsSidebarContent = ({
       label: t("common.team_access"),
       href: workspaceSettingsPath(workspaceId, "teams"),
       icon: <UsersIcon className={iconClassName} />,
+      hidden: hiddenItems.teams,
       disabled: isBilling,
     },
     {

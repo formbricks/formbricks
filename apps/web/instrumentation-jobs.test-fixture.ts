@@ -210,6 +210,15 @@ vi.mock("@formbricks/jobs", () => ({
   startJobsRuntime: mockStartJobsRuntime,
 }));
 
+export const mockObserveJobsQueueStatus = vi.fn();
+
+export const mockJobsWorkerMetricHooks = { onJobFinished: vi.fn(), onJobStalled: vi.fn() };
+
+vi.mock("@/lib/jobs/metrics", () => ({
+  jobsWorkerMetricHooks: mockJobsWorkerMetricHooks,
+  observeJobsQueueStatus: mockObserveJobsQueueStatus,
+}));
+
 vi.mock("@/lib/jobs/config", () => ({
   getJobsQueueingConfig: mockGetJobsQueueingConfig,
   getJobsWorkerBootstrapConfig: mockGetJobsWorkerBootstrapConfig,

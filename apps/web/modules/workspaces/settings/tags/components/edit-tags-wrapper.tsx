@@ -2,7 +2,7 @@
 
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type { TV3Tag } from "@/app/api/v3/tags/serializers";
+import type { TCountedTagResource } from "@/app/api/internal/tags/serializers";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Button } from "@/modules/ui/components/button";
 import { SettingsTable, type TSettingsTableColumn } from "@/modules/ui/components/settings-table";
@@ -32,10 +32,10 @@ export const getTagColumns = ({
 }: Readonly<{
   t: TFunction;
   workspaceId: string;
-  tags: TV3Tag[];
+  tags: TCountedTagResource[];
   isReadOnly: boolean;
-}>): TSettingsTableColumn<TV3Tag>[] => {
-  const columns: TSettingsTableColumn<TV3Tag>[] = [
+}>): TSettingsTableColumn<TCountedTagResource>[] => {
+  const columns: TSettingsTableColumn<TCountedTagResource>[] = [
     {
       id: "tag",
       header: t("workspace.tags.tag"),

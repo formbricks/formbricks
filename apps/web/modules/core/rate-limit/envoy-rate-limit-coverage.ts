@@ -65,8 +65,9 @@ const ENVOY_RATE_LIMIT_RULES: Record<TEnvoyRateLimitAuthType, TEnvoyRateLimitRul
 };
 
 /**
- * Mirrors the live Envoy rate-limit policy set.
- * Keep this matcher aligned with the Gateway policies when coverage changes.
+ * Mirrors the live Envoy rate-limit policy set by route and method.
+ * Keep this matcher aligned with the Gateway policies when coverage changes. The API-key policies also
+ * need an `x-api-key` header, which `isRequestRateLimitedByEnvoy` checks on the request.
  */
 export const isRouteRateLimitedByEnvoy = ({
   pathname,

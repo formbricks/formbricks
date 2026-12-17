@@ -6,11 +6,11 @@ import type { TWorkflowDefinition } from "@formbricks/workflows";
 import {
   EMPTY_HISTORY,
   type TEditorHistory,
-  isTypingTarget,
+  getHistoryShortcut,
   recordEdit,
   redoStep,
   undoStep,
-} from "@/modules/ee/workflows/lib/editor-history";
+} from "@/lib/editor-history";
 import { settleSentSecretValues } from "@/modules/ee/workflows/lib/http-request-panel";
 import {
   canEditWorkflowDefinitionAtom,
@@ -37,7 +37,7 @@ export const useWorkflowHistory = ({ shortcutsEnabled }: { shortcutsEnabled: boo
   const canEdit = useAtomValue(canEditWorkflowDefinitionAtom);
   const lastSecretSettle = useAtomValue(lastSecretSettleAtom);
   const setDefinition = useSetAtom(setWorkflowDefinitionAtom);
-  const [history, setHistory] = useState<TEditorHistory>(EMPTY_HISTORY);
+  const [history, setHistory] = useState<TEditorHistory<TWorkflowDefinition>>(EMPTY_HISTORY);
   const previous = useRef<{ workflowId: string | null; definition: TWorkflowDefinition | null }>({
     workflowId: null,
     definition: null,
@@ -76,13 +76,13 @@ export const useWorkflowHistory = ({ shortcutsEnabled }: { shortcutsEnabled: boo
   }, [definition, workflowId, lastSecretSettle]);
 
   const apply = useCallback(
-    (step: typeof undoStep) => {
+    (step: typeof undoStep<TWorkflowDefinition>) => {
       if (!canEdit || !definition) return;
       const result = step(history, definition);
       if (!result) return;
       isApplying.current = true;
       setHistory(result.history);
-      setDefinition(result.definition);
+      setDefinition(result.value);
     },
     [canEdit, definition, history, setDefinition]
   );
@@ -113,13 +113,10 @@ export const useWorkflowHistory = ({ shortcutsEnabled }: { shortcutsEnabled: boo
   useEffect(() => {
     if (!shortcutsEnabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || isTypingTarget(event.target)) return;
-      const key = event.key.toLowerCase();
-      const isRedo = (key === "z" && event.shiftKey) || (key === "y" && !event.shiftKey && event.ctrlKey);
-      const isUndo = key === "z" && !event.shiftKey;
-      if (!isUndo && !isRedo) return;
+      const action = getHistoryShortcut(event);
+      if (!action) return;
       event.preventDefault();
-      if (isRedo) redo();
+      if (action === "redo") redo();
       else undo();
     };
     globalThis.addEventListener("keydown", onKeyDown);

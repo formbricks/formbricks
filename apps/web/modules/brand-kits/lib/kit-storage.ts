@@ -5,6 +5,7 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { deleteFile, deleteFilesByPrefix, getFileStream, uploadFileStream } from "@formbricks/storage";
+import type { TSurveyStyling } from "@formbricks/types/surveys/types";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
@@ -293,7 +294,8 @@ export const moveKitFilesToSurveys = async (
   { organizationId, brandKitId }: { organizationId: string; brandKitId: string }
 ): Promise<void> => {
   const kitPath = `/storage/${brandKitId}/public/`;
-  const surveys = await db.$queryRaw<{ id: string; workspaceId: string; styling: unknown }[]>`
+  // The LIKE leaves out surveys without styling, so every row's styling is set.
+  const surveys = await db.$queryRaw<{ id: string; workspaceId: string; styling: TSurveyStyling }[]>`
     SELECT s."id", s."workspaceId", s."styling" FROM "Survey" s
     JOIN "Workspace" w ON w."id" = s."workspaceId"
     WHERE w."organizationId" = ${organizationId}
@@ -302,10 +304,11 @@ export const moveKitFilesToSurveys = async (
   for (const { id, workspaceId, styling } of surveys) {
     const keys = [...publicStorageKeysIn(styling)].filter((key) => storageIdOf(key) === brandKitId);
     for (const key of keys) await copyStorageFile(key, `${workspaceId}${key.slice(brandKitId.length)}`);
-    const rewritten = JSON.parse(
+    // Only storage paths inside strings change, so the rewritten value keeps the styling's shape.
+    const rewritten: TSurveyStyling = JSON.parse(
       JSON.stringify(styling).replaceAll(kitPath, `/storage/${workspaceId}/public/`)
     );
-    await db.survey.update({ where: { id }, data: { styling: rewritten as Prisma.InputJsonValue } });
+    await db.survey.update({ where: { id }, data: { styling: rewritten } });
   }
 };
 

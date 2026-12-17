@@ -501,7 +501,7 @@ export const provisionSsoUserMemberships = async ({
   let assignment: TDefaultOrganizationAssignment | null = null;
   if (useDefaultOrganization) {
     // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the email's local part
-    assignment = await ensureDefaultOrganization(name || email.split("@")[0]);
+    assignment = await ensureDefaultOrganization({ userId, userName: name || email.split("@")[0] });
   } else if (organizationId) {
     assignment = { organizationId, role: "member" };
   }

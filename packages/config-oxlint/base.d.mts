@@ -7,6 +7,7 @@ export declare const TYPESCRIPT_FILES: string[];
 export declare const PLAIN_JS_FILES: string[];
 export declare const unusedVarsOptions: Record<string, string>;
 export declare const commonIgnores: ConfigFragment;
+export declare const prismaClientRestriction: { group: string[]; message: string };
 export declare const base: ConfigFragment;
 export declare const LOOSE_SCHEMA_ALLOWLIST: Record<string, string>;
 export declare const TSX_UNIT_TEST_ALLOWLIST: string[];

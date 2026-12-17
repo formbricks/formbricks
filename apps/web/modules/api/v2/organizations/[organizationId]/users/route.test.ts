@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TApiAuditLog } from "@/app/lib/api/with-api-logging";
 import type { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
-import { UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
+import { UNKNOWN_DATA } from "@/modules/ee/license-check/lib/audit-logs-contract";
 import { GET, PATCH, POST } from "./route";
 
 const {

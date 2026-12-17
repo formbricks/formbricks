@@ -12,7 +12,7 @@ taxonomy:
 
   image:
     repository: "ghcr.io/formbricks/taxonomy"
-    tag: "0.1.15"
+    tag: "0.2.0"
     digest: ""
     pullPolicy: IfNotPresent
 
