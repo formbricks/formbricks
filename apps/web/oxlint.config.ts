@@ -2,7 +2,7 @@ import { defineConfig } from "oxlint";
 import { compose, denyWarnings, jsPlugins, prismaClientRestriction } from "@formbricks/config-oxlint/base";
 import next, { nextCacheRestriction } from "@formbricks/config-oxlint/next";
 import { TEST_FILES, stagedSeverity } from "@formbricks/config-oxlint/sonar-parity";
-import { typescriptOverrides } from "./oxlint-typescript.ts";
+import { typescriptOverrides } from "./oxlint.typescript.config.ts";
 
 /*
  * Environment access goes through the validated env module (ENG-1685).
