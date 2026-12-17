@@ -2672,7 +2672,7 @@ checksums:
     workspace/creatives/editor/accessible_name_default: f6972739918351e4241c71bd8046d7e8
     workspace/creatives/editor/accessible_name_description: 74517ba6d0836b1f6a33dc1144e39182
     workspace/creatives/editor/add_button: db468a6675ebe712edd8ae7310d52798
-    workspace/creatives/editor/add_button_description: d3326e4a451125714db2a48063683553
+    workspace/creatives/editor/add_button_description: 40b7266affcf49c4d0c36a2fe1e69fc1
     workspace/creatives/editor/add_language: bf0407850be7b8a56901533bceb4bc64
     workspace/creatives/editor/app_survey_opens_as_popup: d8fc582626a8f9324490a1bb63056a5d
     workspace/creatives/editor/appearance_dark_description: 41d0eb7b54308d6a709df4cf7d487891
@@ -2687,6 +2687,7 @@ checksums:
     workspace/creatives/editor/button_label_placeholder: fc584894dbc79579392bf38c7fa0fc53
     workspace/creatives/editor/changed_since_opened: 3f0753d1398edea11960aa3d42d87b45
     workspace/creatives/editor/choose_action: 321f1c0211eb130466fc72bbff94ff57
+    workspace/creatives/editor/choose_popup: ad0911795ce32452d4596c3d783768cb
     workspace/creatives/editor/choose_survey: 3ad86527b3340cbfd2dbd105ca446f12
     workspace/creatives/editor/colors: a1afeb33ae765ec4f8caab2d13c1fc0c
     workspace/creatives/editor/contrast_warning_dark: c688f3a05e30940346135c057315d6a1
@@ -2726,6 +2727,7 @@ checksums:
     workspace/creatives/editor/issue_link_invalid: e9faba6e0d45a77c520207a3d235ac51
     workspace/creatives/editor/issue_message_missing: 88c240f9c36583f66c1d4e6c3b1e5dec
     workspace/creatives/editor/issue_name_missing: 3afbf65c2f859c592cf3bb356b2f97b6
+    workspace/creatives/editor/issue_popup_missing: e1e59f7cc556eec0a7b3c211cd6fbbd6
     workspace/creatives/editor/issue_survey_missing: d982511b3e54031989fe6bc6929e38fc
     workspace/creatives/editor/label_placeholder: 8d2ff9c5a45bcb05ec24dab70cc900ef
     workspace/creatives/editor/languages_description: b79db7e5592c68576c25f58b46276d71
@@ -2745,18 +2747,23 @@ checksums:
     workspace/creatives/editor/name_label: fc1552d88c60e5ccb16f8257acb4483f
     workspace/creatives/editor/no_actions_yet: 88632545a18b2d0a4e5ac0ea7f677155
     workspace/creatives/editor/no_border: 6402725bc28ccd6423b6f8701b8d7a96
+    workspace/creatives/editor/no_popups: ac4286326df4f872718717bedd69ac81
+    workspace/creatives/editor/no_popups_found: 5a02f5d83de365968bf33e305731c151
     workspace/creatives/editor/no_surveys: 885b2b4b000929509e8daf6eb28ebbc3
     workspace/creatives/editor/of_visitors: 059363f7ac91fe1ae60b46b30b970a2f
     workspace/creatives/editor/offset: c896628b99d6ad5dc73df41918a122d1
     workspace/creatives/editor/on_click: 0e63c72cca97200c07a8752e8c29cfdd
     workspace/creatives/editor/open_link: dea415ee1282e79717563971802bd1f0
     workspace/creatives/editor/open_link_description: 4d9fe6083ac28eedac03065d06c35253
+    workspace/creatives/editor/open_popup: 4a21298a38d02a379d9cb51c9264d355
+    workspace/creatives/editor/open_popup_description: 67411ac71d8ba78fc41ccce06b07bdf1
     workspace/creatives/editor/open_survey: fc988845c50e488da86cd94ed965d2d6
     workspace/creatives/editor/open_survey_description: af43ad6fd00ceee002ad9fd6945464cf
     workspace/creatives/editor/open_user_actions: 7ccb021b3fe75abd051db4bd03edf3d8
     workspace/creatives/editor/padding_x: 74b440237b4ba662c9898d92e2e06217
     workspace/creatives/editor/padding_y: 441d777bdc1cd1e792bf9815cc937c6a
     workspace/creatives/editor/phone_values_note: 92a6ad56167f8c525d5a8a0923cdcf2d
+    workspace/creatives/editor/popup_not_active: 37f88a011f64de78233a879152cc7278
     workspace/creatives/editor/position: 8ba464c700080c55106d9e680b4b37e5
     workspace/creatives/editor/position_description: 0957e281a7ad82d8d4aaa6ff012ce008
     workspace/creatives/editor/preview_dismiss: 01329bfdaac34178f3e8552b031b79c9
@@ -2774,6 +2781,7 @@ checksums:
     workspace/creatives/editor/save_anyway: 7995328d36e8d6563ff5870d959ae6df
     workspace/creatives/editor/schedule: a75428cb811bc50150cecde090a3a0d5
     workspace/creatives/editor/schedule_description: d4693c520451203c6eb8b8614bbe2d2b
+    workspace/creatives/editor/search_popups: 307c8cab4baf0bf5c843e5adec5f838b
     workspace/creatives/editor/search_surveys: acb2a01b8fba28ca83171ddeab648558
     workspace/creatives/editor/sections: ccc26f9d67241ecf1fb61f66e0bffdff
     workspace/creatives/editor/set_in_light_first: 6a28747920d47d826d9df4e76cf34848
@@ -2881,10 +2889,12 @@ checksums:
     workspace/creatives/popup/item_text: 4ddccc1974775ed7357f9beaf9361cec
     workspace/creatives/popup/item_text_help: 6f2df3fb4553680861532ac28357ce8a
     workspace/creatives/popup/layout: 8ab849bdcd801c13e7e85474299e4ee8
+    workspace/creatives/popup/no_creative_opens_it: 09eec8eb9d9cfb45609f742d9882cd51
     workspace/creatives/popup/no_intercept_surveys: a7fd9eff22c64c2c3aa829f9766ba579
     workspace/creatives/popup/no_texts_to_translate: c2e0cbfc620bfd325864d2880ae7ff8c
     workspace/creatives/popup/none: d163ad01ba50118a86047c8b73fbe922
     workspace/creatives/popup/open_survey_settings: a7045087970f006ab26c988b836213da
+    workspace/creatives/popup/opened_by_creatives: 5fd3f85172ae655689af5028acdd3d1c
     workspace/creatives/popup/padding: 10512f8abd095937311e3b766060ca71
     workspace/creatives/popup/photo: ca2fb1919818af32ddea8972024f5acb
     workspace/creatives/popup/photo_file: a19be9e47ffe56d4195f8826dd9e63db

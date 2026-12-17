@@ -48,8 +48,11 @@ const JS_CORE_MAX_GZIP_BYTES = 21_750;
  * Raised from 6 250 for Pop-ups (~9.8 KB; at most 10 250 for the project): `renderPopup` with its
  * stylesheet, focus handling and survey slot, `resolvePopups` and `loadPopupImages` (~3.5 KB). Only the web
  * shell and the editor preview carry them.
+ * Raised to 10 200 for creatives that open a Pop-up (~10.1 KB, still within the project's 10 250):
+ * `resolvePopupOpeners`, which decides which of them show and whether their Pop-up can open (~0.3 KB).
+ * Only the web shell carries it; the old script gains nothing (checked above).
  */
-const CREATIVES_MAX_GZIP_BYTES = 9_850;
+const CREATIVES_MAX_GZIP_BYTES = 10_200;
 
 const buildBundle = async (entry: string): Promise<string> => {
   const output = await build({

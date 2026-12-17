@@ -3,20 +3,19 @@ import {
   POPUP_SURVEY_SLOT,
   type TPopupHandle,
   type TPopupView,
-  loadPopupImages,
-  renderPopup,
 } from "@formbricks/creatives";
 import type { TSurveyProps, TWebToCore } from "@formbricks/sdk-core/web";
 import { resolveCreativeAppearance } from "@/lib/creatives";
 import { log } from "@/lib/logger";
+import { loadPopupDrawing } from "@/lib/popup-drawing";
 import { loadRenderer, setRendererAppearance } from "@/lib/renderer";
 import { type TSurveyAnswer, getSurveyAnswerCallbacks, loadSurveyRenderer } from "@/lib/survey-display";
 
 /**
- * Drawing the Pop-up SDK Core shows (`popup.show`, spec 7, ADR 0106). `renderPopup` draws it in its own
- * shadow root; the survey it holds is mounted in the page's DOM as a child of the Pop-up's host, in the
+ * Drawing the Pop-up SDK Core shows (`popup.show`, spec 7, ADR 0106). `renderPopup`, loaded with the rest
+ * of the drawing code on first use (`popup-drawing.ts`, ADR 0109), draws it in its own shadow root; the survey it holds is mounted in the page's DOM as a child of the Pop-up's host, in the
  * survey slot, because the survey's CSS is document-global and scoped by `#fbjs`. The shell waits for the
- * Pop-up's images (3 s at most) and the survey renderer before showing it, and answers with
+ * drawing code, the Pop-up's images (3 s at most) and the survey renderer before showing it, and answers with
  * `popup.shown`, `popup.click`, `popup.closed`, and for the survey the answers a `survey.show` gets.
  */
 
@@ -42,7 +41,21 @@ const scrollToSurvey = (host: HTMLElement, container: HTMLElement): void => {
   if (offset < 0) scroller.scrollTop += offset;
 };
 
-export const createPopupDisplay = (answer: (message: TPopupAnswer | TSurveyAnswer) => void) => {
+/**
+ * `getAppUrl` is the Formbricks server the drawing code is loaded from: the one setup named, `undefined`
+ * before setup.
+ */
+export const createPopupDisplay = (
+  answer: (message: TPopupAnswer | TSurveyAnswer) => void,
+  getAppUrl: () => string | undefined
+) => {
+  /** The drawing code with the Pop-up's images loaded: what both `prepare` and `show` wait for. */
+  const loadDrawing = async (view: TPopupView) => {
+    const drawing = await loadPopupDrawing(getAppUrl());
+    await drawing.loadPopupImages(view);
+    return drawing;
+  };
+
   let current: TShownPopup | null = null;
 
   /** Takes the Pop-up off the page, survey and its custom CSS included. */
@@ -105,10 +118,11 @@ export const createPopupDisplay = (answer: (message: TPopupAnswer | TSurveyAnswe
     };
 
     let renderer: Awaited<ReturnType<typeof loadRenderer>> | null;
+    let drawing: Awaited<ReturnType<typeof loadDrawing>>;
     try {
-      [renderer] = await Promise.all([
+      [renderer, drawing] = await Promise.all([
         survey ? loadSurveyRenderer(survey.props) : null,
-        loadPopupImages(view),
+        loadDrawing(view),
       ]);
     } catch (error) {
       fail(error);
@@ -118,7 +132,7 @@ export const createPopupDisplay = (answer: (message: TPopupAnswer | TSurveyAnswe
     if (current !== shown) return;
 
     try {
-      const handle = renderPopup(view, {
+      const handle = drawing.renderPopup(view, {
         nonce: window.__formbricksNonce,
         appearance: resolveCreativeAppearance(),
         onClick: () => answer({ type: "popup.click", id: view.id }),
@@ -139,6 +153,10 @@ export const createPopupDisplay = (answer: (message: TPopupAnswer | TSurveyAnswe
   };
 
   return {
+    /** `popup.prepare`: a Pop-up waits out its delay, so its drawing code and images load meanwhile. */
+    prepare: (view: TPopupView): void => {
+      loadDrawing(view).catch(() => undefined);
+    },
     show,
     /** `popup.close`, or `survey.close` for its survey (logout): SDK Core expects no answer. */
     close: (showId?: string): void => {

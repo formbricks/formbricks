@@ -25,7 +25,7 @@ import type {
 import type { TPublishIssue } from "../../lib/publish-check";
 import { CREATIVE_TYPE_ICONS } from "../creative-icons";
 import { EditorField, EditorPanel } from "./editor-primitives";
-import { OnClickChoices, type TSurveyPickerContext } from "./on-click-fields";
+import { OnClickChoices, type TPopupPickerContext, type TSurveyPickerContext } from "./on-click-fields";
 import { PopupContent, type TPopupContentContext } from "./popup/popup-content";
 
 type TSetForm = Dispatch<SetStateAction<TCreativeEditorForm>>;
@@ -102,6 +102,7 @@ type TOnClickPanelProps = {
   setForm: TSetForm;
   surveyPicker: TSurveyPickerContext;
   issues: TPublishIssue[];
+  popupPicker: TPopupPickerContext | null;
 };
 
 const OnClickPanel = ({
@@ -110,6 +111,7 @@ const OnClickPanel = ({
   setForm,
   surveyPicker,
   issues,
+  popupPicker,
 }: Readonly<TOnClickPanelProps>) => {
   const { t } = useTranslation();
   return (
@@ -120,6 +122,7 @@ const OnClickPanel = ({
         onChange={(next) => setForm((form) => ({ ...form, destination: next }))}
         surveyPicker={surveyPicker}
         issues={issues}
+        popupPicker={popupPicker}
       />
     </EditorPanel>
   );
@@ -265,6 +268,7 @@ export const ContentTab = ({
   surveyPicker,
   issues,
   popup,
+  popupPicker = null,
 }: Readonly<{
   form: TCreativeEditorForm;
   setForm: TSetForm;
@@ -272,6 +276,8 @@ export const ContentTab = ({
   issues: TPublishIssue[];
   /** What a Pop-up's Content tab needs beyond the form. */
   popup: TPopupContentContext;
+  /** The Pop-up picker of a Feedback button's or a Banner's On click. */
+  popupPicker?: TPopupPickerContext | null;
 }>) => {
   const { content } = form;
   if (content.type === "popup") {
@@ -293,6 +299,7 @@ export const ContentTab = ({
       setForm={setForm}
       surveyPicker={surveyPicker}
       issues={issues}
+      popupPicker={popupPicker}
     />
   );
 

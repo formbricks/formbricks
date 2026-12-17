@@ -1,4 +1,5 @@
 /// <reference types="vitest" />
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
@@ -37,6 +38,45 @@ const debugPanelBuild = {
   },
 };
 
+/**
+ * The Pop-up's drawing code is its own file too (ADR 0109), built in a pass before the shell's
+ * (`vite build --mode popup-drawing`), so the shell inlines its content hash as the file's `?v=`. Every
+ * page loads the shell; only one that shows a Pop-up loads this. The copy plugin renames
+ * `index-popup.js` to `apps/web/public/js/sdk/web-popup.js`.
+ */
+const POPUP_DRAWING_MODE = "popup-drawing";
+const POPUP_DRAWING_PATH = resolve(__dirname, "dist/index-popup.js");
+
+/** The first 12 hex characters of the built drawing code's SHA-256, as the survey renderer's hash is. */
+const computePopupDrawingHash = (): string => {
+  let file: Buffer;
+  try {
+    file = readFileSync(POPUP_DRAWING_PATH);
+  } catch (error) {
+    throw new Error(
+      `The Pop-up's drawing code ${POPUP_DRAWING_PATH} is missing, so its hash cannot be inlined. ` +
+        "Run `pnpm build` in packages/web-shell, which builds it first.",
+      { cause: error }
+    );
+  }
+  return createHash("sha256").update(file).digest("hex").slice(0, 12);
+};
+
+const popupDrawingBuild = {
+  emptyOutDir: false,
+  lib: {
+    entry: resolve(__dirname, "src/popup-drawing/index.ts"),
+    name: "formbricksPopupDrawing",
+    formats: ["iife" as const],
+    fileName: () => "index-popup.js",
+  },
+};
+
+const BUILDS: Record<string, typeof debugPanelBuild> = {
+  [DEBUG_PANEL_MODE]: debugPanelBuild,
+  [POPUP_DRAWING_MODE]: popupDrawingBuild,
+};
+
 const webShellBuild = {
   emptyOutDir: false,
   rollupOptions: {
@@ -52,7 +92,8 @@ const webShellBuild = {
 
 /**
  * One file, `dist/index.umd.cjs`, with SDK Core's web build inside, copied to
- * `apps/web/public/js/sdk/web.umd.cjs`, and the debug panel beside it (`web-debug.js`). The UMD wrapper
+ * `apps/web/public/js/sdk/web.umd.cjs`, and the Pop-up's drawing code (`web-popup.js`) and the debug panel
+ * (`web-debug.js`) beside it. The UMD wrapper
  * assigns the global `formbricks` like the old JS Core's file does; the shell has already claimed it by
  * then (`src/lib/global.ts`), and the same value written again is ignored quietly.
  */
@@ -68,6 +109,7 @@ export default defineConfig(({ command, mode }) => ({
               packageName: "@formbricks/web-shell",
             })
           ),
+          __FB_POPUP_DRAWING_HASH__: JSON.stringify(computePopupDrawingHash()),
         }
       : {}),
   },
@@ -76,7 +118,7 @@ export default defineConfig(({ command, mode }) => ({
       "@": resolve(__dirname, "src"),
     },
   },
-  build: mode === DEBUG_PANEL_MODE ? debugPanelBuild : webShellBuild,
+  build: BUILDS[mode] ?? webShellBuild,
   plugins: [
     copyCompiledAssetsPlugin({
       filename: "web",

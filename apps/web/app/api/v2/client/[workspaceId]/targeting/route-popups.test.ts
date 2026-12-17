@@ -108,10 +108,46 @@ const popupHolding = (surveyId: string, id = "creative-popup-1") => ({
   languages: [{ default: true, enabled: true, language: { code: "en-US", alias: null } }],
 });
 
-/** The creative queries: the upcoming creatives read nothing, the Pop-up query reads `popups`. */
-const serveCreatives = (popups: unknown[]) => {
-  prisma.creative.findMany.mockImplementation((async (args: { where: { type?: unknown } }) =>
-    args.where.type === "popup" ? popups : []) as never);
+/** A published Banner whose button opens `popupId`, as the database holds it. */
+const bannerOpening = (popupId: string, id = "creative-opener-1") => ({
+  ...feedbackButtonOpening("unused"),
+  id,
+  type: "banner",
+  content: {
+    message: { "en-US": [{ text: "Plans for 2027 are here." }] },
+    button: { label: { "en-US": "Compare plans" } },
+    dismissible: true,
+    accessibleName: null,
+  },
+  styling: {
+    position: { desktop: { placement: "top", layout: "inPage" }, phone: null },
+    theme: {
+      customStyles: false,
+      backgroundColor: null,
+      textColor: null,
+      borderColor: null,
+      fontWeight: null,
+      fontSize: { desktop: null, phone: null },
+      paddingX: { desktop: null, phone: null },
+      paddingY: { desktop: null, phone: null },
+    },
+  },
+  surveyId: null,
+  survey: null,
+  popupId,
+});
+
+/**
+ * The creative queries: the upcoming creatives read nothing, the Pop-up query reads `popups` and the
+ * openers' query (the one that filters on the Pop-up) reads `openers`.
+ */
+const serveCreatives = (popups: unknown[], openers: unknown[] = []) => {
+  prisma.creative.findMany.mockImplementation((async (args: {
+    where: { type?: unknown; popup?: unknown };
+  }) => {
+    if (args.where.type === "popup") return popups;
+    return args.where.popup ? openers : [];
+  }) as never);
 };
 
 beforeEach(() => {
@@ -189,5 +225,90 @@ describe("GET /api/v2/client/[workspaceId]/targeting: Pop-ups", () => {
       where: { id: { in: [POPUP_SURVEY_ID] }, workspaceId, ...liveAppSurveyWhere },
       select: expect.any(Object),
     });
+  });
+
+  test("carries creatives that open a Pop-up in `popupOpeners` only, with their Pop-up's survey languages", async () => {
+    vi.mocked(getIsCreativesEnabled).mockResolvedValueOnce(true);
+    serveWorkspace(2, { creatives: [feedbackButtonOpening("survey-001")] });
+    const popup = {
+      ...popupHolding(POPUP_SURVEY_ID),
+      survey: {
+        type: "app",
+        languages: [
+          { default: true, enabled: true, language: { code: "en-US", alias: null } },
+          { default: false, enabled: true, language: { code: "de-DE", alias: null } },
+        ],
+      },
+    };
+    serveCreatives([popup], [bannerOpening("creative-popup-1")]);
+
+    const body = (await (await callGet()).json()) as TBody & {
+      data: { data: { creatives?: { id: string }[]; popupOpeners?: Record<string, unknown>[] } };
+    };
+    const { creatives, popupOpeners } = body.data.data;
+
+    expect(creatives?.map(({ id }) => id)).toEqual(["creative-1"]);
+    expect(popupOpeners).toHaveLength(1);
+    expect(popupOpeners?.[0]).toMatchObject({
+      id: "creative-opener-1",
+      type: "banner",
+      destination: { type: "popup", popupId: "creative-popup-1" },
+      surveyLanguageMatch: { keys: expect.objectContaining({ "de-de": "de-DE" }) },
+    });
+    expect(prisma.creative.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          workspaceId,
+          type: { in: ["feedbackButton", "banner"] },
+          popup: { is: expect.objectContaining({ type: "popup", status: "inProgress", archivedAt: null }) },
+        }),
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      })
+    );
+  });
+
+  test("leaves out an opener whose Pop-up is not in `popups`, and the field when none is left", async () => {
+    vi.mocked(getIsCreativesEnabled).mockResolvedValueOnce(true);
+    // The Pop-up can never show (its survey is no app survey), so the press would open nothing.
+    serveCreatives(
+      [{ ...popupHolding(POPUP_SURVEY_ID), survey: { type: "link", languages: [] } }],
+      [bannerOpening("creative-popup-1")]
+    );
+
+    const data = (await (await callGet()).json()).data.data;
+
+    expect(data).not.toHaveProperty("popupOpeners");
+    expect(data).not.toHaveProperty("popups");
+  });
+
+  test("sends an opener of a Pop-up without a survey with no survey languages to match", async () => {
+    vi.mocked(getIsCreativesEnabled).mockResolvedValueOnce(true);
+    const linkPopup = {
+      ...popupHolding(POPUP_SURVEY_ID),
+      content: {
+        accessibleName: null,
+        sections: [
+          {
+            ...popupHolding(POPUP_SURVEY_ID).content.sections[0],
+            items: [
+              { id: "h", type: "headline", text: { "en-US": "Plans" } },
+              { id: "b", type: "button", label: { "en-US": "Compare" } },
+            ],
+          },
+        ],
+      },
+      surveyId: null,
+      survey: null,
+      linkUrl: "https://example.com/plans",
+    };
+    serveCreatives([linkPopup], [bannerOpening("creative-popup-1")]);
+
+    const data = (await (await callGet()).json()).data.data;
+
+    expect(data.popups?.[0]).toMatchObject({
+      destination: { type: "link", url: "https://example.com/plans" },
+    });
+    expect(data.popupOpeners?.[0]).toMatchObject({ surveyLanguageMatch: null });
   });
 });

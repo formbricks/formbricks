@@ -95,6 +95,8 @@ export const CreativeEditor = ({
   const [knownSurveys, setKnownSurveys] = useState<ReadonlyMap<string, TDestinationSurveyOption>>(
     () => new Map(linkedSurvey ? [[linkedSurvey.id, linkedSurvey]] : [])
   );
+  // The names of the Pop-ups picked since load (the form keeps only the id), for the preview's toast.
+  const [popupNames, setPopupNames] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [activeTab, setActiveTab] = useState<TCreativeEditorTab>("content");
   // The folding panels that are open, kept here so they stay open across tab switches.
   const [openPanels, setOpenPanels] = useState(() => getInitialOpenPanels(form.styling));
@@ -146,6 +148,14 @@ export const CreativeEditor = ({
   const issues = flaggedBy ? getIssues(flaggedBy) : [];
   const tabsWithIssues = new Set([...issues.map((issue) => PUBLISH_ISSUE_TABS[issue]), serverIssueTab]);
   const linkedSurveyId = creative.destination?.type === "survey" ? creative.destination.surveyId : null;
+  const linkedPopup =
+    creative.destination?.type === "popup"
+      ? { id: creative.destination.popupId, name: creative.destination.popupName }
+      : null;
+  const getPopupName = (popupId: string | null): string | null => {
+    if (!popupId) return null;
+    return popupNames.get(popupId) ?? (linkedPopup?.id === popupId ? linkedPopup.name : null);
+  };
   const { pickedSurvey, kitStyling } = usePickedSurvey({
     form,
     knownSurveys,
@@ -328,6 +338,11 @@ export const CreativeEditor = ({
                   }}
                   issues={issues}
                   popup={popupContext}
+                  popupPicker={{
+                    linkedPopup,
+                    onPickPopup: (popup) =>
+                      setPopupNames((current) => new Map(current).set(popup.id, popup.name)),
+                  }}
                 />
               )}
               {activeTab === "language" && (
@@ -378,7 +393,7 @@ export const CreativeEditor = ({
                   userActionsHref={workspaceSettingsPath(workspaceId, "user-actions")}
                   showActionError={issues.includes("action_missing")}
                   showConditionErrors={issues.includes("condition_incomplete")}
-                  popup={getPopupSettings(form.content, workspaceId)}
+                  popup={getPopupSettings(form.content, workspaceId, initialCreative.id)}
                 />
               )}
             </EditorPanelsProvider>
@@ -398,7 +413,13 @@ export const CreativeEditor = ({
             appearance={appearance}
             onAppearanceChange={setAppearance}
             actions={{
-              onActivate: () => toasts.previewActivated(form.destination, pickedSurvey?.name ?? null),
+              onActivate: () =>
+                toasts.previewActivated(
+                  form.destination,
+                  form.destination.type === "popup"
+                    ? getPopupName(form.destination.popupId)
+                    : (pickedSurvey?.name ?? null)
+                ),
               onDismiss: () => toast(t("workspace.creatives.editor.preview_dismiss")),
               onLinkPress: (url) => toast(t("workspace.creatives.editor.preview_opens_link", { url })),
               onClose: () => toast(t("workspace.creatives.popup.preview_close")),

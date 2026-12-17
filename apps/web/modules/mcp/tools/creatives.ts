@@ -82,6 +82,10 @@ export function buildListCreativesSearchParams(input: TMcpListCreativesInput): U
     searchParams.set("surveyId", input.surveyId);
   }
 
+  if (input.popupId) {
+    searchParams.set("popupId", input.popupId);
+  }
+
   if (input.sortBy) {
     searchParams.set("sortBy", input.sortBy);
   }

@@ -1,0 +1,25 @@
+// @vitest-environment node
+import { describe, expect, test } from "vitest";
+import { getPopupDrawingUrl } from "@/lib/popup-drawing";
+import { buildPopupDrawingFile } from "@/tests/build";
+
+/**
+ * The Pop-up's drawing code is its own file next to the web shell (ADR 0109): `pnpm build`'s first pass
+ * writes `index-popup.js`, which the copy plugin publishes as `apps/web/public/js/sdk/web-popup.js`, the
+ * URL the shell loads when a Pop-up is about to show.
+ */
+
+describe("the Pop-up's drawing file", () => {
+  test("is one script that assigns the global the shell reads, named for /js/sdk/web-popup.js", async () => {
+    const chunk = await buildPopupDrawingFile();
+
+    expect(chunk.fileName).toBe("index-popup.js");
+    expect(chunk.fileName.replace("index", "web")).toBe(
+      getPopupDrawingUrl("").split("/").at(-1)?.split("?")[0]
+    );
+    expect(chunk.code).toMatch(/^var formbricksPopupDrawing=\(function\(\w+\)\{/);
+    expect(chunk.code).not.toMatch(/\beval\s*\(|new\s+Function\s*\(/);
+    // None of the web shell comes with it.
+    expect(chunk.code).not.toContain("formbricks-js");
+  }, 60_000);
+});

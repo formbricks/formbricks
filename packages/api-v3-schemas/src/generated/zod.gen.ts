@@ -3173,6 +3173,7 @@ export const zGetCreativesV3Query = z.object({
   "filter[type][in]": z.array(zCreativeType).optional(),
   "filter[displayStatus][in]": z.array(zCreativeDisplayStatus).optional(),
   surveyId: z.cuid2().optional(),
+  popupId: z.cuid2().optional(),
   sortBy: z.enum(["updatedAt", "createdAt", "name"]).optional().default("updatedAt"),
 });
 

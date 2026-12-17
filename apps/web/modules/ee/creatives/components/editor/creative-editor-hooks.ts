@@ -164,6 +164,7 @@ export const useCreativeEditorToasts = ({ onResume }: { onResume: () => void }) 
     button_label_missing: t("workspace.creatives.editor.issue_button_label_missing"),
     survey_missing: t("workspace.creatives.editor.issue_survey_missing"),
     survey_not_allowed: t("workspace.creatives.editor.survey_not_allowed_note"),
+    popup_missing: t("workspace.creatives.editor.issue_popup_missing"),
     link_invalid: t("workspace.creatives.editor.issue_link_invalid"),
     action_missing: t("workspace.creatives.editor.issue_action_missing"),
     condition_incomplete: t("workspace.creatives.editor.issue_condition_incomplete"),
@@ -207,11 +208,12 @@ export const useCreativeEditorToasts = ({ onResume }: { onResume: () => void }) 
     );
   };
 
-  // On a site a press opens the Destination; here it says what it would open.
-  const previewActivated = (destination: TCreativeEditorForm["destination"], surveyName: string | null) => {
+  // On a site a press opens the Destination; here it says what it would open (a survey or a Pop-up by
+  // its name, `openedName`).
+  const previewActivated = (destination: TCreativeEditorForm["destination"], openedName: string | null) => {
     const url = destination.type === "link" ? destination.url.trim() : "";
-    if (destination.type === "survey" && surveyName) {
-      toast(t("workspace.creatives.editor.preview_opens_survey", { name: surveyName }));
+    if (destination.type !== "link" && openedName) {
+      toast(t("workspace.creatives.editor.preview_opens_survey", { name: openedName }));
     } else if (url) {
       toast(t("workspace.creatives.editor.preview_opens_link", { url }));
     } else {

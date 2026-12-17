@@ -4,14 +4,18 @@ import {
   type TResolveSurvey,
   isWithinSchedule,
   matchesPage,
+  resolve,
   toTime,
   withVisitorLanguage,
 } from "./resolve";
 import type {
+  TCreativeDestination,
   TCreativeText,
   TCreativeTextRun,
   TPopupItemPayload,
   TPopupItemView,
+  TPopupOpenerPayload,
+  TPopupOpenerView,
   TPopupPayload,
   TPopupSectionBackground,
   TPopupSectionView,
@@ -184,4 +188,75 @@ export const resolvePopups = ({
   }
 
   return { popups: shown, nextChangeAt };
+};
+
+export interface TResolvePopupOpenersInput extends Omit<TResolvePopupsInput, "getShareRoll"> {
+  /** The Targeting list's `data.popupOpeners`, newest first. */
+  openers: readonly TPopupOpenerPayload[];
+  /** This visitor's share-of-visitors roll for an opener, in [0, 100) (see `createShareRolls`). */
+  getShareRoll: (creativeId: string) => number;
+}
+
+export interface TResolvePopupOpenersResult {
+  /** The openers the page shows, in payload order (newest first). */
+  openers: TPopupOpenerView[];
+  /** The next start or end time still ahead, of an opener or of a Pop-up one opens, or `null`. */
+  nextChangeAt: number | null;
+}
+
+/** What `resolve` decides an opener with: a Destination it knows. The opener gets its own back. */
+const STAND_IN_DESTINATION: TCreativeDestination = { type: "link", url: "" };
+
+/**
+ * Which creatives that open a Pop-up the page shows (spec 8.2): the creative's own rules, as `resolve`
+ * applies them to any creative, and a Pop-up its press can open: in the list (it is Active), within its
+ * schedule, drawable by this script, and with the survey it holds listed and not skipped for the language
+ * the site set. The Pop-up's Show on, Show when, share of visitors and delay never apply: a press always
+ * opens it.
+ */
+export const resolvePopupOpeners = ({
+  openers,
+  popups,
+  surveys,
+  page,
+  getShareRoll,
+}: TResolvePopupOpenersInput): TResolvePopupOpenersResult => {
+  const surveyIds = new Set(surveys.map(({ id }) => id));
+  const boundaries: number[] = [];
+  const canOpen = (opener: TPopupOpenerPayload): boolean => {
+    const popup = popups.find(({ id }) => id === opener.destination.popupId);
+    if (!popup) return false;
+    const startAt = toTime(popup.startAt);
+    const endAt = toTime(popup.endAt);
+    for (const time of [startAt, endAt]) if (time !== null && time > page.now) boundaries.push(time);
+    const heldSurveyId = popup.survey?.surveyId;
+    return (
+      isWithinSchedule(startAt, endAt, page.now) &&
+      (heldSurveyId === undefined ||
+        (surveyIds.has(heldSurveyId) &&
+          // Only the language the site set skips a survey; the browser's never does.
+          chooseLanguage(opener.surveyLanguageMatch, false, page.language, "skip") !== null)) &&
+      getPopupView(popup, page.language) !== null
+    );
+  };
+
+  // An opener whose Destination kind this script doesn't know is skipped, as `resolve` skips one.
+  const candidates = openers.filter(
+    (opener) => (opener.destination as { type: string } | null)?.type === "popup" && canOpen(opener)
+  );
+  const { creatives, nextChangeAt } = resolve({
+    creatives: candidates.map((opener) => ({ ...opener, destination: STAND_IN_DESTINATION })),
+    surveys,
+    page,
+    getShareRoll,
+  });
+  if (nextChangeAt !== null) boundaries.push(nextChangeAt);
+
+  return {
+    openers: creatives.flatMap((view) => {
+      const opener = candidates.find(({ id }) => id === view.id);
+      return opener ? [{ ...view, destination: opener.destination }] : [];
+    }),
+    nextChangeAt: boundaries.length > 0 ? Math.min(...boundaries) : null,
+  };
 };

@@ -181,6 +181,21 @@ describe("a banner that opens a Pop-up", () => {
       popupId: "clpopup00000000000000001",
     });
   });
+
+  test("sends a newly picked Pop-up, and no Destination while none is picked", () => {
+    const form = toCreativeEditorForm(banner);
+    const opening = (popupId: string | null): TCreativeEditorForm => ({
+      ...form,
+      content: { ...bannerContent(form), hasButton: true },
+      destination: { type: "popup", popupId },
+    });
+
+    expect(buildCreativePatch(opening("clpopup00000000000000002"), banner, "save").destination).toEqual({
+      type: "popup",
+      popupId: "clpopup00000000000000002",
+    });
+    expect(buildCreativePatch(opening(null), banner, "save").destination).toBeNull();
+  });
 });
 
 describe("stopsOpeningSurvey", () => {

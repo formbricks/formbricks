@@ -21,6 +21,7 @@ import type { TCreativeDistributionForm, TCreativeEditorForm } from "../../lib/e
 import type { TPopupRecontactRule } from "../../lib/popup-editor";
 import { POPUP_MAX_DELAY_SECONDS } from "../../lib/popup-limits";
 import { EditorField, EditorPanel, Segmented } from "./editor-primitives";
+import { PopupOpeners } from "./popup/popup-openers";
 import { PopupRecontactCard } from "./popup/popup-recontact-card";
 import { ScheduleCard } from "./schedule-card";
 import { ShowConditionsCard } from "./show-conditions-card";
@@ -254,8 +255,16 @@ export const SettingsTab = ({
   userActionsHref: string;
   showActionError: boolean;
   showConditionErrors: boolean;
-  /** A Pop-up's: what decides how often it shows, and where its survey's Recontact options are. */
-  popup?: { recontactRule: TPopupRecontactRule; surveyHref: string | null } | null;
+  /**
+   * A Pop-up's: what decides how often it shows, where its survey's Recontact options are, and which
+   * creatives open it (by its id).
+   */
+  popup?: {
+    workspaceId: string;
+    popupId: string;
+    recontactRule: TPopupRecontactRule;
+    surveyHref: string | null;
+  } | null;
 }>) => {
   const { t } = useTranslation();
   const update = (patch: Partial<TCreativeDistributionForm>) =>
@@ -285,6 +294,13 @@ export const SettingsTab = ({
             actionOptions={actionOptions}
             isInvalid={showActionError}
             userActionsHref={userActionsHref}
+          />
+        )}
+        {popup && (
+          <PopupOpeners
+            workspaceId={popup.workspaceId}
+            popupId={popup.popupId}
+            opensOnlyFromCreative={distribution.showOn === "creative"}
           />
         )}
       </EditorPanel>

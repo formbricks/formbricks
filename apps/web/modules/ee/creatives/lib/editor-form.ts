@@ -104,8 +104,8 @@ export type TPopupForm = { type: "popup" } & TPopupContent;
 export type TCreativeDestinationForm =
   | { type: "survey"; surveyId: string | null }
   | { type: "link"; url: string }
-  /** A Pop-up the creative opens, kept as stored and sent back unchanged until On click offers it. */
-  | { type: "popup"; popupId: string };
+  /** A Pop-up the creative opens (a Feedback button's or a Banner's only); `null` until one is picked. */
+  | { type: "popup"; popupId: string | null };
 
 /**
  * One other language's texts, as the Language tab edits them. Only the fields the creative's type and
@@ -271,7 +271,9 @@ const toDestinationBody = (form: TCreativeEditorForm): TCreativePatchBody["desti
   if (destination.type === "survey") {
     return destination.surveyId ? { type: "survey", surveyId: destination.surveyId } : null;
   }
-  if (destination.type === "popup") return { type: "popup", popupId: destination.popupId };
+  if (destination.type === "popup") {
+    return destination.popupId ? { type: "popup", popupId: destination.popupId } : null;
+  }
   const url = destination.url.trim();
   return url ? { type: "link", url } : null;
 };

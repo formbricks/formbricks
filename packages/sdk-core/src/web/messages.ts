@@ -1,4 +1,4 @@
-import { CREATIVE_SHARE_STORAGE_KEY, type TCreativeView, type TPopupView } from "@formbricks/creatives";
+import { CREATIVE_SHARE_STORAGE_KEY, type TDrawnCreativeView, type TPopupView } from "@formbricks/creatives";
 import type { TSurveyProps } from "@/bridge/types";
 
 /**
@@ -80,7 +80,7 @@ export type TWebToShell =
   /** The click actions' element selectors, sent whenever the workspace state changes. */
   | { type: "noCode.clickActions"; actions: TClickAction[] }
   /** What the page shows, newest first; an empty list takes every creative off the page. */
-  | { type: "creatives.show"; views: TCreativeView[] }
+  | { type: "creatives.show"; views: TDrawnCreativeView[] }
   /** One batch of creative Impressions and Clicks, sent with `keepalive` so it outlives the page. */
   | { type: "creatives.events"; url: string; body: string }
   /** A creative's Destination is a link: the shell opens it in a new tab. */

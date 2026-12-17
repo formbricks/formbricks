@@ -106,6 +106,17 @@ describe("getPublishIssues", () => {
     ]);
   });
 
+  test("a Pop-up Destination needs its Pop-up picked", () => {
+    const opening = (popupId: string | null): TCreativeEditorForm => ({
+      ...readyButton,
+      destination: { type: "popup", popupId },
+    });
+
+    expect(getPublishIssues(opening(null))).toEqual(["popup_missing"]);
+    expect(getPublishIssues(opening("clpopup00000000000000001"))).toEqual([]);
+    expect(PUBLISH_ISSUE_TABS.popup_missing).toBe("content");
+  });
+
   test("a link Destination must be a full http(s) link", () => {
     const link = (url: string): TCreativeEditorForm => ({
       ...readyButton,

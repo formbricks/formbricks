@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { TPopupView } from "@formbricks/creatives";
+import { type TPopupView, loadPopupImages, renderPopup } from "@formbricks/creatives";
 import type { TSurveyProps } from "@formbricks/sdk-core/web";
 import { createPopupDisplay } from "@/lib/popup";
 import { createFakeRenderer, lastRender, resetPage, settle } from "@/tests/page";
@@ -66,14 +66,20 @@ const SURVEY = {
   } as unknown as TSurveyProps,
 };
 
+const APP_URL = "https://app.formbricks.test";
+const getAppUrl = () => APP_URL;
+
 beforeEach(() => {
   resetPage();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+  // `/js/sdk/web-popup.js` already loaded; its own loading is tested below.
+  window.formbricksPopupDrawing = { renderPopup, loadPopupImages };
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   delete window.formbricksSurveys;
+  delete window.formbricksPopupDrawing;
 });
 
 const hostOf = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-formbricks-creative]");
@@ -84,7 +90,7 @@ describe("a Pop-up holding a survey", () => {
     window.formbricksSurveys = renderer;
     const answer = vi.fn<(message: unknown) => void>();
 
-    await createPopupDisplay(answer).show(view(), SURVEY);
+    await createPopupDisplay(answer, getAppUrl).show(view(), SURVEY);
 
     const container = hostOf()?.querySelector<HTMLElement>(":scope > [slot='survey']");
     expect(container?.id).toBe("formbricks-popup-survey");
@@ -104,7 +110,7 @@ describe("a Pop-up holding a survey", () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;
     const answer = vi.fn<(message: unknown) => void>();
-    await createPopupDisplay(answer).show(view(), SURVEY);
+    await createPopupDisplay(answer, getAppUrl).show(view(), SURVEY);
 
     const render = lastRender(renderer);
     render.onDisplayCreated();
@@ -123,7 +129,7 @@ describe("a Pop-up holding a survey", () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;
     const answer = vi.fn<(message: unknown) => void>();
-    await createPopupDisplay(answer).show(view(), SURVEY);
+    await createPopupDisplay(answer, getAppUrl).show(view(), SURVEY);
 
     hostOf()?.shadowRoot?.querySelector<HTMLButtonElement>(".fb-creative-popup-dismiss")?.click();
 
@@ -135,7 +141,7 @@ describe("a Pop-up holding a survey", () => {
   test("a renderer that fails to load leaves nothing on the page and answers popup.closed unshown", async () => {
     vi.useFakeTimers();
     const answer = vi.fn<(message: unknown) => void>();
-    const shown = createPopupDisplay(answer).show(view(), SURVEY);
+    const shown = createPopupDisplay(answer, getAppUrl).show(view(), SURVEY);
     document.head.querySelector("script")?.dispatchEvent(new Event("error"));
     await vi.runAllTimersAsync();
     await shown;
@@ -148,7 +154,7 @@ describe("a Pop-up holding a survey", () => {
   test("an appearance set while the renderer loads is the one the survey opens in", async () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;
-    const display = createPopupDisplay(vi.fn());
+    const display = createPopupDisplay(vi.fn(), getAppUrl);
 
     const shown = display.show(view(), SURVEY);
     display.update("survey-3", "dark");
@@ -161,7 +167,7 @@ describe("a Pop-up holding a survey", () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;
     const answer = vi.fn<(message: unknown) => void>();
-    const display = createPopupDisplay(answer);
+    const display = createPopupDisplay(answer, getAppUrl);
 
     const shown = display.show(view(), SURVEY);
     display.close();
@@ -190,11 +196,55 @@ describe("a Pop-up with a Button", () => {
         },
       ],
     });
-    await createPopupDisplay(answer).show(buttonView, null);
+    await createPopupDisplay(answer, getAppUrl).show(buttonView, null);
 
     hostOf()?.shadowRoot?.querySelector<HTMLButtonElement>(".fb-creative-popup-button")?.click();
 
     expect(answer).toHaveBeenLastCalledWith({ type: "popup.click", id: "popup-1" });
     expect(hostOf()?.querySelector("[slot='survey']")).toBeNull();
+  });
+});
+
+describe("the Pop-up's drawing code (ADR 0109)", () => {
+  const BUTTON_VIEW = view({ survey: null, sections: [{ ...view().sections[0], items: [] }] });
+  const popupScript = (): HTMLScriptElement | null =>
+    document.head.querySelector<HTMLScriptElement>("script[src*='/js/sdk/web-popup.js']");
+
+  test("loads from the app URL with the page's nonce when a Pop-up is prepared, then draws from it", async () => {
+    delete window.formbricksPopupDrawing;
+    window.__formbricksNonce = "nonce-1";
+    const display = createPopupDisplay(vi.fn(), getAppUrl);
+
+    display.prepare(BUTTON_VIEW);
+    const script = popupScript();
+    expect(script?.src).toBe(`${APP_URL}/js/sdk/web-popup.js?v=dev`);
+    expect(script?.nonce).toBe("nonce-1");
+
+    const answer = vi.fn<(message: unknown) => void>();
+    const shown = createPopupDisplay(answer, getAppUrl).show(BUTTON_VIEW, null);
+    window.formbricksPopupDrawing = { renderPopup, loadPopupImages };
+    script?.dispatchEvent(new Event("load"));
+    await shown;
+
+    expect(document.head.querySelectorAll("script[src*='/js/sdk/web-popup.js']")).toHaveLength(1);
+    expect(hostOf()).not.toBeNull();
+    expect(answer).toHaveBeenCalledWith({ type: "popup.shown", id: "popup-1" });
+  });
+
+  test("a load that fails skips the Pop-up, answering popup.closed unshown, and the next one retries", async () => {
+    delete window.formbricksPopupDrawing;
+    const answer = vi.fn<(message: unknown) => void>();
+    const display = createPopupDisplay(answer, getAppUrl);
+
+    const shown = display.show(BUTTON_VIEW, null);
+    popupScript()?.dispatchEvent(new Event("error"));
+    await shown;
+
+    expect(hostOf()).toBeNull();
+    expect(answer.mock.calls.map(([message]) => message)).toEqual([{ type: "popup.closed", id: "popup-1" }]);
+    expect(popupScript()).toBeNull();
+
+    void display.show(BUTTON_VIEW, null);
+    expect(popupScript()?.src).toMatch(/\/js\/sdk\/web-popup\.js\?v=dev&retry=\d+$/);
   });
 });

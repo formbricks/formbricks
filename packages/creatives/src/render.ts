@@ -7,10 +7,14 @@ import type {
   TCreativeStyle,
   TCreativeTextRun,
   TCreativeType,
-  TCreativeView,
+  TDrawnCreativeView,
   TFeedbackButtonPlacement,
   TFeedbackButtonView,
 } from "./types";
+
+/** What drawing reads of a view: everything but its Destination, which only a press needs. */
+type TDrawnBanner = Omit<TBannerView, "destination">;
+type TDrawnFeedbackButton = Omit<TFeedbackButtonView, "destination">;
 
 /**
  * The stable class of each type's root element inside its shadow root: what a creative's own Custom CSS
@@ -136,7 +140,7 @@ const focusRingCss = ({ textColor, backgroundColor }: TCreativeColors): string =
  * appearances keyed on `data-appearance`. A forced `device` draws that device's values with no query.
  */
 const feedbackButtonCss = (
-  { style, position }: TFeedbackButtonView,
+  { style, position }: TDrawnFeedbackButton,
   device?: "desktop" | "phone"
 ): string => {
   const { element } = style;
@@ -191,7 +195,7 @@ const bannerPlacementCss = ({ placement, layout }: TBannerPlacement): string => 
  * button's. Phone values sit in the phone media query, with 44 px touch targets; a forced `device`
  * draws that device's values with no query. Nothing animates: the banner appears in one step.
  */
-const bannerCss = ({ style, position }: TBannerView, device?: "desktop" | "phone"): string => {
+const bannerCss = ({ style, position }: TDrawnBanner, device?: "desktop" | "phone"): string => {
   const { element } = style;
   const button = style.button ?? element;
   const phonePlacement = position.phone ?? position.desktop;
@@ -318,7 +322,7 @@ const drawDismiss = (doc: Document, label: string, onDismiss: () => void): HTMLB
 
 const drawBanner = (
   doc: Document,
-  view: TBannerView,
+  view: TDrawnBanner,
   onClick: () => void,
   onDismiss: () => void
 ): HTMLElement => {
@@ -343,7 +347,7 @@ const drawBanner = (
 };
 
 /** A real button whose accessible name is its label, with the optional icon before it. */
-const drawFeedbackButton = (doc: Document, view: TFeedbackButtonView, onClick: () => void): HTMLElement => {
+const drawFeedbackButton = (doc: Document, view: TDrawnFeedbackButton, onClick: () => void): HTMLElement => {
   const button = drawButton(doc, CREATIVE_ROOT_CLASS.feedbackButton, onClick);
   if (view.icon) {
     button.append(drawIcon(doc, CREATIVE_ICON_PATHS[view.icon], { class: "fb-creative-button-icon" }));
@@ -363,7 +367,7 @@ const drawFeedbackButton = (doc: Document, view: TFeedbackButtonView, onClick: (
  * the site's `[data-formbricks-slot="banner-top"]` element when there is one, else into `<body>`.
  */
 export const render = (
-  view: TCreativeView,
+  view: TDrawnCreativeView,
   { onClick, onDismiss = () => undefined, nonce, root, appearance = "light", device }: TRenderOptions
 ): HTMLElement => {
   const isBanner = view.type === "banner";

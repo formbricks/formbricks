@@ -1,0 +1,4 @@
+// The Pop-up's drawing code, its own file (`/js/sdk/web-popup.js`, ADR 0109): every page loads the web
+// shell, few ever show a Pop-up. The shell loads this when a Pop-up is about to show (`lib/popup-drawing.ts`)
+// and reads it from the `formbricksPopupDrawing` global the IIFE build assigns.
+export { loadPopupImages, renderPopup } from "@formbricks/creatives";

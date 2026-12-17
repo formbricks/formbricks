@@ -157,6 +157,27 @@ export interface TBannerPayload extends TCreativePayloadBase {
 export type TCreativePayload = TFeedbackButtonPayload | TBannerPayload;
 
 /**
+ * A Pop-up a Feedback button or a Banner opens: its id in the same list's `data.popups`. Never in
+ * `TCreativeDestination`, which the old script reads: only `data.popupOpeners` carries it (ADR 0107).
+ */
+export interface TCreativePopupDestination {
+  type: "popup";
+  popupId: string;
+}
+
+/** `T` (each member of a union on its own) opening a Pop-up. */
+type TOpeningPopup<T> = T extends unknown
+  ? Omit<T, "destination"> & { destination: TCreativePopupDestination }
+  : never;
+
+/**
+ * One entry of the Targeting list's `data.popupOpeners` (ADR 0107): a Feedback button or a Banner whose
+ * Destination is a Pop-up. Never in `data.creatives`, never in `/environment`. `surveyLanguageMatch` is
+ * the languages of the survey its Pop-up holds, so it hides when that survey would be skipped.
+ */
+export type TPopupOpenerPayload = TOpeningPopup<TCreativePayload>;
+
+/**
  * A colour an author picked for a Section or a content background, `#rrggbb`. `dark` applies in the
  * visitor's dark appearance; without one the light value stays.
  */
@@ -346,6 +367,12 @@ export interface TBannerView {
 }
 
 export type TCreativeView = TFeedbackButtonView | TBannerView;
+
+/** A creative that opens a Pop-up, as `resolvePopupOpeners` decided to show it. */
+export type TPopupOpenerView = TOpeningPopup<TCreativeView>;
+
+/** What `render` draws: it never reads the Destination, so an opener draws as any creative. */
+export type TDrawnCreativeView = TCreativeView | TPopupOpenerView;
 
 /** A content item with its texts picked: what `renderPopup` draws. */
 export type TPopupItemView =

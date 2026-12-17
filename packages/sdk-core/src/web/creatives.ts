@@ -1,10 +1,15 @@
 import {
   type TCreativeView,
+  type TDrawnCreativeView,
+  type TPopupOpenerView,
   type TPopupView,
+  type TVisitorLanguage,
   createShareRolls,
   getCountedPage,
+  getPopupView,
   resolve,
   resolveClick,
+  resolvePopupOpeners,
 } from "@formbricks/creatives";
 import { getStartInfo } from "@/bridge/host";
 import { type TTimerId, cancelTimer, startTimer } from "@/bridge/timers";
@@ -27,6 +32,7 @@ import {
   getOpenPopup,
   getOpenPopupSurveyId,
   getShownPopupId,
+  openPopupForCreative,
   reconcilePopups,
   removePopups,
   retryPopupsOnAction,
@@ -50,7 +56,7 @@ const MAX_BOUNDARY_WAIT_MS = 60_000;
 const { area: SHARE_AREA, key: SHARE_KEY } = WEB_STORAGE_KEYS.creativeShare;
 
 /** What the shell was last told to show, so an unchanged page sends nothing and a press finds its view. */
-let shownViews: TCreativeView[] = [];
+let shownViews: TDrawnCreativeView[] = [];
 let lastSent = "[]";
 let boundaryTimer: TTimerId | null = null;
 let getShareRoll: ((creativeId: string) => number) | null = null;
@@ -66,7 +72,7 @@ const pageView = {
 
 /** The creative whose press opened a survey, by survey id, until that survey's `survey.show` goes out. */
 const creativeOpeners = new Map<string, string>();
-/** What can be pressed to open a Destination: a creative, or a Pop-up's Button. */
+/** What can be pressed to open a survey or a link: a creative, or a Pop-up's Button. */
 type TPressedView = TCreativeView | TPopupView;
 /** Presses waiting for their survey's `survey.show`, by survey id. */
 const pendingCreativeClicks = new Map<string, TPressedView>();
@@ -94,7 +100,13 @@ const shareStorage = {
   },
 };
 
-const showCreatives = (views: TCreativeView[]): void => {
+/** The visitor's language, as a survey's is chosen from, so a creative follows its survey. */
+const getVisitorLanguage = (languageCode: string | undefined): TVisitorLanguage => ({
+  explicit: languageCode,
+  browser: [...(getStartInfo()?.preferredLanguages ?? [])],
+});
+
+const showCreatives = (views: TDrawnCreativeView[]): void => {
   shownViews = views;
   const json = JSON.stringify(views);
   if (json === lastSent) return;
@@ -128,11 +140,7 @@ const drawCreatives = (): void => {
       now,
       firedActions: pageView.firedActions,
       showConditionsContext: getShowConditionsContext(),
-      // What a survey's language is chosen from, so a creative follows its survey.
-      language: {
-        explicit: user.data.language,
-        browser: [...(getStartInfo()?.preferredLanguages ?? [])],
-      },
+      language: getVisitorLanguage(user.data.language),
     };
     const { creatives, nextChangeAt } = resolve({
       creatives: workspace.data.creatives ?? [],
@@ -140,7 +148,15 @@ const drawCreatives = (): void => {
       page,
       getShareRoll,
     });
-    showCreatives(creatives.filter(({ id }) => !isDismissed(id)));
+    // Openers stack after the other creatives: neither list carries a creation time to merge them by.
+    const { openers, nextChangeAt: nextOpenerChangeAt } = resolvePopupOpeners({
+      openers: workspace.data.popupOpeners ?? [],
+      popups: workspace.data.popups ?? [],
+      surveys: workspace.data.surveys,
+      page,
+      getShareRoll,
+    });
+    showCreatives([...creatives, ...openers].filter(({ id }) => !isDismissed(id)));
     let nextPopupChangeAt: number | null = null;
     try {
       nextPopupChangeAt = reconcilePopups({
@@ -160,7 +176,9 @@ const drawCreatives = (): void => {
     // that page counts its creatives again. An open Pop-up counts on every page view it stays on.
     const popupId = getShownPopupId();
     countImpressions([...shownViews.map(({ id }) => id), ...(popupId ? [popupId] : [])]);
-    const boundaries = [nextChangeAt, nextPopupChangeAt].filter((time): time is number => time !== null);
+    const boundaries = [nextChangeAt, nextOpenerChangeAt, nextPopupChangeAt].filter(
+      (time): time is number => time !== null
+    );
     scheduleNextChange(boundaries.length > 0 ? Math.min(...boundaries) : null, now);
   } catch (error) {
     Logger.getInstance().error(`Could not show creatives: ${String(error)}`);
@@ -197,8 +215,8 @@ export const removeCreatives = (): void => {
   stopCountingCreatives();
 };
 
-/** A press that opened the creative's (or the Pop-up Button's) Destination. */
-const handleDestinationOpened = (view: TPressedView): void => {
+/** A press that opened the creative's (or the Pop-up Button's) Destination, a Pop-up included. */
+const handleDestinationOpened = (view: TPressedView | TPopupOpenerView): void => {
   countClick(view.id);
   // A dismissible banner whose button opened its Destination has done its job for this visit (ENG-3576);
   // one that can't be dismissed stays, so a critical notice can't be clicked away.
@@ -277,11 +295,29 @@ const openDestination = (view: TPressedView, closeFirst: () => void): void => {
   void openSurveyForCreative(survey, view.id, click.close);
 };
 
+const isPopupOpener = (view: TDrawnCreativeView): view is TPopupOpenerView =>
+  view.destination?.type === "popup";
+
+/**
+ * An opener's press opens its Pop-up, always (spec 8.2): its show rules never apply. It counts as the
+ * opener's Click (and closes a dismissible banner for the visit) once the shell drew the Pop-up.
+ */
+const openPopupForOpener = (view: TPopupOpenerView): void => {
+  const config = Config.getInstance().peek();
+  const popup = config
+    ? getActiveState(config).data.popups?.find(({ id }) => id === view.destination.popupId)
+    : undefined;
+  const popupView = popup && getPopupView(popup, getVisitorLanguage(config?.user.data.language));
+  if (popupView) openPopupForCreative(popupView, () => handleDestinationOpened(view));
+};
+
 /** `creative.click`: what pressing the creative does. */
 export const handleCreativeClick = (id: string): void => {
   const view = shownViews.find((shown) => shown.id === id);
+  if (!view) return;
+  if (isPopupOpener(view)) openPopupForOpener(view);
   // The click wins (ADR 0006): an open Pop-up closes first, whatever the press opens.
-  if (view) openDestination(view, closePopup);
+  else openDestination(view, closePopup);
 };
 
 /**

@@ -1429,6 +1429,13 @@ describe("listV3Creatives", () => {
     );
   });
 
+  test("passes the Pop-up filter to the page query", async () => {
+    vi.mocked(findCreativeRecordsPage).mockResolvedValue([]);
+
+    expect((await list(`popupId=${UNKNOWN_ID}`)).status).toBe(200);
+    expect(findCreativeRecordsPage).toHaveBeenCalledWith(expect.objectContaining({ popupId: UNKNOWN_ID }));
+  });
+
   test("the last page has no cursor", async () => {
     const only = await created(feedbackButton());
     vi.mocked(findCreativeRecordsPage).mockResolvedValue([store.get(only.id)!]);

@@ -230,17 +230,29 @@ export const compileAppliedCustomCss = async (
   return source ? compileCreativeCustomCss(type, source) : null;
 };
 
+/** A feedback button's or a banner's payload without its Destination, which the caller adds. */
+type TBannerLikeFields = TCreativePayload extends infer TPayload
+  ? TPayload extends TCreativePayload
+    ? Omit<TPayload, "destination">
+    : never
+  : never;
+
 /**
- * One creative as the SDK gets it, or `null` when it could never show (see `toDeliveredBase`), or its
- * stored JSON no longer fits its type. Its look arrives computed (`style`), with its own Custom CSS
- * compiled for its shadow root.
+ * A feedback button or a banner as the SDK gets it, all but its Destination, or `null` when it could never
+ * show (see `toDeliveredBase`), or its stored JSON no longer fits its type. Its look arrives computed
+ * (`style`), with its own Custom CSS compiled for its shadow root. `hasDestination` is whether it opens
+ * something; `surveyLanguages` those of a survey it opens in the website survey card.
  */
-const toCreativePayload = async (
+export const toBannerLikeFields = async (
   row: TDeliveredCreativeRow,
-  { publicDomain, defaultKitStyling }: TCreativeDeliveryContext
-): Promise<TCreativePayload | null> => {
-  // Never in `creatives`, whatever the query read (see `creativesListWhere`); `creative` is a Pop-up's.
-  if (row.type === "popup" || row.popupId !== null || row.showOn === "creative") return null;
+  { defaultKitStyling }: TCreativeDeliveryContext,
+  {
+    hasDestination,
+    surveyLanguages,
+  }: { hasDestination: boolean; surveyLanguages: TCreativeLanguage[] | null }
+): Promise<TBannerLikeFields | null> => {
+  // `creative` is a Pop-up's own Show on; nothing else is ever stored with it.
+  if (row.showOn === "creative") return null;
   const { showOn } = row;
   const groups = parseCreativeTypedGroups(row);
   if (!groups || groups.type === "popup") {
@@ -248,14 +260,10 @@ const toCreativePayload = async (
     return null;
   }
 
-  const destination = getDeliveredDestination(row, publicDomain);
   const base = toDeliveredBase(row, {
     needsDestination: needsDestination(groups),
-    hasDestination: destination !== null,
-    surveyLanguages:
-      destination?.type === "survey" && destination.opensAs === "popup" && row.survey
-        ? row.survey.languages
-        : null,
+    hasDestination,
+    surveyLanguages,
   });
   if (!base) return null;
 
@@ -263,7 +271,6 @@ const toCreativePayload = async (
   const common = {
     ...base,
     style: getCreativeStyle(groups, row.survey?.brandKit.styling ?? defaultKitStyling, customCss),
-    destination,
     showOn,
   };
 
@@ -277,6 +284,24 @@ const toCreativePayload = async (
     labels: await getBannerLabels(getVisitorLanguageCodes(base.languages)),
     position: groups.styling.position,
   };
+};
+
+/** One creative of `creatives`, or `null` when it could never show (see `toBannerLikeFields`). */
+const toCreativePayload = async (
+  row: TDeliveredCreativeRow,
+  context: TCreativeDeliveryContext
+): Promise<TCreativePayload | null> => {
+  // Never in `creatives`, whatever the query read (see `creativesListWhere`).
+  if (row.type === "popup" || row.popupId !== null) return null;
+  const destination = getDeliveredDestination(row, context.publicDomain);
+  const fields = await toBannerLikeFields(row, context, {
+    hasDestination: destination !== null,
+    surveyLanguages:
+      destination?.type === "survey" && destination.opensAs === "popup" && row.survey
+        ? row.survey.languages
+        : null,
+  });
+  return fields && { ...fields, destination };
 };
 
 /** The payload's `creatives`, in row order, without the ones that could never show. */

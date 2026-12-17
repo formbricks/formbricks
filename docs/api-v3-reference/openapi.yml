@@ -8468,7 +8468,7 @@ paths:
       description: |
         Returns a workspace's creatives, most recently updated first. `x-api-key` or a Bearer token, with read access to the workspace.
 
-        **Archived creatives are left out** unless `filter[displayStatus][in]` asks for `archived`. `filter[displayStatus][in]` filters on the derived `displayStatus`, so it matches what each row shows: a creative whose survey is paused matches `paused`, one whose schedule has ended matches `closed`. `surveyId` keeps the creatives that open that survey.
+        **Archived creatives are left out** unless `filter[displayStatus][in]` asks for `archived`. `filter[displayStatus][in]` filters on the derived `displayStatus`, so it matches what each row shows: a creative whose survey is paused matches `paused`, one whose schedule has ended matches `closed`. `surveyId` keeps the creatives that open that survey, `popupId` those that open that Pop-up.
 
         **Pagination is keyset** on the sort field and `id`. The `cursor` is opaque and bound to the sort order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal.
       tags:
@@ -8507,6 +8507,12 @@ paths:
             type: string
             format: cuid2
           description: Only creatives whose Destination is this survey.
+        - in: query
+          name: popupId
+          schema:
+            type: string
+            format: cuid2
+          description: Only creatives whose Destination is this Pop-up.
         - in: query
           name: sortBy
           schema:

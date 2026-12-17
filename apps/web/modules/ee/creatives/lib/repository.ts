@@ -141,6 +141,8 @@ export type TCreativePageQuery = {
   name?: string;
   types?: string[];
   surveyId?: string;
+  /** Only the creatives that open this Pop-up. */
+  popupId?: string;
   /** Derived statuses to keep; omitted keeps every status but `archived`. */
   displayStatuses?: TCreativeDisplayStatus[];
   now: Date;
@@ -197,6 +199,9 @@ export const findCreativeRecordsPage = async (query: TCreativePageQuery): Promis
   }
   if (query.surveyId) {
     conditions.push(Prisma.sql`c."surveyId" = ${query.surveyId}`);
+  }
+  if (query.popupId) {
+    conditions.push(Prisma.sql`c."popupId" = ${query.popupId}`);
   }
   conditions.push(
     query.displayStatuses?.length

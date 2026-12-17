@@ -11,11 +11,14 @@ import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Input } from "@/modules/ui/components/input";
 import { InputCombobox, type TComboboxOption } from "@/modules/ui/components/input-combo-box";
 import { RadioGroup, RadioGroupItem } from "@/modules/ui/components/radio-group";
+import { getStatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
 import { DESTINATION_SURVEY_TYPES, destinationSurveySearchQuery } from "../../lib/destination-survey-api";
 import type { TCreativeEditorForm } from "../../lib/editor-form";
+import { type TPopupOption, popupOptionsQuery } from "../../lib/popup-opener-api";
 import { type TPublishIssue, isValidLink } from "../../lib/publish-check";
 import { getSurveyPickState, withPinnedSurveyOptions } from "../../lib/survey-picker";
+import { CREATIVE_TYPE_ICONS } from "../creative-icons";
 import { SurveyLanguageWarning } from "./survey-language-warning";
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -184,6 +187,96 @@ const LinkInput = ({
   );
 };
 
+/** A Pop-up as the On click panel names it. */
+export type TPopupChoice = { id: string; name: string };
+
+/** What the Pop-up picker reads and reports, passed down from the editor. */
+export type TPopupPickerContext = {
+  /** The Pop-up the stored creative opens, kept listed whatever the search shows. */
+  linkedPopup: TPopupChoice | null;
+  /** Remembers a picked Pop-up's name; the form keeps only its id. */
+  onPickPopup: (popup: TPopupChoice) => void;
+};
+
+/**
+ * Searches the workspace's Pop-ups (not archived) on the server as the author types, each with its
+ * status: a creative that opens a Pop-up shows only while that Pop-up is Active.
+ */
+const PopupPicker = ({
+  workspaceId,
+  popupId,
+  linkedPopup,
+  onChange,
+  isInvalid,
+}: Readonly<{
+  workspaceId: string;
+  popupId: string | null;
+  linkedPopup: TPopupChoice | null;
+  onChange: (popup: TPopupChoice) => void;
+  isInvalid: boolean;
+}>) => {
+  const { t } = useTranslation();
+  const pickerId = useId();
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  const {
+    data: results = [],
+    isFetching,
+    isSuccess,
+    isPlaceholderData,
+    error,
+  } = useQuery(popupOptionsQuery({ workspaceId, search: debouncedSearch }));
+  const toOption = ({ id, name, state }: TPopupOption): TComboboxOption => ({
+    value: id,
+    label: name,
+    icon: CREATIVE_TYPE_ICONS.popup,
+    meta: { badge: getStatusBadge(state.status, t).label },
+  });
+  const options = results.map(toOption);
+  // The stored Pop-up stays selectable while a search leaves it out.
+  if (linkedPopup && !results.some(({ id }) => id === linkedPopup.id)) {
+    options.push({ value: linkedPopup.id, label: linkedPopup.name, icon: CREATIVE_TYPE_ICONS.popup });
+  }
+  const picked = results.find(({ id }) => id === popupId);
+  const getEmptyText = () => {
+    if (error) return getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"));
+    if (isFetching) return t("common.loading");
+    return t("workspace.creatives.editor.no_popups_found");
+  };
+
+  if (isSuccess && !isPlaceholderData && debouncedSearch === "" && options.length === 0) {
+    return <p className="text-xs text-slate-500">{t("workspace.creatives.editor.no_popups")}</p>;
+  }
+
+  return (
+    <>
+      <InputCombobox
+        id={pickerId}
+        aria-label={t("workspace.creatives.editor.choose_popup")}
+        aria-invalid={isInvalid || undefined}
+        searchPlaceholder={t("workspace.creatives.editor.search_popups")}
+        placeholder={t("workspace.creatives.editor.choose_popup")}
+        options={options}
+        value={popupId}
+        onChangeValue={(value, option) => {
+          if (typeof value === "string" && option) onChange({ id: value, name: option.label });
+        }}
+        onSearchChange={setSearch}
+        emptyDropdownText={getEmptyText()}
+        showCheckIcon
+        iconClassName="size-4 shrink-0 text-slate-500"
+        comboboxClasses={cn("max-w-none bg-white", isInvalid && "border-red-500")}
+      />
+      {picked && picked.state.status !== "active" && picked.state.status !== "scheduled" && (
+        <p className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+          {t("workspace.creatives.editor.popup_not_active")}
+        </p>
+      )}
+    </>
+  );
+};
+
 /** What the survey pickers read and report, passed down from the editor. */
 export type TSurveyPickerContext = {
   workspaceId: string;
@@ -198,8 +291,9 @@ export type TSurveyPickerContext = {
 };
 
 /**
- * What pressing the creative opens: a survey or a link. The Feedback button's and Banner's On click
- * panel, and a Pop-up Button's row, show it.
+ * What pressing the creative opens: a survey, a link or, for a Feedback button and a Banner, a Pop-up.
+ * The Feedback button's and Banner's On click panel, and a Pop-up Button's row (no Pop-up: a Pop-up
+ * never opens another), show it.
  */
 export const OnClickChoices = ({
   destination,
@@ -207,12 +301,15 @@ export const OnClickChoices = ({
   onChange,
   surveyPicker,
   issues,
+  popupPicker = null,
 }: Readonly<{
   destination: TCreativeEditorForm["destination"];
   languages: TCreativeEditorForm["languages"];
   onChange: (destination: TCreativeEditorForm["destination"]) => void;
   surveyPicker: TSurveyPickerContext;
   issues: readonly TPublishIssue[];
+  /** Offers the Pop-up choice; `null` for a Pop-up's own Button. */
+  popupPicker?: TPopupPickerContext | null;
 }>) => {
   const { t } = useTranslation();
   const ids = useId();
@@ -227,9 +324,11 @@ export const OnClickChoices = ({
     <RadioGroup
       aria-label={t("workspace.creatives.editor.on_click")}
       value={destination.type}
-      onValueChange={(type) =>
-        onChange(type === "link" ? { type: "link", url: "" } : { type: "survey", surveyId: null })
-      }
+      onValueChange={(type) => {
+        if (type === "link") onChange({ type: "link", url: "" });
+        else if (type === "popup") onChange({ type: "popup", popupId: popupPicker?.linkedPopup?.id ?? null });
+        else onChange({ type: "survey", surveyId: null });
+      }}
       className="gap-y-3">
       <div className={cardClass(destination.type === "survey")}>
         <RadioGroupItem value="survey" id={`${ids}-survey`} className="mt-0.5" />
@@ -278,6 +377,34 @@ export const OnClickChoices = ({
           )}
         </div>
       </div>
+
+      {popupPicker && (
+        <div className={cardClass(destination.type === "popup")}>
+          <RadioGroupItem value="popup" id={`${ids}-popup`} className="mt-0.5" />
+          <div className="min-w-0 flex-1 space-y-3">
+            <label htmlFor={`${ids}-popup`} className="block cursor-pointer space-y-0.5">
+              <span className="block text-sm font-medium text-slate-900">
+                {t("workspace.creatives.editor.open_popup")}
+              </span>
+              <span className="block text-xs text-slate-500">
+                {t("workspace.creatives.editor.open_popup_description")}
+              </span>
+            </label>
+            {destination.type === "popup" && (
+              <PopupPicker
+                workspaceId={surveyPicker.workspaceId}
+                popupId={destination.popupId}
+                linkedPopup={popupPicker.linkedPopup}
+                onChange={(popup) => {
+                  popupPicker.onPickPopup(popup);
+                  onChange({ type: "popup", popupId: popup.id });
+                }}
+                isInvalid={issues.includes("popup_missing")}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </RadioGroup>
   );
 };

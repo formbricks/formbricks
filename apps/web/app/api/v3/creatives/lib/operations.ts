@@ -349,6 +349,7 @@ export async function listV3Creatives({
       name: query.name,
       types: query.types,
       surveyId: query.surveyId,
+      popupId: query.popupId,
       displayStatuses: query.displayStatuses,
       now,
     });

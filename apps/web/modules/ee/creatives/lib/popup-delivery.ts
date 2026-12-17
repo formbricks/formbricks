@@ -1,18 +1,25 @@
 import "server-only";
-import type { TPopupItemPayload, TPopupPayload, TPopupSectionPayload } from "@formbricks/creatives";
+import type {
+  TPopupItemPayload,
+  TPopupOpenerPayload,
+  TPopupPayload,
+  TPopupSectionPayload,
+} from "@formbricks/creatives";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import type { TSurveyRendererLook } from "@formbricks/types/formbricks-surveys";
 import { resolveStorageUrl, resolveStorageUrlsInObject } from "@/modules/storage/utils";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
-import { parseCreativeTypedGroups } from "./creative";
+import { BANNER_LIKE_CREATIVE_TYPES, parseCreativeTypedGroups } from "./creative";
 import {
   MAX_DELIVERED_CREATIVES,
   type TCreativeDeliveryContext,
+  type TDeliveredCreativeRow,
   compileAppliedCustomCss,
   getDeliverableCreativesWhere,
   getDeliveredDestination,
   getVisitorLanguageCodes,
+  toBannerLikeFields,
   toDeliveredBase,
   warnInvalidStoredJson,
 } from "./delivery";
@@ -216,3 +223,42 @@ export const getSurveyIdsOfPopups = (popups: readonly TPopupPayload[]): string[]
     })
   ),
 ];
+
+/**
+ * Deliverable openers: feedback buttons and banners that open a Pop-up, under today's rules and only while
+ * that Pop-up is deliverable. Started or not, as `popups`: the SDK applies start times. Only in
+ * `data.popupOpeners`: no released script knows a Pop-up Destination (ADR 0107).
+ */
+export const getDeliverablePopupOpenersWhere = (now: Date): Prisma.CreativeWhereInput => ({
+  ...getDeliverableCreativesWhere(now),
+  type: { in: [...BANNER_LIKE_CREATIVE_TYPES] },
+  popup: { is: getDeliverablePopupsWhere(now) },
+});
+
+/**
+ * The list's `popupOpeners`, in row order (newest first): each opener whose Pop-up made it into `popups`
+ * (one left out there, or past its cap, would open nothing), carrying the languages of the survey that
+ * Pop-up holds, so it hides where the survey would be skipped.
+ */
+export const toPopupOpenerPayloads = async (
+  rows: readonly TDeliveredCreativeRow[],
+  popups: readonly TPopupPayload[],
+  context: TCreativeDeliveryContext
+): Promise<TPopupOpenerPayload[]> => {
+  const openers = await Promise.all(
+    rows.map(async (row): Promise<TPopupOpenerPayload | null> => {
+      const popup = popups.find(({ id }) => id === row.popupId);
+      if (!popup) return null;
+      const fields = await toBannerLikeFields(row, context, { hasDestination: true, surveyLanguages: null });
+      return (
+        fields && {
+          ...fields,
+          // A Pop-up's `surveyLanguageMatch` is its held survey's when it holds one.
+          surveyLanguageMatch: popup.survey ? popup.surveyLanguageMatch : null,
+          destination: { type: "popup", popupId: popup.id },
+        }
+      );
+    })
+  );
+  return openers.filter((opener): opener is TPopupOpenerPayload => opener !== null);
+};

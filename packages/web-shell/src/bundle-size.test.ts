@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { gzipSync } from "node:zlib";
-import { buildWebShellFile } from "@/tests/build";
+import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
 
 /**
  * `/js/sdk/web.umd.cjs` loads on every page of every customer site that uses it, so its size is held here
@@ -64,21 +64,44 @@ import { buildWebShellFile } from "@/tests/build";
  * Raised to 33,400 by Pop-ups' skip rule (ADR 0107, 33,319 B gz, to the next 100): `resolve` skips a
  * creative whose type, Destination kind or way of opening a survey it doesn't know instead of drawing it as
  * another (~30 B).
- * Pop-ups may take this file to at most 38,800 over their whole project; their drawing code arrives with
- * the shell that shows them.
+ * Pop-ups may take this file to at most 38,800 over their whole project.
  *
  * Raised to 38,700 by Pop-ups on the website (ADR 0106, 0107; 38,618 B gz, to the next 100): the Pop-up
  * renderer (`renderPopup`, its CSS, focus handling and image wait, ~4 KB), SDK Core's show rules, delay,
  * survey slot and counting for it, and the shell's slot with the embedded survey (~1.3 KB together).
  * Its review fixes kept it there (38,649 B gz): the survey fetch during a delay and the renderer's answer
  * callbacks are shared with the website survey card, paying for the click-wins and appearance fixes.
+ *
+ * Lowered to 36,500 when the Pop-up's drawing code moved to its own file (ADR 0109; 36,383 B gz, plus the
+ * same 40 B margin, to the next 100). Feedback buttons and Banners that open a Pop-up (~500 B: deciding
+ * which show and the press that always opens its Pop-up) would have taken this file to 39,143 B, past the
+ * project's 38,800; `renderPopup` with its stylesheet and focus handling and the image wait (~2.8 KB) now
+ * load only on a page that shows a Pop-up (`web-popup.js`, held below).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 38_700;
+const WEB_SHELL_MAX_GZIP_BYTES = 36_500;
+
+/**
+ * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0109): 4,444 B gz when it moved out of the shell,
+ * plus the same 40 B margin, to the next 100. It repeats a few of the creatives helpers the shell has too.
+ */
+const POPUP_DRAWING_MAX_GZIP_BYTES = 4_500;
+
+/** A class only the Pop-up's stylesheet writes: the shell itself must not carry it. */
+const POPUP_DRAWING_MARKER = "fb-creative-popup-fade";
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {
     const file = await buildWebShellFile();
 
     expect(gzipSync(file).length).toBeLessThanOrEqual(WEB_SHELL_MAX_GZIP_BYTES);
+    // The Pop-up's drawing code loads on its own (ADR 0109), so it can't creep back into every page.
+    expect(file).not.toContain(POPUP_DRAWING_MARKER);
+  }, 60_000);
+
+  test("web-popup.js stays within its budget", async () => {
+    const { code } = await buildPopupDrawingFile();
+
+    expect(code).toContain(POPUP_DRAWING_MARKER);
+    expect(gzipSync(code).length).toBeLessThanOrEqual(POPUP_DRAWING_MAX_GZIP_BYTES);
   }, 60_000);
 });

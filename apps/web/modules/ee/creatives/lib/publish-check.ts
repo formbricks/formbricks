@@ -24,6 +24,7 @@ export type TPublishIssue =
   | "button_label_missing"
   | "survey_missing"
   | "survey_not_allowed"
+  | "popup_missing"
   | "link_invalid"
   | "action_missing"
   | "condition_incomplete"
@@ -38,6 +39,7 @@ export const PUBLISH_ISSUE_TABS: Record<TPublishIssue, TCreativeEditorTab | null
   button_label_missing: "content",
   survey_missing: "content",
   survey_not_allowed: "content",
+  popup_missing: "content",
   link_invalid: "content",
   action_missing: "settings",
   condition_incomplete: "settings",
@@ -83,8 +85,8 @@ const getDestinationIssues = (
     if (!destination.surveyId) return ["survey_missing"];
     return notAllowedSurveyIds.includes(destination.surveyId) ? ["survey_not_allowed"] : [];
   }
-  // A stored Pop-up Destination: the server checks it, and this editor doesn't change it yet.
-  if (destination.type === "popup") return [];
+  // Which Pop-up may be opened (same workspace, not archived) is the server's to check.
+  if (destination.type === "popup") return destination.popupId ? [] : ["popup_missing"];
   return isValidLink(destination.url) ? [] : ["link_invalid"];
 };
 

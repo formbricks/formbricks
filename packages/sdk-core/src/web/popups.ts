@@ -13,6 +13,7 @@ import { TimeoutStack } from "@/lib/common/timeout-stack";
 import { getSurveyExclusionReason } from "@/lib/common/utils";
 import { isScheduled, startShow, waitAndFetch } from "@/lib/survey/show";
 import {
+  closeSurvey,
   getIsSurveyRunning,
   receiveSurveyEnd,
   resolveDisplayLanguage,
@@ -49,9 +50,18 @@ interface TOpenPopup {
   isClicked: boolean;
   /** Its survey has an ending card, which stays until the visitor closes the Pop-up. */
   hasEnding: boolean;
+  /** A creative's press opened it: what counts that press, once the shell drew the Pop-up. */
+  onShown?: () => void;
+}
+
+/** A Pop-up a creative's press opened, while its survey is fetched. */
+interface TClickedPopup {
+  view: TPopupView;
+  timerId: TTimerId;
 }
 
 let pending: TPendingPopup | null = null;
+let clicked: TClickedPopup | null = null;
 let open: TOpenPopup | null = null;
 /** The Pop-up whose survey's show is being handed out right now (`sendPopupSurveyShow`). */
 let opening: TOpenPopup | null = null;
@@ -103,26 +113,41 @@ const endPopup = (tellShell: boolean): TOpenPopup | null => {
   return closed;
 };
 
-/** Closes the open Pop-up, if any: a creative's press, logout, a user switch, a forced setup. */
+/**
+ * Closes the open Pop-up, if any, and calls off one a press is opening: a creative's press, logout, a user
+ * switch, a forced setup.
+ */
 export const closePopup = (): void => {
+  if (clicked) {
+    TimeoutStack.getInstance().remove(clicked.timerId);
+    clicked = null;
+    setIsSurveyRunning(false);
+  }
   endPopup(true);
 };
 
-/** The delay ended and the held survey (if any) is here: shows the Pop-up, unless the slot is taken. */
+/**
+ * The delay ended and the held survey (if any) is here: shows the Pop-up, unless the slot is taken.
+ * `onShown` is set for one a creative's press opened, which holds the slot already.
+ */
 const showPopup = (
   view: TPopupView,
   survey: TTargetingSurvey | undefined,
-  heldSurvey: TWorkspaceStateSurvey | null
+  heldSurvey: TWorkspaceStateSurvey | null,
+  onShown?: () => void
 ): void => {
   const logger = Logger.getInstance();
   // Skipped, not queued: a survey or another Pop-up is open (or a survey waits out its own delay).
-  if (getIsSurveyRunning()) {
+  if (!onShown && getIsSurveyRunning()) {
     logger.debug(`Pop-up "${view.id}" skipped: the survey slot is taken.`);
     return;
   }
   const config = Config.getInstance().get();
   const languageCode = survey ? resolveDisplayLanguage(survey, config.user.data.language) : null;
-  if (survey && (!heldSurvey || !languageCode)) return;
+  if (survey && (!heldSurvey || !languageCode)) {
+    setIsSurveyRunning(false);
+    return;
+  }
 
   setIsSurveyRunning(true);
   const shown: TOpenPopup = {
@@ -131,6 +156,7 @@ const showPopup = (
     isShown: false,
     isClicked: false,
     hasEnding: (heldSurvey?.endings.length ?? 0) > 0,
+    onShown,
   };
   open = shown;
   if (!survey || !heldSurvey || !languageCode) {
@@ -200,6 +226,38 @@ const schedulePopup = (view: TPopupView, payload: TPopupPayload, page: string | 
   if (payload.delaySeconds > 0) sendWebMessage({ type: "popup.prepare", view });
 };
 
+/**
+ * A creative's press opens this Pop-up (spec 8.2, ADR 0006): the click wins. Whatever is open closes and
+ * whatever waits out its delay is called off, then it opens at once, holding the slot while its survey
+ * is fetched. Its Show on, Show when, share of visitors, delay and "closed in this visit" don't apply, nor
+ * its survey's Display options, cooldown and segment. A failed fetch frees the slot and opens nothing.
+ * Pressed while it is open (or opening) already, nothing happens, and the press isn't counted. `onShown`
+ * counts the press once the shell drew it.
+ */
+export const openPopupForCreative = (view: TPopupView, onShown: () => void): void => {
+  if (open?.view.id === view.id || (clicked?.view.id === view.id && isScheduled(clicked.timerId))) return;
+  const survey = view.survey ? findSurvey(view.survey.surveyId) : undefined;
+  if (view.survey && !survey) return;
+  closeSurvey();
+  cancelPending();
+  setIsSurveyRunning(true);
+  const timerId = waitAndFetch(survey ?? null, 0, view.id, {
+    onReady: (heldSurvey) => {
+      if (clicked?.timerId !== timerId) return;
+      TimeoutStack.getInstance().remove(timerId);
+      clicked = null;
+      showPopup(view, survey, heldSurvey, onShown);
+    },
+    onFetchFailed: (error) => {
+      Logger.getInstance().error(`Pop-up "${view.id}": survey fetch failed (${String(error)}).`);
+      if (clicked?.timerId !== timerId) return;
+      clicked = null;
+      setIsSurveyRunning(false);
+    },
+  });
+  clicked = { view, timerId };
+};
+
 export interface TReconcilePopupsInput {
   popups: readonly TPopupPayload[];
   surveys: readonly TTargetingSurvey[];
@@ -258,6 +316,7 @@ export const handlePopupShown = (id: string): void => {
   if (open?.view.id !== id) return;
   open.isShown = true;
   countImpressions([id]);
+  open.onShown?.();
 };
 
 /** `popup.closed`: the visitor closed it. Without a survey it stays closed for the visit. */

@@ -1,4 +1,4 @@
-import { type TCreativeView, render } from "@formbricks/creatives";
+import { type TDrawnCreativeView, render } from "@formbricks/creatives";
 import { type TShownCreative, arrangeCreatives, stopArrangingCreatives } from "@/lib/creative-layout";
 import { log } from "@/lib/logger";
 
@@ -13,7 +13,7 @@ type TAppearance = "light" | "dark" | "system";
 
 const APPEARANCES: readonly string[] = ["light", "dark", "system"] satisfies TAppearance[];
 
-let views: readonly TCreativeView[] = [];
+let views: readonly TDrawnCreativeView[] = [];
 let appearance: TAppearance = "light";
 /** The visitor's colour scheme, watched once the host asks for `system`. */
 let systemScheme: MediaQueryList | null = null;
@@ -103,7 +103,7 @@ const draw = (): void => {
 };
 
 /** `creatives.show`: what the page shows now, newest first. An empty list takes them all off. */
-export const showCreatives = (next: readonly TCreativeView[]): void => {
+export const showCreatives = (next: readonly TDrawnCreativeView[]): void => {
   views = next;
   drawCreatives();
 };

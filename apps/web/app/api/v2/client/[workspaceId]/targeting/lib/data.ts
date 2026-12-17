@@ -1,5 +1,5 @@
 import "server-only";
-import type { TCreativePayload, TPopupPayload } from "@formbricks/creatives";
+import type { TCreativePayload, TPopupOpenerPayload, TPopupPayload } from "@formbricks/creatives";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
@@ -30,8 +30,10 @@ import {
 import {
   MAX_DELIVERED_POPUPS,
   deliveredPopupSelect,
+  getDeliverablePopupOpenersWhere,
   getDeliverablePopupsWhere,
   getSurveyIdsOfPopups,
+  toPopupOpenerPayloads,
   toPopupPayloads,
 } from "@/modules/ee/creatives/lib/popup-delivery";
 import { getIsCreativesEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -79,6 +81,8 @@ export interface TTargetingListData {
   creatives: TCreativePayload[];
   /** Pop-ups travel only here, never with `creatives` (ADR 0107). */
   popups: TPopupPayload[];
+  /** Feedback buttons and banners that open one of `popups`; only here, never with `creatives`. */
+  popupOpeners: TPopupOpenerPayload[];
 }
 
 /**
@@ -133,7 +137,7 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
       publicDomain: getPublicDomain(),
       defaultKitStyling: workspaceData.defaultBrandKit.styling,
     };
-    const [creatives, popups] = isCreativesEnabled
+    const [creatives, popups, openerRows] = isCreativesEnabled
       ? await Promise.all([
           withUpcomingCreatives(workspaceData.id, workspaceData.creatives, now).then((rows) =>
             toCreativePayloads(rows, deliveryContext)
@@ -146,8 +150,16 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
               select: deliveredPopupSelect,
             })
             .then((rows) => toPopupPayloads(rows, deliveryContext)),
+          prisma.creative.findMany({
+            where: { workspaceId: workspaceData.id, ...getDeliverablePopupOpenersWhere(now) },
+            orderBy: { createdAt: "desc" },
+            take: MAX_DELIVERED_CREATIVES,
+            select: deliveredCreativeSelect,
+          }),
         ])
-      : [[], []];
+      : [[], [], []];
+    // An opener is sent only with the Pop-up it opens, so it is built once `popups` is.
+    const popupOpeners = await toPopupOpenerPayloads(openerRows, popups, deliveryContext);
 
     // A creative opens its survey from this list, and a Pop-up runs the one it holds from it, so those
     // surveys are listed even past the cap and without a trigger of their own.
@@ -194,6 +206,7 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
       actionClasses: workspaceData.actionClasses,
       creatives,
       popups,
+      popupOpeners,
     };
   } catch (error) {
     if (error instanceof ResourceNotFoundError) throw error;

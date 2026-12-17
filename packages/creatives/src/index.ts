@@ -25,7 +25,10 @@ export {
 } from "./popup-render";
 export {
   getPopupView,
+  resolvePopupOpeners,
   resolvePopups,
+  type TResolvePopupOpenersInput,
+  type TResolvePopupOpenersResult,
   type TResolvePopupsInput,
   type TResolvePopupsResult,
 } from "./popup-resolve";

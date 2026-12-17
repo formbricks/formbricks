@@ -1,4 +1,3 @@
-import { loadPopupImages } from "@formbricks/creatives";
 import {
   PROTOCOL,
   type TCommandArgs,
@@ -84,6 +83,8 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   let wirePageOnSetup: (() => void) | null = null;
   // Where to warm the renderer from once a survey can show; null with `prefetch: false` or before setup.
   let prefetchFrom: string | null = null;
+  /** The Formbricks server setup named: where the Pop-up's drawing code is loaded from. */
+  let appUrl: string | undefined;
 
   // Messages for SDK Core, delivered in order on a later turn, so `receive` never runs from inside `send`
   // (a host `on()` handler that calls a method, for one, runs inside `send`).
@@ -107,7 +108,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   const surveyDisplay = createSurveyDisplay((answer: TSurveyAnswer) => {
     toCore(answer);
   });
-  const popupDisplay = createPopupDisplay(toCore);
+  const popupDisplay = createPopupDisplay(toCore, () => appUrl);
 
   const handleMessage = (message: TToShell | TWebToShell): void => {
     switch (message.type) {
@@ -172,7 +173,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
         return;
       // A Pop-up waits out its delay: its images, and the renderer for its survey, load meanwhile.
       case "popup.prepare":
-        void loadPopupImages(message.view);
+        popupDisplay.prepare(message.view);
         if (prefetchFrom && message.view.survey) prefetchRenderer(prefetchFrom);
         return;
       case "popup.show":
@@ -272,8 +273,8 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     // Read before setup runs: SDK Core says a survey can show while it sets up.
     prefetchFrom = config.prefetch === false ? null : (config.appUrl ?? config.apiHost ?? null);
     wirePageOnSetup = null;
+    appUrl = config.appUrl ?? config.apiHost;
     const result = await run("setup", config);
-    const appUrl = config.appUrl ?? config.apiHost;
     // Also after a failed setup, as the old JS Core did: the panel shows what happened on the page.
     if (isDebug && appUrl) loadDebugPanel(appUrl);
     if (!("ok" in result)) {
