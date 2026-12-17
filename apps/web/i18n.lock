@@ -2933,6 +2933,15 @@ checksums:
     workspace/creatives/popup/survey_help: 31617d5127233fc1fe5a387517c1a79b
     workspace/creatives/popup/survey_label: b659d270a53dada994d926e0cc6e9a54
     workspace/creatives/popup/survey_languages_note: 4d829886620d5e8fb18ac10558a9309c
+    workspace/creatives/popup/takedown_archive_button: d83126f8ed55300c4e92a97b34d08030
+    workspace/creatives/popup/takedown_archive_intro: af6801a6e53a96b5acdbc54cf3971a7e
+    workspace/creatives/popup/takedown_archive_title: 0accea76169c6ee5bb4b89eefbed0bab
+    workspace/creatives/popup/takedown_close_button: e3ceb094eda9ce93bbdc65e7a54d9e94
+    workspace/creatives/popup/takedown_close_intro: 68c49c7f3cc8bd4d30f89d3f00095048
+    workspace/creatives/popup/takedown_close_title: 6e0181c456468b5f0a9b2bbac7371c59
+    workspace/creatives/popup/takedown_pause_button: 83737af51de2c9e64b9cf87821f82024
+    workspace/creatives/popup/takedown_pause_intro: fdab1c757ebb3899d039b911419b88fa
+    workspace/creatives/popup/takedown_pause_title: 23256d704c6cd99f6ed5ea181ea13c2a
     workspace/creatives/popup/text_placeholder: 116d09a99f8f35b4676538c1914b29a9
     workspace/creatives/popup/upload: 4a6c84aa16db0f4e5697f49b45257bc7
     workspace/creatives/popup/use_brand_kit_value: 001777b0c033bf480abce77650262e9c

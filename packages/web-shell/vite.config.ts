@@ -1,5 +1,4 @@
 /// <reference types="vitest" />
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
@@ -7,6 +6,12 @@ import type { ViteUserConfig } from "vitest/config";
 import { copyCompiledAssetsPlugin } from "../vite-plugins/copy-compiled-assets";
 import { computeSurveyRendererHash } from "../vite-plugins/survey-renderer-hash";
 import { UMD_WITHOUT_AMD_OUTPUT } from "../vite-plugins/umd-without-amd";
+import {
+  POPUP_DRAWING_DIST_DIR,
+  POPUP_DRAWING_FILE_NAME,
+  hashPopupDrawing,
+  publishPopupDrawingPlugin,
+} from "./src/publish/publish-popup-drawing";
 
 type VitestPluginOption = NonNullable<ViteUserConfig["plugins"]>[number];
 
@@ -40,15 +45,20 @@ const debugPanelBuild = {
 
 /**
  * The Pop-up's drawing code is its own file too (ADR 0109), built in a pass before the shell's
- * (`vite build --mode popup-drawing`), so the shell inlines its content hash as the file's `?v=`. Every
- * page loads the shell; only one that shows a Pop-up loads this. The copy plugin renames
- * `index-popup.js` to `apps/web/public/js/sdk/web-popup.js`.
+ * (`vite build --mode popup-drawing`) into `dist/popup/`, which the copy plugin leaves alone. That pass
+ * publishes it under its content hash, `apps/web/public/js/sdk/web-popup-<sha12>.js`, and the shell's
+ * pass inlines the same hash as the file name it loads. Every page loads the shell; only one that shows a
+ * Pop-up loads this.
  */
 const POPUP_DRAWING_MODE = "popup-drawing";
-const POPUP_DRAWING_PATH = resolve(__dirname, "dist/index-popup.js");
+const POPUP_DRAWING_DIR = resolve(__dirname, "dist", POPUP_DRAWING_DIST_DIR);
+const POPUP_DRAWING_PATH = resolve(POPUP_DRAWING_DIR, POPUP_DRAWING_FILE_NAME);
 
-/** The first 12 hex characters of the built drawing code's SHA-256, as the survey renderer's hash is. */
-const computePopupDrawingHash = (): string => {
+/** Where the Formbricks server serves `/js/sdk/` from. */
+const PUBLIC_SDK_DIR = resolve(__dirname, "../../apps/web/public/js/sdk");
+
+/** The drawing code's content hash, from the file its pass built. */
+const readPopupDrawingHash = (): string => {
   let file: Buffer;
   try {
     file = readFileSync(POPUP_DRAWING_PATH);
@@ -59,11 +69,12 @@ const computePopupDrawingHash = (): string => {
       { cause: error }
     );
   }
-  return createHash("sha256").update(file).digest("hex").slice(0, 12);
+  return hashPopupDrawing(file);
 };
 
 const popupDrawingBuild = {
-  emptyOutDir: false,
+  outDir: POPUP_DRAWING_DIR,
+  emptyOutDir: true,
   lib: {
     entry: resolve(__dirname, "src/popup-drawing/index.ts"),
     name: "formbricksPopupDrawing",
@@ -72,7 +83,7 @@ const popupDrawingBuild = {
   },
 };
 
-const BUILDS: Record<string, typeof debugPanelBuild> = {
+const BUILDS: Record<string, typeof debugPanelBuild & { outDir?: string }> = {
   [DEBUG_PANEL_MODE]: debugPanelBuild,
   [POPUP_DRAWING_MODE]: popupDrawingBuild,
 };
@@ -92,14 +103,18 @@ const webShellBuild = {
 
 /**
  * One file, `dist/index.umd.cjs`, with SDK Core's web build inside, copied to
- * `apps/web/public/js/sdk/web.umd.cjs`, and the Pop-up's drawing code (`web-popup.js`) and the debug panel
- * (`web-debug.js`) beside it. The UMD wrapper
+ * `apps/web/public/js/sdk/web.umd.cjs`, and the Pop-up's drawing code (`web-popup-<sha12>.js`) and the
+ * debug panel (`web-debug.js`) beside it. The UMD wrapper
  * assigns the global `formbricks` like the old JS Core's file does; the shell has already claimed it by
  * then (`src/lib/global.ts`), and the same value written again is ignored quietly.
  */
 export default defineConfig(({ command, mode }) => ({
   define: {
     __WEB_SHELL_VERSION__: JSON.stringify(packageJson.version),
+    // Dev builds too, so a rebuilt drawing file is never served under a name a browser cached before.
+    ...(command === "build" && (mode === "production" || mode === "dev")
+      ? { __FB_POPUP_DRAWING_HASH__: JSON.stringify(readPopupDrawingHash()) }
+      : {}),
     // Production builds only: dev builds and tests fall back to `?v=dev` (see `lib/renderer.ts`).
     ...(command === "build" && mode === "production"
       ? {
@@ -109,7 +124,6 @@ export default defineConfig(({ command, mode }) => ({
               packageName: "@formbricks/web-shell",
             })
           ),
-          __FB_POPUP_DRAWING_HASH__: JSON.stringify(computePopupDrawingHash()),
         }
       : {}),
   },
@@ -120,12 +134,14 @@ export default defineConfig(({ command, mode }) => ({
   },
   build: BUILDS[mode] ?? webShellBuild,
   plugins: [
-    copyCompiledAssetsPlugin({
-      filename: "web",
-      outputSubDir: "sdk",
-      distDir: resolve(__dirname, "dist"),
-      skipDirectoryCheck: true,
-    }) as VitestPluginOption,
+    mode === POPUP_DRAWING_MODE
+      ? (publishPopupDrawingPlugin(PUBLIC_SDK_DIR) as VitestPluginOption)
+      : (copyCompiledAssetsPlugin({
+          filename: "web",
+          outputSubDir: "sdk",
+          distDir: resolve(__dirname, "dist"),
+          skipDirectoryCheck: true,
+        }) as VitestPluginOption),
   ],
   test: {
     environment: "jsdom",

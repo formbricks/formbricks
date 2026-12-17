@@ -92,9 +92,14 @@ const BUNDLE_OUTPUTS: Record<string, string[]> = {
     // The typed-signature font is fetched on demand too, and is a copied artifact for the same reason.
     `${PUBLIC_JS_DIR}/fonts/**`,
   ],
-  // The web shell, `/js/sdk/web.umd.cjs`, with SDK Core's web build inside (ADR 0072), and its debug
-  // panel `web-debug.js`, which `sdk/web.*` does not match.
-  "@formbricks/web-shell#build": [`${PUBLIC_JS_DIR}/sdk/web.*`, `${PUBLIC_JS_DIR}/sdk/web-debug.*`],
+  // The web shell, `/js/sdk/web.umd.cjs`, with SDK Core's web build inside (ADR 0072), its debug panel
+  // `web-debug.js`, and the Pop-up's drawing code named by its SHA-256, `web-popup-<sha12>.js` (ADR 0109),
+  // neither of which `sdk/web.*` matches.
+  "@formbricks/web-shell#build": [
+    `${PUBLIC_JS_DIR}/sdk/web.*`,
+    `${PUBLIC_JS_DIR}/sdk/web-debug.*`,
+    `${PUBLIC_JS_DIR}/sdk/web-popup-*`,
+  ],
   // The manifest and the mobile SDK Core file it names by its SHA-256, `mobile-<sha12>.umd.cjs` (ADR
   // 0070). File prefixes, not `sdk/**`: the web shell writes into the same directory.
   "@formbricks/sdk-core#build": [`${PUBLIC_JS_DIR}/sdk/mobile.*`, `${PUBLIC_JS_DIR}/sdk/mobile-*`],

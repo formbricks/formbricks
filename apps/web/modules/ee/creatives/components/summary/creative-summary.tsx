@@ -29,6 +29,7 @@ import { canChangeCreativeStatus, getClickMeaning } from "../../lib/summary";
 import { getUiLocale } from "../../lib/ui-locale";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
+import { PopupTakedownDialog } from "../popup-takedown-dialog";
 import { CreativeSummaryStatsSkeleton } from "../skeletons";
 import { CreativeStatusAction } from "./creative-status-action";
 import { CreativeSummaryStats } from "./creative-summary-stats";
@@ -113,7 +114,7 @@ export const CreativeSummary = ({
   const router = useRouter();
   const { data: creative, refetch: refetchCreative } = useCreativeResource(initialCreative);
   const { stats, selection, range, now, select, refresh: refreshStats } = useCreativeStats(creative.id);
-  const statusChange = useCreativeStatusChange(creative.id);
+  const statusChange = useCreativeStatusChange({ workspaceId, id: creative.id, type: creative.type });
   const [isRefreshing, setIsRefreshing] = useState(false);
   const fallbackError = t("common.something_went_wrong_please_try_again");
 
@@ -207,6 +208,7 @@ export const CreativeSummary = ({
       </div>
 
       {body}
+      <PopupTakedownDialog {...statusChange.takedownDialog} />
     </PageContentWrapper>
   );
 };

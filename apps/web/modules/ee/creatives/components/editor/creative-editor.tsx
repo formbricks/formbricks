@@ -48,6 +48,7 @@ import { canChangeCreativeStatus } from "../../lib/summary";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
 import { LastOpenerConfirmationModal } from "../last-opener-confirmation-modal";
+import { PopupTakedownDialog } from "../popup-takedown-dialog";
 import { CreativeStatusAction } from "../summary/creative-status-action";
 import { ContentTab } from "./content-tab";
 import {
@@ -88,7 +89,11 @@ export const CreativeEditor = ({
   const nameRef = useRef<HTMLInputElement>(null);
   const { data: creative } = useCreativeResource(initialCreative);
   const updateCreative = useUpdateCreative(initialCreative.id);
-  const statusChange = useCreativeStatusChange(initialCreative.id);
+  const statusChange = useCreativeStatusChange({
+    workspaceId,
+    id: initialCreative.id,
+    type: initialCreative.type,
+  });
   const [form, setForm] = useState(() => toCreativeEditorForm(initialCreative));
   // Every Destination survey the editor has seen: the one the creative opened on load and each one
   // picked since (the form keeps only the id), so the Save rule reads both sides of a relink.
@@ -439,6 +444,7 @@ export const CreativeEditor = ({
           if (relinkWarningIntent) void submit(relinkWarningIntent, { confirmed: true });
         }}
       />
+      <PopupTakedownDialog {...statusChange.takedownDialog} />
     </div>
   );
 };

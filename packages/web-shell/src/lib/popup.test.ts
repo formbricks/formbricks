@@ -208,7 +208,7 @@ describe("a Pop-up with a Button", () => {
 describe("the Pop-up's drawing code (ADR 0109)", () => {
   const BUTTON_VIEW = view({ survey: null, sections: [{ ...view().sections[0], items: [] }] });
   const popupScript = (): HTMLScriptElement | null =>
-    document.head.querySelector<HTMLScriptElement>("script[src*='/js/sdk/web-popup.js']");
+    document.head.querySelector<HTMLScriptElement>("script[src*='/js/sdk/web-popup-']");
 
   test("loads from the app URL with the page's nonce when a Pop-up is prepared, then draws from it", async () => {
     delete window.formbricksPopupDrawing;
@@ -217,7 +217,7 @@ describe("the Pop-up's drawing code (ADR 0109)", () => {
 
     display.prepare(BUTTON_VIEW);
     const script = popupScript();
-    expect(script?.src).toBe(`${APP_URL}/js/sdk/web-popup.js?v=dev`);
+    expect(script?.src).toBe(`${APP_URL}/js/sdk/web-popup-dev.js`);
     expect(script?.nonce).toBe("nonce-1");
 
     const answer = vi.fn<(message: unknown) => void>();
@@ -226,7 +226,7 @@ describe("the Pop-up's drawing code (ADR 0109)", () => {
     script?.dispatchEvent(new Event("load"));
     await shown;
 
-    expect(document.head.querySelectorAll("script[src*='/js/sdk/web-popup.js']")).toHaveLength(1);
+    expect(document.head.querySelectorAll("script[src*='/js/sdk/web-popup-']")).toHaveLength(1);
     expect(hostOf()).not.toBeNull();
     expect(answer).toHaveBeenCalledWith({ type: "popup.shown", id: "popup-1" });
   });
@@ -245,6 +245,22 @@ describe("the Pop-up's drawing code (ADR 0109)", () => {
     expect(popupScript()).toBeNull();
 
     void display.show(BUTTON_VIEW, null);
-    expect(popupScript()?.src).toMatch(/\/js\/sdk\/web-popup\.js\?v=dev&retry=\d+$/);
+    expect(popupScript()?.src).toMatch(/\/js\/sdk\/web-popup-dev\.js\?retry=\d+$/);
+    popupScript()?.dispatchEvent(new Event("error"));
+  });
+
+  test("a load that takes longer than 10 s skips the Pop-up the same way", async () => {
+    vi.useFakeTimers();
+    delete window.formbricksPopupDrawing;
+    const answer = vi.fn<(message: unknown) => void>();
+
+    const shown = createPopupDisplay(answer, getAppUrl).show(BUTTON_VIEW, null);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await shown;
+    vi.useRealTimers();
+
+    expect(hostOf()).toBeNull();
+    expect(answer.mock.calls.map(([message]) => message)).toEqual([{ type: "popup.closed", id: "popup-1" }]);
+    expect(popupScript()).toBeNull();
   });
 });

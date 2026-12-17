@@ -8,6 +8,7 @@ import type { TSurveyType } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Input } from "@/modules/ui/components/input";
 import { InputCombobox, type TComboboxOption } from "@/modules/ui/components/input-combo-box";
 import { RadioGroup, RadioGroupItem } from "@/modules/ui/components/radio-group";
@@ -232,12 +233,17 @@ const PopupPicker = ({
     icon: CREATIVE_TYPE_ICONS.popup,
     meta: { badge: getStatusBadge(state.status, t).label },
   });
+  // The Pop-up picked here, kept with its status: a later search that leaves it out still lists it.
+  const [pickedOption, setPickedOption] = useState<TPopupOption | null>(null);
   const options = results.map(toOption);
+  const isListed = (id: string) => options.some(({ value }) => value === id);
+  if (pickedOption?.id === popupId && !isListed(pickedOption.id)) options.push(toOption(pickedOption));
   // The stored Pop-up stays selectable while a search leaves it out.
-  if (linkedPopup && !results.some(({ id }) => id === linkedPopup.id)) {
+  if (linkedPopup && !isListed(linkedPopup.id)) {
     options.push({ value: linkedPopup.id, label: linkedPopup.name, icon: CREATIVE_TYPE_ICONS.popup });
   }
-  const picked = results.find(({ id }) => id === popupId);
+  const picked =
+    results.find(({ id }) => id === popupId) ?? (pickedOption?.id === popupId ? pickedOption : undefined);
   const getEmptyText = () => {
     if (error) return getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"));
     if (isFetching) return t("common.loading");
@@ -259,7 +265,10 @@ const PopupPicker = ({
         options={options}
         value={popupId}
         onChangeValue={(value, option) => {
-          if (typeof value === "string" && option) onChange({ id: value, name: option.label });
+          if (typeof value !== "string" || !option) return;
+          const result = results.find(({ id }) => id === value);
+          if (result) setPickedOption(result);
+          onChange({ id: value, name: option.label });
         }}
         onSearchChange={setSearch}
         emptyDropdownText={getEmptyText()}
@@ -268,10 +277,11 @@ const PopupPicker = ({
         comboboxClasses={cn("max-w-none bg-white", isInvalid && "border-red-500")}
       />
       {picked && picked.state.status !== "active" && picked.state.status !== "scheduled" && (
-        <p className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-          {t("workspace.creatives.editor.popup_not_active")}
-        </p>
+        <Alert variant="warning" size="small" alertRole="status">
+          <AlertDescription className="whitespace-normal">
+            {t("workspace.creatives.editor.popup_not_active")}
+          </AlertDescription>
+        </Alert>
       )}
     </>
   );

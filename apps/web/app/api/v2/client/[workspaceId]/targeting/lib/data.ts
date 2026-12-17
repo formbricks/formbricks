@@ -137,7 +137,7 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
       publicDomain: getPublicDomain(),
       defaultKitStyling: workspaceData.defaultBrandKit.styling,
     };
-    const [creatives, popups, openerRows] = isCreativesEnabled
+    const [creatives, popups] = isCreativesEnabled
       ? await Promise.all([
           withUpcomingCreatives(workspaceData.id, workspaceData.creatives, now).then((rows) =>
             toCreativePayloads(rows, deliveryContext)
@@ -150,16 +150,25 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
               select: deliveredPopupSelect,
             })
             .then((rows) => toPopupPayloads(rows, deliveryContext)),
-          prisma.creative.findMany({
-            where: { workspaceId: workspaceData.id, ...getDeliverablePopupOpenersWhere(now) },
-            orderBy: { createdAt: "desc" },
-            take: MAX_DELIVERED_CREATIVES,
-            select: deliveredCreativeSelect,
-          }),
         ])
-      : [[], [], []];
-    // An opener is sent only with the Pop-up it opens, so it is built once `popups` is.
-    const popupOpeners = await toPopupOpenerPayloads(openerRows, popups, deliveryContext);
+      : [[], []];
+    // An opener is sent only with the Pop-up it opens, so it is read once `popups` is, and the cap
+    // counts only openers of Pop-ups that are sent.
+    const popupOpeners =
+      popups.length > 0
+        ? await prisma.creative
+            .findMany({
+              where: {
+                workspaceId: workspaceData.id,
+                ...getDeliverablePopupOpenersWhere(now),
+                popupId: { in: popups.map(({ id }) => id) },
+              },
+              orderBy: { createdAt: "desc" },
+              take: MAX_DELIVERED_CREATIVES,
+              select: deliveredCreativeSelect,
+            })
+            .then((rows) => toPopupOpenerPayloads(rows, popups, deliveryContext))
+        : [];
 
     // A creative opens its survey from this list, and a Pop-up runs the one it holds from it, so those
     // surveys are listed even past the cap and without a trigger of their own.

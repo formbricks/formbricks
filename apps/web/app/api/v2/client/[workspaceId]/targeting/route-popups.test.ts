@@ -261,6 +261,8 @@ describe("GET /api/v2/client/[workspaceId]/targeting: Pop-ups", () => {
           workspaceId,
           type: { in: ["feedbackButton", "banner"] },
           popup: { is: expect.objectContaining({ type: "popup", status: "inProgress", archivedAt: null }) },
+          // Only openers of the Pop-ups sent count towards the cap.
+          popupId: { in: ["creative-popup-1"] },
         }),
         orderBy: { createdAt: "desc" },
         take: 100,
@@ -270,16 +272,25 @@ describe("GET /api/v2/client/[workspaceId]/targeting: Pop-ups", () => {
 
   test("leaves out an opener whose Pop-up is not in `popups`, and the field when none is left", async () => {
     vi.mocked(getIsCreativesEnabled).mockResolvedValueOnce(true);
-    // The Pop-up can never show (its survey is no app survey), so the press would open nothing.
+    // The first Pop-up can never show (its survey is no app survey), so a press would open nothing.
     serveCreatives(
-      [{ ...popupHolding(POPUP_SURVEY_ID), survey: { type: "link", languages: [] } }],
+      [
+        { ...popupHolding(POPUP_SURVEY_ID), survey: { type: "link", languages: [] } },
+        { ...popupHolding(POPUP_SURVEY_ID, "creative-popup-2") },
+      ],
       [bannerOpening("creative-popup-1")]
     );
 
-    const data = (await (await callGet()).json()).data.data;
+    const body = (await (await callGet()).json()) as TBody & {
+      data: { data: { popups?: { id: string }[] } };
+    };
+    const { data } = body.data;
 
     expect(data).not.toHaveProperty("popupOpeners");
-    expect(data).not.toHaveProperty("popups");
+    expect(data.popups?.map(({ id }) => id)).toEqual(["creative-popup-2"]);
+    expect(prisma.creative.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ popupId: { in: ["creative-popup-2"] } }) })
+    );
   });
 
   test("sends an opener of a Pop-up without a survey with no survey languages to match", async () => {

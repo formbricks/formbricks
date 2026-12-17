@@ -7,24 +7,28 @@ import type { TPopupDrawing } from "@/types/global";
  */
 
 /**
- * Content hash of the file this shell was built with, inlined by the production build
- * (`vite.config.ts`). `/js/*` is cached at the CDN for 30 days, so without a token that moves with the
- * file, a new shell could be handed a month-old copy that draws differently. Absent in dev builds and tests.
+ * Content hash of the file this shell was built with, inlined by the build (`vite.config.ts`), which
+ * publishes the file under it: `/js/sdk/web-popup-<sha12>.js`. A shell from another build asks for a
+ * name the server no longer has, gets 404 and skips the Pop-up, rather than drawing with code it wasn't
+ * built for. Absent in tests.
  */
 declare const __FB_POPUP_DRAWING_HASH__: string;
+
+/** How long the file may take; then the Pop-up is skipped, as the survey renderer's wait does. */
+export const POPUP_DRAWING_LOAD_TIMEOUT_MS = 10_000;
 
 /** Empty until a load fails on this page; then a query no cache has stored, as the survey renderer does. */
 let retryQuery = "";
 let loadPromise: Promise<TPopupDrawing> | null = null;
 
 export const getPopupDrawingUrl = (appUrl: string): string => {
-  const version = typeof __FB_POPUP_DRAWING_HASH__ === "string" ? __FB_POPUP_DRAWING_HASH__ : "dev";
-  return `${appUrl}/js/sdk/web-popup.js?v=${version}`;
+  const hash = typeof __FB_POPUP_DRAWING_HASH__ === "string" ? __FB_POPUP_DRAWING_HASH__ : "dev";
+  return `${appUrl}/js/sdk/web-popup-${hash}.js`;
 };
 
 /**
- * Loads the drawing code once per page. A failed load rejects, so the Pop-up is skipped as one whose
- * survey renderer failed, and the next Pop-up tries again under a new URL.
+ * Loads the drawing code once per page. A load that fails, or takes longer than 10 s, rejects, so the
+ * Pop-up is skipped as one whose survey renderer failed, and the next Pop-up tries again under a new URL.
  */
 export const loadPopupDrawing = (appUrl: string | undefined): Promise<TPopupDrawing> => {
   const ready = window.formbricksPopupDrawing;
@@ -33,12 +37,19 @@ export const loadPopupDrawing = (appUrl: string | undefined): Promise<TPopupDraw
 
   loadPromise ??= new Promise<TPopupDrawing>((resolve, reject) => {
     const script = document.createElement("script");
-    const fail = (): void => {
+    let isSettled = false;
+    const fail = (reason: string): void => {
+      if (isSettled) return;
+      isSettled = true;
+      clearTimeout(timeout);
       loadPromise = null;
-      retryQuery = `&retry=${Date.now().toString()}`;
+      retryQuery = `?retry=${Date.now().toString()}`;
       script.remove();
-      reject(new Error("the Pop-up's drawing code failed to load"));
+      reject(new Error(`the Pop-up's drawing code ${reason}`));
     };
+    const timeout = setTimeout(() => {
+      fail(`did not load within ${(POPUP_DRAWING_LOAD_TIMEOUT_MS / 1000).toString()} s`);
+    }, POPUP_DRAWING_LOAD_TIMEOUT_MS);
     script.src = getPopupDrawingUrl(appUrl) + retryQuery;
     script.async = true;
     // A strict nonce CSP blocks a script without the page's nonce.
@@ -46,14 +57,17 @@ export const loadPopupDrawing = (appUrl: string | undefined): Promise<TPopupDraw
     script.onload = () => {
       const drawing = window.formbricksPopupDrawing;
       if (!drawing) {
-        fail();
+        fail("loaded without its global");
         return;
       }
+      if (isSettled) return;
+      isSettled = true;
+      clearTimeout(timeout);
       // From now on the global answers.
       loadPromise = null;
       resolve(drawing);
     };
-    script.onerror = fail;
+    script.onerror = () => fail("failed to load");
     document.head.appendChild(script);
   });
   return loadPromise;

@@ -170,6 +170,20 @@ describe("a press", () => {
     expect(shownPopupIds(harness)).toEqual(["popup-1"]);
   });
 
+  test("closes another open Pop-up first and opens the pressed one", async () => {
+    const harness = await setUp([strictPopup(), buttonPopup({ id: "on-its-own" })], {
+      popupOpeners: [opener()],
+    });
+    await visit(harness);
+    harness.receive({ type: "popup.shown", id: "on-its-own" });
+    expect(shownPopupIds(harness)).toEqual(["on-its-own"]);
+
+    await press(harness);
+
+    expect(webMessages(harness, "popup.close")).toHaveLength(1);
+    expect(shownPopupIds(harness)).toEqual(["on-its-own", "popup-1"]);
+  });
+
   test("does nothing while its own Pop-up is open, and counts nothing", async () => {
     const harness = await setUp([buttonPopup({ showOn: "creative" })], {
       popupOpeners: [opener("popup-button", KEPT)],
