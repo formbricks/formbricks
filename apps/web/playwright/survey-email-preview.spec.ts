@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { type Prisma } from "@formbricks/database/prisma";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
   EMBED_SURVEY_PREVIEW_CHOICE_IDS,
@@ -19,8 +18,6 @@ import { seedPublishedSurvey } from "./utils/seed";
 
 const createSurveySeed = async (workspaceId: string, userId: string, name: string) => {
   const surveyFixture = createEmbedSurveyPreviewEmailSurvey(TSurveyElementTypeEnum.MultipleChoiceMulti);
-  const blocks = surveyFixture.blocks as unknown as Prisma.InputJsonValue[];
-  const endings = surveyFixture.endings as unknown as Prisma.InputJsonValue[];
 
   return seedPublishedSurvey({
     workspaceId,
@@ -29,9 +26,10 @@ const createSurveySeed = async (workspaceId: string, userId: string, name: strin
     elements: "none",
     data: {
       welcomeCard: surveyFixture.welcomeCard,
-      blocks,
-      endings,
-      styling: surveyFixture.styling,
+      blocks: surveyFixture.blocks,
+      endings: surveyFixture.endings,
+      // A nullable JSON column takes `undefined`, not `null`, for no styling; both leave the column empty.
+      styling: surveyFixture.styling ?? undefined,
       surveyClosedMessage: surveyFixture.surveyClosedMessage,
       isBackButtonHidden: surveyFixture.isBackButtonHidden,
       isAutoProgressingEnabled: surveyFixture.isAutoProgressingEnabled,

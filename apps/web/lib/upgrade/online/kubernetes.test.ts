@@ -170,11 +170,12 @@ test("drained source controllers scale to zero only while healthy target surge w
     metadata: { name: "old", ownerReferences: [{ uid: "workload" }] },
     spec: { containers: [{ image: "app:6.0.2" }] },
   };
+  const sourcePatches: unknown[] = [];
   respond(kube, (path, method, body) => {
     if (path.endsWith("/deployments/web-online-surge")) return surge;
     if (path.endsWith("/deployments/web")) {
       if (method === "PATCH") {
-        expect(body).toMatchObject({ spec: { replicas: 0 } });
+        sourcePatches.push(body);
         replicas = 0;
       }
       return { ...source, spec: { ...source.spec, replicas } };
@@ -189,11 +190,8 @@ test("drained source controllers scale to zero only while healthy target surge w
   await kube.retireSourceConsumers();
   await kube.verifySourceConsumersAbsent();
   expect(replicas).toBe(0);
-  expect(kube.call).toHaveBeenCalledWith(
-    expect.stringContaining("/deployments/web"),
-    "PATCH",
-    expect.objectContaining({ spec: { replicas: 0 } })
-  );
+  expect(sourcePatches).not.toHaveLength(0);
+  for (const body of sourcePatches) expect(body).toMatchObject({ spec: { replicas: 0 } });
 });
 
 test("an unmanaged source pod prevents retiring any configured workload", async () => {
@@ -316,16 +314,16 @@ test("cleanup withdraws surge endpoints, verifies ingress and primary health, th
     events.push("ingress-drained");
     return Promise.resolve();
   });
+  const patchBodies: unknown[] = [];
+  const deleteBodies: unknown[] = [];
   respond(kube, (path, method, body) => {
     if (method === "PATCH") {
-      expect(body).toMatchObject({
-        metadata: { resourceVersion: "7", labels: { "formbricks.com/upgrade-generation": "draining" } },
-      });
+      patchBodies.push(body);
       events.push("withdraw-surge");
       return {};
     }
     if (method === "DELETE") {
-      expect(body).toEqual({ propagationPolicy: "Foreground" });
+      deleteBodies.push(body);
       events.push("delete-surge");
       return {};
     }
@@ -346,6 +344,10 @@ test("cleanup withdraws surge endpoints, verifies ingress and primary health, th
     "healthy-primary",
     "delete-surge",
   ]);
+  expect(patchBodies).toMatchObject([
+    { metadata: { resourceVersion: "7", labels: { "formbricks.com/upgrade-generation": "draining" } } },
+  ]);
+  expect(deleteBodies).toEqual([{ propagationPolicy: "Foreground" }]);
 });
 
 test("cleanup preserves surge if the ingress cannot prove it has drained", async () => {

@@ -69,7 +69,13 @@ type TAuthorizationContext = {
   mcpCredential?: TAuthorizationMcpCredential;
 };
 
-type TPageSurfaceSlot = { context: TAuthorizationContext | null };
+/**
+ * Everything one React request scope holds: the `page` surface, and the request's `can()` decisions
+ * (ENG-7991) keyed by actor, action and resource. Both last one render pass and never cross requests:
+ * a decision carried into another request would be a stale grant, the reason `resolvers.ts` never
+ * caches across requests either.
+ */
+type TPageSurfaceSlot = { context: TAuthorizationContext | null; decisions: Map<string, Promise<boolean>> };
 
 /**
  * What an MCP tool call learned about its grant's reach (`mcp_reach`): whether a check was denied on it,
@@ -104,7 +110,7 @@ globalForAuthorization.formbricksMcpReachOutcomes = mcpReachOutcomes;
  */
 const getPageSurfaceSlot =
   globalForAuthorization.formbricksAuthorizationPageSurfaceSlot ??
-  reactCache((): TPageSurfaceSlot => ({ context: null }));
+  reactCache((): TPageSurfaceSlot => ({ context: null, decisions: new Map() }));
 
 globalForAuthorization.formbricksAuthorizationPageSurfaceSlot = getPageSurfaceSlot;
 
@@ -233,6 +239,22 @@ export const withAuthorizationSurface = async <T>(
 export const recordAuthorizationCheckIssued = (): void => {
   const context = getActiveContext();
   if (context) context.checksIssued += 1;
+};
+
+/**
+ * The current request's `can()` decision memo, or `null` when decisions must not be memoized:
+ *
+ * - Outside a React request scope (scripts, tests, route handlers), where `cache()` does not memoize,
+ *   so behaviour stays exactly as it was.
+ * - Inside an explicit `AsyncLocalStorage` boundary (API, MCP, feedback gateway). Those surfaces are
+ *   where grants are written, and an MCP check records its grant's reach on every call
+ *   (`runRecordingMcpReach`), which a memoized answer would skip. Only the server render (`page`, or
+ *   no surface at all) memoizes, and nothing on that path changes a grant.
+ */
+export const getRequestDecisionMemo = (): Map<string, Promise<boolean>> | null => {
+  if (authorizationContext.getStore()) return null;
+  const slot = getPageSurfaceSlot();
+  return hasReactRequestScope(slot) ? slot.decisions : null;
 };
 
 /** The number of central authorization operations in the current surface, or `null` outside one. */

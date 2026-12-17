@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import { type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
+import { type TAuthzedClient, type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
 import { isAuthzedEnabled } from "./config";
 import { reconcileFeedbackDirectoryRelationships } from "./feedback-directory";
 import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-assignment-id";
@@ -9,8 +9,8 @@ import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-ass
 vi.mock("node:crypto", async (importOriginal) => importOriginal());
 
 const client = {
-  deleteRelationships: vi.fn(),
-  writeRelationships: vi.fn(),
+  deleteRelationships: vi.fn<TAuthzedClient["deleteRelationships"]>(),
+  writeRelationships: vi.fn<TAuthzedClient["writeRelationships"]>(),
 };
 
 vi.mock("@formbricks/database", () => ({

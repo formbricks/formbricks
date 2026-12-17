@@ -56,7 +56,7 @@ describe("parseV3SegmentsListQuery", () => {
   ] as [string, [string, string][], string][])("rejects %s", (_label, entries, name) => {
     const result = parse(entries);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.invalid_params[0].name).toBe(name);
+    expect(!result.ok && result.invalid_params[0].name).toBe(name);
   });
 
   test("decodes a cursor issued for the same sort and search", () => {
@@ -92,7 +92,7 @@ describe("parseV3SegmentsListQuery", () => {
   ] as [string, [string, string][]][])("rejects a cursor with %s", (_label, entries) => {
     const result = parse(entries);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.invalid_params[0].name).toBe("cursor");
+    expect(!result.ok && result.invalid_params[0].name).toBe("cursor");
   });
 
   test("rejects a cursor issued for another directory", () => {
@@ -104,6 +104,6 @@ describe("parseV3SegmentsListQuery", () => {
       "clcd0000000000000000000002"
     );
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.invalid_params[0].name).toBe("cursor");
+    expect(!result.ok && result.invalid_params[0].name).toBe("cursor");
   });
 });

@@ -21,7 +21,7 @@ export const UploadImageSurveyBg = ({
   workspaceId,
   handleBgChange,
   background,
-  isStorageConfigured = true,
+  isStorageConfigured,
   imageUpload,
 }: UploadImageSurveyBgProps) => {
   return (

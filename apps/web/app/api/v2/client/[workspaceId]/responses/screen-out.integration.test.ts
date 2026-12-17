@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { resetDb } from "@/integration/reset-db";
 import { POST } from "./route";
 
@@ -46,7 +47,7 @@ const seed = async ({ recaptcha }: { recaptcha: boolean }) => {
     data: {
       name: "ACME Inc.",
       // The reCAPTCHA gate reads the organization's billing row.
-      billing: { create: { limits: { projects: null, monthly: { responses: null, miu: null } } } },
+      billing: { create: { limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } } } },
     },
   });
   const workspace = await prisma.workspace.create({
@@ -66,7 +67,7 @@ const seed = async ({ recaptcha }: { recaptcha: boolean }) => {
           elements: [
             {
               id: "experience",
-              type: "openText",
+              type: TSurveyElementTypeEnum.OpenText,
               headline: { default: "How was your last branch visit?" },
               required: true,
               inputType: "text",

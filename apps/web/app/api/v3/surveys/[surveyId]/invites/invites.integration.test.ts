@@ -13,6 +13,7 @@ import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
 import { hashSha256 } from "@/lib/crypto";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { createEmptyWorkflowDefinition } from "@/modules/ee/workflows/lib/default-workflow";
 import { createApiKey } from "@/modules/organization/settings/api-keys/lib/api-key";
 import {
   SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX,
@@ -273,7 +274,7 @@ describe("create", () => {
       create(surveyId, { invites: [{ externalReference: "order-race" }] }),
     ]);
 
-    expect([left.status, right.status].sort()).toEqual([200, 201]);
+    expect([left.status, right.status].sort((a, b) => a - b)).toEqual([200, 201]);
     expect(left.body.data[0].id).toBe(right.body.data[0].id);
     expect(await inviteCount(surveyId)).toBe(1);
   });
@@ -675,7 +676,11 @@ describe("list", () => {
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
     const workflow = await prisma.workflow.create({
-      data: { name: "Ask after delivery", workspaceId: owner.workspaceId, definition: {} },
+      data: {
+        name: "Ask after delivery",
+        workspaceId: owner.workspaceId,
+        definition: createEmptyWorkflowDefinition(),
+      },
     });
     await prisma.surveyInvite.update({ where: { id: created.id }, data: { workflowId: workflow.id } });
 

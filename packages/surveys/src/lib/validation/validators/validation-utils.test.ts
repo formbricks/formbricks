@@ -47,11 +47,7 @@ describe("Validation Logic Parity", () => {
         const zodResult = zodUrl.safeParse(url).success;
         const myResult = validateUrl(url);
 
-        if (zodResult) {
-          expect(myResult).toBe(true);
-        } else {
-          expect(myResult).toBe(false);
-        }
+        expect(myResult).toBe(zodResult);
       });
     });
   });

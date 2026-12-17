@@ -94,6 +94,7 @@ export const expandMatrixToRecords = (
   // schema requires it, but stored survey.blocks JSON is not re-validated here. columns flows
   // through normalizeChoiceValue below, which already tolerates an absent array.
   const rows = element.rows ?? [];
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the headline
   const groupLabel = mapping.customFieldLabel || getHeadlineFromElement(element);
   const records: FeedbackRecordCreateParams[] = [];
 
@@ -140,6 +141,7 @@ export const expandRankingToRecords = (
   // schema requires it, but stored survey.blocks JSON is not re-validated here.
   const choices = element.choices ?? [];
   const otherChoice = choices.find((choice) => choice.id === "other");
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the headline
   const groupLabel = mapping.customFieldLabel || getHeadlineFromElement(element);
   const records: FeedbackRecordCreateParams[] = [];
   const usedIds = new Set(collectedIds?.filter((id): id is string => id !== null));
@@ -206,6 +208,7 @@ export const expandMultiChoiceToRecords = (
 ): FeedbackRecordCreateParams[] => {
   if (!Array.isArray(value) || value.length === 0) return [];
 
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the headline
   const fieldLabel = mapping.customFieldLabel || getHeadlineFromElement(element);
   const choices = element.choices ?? [];
   const hasOtherOption =

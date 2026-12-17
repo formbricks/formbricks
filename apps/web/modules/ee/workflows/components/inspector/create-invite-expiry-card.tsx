@@ -98,6 +98,9 @@ export const CreateInviteExpiryCard = ({
     const zoneNoteId = `workflow-invite-date-${node.id}-zone`;
     return (
       <>
+        <p id={zoneNoteId} className="text-xs text-slate-500">
+          {t("workspace.workflows.create_invite_expires_time_zone", { timeZone })}
+        </p>
         <DateTimePicker
           value={new Date(date)}
           timeZone={timeZone}
@@ -113,15 +116,13 @@ export const CreateInviteExpiryCard = ({
             })
           }
         />
-        <p id={zoneNoteId} className="text-xs text-slate-500">
-          {t("workspace.workflows.create_invite_expires_time_zone", { timeZone })}
-        </p>
       </>
     );
   };
 
   const renderFromVariable = (value: string) => (
     <>
+      <p className="text-xs text-slate-500">{t("workspace.workflows.create_invite_expires_variable_help")}</p>
       <WorkflowVariableInput
         value={value}
         disabled={!isEditable}
@@ -130,7 +131,6 @@ export const CreateInviteExpiryCard = ({
         recallSource={recallSource}
         onChange={(next) => updateConfig({ expiry: { type: "fromVariable", value: next } })}
       />
-      <p className="text-xs text-slate-500">{t("workspace.workflows.create_invite_expires_variable_help")}</p>
     </>
   );
 

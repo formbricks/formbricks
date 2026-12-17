@@ -19,7 +19,7 @@ export const createWebhook = async (webhookInput: TWebhookInput): Promise<Webhoo
         url: webhookInput.url,
         name: webhookInput.name,
         source: webhookInput.source,
-        surveyIds: webhookInput.surveyIds || [],
+        surveyIds: webhookInput.surveyIds ?? [],
         triggers: webhookInput.triggers || [],
         secret,
         workspaceId: webhookInput.workspaceId,

@@ -105,11 +105,15 @@ describe("the sign-out retry after a two-factor change", () => {
     expect(await tokenOf(otherDevice)).toBeNull();
     expect(await tokenOf(kept)).toBe(keptToken);
     expect(await tokenOf(laterCookie)).toBe(laterToken);
-    expect((await sessionTokens(owner.userId)).sort()).toEqual([keptToken, laterToken].sort());
+    expect((await sessionTokens(owner.userId)).sort((a, b) => a.localeCompare(b))).toEqual(
+      [keptToken, laterToken].sort((a, b) => String(a).localeCompare(String(b)))
+    );
 
     // A second run, as a retry after a lost acknowledgement would be, changes nothing.
     await processTwoFactorSessionRevocationJob(enqueued.jobs[0], jobContext(2));
-    expect((await sessionTokens(owner.userId)).sort()).toEqual([keptToken, laterToken].sort());
+    expect((await sessionTokens(owner.userId)).sort((a, b) => a.localeCompare(b))).toEqual(
+      [keptToken, laterToken].sort((a, b) => String(a).localeCompare(String(b)))
+    );
   });
 
   // The change couldn't read its sessions at all: nothing to name, so the retry ends every session but the kept

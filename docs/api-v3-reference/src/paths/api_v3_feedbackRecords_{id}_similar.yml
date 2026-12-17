@@ -42,6 +42,8 @@ get:
       $ref: ../components/responses/FeedbackRecordsForbidden.yml
     "404":
       $ref: ../components/responses/FeedbackRecordsNotFound.yml
+    "429":
+      $ref: ../components/responses/FeedbackRecordsTooManyRequests.yml
     "500":
       $ref: ../components/responses/FeedbackRecordsInternalServerError.yml
     "503":

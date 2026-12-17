@@ -67,8 +67,8 @@ A [Feedback Record](/unify-feedback/feedback-records) is one piece of feedback i
 you list, filter, search, create, correct and delete them.
 
 They are served by the **API gateway** rather than by the application routes that serve the rest of v3: the
-gateway authenticates you, checks that the API key may act on the dataset, then forwards the call to the
-feedback store. Three things follow from that, and they trip people up.
+gateway authenticates you, enforces the shared `api.v3` rate limit, checks that the API key may act on the dataset,
+then forwards the call to the feedback store. Three things follow from that, and they trip people up.
 
 ### `tenant_id` is your dataset id
 
@@ -90,9 +90,12 @@ response use the same name as the response.
 
 | Layer | Statuses | Body |
 | ---------------- | --------------------------------------------- | ------------------------------------------------------------ |
-| Gateway refusals | `400`, `401`, `403`, `503` | `text/plain` — a constant message such as `Forbidden` |
+| Gateway refusals | `400`, `401`, `403`, `429`, `503` | `text/plain` — a constant message such as `Forbidden` |
 | Proxy refusal | `413` | `text/plain`, but the body is not contractual — see below |
 | Feedback store | `400`, `404`, `409`, `500`, `503` | `application/problem+json` with a stable `code` to branch on |
+
+The gateway shares the `api.v3` rate limit: 100 requests per minute per API key or user. A `429` refusal has the
+body `Too Many Requests` and carries `Retry-After` when the limiter can estimate the wait.
 
 An unknown dataset or record id is a `403` rather than a `404`, so ids cannot be probed, and any path under
 `/api/v3/feedbackRecords` that is not one of the eight answers `400`. The `404`s that do exist all come from the

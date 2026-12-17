@@ -12,6 +12,7 @@ import { ZV3BrandKitParams, ZV3BrandKitPatchBody } from "../lib/schemas";
 
 export const GET = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   schemas: { params: ZV3BrandKitParams, query: ZV3EmptyQuery },
   handler: async ({ authentication, parsedInput, requestId, instance }) =>
     getV3BrandKit({ authentication, brandKitId: parsedInput.params.brandKitId, requestId, instance }),
@@ -19,6 +20,7 @@ export const GET = withV3ApiWrapper({
 
 export const PATCH = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   action: "updated",
   targetType: "brandKit",
   schemas: { params: ZV3BrandKitParams, query: ZV3EmptyQuery, body: ZV3BrandKitPatchBody },
@@ -35,6 +37,7 @@ export const PATCH = withV3ApiWrapper({
 
 export const DELETE = withV3ApiWrapper({
   auth: "both",
+  allowOrganizationOnlyApiKey: true,
   action: "deleted",
   targetType: "brandKit",
   schemas: { params: ZV3BrandKitParams, query: ZV3EmptyQuery },

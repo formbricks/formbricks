@@ -150,7 +150,7 @@ const BlockCardComponent = ({
   isFormbricksCloud,
   isCxMode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   setLocalSurvey,
   duplicateBlock,

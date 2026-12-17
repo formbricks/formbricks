@@ -55,7 +55,7 @@ describe("deleteMembership last-owner guard (real Postgres)", () => {
 
       expect(await countOwners(organizationId)).toBe(1);
       const rejections = outcomes.flatMap((outcome) =>
-        outcome.status === "rejected" ? [outcome.reason] : []
+        outcome.status === "rejected" ? [outcome.reason as unknown] : []
       );
       expect(rejections).toHaveLength(1);
       expect(rejections[0]).toBeInstanceOf(ValidationError);
@@ -77,7 +77,7 @@ describe("deleteMembership last-owner guard (real Postgres)", () => {
 
       expect(await countOwners(organizationId)).toBe(1);
       const rejections = outcomes.flatMap((outcome) =>
-        outcome.status === "rejected" ? [outcome.reason] : []
+        outcome.status === "rejected" ? [outcome.reason as unknown] : []
       );
       expect(rejections).toHaveLength(1);
       expect(rejections[0]).toSatisfy(

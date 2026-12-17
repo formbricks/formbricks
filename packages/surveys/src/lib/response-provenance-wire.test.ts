@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { sentJsonBody } from "./__fixtures__/sent-json-body";
 import { ResponseQueue } from "./response-queue";
 import { SurveyState } from "./survey-state";
 
@@ -7,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 test("the real response queue sends aligned choice identities on both create and update", async () => {
   const requests: { url: string; method?: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    requests.push({ url, method: init.method, body: JSON.parse(String(init.body)) });
+    requests.push({ url, method: init.method, body: sentJsonBody(init) });
     return Response.json({ data: { id: "response", quotaFull: false } });
   });
   const state = new SurveyState("survey");

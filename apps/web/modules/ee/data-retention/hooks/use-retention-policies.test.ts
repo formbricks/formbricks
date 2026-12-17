@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { retentionPolicyKeys } from "../lib/query";
 import { useRetentionHealth } from "./use-retention-health";
 import { useRetentionPolicies, useUpdateRetentionPolicy } from "./use-retention-policies";
@@ -37,7 +38,7 @@ const json = (body: unknown, status = 200): Response =>
  */
 const routeFetch = (routes: Record<string, Response[]>) =>
   vi.mocked(global.fetch).mockImplementation(async (input, init) => {
-    const key = `${init?.method ?? "GET"} ${String(input)}`;
+    const key = `${init?.method ?? "GET"} ${requestUrl(input)}`;
     const answers = routes[key];
     if (!answers) throw new Error(`Unexpected request: ${key}`);
     return (answers.length > 1 ? answers.shift()! : answers[0]).clone();
@@ -46,7 +47,7 @@ const routeFetch = (routes: Record<string, Response[]>) =>
 const requests = (method: string, url: string) =>
   vi
     .mocked(global.fetch)
-    .mock.calls.filter(([input, init]) => String(input) === url && (init?.method ?? "GET") === method);
+    .mock.calls.filter(([input, init]) => requestUrl(input) === url && (init?.method ?? "GET") === method);
 
 const wrapperFor = (queryClient: QueryClient) => {
   const Wrapper = ({ children }: { readonly children: ReactNode }) =>

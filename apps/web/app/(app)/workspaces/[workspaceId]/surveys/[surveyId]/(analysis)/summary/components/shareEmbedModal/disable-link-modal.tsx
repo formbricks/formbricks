@@ -26,7 +26,7 @@ export const DisableLinkModal = ({ open, onOpenChange, type, onDisable }: Disabl
           <DialogTitle className="text-sm font-medium text-slate-900">
             {type === "multi-use"
               ? t("workspace.surveys.share.anonymous_links.disable_multi_use_link_modal_title")
-              : t("common.are_you_sure")}
+              : t("workspace.surveys.share.anonymous_links.disable_single_use_link_modal_title")}
           </DialogTitle>
         </DialogHeader>
 
@@ -49,22 +49,18 @@ export const DisableLinkModal = ({ open, onOpenChange, type, onDisable }: Disabl
         </DialogBody>
 
         <DialogFooter>
-          <div className="flex w-full flex-col gap-2">
-            <Button
-              variant="default"
-              onClick={() => {
-                onDisable();
-                onOpenChange(false);
-              }}>
-              {type === "multi-use"
-                ? t("workspace.surveys.share.anonymous_links.disable_multi_use_link_modal_button")
-                : t("workspace.surveys.share.anonymous_links.disable_single_use_link_modal_button")}
-            </Button>
-
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>
-              {t("common.cancel")}
-            </Button>
-          </div>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            onClick={() => {
+              onDisable();
+              onOpenChange(false);
+            }}>
+            {type === "multi-use"
+              ? t("workspace.surveys.share.anonymous_links.disable_multi_use_link_modal_button")
+              : t("workspace.surveys.share.anonymous_links.disable_single_use_link_modal_button")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

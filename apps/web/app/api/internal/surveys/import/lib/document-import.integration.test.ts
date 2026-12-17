@@ -68,11 +68,16 @@ vi.mock("@/lingodotdev/server", async () => {
     key
       .split(".")
       .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], enUS);
+  /** The en-US message under `key`, or the key itself when there is none. */
+  const messageAt = (key: string): string => {
+    const message = lookup(key);
+    return typeof message === "string" ? message : key;
+  };
   return {
     getTranslate:
       async () =>
       (key: string, options: Record<string, unknown> = {}) =>
-        String(lookup(key) ?? key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
+        messageAt(key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
           name in options ? String(options[name]) : match
         ),
   };

@@ -121,7 +121,7 @@ describe("Signature in CSV and Excel exports", () => {
     const sheet = xlsx.read(convertToXlsxBuffer(headers, rows), { type: "buffer" });
     const cells = sheet.Sheets[sheet.SheetNames[0]];
     const column = headers.indexOf("2. Sign here");
-    const cell = (row: number) => cells[xlsx.utils.encode_cell({ r: row, c: column })];
+    const cell = (row: number) => cells[xlsx.utils.encode_cell({ r: row, c: column })] as xlsx.CellObject;
 
     expect(cell(0).v).toBe("2. Sign here");
     expect(cell(1).v).toMatch(/^https?:\/\/.+signature--fid--abc\.png$/);

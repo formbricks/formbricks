@@ -10,6 +10,7 @@ export {
   addEmbeddedField,
   editEmbeddedField,
   editorPanel,
+  embeddedDataCardTrigger,
   embeddedFieldRow,
   openEmbeddedDataCard,
 } from "@/playwright/utils/embedded-fields";
@@ -45,7 +46,7 @@ export const login = async (page: Page, email: string, password: string): Promis
 
   // Retried: a click that lands before the page hydrates is dropped and the form stays closed.
   await clickUntilVisible(
-    page.getByRole("button", { name: "Log in with Email" }),
+    page.getByRole("button", { name: "Log in with email" }),
     page.getByPlaceholder("work@email.com")
   );
 
@@ -55,7 +56,7 @@ export const login = async (page: Page, email: string, password: string): Promis
 
   await page.getByPlaceholder("*******").click();
   await page.getByPlaceholder("*******").fill(password);
-  await page.getByRole("button", { name: "Log in with Email" }).click();
+  await page.getByRole("button", { name: "Log in with email" }).click();
 };
 
 /**

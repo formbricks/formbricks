@@ -171,7 +171,7 @@ const ErrorBlockedTooltip = ({
   readonly message: string;
   readonly children: ReactNode;
 }) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip open={blocked ? undefined : false}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <InfoTooltipContent side="bottom" align="end">
@@ -199,7 +199,7 @@ export const SurveyMenuBar = ({
   selectedLanguageCode,
   isCxMode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   visibilityGate,
   effectiveVisibility,
   isVisibilityRefreshing,
@@ -303,6 +303,7 @@ export const SurveyMenuBar = ({
     if (isSuccessfullySavedRef.current) {
       isSuccessfullySavedRef.current = false;
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new survey prop is the trigger that clears the flag
   }, [survey]);
 
   // An autosave sets the flag above without producing the `survey` prop that clears it, so a later
@@ -388,7 +389,7 @@ export const SurveyMenuBar = ({
       : t("workspace.surveys.edit.issue_try_again");
 
   // ENG-6957: the survey save leaves a shared segment as stored, so a save now would drop the targeting
-  // card's unsaved filters while reporting success. They are saved with the card's "Save changes".
+  // card's unsaved filters while reporting success. They are saved with the card's "Save".
   const blockOnUnsavedSharedSegmentEdit = (): boolean => {
     if (!isSaveBlockedBySharedSegmentEdit(localSurvey, sharedSegmentEdit)) return false;
 
@@ -833,13 +834,10 @@ export const SurveyMenuBar = ({
     if (isReadyToActivate()) setIsActivateDialogOpen(true);
   };
 
-  const makeVisibleForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
+  const storeVisibilityForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
     setIsChangingVisibility(true);
     try {
-      await updateSurveyVisibility.mutateAsync({
-        surveyId: localSurvey.id,
-        visibility: "workspace",
-      });
+      await updateSurveyVisibility.mutateAsync({ surveyId: localSurvey.id, visibility: choice });
       onVisibilityChanged();
       return planActivation(choice, { ok: true });
     } catch (error) {
@@ -858,7 +856,7 @@ export const SurveyMenuBar = ({
 
   const handleActivateConfirm = async (choice: TSurveyVisibility) => {
     let step = planActivation(choice);
-    if (step.kind === "change_visibility") step = await makeVisibleForActivation(choice);
+    if (step.kind === "change_visibility") step = await storeVisibilityForActivation(step.visibility);
 
     if (step.kind === "abort") {
       if (step.hideControls) handleVisibilityNotEnabled();

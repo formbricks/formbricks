@@ -455,7 +455,7 @@ describe("generateAIChartQuery", () => {
     expect(rejection).not.toBeInstanceOf(InvalidInputError);
     expect(rejection).toMatchObject({ name: "RedactedAIError", originalName: "object" });
     expect(JSON.stringify(rejection)).not.toContain("string failure");
-    expect(String((rejection as Error).message)).not.toContain("string failure");
+    expect((rejection as Error).message).not.toContain("string failure");
   });
 
   test("puts the directory's real sources and questions in the system prompt", async () => {

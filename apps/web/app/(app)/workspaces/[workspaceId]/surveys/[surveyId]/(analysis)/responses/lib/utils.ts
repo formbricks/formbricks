@@ -27,7 +27,7 @@ export const getAddressFieldLabel = (field: string, t: TFunction) => {
     case "country":
       return t("workspace.surveys.responses.country");
     default:
-      break;
+      return undefined;
   }
 };
 
@@ -44,7 +44,7 @@ export const getContactInfoFieldLabel = (field: string, t: TFunction) => {
     case "company":
       return t("workspace.surveys.responses.company");
     default:
-      break;
+      return undefined;
   }
 };
 

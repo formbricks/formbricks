@@ -704,7 +704,7 @@ export const FollowUpModal = ({
                               <FormLabel htmlFor="replyTo">
                                 {t("workspace.surveys.edit.follow_ups_modal_action_replyTo_label")}
                               </FormLabel>
-                              <FormDescription className="text-sm text-slate-500">
+                              <FormDescription>
                                 {t("workspace.surveys.edit.follow_ups_modal_action_replyTo_description")}
                               </FormDescription>
                               <FormControl>

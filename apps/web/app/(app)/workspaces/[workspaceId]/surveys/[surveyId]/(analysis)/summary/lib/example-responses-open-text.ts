@@ -412,6 +412,7 @@ ${JSON.stringify(buildOpenTextLlmContext(survey, rowsChunk), null, 2)}`,
     const openTextAnswers: Record<string, string> = {};
     for (const elementId of row.openTextElementIds) {
       openTextAnswers[elementId] =
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty generated answer falls back to the built one
         llmAnswers?.get(elementId) || buildFallbackOpenTextAnswer(row.profile, elementsById.get(elementId));
     }
 

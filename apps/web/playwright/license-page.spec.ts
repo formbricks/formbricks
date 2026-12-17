@@ -12,7 +12,7 @@ const ACTION_NAMES = /^(Get free Lite license|Get a Pro license|Add a workspace|
 const openLicensePage = async (page: Page, organizationId: string) => {
   await page.goto(`/organizations/${organizationId}/settings/enterprise`, { waitUntil: "domcontentloaded" });
   // The License page's own heading, so a "Page not found" can't pass for it.
-  await expect(page.getByRole("heading", { level: 1, name: "Enterprise License" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Enterprise license" })).toBeVisible();
 };
 
 test.describe("License page (ENG-7849)", () => {

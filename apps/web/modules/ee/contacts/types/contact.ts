@@ -456,7 +456,7 @@ export const ZEditContactAttributesForm = z.object({
       const keyOccurrences = new Map<string, number[]>();
       attributes.forEach((attr, index) => {
         if (attr.key) {
-          const indices = keyOccurrences.get(attr.key) || [];
+          const indices = keyOccurrences.get(attr.key) ?? [];
           indices.push(index);
           keyOccurrences.set(attr.key, indices);
         }

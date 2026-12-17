@@ -205,9 +205,14 @@ describe("segment survey visibility against real Postgres (ENG-6870)", () => {
     expect(await segmentFiltersReadHiddenSurvey(filters, workspaceId, apiKey)).toBe(true);
     expect(await segmentFiltersReadHiddenSurvey(filters, workspaceId, owner())).toBe(false);
     // R's owner sees R even without an administrator role.
-    expect(await segmentFiltersReadHiddenSurvey(filters, workspaceId, { ...member(), userId: ownerId })).toBe(
-      false
-    );
+    expect(
+      await segmentFiltersReadHiddenSurvey(filters, workspaceId, {
+        enforced: true,
+        isOrganizationAdmin: false,
+        kind: "user",
+        userId: ownerId,
+      })
+    ).toBe(false);
   });
 
   test("a hidden survey of another workspace of the directory is refused too", async () => {

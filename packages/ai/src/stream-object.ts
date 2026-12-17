@@ -1,5 +1,6 @@
 import { Output, streamText } from "ai";
 import { AIOutputTokenLimitError } from "./errors";
+import { buildObjectRequestFields } from "./object-request";
 import { getAiModel } from "./provider";
 import type {
   AIEnvironment,
@@ -11,18 +12,29 @@ import type {
 /**
  * Streaming counterpart to `generateObject`, built the same way — `streamText` + `Output.object`
  * rather than the SDK's own `streamObject` — so both share one path for provider resolution,
- * model wrapping and structured-output semantics.
+ * model wrapping and structured-output semantics, including the request fields both derive from the
+ * schema (`buildObjectRequestFields`): the schema in the system prompt for a provider that cannot
+ * decode against it, and `strictSchema`.
  *
- * Synchronous on purpose: `streamText` does not await the provider, so returning a promise here
- * would imply the model had been reached and delay the first token by a microtask.
+ * Resolves once the request is built, before the provider is reached: provider failures arrive on
+ * `completion`, not on the returned promise. Async because a schema's JSON Schema can be a promise.
  */
-export const streamObject = <T = unknown>(
+export const streamObject = async <T = unknown>(
   options: TStreamObjectOptions<T>,
   environment?: AIEnvironment,
   wrapModel?: (model: AIResolvedLanguageModel) => AIResolvedLanguageModel
-): TStreamObjectResult<T> => {
-  const { schema, schemaName, schemaDescription, output: _output, onError, ...textOptions } = options;
+): Promise<TStreamObjectResult<T>> => {
+  const {
+    schema,
+    schemaName,
+    schemaDescription,
+    output: _output,
+    strictSchema: _strictSchema,
+    onError,
+    ...textOptions
+  } = options;
   const model = getAiModel(environment);
+  const objectRequestFields = await buildObjectRequestFields(options, environment);
 
   // The real provider failure (APICallError / RetryError) reaches user code only through `onError`.
   // When no step was recorded the SDK rejects `finishReason` with a bare NoOutputGeneratedError,
@@ -32,6 +44,7 @@ export const streamObject = <T = unknown>(
 
   const request = {
     ...textOptions,
+    ...objectRequestFields,
     model: wrapModel ? wrapModel(model as AIResolvedLanguageModel) : model,
     output: Output.object<T>({
       schema,
