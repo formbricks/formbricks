@@ -36,6 +36,7 @@ export type TRenderSurveyCardsInputs = Readonly<{
     undefined
   >;
   readonly cardLogo: SurveyContainerProps["cardLogo"];
+  readonly embedded: boolean;
   readonly hasInteracted: boolean;
   readonly setHasInteracted: Dispatch<StateUpdater<boolean>>;
   readonly localSurvey: TJsWorkspaceStateSurvey;
