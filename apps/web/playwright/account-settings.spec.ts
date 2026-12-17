@@ -40,7 +40,8 @@ test.describe("Account settings", () => {
     const { workspaceId, organizationId } = user;
     if (!workspaceId || !organizationId) throw new Error("Workspace not seeded for the test user");
 
-    const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: `Alert survey ${run}` });
+    const surveyName = "N".repeat(2000);
+    const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: surveyName });
 
     await user.login();
 
@@ -66,11 +67,7 @@ test.describe("Account settings", () => {
       );
     });
 
-    const alertSwitch = () =>
-      page
-        .getByRole("row")
-        .filter({ hasText: `Alert survey ${run}` })
-        .getByRole("switch");
+    const alertSwitch = () => page.getByRole("row").filter({ hasText: surveyName }).getByRole("switch");
     const autoSubscribeSwitch = () =>
       page.getByRole("switch", { name: "toggle notification settings for unsubscribedOrganizationIds" });
 
@@ -78,6 +75,11 @@ test.describe("Account settings", () => {
       // `load`, not `domcontentloaded`: a click on the server-rendered switch before hydration does nothing.
       await page.goto("/account/settings/notifications", { waitUntil: "load" });
       await expect(alertSwitch()).not.toBeChecked();
+
+      // Check before clicking: Playwright would scroll an off-screen switch into view.
+      for (const toggle of await page.getByRole("switch").all()) {
+        await expect(toggle).toBeInViewport({ ratio: 1 });
+      }
 
       await alertSwitch().click();
       await expect(page.getByText("Notification settings updated")).toBeVisible();
