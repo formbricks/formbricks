@@ -24,16 +24,18 @@ import { useCreativeStatusChange } from "../../hooks/use-creative-status-change"
 import { useCreativeStats } from "../../hooks/use-creative-summary";
 import type { TCreativeResource } from "../../lib/editor-form";
 import { getCreativeOpens } from "../../lib/list-opens";
-import { getCreativeEditPath } from "../../lib/paths";
+import { getCreativeEditPath, getCreativeSummaryPath } from "../../lib/paths";
 import { canChangeCreativeStatus, getClickMeaning } from "../../lib/summary";
 import { getUiLocale } from "../../lib/ui-locale";
-import { CreativeTypeIcon } from "../creative-icons";
+import { CREATIVE_TYPE_ICONS, CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
 import { PopupTakedownDialog } from "../popup-takedown-dialog";
 import { CreativeSummaryStatsSkeleton } from "../skeletons";
 import { CreativeStatusAction } from "./creative-status-action";
 import { CreativeSummaryStats } from "./creative-summary-stats";
 import { StatsRangeFilter } from "./stats-range-filter";
+
+const PopupIcon = CREATIVE_TYPE_ICONS.popup;
 
 const SCHEDULE_OPTIONS: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
@@ -75,16 +77,26 @@ const CreativeFacts = ({
       {opens.kind === "heldSurvey" && (
         <HeldSurveyFact workspaceId={workspaceId} surveyId={opens.surveyId} surveyName={opens.surveyName} />
       )}
-      {destination?.type === "survey" && (
+      {opens.kind === "survey" && (
         <span className="inline-flex items-center gap-1.5">
           <MessageCircleIcon className="size-4 text-slate-400" aria-hidden="true" />
-          {t("workspace.creatives.summary.opens_survey", { name: destination.surveyName })}
+          {t("workspace.creatives.summary.opens_survey", { name: opens.surveyName })}
         </span>
       )}
-      {destination?.type === "link" && (
+      {opens.kind === "link" && (
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <LinkIcon className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <span className="truncate">{destination.url}</span>
+          <span className="truncate">{opens.url}</span>
+        </span>
+      )}
+      {opens.kind === "popup" && destination?.type === "popup" && (
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <PopupIcon className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+          <Link
+            href={getCreativeSummaryPath(workspaceId, destination.popupId)}
+            className="truncate underline-offset-2 hover:underline">
+            {t("workspace.creatives.summary.opens_survey", { name: opens.popupName })}
+          </Link>
         </span>
       )}
       {(Boolean(schedule.startAt) || Boolean(schedule.endAt)) && (

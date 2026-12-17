@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { Editor } from "@/modules/ui/components/editor";
+import { EditorPanelAttentionDot } from "@/modules/ui/components/editor-panel";
 import { Input } from "@/modules/ui/components/input";
 import {
   Select,
@@ -43,6 +44,7 @@ import {
   updateTranslation,
 } from "../../lib/languages-form";
 import { popupHasSurveyItem } from "../../lib/popup";
+import { getPopupOverLimitLanguages } from "../../lib/popup-editor";
 import { getUiLocale } from "../../lib/ui-locale";
 import { MAX_TEXT_LENGTH } from "./content-tab";
 import { EditorField, EditorPanel } from "./editor-primitives";
@@ -136,7 +138,17 @@ export const LanguageTab = ({
   const { t, i18n } = useTranslation();
   const locale = getUiLocale(i18n);
   const { languages } = form;
-  const [editingCode, setEditingCode] = useState<string | null>(languages.others[0]?.code ?? null);
+  // A language with a Text over its caps blocks Save: the tab opens on the first one.
+  const overLimitCodes =
+    form.content.type === "popup"
+      ? getPopupOverLimitLanguages(
+          form.content,
+          languages.others.map(({ code }) => code)
+        )
+      : [];
+  const [editingCode, setEditingCode] = useState<string | null>(
+    () => overLimitCodes[0] ?? languages.others[0]?.code ?? null
+  );
   const [removingCode, setRemovingCode] = useState<string | null>(null);
   const autoSelectId = useId();
   const nameOf = (code: string) => getLanguageLabel(code, locale) ?? code;
@@ -207,7 +219,10 @@ export const LanguageTab = ({
                     )}
                     onClick={() => setEditingCode(code)}>
                     <td className="px-3 py-2.5">
-                      <span className="block font-medium text-slate-800">{nameOf(code)}</span>
+                      <span className="flex items-center gap-1.5 font-medium text-slate-800">
+                        {nameOf(code)}
+                        {overLimitCodes.includes(code) && <EditorPanelAttentionDot kind="error" />}
+                      </span>
                       <span className="text-xs text-slate-500">{code}</span>
                     </td>
                     <td className="px-3 py-2.5 text-xs text-slate-600">

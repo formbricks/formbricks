@@ -46,6 +46,9 @@ const MENU_ICONS: Record<TContentListMenuAction, LucideIcon> = {
 /** The data attribute that marks a row's menu button, so focus can return to it after a move. */
 export const MENU_TRIGGER_ATTRIBUTE = "data-content-list-menu";
 
+/** The data attribute that marks an open row's settings, so a new item's first field can take focus. */
+export const ROW_SETTINGS_ATTRIBUTE = "data-content-list-settings";
+
 interface ContentListRowMenuProps {
   rowId: string;
   rowLabel: string;
@@ -185,17 +188,21 @@ export const ContentListRow = ({
       onOpenChange={(next) => onOpenChange?.(rowId, next)}
       className={cn("bg-white", className)}>
       <div className="flex items-center gap-3 px-3 py-3">
-        <Button
-          ref={setActivatorNodeRef}
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="-mx-1.5 shrink-0 cursor-grab touch-none text-slate-400 active:cursor-grabbing"
-          {...attributes}
-          {...listeners}
-          aria-label={t("common.content_list.reorder", { name: label })}>
-          <GripVerticalIcon aria-hidden="true" />
-        </Button>
+        <TooltipRenderer
+          tooltipContent={t("common.content_list.reorder", { name: label })}
+          triggerClass="flex">
+          <Button
+            ref={setActivatorNodeRef}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="-mx-1.5 shrink-0 cursor-grab touch-none text-slate-400 active:cursor-grabbing"
+            {...attributes}
+            {...listeners}
+            aria-label={t("common.content_list.reorder", { name: label })}>
+            <GripVerticalIcon aria-hidden="true" />
+          </Button>
+        </TooltipRenderer>
         {canOpen ? (
           <Collapsible.Trigger className="-my-1 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md py-1 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden">
             {identity}
@@ -221,7 +228,9 @@ export const ContentListRow = ({
         )}
       </div>
       {canOpen && (
-        <Collapsible.Content className="-mt-1 divide-y divide-slate-100 pr-4 pb-1 pl-[76px]">
+        <Collapsible.Content
+          className="-mt-1 divide-y divide-slate-100 pr-4 pb-1 pl-[76px]"
+          {...{ [ROW_SETTINGS_ATTRIBUTE]: rowId }}>
           {children}
         </Collapsible.Content>
       )}

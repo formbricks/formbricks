@@ -1,7 +1,13 @@
 "use client";
 
 import { type RefObject, useEffect, useRef } from "react";
-import { POPUP_SURVEY_SLOT, type TPopupHandle, type TPopupView, renderPopup } from "@formbricks/creatives";
+import {
+  POPUP_ROOT_CLASS,
+  POPUP_SURVEY_SLOT,
+  type TPopupHandle,
+  type TPopupView,
+  renderPopup,
+} from "@formbricks/creatives";
 import { IS_DEVELOPMENT_BUILD } from "@/lib/env-client";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import {
@@ -14,6 +20,17 @@ import type { TPopupPreview } from "./use-popup-editor-look";
 
 /** The survey renderer finds its container by id; one Pop-up preview is on the page at a time. */
 const SURVEY_CONTAINER_ID = "formbricks-popup-preview-survey";
+
+/**
+ * On a new card, the survey's top back in view inside the Pop-up's scroll box, as the website script does
+ * (`scrollToSurvey` in `web-shell/src/lib/popup.ts`; that bundle can't share code with the app).
+ */
+const scrollToSurvey = (host: HTMLElement, container: HTMLElement): void => {
+  const scroller = host.shadowRoot?.querySelector<HTMLElement>(`.${POPUP_ROOT_CLASS}>div`);
+  if (!scroller) return;
+  const offset = container.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  if (offset < 0) scroller.scrollTop += offset;
+};
 
 /** What a visitor's presses would do on a site; the editor says it instead of doing it. */
 export type TPopupPreviewActions = Readonly<{
@@ -77,15 +94,21 @@ export const usePopupPreviewMount = ({
   }, [rootRef, viewKey, device, appearance, nonce]);
 
   const surveyKey = popup?.survey
-    ? JSON.stringify([popup.survey, popup.view.survey?.look, popup.isBrandingEnabled])
+    ? JSON.stringify([
+        popup.survey,
+        popup.view.survey?.look,
+        popup.isBrandingEnabled,
+        popup.surveyLanguageCode,
+      ])
     : null;
   useEffect(() => {
     const host = handleRef.current?.host;
     if (!host || surveyKey === null) return;
-    const [survey, look, isBrandingEnabled] = JSON.parse(surveyKey) as [
+    const [survey, look, isBrandingEnabled, languageCode] = JSON.parse(surveyKey) as [
       TPopupPreview["survey"],
       NonNullable<TPopupView["survey"]>["look"],
       boolean,
+      string,
     ];
     if (!survey) return;
     const container = document.createElement("div");
@@ -104,12 +127,16 @@ export const usePopupPreviewMount = ({
       }
       // Moved into the newest host meanwhile, but replaced or taken off: nothing to draw into.
       if (!isCurrent || !container.isConnected) return;
+      let isFirstCard = true;
+      // The props the website script passes (`web-shell/src/lib/popup.ts`), preview mode aside: the
+      // survey's own styling from its kit (`resolvedStyling`, which decides its progress bar), the Pop-up
+      // kit's look over it, and a scroll back to the survey's top on each new card.
       globalThis.window.formbricksSurveys.renderSurvey({
         survey,
-        styling: look.styling,
+        styling: survey.resolvedStyling ?? look.styling,
         look,
         isBrandingEnabled,
-        languageCode: "default",
+        languageCode,
         appearance,
         mode: "inline",
         containerId: SURVEY_CONTAINER_ID,
@@ -120,6 +147,12 @@ export const usePopupPreviewMount = ({
         autoFocus: false,
         onClose: () => undefined,
         onFileUpload: async () => "",
+        onPageChange: () => {
+          // The host the container sits in now: a redraw moves it into the newest one.
+          const currentHost = container.parentElement;
+          if (!isFirstCard && currentHost) scrollToSurvey(currentHost, container);
+          isFirstCard = false;
+        },
       });
     };
     mount().catch((error: unknown) => console.error("The Pop-up preview could not draw its survey", error));

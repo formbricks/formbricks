@@ -20,7 +20,7 @@ import { type TPopupStyleSource, type TWorkspaceStylingInput, getPopupStyle } fr
  */
 
 /** What the survey surface reads of a Section: its backgrounds and whether it holds the Survey item. */
-type TSurfaceSection = Readonly<{
+export type TSurfaceSection = Readonly<{
   background: { type: "none" } | { type: "color"; color: TPopupColor } | { type: "photo" };
   contentBackground: TPopupColor | null;
   items: readonly { type: string }[];
@@ -117,6 +117,15 @@ export const fitSurveyStylingToSurface = (
 };
 
 /**
+ * The known colour a Section's Headline and Text sit on: its content background when it has items, else
+ * its Section colour; `null` on no background or a photo, whose colours are unknown.
+ */
+export const getPopupSectionSurface = (section: TSurfaceSection): TPopupColor | null => {
+  if (section.contentBackground && section.items.length > 0) return section.contentBackground;
+  return section.background.type === "color" ? section.background.color : null;
+};
+
+/**
  * The Pop-up's own Headline and Text colours per Section, fitted to a known surface they sit on, as the
  * survey's are (D9): its content background when it has items, else its Section colour. A photo's colours
  * are unknown, and the frame is what the kit's text colours are made for, so those keep `style`'s. In dark,
@@ -129,9 +138,7 @@ export const getPopupSectionText = (
   { headline, text }: Pick<TPopupStyle, "headline" | "text">
 ): (TPopupSectionText | null)[] | undefined => {
   const fitted = sections.map((section): TPopupSectionText | null => {
-    const sectionColor = section.background.type === "color" ? section.background.color : null;
-    const surface =
-      section.contentBackground && section.items.length > 0 ? section.contentBackground : sectionColor;
+    const surface = getPopupSectionSurface(section);
     if (!surface) return null;
     const { light, dark } = toPair(surface);
     const fit = (style: TPopupTextStyle): [string, string] => [

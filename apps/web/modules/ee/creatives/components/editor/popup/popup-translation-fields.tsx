@@ -7,13 +7,14 @@ import { Input } from "@/modules/ui/components/input";
 import { BANNER_EXCLUDED_TOOLBAR_ITEMS, bannerHtmlToRuns, bannerRunsToHtml } from "../../../lib/banner-text";
 import type { TCreativeEditorForm, TPopupForm } from "../../../lib/editor-form";
 import { readPopupRichText, readPopupText } from "../../../lib/popup-editor";
-import { POPUP_MAX_PLAIN_TEXT_LENGTH } from "../../../lib/popup-limits";
+import { POPUP_MAX_PLAIN_TEXT_LENGTH, POPUP_MAX_TEXT_LENGTH } from "../../../lib/popup-limits";
 import {
   type TPopupTranslatableText,
   getPopupTranslatableTexts,
   withPopupTranslation,
 } from "../../../lib/popup-texts";
 import { EditorField, EditorPanel } from "../editor-primitives";
+import { PopupTextLimit, showsPopupTextLimit } from "./popup-text-limit";
 
 type TSetForm = Dispatch<SetStateAction<TCreativeEditorForm>>;
 
@@ -37,7 +38,7 @@ export const PopupTranslationFields = ({
 }>) => {
   const { t } = useTranslation();
   const ids = useId();
-  const texts = getPopupTranslatableTexts(content);
+  const texts = getPopupTranslatableTexts(content, defaultLanguage);
   const labels: Record<TPopupTranslatableText["kind"], string> = {
     accessibleName: t("workspace.creatives.popup.accessible_name"),
     headline: t("workspace.creatives.popup.item_headline"),
@@ -67,6 +68,7 @@ export const PopupTranslationFields = ({
             disableLists
             excludedToolbarItems={BANNER_EXCLUDED_TOOLBAR_ITEMS}
             isExternalUrlsAllowed
+            characterLimit={POPUP_MAX_TEXT_LENGTH}
             placeholder={readPopupRichText(text.map, defaultLanguage)
               .map((run) => run.text)
               .join("")}
@@ -77,6 +79,7 @@ export const PopupTranslationFields = ({
         </div>
       );
     }
+    const value = readPopupText(text.map, code);
     return (
       <EditorField key={text.key} label={labels[text.kind]} htmlFor={id}>
         <Input
@@ -84,9 +87,13 @@ export const PopupTranslationFields = ({
           dir="auto"
           maxLength={POPUP_MAX_PLAIN_TEXT_LENGTH}
           placeholder={readPopupText(text.map, defaultLanguage)}
-          value={readPopupText(text.map, code)}
+          value={value}
           onChange={(event) => update(text, event.target.value)}
+          aria-describedby={
+            showsPopupTextLimit(value.length, POPUP_MAX_PLAIN_TEXT_LENGTH) ? `${id}-limit` : undefined
+          }
         />
+        <PopupTextLimit id={`${id}-limit`} length={value.length} max={POPUP_MAX_PLAIN_TEXT_LENGTH} />
       </EditorField>
     );
   };

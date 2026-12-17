@@ -22,15 +22,22 @@ import {
   getPopupItemSummary,
   getPopupSectionSummary,
 } from "../../../lib/panel-summaries";
-import type { TPopupItem, TPopupItemType, TPopupSection } from "../../../lib/popup";
+import {
+  type TPopupItem,
+  type TPopupItemType,
+  type TPopupSection,
+  getPopupHeldSurveyId,
+} from "../../../lib/popup";
 import {
   type TPopupAddContentBlock,
   createPopupItem,
   createPopupSection,
   getPopupAddContentBlock,
   getPopupErrorRowIds,
-  popupHasHeadline,
+  patchPopupItem,
+  patchPopupSection,
   readPopupText,
+  showsPopupAccessibleName,
   withPopupText,
 } from "../../../lib/popup-editor";
 import {
@@ -43,6 +50,7 @@ import { EditorPanel } from "../editor-primitives";
 import type { TSurveyPickerContext } from "../on-click-fields";
 import { PopupItemSettings } from "./popup-item-settings";
 import { PopupSectionSettings } from "./popup-section-settings";
+import { PopupTextLimit, showsPopupTextLimit } from "./popup-text-limit";
 
 type TSetForm = Dispatch<SetStateAction<TCreativeEditorForm>>;
 
@@ -73,6 +81,9 @@ const replaceItem = (sections: readonly TPopupSection[], next: TPopupItem): TPop
     items: section.items.map((item) => (item.id === next.id ? next : item)),
   }));
 
+const replaceSection = (sections: readonly TPopupSection[], next: TPopupSection): TPopupSection[] =>
+  sections.map((section) => (section.id === next.id ? next : section));
+
 /**
  * A Pop-up's Content tab: its Sections and content items in the ContentList, then the name screen readers
  * announce while it has no Headline.
@@ -101,6 +112,10 @@ export const PopupContent = ({
       current.content.type === "popup" ? { ...current, content: update(current.content) } : current
     );
   const setSections = (sections: TPopupSection[]) => updatePopup((popup) => ({ ...popup, sections }));
+  // Applied to the form as it is when they run, not as it was drawn: an upload finishes after edits made
+  // while it ran, and must change only its own field.
+  const updateSections = (update: (sections: TPopupSection[]) => TPopupSection[]) =>
+    updatePopup((popup) => ({ ...popup, sections: update(popup.sections) }));
 
   const itemLabels: Record<TPopupItemType, string> = {
     image: t("workspace.creatives.popup.item_image"),
@@ -182,20 +197,33 @@ export const PopupContent = ({
     });
   };
 
-  const showsAccessibleName = !popupHasHeadline(content);
+  const showsAccessibleName = showsPopupAccessibleName(content, language);
   const accessibleNameError = issues.includes("popup_name_missing")
     ? t("workspace.creatives.popup.issue_name_missing")
+    : null;
+  const accessibleName = readPopupText(content.accessibleName, language);
+  const accessibleNameLimitId = `${ids}-accessible-name-limit`;
+  const heldSurveyId = getPopupHeldSurveyId(content);
+  const notAllowedSurveyIds =
+    heldSurveyId && surveyPicker.getKnownSurvey(heldSurveyId)?.notAllowed ? [heldSurveyId] : [];
+  const contentMissingError = issues.includes("popup_content_missing")
+    ? t("workspace.creatives.popup.issue_content_missing")
     : null;
 
   return (
     <>
+      {/* An empty Pop-up's reason, beside the Section its dot marks. */}
+      <FieldError message={contentMissingError} />
       <ContentList<TPopupSection>
         sections={content.sections}
         onChange={setSections}
         itemTypes={itemTypes}
         createSection={() => createPopupSection(createId())}
         limits={LIMITS}
-        errorIds={getPopupErrorRowIds(content, language, issues)}
+        errorIds={getPopupErrorRowIds(content, language, issues, { notAllowedSurveyIds })}
+        getSectionLabel={(_section, index) =>
+          t("workspace.creatives.popup.section_number", { number: index + 1 })
+        }
         getSectionSummary={(section) => toSectionSummary(getPopupSectionSummary(section))}
         getItemSummary={(item) =>
           toItemSummary(getPopupItemSummary(item, { language, destination: form.destination, surveyName }))
@@ -203,9 +231,8 @@ export const PopupContent = ({
         renderSectionSettings={(section) => (
           <PopupSectionSettings
             section={section}
-            onChange={(next) =>
-              setSections(content.sections.map((current) => (current.id === next.id ? next : current)))
-            }
+            onChange={(next) => updateSections((sections) => replaceSection(sections, next))}
+            onPatch={(patch) => updateSections((sections) => patchPopupSection(sections, section.id, patch))}
             workspaceId={surveyPicker.workspaceId}
             isStorageConfigured={context.isStorageConfigured}
           />
@@ -214,7 +241,8 @@ export const PopupContent = ({
           <PopupItemSettings
             item={item}
             hasError={hasError}
-            onChange={(next) => setSections(replaceItem(content.sections, next))}
+            onChange={(next) => updateSections((sections) => replaceItem(sections, next))}
+            onPatch={(patch) => updateSections((sections) => patchPopupItem(sections, item.id, patch))}
             context={{
               form,
               language,
@@ -240,7 +268,7 @@ export const PopupContent = ({
               aria-label={t("workspace.creatives.popup.accessible_name")}
               maxLength={POPUP_MAX_PLAIN_TEXT_LENGTH}
               isInvalid={accessibleNameError !== null}
-              value={readPopupText(content.accessibleName, language)}
+              value={accessibleName}
               onChange={(event) =>
                 updatePopup((popup) => ({
                   ...popup,
@@ -248,6 +276,15 @@ export const PopupContent = ({
                 }))
               }
               {...getFieldErrorAria(`${ids}-accessible-name-error`, accessibleNameError)}
+              {...(!accessibleNameError &&
+                showsPopupTextLimit(accessibleName.length, POPUP_MAX_PLAIN_TEXT_LENGTH) && {
+                  "aria-describedby": accessibleNameLimitId,
+                })}
+            />
+            <PopupTextLimit
+              id={accessibleNameLimitId}
+              length={accessibleName.length}
+              max={POPUP_MAX_PLAIN_TEXT_LENGTH}
             />
             <FieldError id={`${ids}-accessible-name-error`} message={accessibleNameError} />
           </div>

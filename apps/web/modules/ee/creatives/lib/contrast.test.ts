@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
-import type { TCreativeColors, TCreativeElementStyle, TCreativeStyle } from "@formbricks/creatives";
-import { getCreativeContrastWarning } from "./contrast";
+import type {
+  TCreativeColors,
+  TCreativeElementStyle,
+  TCreativeStyle,
+  TPopupSectionText,
+  TPopupStyle,
+} from "@formbricks/creatives";
+import { getCreativeContrastWarning, getPopupContrastWarning } from "./contrast";
 
 const SIZE = { fontSize: 14, paddingX: 16, paddingY: 8 };
 
@@ -59,5 +65,50 @@ describe("contrast warning", () => {
         "dark"
       )
     ).toEqual({ appearance: "dark", ratio: 4.4 });
+  });
+});
+
+describe("Pop-up contrast warning", () => {
+  const popupStyle = (
+    background: string,
+    headline: string,
+    text: string
+  ): Pick<TPopupStyle, "frame" | "headline" | "text" | "sectionText"> => ({
+    frame: {
+      light: colors(background, text),
+      dark: colors("#0f172a", "#f8fafc"),
+      borderRadius: 8,
+      padding: { desktop: 24, phone: 16 },
+    },
+    headline: { light: headline, dark: "#f8fafc", fontSize: 24, fontWeight: 700 },
+    text: { light: text, dark: "#f8fafc", fontSize: 16, fontWeight: 400 },
+  });
+
+  test("flags white text on pale blue, the lower of Headline and Text", () => {
+    // slate-50 on blue-100 is about 1.2:1.
+    expect(getPopupContrastWarning(popupStyle("#dbeafe", "#0f172a", "#f8fafc"), [], "light")).toMatchObject({
+      appearance: "light",
+    });
+    expect(getPopupContrastWarning(popupStyle("#dbeafe", "#0f172a", "#f8fafc"), [], "dark")).toBeNull();
+  });
+
+  test("readable Headline and Text raise nothing", () => {
+    expect(getPopupContrastWarning(popupStyle("#ffffff", "#0f172a", "#334155"), [], "light")).toBeNull();
+  });
+
+  test("checks the texts on a Section's content background too, as drawn there", () => {
+    const style = popupStyle("#0f172a", "#f8fafc", "#f8fafc");
+    const section = {
+      background: { type: "none" as const },
+      contentBackground: { light: "#dbeafe", dark: null },
+      items: [{ type: "headline" }],
+    };
+
+    expect(getPopupContrastWarning(style, [], "light")).toBeNull();
+    expect(getPopupContrastWarning(style, [section], "light")).toMatchObject({ appearance: "light" });
+    // Fitted where the author left the text colour to the kit: what is drawn reads.
+    const navy: TPopupSectionText = { headline: ["#0f172a", "#0f172a"], text: ["#0f172a", "#0f172a"] };
+    const fitted = { ...style, sectionText: [navy] };
+    expect(getPopupContrastWarning(fitted, [section], "light")).toBeNull();
   });
 });

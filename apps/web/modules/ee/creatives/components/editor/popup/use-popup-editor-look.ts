@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TCreativeCustomCss, TPopupStyle, TPopupView } from "@formbricks/creatives";
+import { resolveSurveyLanguage } from "@formbricks/i18n-utils/survey-language-match";
 import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import {
@@ -21,8 +22,28 @@ export type TPopupPreview = Readonly<{
   view: TPopupView;
   /** The held survey as the renderer takes it, `null` without a Survey item or until it loads. */
   survey: TJsWorkspaceStateSurvey | null;
+  /** The survey's language for a visitor in the Pop-up's default language; `default` without a match. */
+  surveyLanguageCode: string;
   isBrandingEnabled: boolean;
 }>;
+
+/**
+ * The language the held survey opens in beside the Pop-up drawn in `language`, matched as the website
+ * matches a visitor's language (`chooseSurveyLanguage`). A visitor the survey has no language for skips
+ * the Pop-up on the site; the preview shows the survey's default instead, so there is something to see.
+ */
+const getSurveyLanguageCode = (survey: TJsWorkspaceStateSurvey | undefined, language: string): string => {
+  const languages = survey?.languages ?? [];
+  if (languages.length <= 1) return "default";
+  return (
+    resolveSurveyLanguage({
+      languages,
+      explicitLanguage: language,
+      autoSelectLanguage: false,
+      unmatchedExplicitLanguage: "skip",
+    }) ?? "default"
+  );
+};
 
 export type TPopupEditorLook = Readonly<{
   /** The workspace's kits for the picker, `undefined` while they load. */
@@ -81,11 +102,14 @@ export const usePopupEditorLook = ({
     kitStyling,
     sections: content.sections,
     customCss: previewCss,
+    // The site paints the kit logo's background behind "Brand kit logo" Images (`popup-delivery.ts`).
+    logoBackground: kit?.logo?.bgColor,
   });
   const kitStyle = getPopupLook({
     styling: { ...styling, theme: { ...styling.theme, customStyles: false } },
     kitStyling,
     sections: content.sections,
+    logoBackground: kit?.logo?.bgColor,
   }).style;
 
   return {
@@ -106,6 +130,7 @@ export const usePopupEditorLook = ({
             logoUrl: kit?.logo?.url ?? null,
           }),
           survey: heldSurveyId ? (survey ?? null) : null,
+          surveyLanguageCode: getSurveyLanguageCode(survey, form.languages.defaultLanguage),
           isBrandingEnabled,
         }
       : null,

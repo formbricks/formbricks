@@ -23,7 +23,7 @@ import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { ContentListDragPreview } from "./components/content-list-drag-preview";
-import { MENU_TRIGGER_ATTRIBUTE } from "./components/content-list-row";
+import { MENU_TRIGGER_ATTRIBUTE, ROW_SETTINGS_ATTRIBUTE } from "./components/content-list-row";
 import { ContentListSectionGroup } from "./components/content-list-section";
 import { contentListCollision } from "./lib/collision";
 import {
@@ -91,6 +91,15 @@ export interface ContentListProps<TSection extends TContentListSection> {
 }
 
 type TActiveDrag = { id: string; kind: TRowKind };
+
+/** A row's first field: a text input, a picked radio, a rich text editor or a picker, in page order. */
+const FIRST_FIELD_SELECTOR = [
+  'input:not([type="hidden"]):not([type="file"]):not([type="radio"]):not(:disabled)',
+  'input[type="radio"]:checked:not(:disabled)',
+  "textarea:not(:disabled)",
+  '[contenteditable="true"]',
+  '[role="combobox"]',
+].join(", ");
 
 /**
  * A two-level list of content: Section rows and item rows indented under them, in one frame. Rows open in
@@ -161,6 +170,19 @@ export const ContentList = <TSection extends TContentListSection>({
       rootRef.current
         ?.querySelector<HTMLElement>(`[${MENU_TRIGGER_ATTRIBUTE}="${window.CSS.escape(rowId)}"]`)
         ?.focus();
+    });
+  };
+
+  // A new item opens to be filled in: its first field takes focus once its settings are drawn (a rich
+  // text editor turns editable a frame or two after it mounts). Bounded, for a row with no field.
+  const focusRowField = (rowId: string, framesLeft = 10) => {
+    requestAnimationFrame(() => {
+      const settings = rootRef.current?.querySelector<HTMLElement>(
+        `[${ROW_SETTINGS_ATTRIBUTE}="${window.CSS.escape(rowId)}"]`
+      );
+      const field = settings?.querySelector<HTMLElement>(FIRST_FIELD_SELECTOR);
+      if (field) field.focus();
+      else if (framesLeft > 0) focusRowField(rowId, framesLeft - 1);
     });
   };
 
@@ -281,6 +303,7 @@ export const ContentList = <TSection extends TContentListSection>({
                 commit={commit}
                 setRowOpen={setRowOpen}
                 focusRowMenu={focusRowMenu}
+                focusRowField={focusRowField}
                 onDeleteSection={handleDeleteSection}
                 renderItemSettings={renderItemSettings}
                 getItemSummary={getItemSummary}

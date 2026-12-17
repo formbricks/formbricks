@@ -1,11 +1,10 @@
 "use client";
 
-import { AlertTriangleIcon, PaletteIcon, ScalingIcon } from "lucide-react";
+import { PaletteIcon, ScalingIcon } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { CREATIVE_ROOT_CLASS, type TCreativeStyle } from "@formbricks/creatives";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
-import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
 import { NumberStepper } from "@/modules/ui/components/number-stepper";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
@@ -17,7 +16,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { StylingAppearanceProvider } from "@/modules/ui/components/styling-appearance";
-import { type TCreativeContrastWarning, getCreativeContrastWarning } from "../../lib/contrast";
+import { getCreativeContrastWarning } from "../../lib/contrast";
 import { getColorsSummary, getShapeSummary } from "../../lib/panel-summaries";
 import {
   type TCreativeDevice,
@@ -27,6 +26,7 @@ import {
   withTheme,
 } from "../../lib/styling-form";
 import { AppearanceSwitch, ColorFields } from "./color-fields";
+import { ContrastWarning, useSettledContrastWarning } from "./contrast-warning";
 import { CustomCssPanel, type TCreativeCustomCssConfig } from "./custom-css-panel";
 import { CustomStylesToggle } from "./custom-styles-toggle";
 import { EditorField, EditorPanel } from "./editor-primitives";
@@ -34,8 +34,6 @@ import { ColorsSummary, ShapeSummary } from "./panel-summaries";
 import { DeviceSwitch, PositionPanel } from "./position-panel";
 
 const FONT_WEIGHTS = [400, 500, 600, 700] as const;
-// Long enough to outlast a drag in the colour picker, like the survey's contrast warnings.
-const WARNINGS_SETTLE_MS = 400;
 // The API's bounds (v3 Creatives `styling.theme`).
 const SIZE_BOUNDS: Record<TCreativeSizeKey, { min: number; max: number }> = {
   fontSize: { min: 8, max: 72 },
@@ -59,40 +57,6 @@ const toFontChoice = (pageFont: boolean | null | undefined): TFontChoice => {
 };
 
 const isFontChoice = (value: string): value is TFontChoice => value in FONT_CHOICE_VALUES;
-
-/**
- * The contrast of the appearance being edited, like the survey's dark contrast warnings, once the
- * colours stop changing, so the warning and the Colors header's dot don't flicker mid-drag.
- */
-const useSettledContrastWarning = (
-  style: TCreativeStyle,
-  appearance: TStylingAppearance
-): TCreativeContrastWarning | null => {
-  // Debounced as a string: the style is a new object on every render.
-  const settled = useDebouncedValue(
-    JSON.stringify(getCreativeContrastWarning(style, appearance)),
-    WARNINGS_SETTLE_MS
-  );
-  const warning = JSON.parse(settled) as TCreativeContrastWarning | null;
-  // Switching appearance hides the other one's warning at once rather than after the delay.
-  return warning?.appearance === appearance ? warning : null;
-};
-
-const ContrastWarning = ({ warning }: Readonly<{ warning: TCreativeContrastWarning }>) => {
-  const { t } = useTranslation();
-  const values = { ratio: warning.ratio.toFixed(1) };
-  return (
-    <output className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-      <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-      <span>
-        {/* Literal keys keep the i18n scanner happy. */}
-        {warning.appearance === "dark"
-          ? t("workspace.creatives.editor.contrast_warning_dark", values)
-          : t("workspace.creatives.editor.contrast_warning_light", values)}
-      </span>
-    </output>
-  );
-};
 
 /**
  * The Styling tab (ENG-3580, ENG-4005): "Add custom styles" over the cards Colors · Shape & size ·
@@ -128,7 +92,10 @@ export const StylingTab = ({
 }>) => {
   const { t } = useTranslation();
   const ids = useId();
-  const contrastWarning = useSettledContrastWarning(style, appearance);
+  const contrastWarning = useSettledContrastWarning(
+    getCreativeContrastWarning(style, appearance),
+    appearance
+  );
   const { theme } = styling;
   const isOn = theme.customStyles;
   const { element } = style;

@@ -1,7 +1,7 @@
 "use client";
 
 import { LayoutTemplateIcon, PaletteIcon, ScalingIcon, SwatchBookIcon } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS, type TPopupStyle } from "@formbricks/creatives";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
@@ -14,6 +14,7 @@ import { OverlaySettings } from "@/modules/ui/components/overlay-settings";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { StylingAppearanceProvider } from "@/modules/ui/components/styling-appearance";
+import { getPopupContrastWarning } from "../../../lib/contrast";
 import {
   getPopupColorsSummary,
   getPopupLayoutSummary,
@@ -25,6 +26,7 @@ import {
   POPUP_MAX_WIDTH,
   POPUP_MIN_WIDTH,
 } from "../../../lib/popup-limits";
+import type { TSurfaceSection } from "../../../lib/popup-look";
 import {
   type TCreativeDevice,
   type TPopupStylingForm,
@@ -33,6 +35,7 @@ import {
   withPopupTheme,
 } from "../../../lib/styling-form";
 import { AppearanceSwitch, ColorFields } from "../color-fields";
+import { ContrastWarning, useSettledContrastWarning } from "../contrast-warning";
 import { CustomCssPanel, type TCreativeCustomCssConfig } from "../custom-css-panel";
 import { CustomStylesToggle } from "../custom-styles-toggle";
 import { EditorField, EditorPanel } from "../editor-primitives";
@@ -44,6 +47,62 @@ const RADIUS_BOUNDS = { min: 0, max: POPUP_MAX_BORDER_RADIUS } as const;
 const PADDING_BOUNDS = { min: 0, max: POPUP_MAX_PADDING } as const;
 
 /**
+ * The Colors card: the custom colours, and a warning while the Headline or Text the author coloured doesn't
+ * read on what it sits on.
+ */
+const PopupColorsPanel = ({
+  styling,
+  sections,
+  style,
+  appearance,
+  appearanceSwitch,
+  onThemeChange,
+}: Readonly<{
+  styling: TPopupStylingForm;
+  sections: readonly TSurfaceSection[];
+  style: TPopupStyle;
+  appearance: TStylingAppearance;
+  appearanceSwitch: ReactNode;
+  onThemeChange: (patch: Parameters<typeof withPopupTheme>[1]) => void;
+}>) => {
+  const { t } = useTranslation();
+  const isOn = styling.theme.customStyles;
+  const kitValue = t("workspace.creatives.popup.brand_kit_value");
+  const contrastWarning = useSettledContrastWarning(
+    isOn ? getPopupContrastWarning(style, sections, appearance) : null,
+    appearance
+  );
+  return (
+    <EditorPanel
+      title={t("workspace.creatives.editor.colors")}
+      icon={PaletteIcon}
+      fold={{
+        id: "colors",
+        summary: (
+          <ColorsSummary
+            summary={getPopupColorsSummary(styling, style, appearance)}
+            appearance={appearance}
+            contrastRatio={contrastWarning?.ratio ?? null}
+            lookAndFeelLabel={kitValue}
+          />
+        ),
+        attention: contrastWarning ? "warning" : undefined,
+      }}>
+      {appearanceSwitch}
+      <ColorFields
+        theme={styling.theme}
+        shown={{ light: style.frame.light, dark: style.frame.dark }}
+        appearance={appearance}
+        isOn={isOn}
+        inheritedLabel={{ value: kitValue, reset: t("workspace.creatives.popup.use_brand_kit_value") }}
+        onChange={onThemeChange}
+      />
+      {contrastWarning && <ContrastWarning warning={contrastWarning} />}
+    </EditorPanel>
+  );
+};
+
+/**
  * A Pop-up's Styling tab (spec 9): its own brand kit, its width and backdrop (Layout), and "Add custom
  * styles" over Colors, Shape & size and Custom CSS, as for a Banner. With custom styles off the Pop-up
  * follows its kit; the values set here are kept but not applied. The kit also draws the survey inside;
@@ -51,6 +110,7 @@ const PADDING_BOUNDS = { min: 0, max: POPUP_MAX_PADDING } as const;
  */
 export const PopupStylingTab = ({
   styling,
+  sections,
   onChange,
   kits,
   style,
@@ -62,6 +122,8 @@ export const PopupStylingTab = ({
   customCss,
 }: Readonly<{
   styling: TPopupStylingForm;
+  /** The Pop-up's Sections, whose colours its texts sit on (the contrast warning). */
+  sections: readonly TSurfaceSection[];
   onChange: (styling: TPopupStylingForm) => void;
   /** The workspace's kits, `undefined` while they load. */
   kits: TBrandKitOption[] | undefined;
@@ -153,30 +215,14 @@ export const PopupStylingTab = ({
         description={t("workspace.creatives.popup.custom_styles_description")}
       />
 
-      <EditorPanel
-        title={t("workspace.creatives.editor.colors")}
-        icon={PaletteIcon}
-        fold={{
-          id: "colors",
-          summary: (
-            <ColorsSummary
-              summary={getPopupColorsSummary(styling, style, appearance)}
-              appearance={appearance}
-              contrastRatio={null}
-              lookAndFeelLabel={kitValue}
-            />
-          ),
-        }}>
-        {appearanceSwitch}
-        <ColorFields
-          theme={theme}
-          shown={{ light: style.frame.light, dark: style.frame.dark }}
-          appearance={appearance}
-          isOn={isOn}
-          inheritedLabel={{ value: kitValue, reset: useKitValue }}
-          onChange={setTheme}
-        />
-      </EditorPanel>
+      <PopupColorsPanel
+        styling={styling}
+        sections={sections}
+        style={style}
+        appearance={appearance}
+        appearanceSwitch={appearanceSwitch}
+        onThemeChange={setTheme}
+      />
 
       <EditorPanel
         title={t("workspace.creatives.editor.shape_and_size")}

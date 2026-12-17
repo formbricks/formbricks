@@ -2,7 +2,7 @@
 
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { LockIcon, PlusIcon, RectangleHorizontalIcon, SquareIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionMenuButton } from "@/modules/ui/components/action-menu-button";
 import { Button } from "@/modules/ui/components/button";
@@ -45,6 +45,8 @@ interface ContentListSectionGroupProps<TSection extends TContentListSection> {
   commit: (next: readonly TSection[]) => void;
   setRowOpen: (rowId: string, open: boolean) => void;
   focusRowMenu: (rowId: string) => void;
+  /** Focuses the first field of an open row's settings. */
+  focusRowField: (rowId: string) => void;
   /** Deletes the Section, or asks first; returns the row whose menu takes focus afterwards. */
   onDeleteSection: (sectionId: string) => string | null;
   renderItemSettings: (
@@ -70,6 +72,7 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
   commit,
   setRowOpen,
   focusRowMenu,
+  focusRowField,
   onDeleteSection,
   renderItemSettings,
   getItemSummary,
@@ -77,6 +80,8 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
   getSectionSummary,
 }: Readonly<ContentListSectionGroupProps<TSection>>) => {
   const { t } = useTranslation();
+  // The item Add content just added, whose first field takes focus once the menu has closed.
+  const addedItemId = useRef<string | null>(null);
   const errorSet = new Set(errorIds ?? []);
   const typesByType = new Map(itemTypes.map((itemType) => [itemType.type, itemType]));
   const onceTypes = new Set(itemTypes.filter((itemType) => itemType.once).map((itemType) => itemType.type));
@@ -172,8 +177,10 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
       onSelect: () => {
         const item = itemType.create();
         commit(addItem(list, section.id, item, limits));
-        // A new item still needs its content, so it opens.
+        // A new item still needs its content, so it opens, and its first field takes focus when the menu
+        // has closed (`onCloseAutoFocus`), as a new question's does in the survey editor.
         setRowOpen(item.id, true);
+        addedItemId.current = item.id;
       },
     };
   });
@@ -238,6 +245,13 @@ export const ContentListSectionGroup = <TSection extends TContentListSection>({
             variant="secondary"
             size="sm"
             align="start"
+            onCloseAutoFocus={(event) => {
+              const added = addedItemId.current;
+              addedItemId.current = null;
+              if (!added) return;
+              event.preventDefault();
+              focusRowField(added);
+            }}
           />
         )}
       </div>

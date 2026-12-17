@@ -7,7 +7,10 @@ import { cn } from "@/lib/cn";
 import { useCspNonce } from "@/lib/csp/nonce";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { PreviewModeSwitches } from "@/modules/ui/components/preview-survey/components/preview-frame";
-import { PREVIEW_BOUNDARY_CLASS_NAME } from "@/modules/ui/components/preview-survey/lib/containment";
+import {
+  PREVIEW_BOUNDARY_CLASS_NAME,
+  previewBoundaryProps,
+} from "@/modules/ui/components/preview-survey/lib/containment";
 import type { TCreativeDevice } from "../../lib/styling-form";
 import { PhoneViewport } from "./phone-viewport";
 import type { TPopupPreview } from "./popup/use-popup-editor-look";
@@ -174,7 +177,10 @@ const CreativeMount = ({
   }, []);
 
   return (
-    <div className={cn("h-full w-full", SITE_TONES[appearance].page, PREVIEW_BOUNDARY_CLASS_NAME)}>
+    // The boundary the survey's dropdowns and date pickers portal into in preview mode (ENG-3552).
+    <div
+      className={cn("h-full w-full", SITE_TONES[appearance].page, PREVIEW_BOUNDARY_CLASS_NAME)}
+      {...previewBoundaryProps}>
       <div className="h-full overflow-y-auto">
         <div ref={rootRef} />
         <SiteWireframe siteName={siteName} compact={device === "phone"} appearance={appearance} />

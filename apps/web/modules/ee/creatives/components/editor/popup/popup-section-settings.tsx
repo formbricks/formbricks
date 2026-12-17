@@ -20,11 +20,14 @@ type TBackgroundChoice = TPopupSection["background"]["type"];
 export const PopupSectionSettings = ({
   section,
   onChange,
+  onPatch,
   workspaceId,
   isStorageConfigured,
 }: Readonly<{
   section: TPopupSection;
   onChange: (section: TPopupSection) => void;
+  /** Merges fields into the Section as it is when it runs: for an upload, which finishes after other edits. */
+  onPatch: (patch: Partial<Omit<TPopupSection, "id" | "items">>) => void;
   workspaceId: string;
   isStorageConfigured: boolean;
 }>) => {
@@ -86,7 +89,7 @@ export const PopupSectionSettings = ({
             onFileUpload={(urls) => {
               const url = urls?.[0];
               setIsPickingPhoto(!url);
-              onChange({ ...section, background: url ? { type: "photo", url } : { type: "none" } });
+              onPatch({ background: url ? { type: "photo", url } : { type: "none" } });
             }}
           />
         </ContentListSetting>

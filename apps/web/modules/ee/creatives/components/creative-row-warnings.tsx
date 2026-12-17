@@ -14,17 +14,25 @@ interface CreativeRowWarningsProps {
   isPopup?: boolean;
 }
 
+/** How many overlapping creatives the warning names; the rest are counted. */
+const MAX_NAMED_OVERLAPS = 3;
+
 /** The warning icon on a list row that needs attention, with every reason in its tooltip. */
 export const CreativeRowWarnings = ({
   warnings,
   overlapNames,
   isPopup = false,
 }: Readonly<CreativeRowWarningsProps>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toText = useCreativeWarningText();
   const lines = warnings.map(toText);
   if (overlapNames.length > 0) {
-    const names = overlapNames.map((name) => `"${name}"`).join(", ");
+    const named = overlapNames.slice(0, MAX_NAMED_OVERLAPS).map((name) => `"${name}"`);
+    const more = overlapNames.length - named.length;
+    const names =
+      more > 0
+        ? t("workspace.creatives.overlap_names_and_more", { names: named.join(", "), count: more })
+        : new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(named);
     lines.push(
       isPopup
         ? t("workspace.creatives.warning_popup_overlap", { names })

@@ -39,12 +39,12 @@ Add a Section with **Add section**, and content with **Add content** in a Sectio
 | Item | What it shows |
 | --- | --- |
 | **Image** | The **Brand kit logo** of the Pop-up's brand kit, or a picture you **Upload**. **Width** is **Small**, **Medium** or **Full width** of the content. Add a **Text alternative** for screen readers, or leave it empty for a decorative picture. |
-| **Headline** | One line of large text. The first Headline also names the Pop-up for screen readers. |
+| **Headline** | One line of large text. The first filled Headline also names the Pop-up for screen readers. |
 | **Text** | A paragraph with **bold**, *italic*, underline and links. Line breaks are kept. A link can point to an `https://` or `http://` address, a `mailto:` or `tel:` link, or a page on your own site; web links in the text open in a new tab, and no link counts as a click. |
 | **Survey** | An Intercept survey that runs inside the Pop-up. See [A survey inside](#a-survey-inside). |
 | **Button** | A button that opens a link or a survey. See [A button](#a-button). |
 
-If the Pop-up has no Headline, a **Name for screen readers** field appears: screen readers announce the Pop-up by that name. Publishing needs one or the other.
+While no Headline is filled in, a **Name for screen readers** field appears: screen readers announce the Pop-up by that name. A filled Headline names it first. Publishing needs one or the other.
 
 ### A survey inside
 
@@ -170,6 +170,8 @@ Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A f
 - **Your page's CSS can reach a survey inside.** The Pop-up's window is drawn in its own isolated layer, but the survey inside sits in your page, as every website survey does, so broad CSS rules of your site can reach it.
 - **Dropdowns and date pickers can be cut off.** When a Pop-up is taller than the screen, it scrolls inside, and a dropdown or date picker of the survey near its bottom edge can be cut off.
 - **One look at a time.** A Pop-up and a website survey never show together, so the brand kit of a survey inside never meets another survey's look on the page.
+- **Text sizes are fixed in pixels.** A visitor's browser zoom enlarges the Pop-up with the page, but the browser's default font size setting doesn't change its text.
+- **Transparent images in dark mode.** An Image has no dark-mode version: a transparent logo with dark lettering sits on the dark background in dark mode. Give it a content background, or use an image with its own background.
 
 ## Your website script
 
