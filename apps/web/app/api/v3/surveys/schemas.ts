@@ -1357,10 +1357,10 @@ function addLanguageIssues(
 const ZV3SurveyName = z.string().trim().min(1, "Survey name is required");
 
 /** The PATCH name: bounded, see {@link V3_SURVEY_NAME_MAX_CHARS}. */
-const ZV3PatchSurveyName = ZV3SurveyName.max(
-  V3_SURVEY_NAME_MAX_CHARS,
-  `Survey name must be at most ${String(V3_SURVEY_NAME_MAX_CHARS)} characters`
-);
+const ZV3PatchSurveyName = ZV3SurveyName.refine((name) => name.length <= V3_SURVEY_NAME_MAX_CHARS, {
+  message: `Survey name must be at most ${String(V3_SURVEY_NAME_MAX_CHARS)} characters`,
+  params: { code: "limit_exceeded" },
+});
 
 /**
  * Ceilings on the top-level arrays of a survey document (ENG-1652, ENG-3384). Each sits far above any
