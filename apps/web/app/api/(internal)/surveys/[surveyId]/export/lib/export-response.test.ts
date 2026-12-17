@@ -111,12 +111,10 @@ describe("countExportResponses", () => {
   });
 
   test("an Analysis export counts without Low quality and reports how many it leaves out", async () => {
-    mocks.count.mockImplementation(
-      async ({ where }: { where: { AND?: [unknown, { outcome: unknown }] } }) => {
-        if (!where.AND) return 20;
-        return where.AND[1].outcome === null ? 8 : 3;
-      }
-    );
+    mocks.count.mockImplementation(({ where }: { where: { AND?: [unknown, { outcome: unknown }] } }) => {
+      if (!where.AND) return Promise.resolve(20);
+      return Promise.resolve(where.AND[1].outcome === null ? 8 : 3);
+    });
     const plan = {
       kind: "analysis",
       format: "csv",
@@ -132,10 +130,10 @@ describe("countExportResponses", () => {
   });
 
   test("includeLowQuality counts them in and leaves none out; the Low quality in scope is counted either way", async () => {
-    mocks.count.mockImplementation(async ({ where }: { where: unknown }) => {
+    mocks.count.mockImplementation(({ where }: { where: unknown }) => {
       const text = JSON.stringify(where);
-      if (text.includes('"outcome":"lowQuality"')) return 3;
-      return text.includes('"outcome":null') ? 8 : 11;
+      if (text.includes('"outcome":"lowQuality"')) return Promise.resolve(3);
+      return Promise.resolve(text.includes('"outcome":null') ? 8 : 11);
     });
     const plan = analysisPlan("codes", "csv");
     expect(await countExportResponses({ survey: withId as never, plan })).toMatchObject({
@@ -149,8 +147,8 @@ describe("countExportResponses", () => {
   });
 
   test("the Standard export can leave Low quality out too, and says how many", async () => {
-    mocks.count.mockImplementation(async ({ where }: { where: unknown }) =>
-      JSON.stringify(where).includes('"outcome":"lowQuality"') ? 2 : 10
+    mocks.count.mockImplementation(({ where }: { where: unknown }) =>
+      Promise.resolve(JSON.stringify(where).includes('"outcome":"lowQuality"') ? 2 : 10)
     );
     const plan = { kind: "standard", format: "csv" } as const;
     expect(await countExportResponses({ survey: withId as never, plan })).toMatchObject({

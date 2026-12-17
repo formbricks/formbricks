@@ -345,6 +345,12 @@ export default defineConfig(
             rules: { "typescript/prefer-nullish-coalescing": "error" },
           },
           {
+            // App tests outside the separate v3 and internal API rollouts (ENG-8000).
+            files: ["app/**/*.test.{ts,tsx}", "app/**/__tests__/**", "app/**/__mocks__/**"],
+            excludeFiles: ["app/api/v3/**", "app/api/internal/**"],
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
             // Tests are enforced separately as each group reaches zero.
             files: ["**/*.{ts,tsx,mts,cts}"],
