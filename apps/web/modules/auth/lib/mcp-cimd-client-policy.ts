@@ -36,7 +36,11 @@ export const HOSTED_MCP_CLIENT_ID_DOCUMENTS = [
   "https://claude.ai/oauth/claude-code-client-metadata",
   // ChatGPT connectors: authenticates at the token endpoint with `private_key_jwt`, keys at chatgpt.com.
   "https://chatgpt.com/oauth/client.json",
-  // VS Code: a loopback redirect and https://vscode.dev/redirect.
+  // VS Code: a loopback redirect and https://vscode.dev/redirect. That page is a relay: it forwards the code
+  // to a target VS Code put in `state`, which an attacker starting the flow controls. Checked live on
+  // 2026-12-16: it answers 400 "Unsupported redirect target" for any other host and forwards only to
+  // loopback, `vscode://` and Microsoft's own editors (vscode.dev, insiders.vscode.dev, github.dev), none
+  // of which hands the code to the attacker. If that relay ever widens, this entry reopens ENG-3086.
   "https://vscode.dev/oauth/client-metadata.json",
 ] as const;
 

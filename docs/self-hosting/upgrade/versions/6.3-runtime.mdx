@@ -129,7 +129,7 @@ each one.
 | `WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT`, `WORKFLOW_WEBHOOK_ORG_CALLS_PER_MINUTE` | Limit calls to a workflow's Webhook Secret URL. |
 | `WORKFLOW_RUN_DATA_RETENTION_DAYS` | Days after which a finished workflow run's content is cleared. |
 | `DANGEROUSLY_ALLOW_WORKFLOW_PLAIN_HTTP`, `DANGEROUSLY_ALLOW_WORKFLOW_INTERNAL_URLS` | Let workflows use plain HTTP or reach internal addresses. Leave them unset unless you understand the risk. |
-| `MCP_CIMD_ALLOWED_CLIENT_IDS` | Extra `client_id` metadata document URLs that MCP clients may use. Claude, Claude Code, ChatGPT and VS Code are allowed by default, which means each replica must reach `claude.ai`, `chatgpt.com` and `vscode.dev` over `https` (no proxy support). Without that egress, those clients fail to connect. See [MCP setup](/platform/mcp/setup). |
+| `MCP_CIMD_ALLOWED_CLIENT_IDS` | Extra `client_id` metadata document URLs that MCP clients may use. Claude, Claude Code, ChatGPT and VS Code are allowed by default, which means each replica must reach `claude.ai`, `chatgpt.com` and `vscode.dev` over `https` (no proxy support). Without that egress, those clients fail to connect, and there is no setting to turn this off. See [MCP setup](/platform/mcp/setup). |
 | `SDK_SURVEY_LIMIT` | Live app surveys the SDK's environment endpoint sends per workspace. In the 6.2 line since 6.2.9. Only older SDKs read that endpoint. |
 
 On Helm, `hub.worker.embeddingReadiness`, `hub.worker.embeddingPreflight` and `hub.embeddingClient` are new and
