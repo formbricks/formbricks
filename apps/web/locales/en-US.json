@@ -3509,6 +3509,7 @@
       "any_survey": "any survey",
       "cannot_delete_segment_used_in_surveys": "You cannot delete this segment since it is still used in these surveys:",
       "clone_and_edit_segment": "Clone & edit segment",
+      "clone_and_edit_segment_locked_hint": "A rule uses surveys you can't see, so you can't clone this segment.",
       "create_group": "Create group",
       "create_your_first_segment": "Create your first segment to get started",
       "delete_filter": "Delete filter",

@@ -3509,6 +3509,7 @@
       "any_survey": "bármely kérdőív",
       "cannot_delete_segment_used_in_surveys": "Nem tudja törölni ezt a szegmenst, mert még mindig használatban van ezekben a kérdőívekben:",
       "clone_and_edit_segment": "Szegmens másolása és szerkesztése",
+      "clone_and_edit_segment_locked_hint": "Egy szabály olyan kérdőíveket használ, amelyekhez Ön nem rendelkezik megtekintési jogosultsággal, ezért ezt a szegmenst nem másolhatja le.",
       "create_group": "Csoport létrehozása",
       "create_your_first_segment": "A kezdéshez kérjük, hozza létre első szegmensét",
       "delete_filter": "Szűrő törlése",

@@ -877,6 +877,29 @@ describe("Restricted surveys in the survey's targeting (ENG-7539)", () => {
     }
   );
 
+  test("checks the sent tree against the private segment's stored one", async () => {
+    const stored = surveyRule([SURVEY_ID]);
+    mocks.getSurvey.mockResolvedValue(appSurvey(stored));
+
+    const sent = surveyRule([SURVEY_ID, RESTRICTED_ID]);
+    expect((await save(appSurvey(sent))).status).toBe(200);
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(sent, stored, {
+      ownSurveyIds: [SURVEY_ID],
+      workspaceIds: [WORKSPACE_ID],
+    });
+  });
+
+  test("a save on a shared segment doesn't check it for Restricted surveys", async () => {
+    const shared = appSurvey(surveyRule([RESTRICTED_ID]));
+    const sharedSurvey = { ...shared, segment: { ...shared.segment!, isPrivate: false } } as TSurvey;
+    mocks.getSurvey.mockResolvedValue(sharedSurvey);
+
+    await save(sharedSurvey);
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).not.toHaveBeenCalled();
+  });
+
   test("a link survey's save doesn't check its segment for Restricted surveys", async () => {
     expect((await save(buildSavedSurvey({ status: "inProgress", type: "link" }))).status).toBe(200);
 

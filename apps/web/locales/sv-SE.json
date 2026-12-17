@@ -3509,6 +3509,7 @@
       "any_survey": "vilken undersökning som helst",
       "cannot_delete_segment_used_in_surveys": "Du kan inte ta bort detta segment eftersom det fortfarande används i dessa enkäter:",
       "clone_and_edit_segment": "Kopiera och redigera segment",
+      "clone_and_edit_segment_locked_hint": "En regel använder enkäter som du inte har åtkomst till, så du kan inte klona det här segmentet.",
       "create_group": "Skapa grupp",
       "create_your_first_segment": "Skapa ditt första segment för att komma igång",
       "delete_filter": "Ta bort filter",

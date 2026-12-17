@@ -3509,6 +3509,7 @@
       "any_survey": "任何問卷",
       "cannot_delete_segment_used_in_surveys": "您無法刪除此區隔，因為它仍在這些問卷中使用：",
       "clone_and_edit_segment": "複製並編輯分眾",
+      "clone_and_edit_segment_locked_hint": "有一項規則使用了你無權查看的問卷，因此你無法複製這個區隔。",
       "create_group": "建立群組",
       "create_your_first_segment": "建立你的第一個分眾，開始使用",
       "delete_filter": "刪除篩選條件",

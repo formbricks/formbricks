@@ -5,7 +5,8 @@ get:
     Returns one shared segment of the contact directory, with its filters and the surveys that use it,
     under the rules of the segment list: `surveys`, `activeSurveys` and `inactiveSurveys` only list
     surveys of the linked workspaces you can read that you may see, and the survey ids of its
-    survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read.
+    survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read that
+    you may see.
     Read on any workspace linked to the directory. An unknown directory, one you can't reach, a segment
     that does not exist or belongs to another directory, and a survey's own private targeting segment
     all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query

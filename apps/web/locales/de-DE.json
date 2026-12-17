@@ -3509,6 +3509,7 @@
       "any_survey": "beliebige Umfrage",
       "cannot_delete_segment_used_in_surveys": "Du kannst dieses Segment nicht löschen, da es noch in diesen Umfragen verwendet wird:",
       "clone_and_edit_segment": "Segment duplizieren & bearbeiten",
+      "clone_and_edit_segment_locked_hint": "Eine Regel verwendet Umfragen, die du nicht sehen kannst. Deshalb kannst du dieses Segment nicht duplizieren.",
       "create_group": "Gruppe erstellen",
       "create_your_first_segment": "Erstelle dein erstes Segment, um loszulegen",
       "delete_filter": "Filter löschen",

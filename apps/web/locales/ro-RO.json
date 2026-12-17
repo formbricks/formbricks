@@ -3509,6 +3509,7 @@
       "any_survey": "orice chestionar",
       "cannot_delete_segment_used_in_surveys": "Nu puteți șterge acest segment deoarece încă este folosit în aceste sondaje:",
       "clone_and_edit_segment": "Clonează și editează segmentul",
+      "clone_and_edit_segment_locked_hint": "O regulă folosește sondaje pe care nu le poți vedea, așa că nu poți clona acest segment.",
       "create_group": "Creează grup",
       "create_your_first_segment": "Creează primul tău segment pentru a începe",
       "delete_filter": "Șterge filtrul",

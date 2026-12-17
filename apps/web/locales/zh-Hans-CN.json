@@ -3509,6 +3509,7 @@
       "any_survey": "任意调查",
       "cannot_delete_segment_used_in_surveys": "您 不能 删除 此 段 ，因为 它 仍然 用于 这些 问卷 中：",
       "clone_and_edit_segment": "复制并编辑用户分群",
+      "clone_and_edit_segment_locked_hint": "某条规则使用了你无权查看的问卷，因此你无法复制此细分群体。",
       "create_group": "创建 群组",
       "create_your_first_segment": "创建你的第一个用户分群，开始使用",
       "delete_filter": "删除筛选条件",

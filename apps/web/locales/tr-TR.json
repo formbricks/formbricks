@@ -3509,6 +3509,7 @@
       "any_survey": "herhangi bir anket",
       "cannot_delete_segment_used_in_surveys": "Bu segmenti silemezsin çünkü hala şu anketlerde kullanılıyor:",
       "clone_and_edit_segment": "Segmenti kopyala ve düzenle",
+      "clone_and_edit_segment_locked_hint": "Bir kural, göremediğin anketleri kullandığı için bu segmenti çoğaltamazsın.",
       "create_group": "Grup oluştur",
       "create_your_first_segment": "Başlamak için ilk segmentini oluştur",
       "delete_filter": "Filtreyi sil",

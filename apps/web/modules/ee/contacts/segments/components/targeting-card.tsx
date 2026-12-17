@@ -97,6 +97,7 @@ export function TargetingCard({
   const [segment, setSegment] = useState<TSegment | null>(localSurvey.segment);
   const hasLockedRule = hasLockedSurveyInteractionRule(segment?.filters ?? []);
   const saveAsNewLockedHintId = useId();
+  const cloneLockedHintId = useId();
 
   const [addFilterModalOpen, setAddFilterModalOpen] = useState(false);
   const [saveAsNewSegmentModalOpen, setSaveAsNewSegmentModalOpen] = useState(false);
@@ -347,9 +348,30 @@ export function TargetingCard({
         </Button>
 
         {isSegmentUsedInOtherSurveys ? (
-          <Button onClick={() => handleCloneSegment()} size="sm" variant="secondary">
-            {t("workspace.segments.clone_and_edit_segment")}
-          </Button>
+          // ENG-7539: a copy names every survey of the source anew, and a locked rule's hidden ones are
+          // Restricted surveys no new segment may name, so the server would refuse the copy.
+          <TooltipRenderer
+            shouldRender={hasLockedRule}
+            tooltipContent={t("workspace.segments.clone_and_edit_segment_locked_hint")}>
+            <Button
+              className="flex items-center gap-2"
+              aria-disabled={hasLockedRule || undefined}
+              aria-describedby={hasLockedRule ? cloneLockedHintId : undefined}
+              onClick={() => {
+                if (hasLockedRule) return;
+                void handleCloneSegment();
+              }}
+              size="sm"
+              variant="secondary">
+              {hasLockedRule ? <LockIcon className="size-4" aria-hidden="true" /> : null}
+              {t("workspace.segments.clone_and_edit_segment")}
+            </Button>
+            {hasLockedRule ? (
+              <span id={cloneLockedHintId} className="sr-only">
+                {t("workspace.segments.clone_and_edit_segment_locked_hint")}
+              </span>
+            ) : null}
+          </TooltipRenderer>
         ) : null}
         {!isSegmentUsedInOtherSurveys && (
           <Button

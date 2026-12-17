@@ -3509,6 +3509,7 @@
       "any_survey": "cualquier encuesta",
       "cannot_delete_segment_used_in_surveys": "No puedes eliminar este segmento ya que todavía se utiliza en estas encuestas:",
       "clone_and_edit_segment": "Clonar y editar segmento",
+      "clone_and_edit_segment_locked_hint": "Una regla utiliza encuestas que no puedes ver, por lo que no puedes clonar este segmento.",
       "create_group": "Crear grupo",
       "create_your_first_segment": "Crea tu primer segmento para empezar",
       "delete_filter": "Eliminar filtro",

@@ -3509,6 +3509,7 @@
       "any_survey": "すべてのアンケート",
       "cannot_delete_segment_used_in_surveys": "このセグメントは以下のアンケートで使用されているため削除できません:",
       "clone_and_edit_segment": "セグメントを複製して編集",
+      "clone_and_edit_segment_locked_hint": "ルールに閲覧権限のないアンケートが使われているため、このセグメントは複製できません。",
       "create_group": "グループを作成",
       "create_your_first_segment": "最初のセグメントを作成して始めましょう",
       "delete_filter": "フィルターを削除",

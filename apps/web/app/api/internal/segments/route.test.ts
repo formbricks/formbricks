@@ -1659,6 +1659,16 @@ describe("Restricted surveys in segment filters (ENG-7539)", () => {
     expect(mocks.createSegment).not.toHaveBeenCalled();
   });
 
+  test("POST of a shared segment naming a survey id exempts no survey", async () => {
+    await create(createBody({ surveyId: SURVEY_ID, filters: surveyRule([SURVEY_ID]) }));
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(surveyRule([SURVEY_ID]), [], {
+      ownSurveyIds: [],
+      workspaceIds: [WORKSPACE_ID],
+      directoryId: DIRECTORY_ID,
+    });
+  });
+
   test("POST of a survey's private segment lets it name its own survey", async () => {
     const response = await create(
       createBody({ isPrivate: true, surveyId: SURVEY_ID, title: SURVEY_ID, filters: surveyRule([SURVEY_ID]) })
@@ -1718,6 +1728,8 @@ describe("Restricted surveys in segment filters (ENG-7539)", () => {
   });
 
   test("a copy may name no Restricted survey", async () => {
+    const stored = surveyRule([SURVEY_2_ID]);
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ filters: stored }));
     mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(
       new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
     );
@@ -1725,6 +1737,11 @@ describe("Restricted surveys in segment filters (ENG-7539)", () => {
     const response = await copy();
 
     expect(response.status).toBe(400);
+    // Every reference of the copy is new: the source's whole tree is checked against none stored.
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(stored, [], {
+      workspaceIds: [WORKSPACE_ID],
+      directoryId: DIRECTORY_ID,
+    });
     expect(mocks.cloneSegment).not.toHaveBeenCalled();
   });
 

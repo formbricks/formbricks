@@ -3509,6 +3509,7 @@
       "any_survey": "elke enquête",
       "cannot_delete_segment_used_in_surveys": "U kunt dit segment niet verwijderen omdat het nog steeds in deze enquêtes wordt gebruikt:",
       "clone_and_edit_segment": "Segment dupliceren en bewerken",
+      "clone_and_edit_segment_locked_hint": "Een regel gebruikt enquêtes die je niet kunt bekijken, dus je kunt dit segment niet klonen.",
       "create_group": "Groep aanmaken",
       "create_your_first_segment": "Maak je eerste segment om aan de slag te gaan",
       "delete_filter": "Filter verwijderen",
